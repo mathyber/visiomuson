@@ -1,0 +1,102 @@
+import { BaseEffect } from '../BaseEffect.js';
+import type { AudioData } from '../../audio/types.js';
+
+const BAR_COUNT = 128;
+const BAR_GAP_RATIO = 0.25;
+const CORNER_RADIUS = 3;
+
+export class SpectrumBars extends BaseEffect {
+  readonly name = 'Spectrum Bars';
+
+  draw(
+    ctx: CanvasRenderingContext2D,
+    data: AudioData,
+    width: number,
+    height: number,
+    palette: string[],
+  ): void {
+    const brightness = data.isBeat ? 1.4 : 1.0;
+    const totalWidth = width / BAR_COUNT;
+    const barWidth = totalWidth * (1 - BAR_GAP_RATIO);
+    const gap = totalWidth * BAR_GAP_RATIO;
+
+    const freqStep = Math.floor(data.frequencies.length / BAR_COUNT);
+
+    for (let i = 0; i < BAR_COUNT; i++) {
+      const freqIndex = Math.min(i * freqStep, data.frequencies.length - 1);
+      const value = Math.min(1, data.frequencies[freqIndex] * brightness);
+
+      if (value <= 0) continue;
+
+      const barHeight = value * height * 0.9;
+      const x = i * totalWidth + gap / 2;
+      const y = height - barHeight;
+
+      const gradient = ctx.createLinearGradient(x, height, x, y);
+      gradient.addColorStop(0, this.interpolateColor(palette, 0));
+      gradient.addColorStop(0.5, this.interpolateColor(palette, 0.5));
+      gradient.addColorStop(1, this.interpolateColor(palette, 1));
+
+      ctx.fillStyle = gradient;
+
+      if (data.isBeat) {
+        ctx.shadowColor = this.interpolateColor(palette, value);
+        ctx.shadowBlur = 12;
+      }
+
+      this.roundedRect(ctx, x, y, barWidth, barHeight, CORNER_RADIUS);
+      ctx.fill();
+
+      if (data.isBeat) {
+        ctx.shadowBlur = 0;
+      }
+    }
+  }
+
+  private roundedRect(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r: number,
+  ): void {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + radius, y);
+    ctx.lineTo(x + w - radius, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+    ctx.lineTo(x + w, y + h);
+    ctx.lineTo(x, y + h);
+    ctx.lineTo(x, y + radius);
+    ctx.quadraticCurveTo(x, y, x + radius, y);
+    ctx.closePath();
+  }
+
+  private interpolateColor(palette: string[], t: number): string {
+    if (palette.length === 0) return '#ffffff';
+    if (palette.length === 1) return palette[0];
+
+    const scaled = t * (palette.length - 1);
+    const idx = Math.floor(scaled);
+    const frac = scaled - idx;
+
+    const c1 = this.hexToRgb(palette[Math.min(idx, palette.length - 1)]);
+    const c2 = this.hexToRgb(palette[Math.min(idx + 1, palette.length - 1)]);
+
+    const r = Math.round(c1.r + (c2.r - c1.r) * frac);
+    const g = Math.round(c1.g + (c2.g - c1.g) * frac);
+    const b = Math.round(c1.b + (c2.b - c1.b) * frac);
+
+    return `rgb(${r},${g},${b})`;
+  }
+
+  private hexToRgb(hex: string): { r: number; g: number; b: number } {
+    const clean = hex.replace('#', '');
+    return {
+      r: parseInt(clean.substring(0, 2), 16),
+      g: parseInt(clean.substring(2, 4), 16),
+      b: parseInt(clean.substring(4, 6), 16),
+    };
+  }
+}

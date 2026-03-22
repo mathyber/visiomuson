@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MusicLights</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #12121a;
+      --surface2: #1a1a2e;
+      --accent: #6c63ff;
+      --accent-hover: #857dff;
+      --accent-dim: rgba(108, 99, 255, 0.2);
+      --text: #e0e0e8;
+      --text-dim: #666680;
+      --danger: #ff4466;
+      --success: #44ff88;
+      --border: rgba(108, 99, 255, 0.25);
+      --radius: 8px;
+      --control-h: 36px;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      font-size: 14px;
+      overflow: hidden;
+    }
+
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      width: 100%;
+    }
+
+    /* ---- Header ---- */
+    #header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    #logo {
+      font-size: 18px;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), #ff6699);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: 1px;
+    }
+
+    #track-name {
+      flex: 1;
+      min-width: 0;
+      font-size: 13px;
+      color: var(--text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ---- Rec indicator ---- */
+    #rec-badge {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      background: rgba(255, 68, 102, 0.15);
+      border: 1px solid var(--danger);
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--danger);
+    }
+
+    #rec-badge.visible {
+      display: flex;
+    }
+
+    #rec-indicator {
+      width: 8px;
+      height: 8px;
+      background: var(--danger);
+      border-radius: 50%;
+      animation: rec-pulse 1s ease-in-out infinite;
+    }
+
+    @keyframes rec-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    /* ---- Canvas area ---- */
+    #canvas-wrapper {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background: var(--bg);
+      min-height: 0;
+    }
+
+    #visualizer-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Fullscreen */
+    #canvas-wrapper:fullscreen {
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #canvas-wrapper:fullscreen #visualizer-canvas {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ---- Drop overlay ---- */
+    #drop-overlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(10, 10, 15, 0.85);
+      border: 3px dashed var(--accent);
+      border-radius: var(--radius);
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 12px;
+      z-index: 100;
+      pointer-events: none;
+    }
+
+    #drop-overlay.visible {
+      display: flex;
+    }
+
+    #drop-overlay-icon {
+      font-size: 48px;
+    }
+
+    #drop-overlay-text {
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    /* ---- Controls panel ---- */
+    #controls {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 10px 16px 12px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* ---- Timeline ---- */
+    #timeline {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .time-current,
+    .time-duration {
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 12px;
+      color: var(--text-dim);
+      min-width: 38px;
+    }
+
+    .time-duration {
+      text-align: right;
+    }
+
+    .timeline-track {
+      flex: 1;
+      height: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      position: relative;
+    }
+
+    .timeline-track-bg {
+      width: 100%;
+      height: 4px;
+      background: var(--surface2);
+      border-radius: 2px;
+      position: relative;
+      overflow: visible;
+    }
+
+    .timeline-progress {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), #ff6699);
+      border-radius: 2px;
+      transition: width 0.1s linear;
+    }
+
+    .timeline-thumb {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      transform: translate(-50%, -50%);
+      width: 12px;
+      height: 12px;
+      background: #fff;
+      border-radius: 50%;
+      box-shadow: 0 0 6px var(--accent);
+      transition: left 0.1s linear;
+    }
+
+    /* ---- Transport row ---- */
+    .controls-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .controls-row-right {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ---- Buttons ---- */
+    button {
+      height: var(--control-h);
+      padding: 0 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    button:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    button.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    button.recording {
+      background: rgba(255, 68, 102, 0.15);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    #btn-play-pause {
+      min-width: 70px;
+      background: var(--accent-dim);
+      border-color: var(--accent);
+    }
+
+    #btn-play-pause:hover:not(:disabled) {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* ---- Sliders ---- */
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .slider-label {
+      font-size: 11px;
+      color: var(--text-dim);
+      white-space: nowrap;
+      min-width: 60px;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      width: 80px;
+      background: var(--surface2);
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      box-shadow: 0 0 4px var(--accent);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      border: none;
+    }
+
+    /* ---- Selects ---- */
+    select {
+      height: var(--control-h);
+      padding: 0 8px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface2);
+      color: var(--text);
+      font-size: 13px;
+      cursor: pointer;
+      outline: none;
+      min-width: 100px;
+    }
+
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    /* ---- Separator ---- */
+    .sep {
+      width: 1px;
+      height: 24px;
+      background: var(--border);
+      flex-shrink: 0;
+    }
+
+    /* ---- Hotkeys hint ---- */
+    #hotkeys {
+      font-size: 11px;
+      color: var(--text-dim);
+      text-align: right;
+      margin-left: auto;
+    }
+
+    /* ---- Misc ---- */
+    #file-input {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Header -->
+    <header id="header">
+      <span id="logo">MusicLights</span>
+      <span id="track-name"></span>
+      <div id="rec-badge">
+        <span id="rec-indicator"></span>
+        <span>REC</span>
+        <span id="rec-duration"></span>
+      </div>
+    </header>
+
+    <!-- Canvas -->
+    <div id="canvas-wrapper">
+      <canvas id="visualizer-canvas"></canvas>
+      <div id="drop-overlay">
+        <div id="drop-overlay-icon">&#127925;</div>
+        <div id="drop-overlay-text">Drop audio file here</div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div id="controls">
+
+      <!-- Timeline -->
+      <div id="timeline">
+        <span class="time-current">0:00</span>
+        <div class="timeline-track">
+          <div class="timeline-track-bg">
+            <div class="timeline-progress"></div>
+            <div class="timeline-thumb"></div>
+          </div>
+        </div>
+        <span class="time-duration">0:00</span>
+      </div>
+
+      <!-- Transport + settings row -->
+      <div class="controls-row">
+        <!-- Source -->
+        <button id="btn-upload" title="Load audio file">Load File</button>
+        <button id="btn-mic" title="Toggle microphone">Mic</button>
+        <input type="file" id="file-input" accept="audio/*" />
+
+        <div class="sep"></div>
+
+        <!-- Playback -->
+        <button id="btn-play-pause" disabled title="Play / Pause (Space)">Play</button>
+
+        <!-- Volume -->
+        <div class="slider-group">
+          <span class="slider-label">Volume</span>
+          <input
+            type="range"
+            id="slider-volume"
+            min="0"
+            max="1.5"
+            step="0.01"
+            value="1"
+            title="Volume"
+          />
+        </div>
+
+        <div class="sep"></div>
+
+        <!-- Effect -->
+        <select id="select-effect" title="Visual effect (keys 1-3)">
+          <option value="spectrum">Spectrum Bars</option>
+          <option value="waveform">Waveform</option>
+          <option value="circular">Circular Spectrum</option>
+        </select>
+
+        <!-- Palette -->
+        <select id="select-palette" title="Color palette">
+          <!-- populated by JS -->
+        </select>
+
+        <div class="sep"></div>
+
+        <!-- Sensitivity -->
+        <div class="slider-group">
+          <span class="slider-label">Sensitivity</span>
+          <input
+            type="range"
+            id="slider-sensitivity"
+            min="0.2"
+            max="3"
+            step="0.05"
+            value="1"
+            title="Sensitivity"
+          />
+        </div>
+
+        <!-- Smoothing -->
+        <div class="slider-group">
+          <span class="slider-label">Smoothing</span>
+          <input
+            type="range"
+            id="slider-smoothing"
+            min="0"
+            max="0.99"
+            step="0.01"
+            value="0.8"
+            title="Smoothing"
+          />
+        </div>
+
+        <div class="sep"></div>
+
+        <!-- Record & Fullscreen -->
+        <button id="btn-record" title="Record to WebM (R)">Record</button>
+        <button id="btn-fullscreen" title="Fullscreen (F)">&#x26F6;</button>
+
+        <span id="hotkeys">Space&nbsp;Play &nbsp;1-3&nbsp;Effect &nbsp;F&nbsp;Full &nbsp;R&nbsp;Rec</span>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

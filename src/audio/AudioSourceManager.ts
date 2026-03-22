@@ -1,0 +1,242 @@
+import { AudioAnalyser } from './AudioAnalyser.js';
+import type { PlaybackState } from './types.js';
+
+export type PlaybackEventType = 'statechange' | 'ended' | 'timeupdate';
+export type PlaybackListener = (state: PlaybackState) => void;
+
+export class AudioSourceManager {
+  private context: AudioContext | null = null;
+  private analyser: AudioAnalyser | null = null;
+  private sourceNode: AudioBufferSourceNode | null = null;
+  private microphoneSource: MediaStreamAudioSourceNode | null = null;
+  private microphoneStream: MediaStream | null = null;
+  private audioBuffer: AudioBuffer | null = null;
+  private startTime = 0;
+  private pauseOffset = 0;
+  private animationFrameId: number | null = null;
+  private listeners = new Map<PlaybackEventType, Set<PlaybackListener>>();
+
+  private state: PlaybackState = {
+    isPlaying: false,
+    currentTime: 0,
+    duration: 0,
+    volume: 1,
+    sourceType: 'none',
+  };
+
+  getAnalyser(): AudioAnalyser | null {
+    return this.analyser;
+  }
+
+  getContext(): AudioContext | null {
+    return this.context;
+  }
+
+  getState(): PlaybackState {
+    return { ...this.state };
+  }
+
+  on(event: PlaybackEventType, listener: PlaybackListener): void {
+    if (!this.listeners.has(event)) {
+      this.listeners.set(event, new Set());
+    }
+    this.listeners.get(event)!.add(listener);
+  }
+
+  off(event: PlaybackEventType, listener: PlaybackListener): void {
+    this.listeners.get(event)?.delete(listener);
+  }
+
+  private emit(event: PlaybackEventType): void {
+    this.listeners.get(event)?.forEach(fn => fn(this.getState()));
+  }
+
+  private ensureContext(): AudioContext {
+    if (!this.context) {
+      this.context = new AudioContext();
+      this.analyser = new AudioAnalyser(this.context);
+    }
+    return this.context;
+  }
+
+  async loadFile(file: File): Promise<void> {
+    await this.stopAll();
+    const ctx = this.ensureContext();
+
+    const arrayBuffer = await file.arrayBuffer();
+    this.audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+
+    this.pauseOffset = 0;
+    this.state = {
+      ...this.state,
+      isPlaying: false,
+      currentTime: 0,
+      duration: this.audioBuffer.duration,
+      sourceType: 'file',
+    };
+    this.emit('statechange');
+  }
+
+  async startMicrophone(): Promise<void> {
+    await this.stopAll();
+    const ctx = this.ensureContext();
+
+    this.microphoneStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    this.microphoneSource = ctx.createMediaStreamSource(this.microphoneStream);
+    this.microphoneSource.connect(this.analyser!.inputNode);
+
+    this.state = {
+      ...this.state,
+      isPlaying: true,
+      currentTime: 0,
+      duration: 0,
+      sourceType: 'microphone',
+    };
+    this.emit('statechange');
+    this.startTimeUpdate();
+  }
+
+  play(): void {
+    if (this.state.sourceType !== 'file' || !this.audioBuffer || !this.context || !this.analyser) return;
+    if (this.state.isPlaying) return;
+
+    if (this.context.state === 'suspended') {
+      this.context.resume();
+    }
+
+    this.sourceNode = this.context.createBufferSource();
+    this.sourceNode.buffer = this.audioBuffer;
+    this.sourceNode.connect(this.analyser.inputNode);
+    this.sourceNode.onended = () => {
+      // Only treat as natural end if we're still playing (not a seek/stop action)
+      if (this.state.isPlaying) {
+        this.state = { ...this.state, isPlaying: false, currentTime: this.state.duration };
+        this.emit('statechange');
+        this.emit('ended');
+        this.stopTimeUpdate();
+      }
+    };
+
+    this.startTime = this.context.currentTime - this.pauseOffset;
+    this.sourceNode.start(0, this.pauseOffset);
+
+    this.state = { ...this.state, isPlaying: true };
+    this.emit('statechange');
+    this.startTimeUpdate();
+  }
+
+  pause(): void {
+    if (!this.state.isPlaying || this.state.sourceType !== 'file') return;
+    this.pauseOffset = this.getCurrentTime();
+    this.stopSourceNode();
+    this.state = { ...this.state, isPlaying: false, currentTime: this.pauseOffset };
+    this.emit('statechange');
+    this.stopTimeUpdate();
+  }
+
+  seek(time: number): void {
+    if (this.state.sourceType !== 'file' || !this.audioBuffer) return;
+    const clampedTime = Math.max(0, Math.min(time, this.audioBuffer.duration));
+    const wasPlaying = this.state.isPlaying;
+
+    this.stopSourceNode();
+    this.pauseOffset = clampedTime;
+    this.state = { ...this.state, isPlaying: false, currentTime: clampedTime };
+
+    if (wasPlaying) {
+      this.play();
+    } else {
+      this.emit('statechange');
+    }
+  }
+
+  setVolume(value: number): void {
+    const clamped = Math.max(0, Math.min(1.5, value));
+    this.state = { ...this.state, volume: clamped };
+    this.analyser?.setVolume(clamped);
+    this.emit('statechange');
+  }
+
+  setSensitivity(value: number): void {
+    this.analyser?.setSensitivity(value);
+  }
+
+  setSmoothing(value: number): void {
+    this.analyser?.setSmoothing(value);
+  }
+
+  async stopAll(): Promise<void> {
+    this.stopSourceNode();
+    this.stopMicrophone();
+    this.stopTimeUpdate();
+
+    this.audioBuffer = null;
+    this.state = {
+      ...this.state,
+      isPlaying: false,
+      currentTime: 0,
+      duration: 0,
+      sourceType: 'none',
+    };
+    this.pauseOffset = 0;
+  }
+
+  private stopSourceNode(): void {
+    if (this.sourceNode) {
+      this.sourceNode.onended = null;
+      try {
+        this.sourceNode.stop();
+      } catch {
+        // Already stopped
+      }
+      this.sourceNode.disconnect();
+      this.sourceNode = null;
+    }
+  }
+
+  private stopMicrophone(): void {
+    if (this.microphoneSource) {
+      this.microphoneSource.disconnect();
+      this.microphoneSource = null;
+    }
+    if (this.microphoneStream) {
+      this.microphoneStream.getTracks().forEach(t => t.stop());
+      this.microphoneStream = null;
+    }
+  }
+
+  private getCurrentTime(): number {
+    if (!this.context || this.state.sourceType !== 'file') return this.pauseOffset;
+    if (!this.state.isPlaying) return this.pauseOffset;
+    return this.context.currentTime - this.startTime;
+  }
+
+  private startTimeUpdate(): void {
+    this.stopTimeUpdate();
+    const tick = () => {
+      if (this.state.sourceType === 'file' && this.state.isPlaying) {
+        const currentTime = Math.min(this.getCurrentTime(), this.state.duration);
+        this.state = { ...this.state, currentTime };
+        this.emit('timeupdate');
+      }
+      this.animationFrameId = requestAnimationFrame(tick);
+    };
+    this.animationFrameId = requestAnimationFrame(tick);
+  }
+
+  private stopTimeUpdate(): void {
+    if (this.animationFrameId !== null) {
+      cancelAnimationFrame(this.animationFrameId);
+      this.animationFrameId = null;
+    }
+  }
+
+  destroy(): void {
+    this.stopAll();
+    this.analyser?.disconnect();
+    this.context?.close();
+    this.context = null;
+    this.analyser = null;
+    this.listeners.clear();
+  }
+}
