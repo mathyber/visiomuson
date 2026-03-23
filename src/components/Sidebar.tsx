@@ -83,8 +83,8 @@ export default function Sidebar({
   layers, volume, sensitivity, smoothing, backgroundColor, aspectRatio, transform,
   exportResolution, onExportResolutionChange,
   recordFps, onRecordFpsChange, recordQuality, onRecordQualityChange,
-  onFileLoad, onMicToggle, onPlayPause,
-  onVolumeChange, onSensitivityChange, onSmoothingChange, onBackgroundColorChange,
+  onFileLoad, onMicToggle, onPlayPause, onVolumeChange, onSensitivityChange, onSmoothingChange,
+  onBackgroundColorChange,
   onLayerAdd, onLayerRemove, onLayerChange, onAspectRatioChange, onTransformChange,
   onRecordToggle, onFullscreen, onSeek,
   mode, onModeChange,
@@ -214,12 +214,12 @@ export default function Sidebar({
         />
       </div>
 
-      {/* ── Audio ── */}
+      {/* Master */}
       <div className="sb-section">
-        <div className="sb-label">{t('sectionAudio')}</div>
+        <div className="sb-label">{t('sectionMaster')}</div>
         <div className="sb-slider-row">
           <span className="sb-slider-label">
-            <span>{t('volume')}</span>
+            <span>{t('volumeOutput')}</span>
             <span>{volume.toFixed(2)}</span>
           </span>
           <input
@@ -227,6 +227,12 @@ export default function Sidebar({
             onChange={(e) => onVolumeChange(parseFloat(e.target.value))}
           />
         </div>
+      </div>
+
+
+      {/* Audio */}
+      <div className="sb-section">
+        <div className="sb-label">{t('sectionAudio')}</div>
         <div className="sb-slider-row">
           <span className="sb-slider-label">
             <span>{t('sensitivity')}</span>

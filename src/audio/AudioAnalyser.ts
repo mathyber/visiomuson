@@ -7,7 +7,7 @@ const SMOOTHING = 0.8;
 export class AudioAnalyser {
   readonly context: AudioContext;
   private analyserNode: AnalyserNode;
-  private gainNode: GainNode;
+  private outputGain: GainNode;
   private frequencyData: Float32Array<ArrayBuffer>;
   private waveformData: Float32Array<ArrayBuffer>;
   private beatDetector: BeatDetector;
@@ -20,17 +20,17 @@ export class AudioAnalyser {
     this.analyserNode.fftSize = FFT_SIZE;
     this.analyserNode.smoothingTimeConstant = SMOOTHING;
 
-    this.gainNode = context.createGain();
-    this.gainNode.connect(this.analyserNode);
-    this.analyserNode.connect(context.destination);
+    this.outputGain = context.createGain();
+    this.analyserNode.connect(this.outputGain);
+    this.outputGain.connect(context.destination);
 
     this.frequencyData = new Float32Array(this.analyserNode.frequencyBinCount) as Float32Array<ArrayBuffer>;
     this.waveformData = new Float32Array(this.analyserNode.frequencyBinCount) as Float32Array<ArrayBuffer>;
     this.beatDetector = new BeatDetector();
   }
 
-  get inputNode(): GainNode {
-    return this.gainNode;
+  get inputNode(): AnalyserNode {
+    return this.analyserNode;
   }
 
   get analyser(): AnalyserNode {
@@ -38,7 +38,7 @@ export class AudioAnalyser {
   }
 
   setVolume(value: number): void {
-    this.gainNode.gain.setTargetAtTime(value, this.context.currentTime, 0.01);
+    this.outputGain.gain.setTargetAtTime(value, this.context.currentTime, 0.01);
   }
 
   setSensitivity(value: number): void {
@@ -112,7 +112,7 @@ export class AudioAnalyser {
   }
 
   disconnect(): void {
-    this.gainNode.disconnect();
     this.analyserNode.disconnect();
+    this.outputGain.disconnect();
   }
 }
