@@ -41,12 +41,14 @@ function applyTransform(
   w: number,
   h: number,
 ): void {
-  const { rotation, mirrorX, mirrorY, offsetX, offsetY, scale } = t;
+  const { rotation, mirrorX, mirrorY, offsetX, offsetY, scale, scaleX, scaleY } = t;
   const ox = (offsetX / 100) * (w / 2);
   const oy = (offsetY / 100) * (h / 2);
   c.translate(w / 2 + ox, h / 2 + oy);
   c.rotate((rotation * Math.PI) / 180);
-  c.scale(mirrorX ? -scale : scale, mirrorY ? -scale : scale);
+  const sx = scale * scaleX * (mirrorX ? -1 : 1);
+  const sy = scale * scaleY * (mirrorY ? -1 : 1);
+  c.scale(sx, sy);
   c.translate(-w / 2, -h / 2);
 }
 

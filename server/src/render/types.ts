@@ -14,4 +14,6 @@ export interface Transform {
   offsetX: number;
   offsetY: number;
   scale: number;
+  scaleX: number;
+  scaleY: number;
 }

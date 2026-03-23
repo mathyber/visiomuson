@@ -77,12 +77,14 @@ export class VisualizerEngine {
   }
 
   private applyEffectTransform(t: EffectTransform, w: number, h: number): void {
-    const { rotation, mirrorX, mirrorY, offsetX, offsetY, scale } = t;
+    const { rotation, mirrorX, mirrorY, offsetX, offsetY, scale, scaleX, scaleY } = t;
     const ox = (offsetX / 100) * (w / 2);
     const oy = (offsetY / 100) * (h / 2);
     this.ctx.translate(w / 2 + ox, h / 2 + oy);
     this.ctx.rotate((rotation * Math.PI) / 180);
-    this.ctx.scale(mirrorX ? -scale : scale, mirrorY ? -scale : scale);
+    const sx = scale * scaleX * (mirrorX ? -1 : 1);
+    const sy = scale * scaleY * (mirrorY ? -1 : 1);
+    this.ctx.scale(sx, sy);
     this.ctx.translate(-w / 2, -h / 2);
   }
 

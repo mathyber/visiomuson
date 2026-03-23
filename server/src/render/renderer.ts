@@ -63,10 +63,9 @@ export function renderFrame(
     const oy = (t.offsetY / 100) * (height / 2);
     ctx.translate(cx + ox, cy + oy);
     ctx.rotate((t.rotation * Math.PI) / 180);
-    ctx.scale(
-      t.scale * (t.mirrorX ? -1 : 1),
-      t.scale * (t.mirrorY ? -1 : 1),
-    );
+    const sx = t.scale * t.scaleX * (t.mirrorX ? -1 : 1);
+    const sy = t.scale * t.scaleY * (t.mirrorY ? -1 : 1);
+    ctx.scale(sx, sy);
     ctx.translate(-cx, -cy);
   };
 

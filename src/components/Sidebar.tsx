@@ -349,6 +349,30 @@ export default function Sidebar({
 
               <div className="sb-slider-row">
                 <span className="sb-slider-label">
+                  <span>{t('scaleX')}</span>
+                  <span>{(layer.transform ?? DEFAULT_TRANSFORM).scaleX.toFixed(2)}x</span>
+                </span>
+                <input
+                  type="range" min="0.25" max="4" step="0.05"
+                  value={(layer.transform ?? DEFAULT_TRANSFORM).scaleX}
+                  onChange={(e) => onLayerChange(layer.id, { transform: { scaleX: parseFloat(e.target.value) } })}
+                />
+              </div>
+
+              <div className="sb-slider-row">
+                <span className="sb-slider-label">
+                  <span>{t('scaleY')}</span>
+                  <span>{(layer.transform ?? DEFAULT_TRANSFORM).scaleY.toFixed(2)}x</span>
+                </span>
+                <input
+                  type="range" min="0.25" max="4" step="0.05"
+                  value={(layer.transform ?? DEFAULT_TRANSFORM).scaleY}
+                  onChange={(e) => onLayerChange(layer.id, { transform: { scaleY: parseFloat(e.target.value) } })}
+                />
+              </div>
+
+              <div className="sb-slider-row">
+                <span className="sb-slider-label">
                   <span>{t('offsetX')}</span>
                   <span>{(layer.transform ?? DEFAULT_TRANSFORM).offsetX}</span>
                 </span>
@@ -423,6 +447,30 @@ export default function Sidebar({
             type="range" min="0.25" max="4" step="0.05"
             value={transform.scale}
             onChange={(e) => onTransformChange({ scale: parseFloat(e.target.value) })}
+          />
+        </div>
+
+        <div className="sb-slider-row">
+          <span className="sb-slider-label">
+            <span>{t('scaleX')}</span>
+            <span>{transform.scaleX.toFixed(2)}x</span>
+          </span>
+          <input
+            type="range" min="0.25" max="4" step="0.05"
+            value={transform.scaleX}
+            onChange={(e) => onTransformChange({ scaleX: parseFloat(e.target.value) })}
+          />
+        </div>
+
+        <div className="sb-slider-row">
+          <span className="sb-slider-label">
+            <span>{t('scaleY')}</span>
+            <span>{transform.scaleY.toFixed(2)}x</span>
+          </span>
+          <input
+            type="range" min="0.25" max="4" step="0.05"
+            value={transform.scaleY}
+            onChange={(e) => onTransformChange({ scaleY: parseFloat(e.target.value) })}
           />
         </div>
 

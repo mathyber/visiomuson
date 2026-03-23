@@ -4,7 +4,9 @@ export interface EffectTransform {
   mirrorY: boolean;
   offsetX: number;   // -100..100 (% of half-width)
   offsetY: number;   // -100..100 (% of half-height)
-  scale: number;     // 0.25..4
+  scale: number;     // 0.25..4 (uniform)
+  scaleX: number;    // 0.25..4 (non-uniform)
+  scaleY: number;    // 0.25..4 (non-uniform)
 }
 
 export const DEFAULT_TRANSFORM: EffectTransform = {
@@ -14,4 +16,6 @@ export const DEFAULT_TRANSFORM: EffectTransform = {
   offsetX: 0,
   offsetY: 0,
   scale: 1,
+  scaleX: 1,
+  scaleY: 1,
 };

@@ -20,6 +20,8 @@ const DEFAULT_TRANSFORM: Transform = {
   offsetX: 0,
   offsetY: 0,
   scale: 1,
+  scaleX: 1,
+  scaleY: 1,
 };
 
 const DEFAULT_LAYER: Layer = {
@@ -54,6 +56,8 @@ function parseSettings(raw: unknown): RenderSettings {
       offsetX: typeof r.offsetX === 'number' ? r.offsetX : DEFAULT_TRANSFORM.offsetX,
       offsetY: typeof r.offsetY === 'number' ? r.offsetY : DEFAULT_TRANSFORM.offsetY,
       scale: typeof r.scale === 'number' ? r.scale : DEFAULT_TRANSFORM.scale,
+      scaleX: typeof r.scaleX === 'number' ? r.scaleX : DEFAULT_TRANSFORM.scaleX,
+      scaleY: typeof r.scaleY === 'number' ? r.scaleY : DEFAULT_TRANSFORM.scaleY,
     };
   };
 
