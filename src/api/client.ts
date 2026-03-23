@@ -103,4 +103,6 @@ export interface RenderSettings extends ProjectSettings {
   resolution: string;
   fps: number;
   quality: string;
+  width: number;
+  height: number;
 }

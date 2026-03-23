@@ -440,6 +440,12 @@ export default function App() {
     };
   }, [handleFileLoad, t]);
 
+  const renderResH = RESOLUTION_HEIGHTS[exportResolution] ?? 1080;
+  const renderAr = parseRatio(aspectRatio) ?? [16, 9];
+  const renderResW = Math.round(renderResH * renderAr[0] / renderAr[1]);
+  const renderW = renderResW % 2 === 0 ? renderResW : renderResW - 1;
+  const renderH = renderResH % 2 === 0 ? renderResH : renderResH - 1;
+
   const renderSettings: RenderSettings = {
     effect,
     palette,
@@ -449,6 +455,8 @@ export default function App() {
     resolution: exportResolution,
     fps: recordFps,
     quality: recordQuality,
+    width: renderW,
+    height: renderH,
   };
 
   return (
