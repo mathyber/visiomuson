@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from 'react';
-import { getPaletteNames } from '../visualizer/palettes.js';
+import { getPaletteNames, getPalette, DEFAULT_PALETTE } from '../visualizer/palettes.js';
 import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
 import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
@@ -30,6 +30,7 @@ interface Props {
   volume: number;
   sensitivity: number;
   smoothing: number;
+  backgroundColor: string;
   aspectRatio: AspectRatio;
   transform: EffectTransform;
   // Handlers
@@ -39,6 +40,7 @@ interface Props {
   onVolumeChange: (v: number) => void;
   onSensitivityChange: (v: number) => void;
   onSmoothingChange: (v: number) => void;
+  onBackgroundColorChange: (value: string) => void;
   onLayerAdd: () => void;
   onLayerRemove: (id: string) => void;
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
@@ -78,11 +80,11 @@ function formatRecDuration(ms: number): string {
 export default function Sidebar({
   sourceType, isPlaying, isMicActive, isRecording, recDurationMs,
   currentTime, duration, trackName,
-  layers, volume, sensitivity, smoothing, aspectRatio, transform,
+  layers, volume, sensitivity, smoothing, backgroundColor, aspectRatio, transform,
   exportResolution, onExportResolutionChange,
   recordFps, onRecordFpsChange, recordQuality, onRecordQualityChange,
   onFileLoad, onMicToggle, onPlayPause,
-  onVolumeChange, onSensitivityChange, onSmoothingChange,
+  onVolumeChange, onSensitivityChange, onSmoothingChange, onBackgroundColorChange,
   onLayerAdd, onLayerRemove, onLayerChange, onAspectRatioChange, onTransformChange,
   onRecordToggle, onFullscreen, onSeek,
   mode, onModeChange,
@@ -280,14 +282,74 @@ export default function Sidebar({
             </select>
             <select
               value={layer.palette}
-              onChange={e => onLayerChange(layer.id, { palette: e.target.value })}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (value === 'custom') {
+                  const seeded = (layer.customPalette && layer.customPalette.length > 0)
+                    ? layer.customPalette
+                    : getPalette(layer.palette === 'custom' ? DEFAULT_PALETTE : layer.palette);
+                  onLayerChange(layer.id, { palette: 'custom', customPalette: seeded });
+                } else {
+                  onLayerChange(layer.id, { palette: value });
+                }
+              }}
             >
               {getPaletteNames().map(name => (
                 <option key={name} value={name}>
                   {name.charAt(0).toUpperCase() + name.slice(1)}
                 </option>
               ))}
+              <option value="custom">{t('customPalette')}</option>
             </select>
+
+            {layer.palette === 'custom' && (
+              <div className="custom-palette">
+                <div className="custom-palette-row">
+                  {(layer.customPalette && layer.customPalette.length > 0
+                    ? layer.customPalette
+                    : getPalette(DEFAULT_PALETTE)
+                  ).map((color, colorIdx) => (
+                    <div key={`${layer.id}-color-${colorIdx}`} className="custom-color">
+                      <input
+                        type="color"
+                        value={color}
+                        onChange={(e) => {
+                          const base = (layer.customPalette && layer.customPalette.length > 0)
+                            ? layer.customPalette
+                            : getPalette(DEFAULT_PALETTE);
+                          const next = [...base];
+                          next[colorIdx] = e.target.value;
+                          onLayerChange(layer.id, { customPalette: next });
+                        }}
+                        title={color}
+                      />
+                      <button
+                        className="color-remove"
+                        disabled={(layer.customPalette?.length ?? 0) <= 1}
+                        onClick={() => {
+                          const base = layer.customPalette ?? getPalette(DEFAULT_PALETTE);
+                          if (base.length <= 1) return;
+                          const next = base.filter((_, i) => i !== colorIdx);
+                          onLayerChange(layer.id, { customPalette: next });
+                        }}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    className="color-add"
+                    onClick={() => {
+                      const base = layer.customPalette ?? getPalette(DEFAULT_PALETTE);
+                      const next = [...base, '#ffffff'];
+                      onLayerChange(layer.id, { customPalette: next });
+                    }}
+                  >
+                    + {t('addColor')}
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="sb-slider-row">
               <span className="sb-slider-label">
                 <span>{t('opacity')}</span>
@@ -511,6 +573,22 @@ export default function Sidebar({
           >
             {t('mirrorV')}
           </button>
+        </div>
+      </div>
+
+      {/* Background */}
+      <div className="sb-section">
+        <div className="sb-label">{t('background')}</div>
+        <div className="sb-row" style={{ gap: '8px' }}>
+          <input
+            type="color"
+            value={backgroundColor}
+            onChange={(e) => onBackgroundColorChange(e.target.value)}
+            title={backgroundColor}
+          />
+          <span className="sb-slider-label" style={{ minWidth: '70px' }}>
+            {backgroundColor.toUpperCase()}
+          </span>
         </div>
       </div>
 

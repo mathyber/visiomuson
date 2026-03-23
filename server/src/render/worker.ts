@@ -35,7 +35,7 @@ export async function runRenderJob(
 
     queue.update(jobId, { progress: 5 });
 
-    const { width, height, fps, layers, transform, videoBitrate } = settings;
+    const { width, height, fps, layers, transform, backgroundColor, videoBitrate } = settings;
     const total = frameDataList.length;
 
     // Step 3: Create canvas
@@ -95,6 +95,7 @@ export async function runRenderJob(
         fps,
         layers,
         transform,
+        backgroundColor,
         0, // bgAlpha=0 triggers auto trail alpha
         ctx,
       );

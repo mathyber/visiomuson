@@ -5,6 +5,7 @@ export interface Layer {
   opacity: number;  // 0..1
   blendMode: string; // 'source-over' | 'screen' | 'lighter' | 'multiply'
   transform?: Transform;
+  customPalette?: string[];
 }
 
 export interface Transform {

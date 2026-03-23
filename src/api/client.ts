@@ -88,6 +88,7 @@ export interface Layer {
   opacity: number;  // 0..1
   blendMode: string; // 'source-over' | 'screen' | 'lighter' | 'multiply'
   transform?: EffectTransform;
+  customPalette?: string[];
 }
 
 export interface User {
@@ -107,6 +108,7 @@ export interface Project {
 export interface ProjectSettings {
   layers: Layer[];
   transform: Record<string, unknown>;
+  backgroundColor: string;
   sensitivity: number;
   smoothing: number;
 }

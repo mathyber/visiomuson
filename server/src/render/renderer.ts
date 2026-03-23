@@ -14,6 +14,7 @@ export type EffectName = 'spectrum' | 'waveform' | 'circular';
 export interface RenderSettings {
   layers: Layer[];
   transform: Transform;
+  backgroundColor: string;
   sensitivity: number;
   smoothing: number;
   width: number;
@@ -36,6 +37,19 @@ function trailAlpha(fps: number): number {
   return 1 - Math.pow(0.15, 60 / fps);
 }
 
+function toRgba(color: string, alpha: number): string {
+  const hex = color.trim().replace('#', '');
+  const valid = hex.length === 3 || hex.length === 6;
+  if (!valid) return `rgba(10, 10, 15, ${alpha})`;
+  const full = hex.length === 3
+    ? hex.split('').map(ch => ch + ch).join('')
+    : hex;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 /**
  * Render one frame into the given canvas context.
  * Applies the background trail, transform, and all layers in order.
@@ -47,13 +61,14 @@ export function renderFrame(
   fps: number,
   layers: Layer[],
   transform: Transform,
+  backgroundColor: string,
   bgAlpha: number,
   ctx: SKRSContext2D,
 ): void {
   const alpha = bgAlpha > 0 ? bgAlpha : trailAlpha(fps);
 
   // 1. Trail / background fill
-  ctx.fillStyle = `rgba(10, 10, 15, ${alpha})`;
+  ctx.fillStyle = toRgba(backgroundColor, alpha);
   ctx.fillRect(0, 0, width, height);
 
   const applyTransform = (t: Transform) => {
@@ -77,7 +92,9 @@ export function renderFrame(
     ctx.save();
     if (layer.transform) applyTransform(layer.transform);
     applyTransform(transform);
-    const colors = getPalette(layer.palette as PaletteName);
+    const colors = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
+      ? layer.customPalette
+      : getPalette(layer.palette as PaletteName);
     const effectInstance = effectInstances[layer.effect as EffectName] ?? effectInstances.spectrum;
     effectInstance.draw(ctx, frameData, width, height, colors);
     ctx.restore();

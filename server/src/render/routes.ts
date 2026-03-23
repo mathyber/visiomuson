@@ -46,6 +46,7 @@ function parseSettings(raw: unknown): RenderSettings {
   const sensitivity = typeof s.sensitivity === 'number' ? s.sensitivity : 1.0;
   const smoothing = typeof s.smoothing === 'number' ? s.smoothing : 0.8;
   const videoBitrate = typeof s.videoBitrate === 'number' ? s.videoBitrate : 4000000;
+  const backgroundColor = typeof s.backgroundColor === 'string' ? s.backgroundColor : '#0a0a0f';
 
   const normalizeTransform = (raw: unknown): Transform => {
     const r = raw && typeof raw === 'object' ? (raw as Partial<Transform>) : {};
@@ -72,6 +73,9 @@ function parseSettings(raw: unknown): RenderSettings {
       opacity: typeof l.opacity === 'number' ? Math.max(0, Math.min(1, l.opacity)) : 1,
       blendMode: String(l.blendMode ?? 'source-over'),
       transform: normalizeTransform(l.transform),
+      customPalette: Array.isArray(l.customPalette)
+        ? (l.customPalette as unknown[]).filter(c => typeof c === 'string') as string[]
+        : undefined,
     }));
   } else {
     // Backwards compat: single effect/palette fields map to a single default layer
@@ -82,7 +86,7 @@ function parseSettings(raw: unknown): RenderSettings {
     }];
   }
 
-  return { layers, transform, sensitivity, smoothing, width, height, fps, videoBitrate };
+  return { layers, transform, backgroundColor, sensitivity, smoothing, width, height, fps, videoBitrate };
 }
 
 export default async function renderRoutes(app: FastifyInstance): Promise<void> {

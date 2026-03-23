@@ -28,6 +28,7 @@ const translations = {
     sectionAudio: 'Audio',
     sectionVisual: 'Visual',
     sectionOutput: 'Output',
+    background: 'Background',
     aspectRatio: 'Aspect Ratio',
     fullscreen: 'Fullscreen',
     sectionTransform: 'Transform',
@@ -84,6 +85,8 @@ const translations = {
     blendScreen: 'Screen',
     blendLighter: 'Add',
     blendMultiply: 'Multiply',
+    customPalette: 'Custom',
+    addColor: 'Add Color',
   },
   ru: {
     loadFile: 'Загрузить',
@@ -110,6 +113,7 @@ const translations = {
     sectionAudio: 'Аудио',
     sectionVisual: 'Визуал',
     sectionOutput: 'Запись',
+    background: 'Фон',
     aspectRatio: 'Соотношение',
     fullscreen: 'Полный экран',
     sectionTransform: 'Трансформ',
@@ -166,6 +170,8 @@ const translations = {
     blendScreen: 'Осветление',
     blendLighter: 'Добавление',
     blendMultiply: 'Умножение',
+    customPalette: 'Своя',
+    addColor: 'Цвет',
   },
 } as const;
 

@@ -6,6 +6,7 @@ import OfflineRenderWorkerCtor from './OfflineRenderWorker?worker';
 export interface OfflineRenderSettings {
   layers: Layer[];
   transform: EffectTransform;
+  backgroundColor: string;
   sensitivity: number;
   smoothing: number;
   width: number;
@@ -261,6 +262,7 @@ export async function startOfflineRender(
         audioSampleRate: TARGET_SR,
         audioChannels: resampled.numberOfChannels,
         layers: settings.layers, transform: settings.transform,
+        backgroundColor: settings.backgroundColor,
       },
       [offCanvas],
     );

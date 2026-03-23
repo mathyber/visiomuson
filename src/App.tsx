@@ -63,6 +63,7 @@ export default function App() {
   const [volume, setVolume] = useState(1);
   const [sensitivity, setSensitivity] = useState(1);
   const [smoothing, setSmoothing] = useState(0.8);
+  const [backgroundColor, setBackgroundColor] = useState('#0a0a0f');
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
   const [transform, setTransform] = useState<EffectTransform>({ ...DEFAULT_TRANSFORM });
   const [exportResolution, setExportResolution] = useState<ExportResolution>('1080p');
@@ -85,10 +86,14 @@ export default function App() {
   const [offlineState, setOfflineState] = useState<OfflineState | null>(null);
 
   // Snapshot of current visual settings for offscreen engine initialization
-  const visualSettingsRef = useRef({ layers: [...layers], transform: { ...DEFAULT_TRANSFORM } });
+  const visualSettingsRef = useRef({
+    layers: [...layers],
+    transform: { ...DEFAULT_TRANSFORM },
+    backgroundColor,
+  });
   useEffect(() => {
-    visualSettingsRef.current = { layers, transform };
-  }, [layers, transform]);
+    visualSettingsRef.current = { layers, transform, backgroundColor };
+  }, [layers, transform, backgroundColor]);
 
   const { t } = useT();
 
@@ -142,6 +147,10 @@ export default function App() {
     visualizerRef.current?.setTransform(transform);
     recWorkerRef.current?.postMessage({ type: 'setTransform', transform });
   }, [transform]);
+  useEffect(() => {
+    visualizerRef.current?.setBackgroundColor(backgroundColor);
+    recWorkerRef.current?.postMessage({ type: 'setBackground', backgroundColor });
+  }, [backgroundColor]);
 
   // ── Handlers ──────────────────────────────────────────────
 
@@ -250,7 +259,7 @@ export default function App() {
       const s = visualSettingsRef.current;
       worker.postMessage(
         { type: 'init', canvas: offscreen, width: targetW, height: targetH,
-          fps: recordFps, layers: s.layers, transform: s.transform },
+          fps: recordFps, layers: s.layers, transform: s.transform, backgroundColor: s.backgroundColor },
         [offscreen],
       );
       recWorkerRef.current = worker;
@@ -339,6 +348,7 @@ export default function App() {
 
     startOfflineRender(file, {
       layers: s.layers, transform: s.transform,
+      backgroundColor,
       sensitivity, smoothing,
       width: targetW, height: targetH,
       fps: recordFps, videoBitrate: bitrate,
@@ -385,6 +395,7 @@ export default function App() {
       }));
       setLayers(normalized);
     }
+    setBackgroundColor(typeof s.backgroundColor === 'string' ? s.backgroundColor : '#0a0a0f');
     setSensitivity(s.sensitivity);
     setSmoothing(s.smoothing);
     // Merge transform fields safely — unknown keys are ignored
@@ -399,6 +410,7 @@ export default function App() {
     const settings = {
       layers: s.layers,
       transform: s.transform as Record<string, unknown>,
+      backgroundColor,
       sensitivity,
       smoothing,
     };
@@ -479,6 +491,7 @@ export default function App() {
   const renderSettings: RenderSettings = {
     layers,
     transform: transform as unknown as Record<string, unknown>,
+    backgroundColor,
     sensitivity,
     smoothing,
     resolution: exportResolution,
@@ -560,6 +573,8 @@ export default function App() {
         onVolumeChange={handleVolumeChange}
         onSensitivityChange={handleSensitivityChange}
         onSmoothingChange={handleSmoothingChange}
+        backgroundColor={backgroundColor}
+        onBackgroundColorChange={setBackgroundColor}
         onLayerAdd={handleLayerAdd}
         onLayerRemove={handleLayerRemove}
         onLayerChange={handleLayerChange}

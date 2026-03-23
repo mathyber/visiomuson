@@ -15,6 +15,19 @@ const EFFECTS: Record<EffectName, BaseEffect> = {
   circular: new CircularSpectrum(),
 };
 
+function toRgba(color: string, alpha: number): string {
+  const hex = color.trim().replace('#', '');
+  const valid = hex.length === 3 || hex.length === 6;
+  if (!valid) return `rgba(10, 10, 15, ${alpha})`;
+  const full = hex.length === 3
+    ? hex.split('').map(ch => ch + ch).join('')
+    : hex;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 export class VisualizerEngine {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -24,6 +37,7 @@ export class VisualizerEngine {
   private getAudioData: (() => AudioData | null) | null = null;
   private dpr: number;
   private globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
+  private backgroundColor = '#0a0a0f';
   private fixedSize: { width: number; height: number } | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -45,6 +59,10 @@ export class VisualizerEngine {
 
   setTransform(t: Partial<EffectTransform>): void {
     this.globalTransform = { ...this.globalTransform, ...t };
+  }
+
+  setBackgroundColor(color: string): void {
+    this.backgroundColor = color;
   }
 
   setAudioDataSource(getter: () => AudioData | null): void {
@@ -99,7 +117,7 @@ export class VisualizerEngine {
 
     // Background fill is not transformed — always covers the full canvas for trail effect
     // Alpha matches server formula: 1 - 0.15^(60/fps), assumes ~60fps RAF
-    this.ctx.fillStyle = 'rgba(10, 10, 15, 0.85)';
+    this.ctx.fillStyle = toRgba(this.backgroundColor, 0.85);
     this.ctx.fillRect(0, 0, w, h);
 
     const data = this.getAudioData?.();
@@ -109,9 +127,12 @@ export class VisualizerEngine {
         this.ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
         this.ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
         const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
+        const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
+          ? layer.customPalette
+          : getPalette(layer.palette);
         this.applyEffectTransform(layerTransform, w, h);
         this.applyEffectTransform(this.globalTransform, w, h);
-        EFFECTS[layer.effect as EffectName]?.draw(this.ctx, data, w, h, getPalette(layer.palette));
+        EFFECTS[layer.effect as EffectName]?.draw(this.ctx, data, w, h, palette);
         this.ctx.restore();
       }
     }

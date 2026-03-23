@@ -18,7 +18,7 @@ type InitMsg = {
   width: number; height: number; fps: number; totalFrames: number;
   videoBitrate: number;
   audioSampleRate: number; audioChannels: number;
-  layers: Layer[]; transform: EffectTransform;
+  layers: Layer[]; transform: EffectTransform; backgroundColor: string;
 };
 type FrameMsg    = { type: 'frame'; frameIndex: number; audioData: AudioData };
 type AudioPCMMsg = { type: 'audioPCM'; left: Float32Array; right: Float32Array; sampleRate: number; numFrames: number };
@@ -41,6 +41,7 @@ let width = 0, height = 0, fps = 30, totalFrames = 0;
 let bgAlpha = trailAlpha(30);
 let layers: Layer[] = [];
 let globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
+let backgroundColor = '#0a0a0f';
 let videoEncoder: VideoEncoder | null = null;
 let audioEncoder: AudioEncoder | null = null;
 let muxer: Muxer<ArrayBufferTarget> | null = null;
@@ -65,19 +66,35 @@ function applyTransform(
   c.translate(-w / 2, -h / 2);
 }
 
+function toRgba(color: string, alpha: number): string {
+  const hex = color.trim().replace('#', '');
+  const valid = hex.length === 3 || hex.length === 6;
+  if (!valid) return `rgba(10, 10, 15, ${alpha})`;
+  const full = hex.length === 3
+    ? hex.split('').map(ch => ch + ch).join('')
+    : hex;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 function renderScene(data: AudioData): void {
   if (!ctx) return;
   ctx.save();
-  ctx.fillStyle = `rgba(10, 10, 15, ${bgAlpha})`;
+  ctx.fillStyle = toRgba(backgroundColor, bgAlpha);
   ctx.fillRect(0, 0, width, height);
   for (const layer of layers) {
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
     ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
     const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
+    const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
+      ? layer.customPalette
+      : getPalette(layer.palette);
     applyTransform(ctx, layerTransform, width, height);
     applyTransform(ctx, globalTransform, width, height);
-    EFFECTS[layer.effect as EffectName]?.draw(ctx, data, width, height, getPalette(layer.palette));
+    EFFECTS[layer.effect as EffectName]?.draw(ctx, data, width, height, palette);
     ctx.restore();
   }
   ctx.restore();
@@ -109,6 +126,7 @@ self.onmessage = async (e: MessageEvent<WorkerInMsg>) => {
       bgAlpha = trailAlpha(fps);
       layers = msg.layers;
       globalTransform = msg.transform;
+      backgroundColor = msg.backgroundColor;
       canvas = msg.canvas;
       ctx = canvas.getContext('2d');
       framesEncoded = 0; audioReady = false; videoReady = false;
