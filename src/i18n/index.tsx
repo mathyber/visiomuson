@@ -23,6 +23,13 @@ const translations = {
     failedToLoadAudio: 'Failed to load audio file. Please try a different format.',
     micDenied: 'Microphone access was denied. Please allow it and try again.',
     pleaseDropAudio: 'Please drop an audio file.',
+    sectionSource: 'Source',
+    sectionPlayback: 'Playback',
+    sectionAudio: 'Audio',
+    sectionVisual: 'Visual',
+    sectionOutput: 'Output',
+    aspectRatio: 'Aspect Ratio',
+    fullscreen: 'Fullscreen',
   },
   ru: {
     loadFile: 'Загрузить',
@@ -44,6 +51,13 @@ const translations = {
     failedToLoadAudio: 'Не удалось загрузить аудио. Попробуй другой формат.',
     micDenied: 'Доступ к микрофону запрещён. Разреши и попробуй снова.',
     pleaseDropAudio: 'Перетащи аудио файл.',
+    sectionSource: 'Источник',
+    sectionPlayback: 'Воспроизведение',
+    sectionAudio: 'Аудио',
+    sectionVisual: 'Визуал',
+    sectionOutput: 'Запись',
+    aspectRatio: 'Соотношение',
+    fullscreen: 'Полный экран',
   },
 } as const;
 

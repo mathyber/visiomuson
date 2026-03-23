@@ -5,12 +5,11 @@ import type { PaletteName } from './visualizer/palettes.js';
 import { VideoRecorder } from './recorder/VideoRecorder.js';
 import type { AudioSourceType } from './audio/types.js';
 import { useT } from './i18n/index.js';
-import Header from './components/Header.js';
-import CanvasArea from './components/CanvasArea.js';
-import ControlsPanel from './components/ControlsPanel.js';
+import Sidebar from './components/Sidebar.js';
+import CanvasArea, { type AspectRatio } from './components/CanvasArea.js';
 
 export default function App() {
-  // Imperative refs — audio engine objects managed outside React
+  // Imperative refs — audio engine lives outside React
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioManagerRef = useRef<AudioSourceManager | null>(null);
   const visualizerRef = useRef<VisualizerEngine | null>(null);
@@ -18,7 +17,7 @@ export default function App() {
   const recordAudioDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // UI state
+  // Playback state
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMicActive, setIsMicActive] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -35,6 +34,7 @@ export default function App() {
   const [volume, setVolume] = useState(1);
   const [sensitivity, setSensitivity] = useState(1);
   const [smoothing, setSmoothing] = useState(0.8);
+  const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
 
   const { t } = useT();
 
@@ -49,14 +49,8 @@ export default function App() {
       setDuration(state.duration);
       setSourceType(state.sourceType);
     });
-
-    am.on('timeupdate', (state) => {
-      setCurrentTime(state.currentTime);
-    });
-
-    am.on('ended', () => {
-      setIsPlaying(false);
-    });
+    am.on('timeupdate', (state) => { setCurrentTime(state.currentTime); });
+    am.on('ended', () => { setIsPlaying(false); });
 
     return () => { am.destroy(); };
   }, []);
@@ -68,12 +62,10 @@ export default function App() {
 
     const viz = new VisualizerEngine(canvas);
     visualizerRef.current = viz;
-
     viz.setAudioDataSource(() => {
       const analyser = audioManagerRef.current?.getAnalyser();
       return analyser ? analyser.getAudioData() : null;
     });
-
     viz.start();
     recorderRef.current = new VideoRecorder(canvas);
 
@@ -84,7 +76,8 @@ export default function App() {
   useEffect(() => { visualizerRef.current?.setEffect(effect); }, [effect]);
   useEffect(() => { visualizerRef.current?.setPalette(palette); }, [palette]);
 
-  // Handlers
+  // ── Handlers ──────────────────────────────────────────────
+
   const handleFileLoad = useCallback(async (file: File) => {
     const am = audioManagerRef.current;
     if (!am) return;
@@ -118,11 +111,7 @@ export default function App() {
   const handlePlayPause = useCallback(() => {
     const am = audioManagerRef.current;
     if (!am) return;
-    if (am.getState().isPlaying) {
-      am.pause();
-    } else {
-      am.play();
-    }
+    if (am.getState().isPlaying) { am.pause(); } else { am.play(); }
   }, []);
 
   const handleVolumeChange = useCallback((v: number) => {
@@ -151,7 +140,6 @@ export default function App() {
 
     const ctx = am?.getContext();
     const analyser = am?.getAnalyser();
-
     if (ctx && analyser) {
       const dest = recorder.createAudioDestination(ctx);
       recordAudioDestRef.current = dest;
@@ -162,7 +150,6 @@ export default function App() {
 
     recorder.start(recordAudioDestRef.current);
     setIsRecording(true);
-
     recTimerRef.current = setInterval(() => {
       setRecDurationMs(recorder.getDurationMs());
     }, 500);
@@ -171,22 +158,15 @@ export default function App() {
   const stopRecording = useCallback(async () => {
     const recorder = recorderRef.current;
     if (!recorder) return;
-
-    if (recTimerRef.current !== null) {
-      clearInterval(recTimerRef.current);
-      recTimerRef.current = null;
-    }
-
+    if (recTimerRef.current !== null) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
     try {
       const result = await recorder.stop();
       setIsRecording(false);
       setRecDurationMs(0);
-
       if (recordAudioDestRef.current) {
         audioManagerRef.current?.getAnalyser()?.analyser.disconnect(recordAudioDestRef.current);
         recordAudioDestRef.current = null;
       }
-
       const ext = result.mimeType.includes('mp4') ? 'mp4' : 'webm';
       const url = URL.createObjectURL(result.blob);
       const a = document.createElement('a');
@@ -194,31 +174,23 @@ export default function App() {
       a.download = `musiclights-${Date.now()}.${ext}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    } catch (err) {
-      console.error('Recording failed:', err);
-    }
+    } catch (err) { console.error('Recording failed:', err); }
   }, []);
 
   const handleRecordToggle = useCallback(() => {
-    if (recorderRef.current?.getState() === 'recording') {
-      stopRecording();
-    } else {
-      startRecording();
-    }
+    if (recorderRef.current?.getState() === 'recording') { stopRecording(); } else { startRecording(); }
   }, [startRecording, stopRecording]);
 
   const handleFullscreen = useCallback(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const wrapper = canvas.parentElement;
+    const wrapper = canvasRef.current?.parentElement;
     if (!document.fullscreenElement) {
-      (wrapper ?? canvas).requestFullscreen().catch(err => console.error('Fullscreen failed:', err));
+      wrapper?.requestFullscreen().catch(err => console.error('Fullscreen failed:', err));
     } else {
       document.exitFullscreen();
     }
   }, []);
 
-  // Stable ref trick for keyboard handler to avoid stale closures
+  // Stable ref trick for keyboard handler (avoids stale closures)
   const handlersRef = useRef({ handlePlayPause, handleFullscreen, handleRecordToggle, setEffect });
   useEffect(() => {
     handlersRef.current = { handlePlayPause, handleFullscreen, handleRecordToggle, setEffect };
@@ -244,27 +216,19 @@ export default function App() {
   // Drag and drop
   useEffect(() => {
     let dragCounter = 0;
-
     const onDragEnter = (e: DragEvent) => { e.preventDefault(); dragCounter++; setIsDragOver(true); };
     const onDragLeave = () => { dragCounter--; if (dragCounter <= 0) { dragCounter = 0; setIsDragOver(false); } };
     const onDragOver = (e: DragEvent) => { e.preventDefault(); };
     const onDrop = (e: DragEvent) => {
-      e.preventDefault();
-      dragCounter = 0;
-      setIsDragOver(false);
+      e.preventDefault(); dragCounter = 0; setIsDragOver(false);
       const file = e.dataTransfer?.files[0];
-      if (file?.type.startsWith('audio/')) {
-        handleFileLoad(file);
-      } else if (file) {
-        alert(t('pleaseDropAudio'));
-      }
+      if (file?.type.startsWith('audio/')) { handleFileLoad(file); }
+      else if (file) { alert(t('pleaseDropAudio')); }
     };
-
     document.addEventListener('dragenter', onDragEnter);
     document.addEventListener('dragleave', onDragLeave);
     document.addEventListener('dragover', onDragOver);
     document.addEventListener('drop', onDrop);
-
     return () => {
       document.removeEventListener('dragenter', onDragEnter);
       document.removeEventListener('dragleave', onDragLeave);
@@ -275,25 +239,21 @@ export default function App() {
 
   return (
     <div id="app">
-      <Header
-        trackName={trackName}
-        isMicActive={isMicActive}
-        isRecording={isRecording}
-        recDurationMs={recDurationMs}
-      />
-      <CanvasArea canvasRef={canvasRef} isDragOver={isDragOver} />
-      <ControlsPanel
+      <Sidebar
         sourceType={sourceType}
         isPlaying={isPlaying}
         isMicActive={isMicActive}
         isRecording={isRecording}
+        recDurationMs={recDurationMs}
         currentTime={currentTime}
         duration={duration}
+        trackName={trackName}
         effect={effect}
         palette={palette}
         volume={volume}
         sensitivity={sensitivity}
         smoothing={smoothing}
+        aspectRatio={aspectRatio}
         onFileLoad={handleFileLoad}
         onMicToggle={handleMicToggle}
         onPlayPause={handlePlayPause}
@@ -302,9 +262,15 @@ export default function App() {
         onSmoothingChange={handleSmoothingChange}
         onEffectChange={setEffect}
         onPaletteChange={setPalette}
+        onAspectRatioChange={setAspectRatio}
         onRecordToggle={handleRecordToggle}
         onFullscreen={handleFullscreen}
         onSeek={handleSeek}
+      />
+      <CanvasArea
+        canvasRef={canvasRef}
+        isDragOver={isDragOver}
+        aspectRatio={aspectRatio}
       />
     </div>
   );
