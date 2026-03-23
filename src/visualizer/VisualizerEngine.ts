@@ -113,6 +113,7 @@ export class VisualizerEngine {
     this.ctx.scale(this.dpr, this.dpr);
 
     // Background fill is not transformed — always covers the full canvas for trail effect
+    // Alpha matches server formula: 1 - 0.15^(60/fps), assumes ~60fps RAF
     this.ctx.fillStyle = 'rgba(10, 10, 15, 0.85)';
     this.ctx.fillRect(0, 0, w, h);
 

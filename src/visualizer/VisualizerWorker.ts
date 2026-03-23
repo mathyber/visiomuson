@@ -69,10 +69,10 @@ function startLoop(): void {
 }
 
 type WorkerMsg =
-  | { type: 'init'; canvas: OffscreenCanvas; width: number; height: number; fps: number; effect: EffectName; palette: PaletteName; transform: EffectTransform }
+  | { type: 'init'; canvas: OffscreenCanvas; width: number; height: number; fps: number; effect: EffectName; palette: PaletteName; colors?: string[]; transform: EffectTransform }
   | { type: 'audioData'; data: AudioData }
   | { type: 'setEffect'; effect: EffectName }
-  | { type: 'setPalette'; palette: PaletteName }
+  | { type: 'setPalette'; palette: PaletteName; colors?: string[] }
   | { type: 'setTransform'; transform: EffectTransform }
   | { type: 'stop' };
 
@@ -86,7 +86,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       bgAlpha = trailAlpha(msg.fps);
       ctx = msg.canvas.getContext('2d');
       currentEffect = msg.effect;
-      currentPalette = getPalette(msg.palette);
+      currentPalette = msg.colors ? [...msg.colors] : getPalette(msg.palette);
       transform = msg.transform;
       startLoop();
       break;
@@ -97,7 +97,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       currentEffect = msg.effect;
       break;
     case 'setPalette':
-      currentPalette = getPalette(msg.palette);
+      currentPalette = msg.colors ? [...msg.colors] : getPalette(msg.palette);
       break;
     case 'setTransform':
       transform = msg.transform;

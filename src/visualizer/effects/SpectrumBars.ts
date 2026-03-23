@@ -2,7 +2,7 @@ import { BaseEffect } from '../BaseEffect.js';
 import type { Ctx2D } from '../BaseEffect.js';
 import type { AudioData } from '../../audio/types.js';
 
-const BAR_COUNT = 128;
+const BAR_DENSITY = 10; // pixels per bar at reference width (1280px)
 const BAR_GAP_RATIO = 0.25;
 const CORNER_RADIUS = 3;
 
@@ -16,6 +16,7 @@ export class SpectrumBars extends BaseEffect {
     height: number,
     palette: string[],
   ): void {
+    const BAR_COUNT = Math.max(64, Math.min(512, Math.round(width / BAR_DENSITY)));
     const brightness = data.isBeat ? 1.4 : 1.0;
     const totalWidth = width / BAR_COUNT;
     const barWidth = totalWidth * (1 - BAR_GAP_RATIO);

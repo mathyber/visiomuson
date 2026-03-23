@@ -2,13 +2,17 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { AudioSourceManager } from './audio/AudioSourceManager.js';
 import { VisualizerEngine, DEFAULT_TRANSFORM, type EffectName, type EffectTransform } from './visualizer/VisualizerEngine.js';
 import type { PaletteName } from './visualizer/palettes.js';
+import { initPalettes, getPalette } from './visualizer/palettes.js';
 import { VideoRecorder } from './recorder/VideoRecorder.js';
 import type { AudioSourceType } from './audio/types.js';
 import { useT } from './i18n/index.js';
-import Sidebar from './components/Sidebar.js';
+import Sidebar, { type AppMode } from './components/Sidebar.js';
 import CanvasArea, { parseRatio, type AspectRatio } from './components/CanvasArea.js';
 import VisualizerWorkerCtor from './visualizer/VisualizerWorker?worker';
 import { startOfflineRender } from './offline/OfflineRenderer.js';
+import { useAuth } from './auth/AuthContext.js';
+import { api, type Project, type RenderSettings } from './api/client.js';
+import AuthModal from './components/AuthModal.js';
 
 export type ExportResolution = 'screen' | '720p' | '1080p' | '1440p' | '4k';
 export type RecordFps = 30 | 60;
@@ -49,6 +53,8 @@ export default function App() {
   const [trackName, setTrackName] = useState('');
   const [sourceType, setSourceType] = useState<AudioSourceType>('none');
   const [isDragOver, setIsDragOver] = useState(false);
+  // Expose the actual File object for ExportPanel
+  const [loadedFile, setLoadedFile] = useState<File | null>(null);
 
   // Visual settings
   const [effect, setEffect] = useState<EffectName>('spectrum');
@@ -61,6 +67,15 @@ export default function App() {
   const [exportResolution, setExportResolution] = useState<ExportResolution>('1080p');
   const [recordFps, setRecordFps] = useState<RecordFps>(60);
   const [recordQuality, setRecordQuality] = useState<RecordQuality>('high');
+
+  // Mode
+  const [mode, setMode] = useState<AppMode>('live');
+
+  // Project mode
+  const [currentProject, setCurrentProject] = useState<Project | null>(null);
+  const [showAuthModal, setShowAuthModal] = useState(false);
+
+  const { user } = useAuth();
 
   type OfflineState =
     | { status: 'rendering'; framesEncoded: number; totalFrames: number }
@@ -75,6 +90,13 @@ export default function App() {
   }, [effect, palette, transform]);
 
   const { t } = useT();
+
+  // Fetch server config once on mount to hydrate palette definitions
+  useEffect(() => {
+    api.config.get()
+      .then(cfg => initPalettes(cfg.palettes))
+      .catch(() => {}); // silently use fallback
+  }, []);
 
   // Init audio manager
   useEffect(() => {
@@ -117,7 +139,7 @@ export default function App() {
   }, [effect]);
   useEffect(() => {
     visualizerRef.current?.setPalette(palette);
-    recWorkerRef.current?.postMessage({ type: 'setPalette', palette });
+    recWorkerRef.current?.postMessage({ type: 'setPalette', palette, colors: getPalette(palette) });
   }, [palette]);
   useEffect(() => {
     visualizerRef.current?.setTransform(transform);
@@ -133,6 +155,7 @@ export default function App() {
       setIsMicActive(false);
       await am.loadFile(file);
       loadedFileRef.current = file;
+      setLoadedFile(file);
       setTrackName(file.name.replace(/\.[^/.]+$/, ''));
       setIsPlaying(false);
     } catch {
@@ -333,6 +356,43 @@ export default function App() {
     }
   }, []);
 
+  // Apply all settings from a loaded project to the visualizer
+  const handleProjectLoad = useCallback((project: Project) => {
+    const s = project.settings;
+    setEffect(s.effect as EffectName);
+    setPalette(s.palette as PaletteName);
+    setSensitivity(s.sensitivity);
+    setSmoothing(s.smoothing);
+    // Merge transform fields safely — unknown keys are ignored
+    setTransform(prev => ({ ...prev, ...(s.transform as Partial<EffectTransform>) }));
+    audioManagerRef.current?.setSensitivity(s.sensitivity);
+    audioManagerRef.current?.setSmoothing(s.smoothing);
+    setCurrentProject(project);
+  }, []);
+
+  const handleProjectSave = useCallback(async (name: string) => {
+    const s = visualSettingsRef.current;
+    const settings = {
+      effect: s.effect,
+      palette: s.palette,
+      transform: s.transform as Record<string, unknown>,
+      sensitivity,
+      smoothing,
+    };
+    if (currentProject?.id) {
+      const updated = await api.projects.update(currentProject.id, { name, settings });
+      setCurrentProject(updated);
+    } else {
+      const created = await api.projects.create({ name, settings });
+      setCurrentProject(created);
+    }
+  }, [currentProject, sensitivity, smoothing]);
+
+  // Opens the auth modal — only called when the user is a guest and wants to log in
+  const handleAuthRequest = useCallback(() => {
+    setShowAuthModal(true);
+  }, []);
+
   // Stable ref trick for keyboard handler (avoids stale closures)
   const handlersRef = useRef({ handlePlayPause, handleFullscreen, handleRecordToggle, setEffect });
   useEffect(() => {
@@ -380,6 +440,17 @@ export default function App() {
     };
   }, [handleFileLoad, t]);
 
+  const renderSettings: RenderSettings = {
+    effect,
+    palette,
+    transform: transform as unknown as Record<string, unknown>,
+    sensitivity,
+    smoothing,
+    resolution: exportResolution,
+    fps: recordFps,
+    quality: recordQuality,
+  };
+
   return (
     <div id="app">
       {offlineState && (
@@ -416,6 +487,11 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {showAuthModal && (
+        <AuthModal onClose={() => setShowAuthModal(false)} />
+      )}
+
       <Sidebar
         sourceType={sourceType}
         isPlaying={isPlaying}
@@ -453,6 +529,15 @@ export default function App() {
         onSeek={handleSeek}
         isOfflineRendering={offlineState?.status === 'rendering'}
         onOfflineExport={handleOfflineExport}
+        mode={mode}
+        onModeChange={setMode}
+        loadedFile={loadedFile}
+        user={user}
+        currentProject={currentProject}
+        onProjectLoad={handleProjectLoad}
+        onProjectSave={handleProjectSave}
+        onAuthRequest={handleAuthRequest}
+        renderSettings={renderSettings}
       />
       <CanvasArea
         canvasRef={canvasRef}

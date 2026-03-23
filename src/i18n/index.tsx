@@ -49,6 +49,29 @@ const translations = {
     exportComplete: 'Done! Downloading…',
     exportFailed: 'Export failed',
     exportClose: 'Close',
+    // Project mode
+    projectMode: 'Project',
+    liveMode: 'Live',
+    saveProject: 'Save',
+    loadProject: 'Load',
+    newProject: 'New Project',
+    untitledProject: 'Untitled',
+    loginToSave: 'Log in to save projects',
+    login: 'Log In',
+    register: 'Register',
+    logout: 'Log Out',
+    email: 'Email',
+    password: 'Password',
+    confirmPassword: 'Confirm Password',
+    passwordMismatch: 'Passwords do not match',
+    authError: 'Authentication failed',
+    exportVideo: 'Export Video',
+    exportProgress: 'Rendering\u2026',
+    exportDone: 'Done! Downloading\u2026',
+    exportError: 'Export failed',
+    noProjects: 'No saved projects',
+    clickToRename: 'Click to rename',
+    loadFileFirst: 'Load an audio file first',
   },
   ru: {
     loadFile: 'Загрузить',
@@ -96,6 +119,29 @@ const translations = {
     exportComplete: 'Готово! Скачивание…',
     exportFailed: 'Ошибка экспорта',
     exportClose: 'Закрыть',
+    // Project mode
+    projectMode: 'Проект',
+    liveMode: 'Лайв',
+    saveProject: 'Сохр.',
+    loadProject: 'Загр.',
+    newProject: 'Новый проект',
+    untitledProject: 'Без названия',
+    loginToSave: 'Войдите чтобы сохранять',
+    login: 'Войти',
+    register: 'Регистр.',
+    logout: 'Выйти',
+    email: 'Email',
+    password: 'Пароль',
+    confirmPassword: 'Повторите пароль',
+    passwordMismatch: 'Пароли не совпадают',
+    authError: 'Ошибка авторизации',
+    exportVideo: 'Экспорт видео',
+    exportProgress: 'Рендер…',
+    exportDone: 'Готово! Скачивание…',
+    exportError: 'Ошибка экспорта',
+    noProjects: 'Нет сохранённых проектов',
+    clickToRename: 'Нажми чтобы переименовать',
+    loadFileFirst: 'Сначала загрузи аудио файл',
   },
 } as const;
 
@@ -113,8 +159,21 @@ const LangContext = createContext<LangCtx>({
   t: (key) => key,
 });
 
+const LANG_KEY = 'ml_lang';
+
+function detectLang(): Lang {
+  const saved = localStorage.getItem(LANG_KEY);
+  if (saved === 'ru' || saved === 'en') return saved;
+  return navigator.language.startsWith('ru') ? 'ru' : 'en';
+}
+
 export function LangProvider({ children }: { children: ReactNode }) {
-  const [lang, setLang] = useState<Lang>('en');
+  const [lang, setLangState] = useState<Lang>(detectLang);
+
+  const setLang = (l: Lang) => {
+    setLangState(l);
+    localStorage.setItem(LANG_KEY, l);
+  };
 
   const value = useMemo<LangCtx>(
     () => ({ lang, setLang, t: (key) => translations[lang][key] }),

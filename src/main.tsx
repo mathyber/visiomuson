@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LangProvider } from './i18n/index.js';
+import { AuthProvider } from './auth/AuthContext.js';
 import App from './App.js';
 import './styles.css';
 
@@ -9,8 +10,10 @@ if (!rootEl) throw new Error('#root not found');
 
 createRoot(rootEl).render(
   <StrictMode>
-    <LangProvider>
-      <App />
-    </LangProvider>
+    <AuthProvider>
+      <LangProvider>
+        <App />
+      </LangProvider>
+    </AuthProvider>
   </StrictMode>,
 );

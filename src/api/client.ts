@@ -1,0 +1,106 @@
+const BASE = '';
+
+// Cookie-based auth is primary; this token is a placeholder for future Bearer flows.
+let _authToken: string | null = null;
+export const setAuthToken = (token: string | null) => { _authToken = token; };
+export const getAuthToken = () => _authToken;
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(init?.headers as Record<string, string> | undefined),
+  };
+  if (_authToken) headers['Authorization'] = `Bearer ${_authToken}`;
+
+  const res = await fetch(BASE + path, {
+    ...init,
+    credentials: 'include',
+    headers,
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { message?: string }).message ?? `HTTP ${res.status}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  config: {
+    get: () => request<{ palettes: Record<string, string[]>; effects: string[] }>('/api/config'),
+  },
+  auth: {
+    register: (email: string, password: string) =>
+      request<{ user: User; accessToken: string }>('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      }),
+    login: (email: string, password: string) =>
+      request<{ user: User; accessToken: string }>('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      }),
+    logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
+    me: () => request<{ user: User }>('/api/auth/me'),
+    refresh: () => request<{ accessToken: string }>('/api/auth/refresh', { method: 'POST' }),
+  },
+  projects: {
+    list: () => request<Project[]>('/api/projects'),
+    create: (data: Partial<Project>) =>
+      request<Project>('/api/projects', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id: string, data: Partial<Project>) =>
+      request<Project>(`/api/projects/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    delete: (id: string) => request<void>(`/api/projects/${id}`, { method: 'DELETE' }),
+    uploadAudio: (id: string, file: File) => {
+      const form = new FormData();
+      form.append('audio', file);
+      return fetch(`${BASE}/api/projects/${id}/audio`, {
+        method: 'POST',
+        body: form,
+        credentials: 'include',
+      }).then(r => r.json()) as Promise<unknown>;
+    },
+  },
+  render: {
+    start: (audioFile: File, settings: RenderSettings) => {
+      const form = new FormData();
+      form.append('audio', audioFile);
+      form.append('settings', JSON.stringify(settings));
+      return fetch(`${BASE}/api/render`, {
+        method: 'POST',
+        body: form,
+        credentials: 'include',
+      }).then(r => r.json()) as Promise<{ jobId: string }>;
+    },
+    status: (jobId: string) =>
+      request<{ status: string; progress: number; error?: string }>(`/api/render/${jobId}`),
+    downloadUrl: (jobId: string) => `${BASE}/api/render/${jobId}/download`,
+  },
+};
+
+export interface User {
+  id: string;
+  email: string;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  audioFileName?: string;
+  settings: ProjectSettings;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ProjectSettings {
+  effect: string;
+  palette: string;
+  transform: Record<string, unknown>;
+  sensitivity: number;
+  smoothing: number;
+}
+
+export interface RenderSettings extends ProjectSettings {
+  resolution: string;
+  fps: number;
+  quality: string;
+}

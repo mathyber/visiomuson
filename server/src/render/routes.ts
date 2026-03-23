@@ -1,0 +1,207 @@
+import type { FastifyInstance } from 'fastify';
+import multipart from '@fastify/multipart';
+import { createReadStream, existsSync, mkdirSync } from 'fs';
+import { join, extname } from 'path';
+import { nanoid } from 'nanoid';
+import { db } from '../db/client.js';
+import { renderJobs } from '../db/schema.js';
+import { eq } from 'drizzle-orm';
+import { optionalAuth } from '../auth/middleware.js';
+import { queue } from './queue.js';
+import { runRenderJob } from './worker.js';
+import type { RenderSettings } from './worker.js';
+import type { EffectName, Transform } from './renderer.js';
+import type { PaletteName } from './palettes.js';
+import { config } from '../config.js';
+
+const DEFAULT_TRANSFORM: Transform = {
+  rotation: 0,
+  mirrorX: false,
+  mirrorY: false,
+  offsetX: 0,
+  offsetY: 0,
+  scale: 1,
+};
+
+function parseSettings(raw: unknown): RenderSettings {
+  if (!raw || typeof raw !== 'object') {
+    throw new Error('settings must be a JSON object');
+  }
+
+  const s = raw as Record<string, unknown>;
+
+  const effect = (s.effect as EffectName | undefined) ?? 'spectrum';
+  const palette = (s.palette as PaletteName | undefined) ?? 'neon';
+  const width = typeof s.width === 'number' ? s.width : 1280;
+  const height = typeof s.height === 'number' ? s.height : 720;
+  const fps = typeof s.fps === 'number' ? s.fps : 30;
+  const sensitivity = typeof s.sensitivity === 'number' ? s.sensitivity : 1.0;
+  const smoothing = typeof s.smoothing === 'number' ? s.smoothing : 0.8;
+  const videoBitrate = typeof s.videoBitrate === 'number' ? s.videoBitrate : 4000000;
+
+  const rawTransform = s.transform && typeof s.transform === 'object'
+    ? (s.transform as Partial<Transform>)
+    : {};
+
+  const transform: Transform = {
+    rotation: typeof rawTransform.rotation === 'number' ? rawTransform.rotation : DEFAULT_TRANSFORM.rotation,
+    mirrorX: typeof rawTransform.mirrorX === 'boolean' ? rawTransform.mirrorX : DEFAULT_TRANSFORM.mirrorX,
+    mirrorY: typeof rawTransform.mirrorY === 'boolean' ? rawTransform.mirrorY : DEFAULT_TRANSFORM.mirrorY,
+    offsetX: typeof rawTransform.offsetX === 'number' ? rawTransform.offsetX : DEFAULT_TRANSFORM.offsetX,
+    offsetY: typeof rawTransform.offsetY === 'number' ? rawTransform.offsetY : DEFAULT_TRANSFORM.offsetY,
+    scale: typeof rawTransform.scale === 'number' ? rawTransform.scale : DEFAULT_TRANSFORM.scale,
+  };
+
+  return { effect, palette, transform, sensitivity, smoothing, width, height, fps, videoBitrate };
+}
+
+export default async function renderRoutes(app: FastifyInstance): Promise<void> {
+  await app.register(multipart, { limits: { fileSize: 500 * 1024 * 1024 } });
+
+  // POST / — create a render job
+  app.post('/', { preHandler: [optionalAuth] }, async (request, reply) => {
+    const jobId = nanoid();
+    const jobOutputDir = join(config.outputsDir, jobId);
+    mkdirSync(jobOutputDir, { recursive: true });
+
+    // Parse multipart: audio file + settings JSON field
+    const parts = request.parts();
+    let audioFilePath: string | null = null;
+    let rawSettings: unknown = null;
+
+    for await (const part of parts) {
+      if (part.type === 'file' && part.fieldname === 'audio') {
+        const ext = extname(part.filename) || '.bin';
+        audioFilePath = join(jobOutputDir, `input${ext}`);
+
+        const { createWriteStream } = await import('fs');
+        const { pipeline } = await import('stream/promises');
+        await pipeline(part.file, createWriteStream(audioFilePath));
+      } else if (part.type === 'field' && part.fieldname === 'settings') {
+        try {
+          rawSettings = JSON.parse(part.value as string);
+        } catch {
+          return reply.status(400).send({ error: 'settings must be valid JSON' });
+        }
+      }
+    }
+
+    if (!audioFilePath) {
+      return reply.status(400).send({ error: 'audio file is required' });
+    }
+
+    let settings: RenderSettings;
+    try {
+      settings = parseSettings(rawSettings ?? {});
+    } catch (err) {
+      return reply.status(400).send({ error: String(err) });
+    }
+
+    const outputPath = join(jobOutputDir, 'output.webm');
+    const now = Date.now();
+
+    // Persist job to DB
+    db.insert(renderJobs)
+      .values({
+        id: jobId,
+        projectId: null,
+        userId: request.userId,
+        status: 'queued',
+        progress: 0,
+        settings: JSON.stringify(settings),
+        createdAt: now,
+      })
+      .run();
+
+    // Register in in-memory queue
+    queue.add(jobId);
+
+    // Fire and forget — errors are captured and stored in queue
+    runRenderJob(jobId, audioFilePath, settings, outputPath).then(() => {
+      db.update(renderJobs)
+        .set({ status: 'done', progress: 100, outputPath, completedAt: Date.now() })
+        .where(eq(renderJobs.id, jobId))
+        .run();
+    }).catch((err: unknown) => {
+      db.update(renderJobs)
+        .set({ status: 'error', error: String(err), completedAt: Date.now() })
+        .where(eq(renderJobs.id, jobId))
+        .run();
+    });
+
+    return reply.status(202).send({ jobId });
+  });
+
+  // GET /:jobId — get job status
+  app.get<{ Params: { jobId: string } }>(
+    '/:jobId',
+    { preHandler: [optionalAuth] },
+    async (request, reply) => {
+      const { jobId } = request.params;
+
+      // Prefer in-memory state for live progress
+      const memJob = queue.get(jobId);
+      if (memJob) {
+        return reply.send({
+          status: memJob.status,
+          progress: memJob.progress,
+          error: memJob.error,
+        });
+      }
+
+      // Fall back to DB for completed/historical jobs
+      const dbJob = db
+        .select()
+        .from(renderJobs)
+        .where(eq(renderJobs.id, jobId))
+        .get();
+
+      if (!dbJob) {
+        return reply.status(404).send({ error: 'Job not found' });
+      }
+
+      return reply.send({
+        status: dbJob.status,
+        progress: dbJob.progress,
+        error: dbJob.error,
+      });
+    },
+  );
+
+  // GET /:jobId/download — download rendered video
+  app.get<{ Params: { jobId: string } }>(
+    '/:jobId/download',
+    async (request, reply) => {
+      const { jobId } = request.params;
+
+      // Check in-memory queue first
+      const memJob = queue.get(jobId);
+      const dbJob = db
+        .select()
+        .from(renderJobs)
+        .where(eq(renderJobs.id, jobId))
+        .get();
+
+      const status = memJob?.status ?? dbJob?.status;
+      const outputPath = memJob?.outputPath ?? dbJob?.outputPath;
+
+      if (!status) {
+        return reply.status(404).send({ error: 'Job not found' });
+      }
+
+      if (status !== 'done') {
+        return reply.status(409).send({ error: `Job is not done (status: ${status})` });
+      }
+
+      if (!outputPath || !existsSync(outputPath)) {
+        return reply.status(404).send({ error: 'Output file not found' });
+      }
+
+      const stream = createReadStream(outputPath);
+      return reply
+        .header('Content-Type', 'video/webm')
+        .header('Content-Disposition', `attachment; filename="render-${jobId}.webm"`)
+        .send(stream);
+    },
+  );
+}

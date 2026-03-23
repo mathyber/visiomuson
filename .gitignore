@@ -2,3 +2,7 @@ node_modules/
 dist/
 .DS_Store
 *.local
+.env
+
+# Server runtime data (user uploads, rendered videos, database)
+server/data/
