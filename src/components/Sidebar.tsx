@@ -115,6 +115,8 @@ export default function Sidebar({
 
   const isFileLoaded = sourceType === 'file';
   const displayName = isMicActive ? t('microphone') : trackName;
+  const projectResolution = (exportResolution === 'screen' ? '1080p' : exportResolution) as
+    '720p' | '1080p' | '1440p' | '4k';
 
   return (
     <div id="sidebar">
@@ -509,6 +511,12 @@ export default function Sidebar({
               disabled={!isFileLoaded}
               audioFile={loadedFile}
               currentSettings={renderSettings}
+              resolution={projectResolution}
+              fps={recordFps}
+              quality={recordQuality}
+              onResolutionChange={(value) => onExportResolutionChange(value)}
+              onFpsChange={(value) => onRecordFpsChange(value)}
+              onQualityChange={(value) => onRecordQualityChange(value)}
             />
           </div>
           <div className="sb-row" style={{ padding: '10px 12px' }}>

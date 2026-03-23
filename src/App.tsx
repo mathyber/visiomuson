@@ -402,6 +402,13 @@ export default function App() {
     setShowAuthModal(true);
   }, []);
 
+  // Ensure project-mode export never uses "screen" resolution
+  useEffect(() => {
+    if (mode === 'project' && exportResolution === 'screen') {
+      setExportResolution('1080p');
+    }
+  }, [mode, exportResolution]);
+
   // Stable ref trick for keyboard handler (avoids stale closures)
   const handlersRef = useRef({ handlePlayPause, handleFullscreen, handleRecordToggle, layers, handleLayerChange });
   useEffect(() => {
@@ -466,6 +473,17 @@ export default function App() {
     width: renderW,
     height: renderH,
   };
+
+  // Match preview render resolution to export settings in project mode
+  useEffect(() => {
+    const viz = visualizerRef.current;
+    if (!viz) return;
+    if (mode === 'project') {
+      viz.setFixedSize({ width: renderW, height: renderH });
+    } else {
+      viz.setFixedSize(null);
+    }
+  }, [mode, renderW, renderH]);
 
   return (
     <div id="app">

@@ -41,6 +41,7 @@ export class VisualizerEngine {
   private getAudioData: (() => AudioData | null) | null = null;
   private dpr: number;
   private transform: EffectTransform = { ...DEFAULT_TRANSFORM };
+  private fixedSize: { width: number; height: number } | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -65,6 +66,11 @@ export class VisualizerEngine {
 
   setAudioDataSource(getter: () => AudioData | null): void {
     this.getAudioData = getter;
+  }
+
+  setFixedSize(size: { width: number; height: number } | null): void {
+    this.fixedSize = size;
+    this.handleResize();
   }
 
   start(): void {
@@ -129,9 +135,18 @@ export class VisualizerEngine {
   private handleResize(): void {
     const parent = this.canvas.parentElement;
     if (!parent) return; // Detached/offscreen canvas — dimensions are fixed
-    this.dpr = window.devicePixelRatio || 1;
-
     const { width, height } = parent.getBoundingClientRect();
+
+    if (this.fixedSize) {
+      this.dpr = 1;
+      this.canvas.width = Math.max(1, Math.floor(this.fixedSize.width));
+      this.canvas.height = Math.max(1, Math.floor(this.fixedSize.height));
+      this.canvas.style.width = `${width}px`;
+      this.canvas.style.height = `${height}px`;
+      return;
+    }
+
+    this.dpr = window.devicePixelRatio || 1;
     this.canvas.width = Math.floor(width * this.dpr);
     this.canvas.height = Math.floor(height * this.dpr);
     this.canvas.style.width = `${width}px`;

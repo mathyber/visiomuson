@@ -20,16 +20,29 @@ interface Props {
   disabled: boolean;
   audioFile: File | null;
   currentSettings: RenderSettings;
+  resolution: ExportResolution;
+  fps: ExportFps;
+  quality: ExportQuality;
+  onResolutionChange: (value: ExportResolution) => void;
+  onFpsChange: (value: ExportFps) => void;
+  onQualityChange: (value: ExportQuality) => void;
 }
 
 const POLL_INTERVAL_MS = 1000;
 
-export default function ExportPanel({ disabled, audioFile, currentSettings }: Props) {
+export default function ExportPanel({
+  disabled,
+  audioFile,
+  currentSettings,
+  resolution,
+  fps,
+  quality,
+  onResolutionChange,
+  onFpsChange,
+  onQualityChange,
+}: Props) {
   const { t } = useT();
 
-  const [resolution, setResolution] = useState<ExportResolution>('1080p');
-  const [fps, setFps] = useState<ExportFps>(60);
-  const [quality, setQuality] = useState<ExportQuality>('high');
   const [exportState, setExportState] = useState<ExportState>({ phase: 'idle' });
 
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -121,7 +134,7 @@ export default function ExportPanel({ disabled, audioFile, currentSettings }: Pr
         <select
           value={resolution}
           disabled={isRendering}
-          onChange={e => setResolution(e.target.value as ExportResolution)}
+          onChange={e => onResolutionChange(e.target.value as ExportResolution)}
         >
           {RESOLUTIONS.map(r => (
             <option key={r} value={r}>{r.toUpperCase()}</option>
@@ -137,7 +150,7 @@ export default function ExportPanel({ disabled, audioFile, currentSettings }: Pr
               key={f}
               className={`btn-full${fps === f ? ' active' : ''}`}
               disabled={isRendering}
-              onClick={() => setFps(f)}
+              onClick={() => onFpsChange(f)}
             >
               {f}fps
             </button>
@@ -150,7 +163,7 @@ export default function ExportPanel({ disabled, audioFile, currentSettings }: Pr
         <select
           value={quality}
           disabled={isRendering}
-          onChange={e => setQuality(e.target.value as ExportQuality)}
+          onChange={e => onQualityChange(e.target.value as ExportQuality)}
         >
           <option value="auto">{t('qualityAuto')}</option>
           <option value="high">{t('qualityHigh')}</option>
