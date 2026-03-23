@@ -48,7 +48,8 @@ export class VisualizerEngine {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D context not available');
     this.ctx = ctx;
-    this.dpr = window.devicePixelRatio || 1;
+    // Detached canvas (no parent) = offscreen recording — use dpr=1, fixed dimensions
+    this.dpr = canvas.parentElement ? (window.devicePixelRatio || 1) : 1;
     this.currentPalette = getPalette('neon');
 
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
@@ -127,9 +128,9 @@ export class VisualizerEngine {
   }
 
   private handleResize(): void {
-    this.dpr = window.devicePixelRatio || 1;
     const parent = this.canvas.parentElement;
-    if (!parent) return;
+    if (!parent) return; // Detached/offscreen canvas — dimensions are fixed
+    this.dpr = window.devicePixelRatio || 1;
 
     const { width, height } = parent.getBoundingClientRect();
     this.canvas.width = Math.floor(width * this.dpr);

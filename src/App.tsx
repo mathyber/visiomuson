@@ -6,14 +6,21 @@ import { VideoRecorder } from './recorder/VideoRecorder.js';
 import type { AudioSourceType } from './audio/types.js';
 import { useT } from './i18n/index.js';
 import Sidebar from './components/Sidebar.js';
-import CanvasArea, { type AspectRatio } from './components/CanvasArea.js';
+import CanvasArea, { parseRatio, type AspectRatio } from './components/CanvasArea.js';
+
+export type ExportResolution = 'screen' | '720p' | '1080p' | '1440p' | '4k';
+const RESOLUTION_HEIGHTS: Partial<Record<ExportResolution, number>> = {
+  '720p': 720, '1080p': 1080, '1440p': 1440, '4k': 2160,
+};
 
 export default function App() {
   // Imperative refs — audio engine lives outside React
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioManagerRef = useRef<AudioSourceManager | null>(null);
   const visualizerRef = useRef<VisualizerEngine | null>(null);
-  const recorderRef = useRef<VideoRecorder | null>(null);
+  const recorderRef = useRef<VideoRecorder | null>(null);         // display canvas recorder (screen mode)
+  const recVisualizerRef = useRef<VisualizerEngine | null>(null); // offscreen engine (high-res mode)
+  const activeRecorderRef = useRef<VideoRecorder | null>(null);   // whichever recorder is active
   const recordAudioDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -36,6 +43,13 @@ export default function App() {
   const [smoothing, setSmoothing] = useState(0.8);
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
   const [transform, setTransform] = useState<EffectTransform>({ ...DEFAULT_TRANSFORM });
+  const [exportResolution, setExportResolution] = useState<ExportResolution>('1080p');
+
+  // Snapshot of current visual settings for offscreen engine initialization
+  const visualSettingsRef = useRef({ effect: 'spectrum' as EffectName, palette: 'neon' as PaletteName, transform: { ...DEFAULT_TRANSFORM } });
+  useEffect(() => {
+    visualSettingsRef.current = { effect, palette, transform };
+  }, [effect, palette, transform]);
 
   const { t } = useT();
 
@@ -73,10 +87,10 @@ export default function App() {
     return () => { viz.destroy(); };
   }, []);
 
-  // Sync visual settings to engine
-  useEffect(() => { visualizerRef.current?.setEffect(effect); }, [effect]);
-  useEffect(() => { visualizerRef.current?.setPalette(palette); }, [palette]);
-  useEffect(() => { visualizerRef.current?.setTransform(transform); }, [transform]);
+  // Sync visual settings to display engine + offscreen recording engine (if active)
+  useEffect(() => { visualizerRef.current?.setEffect(effect); recVisualizerRef.current?.setEffect(effect); }, [effect]);
+  useEffect(() => { visualizerRef.current?.setPalette(palette); recVisualizerRef.current?.setPalette(palette); }, [palette]);
+  useEffect(() => { visualizerRef.current?.setTransform(transform); recVisualizerRef.current?.setTransform(transform); }, [transform]);
 
   // ── Handlers ──────────────────────────────────────────────
 
@@ -136,9 +150,35 @@ export default function App() {
   }, []);
 
   const startRecording = useCallback(() => {
-    const recorder = recorderRef.current;
     const am = audioManagerRef.current;
-    if (!recorder) return;
+    const targetH = RESOLUTION_HEIGHTS[exportResolution];
+
+    let recorder: VideoRecorder;
+    if (targetH) {
+      // High-res: render into a detached offscreen canvas, display canvas is untouched
+      const ar = parseRatio(aspectRatio) ?? [16, 9];
+      const targetW = Math.round(targetH * ar[0] / ar[1]);
+      const offCanvas = document.createElement('canvas');
+      offCanvas.width = targetW;
+      offCanvas.height = targetH;
+      const recViz = new VisualizerEngine(offCanvas);
+      const s = visualSettingsRef.current;
+      recViz.setEffect(s.effect);
+      recViz.setPalette(s.palette);
+      recViz.setTransform(s.transform);
+      recViz.setAudioDataSource(() => {
+        const analyser = audioManagerRef.current?.getAnalyser();
+        return analyser ? analyser.getAudioData() : null;
+      });
+      recViz.start();
+      recVisualizerRef.current = recViz;
+      recorder = new VideoRecorder(offCanvas);
+    } else {
+      // Screen resolution: use existing display canvas recorder
+      if (!recorderRef.current) return;
+      recorder = recorderRef.current;
+    }
+    activeRecorderRef.current = recorder;
 
     const ctx = am?.getContext();
     const analyser = am?.getAnalyser();
@@ -155,10 +195,10 @@ export default function App() {
     recTimerRef.current = setInterval(() => {
       setRecDurationMs(recorder.getDurationMs());
     }, 500);
-  }, []);
+  }, [exportResolution, aspectRatio]);
 
   const stopRecording = useCallback(async () => {
-    const recorder = recorderRef.current;
+    const recorder = activeRecorderRef.current ?? recorderRef.current;
     if (!recorder) return;
     if (recTimerRef.current !== null) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
     try {
@@ -169,6 +209,9 @@ export default function App() {
         audioManagerRef.current?.getAnalyser()?.analyser.disconnect(recordAudioDestRef.current);
         recordAudioDestRef.current = null;
       }
+      recVisualizerRef.current?.destroy();
+      recVisualizerRef.current = null;
+      activeRecorderRef.current = null;
       const ext = result.mimeType.includes('mp4') ? 'mp4' : 'webm';
       const url = URL.createObjectURL(result.blob);
       const a = document.createElement('a');
@@ -180,7 +223,8 @@ export default function App() {
   }, []);
 
   const handleRecordToggle = useCallback(() => {
-    if (recorderRef.current?.getState() === 'recording') { stopRecording(); } else { startRecording(); }
+    const active = activeRecorderRef.current ?? recorderRef.current;
+    if (active?.getState() === 'recording') { stopRecording(); } else { startRecording(); }
   }, [startRecording, stopRecording]);
 
   const handleFullscreen = useCallback(() => {
@@ -267,6 +311,8 @@ export default function App() {
         onAspectRatioChange={setAspectRatio}
         transform={transform}
         onTransformChange={(t) => setTransform(prev => ({ ...prev, ...t }))}
+        exportResolution={exportResolution}
+        onExportResolutionChange={setExportResolution}
         onRecordToggle={handleRecordToggle}
         onFullscreen={handleFullscreen}
         onSeek={handleSeek}

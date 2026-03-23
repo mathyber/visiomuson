@@ -38,6 +38,7 @@ const translations = {
     mirrorH: 'Mirror H',
     mirrorV: 'Mirror V',
     resetTransform: 'Reset',
+    exportResolution: 'Export Res.',
   },
   ru: {
     loadFile: 'Загрузить',
@@ -74,6 +75,7 @@ const translations = {
     mirrorH: 'Зеркало H',
     mirrorV: 'Зеркало V',
     resetTransform: 'Сброс',
+    exportResolution: 'Разреш.',
   },
 } as const;
 

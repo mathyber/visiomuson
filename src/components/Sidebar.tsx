@@ -7,6 +7,9 @@ import { useT } from '../i18n/index.js';
 import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/VisualizerEngine.js';
 import TimelineBar from './TimelineBar.js';
+import type { ExportResolution } from '../App.js';
+
+const EXPORT_RESOLUTIONS: ExportResolution[] = ['screen', '720p', '1080p', '1440p', '4k'];
 
 interface Props {
   // State
@@ -36,6 +39,8 @@ interface Props {
   onPaletteChange: (p: PaletteName) => void;
   onAspectRatioChange: (ar: AspectRatio) => void;
   onTransformChange: (t: Partial<EffectTransform>) => void;
+  exportResolution: ExportResolution;
+  onExportResolutionChange: (r: ExportResolution) => void;
   onRecordToggle: () => void;
   onFullscreen: () => void;
   onSeek: (time: number) => void;
@@ -52,6 +57,7 @@ export default function Sidebar({
   sourceType, isPlaying, isMicActive, isRecording, recDurationMs,
   currentTime, duration, trackName,
   effect, palette, volume, sensitivity, smoothing, aspectRatio, transform,
+  exportResolution, onExportResolutionChange,
   onFileLoad, onMicToggle, onPlayPause,
   onVolumeChange, onSensitivityChange, onSmoothingChange,
   onEffectChange, onPaletteChange, onAspectRatioChange, onTransformChange,
@@ -318,6 +324,20 @@ export default function Sidebar({
               }}
             />
           </div>
+        </div>
+        <div className="sb-slider-row">
+          <span className="sb-slider-label"><span>{t('exportResolution')}</span></span>
+          <select
+            value={exportResolution}
+            disabled={isRecording}
+            onChange={(e) => onExportResolutionChange(e.target.value as ExportResolution)}
+          >
+            {EXPORT_RESOLUTIONS.map((r) => (
+              <option key={r} value={r}>
+                {r === 'screen' ? 'Screen' : r.toUpperCase()}
+              </option>
+            ))}
+          </select>
         </div>
         <div className="sb-row">
           <button
