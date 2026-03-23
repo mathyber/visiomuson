@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { AudioSourceManager } from './audio/AudioSourceManager.js';
-import { VisualizerEngine, DEFAULT_TRANSFORM, type EffectTransform } from './visualizer/VisualizerEngine.js';
+import { VisualizerEngine } from './visualizer/VisualizerEngine.js';
+import { DEFAULT_TRANSFORM, type EffectTransform } from './visualizer/transform.js';
 import { initPalettes } from './visualizer/palettes.js';
 import { VideoRecorder } from './recorder/VideoRecorder.js';
 import type { AudioSourceType } from './audio/types.js';
@@ -57,7 +58,7 @@ export default function App() {
 
   // Visual settings
   const [layers, setLayers] = useState<Layer[]>([
-    { id: 'default', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over' },
+    { id: 'default', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM } },
   ]);
   const [volume, setVolume] = useState(1);
   const [sensitivity, setSensitivity] = useState(1);
@@ -204,7 +205,7 @@ export default function App() {
   const handleLayerAdd = useCallback(() => {
     setLayers(prev => prev.length < 4 ? [
       ...prev,
-      { id: crypto.randomUUID(), effect: 'spectrum', palette: 'neon', opacity: 0.8, blendMode: 'screen' },
+      { id: crypto.randomUUID(), effect: 'spectrum', palette: 'neon', opacity: 0.8, blendMode: 'screen', transform: { ...DEFAULT_TRANSFORM } },
     ] : prev);
   }, []);
 
@@ -213,7 +214,14 @@ export default function App() {
   }, []);
 
   const handleLayerChange = useCallback((id: string, patch: Partial<Layer>) => {
-    setLayers(prev => prev.map(l => l.id === id ? { ...l, ...patch } : l));
+    setLayers(prev => prev.map((l) => {
+      if (l.id !== id) return l;
+      const next = { ...l, ...patch };
+      if (patch.transform) {
+        next.transform = { ...(l.transform ?? DEFAULT_TRANSFORM), ...patch.transform };
+      }
+      return next;
+    }));
   }, []);
 
   const startRecording = useCallback(() => {
@@ -370,7 +378,13 @@ export default function App() {
   // Apply all settings from a loaded project to the visualizer
   const handleProjectLoad = useCallback((project: Project) => {
     const s = project.settings;
-    if (Array.isArray(s.layers)) setLayers(s.layers as Layer[]);
+    if (Array.isArray(s.layers)) {
+      const normalized = (s.layers as Layer[]).map((layer) => ({
+        ...layer,
+        transform: layer.transform ?? { ...DEFAULT_TRANSFORM },
+      }));
+      setLayers(normalized);
+    }
     setSensitivity(s.sensitivity);
     setSmoothing(s.smoothing);
     // Merge transform fields safely — unknown keys are ignored

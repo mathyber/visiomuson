@@ -3,7 +3,7 @@ import { getPaletteNames } from '../visualizer/palettes.js';
 import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
 import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
-import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/VisualizerEngine.js';
+import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
 import TimelineBar from './TimelineBar.js';
 import type { ExportResolution, RecordFps, RecordQuality } from '../App.js';
 import ProjectPanel from './ProjectPanel.js';
@@ -310,6 +310,81 @@ export default function Sidebar({
                 <option value="lighter">{t('blendLighter')}</option>
                 <option value="multiply">{t('blendMultiply')}</option>
               </select>
+            </div>
+
+            <div className="layer-transform">
+              <div className="layer-transform-header">
+                <span className="layer-transform-title">{t('layerTransform')}</span>
+                <button
+                  className="sb-reset-btn"
+                  onClick={() => onLayerChange(layer.id, { transform: { ...DEFAULT_TRANSFORM } })}
+                >
+                  {t('resetTransform')}
+                </button>
+              </div>
+
+              <div className="sb-slider-row">
+                <span className="sb-slider-label">
+                  <span>{t('rotation')}</span>
+                  <span>{(layer.transform ?? DEFAULT_TRANSFORM).rotation}°</span>
+                </span>
+                <input
+                  type="range" min="-180" max="180" step="1"
+                  value={(layer.transform ?? DEFAULT_TRANSFORM).rotation}
+                  onChange={(e) => onLayerChange(layer.id, { transform: { rotation: parseInt(e.target.value) } })}
+                />
+              </div>
+
+              <div className="sb-slider-row">
+                <span className="sb-slider-label">
+                  <span>{t('scale')}</span>
+                  <span>{(layer.transform ?? DEFAULT_TRANSFORM).scale.toFixed(2)}×</span>
+                </span>
+                <input
+                  type="range" min="0.25" max="4" step="0.05"
+                  value={(layer.transform ?? DEFAULT_TRANSFORM).scale}
+                  onChange={(e) => onLayerChange(layer.id, { transform: { scale: parseFloat(e.target.value) } })}
+                />
+              </div>
+
+              <div className="sb-slider-row">
+                <span className="sb-slider-label">
+                  <span>{t('offsetX')}</span>
+                  <span>{(layer.transform ?? DEFAULT_TRANSFORM).offsetX}</span>
+                </span>
+                <input
+                  type="range" min="-100" max="100" step="1"
+                  value={(layer.transform ?? DEFAULT_TRANSFORM).offsetX}
+                  onChange={(e) => onLayerChange(layer.id, { transform: { offsetX: parseInt(e.target.value) } })}
+                />
+              </div>
+
+              <div className="sb-slider-row">
+                <span className="sb-slider-label">
+                  <span>{t('offsetY')}</span>
+                  <span>{(layer.transform ?? DEFAULT_TRANSFORM).offsetY}</span>
+                </span>
+                <input
+                  type="range" min="-100" max="100" step="1"
+                  value={(layer.transform ?? DEFAULT_TRANSFORM).offsetY}
+                  onChange={(e) => onLayerChange(layer.id, { transform: { offsetY: parseInt(e.target.value) } })}
+                />
+              </div>
+
+              <div className="sb-row">
+                <button
+                  className={`btn-full${(layer.transform ?? DEFAULT_TRANSFORM).mirrorX ? ' active' : ''}`}
+                  onClick={() => onLayerChange(layer.id, { transform: { mirrorX: !(layer.transform ?? DEFAULT_TRANSFORM).mirrorX } })}
+                >
+                  {t('mirrorH')}
+                </button>
+                <button
+                  className={`btn-full${(layer.transform ?? DEFAULT_TRANSFORM).mirrorY ? ' active' : ''}`}
+                  onClick={() => onLayerChange(layer.id, { transform: { mirrorY: !(layer.transform ?? DEFAULT_TRANSFORM).mirrorY } })}
+                >
+                  {t('mirrorV')}
+                </button>
+              </div>
             </div>
           </div>
         ))}

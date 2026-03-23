@@ -3,7 +3,9 @@ import { Waveform } from './effects/Waveform.js';
 import { CircularSpectrum } from './effects/CircularSpectrum.js';
 import { getPalette } from './palettes.js';
 import type { BaseEffect } from './BaseEffect.js';
-import type { EffectName, EffectTransform } from './VisualizerEngine.js';
+import type { EffectName } from './VisualizerEngine.js';
+import type { EffectTransform } from './transform.js';
+import { DEFAULT_TRANSFORM } from './transform.js';
 import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 
@@ -29,14 +31,17 @@ let height = 0;
 let frameMs = 1000 / 30;
 let bgAlpha = trailAlpha(30);
 let layers: Layer[] = [];
-let transform: EffectTransform = {
-  rotation: 0, mirrorX: false, mirrorY: false, offsetX: 0, offsetY: 0, scale: 1,
-};
+let globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
 let latestAudioData: AudioData | null = null;
 let timerId: ReturnType<typeof setTimeout> | null = null;
 
-function applyTransform(c: OffscreenCanvasRenderingContext2D, w: number, h: number): void {
-  const { rotation, mirrorX, mirrorY, offsetX, offsetY, scale } = transform;
+function applyTransform(
+  c: OffscreenCanvasRenderingContext2D,
+  t: EffectTransform,
+  w: number,
+  h: number,
+): void {
+  const { rotation, mirrorX, mirrorY, offsetX, offsetY, scale } = t;
   const ox = (offsetX / 100) * (w / 2);
   const oy = (offsetY / 100) * (h / 2);
   c.translate(w / 2 + ox, h / 2 + oy);
@@ -55,7 +60,9 @@ function renderFrame(): void {
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
       ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
-      applyTransform(ctx, width, height);
+      const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
+      applyTransform(ctx, layerTransform, width, height);
+      applyTransform(ctx, globalTransform, width, height);
       EFFECTS[layer.effect as EffectName]?.draw(ctx, latestAudioData, width, height, getPalette(layer.palette));
       ctx.restore();
     }
@@ -88,7 +95,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       bgAlpha = trailAlpha(msg.fps);
       ctx = msg.canvas.getContext('2d');
       layers = msg.layers;
-      transform = msg.transform;
+      globalTransform = msg.transform;
       startLoop();
       break;
     case 'audioData':
@@ -98,7 +105,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       layers = msg.layers;
       break;
     case 'setTransform':
-      transform = msg.transform;
+      globalTransform = msg.transform;
       break;
     case 'stop':
       if (timerId !== null) { clearTimeout(timerId); timerId = null; }

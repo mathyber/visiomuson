@@ -1,3 +1,5 @@
+import type { EffectTransform } from '../visualizer/transform.js';
+
 const BASE = '';
 
 // Cookie-based auth is primary; this token is a placeholder for future Bearer flows.
@@ -85,6 +87,7 @@ export interface Layer {
   palette: string;
   opacity: number;  // 0..1
   blendMode: string; // 'source-over' | 'screen' | 'lighter' | 'multiply'
+  transform?: EffectTransform;
 }
 
 export interface User {

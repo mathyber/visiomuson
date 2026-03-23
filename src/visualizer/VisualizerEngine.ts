@@ -5,26 +5,9 @@ import { Waveform } from './effects/Waveform.js';
 import { CircularSpectrum } from './effects/CircularSpectrum.js';
 import { getPalette } from './palettes.js';
 import type { Layer } from '../api/client.js';
+import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 
 export type EffectName = 'spectrum' | 'waveform' | 'circular';
-
-export interface EffectTransform {
-  rotation: number;  // degrees
-  mirrorX: boolean;
-  mirrorY: boolean;
-  offsetX: number;   // -100..100 (% of half-width)
-  offsetY: number;   // -100..100 (% of half-height)
-  scale: number;     // 0.25..4
-}
-
-export const DEFAULT_TRANSFORM: EffectTransform = {
-  rotation: 0,
-  mirrorX: false,
-  mirrorY: false,
-  offsetX: 0,
-  offsetY: 0,
-  scale: 1,
-};
 
 const EFFECTS: Record<EffectName, BaseEffect> = {
   spectrum: new SpectrumBars(),
@@ -40,7 +23,7 @@ export class VisualizerEngine {
   private layers: Layer[] = [];
   private getAudioData: (() => AudioData | null) | null = null;
   private dpr: number;
-  private transform: EffectTransform = { ...DEFAULT_TRANSFORM };
+  private globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
   private fixedSize: { width: number; height: number } | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -61,7 +44,7 @@ export class VisualizerEngine {
   }
 
   setTransform(t: Partial<EffectTransform>): void {
-    this.transform = { ...this.transform, ...t };
+    this.globalTransform = { ...this.globalTransform, ...t };
   }
 
   setAudioDataSource(getter: () => AudioData | null): void {
@@ -93,8 +76,8 @@ export class VisualizerEngine {
     return this.canvas.height / this.dpr;
   }
 
-  private applyEffectTransform(w: number, h: number): void {
-    const { rotation, mirrorX, mirrorY, offsetX, offsetY, scale } = this.transform;
+  private applyEffectTransform(t: EffectTransform, w: number, h: number): void {
+    const { rotation, mirrorX, mirrorY, offsetX, offsetY, scale } = t;
     const ox = (offsetX / 100) * (w / 2);
     const oy = (offsetY / 100) * (h / 2);
     this.ctx.translate(w / 2 + ox, h / 2 + oy);
@@ -123,7 +106,9 @@ export class VisualizerEngine {
         this.ctx.save();
         this.ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
         this.ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
-        this.applyEffectTransform(w, h);
+        const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
+        this.applyEffectTransform(layerTransform, w, h);
+        this.applyEffectTransform(this.globalTransform, w, h);
         EFFECTS[layer.effect as EffectName]?.draw(this.ctx, data, w, h, getPalette(layer.palette));
         this.ctx.restore();
       }

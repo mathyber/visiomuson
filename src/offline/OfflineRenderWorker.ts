@@ -4,7 +4,9 @@ import { Waveform } from '../visualizer/effects/Waveform.js';
 import { CircularSpectrum } from '../visualizer/effects/CircularSpectrum.js';
 import { getPalette } from '../visualizer/palettes.js';
 import type { BaseEffect } from '../visualizer/BaseEffect.js';
-import type { EffectName, EffectTransform } from '../visualizer/VisualizerEngine.js';
+import type { EffectName } from '../visualizer/VisualizerEngine.js';
+import type { EffectTransform } from '../visualizer/transform.js';
+import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 
@@ -38,7 +40,7 @@ let canvas: OffscreenCanvas | null = null;
 let width = 0, height = 0, fps = 30, totalFrames = 0;
 let bgAlpha = trailAlpha(30);
 let layers: Layer[] = [];
-let transform: EffectTransform = { rotation: 0, mirrorX: false, mirrorY: false, offsetX: 0, offsetY: 0, scale: 1 };
+let globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
 let videoEncoder: VideoEncoder | null = null;
 let audioEncoder: AudioEncoder | null = null;
 let muxer: Muxer<ArrayBufferTarget> | null = null;
@@ -46,8 +48,13 @@ let framesEncoded = 0;
 let audioReady = false;
 let videoReady = false;
 
-function applyTransform(c: OffscreenCanvasRenderingContext2D, w: number, h: number): void {
-  const { rotation, mirrorX, mirrorY, offsetX, offsetY, scale } = transform;
+function applyTransform(
+  c: OffscreenCanvasRenderingContext2D,
+  t: EffectTransform,
+  w: number,
+  h: number,
+): void {
+  const { rotation, mirrorX, mirrorY, offsetX, offsetY, scale } = t;
   const ox = (offsetX / 100) * (w / 2);
   const oy = (offsetY / 100) * (h / 2);
   c.translate(w / 2 + ox, h / 2 + oy);
@@ -65,7 +72,9 @@ function renderScene(data: AudioData): void {
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
     ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
-    applyTransform(ctx, width, height);
+    const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
+    applyTransform(ctx, layerTransform, width, height);
+    applyTransform(ctx, globalTransform, width, height);
     EFFECTS[layer.effect as EffectName]?.draw(ctx, data, width, height, getPalette(layer.palette));
     ctx.restore();
   }
@@ -97,7 +106,7 @@ self.onmessage = async (e: MessageEvent<WorkerInMsg>) => {
       fps = msg.fps; totalFrames = msg.totalFrames;
       bgAlpha = trailAlpha(fps);
       layers = msg.layers;
-      transform = msg.transform;
+      globalTransform = msg.transform;
       canvas = msg.canvas;
       ctx = canvas.getContext('2d');
       framesEncoded = 0; audioReady = false; videoReady = false;

@@ -1,4 +1,4 @@
-import type { EffectTransform } from '../visualizer/VisualizerEngine.js';
+import type { EffectTransform } from '../visualizer/transform.js';
 import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import OfflineRenderWorkerCtor from './OfflineRenderWorker?worker';
