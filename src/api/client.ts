@@ -7,9 +7,11 @@ export const getAuthToken = () => _authToken;
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
     ...(init?.headers as Record<string, string> | undefined),
   };
+  if (init?.body !== undefined && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
   if (_authToken) headers['Authorization'] = `Bearer ${_authToken}`;
 
   const res = await fetch(BASE + path, {
