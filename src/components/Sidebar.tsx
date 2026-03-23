@@ -1,7 +1,5 @@
 import { useRef, useState, useEffect } from 'react';
 import { getPaletteNames } from '../visualizer/palettes.js';
-import type { PaletteName } from '../visualizer/palettes.js';
-import type { EffectName } from '../visualizer/VisualizerEngine.js';
 import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
 import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
@@ -10,7 +8,7 @@ import TimelineBar from './TimelineBar.js';
 import type { ExportResolution, RecordFps, RecordQuality } from '../App.js';
 import ProjectPanel from './ProjectPanel.js';
 import ExportPanel from './ExportPanel.js';
-import type { User, Project, RenderSettings } from '../api/client.js';
+import type { User, Project, RenderSettings, Layer } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.js';
 
 const EXPORT_RESOLUTIONS: ExportResolution[] = ['screen', '720p', '1080p', '1440p', '4k'];
@@ -28,8 +26,7 @@ interface Props {
   currentTime: number;
   duration: number;
   trackName: string;
-  effect: EffectName;
-  palette: PaletteName;
+  layers: Layer[];
   volume: number;
   sensitivity: number;
   smoothing: number;
@@ -42,8 +39,9 @@ interface Props {
   onVolumeChange: (v: number) => void;
   onSensitivityChange: (v: number) => void;
   onSmoothingChange: (v: number) => void;
-  onEffectChange: (e: EffectName) => void;
-  onPaletteChange: (p: PaletteName) => void;
+  onLayerAdd: () => void;
+  onLayerRemove: (id: string) => void;
+  onLayerChange: (id: string, patch: Partial<Layer>) => void;
   onAspectRatioChange: (ar: AspectRatio) => void;
   onTransformChange: (t: Partial<EffectTransform>) => void;
   exportResolution: ExportResolution;
@@ -80,12 +78,12 @@ function formatRecDuration(ms: number): string {
 export default function Sidebar({
   sourceType, isPlaying, isMicActive, isRecording, recDurationMs,
   currentTime, duration, trackName,
-  effect, palette, volume, sensitivity, smoothing, aspectRatio, transform,
+  layers, volume, sensitivity, smoothing, aspectRatio, transform,
   exportResolution, onExportResolutionChange,
   recordFps, onRecordFpsChange, recordQuality, onRecordQualityChange,
   onFileLoad, onMicToggle, onPlayPause,
   onVolumeChange, onSensitivityChange, onSmoothingChange,
-  onEffectChange, onPaletteChange, onAspectRatioChange, onTransformChange,
+  onLayerAdd, onLayerRemove, onLayerChange, onAspectRatioChange, onTransformChange,
   onRecordToggle, onFullscreen, onSeek,
   mode, onModeChange,
   loadedFile, user, currentProject,
@@ -247,21 +245,72 @@ export default function Sidebar({
         </div>
       </div>
 
-      {/* ── Visual ── */}
+      {/* ── Layers ── */}
       <div className="sb-section">
-        <div className="sb-label">{t('sectionVisual')}</div>
-        <select value={effect} onChange={(e) => onEffectChange(e.target.value as EffectName)}>
-          <option value="spectrum">{t('spectrumBars')}</option>
-          <option value="waveform">{t('waveform')}</option>
-          <option value="circular">{t('circularSpectrum')}</option>
-        </select>
-        <select value={palette} onChange={(e) => onPaletteChange(e.target.value as PaletteName)}>
-          {getPaletteNames().map((name) => (
-            <option key={name} value={name}>
-              {name.charAt(0).toUpperCase() + name.slice(1)}
-            </option>
-          ))}
-        </select>
+        <div className="sb-label sb-label--with-action">
+          <span>{t('layers')}</span>
+          <button
+            className="sb-reset-btn"
+            onClick={onLayerAdd}
+            disabled={layers.length >= 4}
+          >
+            + {t('addLayer')}
+          </button>
+        </div>
+
+        {layers.map((layer, idx) => (
+          <div key={layer.id} className="layer-item">
+            <div className="layer-header">
+              <span className="layer-num">#{idx + 1}</span>
+              {layers.length > 1 && (
+                <button className="layer-remove" onClick={() => onLayerRemove(layer.id)}>
+                  {t('removeLayer')}
+                </button>
+              )}
+            </div>
+            <select
+              value={layer.effect}
+              onChange={e => onLayerChange(layer.id, { effect: e.target.value })}
+            >
+              <option value="spectrum">{t('spectrumBars')}</option>
+              <option value="waveform">{t('waveform')}</option>
+              <option value="circular">{t('circularSpectrum')}</option>
+            </select>
+            <select
+              value={layer.palette}
+              onChange={e => onLayerChange(layer.id, { palette: e.target.value })}
+            >
+              {getPaletteNames().map(name => (
+                <option key={name} value={name}>
+                  {name.charAt(0).toUpperCase() + name.slice(1)}
+                </option>
+              ))}
+            </select>
+            <div className="sb-slider-row">
+              <span className="sb-slider-label">
+                <span>{t('opacity')}</span>
+                <span>{Math.round(layer.opacity * 100)}%</span>
+              </span>
+              <input
+                type="range" min="0" max="1" step="0.05"
+                value={layer.opacity}
+                onChange={e => onLayerChange(layer.id, { opacity: parseFloat(e.target.value) })}
+              />
+            </div>
+            <div className="sb-slider-row">
+              <span className="sb-slider-label"><span>{t('blendMode')}</span></span>
+              <select
+                value={layer.blendMode}
+                onChange={e => onLayerChange(layer.id, { blendMode: e.target.value })}
+              >
+                <option value="source-over">{t('blendNormal')}</option>
+                <option value="screen">{t('blendScreen')}</option>
+                <option value="lighter">{t('blendLighter')}</option>
+                <option value="multiply">{t('blendMultiply')}</option>
+              </select>
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* ── Transform ── */}

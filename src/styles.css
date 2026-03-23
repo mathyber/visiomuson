@@ -850,3 +850,44 @@ select:focus {
 .export-status--error {
   color: var(--danger);
 }
+
+/* ============================================================
+   LAYER ITEMS
+   ============================================================ */
+
+.layer-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 8px;
+  margin-bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.layer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+
+.layer-num {
+  font-size: 11px;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.layer-remove {
+  font-size: 11px;
+  color: var(--danger);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+.layer-remove:hover {
+  text-decoration: underline;
+}

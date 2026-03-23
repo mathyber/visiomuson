@@ -1,11 +1,10 @@
-import type { EffectName, EffectTransform } from '../visualizer/VisualizerEngine.js';
-import type { PaletteName } from '../visualizer/palettes.js';
+import type { EffectTransform } from '../visualizer/VisualizerEngine.js';
 import type { AudioData } from '../audio/types.js';
+import type { Layer } from '../api/client.js';
 import OfflineRenderWorkerCtor from './OfflineRenderWorker?worker';
 
 export interface OfflineRenderSettings {
-  effect: EffectName;
-  palette: PaletteName;
+  layers: Layer[];
   transform: EffectTransform;
   sensitivity: number;
   smoothing: number;
@@ -261,7 +260,7 @@ export async function startOfflineRender(
         videoBitrate: settings.videoBitrate,
         audioSampleRate: TARGET_SR,
         audioChannels: resampled.numberOfChannels,
-        effect: settings.effect, palette: settings.palette, transform: settings.transform,
+        layers: settings.layers, transform: settings.transform,
       },
       [offCanvas],
     );

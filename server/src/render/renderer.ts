@@ -6,7 +6,9 @@ import { SpectrumBars } from './effects/SpectrumBars.js';
 import { Waveform } from './effects/Waveform.js';
 import { CircularSpectrum } from './effects/CircularSpectrum.js';
 import type { Ctx2D } from './effects/BaseEffect.js';
+import type { Layer } from './types.js';
 
+export type { Layer };
 export type EffectName = 'spectrum' | 'waveform' | 'circular';
 
 export interface Transform {
@@ -19,8 +21,7 @@ export interface Transform {
 }
 
 export interface RenderSettings {
-  effect: EffectName;
-  palette: PaletteName;
+  layers: Layer[];
   transform: Transform;
   sensitivity: number;
   smoothing: number;
@@ -46,22 +47,19 @@ function trailAlpha(fps: number): number {
 
 /**
  * Render one frame into the given canvas context.
- * Applies the background trail, transform, and the chosen effect.
+ * Applies the background trail, transform, and all layers in order.
  */
 export function renderFrame(
   frameData: AudioData,
   width: number,
   height: number,
   fps: number,
-  effect: EffectName,
-  palette: PaletteName,
+  layers: Layer[],
   transform: Transform,
   bgAlpha: number,
   ctx: SKRSContext2D,
 ): void {
   const alpha = bgAlpha > 0 ? bgAlpha : trailAlpha(fps);
-  const colors = getPalette(palette);
-  const effectInstance = effectInstances[effect];
 
   // 1. Trail / background fill
   ctx.fillStyle = `rgba(10, 10, 15, ${alpha})`;
@@ -83,8 +81,16 @@ export function renderFrame(
   );
   ctx.translate(-cx, -cy);
 
-  // 3. Draw effect
-  effectInstance.draw(ctx, frameData, width, height, colors);
+  // 3. Draw each layer with its own opacity and blend mode
+  for (const layer of layers) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+    ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+    const colors = getPalette(layer.palette as PaletteName);
+    const effectInstance = effectInstances[layer.effect as EffectName] ?? effectInstances.spectrum;
+    effectInstance.draw(ctx, frameData, width, height, colors);
+    ctx.restore();
+  }
 
   // 4. Restore transform
   ctx.restore();

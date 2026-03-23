@@ -77,6 +77,14 @@ export const api = {
   },
 };
 
+export interface Layer {
+  id: string;
+  effect: string;   // 'spectrum' | 'waveform' | 'circular'
+  palette: string;
+  opacity: number;  // 0..1
+  blendMode: string; // 'source-over' | 'screen' | 'lighter' | 'multiply'
+}
+
 export interface User {
   id: string;
   email: string;
@@ -92,8 +100,7 @@ export interface Project {
 }
 
 export interface ProjectSettings {
-  effect: string;
-  palette: string;
+  layers: Layer[];
   transform: Record<string, unknown>;
   sensitivity: number;
   smoothing: number;

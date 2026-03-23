@@ -10,8 +10,8 @@ import { optionalAuth } from '../auth/middleware.js';
 import { queue } from './queue.js';
 import { runRenderJob } from './worker.js';
 import type { RenderSettings } from './worker.js';
-import type { EffectName, Transform } from './renderer.js';
-import type { PaletteName } from './palettes.js';
+import type { Transform } from './renderer.js';
+import type { Layer } from './types.js';
 import { config } from '../config.js';
 
 const DEFAULT_TRANSFORM: Transform = {
@@ -23,6 +23,14 @@ const DEFAULT_TRANSFORM: Transform = {
   scale: 1,
 };
 
+const DEFAULT_LAYER: Layer = {
+  id: 'default',
+  effect: 'spectrum',
+  palette: 'neon',
+  opacity: 1,
+  blendMode: 'source-over',
+};
+
 function parseSettings(raw: unknown): RenderSettings {
   if (!raw || typeof raw !== 'object') {
     throw new Error('settings must be a JSON object');
@@ -30,8 +38,6 @@ function parseSettings(raw: unknown): RenderSettings {
 
   const s = raw as Record<string, unknown>;
 
-  const effect = (s.effect as EffectName | undefined) ?? 'spectrum';
-  const palette = (s.palette as PaletteName | undefined) ?? 'neon';
   const width = typeof s.width === 'number' ? s.width : 1280;
   const height = typeof s.height === 'number' ? s.height : 720;
   const fps = typeof s.fps === 'number' ? s.fps : 30;
@@ -52,7 +58,25 @@ function parseSettings(raw: unknown): RenderSettings {
     scale: typeof rawTransform.scale === 'number' ? rawTransform.scale : DEFAULT_TRANSFORM.scale,
   };
 
-  return { effect, palette, transform, sensitivity, smoothing, width, height, fps, videoBitrate };
+  let layers: Layer[];
+  if (Array.isArray(s.layers) && s.layers.length > 0) {
+    layers = (s.layers as Layer[]).map((l) => ({
+      id: String(l.id ?? 'layer'),
+      effect: String(l.effect ?? 'spectrum'),
+      palette: String(l.palette ?? 'neon'),
+      opacity: typeof l.opacity === 'number' ? Math.max(0, Math.min(1, l.opacity)) : 1,
+      blendMode: String(l.blendMode ?? 'source-over'),
+    }));
+  } else {
+    // Backwards compat: single effect/palette fields map to a single default layer
+    layers = [{
+      ...DEFAULT_LAYER,
+      effect: String(s.effect ?? 'spectrum'),
+      palette: String(s.palette ?? 'neon'),
+    }];
+  }
+
+  return { layers, transform, sensitivity, smoothing, width, height, fps, videoBitrate };
 }
 
 export default async function renderRoutes(app: FastifyInstance): Promise<void> {

@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { AudioSourceManager } from './audio/AudioSourceManager.js';
-import { VisualizerEngine, DEFAULT_TRANSFORM, type EffectName, type EffectTransform } from './visualizer/VisualizerEngine.js';
-import type { PaletteName } from './visualizer/palettes.js';
-import { initPalettes, getPalette } from './visualizer/palettes.js';
+import { VisualizerEngine, DEFAULT_TRANSFORM, type EffectTransform } from './visualizer/VisualizerEngine.js';
+import { initPalettes } from './visualizer/palettes.js';
 import { VideoRecorder } from './recorder/VideoRecorder.js';
 import type { AudioSourceType } from './audio/types.js';
 import { useT } from './i18n/index.js';
@@ -11,7 +10,7 @@ import CanvasArea, { parseRatio, type AspectRatio } from './components/CanvasAre
 import VisualizerWorkerCtor from './visualizer/VisualizerWorker?worker';
 import { startOfflineRender } from './offline/OfflineRenderer.js';
 import { useAuth } from './auth/AuthContext.js';
-import { api, type Project, type RenderSettings } from './api/client.js';
+import { api, type Project, type RenderSettings, type Layer } from './api/client.js';
 import AuthModal from './components/AuthModal.js';
 
 export type ExportResolution = 'screen' | '720p' | '1080p' | '1440p' | '4k';
@@ -57,8 +56,9 @@ export default function App() {
   const [loadedFile, setLoadedFile] = useState<File | null>(null);
 
   // Visual settings
-  const [effect, setEffect] = useState<EffectName>('spectrum');
-  const [palette, setPalette] = useState<PaletteName>('neon');
+  const [layers, setLayers] = useState<Layer[]>([
+    { id: 'default', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over' },
+  ]);
   const [volume, setVolume] = useState(1);
   const [sensitivity, setSensitivity] = useState(1);
   const [smoothing, setSmoothing] = useState(0.8);
@@ -84,10 +84,10 @@ export default function App() {
   const [offlineState, setOfflineState] = useState<OfflineState | null>(null);
 
   // Snapshot of current visual settings for offscreen engine initialization
-  const visualSettingsRef = useRef({ effect: 'spectrum' as EffectName, palette: 'neon' as PaletteName, transform: { ...DEFAULT_TRANSFORM } });
+  const visualSettingsRef = useRef({ layers: [...layers], transform: { ...DEFAULT_TRANSFORM } });
   useEffect(() => {
-    visualSettingsRef.current = { effect, palette, transform };
-  }, [effect, palette, transform]);
+    visualSettingsRef.current = { layers, transform };
+  }, [layers, transform]);
 
   const { t } = useT();
 
@@ -134,13 +134,9 @@ export default function App() {
 
   // Sync visual settings to display engine + worker (if active)
   useEffect(() => {
-    visualizerRef.current?.setEffect(effect);
-    recWorkerRef.current?.postMessage({ type: 'setEffect', effect });
-  }, [effect]);
-  useEffect(() => {
-    visualizerRef.current?.setPalette(palette);
-    recWorkerRef.current?.postMessage({ type: 'setPalette', palette, colors: getPalette(palette) });
-  }, [palette]);
+    visualizerRef.current?.setLayers(layers);
+    recWorkerRef.current?.postMessage({ type: 'setLayers', layers });
+  }, [layers]);
   useEffect(() => {
     visualizerRef.current?.setTransform(transform);
     recWorkerRef.current?.postMessage({ type: 'setTransform', transform });
@@ -205,6 +201,21 @@ export default function App() {
     audioManagerRef.current?.seek(time);
   }, []);
 
+  const handleLayerAdd = useCallback(() => {
+    setLayers(prev => prev.length < 4 ? [
+      ...prev,
+      { id: crypto.randomUUID(), effect: 'spectrum', palette: 'neon', opacity: 0.8, blendMode: 'screen' },
+    ] : prev);
+  }, []);
+
+  const handleLayerRemove = useCallback((id: string) => {
+    setLayers(prev => prev.length > 1 ? prev.filter(l => l.id !== id) : prev);
+  }, []);
+
+  const handleLayerChange = useCallback((id: string, patch: Partial<Layer>) => {
+    setLayers(prev => prev.map(l => l.id === id ? { ...l, ...patch } : l));
+  }, []);
+
   const startRecording = useCallback(() => {
     const am = audioManagerRef.current;
     const targetH = RESOLUTION_HEIGHTS[exportResolution];
@@ -231,7 +242,7 @@ export default function App() {
       const s = visualSettingsRef.current;
       worker.postMessage(
         { type: 'init', canvas: offscreen, width: targetW, height: targetH,
-          fps: recordFps, effect: s.effect, palette: s.palette, transform: s.transform },
+          fps: recordFps, layers: s.layers, transform: s.transform },
         [offscreen],
       );
       recWorkerRef.current = worker;
@@ -319,7 +330,7 @@ export default function App() {
     setOfflineState({ status: 'rendering', framesEncoded: 0, totalFrames: 0 });
 
     startOfflineRender(file, {
-      effect: s.effect, palette: s.palette, transform: s.transform,
+      layers: s.layers, transform: s.transform,
       sensitivity, smoothing,
       width: targetW, height: targetH,
       fps: recordFps, videoBitrate: bitrate,
@@ -359,8 +370,7 @@ export default function App() {
   // Apply all settings from a loaded project to the visualizer
   const handleProjectLoad = useCallback((project: Project) => {
     const s = project.settings;
-    setEffect(s.effect as EffectName);
-    setPalette(s.palette as PaletteName);
+    if (Array.isArray(s.layers)) setLayers(s.layers as Layer[]);
     setSensitivity(s.sensitivity);
     setSmoothing(s.smoothing);
     // Merge transform fields safely — unknown keys are ignored
@@ -373,8 +383,7 @@ export default function App() {
   const handleProjectSave = useCallback(async (name: string) => {
     const s = visualSettingsRef.current;
     const settings = {
-      effect: s.effect,
-      palette: s.palette,
+      layers: s.layers,
       transform: s.transform as Record<string, unknown>,
       sensitivity,
       smoothing,
@@ -394,9 +403,9 @@ export default function App() {
   }, []);
 
   // Stable ref trick for keyboard handler (avoids stale closures)
-  const handlersRef = useRef({ handlePlayPause, handleFullscreen, handleRecordToggle, setEffect });
+  const handlersRef = useRef({ handlePlayPause, handleFullscreen, handleRecordToggle, layers, handleLayerChange });
   useEffect(() => {
-    handlersRef.current = { handlePlayPause, handleFullscreen, handleRecordToggle, setEffect };
+    handlersRef.current = { handlePlayPause, handleFullscreen, handleRecordToggle, layers, handleLayerChange };
   });
 
   useEffect(() => {
@@ -407,9 +416,9 @@ export default function App() {
         case 'Space': e.preventDefault(); h.handlePlayPause(); break;
         case 'KeyF': h.handleFullscreen(); break;
         case 'KeyR': h.handleRecordToggle(); break;
-        case 'Digit1': h.setEffect('spectrum'); break;
-        case 'Digit2': h.setEffect('waveform'); break;
-        case 'Digit3': h.setEffect('circular'); break;
+        case 'Digit1': h.handleLayerChange(h.layers[0]?.id ?? '', { effect: 'spectrum' }); break;
+        case 'Digit2': h.handleLayerChange(h.layers[0]?.id ?? '', { effect: 'waveform' }); break;
+        case 'Digit3': h.handleLayerChange(h.layers[0]?.id ?? '', { effect: 'circular' }); break;
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -447,8 +456,7 @@ export default function App() {
   const renderH = renderResH % 2 === 0 ? renderResH : renderResH - 1;
 
   const renderSettings: RenderSettings = {
-    effect,
-    palette,
+    layers,
     transform: transform as unknown as Record<string, unknown>,
     sensitivity,
     smoothing,
@@ -509,8 +517,7 @@ export default function App() {
         currentTime={currentTime}
         duration={duration}
         trackName={trackName}
-        effect={effect}
-        palette={palette}
+        layers={layers}
         volume={volume}
         sensitivity={sensitivity}
         smoothing={smoothing}
@@ -521,8 +528,9 @@ export default function App() {
         onVolumeChange={handleVolumeChange}
         onSensitivityChange={handleSensitivityChange}
         onSmoothingChange={handleSmoothingChange}
-        onEffectChange={setEffect}
-        onPaletteChange={setPalette}
+        onLayerAdd={handleLayerAdd}
+        onLayerRemove={handleLayerRemove}
+        onLayerChange={handleLayerChange}
         onAspectRatioChange={setAspectRatio}
         transform={transform}
         onTransformChange={(t) => setTransform(prev => ({ ...prev, ...t }))}

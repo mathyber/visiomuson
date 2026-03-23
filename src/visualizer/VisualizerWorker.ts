@@ -4,8 +4,8 @@ import { CircularSpectrum } from './effects/CircularSpectrum.js';
 import { getPalette } from './palettes.js';
 import type { BaseEffect } from './BaseEffect.js';
 import type { EffectName, EffectTransform } from './VisualizerEngine.js';
-import type { PaletteName } from './palettes.js';
 import type { AudioData } from '../audio/types.js';
+import type { Layer } from '../api/client.js';
 
 // Display canvas runs at ~60fps with trail alpha=0.85 (keeps 15% of previous frame).
 // At a different recording fps, we correct the alpha so trails fade at the same
@@ -28,8 +28,7 @@ let width = 0;
 let height = 0;
 let frameMs = 1000 / 30;
 let bgAlpha = trailAlpha(30);
-let currentEffect: EffectName = 'spectrum';
-let currentPalette: string[] = getPalette('neon');
+let layers: Layer[] = [];
 let transform: EffectTransform = {
   rotation: 0, mirrorX: false, mirrorY: false, offsetX: 0, offsetY: 0, scale: 1,
 };
@@ -52,10 +51,14 @@ function renderFrame(): void {
   ctx.fillStyle = `rgba(10, 10, 15, ${bgAlpha})`;
   ctx.fillRect(0, 0, width, height);
   if (latestAudioData) {
-    ctx.save();
-    applyTransform(ctx, width, height);
-    EFFECTS[currentEffect].draw(ctx, latestAudioData, width, height, currentPalette);
-    ctx.restore();
+    for (const layer of layers) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+      ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+      applyTransform(ctx, width, height);
+      EFFECTS[layer.effect as EffectName]?.draw(ctx, latestAudioData, width, height, getPalette(layer.palette));
+      ctx.restore();
+    }
   }
   ctx.restore();
 }
@@ -69,10 +72,9 @@ function startLoop(): void {
 }
 
 type WorkerMsg =
-  | { type: 'init'; canvas: OffscreenCanvas; width: number; height: number; fps: number; effect: EffectName; palette: PaletteName; colors?: string[]; transform: EffectTransform }
+  | { type: 'init'; canvas: OffscreenCanvas; width: number; height: number; fps: number; layers: Layer[]; transform: EffectTransform }
   | { type: 'audioData'; data: AudioData }
-  | { type: 'setEffect'; effect: EffectName }
-  | { type: 'setPalette'; palette: PaletteName; colors?: string[] }
+  | { type: 'setLayers'; layers: Layer[] }
   | { type: 'setTransform'; transform: EffectTransform }
   | { type: 'stop' };
 
@@ -85,19 +87,15 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       frameMs = 1000 / msg.fps;
       bgAlpha = trailAlpha(msg.fps);
       ctx = msg.canvas.getContext('2d');
-      currentEffect = msg.effect;
-      currentPalette = msg.colors ? [...msg.colors] : getPalette(msg.palette);
+      layers = msg.layers;
       transform = msg.transform;
       startLoop();
       break;
     case 'audioData':
       latestAudioData = msg.data;
       break;
-    case 'setEffect':
-      currentEffect = msg.effect;
-      break;
-    case 'setPalette':
-      currentPalette = msg.colors ? [...msg.colors] : getPalette(msg.palette);
+    case 'setLayers':
+      layers = msg.layers;
       break;
     case 'setTransform':
       transform = msg.transform;

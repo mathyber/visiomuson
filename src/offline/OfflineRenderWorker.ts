@@ -5,8 +5,8 @@ import { CircularSpectrum } from '../visualizer/effects/CircularSpectrum.js';
 import { getPalette } from '../visualizer/palettes.js';
 import type { BaseEffect } from '../visualizer/BaseEffect.js';
 import type { EffectName, EffectTransform } from '../visualizer/VisualizerEngine.js';
-import type { PaletteName } from '../visualizer/palettes.js';
 import type { AudioData } from '../audio/types.js';
+import type { Layer } from '../api/client.js';
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -16,7 +16,7 @@ type InitMsg = {
   width: number; height: number; fps: number; totalFrames: number;
   videoBitrate: number;
   audioSampleRate: number; audioChannels: number;
-  effect: EffectName; palette: PaletteName; transform: EffectTransform;
+  layers: Layer[]; transform: EffectTransform;
 };
 type FrameMsg    = { type: 'frame'; frameIndex: number; audioData: AudioData };
 type AudioPCMMsg = { type: 'audioPCM'; left: Float32Array; right: Float32Array; sampleRate: number; numFrames: number };
@@ -37,8 +37,7 @@ let ctx: OffscreenCanvasRenderingContext2D | null = null;
 let canvas: OffscreenCanvas | null = null;
 let width = 0, height = 0, fps = 30, totalFrames = 0;
 let bgAlpha = trailAlpha(30);
-let currentEffect: EffectName = 'spectrum';
-let currentPalette: string[] = getPalette('neon');
+let layers: Layer[] = [];
 let transform: EffectTransform = { rotation: 0, mirrorX: false, mirrorY: false, offsetX: 0, offsetY: 0, scale: 1 };
 let videoEncoder: VideoEncoder | null = null;
 let audioEncoder: AudioEncoder | null = null;
@@ -62,10 +61,14 @@ function renderScene(data: AudioData): void {
   ctx.save();
   ctx.fillStyle = `rgba(10, 10, 15, ${bgAlpha})`;
   ctx.fillRect(0, 0, width, height);
-  ctx.save();
-  applyTransform(ctx, width, height);
-  EFFECTS[currentEffect].draw(ctx, data, width, height, currentPalette);
-  ctx.restore();
+  for (const layer of layers) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+    ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+    applyTransform(ctx, width, height);
+    EFFECTS[layer.effect as EffectName]?.draw(ctx, data, width, height, getPalette(layer.palette));
+    ctx.restore();
+  }
   ctx.restore();
 }
 
@@ -93,8 +96,7 @@ self.onmessage = async (e: MessageEvent<WorkerInMsg>) => {
       height = msg.height % 2 === 0 ? msg.height : msg.height - 1;
       fps = msg.fps; totalFrames = msg.totalFrames;
       bgAlpha = trailAlpha(fps);
-      currentEffect = msg.effect;
-      currentPalette = getPalette(msg.palette);
+      layers = msg.layers;
       transform = msg.transform;
       canvas = msg.canvas;
       ctx = canvas.getContext('2d');

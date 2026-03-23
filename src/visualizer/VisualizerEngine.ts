@@ -3,8 +3,8 @@ import { BaseEffect } from './BaseEffect.js';
 import { SpectrumBars } from './effects/SpectrumBars.js';
 import { Waveform } from './effects/Waveform.js';
 import { CircularSpectrum } from './effects/CircularSpectrum.js';
-import type { PaletteName } from './palettes.js';
 import { getPalette } from './palettes.js';
+import type { Layer } from '../api/client.js';
 
 export type EffectName = 'spectrum' | 'waveform' | 'circular';
 
@@ -37,8 +37,7 @@ export class VisualizerEngine {
   private ctx: CanvasRenderingContext2D;
   private rafId: number | null = null;
   private resizeObserver: ResizeObserver;
-  private currentEffect: EffectName = 'spectrum';
-  private currentPalette: string[];
+  private layers: Layer[] = [];
   private getAudioData: (() => AudioData | null) | null = null;
   private dpr: number;
   private transform: EffectTransform = { ...DEFAULT_TRANSFORM };
@@ -50,19 +49,14 @@ export class VisualizerEngine {
     this.ctx = ctx;
     // Detached canvas (no parent) = offscreen recording — use dpr=1, fixed dimensions
     this.dpr = canvas.parentElement ? (window.devicePixelRatio || 1) : 1;
-    this.currentPalette = getPalette('neon');
 
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(canvas.parentElement ?? canvas);
     this.handleResize();
   }
 
-  setEffect(effect: EffectName): void {
-    this.currentEffect = effect;
-  }
-
-  setPalette(name: PaletteName): void {
-    this.currentPalette = getPalette(name);
+  setLayers(layers: Layer[]): void {
+    this.layers = layers;
   }
 
   setTransform(t: Partial<EffectTransform>): void {
@@ -119,10 +113,14 @@ export class VisualizerEngine {
 
     const data = this.getAudioData?.();
     if (data) {
-      this.ctx.save();
-      this.applyEffectTransform(w, h);
-      EFFECTS[this.currentEffect].draw(this.ctx, data, w, h, this.currentPalette);
-      this.ctx.restore();
+      for (const layer of this.layers) {
+        this.ctx.save();
+        this.ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+        this.ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+        this.applyEffectTransform(w, h);
+        EFFECTS[layer.effect as EffectName]?.draw(this.ctx, data, w, h, getPalette(layer.palette));
+        this.ctx.restore();
+      }
     }
 
     this.ctx.restore();
