@@ -10,8 +10,7 @@ import { optionalAuth } from '../auth/middleware.js';
 import { queue } from './queue.js';
 import { runRenderJob } from './worker.js';
 import type { RenderSettings } from './worker.js';
-import type { Transform } from './renderer.js';
-import type { Layer } from './types.js';
+import type { Transform, Layer } from './types.js';
 import { config } from '../config.js';
 
 const DEFAULT_TRANSFORM: Transform = {
@@ -29,6 +28,7 @@ const DEFAULT_LAYER: Layer = {
   palette: 'neon',
   opacity: 1,
   blendMode: 'source-over',
+  transform: { ...DEFAULT_TRANSFORM },
 };
 
 function parseSettings(raw: unknown): RenderSettings {
@@ -45,18 +45,19 @@ function parseSettings(raw: unknown): RenderSettings {
   const smoothing = typeof s.smoothing === 'number' ? s.smoothing : 0.8;
   const videoBitrate = typeof s.videoBitrate === 'number' ? s.videoBitrate : 4000000;
 
-  const rawTransform = s.transform && typeof s.transform === 'object'
-    ? (s.transform as Partial<Transform>)
-    : {};
-
-  const transform: Transform = {
-    rotation: typeof rawTransform.rotation === 'number' ? rawTransform.rotation : DEFAULT_TRANSFORM.rotation,
-    mirrorX: typeof rawTransform.mirrorX === 'boolean' ? rawTransform.mirrorX : DEFAULT_TRANSFORM.mirrorX,
-    mirrorY: typeof rawTransform.mirrorY === 'boolean' ? rawTransform.mirrorY : DEFAULT_TRANSFORM.mirrorY,
-    offsetX: typeof rawTransform.offsetX === 'number' ? rawTransform.offsetX : DEFAULT_TRANSFORM.offsetX,
-    offsetY: typeof rawTransform.offsetY === 'number' ? rawTransform.offsetY : DEFAULT_TRANSFORM.offsetY,
-    scale: typeof rawTransform.scale === 'number' ? rawTransform.scale : DEFAULT_TRANSFORM.scale,
+  const normalizeTransform = (raw: unknown): Transform => {
+    const r = raw && typeof raw === 'object' ? (raw as Partial<Transform>) : {};
+    return {
+      rotation: typeof r.rotation === 'number' ? r.rotation : DEFAULT_TRANSFORM.rotation,
+      mirrorX: typeof r.mirrorX === 'boolean' ? r.mirrorX : DEFAULT_TRANSFORM.mirrorX,
+      mirrorY: typeof r.mirrorY === 'boolean' ? r.mirrorY : DEFAULT_TRANSFORM.mirrorY,
+      offsetX: typeof r.offsetX === 'number' ? r.offsetX : DEFAULT_TRANSFORM.offsetX,
+      offsetY: typeof r.offsetY === 'number' ? r.offsetY : DEFAULT_TRANSFORM.offsetY,
+      scale: typeof r.scale === 'number' ? r.scale : DEFAULT_TRANSFORM.scale,
+    };
   };
+
+  const transform = normalizeTransform(s.transform);
 
   let layers: Layer[];
   if (Array.isArray(s.layers) && s.layers.length > 0) {
@@ -66,6 +67,7 @@ function parseSettings(raw: unknown): RenderSettings {
       palette: String(l.palette ?? 'neon'),
       opacity: typeof l.opacity === 'number' ? Math.max(0, Math.min(1, l.opacity)) : 1,
       blendMode: String(l.blendMode ?? 'source-over'),
+      transform: normalizeTransform(l.transform),
     }));
   } else {
     // Backwards compat: single effect/palette fields map to a single default layer

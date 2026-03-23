@@ -4,4 +4,14 @@ export interface Layer {
   palette: string;
   opacity: number;  // 0..1
   blendMode: string; // 'source-over' | 'screen' | 'lighter' | 'multiply'
+  transform?: Transform;
+}
+
+export interface Transform {
+  rotation: number;
+  mirrorX: boolean;
+  mirrorY: boolean;
+  offsetX: number;
+  offsetY: number;
+  scale: number;
 }
