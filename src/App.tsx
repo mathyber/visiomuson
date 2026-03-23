@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { AudioSourceManager } from './audio/AudioSourceManager.js';
-import { VisualizerEngine, type EffectName } from './visualizer/VisualizerEngine.js';
+import { VisualizerEngine, DEFAULT_TRANSFORM, type EffectName, type EffectTransform } from './visualizer/VisualizerEngine.js';
 import type { PaletteName } from './visualizer/palettes.js';
 import { VideoRecorder } from './recorder/VideoRecorder.js';
 import type { AudioSourceType } from './audio/types.js';
@@ -35,6 +35,7 @@ export default function App() {
   const [sensitivity, setSensitivity] = useState(1);
   const [smoothing, setSmoothing] = useState(0.8);
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
+  const [transform, setTransform] = useState<EffectTransform>({ ...DEFAULT_TRANSFORM });
 
   const { t } = useT();
 
@@ -75,6 +76,7 @@ export default function App() {
   // Sync visual settings to engine
   useEffect(() => { visualizerRef.current?.setEffect(effect); }, [effect]);
   useEffect(() => { visualizerRef.current?.setPalette(palette); }, [palette]);
+  useEffect(() => { visualizerRef.current?.setTransform(transform); }, [transform]);
 
   // ── Handlers ──────────────────────────────────────────────
 
@@ -263,6 +265,8 @@ export default function App() {
         onEffectChange={setEffect}
         onPaletteChange={setPalette}
         onAspectRatioChange={setAspectRatio}
+        transform={transform}
+        onTransformChange={(t) => setTransform(prev => ({ ...prev, ...t }))}
         onRecordToggle={handleRecordToggle}
         onFullscreen={handleFullscreen}
         onSeek={handleSeek}

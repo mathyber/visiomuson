@@ -1,10 +1,11 @@
-import { useRef } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { PALETTES } from '../visualizer/palettes.js';
 import type { PaletteName } from '../visualizer/palettes.js';
 import type { EffectName } from '../visualizer/VisualizerEngine.js';
 import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
-import { ASPECT_RATIOS, type AspectRatio } from './CanvasArea.js';
+import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
+import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/VisualizerEngine.js';
 import TimelineBar from './TimelineBar.js';
 
 interface Props {
@@ -23,6 +24,7 @@ interface Props {
   sensitivity: number;
   smoothing: number;
   aspectRatio: AspectRatio;
+  transform: EffectTransform;
   // Handlers
   onFileLoad: (file: File) => void;
   onMicToggle: () => void;
@@ -33,6 +35,7 @@ interface Props {
   onEffectChange: (e: EffectName) => void;
   onPaletteChange: (p: PaletteName) => void;
   onAspectRatioChange: (ar: AspectRatio) => void;
+  onTransformChange: (t: Partial<EffectTransform>) => void;
   onRecordToggle: () => void;
   onFullscreen: () => void;
   onSeek: (time: number) => void;
@@ -48,14 +51,33 @@ function formatRecDuration(ms: number): string {
 export default function Sidebar({
   sourceType, isPlaying, isMicActive, isRecording, recDurationMs,
   currentTime, duration, trackName,
-  effect, palette, volume, sensitivity, smoothing, aspectRatio,
+  effect, palette, volume, sensitivity, smoothing, aspectRatio, transform,
   onFileLoad, onMicToggle, onPlayPause,
   onVolumeChange, onSensitivityChange, onSmoothingChange,
-  onEffectChange, onPaletteChange, onAspectRatioChange,
+  onEffectChange, onPaletteChange, onAspectRatioChange, onTransformChange,
   onRecordToggle, onFullscreen, onSeek,
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { lang, setLang, t } = useT();
+  const splitAr = (ar: string): [number, number] => {
+    const parsed = parseRatio(ar);
+    return parsed ?? [16, 9];
+  };
+
+  const [arW, setArW] = useState(() => splitAr(aspectRatio)[0]);
+  const [arH, setArH] = useState(() => splitAr(aspectRatio)[1]);
+
+  // Sync fields when parent changes (preset button click)
+  useEffect(() => {
+    const [w, h] = splitAr(aspectRatio);
+    setArW(w);
+    setArH(h);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aspectRatio]);
+
+  const handleArField = (w: number, h: number) => {
+    if (w > 0 && h > 0) onAspectRatioChange(`${w}:${h}`);
+  };
 
   const isFileLoaded = sourceType === 'file';
   const displayName = isMicActive ? t('microphone') : trackName;
@@ -178,6 +200,82 @@ export default function Sidebar({
         </select>
       </div>
 
+      {/* ── Transform ── */}
+      <div className="sb-section">
+        <div className="sb-label sb-label--with-action">
+          <span>{t('sectionTransform')}</span>
+          <button
+            className="sb-reset-btn"
+            onClick={() => onTransformChange({ ...DEFAULT_TRANSFORM })}
+          >
+            {t('resetTransform')}
+          </button>
+        </div>
+
+        <div className="sb-slider-row">
+          <span className="sb-slider-label">
+            <span>{t('rotation')}</span>
+            <span>{transform.rotation}°</span>
+          </span>
+          <input
+            type="range" min="-180" max="180" step="1"
+            value={transform.rotation}
+            onChange={(e) => onTransformChange({ rotation: parseInt(e.target.value) })}
+          />
+        </div>
+
+        <div className="sb-slider-row">
+          <span className="sb-slider-label">
+            <span>{t('scale')}</span>
+            <span>{transform.scale.toFixed(2)}×</span>
+          </span>
+          <input
+            type="range" min="0.25" max="4" step="0.05"
+            value={transform.scale}
+            onChange={(e) => onTransformChange({ scale: parseFloat(e.target.value) })}
+          />
+        </div>
+
+        <div className="sb-slider-row">
+          <span className="sb-slider-label">
+            <span>{t('offsetX')}</span>
+            <span>{transform.offsetX}</span>
+          </span>
+          <input
+            type="range" min="-100" max="100" step="1"
+            value={transform.offsetX}
+            onChange={(e) => onTransformChange({ offsetX: parseInt(e.target.value) })}
+          />
+        </div>
+
+        <div className="sb-slider-row">
+          <span className="sb-slider-label">
+            <span>{t('offsetY')}</span>
+            <span>{transform.offsetY}</span>
+          </span>
+          <input
+            type="range" min="-100" max="100" step="1"
+            value={transform.offsetY}
+            onChange={(e) => onTransformChange({ offsetY: parseInt(e.target.value) })}
+          />
+        </div>
+
+        <div className="sb-row">
+          <button
+            className={`btn-full${transform.mirrorX ? ' active' : ''}`}
+            onClick={() => onTransformChange({ mirrorX: !transform.mirrorX })}
+          >
+            {t('mirrorH')}
+          </button>
+          <button
+            className={`btn-full${transform.mirrorY ? ' active' : ''}`}
+            onClick={() => onTransformChange({ mirrorY: !transform.mirrorY })}
+          >
+            {t('mirrorV')}
+          </button>
+        </div>
+      </div>
+
       {/* ── Output ── */}
       <div className="sb-section">
         <div className="sb-label">{t('sectionOutput')}</div>
@@ -194,6 +292,31 @@ export default function Sidebar({
                 {ar}
               </button>
             ))}
+          </div>
+          <div className="ar-fields">
+            <input
+              className="ar-input"
+              type="number"
+              min="1"
+              value={arW}
+              onChange={(e) => {
+                const v = Math.max(1, parseInt(e.target.value) || 1);
+                setArW(v);
+                handleArField(v, arH);
+              }}
+            />
+            <span className="ar-sep">:</span>
+            <input
+              className="ar-input"
+              type="number"
+              min="1"
+              value={arH}
+              onChange={(e) => {
+                const v = Math.max(1, parseInt(e.target.value) || 1);
+                setArH(v);
+                handleArField(arW, v);
+              }}
+            />
           </div>
         </div>
         <div className="sb-row">

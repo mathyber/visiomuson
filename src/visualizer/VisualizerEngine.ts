@@ -8,6 +8,24 @@ import { getPalette } from './palettes.js';
 
 export type EffectName = 'spectrum' | 'waveform' | 'circular';
 
+export interface EffectTransform {
+  rotation: number;  // degrees
+  mirrorX: boolean;
+  mirrorY: boolean;
+  offsetX: number;   // -100..100 (% of half-width)
+  offsetY: number;   // -100..100 (% of half-height)
+  scale: number;     // 0.25..4
+}
+
+export const DEFAULT_TRANSFORM: EffectTransform = {
+  rotation: 0,
+  mirrorX: false,
+  mirrorY: false,
+  offsetX: 0,
+  offsetY: 0,
+  scale: 1,
+};
+
 const EFFECTS: Record<EffectName, BaseEffect> = {
   spectrum: new SpectrumBars(),
   waveform: new Waveform(),
@@ -23,6 +41,7 @@ export class VisualizerEngine {
   private currentPalette: string[];
   private getAudioData: (() => AudioData | null) | null = null;
   private dpr: number;
+  private transform: EffectTransform = { ...DEFAULT_TRANSFORM };
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -43,6 +62,10 @@ export class VisualizerEngine {
 
   setPalette(name: PaletteName): void {
     this.currentPalette = getPalette(name);
+  }
+
+  setTransform(t: Partial<EffectTransform>): void {
+    this.transform = { ...this.transform, ...t };
   }
 
   setAudioDataSource(getter: () => AudioData | null): void {
@@ -69,6 +92,16 @@ export class VisualizerEngine {
     return this.canvas.height / this.dpr;
   }
 
+  private applyEffectTransform(w: number, h: number): void {
+    const { rotation, mirrorX, mirrorY, offsetX, offsetY, scale } = this.transform;
+    const ox = (offsetX / 100) * (w / 2);
+    const oy = (offsetY / 100) * (h / 2);
+    this.ctx.translate(w / 2 + ox, h / 2 + oy);
+    this.ctx.rotate((rotation * Math.PI) / 180);
+    this.ctx.scale(mirrorX ? -scale : scale, mirrorY ? -scale : scale);
+    this.ctx.translate(-w / 2, -h / 2);
+  }
+
   private loop(): void {
     this.rafId = requestAnimationFrame(() => this.loop());
 
@@ -78,14 +111,16 @@ export class VisualizerEngine {
     this.ctx.save();
     this.ctx.scale(this.dpr, this.dpr);
 
-    // Clear with semi-transparent background for trail effect
+    // Background fill is not transformed — always covers the full canvas for trail effect
     this.ctx.fillStyle = 'rgba(10, 10, 15, 0.85)';
     this.ctx.fillRect(0, 0, w, h);
 
     const data = this.getAudioData?.();
     if (data) {
-      const effect = EFFECTS[this.currentEffect];
-      effect.draw(this.ctx, data, w, h, this.currentPalette);
+      this.ctx.save();
+      this.applyEffectTransform(w, h);
+      EFFECTS[this.currentEffect].draw(this.ctx, data, w, h, this.currentPalette);
+      this.ctx.restore();
     }
 
     this.ctx.restore();

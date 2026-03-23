@@ -1,8 +1,8 @@
 import { useRef, useEffect, useState, type RefObject } from 'react';
 import { useT } from '../i18n/index.js';
 
-export const ASPECT_RATIOS = ['16:9', '4:3', '1:1', '21:9'] as const;
-export type AspectRatio = typeof ASPECT_RATIOS[number];
+export const ASPECT_RATIOS = ['16:9', '4:3', '1:1', '21:9', '9:16'] as const;
+export type AspectRatio = string;
 
 interface Props {
   canvasRef: RefObject<HTMLCanvasElement | null>;
@@ -10,9 +10,10 @@ interface Props {
   aspectRatio: AspectRatio;
 }
 
-function parseRatio(ar: AspectRatio): [number, number] {
-  const [w, h] = ar.split(':').map(Number);
-  return [w, h];
+export function parseRatio(ar: string): [number, number] | null {
+  const parts = ar.split(':').map(Number);
+  if (parts.length !== 2 || parts.some(n => !isFinite(n) || n <= 0)) return null;
+  return [parts[0], parts[1]];
 }
 
 export default function CanvasArea({ canvasRef, isDragOver, aspectRatio }: Props) {
@@ -25,8 +26,8 @@ export default function CanvasArea({ canvasRef, isDragOver, aspectRatio }: Props
     if (!outer) return;
 
     const PAD = 32;
-    const [aw, ah] = parseRatio(aspectRatio);
-    const targetRatio = aw / ah;
+    const parsed = parseRatio(aspectRatio);
+    const targetRatio = parsed ? parsed[0] / parsed[1] : 16 / 9;
 
     const compute = () => {
       const { width, height } = outer.getBoundingClientRect();
