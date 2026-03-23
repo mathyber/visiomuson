@@ -1,11 +1,12 @@
 import { BaseEffect } from '../BaseEffect.js';
+import type { Ctx2D } from '../BaseEffect.js';
 import type { AudioData } from '../../audio/types.js';
 
 export class Waveform extends BaseEffect {
   readonly name = 'Waveform';
 
   draw(
-    ctx: CanvasRenderingContext2D,
+    ctx: Ctx2D,
     data: AudioData,
     width: number,
     height: number,

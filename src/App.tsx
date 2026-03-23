@@ -7,22 +7,37 @@ import type { AudioSourceType } from './audio/types.js';
 import { useT } from './i18n/index.js';
 import Sidebar from './components/Sidebar.js';
 import CanvasArea, { parseRatio, type AspectRatio } from './components/CanvasArea.js';
+import VisualizerWorkerCtor from './visualizer/VisualizerWorker?worker';
+import { startOfflineRender } from './offline/OfflineRenderer.js';
 
 export type ExportResolution = 'screen' | '720p' | '1080p' | '1440p' | '4k';
+export type RecordFps = 30 | 60;
+export type RecordQuality = 'auto' | 'high' | 'ultra';
+
 const RESOLUTION_HEIGHTS: Partial<Record<ExportResolution, number>> = {
   '720p': 720, '1080p': 1080, '1440p': 1440, '4k': 2160,
+};
+// Bitrates in bps per resolution × quality
+const QUALITY_BITRATES: Record<ExportResolution, Record<Exclude<RecordQuality, 'auto'>, number>> = {
+  'screen': { high: 8_000_000,  ultra: 16_000_000 },
+  '720p':   { high: 8_000_000,  ultra: 16_000_000 },
+  '1080p':  { high: 16_000_000, ultra: 32_000_000 },
+  '1440p':  { high: 24_000_000, ultra: 48_000_000 },
+  '4k':     { high: 40_000_000, ultra: 80_000_000 },
 };
 
 export default function App() {
   // Imperative refs — audio engine lives outside React
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const loadedFileRef = useRef<File | null>(null);
   const audioManagerRef = useRef<AudioSourceManager | null>(null);
   const visualizerRef = useRef<VisualizerEngine | null>(null);
   const recorderRef = useRef<VideoRecorder | null>(null);         // display canvas recorder (screen mode)
-  const recVisualizerRef = useRef<VisualizerEngine | null>(null); // offscreen engine (high-res mode)
   const activeRecorderRef = useRef<VideoRecorder | null>(null);   // whichever recorder is active
   const recordAudioDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const recWorkerRef = useRef<Worker | null>(null);
+  const recAudioIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Playback state
   const [isPlaying, setIsPlaying] = useState(false);
@@ -44,6 +59,14 @@ export default function App() {
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
   const [transform, setTransform] = useState<EffectTransform>({ ...DEFAULT_TRANSFORM });
   const [exportResolution, setExportResolution] = useState<ExportResolution>('1080p');
+  const [recordFps, setRecordFps] = useState<RecordFps>(60);
+  const [recordQuality, setRecordQuality] = useState<RecordQuality>('high');
+
+  type OfflineState =
+    | { status: 'rendering'; framesEncoded: number; totalFrames: number }
+    | { status: 'complete' }
+    | { status: 'error'; message: string };
+  const [offlineState, setOfflineState] = useState<OfflineState | null>(null);
 
   // Snapshot of current visual settings for offscreen engine initialization
   const visualSettingsRef = useRef({ effect: 'spectrum' as EffectName, palette: 'neon' as PaletteName, transform: { ...DEFAULT_TRANSFORM } });
@@ -87,10 +110,19 @@ export default function App() {
     return () => { viz.destroy(); };
   }, []);
 
-  // Sync visual settings to display engine + offscreen recording engine (if active)
-  useEffect(() => { visualizerRef.current?.setEffect(effect); recVisualizerRef.current?.setEffect(effect); }, [effect]);
-  useEffect(() => { visualizerRef.current?.setPalette(palette); recVisualizerRef.current?.setPalette(palette); }, [palette]);
-  useEffect(() => { visualizerRef.current?.setTransform(transform); recVisualizerRef.current?.setTransform(transform); }, [transform]);
+  // Sync visual settings to display engine + worker (if active)
+  useEffect(() => {
+    visualizerRef.current?.setEffect(effect);
+    recWorkerRef.current?.postMessage({ type: 'setEffect', effect });
+  }, [effect]);
+  useEffect(() => {
+    visualizerRef.current?.setPalette(palette);
+    recWorkerRef.current?.postMessage({ type: 'setPalette', palette });
+  }, [palette]);
+  useEffect(() => {
+    visualizerRef.current?.setTransform(transform);
+    recWorkerRef.current?.postMessage({ type: 'setTransform', transform });
+  }, [transform]);
 
   // ── Handlers ──────────────────────────────────────────────
 
@@ -100,6 +132,7 @@ export default function App() {
     try {
       setIsMicActive(false);
       await am.loadFile(file);
+      loadedFileRef.current = file;
       setTrackName(file.name.replace(/\.[^/.]+$/, ''));
       setIsPlaying(false);
     } catch {
@@ -152,29 +185,44 @@ export default function App() {
   const startRecording = useCallback(() => {
     const am = audioManagerRef.current;
     const targetH = RESOLUTION_HEIGHTS[exportResolution];
+    const bitrate = recordQuality !== 'auto'
+      ? QUALITY_BITRATES[exportResolution][recordQuality]
+      : undefined;
 
     let recorder: VideoRecorder;
+    let videoStream: MediaStream | undefined;
+
     if (targetH) {
-      // High-res: render into a detached offscreen canvas, display canvas is untouched
+      // High-res: render in Web Worker with OffscreenCanvas — display canvas untouched
       const ar = parseRatio(aspectRatio) ?? [16, 9];
       const targetW = Math.round(targetH * ar[0] / ar[1]);
       const offCanvas = document.createElement('canvas');
       offCanvas.width = targetW;
       offCanvas.height = targetH;
-      const recViz = new VisualizerEngine(offCanvas);
+
+      // Must capture stream BEFORE transferring canvas control to worker
+      videoStream = offCanvas.captureStream(recordFps);
+
+      const offscreen = offCanvas.transferControlToOffscreen();
+      const worker = new VisualizerWorkerCtor();
       const s = visualSettingsRef.current;
-      recViz.setEffect(s.effect);
-      recViz.setPalette(s.palette);
-      recViz.setTransform(s.transform);
-      recViz.setAudioDataSource(() => {
-        const analyser = audioManagerRef.current?.getAnalyser();
-        return analyser ? analyser.getAudioData() : null;
-      });
-      recViz.start();
-      recVisualizerRef.current = recViz;
+      worker.postMessage(
+        { type: 'init', canvas: offscreen, width: targetW, height: targetH,
+          fps: recordFps, effect: s.effect, palette: s.palette, transform: s.transform },
+        [offscreen],
+      );
+      recWorkerRef.current = worker;
+
+      // Forward audio data to worker at recording fps
+      const interval = setInterval(() => {
+        const data = audioManagerRef.current?.getAnalyser()?.getAudioData();
+        if (data) recWorkerRef.current?.postMessage({ type: 'audioData', data });
+      }, Math.floor(1000 / recordFps));
+      recAudioIntervalRef.current = interval;
+
       recorder = new VideoRecorder(offCanvas);
     } else {
-      // Screen resolution: use existing display canvas recorder
+      // Screen resolution: capture from display canvas
       if (!recorderRef.current) return;
       recorder = recorderRef.current;
     }
@@ -190,12 +238,12 @@ export default function App() {
       recordAudioDestRef.current = null;
     }
 
-    recorder.start(recordAudioDestRef.current);
+    recorder.start(recordAudioDestRef.current, videoStream, bitrate, recordFps);
     setIsRecording(true);
     recTimerRef.current = setInterval(() => {
       setRecDurationMs(recorder.getDurationMs());
     }, 500);
-  }, [exportResolution, aspectRatio]);
+  }, [exportResolution, aspectRatio, recordFps, recordQuality]);
 
   const stopRecording = useCallback(async () => {
     const recorder = activeRecorderRef.current ?? recorderRef.current;
@@ -209,8 +257,14 @@ export default function App() {
         audioManagerRef.current?.getAnalyser()?.analyser.disconnect(recordAudioDestRef.current);
         recordAudioDestRef.current = null;
       }
-      recVisualizerRef.current?.destroy();
-      recVisualizerRef.current = null;
+      // Clean up worker and audio forwarding interval
+      if (recAudioIntervalRef.current !== null) {
+        clearInterval(recAudioIntervalRef.current);
+        recAudioIntervalRef.current = null;
+      }
+      recWorkerRef.current?.postMessage({ type: 'stop' });
+      recWorkerRef.current?.terminate();
+      recWorkerRef.current = null;
       activeRecorderRef.current = null;
       const ext = result.mimeType.includes('mp4') ? 'mp4' : 'webm';
       const url = URL.createObjectURL(result.blob);
@@ -221,6 +275,49 @@ export default function App() {
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (err) { console.error('Recording failed:', err); }
   }, []);
+
+  const handleOfflineExport = useCallback(() => {
+    const file = loadedFileRef.current;
+    if (!file) return;
+    const ar = parseRatio(aspectRatio) ?? [16, 9];
+    const canvas = canvasRef.current;
+    const rawH = RESOLUTION_HEIGHTS[exportResolution] ?? canvas?.height ?? 1080;
+    const rawW = RESOLUTION_HEIGHTS[exportResolution]
+      ? Math.round(rawH * ar[0] / ar[1])
+      : (canvas?.width ?? Math.round(rawH * ar[0] / ar[1]));
+    // Video codecs require even dimensions
+    const targetW = rawW % 2 === 0 ? rawW : rawW - 1;
+    const targetH = rawH % 2 === 0 ? rawH : rawH - 1;
+    const bitrate = recordQuality !== 'auto'
+      ? QUALITY_BITRATES[exportResolution][recordQuality]
+      : QUALITY_BITRATES[exportResolution]['high'];
+    const s = visualSettingsRef.current;
+
+    setOfflineState({ status: 'rendering', framesEncoded: 0, totalFrames: 0 });
+
+    startOfflineRender(file, {
+      effect: s.effect, palette: s.palette, transform: s.transform,
+      sensitivity, smoothing,
+      width: targetW, height: targetH,
+      fps: recordFps, videoBitrate: bitrate,
+    }, {
+      onProgress: (framesEncoded, totalFrames) => {
+        setOfflineState({ status: 'rendering', framesEncoded, totalFrames });
+      },
+      onComplete: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `musiclights-export-${Date.now()}.webm`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        setOfflineState({ status: 'complete' });
+      },
+      onError: (message) => {
+        setOfflineState({ status: 'error', message });
+      },
+    });
+  }, [aspectRatio, exportResolution, recordFps, recordQuality, sensitivity, smoothing]);
 
   const handleRecordToggle = useCallback(() => {
     const active = activeRecorderRef.current ?? recorderRef.current;
@@ -285,6 +382,40 @@ export default function App() {
 
   return (
     <div id="app">
+      {offlineState && (
+        <div className="offline-overlay">
+          <div className="offline-modal">
+            <div className="offline-modal-title">{t('exportOffline')}</div>
+            {offlineState.status === 'rendering' && (
+              <>
+                <div className="offline-modal-info">
+                  {t('exportRendering')} {offlineState.framesEncoded} / {offlineState.totalFrames}
+                </div>
+                {offlineState.totalFrames > 0 && (
+                  <div className="offline-progress-bar">
+                    <div
+                      className="offline-progress-fill"
+                      style={{ width: `${Math.round(offlineState.framesEncoded / offlineState.totalFrames * 100)}%` }}
+                    />
+                  </div>
+                )}
+              </>
+            )}
+            {offlineState.status === 'complete' && (
+              <div className="offline-modal-info">{t('exportComplete')}</div>
+            )}
+            {offlineState.status === 'error' && (
+              <>
+                <div className="offline-modal-error">{t('exportFailed')}</div>
+                <div className="offline-modal-error-msg">{offlineState.message}</div>
+              </>
+            )}
+            {offlineState.status !== 'rendering' && (
+              <button className="btn-full" onClick={() => setOfflineState(null)}>{t('exportClose')}</button>
+            )}
+          </div>
+        </div>
+      )}
       <Sidebar
         sourceType={sourceType}
         isPlaying={isPlaying}
@@ -313,9 +444,15 @@ export default function App() {
         onTransformChange={(t) => setTransform(prev => ({ ...prev, ...t }))}
         exportResolution={exportResolution}
         onExportResolutionChange={setExportResolution}
+        recordFps={recordFps}
+        onRecordFpsChange={setRecordFps}
+        recordQuality={recordQuality}
+        onRecordQualityChange={setRecordQuality}
         onRecordToggle={handleRecordToggle}
         onFullscreen={handleFullscreen}
         onSeek={handleSeek}
+        isOfflineRendering={offlineState?.status === 'rendering'}
+        onOfflineExport={handleOfflineExport}
       />
       <CanvasArea
         canvasRef={canvasRef}

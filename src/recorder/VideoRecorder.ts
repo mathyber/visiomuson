@@ -1,5 +1,9 @@
-const PREFERRED_MIME = 'video/webm;codecs=vp9,opus';
-const FALLBACK_MIME = 'video/webm';
+// Codec priority: AV1 (best quality/size) → VP9 → bare WebM
+const CODEC_PRIORITY = [
+  'video/webm;codecs=av01,opus',
+  'video/webm;codecs=vp9,opus',
+  'video/webm',
+];
 const TIMESLICE_MS = 100;
 
 export type RecorderState = 'idle' | 'recording' | 'stopping';
@@ -20,9 +24,8 @@ export class VideoRecorder {
   private mimeType: string;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
-    this.mimeType = MediaRecorder.isTypeSupported(PREFERRED_MIME)
-      ? PREFERRED_MIME
-      : FALLBACK_MIME;
+    this.mimeType =
+      CODEC_PRIORITY.find(m => MediaRecorder.isTypeSupported(m)) ?? 'video/webm';
   }
 
   getState(): RecorderState {
@@ -34,33 +37,35 @@ export class VideoRecorder {
     return performance.now() - this.startTimestamp;
   }
 
-  start(audioDestination: MediaStreamAudioDestinationNode | null): void {
+  start(
+    audioDestination: MediaStreamAudioDestinationNode | null,
+    videoStream?: MediaStream,
+    bitrate?: number,
+    fps = 60,
+  ): void {
     if (this.state !== 'idle') return;
 
-    const videoStream = this.canvas.captureStream(60);
+    const videoSrc = videoStream ?? this.canvas.captureStream(fps);
     let stream: MediaStream;
 
     if (audioDestination) {
       const audioTrack = audioDestination.stream.getAudioTracks()[0];
       if (audioTrack) {
-        stream = new MediaStream([
-          ...videoStream.getVideoTracks(),
-          audioTrack,
-        ]);
+        stream = new MediaStream([...videoSrc.getVideoTracks(), audioTrack]);
       } else {
-        stream = videoStream;
+        stream = videoSrc;
       }
     } else {
-      stream = videoStream;
+      stream = videoSrc;
     }
 
     this.chunks = [];
-    this.mediaRecorder = new MediaRecorder(stream, { mimeType: this.mimeType });
+    const options: MediaRecorderOptions = { mimeType: this.mimeType };
+    if (bitrate !== undefined) options.videoBitsPerSecond = bitrate;
+    this.mediaRecorder = new MediaRecorder(stream, options);
 
     this.mediaRecorder.ondataavailable = (e) => {
-      if (e.data.size > 0) {
-        this.chunks.push(e.data);
-      }
+      if (e.data.size > 0) this.chunks.push(e.data);
     };
 
     this.mediaRecorder.onstop = () => {

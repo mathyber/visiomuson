@@ -462,3 +462,66 @@ select:focus {
   font-weight: 700;
   flex-shrink: 0;
 }
+
+/* ============================================================
+   OFFLINE EXPORT MODAL
+   ============================================================ */
+
+.offline-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 10, 15, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  backdrop-filter: blur(4px);
+}
+
+.offline-modal {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  padding: 24px;
+  min-width: 300px;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.offline-modal-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.9px;
+  color: var(--text-dim);
+}
+
+.offline-modal-info {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.offline-modal-error {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.offline-modal-error-msg {
+  font-size: 11px;
+  color: var(--text-dim);
+  word-break: break-all;
+}
+
+.offline-progress-bar {
+  width: 100%;
+  height: 4px;
+  background: var(--surface2);
+}
+
+.offline-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), #ff6699);
+  transition: width 0.2s linear;
+}

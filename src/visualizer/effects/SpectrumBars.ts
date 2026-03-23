@@ -1,4 +1,5 @@
 import { BaseEffect } from '../BaseEffect.js';
+import type { Ctx2D } from '../BaseEffect.js';
 import type { AudioData } from '../../audio/types.js';
 
 const BAR_COUNT = 128;
@@ -9,7 +10,7 @@ export class SpectrumBars extends BaseEffect {
   readonly name = 'Spectrum Bars';
 
   draw(
-    ctx: CanvasRenderingContext2D,
+    ctx: Ctx2D,
     data: AudioData,
     width: number,
     height: number,
@@ -54,7 +55,7 @@ export class SpectrumBars extends BaseEffect {
   }
 
   private roundedRect(
-    ctx: CanvasRenderingContext2D,
+    ctx: Ctx2D,
     x: number,
     y: number,
     w: number,

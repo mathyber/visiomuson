@@ -1,4 +1,5 @@
 import { BaseEffect } from '../BaseEffect.js';
+import type { Ctx2D } from '../BaseEffect.js';
 import type { AudioData } from '../../audio/types.js';
 
 const SEGMENT_COUNT = 180;
@@ -10,7 +11,7 @@ export class CircularSpectrum extends BaseEffect {
   private rotation = 0;
 
   draw(
-    ctx: CanvasRenderingContext2D,
+    ctx: Ctx2D,
     data: AudioData,
     width: number,
     height: number,

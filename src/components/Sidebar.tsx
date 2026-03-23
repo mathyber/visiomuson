@@ -7,9 +7,10 @@ import { useT } from '../i18n/index.js';
 import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/VisualizerEngine.js';
 import TimelineBar from './TimelineBar.js';
-import type { ExportResolution } from '../App.js';
+import type { ExportResolution, RecordFps, RecordQuality } from '../App.js';
 
 const EXPORT_RESOLUTIONS: ExportResolution[] = ['screen', '720p', '1080p', '1440p', '4k'];
+const RECORD_FPS_OPTIONS: RecordFps[] = [30, 60];
 
 interface Props {
   // State
@@ -41,9 +42,15 @@ interface Props {
   onTransformChange: (t: Partial<EffectTransform>) => void;
   exportResolution: ExportResolution;
   onExportResolutionChange: (r: ExportResolution) => void;
+  recordFps: RecordFps;
+  onRecordFpsChange: (fps: RecordFps) => void;
+  recordQuality: RecordQuality;
+  onRecordQualityChange: (q: RecordQuality) => void;
   onRecordToggle: () => void;
   onFullscreen: () => void;
   onSeek: (time: number) => void;
+  isOfflineRendering: boolean;
+  onOfflineExport: () => void;
 }
 
 function formatRecDuration(ms: number): string {
@@ -58,10 +65,12 @@ export default function Sidebar({
   currentTime, duration, trackName,
   effect, palette, volume, sensitivity, smoothing, aspectRatio, transform,
   exportResolution, onExportResolutionChange,
+  recordFps, onRecordFpsChange, recordQuality, onRecordQualityChange,
   onFileLoad, onMicToggle, onPlayPause,
   onVolumeChange, onSensitivityChange, onSmoothingChange,
   onEffectChange, onPaletteChange, onAspectRatioChange, onTransformChange,
   onRecordToggle, onFullscreen, onSeek,
+  isOfflineRendering, onOfflineExport,
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { lang, setLang, t } = useT();
@@ -337,6 +346,33 @@ export default function Sidebar({
                 {r === 'screen' ? 'Screen' : r.toUpperCase()}
               </option>
             ))}
+          </select>
+        </div>
+        <div className="sb-slider-row">
+          <span className="sb-slider-label"><span>{t('recordFps')}</span></span>
+          <div className="sb-row">
+            {RECORD_FPS_OPTIONS.map((f) => (
+              <button
+                key={f}
+                className={`btn-full${recordFps === f ? ' active' : ''}`}
+                disabled={isRecording}
+                onClick={() => onRecordFpsChange(f)}
+              >
+                {f}fps
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="sb-slider-row">
+          <span className="sb-slider-label"><span>{t('recordQuality')}</span></span>
+          <select
+            value={recordQuality}
+            disabled={isRecording}
+            onChange={(e) => onRecordQualityChange(e.target.value as RecordQuality)}
+          >
+            <option value="auto">{t('qualityAuto')}</option>
+            <option value="high">{t('qualityHigh')}</option>
+            <option value="ultra">{t('qualityUltra')}</option>
           </select>
         </div>
         <div className="sb-row">
