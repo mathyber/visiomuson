@@ -1,0 +1,77 @@
+import { createContext, useContext, useState, useMemo, type ReactNode } from 'react';
+
+export type Lang = 'en' | 'ru';
+
+const translations = {
+  en: {
+    loadFile: 'Load File',
+    mic: 'Mic',
+    micOn: 'Mic On',
+    play: 'Play',
+    pause: 'Pause',
+    volume: 'Volume',
+    sensitivity: 'Sensitivity',
+    smoothing: 'Smoothing',
+    record: 'Record',
+    stopRec: 'Stop Rec',
+    spectrumBars: 'Spectrum Bars',
+    waveform: 'Waveform',
+    circularSpectrum: 'Circular',
+    dropAudioHere: 'Drop audio file here',
+    hotkeys: 'Space Play · 1-3 Effect · F Full · R Rec',
+    microphone: 'Microphone',
+    failedToLoadAudio: 'Failed to load audio file. Please try a different format.',
+    micDenied: 'Microphone access was denied. Please allow it and try again.',
+    pleaseDropAudio: 'Please drop an audio file.',
+  },
+  ru: {
+    loadFile: 'Загрузить',
+    mic: 'Микр.',
+    micOn: 'Микр. Вкл',
+    play: 'Играть',
+    pause: 'Пауза',
+    volume: 'Громкость',
+    sensitivity: 'Чувств.',
+    smoothing: 'Сглаж.',
+    record: 'Запись',
+    stopRec: 'Стоп',
+    spectrumBars: 'Спектр',
+    waveform: 'Волна',
+    circularSpectrum: 'Круговой',
+    dropAudioHere: 'Перетащи аудио сюда',
+    hotkeys: 'Пробел Играть · 1-3 Эффект · F Полн. · R Запись',
+    microphone: 'Микрофон',
+    failedToLoadAudio: 'Не удалось загрузить аудио. Попробуй другой формат.',
+    micDenied: 'Доступ к микрофону запрещён. Разреши и попробуй снова.',
+    pleaseDropAudio: 'Перетащи аудио файл.',
+  },
+} as const;
+
+export type TranslationKey = keyof typeof translations.en;
+
+interface LangCtx {
+  lang: Lang;
+  setLang: (lang: Lang) => void;
+  t: (key: TranslationKey) => string;
+}
+
+const LangContext = createContext<LangCtx>({
+  lang: 'en',
+  setLang: () => undefined,
+  t: (key) => key,
+});
+
+export function LangProvider({ children }: { children: ReactNode }) {
+  const [lang, setLang] = useState<Lang>('en');
+
+  const value = useMemo<LangCtx>(
+    () => ({ lang, setLang, t: (key) => translations[lang][key] }),
+    [lang],
+  );
+
+  return <LangContext.Provider value={value}>{children}</LangContext.Provider>;
+}
+
+export function useT() {
+  return useContext(LangContext);
+}
