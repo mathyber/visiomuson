@@ -1102,7 +1102,7 @@ select:focus {
   border: 1px solid var(--border);
   border-radius: 4px;
   margin-bottom: 6px;
-  background: var(--bg-mid, var(--surface));
+  background: var(--bg-mid, var(--bg));
 }
 .layer-item:last-child { margin-bottom: 0; }
 .layer-item.layer-drag-over { border-color: var(--accent); }

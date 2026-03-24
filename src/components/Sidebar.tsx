@@ -115,6 +115,7 @@ export default function Sidebar({
   })();
   const projectResolution = (exportResolution === 'screen' ? '1080p' : exportResolution) as
     '720p' | '1080p' | '1440p' | '4k';
+  const reversedLayers = [...layers].reverse();
 
   return (
     <div id="sidebar">
@@ -217,8 +218,9 @@ export default function Sidebar({
           </div>
         </div>
 
-        {layers.map((layer, idx) => (
-          <div
+        {reversedLayers?.map((layer, index) => {
+          const idx = layers.length - 1 - index;
+          return <div
             key={layer.id}
             className={`layer-item${dragOverIdx === idx ? ' layer-drag-over' : ''}`}
             onDragOver={(e) => { e.preventDefault(); setDragOverIdx(idx); }}
@@ -560,7 +562,7 @@ export default function Sidebar({
               </div>
             )}
           </div>
-        ))}
+        })}
       </div>
 
       {/* ── Transform ── */}
