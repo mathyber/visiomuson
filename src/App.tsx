@@ -247,11 +247,14 @@ export default function App() {
     audioManagerRef.current?.seek(time);
   }, []);
 
-  const handleLayerAdd = useCallback((type: 'effect' | 'image' = 'effect') => {
+  const handleLayerAdd = useCallback((type: 'effect' | 'image' | 'text' = 'effect') => {
     setLayers(prev => {
-const base = { id: crypto.randomUUID(), opacity: 0.8, transform: { ...DEFAULT_TRANSFORM } };
+      const base = { id: crypto.randomUUID(), opacity: 1, transform: { ...DEFAULT_TRANSFORM } };
       if (type === 'image') {
         return [...prev, { ...base, layerType: 'image' as const, blendMode: 'source-over', fit: 'contain' as const, pulse: false, pulseIntensity: 0.3 }];
+      }
+      if (type === 'text') {
+        return [...prev, { ...base, layerType: 'text' as const, blendMode: 'source-over', text: 'Text', fontFamily: 'Arial', fontSize: 64, fontWeight: 'normal' as const, textColor: '#ffffff', textAlign: 'center' as const, textPositionX: 50, textPositionY: 50, pulse: false, pulseIntensity: 0.3 }];
       }
       return [...prev, { ...base, layerType: 'effect' as const, blendMode: 'source-over', effect: 'spectrum', palette: 'neon' }];
     });
@@ -490,7 +493,7 @@ const base = { id: crypto.randomUUID(), opacity: 0.8, transform: { ...DEFAULT_TR
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
       const h = handlersRef.current;
       switch (e.code) {
         case 'Space': e.preventDefault(); h.handlePlayPause(); break;

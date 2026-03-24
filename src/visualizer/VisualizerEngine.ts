@@ -6,6 +6,7 @@ import { CircularSpectrum } from './effects/CircularSpectrum.js';
 import { getPalette } from './palettes.js';
 import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
+import { ensureFont } from './fontLoader.js';
 
 export type EffectName = 'spectrum' | 'waveform' | 'circular';
 
@@ -51,6 +52,58 @@ function computeDrawRect(
   }
 }
 
+function drawText(
+  ctx: CanvasRenderingContext2D,
+  layer: Layer,
+  w: number,
+  h: number,
+  data: AudioData | null,
+): void {
+  const text = layer.text ?? '';
+  if (!text) return;
+
+  const fontSize = Math.round((layer.fontSize ?? 64) * (h / 1080));
+  const fontWeight = layer.fontWeight ?? 'normal';
+  const fontFamily = layer.fontFamily ?? 'Arial';
+
+  ctx.font = `${fontWeight} ${fontSize}px "${fontFamily}"`;
+  ctx.textAlign = (layer.textAlign ?? 'center') as CanvasTextAlign;
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0,0,0,0.8)';
+  ctx.shadowBlur = Math.max(6, fontSize * 0.15);
+
+  const x = ((layer.textPositionX ?? 50) / 100) * w;
+  const y = ((layer.textPositionY ?? 50) / 100) * h;
+
+  const pulseScale = (layer.pulse && data)
+    ? 1 + data.energy * (layer.pulseIntensity ?? 0.3) * 0.3 * (data.isBeat ? 1.5 : 1.0)
+    : 1;
+  if (pulseScale !== 1) {
+    ctx.translate(x, y);
+    ctx.scale(pulseScale, pulseScale);
+    ctx.translate(-x, -y);
+  }
+
+  const lines = text.split('\n');
+  const lineHeight = fontSize * 1.25;
+  const startY = y - ((lines.length - 1) * lineHeight) / 2;
+
+  // Draw stroke outline first (for visibility against any background)
+  ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+  ctx.lineWidth = Math.max(1, fontSize * 0.06);
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < lines.length; i++) {
+    ctx.strokeText(lines[i], x, startY + i * lineHeight);
+  }
+
+  // Draw fill on top
+  ctx.fillStyle = layer.textColor ?? '#ffffff';
+  ctx.shadowBlur = 0; // disable shadow for fill to avoid double-shadow
+  for (let i = 0; i < lines.length; i++) {
+    ctx.fillText(lines[i], x, startY + i * lineHeight);
+  }
+}
+
 export class VisualizerEngine {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -85,13 +138,17 @@ export class VisualizerEngine {
     for (const id of this.imageCache.keys()) {
       if (!activeIds.has(id)) this.imageCache.delete(id);
     }
-    // Preload images for new image layers
     for (const layer of layers) {
-      if (layer.layerType !== 'image' || !layer.imageDataUrl) continue;
-      if (this.imageCache.has(layer.id)) continue;
-      const img = new Image();
-      img.src = layer.imageDataUrl;
-      this.imageCache.set(layer.id, img);
+      // Preload images
+      if (layer.layerType === 'image' && layer.imageDataUrl && !this.imageCache.has(layer.id)) {
+        const img = new Image();
+        img.src = layer.imageDataUrl;
+        this.imageCache.set(layer.id, img);
+      }
+      // Preload fonts (fire and forget — canvas uses fallback until ready)
+      if (layer.layerType === 'text' && layer.fontFamily) {
+        ensureFont(layer.fontFamily).catch(() => {});
+      }
     }
   }
 
@@ -182,6 +239,8 @@ export class VisualizerEngine {
           }
           this.ctx.drawImage(img, dx, dy, dw, dh);
         }
+      } else if (layer.layerType === 'text' || layer.text !== undefined) {
+        drawText(this.ctx, layer, w, h, data ?? null);
       } else if (data) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
