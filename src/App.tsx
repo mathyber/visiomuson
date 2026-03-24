@@ -302,7 +302,7 @@ export default function App() {
             renderPollRef.current = null;
             const a = document.createElement('a');
             a.href = api.render.downloadUrl(jobId);
-            a.download = `musiclights-export-${Date.now()}.webm`;
+            a.download = `visiomusonica-export-${Date.now()}.webm`;
             a.click();
             setRenderState({ phase: 'done', jobId });
             setTimeout(() => setRenderState({ phase: 'idle' }), 10_000);
@@ -417,7 +417,7 @@ export default function App() {
       const url = URL.createObjectURL(result.blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `musiclights-${Date.now()}.${ext}`;
+      a.download = `visiomusonica-${Date.now()}.${ext}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (err) { console.error('Recording failed:', err); }

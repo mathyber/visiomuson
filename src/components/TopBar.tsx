@@ -121,7 +121,7 @@ export default function TopBar({
 
   return (
     <div id="topbar">
-      <a href="/" id="topbar-logo">MusicLights</a>
+      <a href="/" id="topbar-logo">visiomusonica</a>
 
       <div className="topbar-sep" />
 
