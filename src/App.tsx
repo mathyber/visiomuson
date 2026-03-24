@@ -8,6 +8,7 @@ import type { AudioSourceType } from './audio/types.js';
 import { useT } from './i18n/index.js';
 import Sidebar, { type AppMode } from './components/Sidebar.js';
 import TopBar from './components/TopBar.js';
+import PlayerBar from './components/PlayerBar.js';
 import CanvasArea, { parseRatio, type AspectRatio } from './components/CanvasArea.js';
 import VisualizerWorkerCtor from './visualizer/VisualizerWorker?worker';
 import { startOfflineRender } from './offline/OfflineRenderer.js';
@@ -18,6 +19,11 @@ import AuthModal from './components/AuthModal.js';
 export type ExportResolution = 'screen' | '720p' | '1080p' | '1440p' | '4k';
 export type RecordFps = 30 | 60;
 export type RecordQuality = 'auto' | 'high' | 'ultra';
+export type RenderJobState =
+  | { phase: 'idle' }
+  | { phase: 'rendering'; jobId: string; progress: number }
+  | { phase: 'done'; jobId: string }
+  | { phase: 'error'; jobId: string; message: string };
 
 const RESOLUTION_HEIGHTS: Partial<Record<ExportResolution, number>> = {
   '720p': 720, '1080p': 1080, '1440p': 1440, '4k': 2160,
@@ -43,6 +49,8 @@ export default function App() {
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recWorkerRef = useRef<Worker | null>(null);
   const recAudioIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const renderPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const loopRef = useRef(false);
 
   // Playback state
   const [isPlaying, setIsPlaying] = useState(false);
@@ -54,9 +62,6 @@ export default function App() {
   const [trackName, setTrackName] = useState('');
   const [sourceType, setSourceType] = useState<AudioSourceType>('none');
   const [isDragOver, setIsDragOver] = useState(false);
-  // Expose the actual File object for ExportPanel
-  const [loadedFile, setLoadedFile] = useState<File | null>(null);
-
   // Visual settings
   const [layers, setLayers] = useState<Layer[]>([
     { id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM } },
@@ -70,6 +75,9 @@ export default function App() {
   const [exportResolution, setExportResolution] = useState<ExportResolution>('1080p');
   const [recordFps, setRecordFps] = useState<RecordFps>(60);
   const [recordQuality, setRecordQuality] = useState<RecordQuality>('high');
+  const [loop, setLoop] = useState(false);
+  // keep ref in sync so the ended handler (created once) reads current value
+  useEffect(() => { loopRef.current = loop; }, [loop]);
 
   // Mode
   const [mode, setMode] = useState<AppMode>('live');
@@ -77,6 +85,9 @@ export default function App() {
   // Project mode
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
+
+  // Server-side render job (survives mode switches)
+  const [renderState, setRenderState] = useState<RenderJobState>({ phase: 'idle' });
 
   const { user } = useAuth();
 
@@ -117,7 +128,14 @@ export default function App() {
       setSourceType(state.sourceType);
     });
     am.on('timeupdate', (state) => { setCurrentTime(state.currentTime); });
-    am.on('ended', () => { setIsPlaying(false); });
+    am.on('ended', () => {
+      if (loopRef.current) {
+        am.seek(0);
+        am.play();
+      } else {
+        setIsPlaying(false);
+      }
+    });
 
     return () => { am.destroy(); };
   }, []);
@@ -162,7 +180,6 @@ export default function App() {
       setIsMicActive(false);
       await am.loadFile(file);
       loadedFileRef.current = file;
-      setLoadedFile(file);
       setTrackName(file.name.replace(/\.[^/.]+$/, ''));
       setIsPlaying(false);
     } catch {
@@ -239,15 +256,58 @@ export default function App() {
     });
   }, []);
 
-  const handleLayerChange = useCallback((id: string, patch: Partial<Layer>) => {
-    setLayers(prev => prev.map((l) => {
+  const handleLayerChange = useCallback((id: string, patch: Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> }) => {
+    setLayers(prev => prev.map((l): Layer => {
       if (l.id !== id) return l;
-      const next = { ...l, ...patch };
+      const next = { ...l, ...patch } as Layer;
       if (patch.transform) {
         next.transform = { ...(l.transform ?? DEFAULT_TRANSFORM), ...patch.transform };
       }
       return next;
     }));
+  }, []);
+
+  const handleExport = useCallback(async (settings: RenderSettings) => {
+    const file = loadedFileRef.current;
+    if (!file) return;
+    if (renderPollRef.current !== null) clearInterval(renderPollRef.current);
+    setRenderState({ phase: 'rendering', jobId: '', progress: 0 });
+    try {
+      const { jobId } = await api.render.start(file, settings);
+      setRenderState({ phase: 'rendering', jobId, progress: 0 });
+      renderPollRef.current = setInterval(async () => {
+        try {
+          const result = await api.render.status(jobId);
+          if (result.status === 'done') {
+            clearInterval(renderPollRef.current!);
+            renderPollRef.current = null;
+            const a = document.createElement('a');
+            a.href = api.render.downloadUrl(jobId);
+            a.download = `musiclights-export-${Date.now()}.webm`;
+            a.click();
+            setRenderState({ phase: 'done', jobId });
+            setTimeout(() => setRenderState({ phase: 'idle' }), 10_000);
+          } else if (result.status === 'error') {
+            clearInterval(renderPollRef.current!);
+            renderPollRef.current = null;
+            setRenderState({ phase: 'error', jobId, message: result.error ?? 'Export failed' });
+          } else {
+            setRenderState({ phase: 'rendering', jobId, progress: result.progress ?? 0 });
+          }
+        } catch {
+          clearInterval(renderPollRef.current!);
+          renderPollRef.current = null;
+          setRenderState({ phase: 'error', jobId, message: 'Export failed' });
+        }
+      }, 1000);
+    } catch (err) {
+      setRenderState({ phase: 'error', jobId: '', message: err instanceof Error ? err.message : 'Export failed' });
+    }
+  }, []);
+
+  const handleRenderReset = useCallback(() => {
+    if (renderPollRef.current !== null) { clearInterval(renderPollRef.current); renderPollRef.current = null; }
+    setRenderState({ phase: 'idle' });
   }, []);
 
   const startRecording = useCallback(() => {
@@ -580,26 +640,20 @@ export default function App() {
         onProjectLoad={handleProjectLoad}
         onProjectSave={handleProjectSave}
         onProjectClear={() => setCurrentProject(null)}
+        renderState={renderState}
       />
       <div id="main">
         <Sidebar
           sourceType={sourceType}
-          isPlaying={isPlaying}
           isMicActive={isMicActive}
           isRecording={isRecording}
           recDurationMs={recDurationMs}
-          currentTime={currentTime}
-          duration={duration}
-          trackName={trackName}
           layers={layers}
-          volume={volume}
           sensitivity={sensitivity}
           smoothing={smoothing}
           aspectRatio={aspectRatio}
           onFileLoad={handleFileLoad}
           onMicToggle={handleMicToggle}
-          onPlayPause={handlePlayPause}
-          onVolumeChange={handleVolumeChange}
           onSensitivityChange={handleSensitivityChange}
           onSmoothingChange={handleSmoothingChange}
           backgroundColor={backgroundColor}
@@ -619,18 +673,34 @@ export default function App() {
           onRecordQualityChange={setRecordQuality}
           onRecordToggle={handleRecordToggle}
           onFullscreen={handleFullscreen}
-          onSeek={handleSeek}
           isOfflineRendering={offlineState?.status === 'rendering'}
           onOfflineExport={handleOfflineExport}
           mode={mode}
-          loadedFile={loadedFile}
           renderSettings={renderSettings}
+          renderState={renderState}
+          onExport={handleExport}
+          onRenderReset={handleRenderReset}
         />
-        <CanvasArea
-          canvasRef={canvasRef}
-          isDragOver={isDragOver}
-          aspectRatio={aspectRatio}
-        />
+        <div id="canvas-column">
+          <CanvasArea
+            canvasRef={canvasRef}
+            isDragOver={isDragOver}
+            aspectRatio={aspectRatio}
+          />
+          <PlayerBar
+            isPlaying={isPlaying}
+            isFileLoaded={sourceType === 'file'}
+            currentTime={currentTime}
+            duration={duration}
+            volume={volume}
+            loop={loop}
+            trackName={trackName}
+            onPlayPause={handlePlayPause}
+            onSeek={handleSeek}
+            onVolumeChange={handleVolumeChange}
+            onLoopToggle={() => setLoop(l => !l)}
+          />
+        </div>
       </div>
     </div>
   );

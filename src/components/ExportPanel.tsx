@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect } from 'react';
-import { api, type RenderSettings } from '../api/client.js';
 import { useT } from '../i18n/index.js';
+import type { RenderSettings } from '../api/client.js';
+import type { RenderJobState } from '../App.js';
 
 const RESOLUTIONS = ['1080p', '1440p', '4k', '720p'] as const;
 type ExportResolution = typeof RESOLUTIONS[number];
@@ -10,15 +10,8 @@ type ExportFps = typeof FPS_OPTIONS[number];
 
 type ExportQuality = 'auto' | 'high' | 'ultra';
 
-type ExportState =
-  | { phase: 'idle' }
-  | { phase: 'rendering'; progress: number; status: string }
-  | { phase: 'done' }
-  | { phase: 'error'; message: string };
-
 interface Props {
   disabled: boolean;
-  audioFile: File | null;
   currentSettings: RenderSettings;
   resolution: ExportResolution;
   fps: ExportFps;
@@ -26,13 +19,13 @@ interface Props {
   onResolutionChange: (value: ExportResolution) => void;
   onFpsChange: (value: ExportFps) => void;
   onQualityChange: (value: ExportQuality) => void;
+  renderState: RenderJobState;
+  onExport: (settings: RenderSettings) => void;
+  onReset: () => void;
 }
-
-const POLL_INTERVAL_MS = 1000;
 
 export default function ExportPanel({
   disabled,
-  audioFile,
   currentSettings,
   resolution,
   fps,
@@ -40,90 +33,17 @@ export default function ExportPanel({
   onResolutionChange,
   onFpsChange,
   onQualityChange,
+  renderState,
+  onExport,
+  onReset,
 }: Props) {
   const { t } = useT();
 
-  const [exportState, setExportState] = useState<ExportState>({ phase: 'idle' });
-
-  const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const jobIdRef = useRef<string | null>(null);
-
-  // Clean up polling on unmount
-  useEffect(() => {
-    return () => {
-      if (pollTimerRef.current !== null) clearInterval(pollTimerRef.current);
-    };
-  }, []);
-
-  const stopPolling = () => {
-    if (pollTimerRef.current !== null) {
-      clearInterval(pollTimerRef.current);
-      pollTimerRef.current = null;
-    }
+  const handleExport = () => {
+    onExport({ ...currentSettings, resolution, fps, quality });
   };
 
-  const triggerDownload = (jobId: string) => {
-    const url = api.render.downloadUrl(jobId);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `musiclights-export-${Date.now()}.mp4`;
-    a.click();
-  };
-
-  const handleExport = async () => {
-    if (!audioFile) return;
-
-    const settings: RenderSettings = {
-      ...currentSettings,
-      resolution,
-      fps,
-      quality,
-    };
-
-    setExportState({ phase: 'rendering', progress: 0, status: t('exportProgress') });
-
-    try {
-      const { jobId } = await api.render.start(audioFile, settings);
-      jobIdRef.current = jobId;
-
-      pollTimerRef.current = setInterval(async () => {
-        try {
-          const result = await api.render.status(jobId);
-
-          if (result.status === 'done') {
-            stopPolling();
-            triggerDownload(jobId);
-            setExportState({ phase: 'done' });
-          } else if (result.status === 'error') {
-            stopPolling();
-            setExportState({ phase: 'error', message: result.error ?? t('exportError') });
-          } else {
-            setExportState({
-              phase: 'rendering',
-              progress: result.progress ?? 0,
-              status: t('exportProgress'),
-            });
-          }
-        } catch {
-          stopPolling();
-          setExportState({ phase: 'error', message: t('exportError') });
-        }
-      }, POLL_INTERVAL_MS);
-    } catch (err) {
-      setExportState({
-        phase: 'error',
-        message: err instanceof Error ? err.message : t('exportError'),
-      });
-    }
-  };
-
-  const handleReset = () => {
-    stopPolling();
-    jobIdRef.current = null;
-    setExportState({ phase: 'idle' });
-  };
-
-  const isRendering = exportState.phase === 'rendering';
+  const isRendering = renderState.phase === 'rendering';
 
   return (
     <div className="export-panel">
@@ -171,10 +91,10 @@ export default function ExportPanel({
         </select>
       </div>
 
-      {exportState.phase === 'idle' && (
+      {renderState.phase === 'idle' && (
         <button
           className="btn-full"
-          disabled={disabled || !audioFile}
+          disabled={disabled}
           onClick={handleExport}
           title={disabled ? t('loadFileFirst') : undefined}
         >
@@ -184,30 +104,27 @@ export default function ExportPanel({
 
       {isRendering && (
         <div className="export-progress">
-          <div className="export-status">{exportState.status}</div>
+          <div className="export-status">{t('exportProgress')}</div>
           <div className="export-progress-bar">
             <div
               className="export-progress-fill"
-              style={{ width: `${exportState.progress}%` }}
+              style={{ width: `${renderState.progress}%` }}
             />
           </div>
-          <div className="export-status" style={{ opacity: 0.6 }}>{Math.round(exportState.progress)}%</div>
+          <div className="export-status" style={{ opacity: 0.6 }}>{Math.round(renderState.progress)}%</div>
         </div>
       )}
 
-      {exportState.phase === 'done' && (
+      {renderState.phase === 'done' && (
         <div className="export-progress">
           <div className="export-status export-status--done">{t('exportDone')}</div>
-          <button className="btn-full" onClick={handleReset} style={{ marginTop: '4px' }}>
-            {t('exportClose')}
-          </button>
         </div>
       )}
 
-      {exportState.phase === 'error' && (
+      {renderState.phase === 'error' && (
         <div className="export-progress">
-          <div className="export-status export-status--error">{exportState.message}</div>
-          <button className="btn-full" onClick={handleReset} style={{ marginTop: '4px' }}>
+          <div className="export-status export-status--error">{renderState.message}</div>
+          <button className="btn-full" onClick={onReset} style={{ marginTop: '4px' }}>
             {t('exportClose')}
           </button>
         </div>

@@ -4,10 +4,11 @@ import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
 import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
-import TimelineBar from './TimelineBar.js';
-import type { ExportResolution, RecordFps, RecordQuality } from '../App.js';
+import type { ExportResolution, RecordFps, RecordQuality, RenderJobState } from '../App.js';
 import ExportPanel from './ExportPanel.js';
 import type { RenderSettings, Layer } from '../api/client.js';
+
+type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 
 const EXPORT_RESOLUTIONS: ExportResolution[] = ['screen', '720p', '1080p', '1440p', '4k'];
 const RECORD_FPS_OPTIONS: RecordFps[] = [30, 60];
@@ -17,15 +18,10 @@ export type AppMode = 'live' | 'project';
 interface Props {
   // State
   sourceType: AudioSourceType;
-  isPlaying: boolean;
   isMicActive: boolean;
   isRecording: boolean;
   recDurationMs: number;
-  currentTime: number;
-  duration: number;
-  trackName: string;
   layers: Layer[];
-  volume: number;
   sensitivity: number;
   smoothing: number;
   backgroundColor: string;
@@ -34,14 +30,12 @@ interface Props {
   // Handlers
   onFileLoad: (file: File) => void;
   onMicToggle: () => void;
-  onPlayPause: () => void;
-  onVolumeChange: (v: number) => void;
   onSensitivityChange: (v: number) => void;
   onSmoothingChange: (v: number) => void;
   onBackgroundColorChange: (value: string) => void;
   onLayerAdd: (type: 'effect' | 'image') => void;
   onLayerRemove: (id: string) => void;
-  onLayerChange: (id: string, patch: Partial<Layer>) => void;
+  onLayerChange: (id: string, patch: LayerPatch) => void;
   onLayerMove: (id: string, direction: 'up' | 'down') => void;
   onAspectRatioChange: (ar: AspectRatio) => void;
   onTransformChange: (t: Partial<EffectTransform>) => void;
@@ -53,14 +47,15 @@ interface Props {
   onRecordQualityChange: (q: RecordQuality) => void;
   onRecordToggle: () => void;
   onFullscreen: () => void;
-  onSeek: (time: number) => void;
   isOfflineRendering: boolean;
   onOfflineExport: () => void;
   // Mode
   mode: AppMode;
   // Project mode
-  loadedFile: File | null;
   renderSettings: RenderSettings;
+  renderState: RenderJobState;
+  onExport: (settings: RenderSettings) => void;
+  onRenderReset: () => void;
 }
 
 function formatRecDuration(ms: number): string {
@@ -71,18 +66,19 @@ function formatRecDuration(ms: number): string {
 }
 
 export default function Sidebar({
-  sourceType, isPlaying, isMicActive, isRecording, recDurationMs,
-  currentTime, duration, trackName,
-  layers, volume, sensitivity, smoothing, backgroundColor, aspectRatio, transform,
+  sourceType, isMicActive, isRecording, recDurationMs,
+  layers, sensitivity, smoothing, backgroundColor, aspectRatio, transform,
   exportResolution, onExportResolutionChange,
   recordFps, onRecordFpsChange, recordQuality, onRecordQualityChange,
-  onFileLoad, onMicToggle, onPlayPause, onVolumeChange, onSensitivityChange, onSmoothingChange,
+  onFileLoad, onMicToggle, onSensitivityChange, onSmoothingChange,
   onBackgroundColorChange,
   onLayerAdd, onLayerRemove, onLayerChange, onLayerMove, onAspectRatioChange, onTransformChange,
-  onRecordToggle, onFullscreen, onSeek,
+  onRecordToggle, onFullscreen,
   mode,
-  loadedFile,
   renderSettings,
+  renderState,
+  onExport,
+  onRenderReset,
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { t } = useT();
@@ -107,7 +103,6 @@ export default function Sidebar({
   };
 
   const isFileLoaded = sourceType === 'file';
-  const displayName = isMicActive ? t('microphone') : trackName;
   const projectResolution = (exportResolution === 'screen' ? '1080p' : exportResolution) as
     '720p' | '1080p' | '1440p' | '4k';
 
@@ -115,9 +110,9 @@ export default function Sidebar({
     <div id="sidebar">
 
       {/* ── Track / rec status ── */}
-      {(displayName || isRecording) && (
+      {(isMicActive || isRecording) && (
         <div className="sb-section">
-          {displayName && <div id="track-name" title={displayName}>{displayName}</div>}
+          {isMicActive && <div id="track-name">{t('microphone')}</div>}
           {isRecording && (
             <div id="rec-badge">
               <span id="rec-indicator" />
@@ -156,40 +151,6 @@ export default function Sidebar({
           }}
         />
       </div>
-
-      {/* ── Playback ── */}
-      <div className="sb-section">
-        <div className="sb-label">{t('sectionPlayback')}</div>
-        <button
-          className={`btn-play${isPlaying ? ' active' : ''}`}
-          disabled={!isFileLoaded}
-          onClick={onPlayPause}
-        >
-          {isPlaying ? t('pause') : t('play')}
-        </button>
-        <TimelineBar
-          currentTime={currentTime}
-          duration={duration}
-          disabled={!isFileLoaded}
-          onSeek={onSeek}
-        />
-      </div>
-
-      {/* Master */}
-      <div className="sb-section">
-        <div className="sb-label">{t('sectionMaster')}</div>
-        <div className="sb-slider-row">
-          <span className="sb-slider-label">
-            <span>{t('volumeOutput')}</span>
-            <span>{volume.toFixed(2)}</span>
-          </span>
-          <input
-            type="range" min="0" max="1.5" step="0.01" value={volume}
-            onChange={(e) => onVolumeChange(parseFloat(e.target.value))}
-          />
-        </div>
-      </div>
-
 
       {/* Audio */}
       <div className="sb-section">
@@ -767,7 +728,6 @@ export default function Sidebar({
           <div className="sb-section">
             <ExportPanel
               disabled={!isFileLoaded}
-              audioFile={loadedFile}
               currentSettings={renderSettings}
               resolution={projectResolution}
               fps={recordFps}
@@ -775,6 +735,9 @@ export default function Sidebar({
               onResolutionChange={(value) => onExportResolutionChange(value)}
               onFpsChange={(value) => onRecordFpsChange(value)}
               onQualityChange={(value) => onRecordQualityChange(value)}
+              renderState={renderState}
+              onExport={onExport}
+              onReset={onRenderReset}
             />
           </div>
           <div className="sb-row" style={{ padding: '10px 12px' }}>

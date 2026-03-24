@@ -101,6 +101,7 @@ const translations = {
     fitNone: 'Original size',
     imagePulse: 'Pulse',
     pulseIntensity: 'Pulse Intensity',
+    loop: 'Loop',
   },
   ru: {
     loadFile: 'Загрузить',
@@ -200,6 +201,7 @@ const translations = {
     fitNone: 'Оригинал',
     imagePulse: 'Пульсация',
     pulseIntensity: 'Сила пульс.',
+    loop: 'Повтор',
   },
 } as const;
 

@@ -3,6 +3,7 @@ import { api, type User, type Project } from '../api/client.js';
 import { useT } from '../i18n/index.js';
 import { useAuth } from '../auth/AuthContext.js';
 import type { AppMode } from './Sidebar.js';
+import type { RenderJobState } from '../App.js';
 
 interface TopBarProps {
   mode: AppMode;
@@ -13,6 +14,7 @@ interface TopBarProps {
   onProjectLoad: (project: Project) => void;
   onProjectSave: (name: string) => Promise<void>;
   onProjectClear: () => void;
+  renderState: RenderJobState;
 }
 
 export default function TopBar({
@@ -24,6 +26,7 @@ export default function TopBar({
   onProjectLoad,
   onProjectSave,
   onProjectClear,
+  renderState,
 }: TopBarProps) {
   const { lang, setLang, t } = useT();
   const { logout } = useAuth();
@@ -216,6 +219,23 @@ export default function TopBar({
             </div>
           </div>
         </>
+      )}
+
+      {renderState.phase === 'rendering' && (
+        <div className="topbar-render-badge">
+          <span className="topbar-render-spinner" />
+          {Math.round(renderState.progress)}%
+        </div>
+      )}
+      {renderState.phase === 'done' && (
+        <div className="topbar-render-badge topbar-render-badge--done">
+          ✓ {t('exportDone')}
+        </div>
+      )}
+      {renderState.phase === 'error' && (
+        <div className="topbar-render-badge topbar-render-badge--error">
+          ✕ {t('exportError')}
+        </div>
       )}
 
       <div className="topbar-right">

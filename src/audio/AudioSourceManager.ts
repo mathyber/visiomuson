@@ -111,9 +111,9 @@ export class AudioSourceManager {
       // Only treat as natural end if we're still playing (not a seek/stop action)
       if (this.state.isPlaying) {
         this.state = { ...this.state, isPlaying: false, currentTime: this.state.duration };
+        this.stopTimeUpdate();
         this.emit('statechange');
         this.emit('ended');
-        this.stopTimeUpdate();
       }
     };
 
