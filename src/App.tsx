@@ -66,7 +66,10 @@ export default function App() {
   const [layers, setLayers] = useState<Layer[]>([
     { id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM } },
   ]);
-  const [volume, setVolume] = useState(1);
+  const [volume, setVolume] = useState(() => {
+    const saved = localStorage.getItem('ml_volume');
+    return saved !== null ? parseFloat(saved) : 1;
+  });
   const [sensitivity, setSensitivity] = useState(1);
   const [smoothing, setSmoothing] = useState(0.8);
   const [backgroundColor, setBackgroundColor] = useState('#0a0a0f');
@@ -120,6 +123,9 @@ export default function App() {
   useEffect(() => {
     const am = new AudioSourceManager();
     audioManagerRef.current = am;
+
+    const savedVolume = localStorage.getItem('ml_volume');
+    if (savedVolume !== null) am.setVolume(parseFloat(savedVolume));
 
     am.on('statechange', (state) => {
       setIsPlaying(state.isPlaying);
@@ -213,6 +219,7 @@ export default function App() {
   const handleVolumeChange = useCallback((v: number) => {
     audioManagerRef.current?.setVolume(v);
     setVolume(v);
+    localStorage.setItem('ml_volume', String(v));
   }, []);
 
   const handleSensitivityChange = useCallback((v: number) => {
@@ -474,6 +481,7 @@ export default function App() {
     setSmoothing(s.smoothing);
     // Merge transform fields safely — unknown keys are ignored
     setTransform(prev => ({ ...prev, ...(s.transform as Partial<EffectTransform>) }));
+    setAspectRatio(typeof s.aspectRatio === 'string' ? s.aspectRatio : '16:9');
     audioManagerRef.current?.setSensitivity(s.sensitivity);
     audioManagerRef.current?.setSmoothing(s.smoothing);
     setCurrentProject(project);
@@ -487,6 +495,7 @@ export default function App() {
       backgroundColor,
       sensitivity,
       smoothing,
+      aspectRatio,
     };
     if (currentProject?.id) {
       const updated = await api.projects.update(currentProject.id, { name, settings });
@@ -495,7 +504,7 @@ export default function App() {
       const created = await api.projects.create({ name, settings });
       setCurrentProject(created);
     }
-  }, [currentProject, sensitivity, smoothing]);
+  }, [currentProject, sensitivity, smoothing, aspectRatio, backgroundColor]);
 
   // Opens the auth modal — only called when the user is a guest and wants to log in
   const handleAuthRequest = useCallback(() => {
@@ -636,7 +645,17 @@ export default function App() {
         currentProject={currentProject}
         onProjectLoad={handleProjectLoad}
         onProjectSave={handleProjectSave}
-        onProjectClear={() => setCurrentProject(null)}
+        onProjectClear={() => {
+          setCurrentProject(null);
+          setLayers([{ id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM } }]);
+          setBackgroundColor('#0a0a0f');
+          setSensitivity(1);
+          setSmoothing(0.8);
+          setAspectRatio('16:9');
+          setTransform({ ...DEFAULT_TRANSFORM });
+          audioManagerRef.current?.setSensitivity(1);
+          audioManagerRef.current?.setSmoothing(0.8);
+        }}
         renderState={renderState}
       />
       <div id="main">
@@ -669,7 +688,6 @@ export default function App() {
           recordQuality={recordQuality}
           onRecordQualityChange={setRecordQuality}
           onRecordToggle={handleRecordToggle}
-          onFullscreen={handleFullscreen}
           isOfflineRendering={offlineState?.status === 'rendering'}
           onOfflineExport={handleOfflineExport}
           mode={mode}
@@ -696,6 +714,7 @@ export default function App() {
             onSeek={handleSeek}
             onVolumeChange={handleVolumeChange}
             onLoopToggle={() => setLoop(l => !l)}
+            onFullscreen={handleFullscreen}
           />
         </div>
       </div>

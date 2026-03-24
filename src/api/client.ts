@@ -120,6 +120,7 @@ export interface ProjectSettings {
   backgroundColor: string;
   sensitivity: number;
   smoothing: number;
+  aspectRatio?: string;
 }
 
 export interface RenderSettings extends ProjectSettings {

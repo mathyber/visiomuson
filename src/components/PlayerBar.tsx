@@ -13,12 +13,13 @@ interface Props {
   onSeek: (time: number) => void;
   onVolumeChange: (v: number) => void;
   onLoopToggle: () => void;
+  onFullscreen: () => void;
 }
 
 export default function PlayerBar({
   isPlaying, isFileLoaded, currentTime, duration,
   volume, loop, trackName,
-  onPlayPause, onSeek, onVolumeChange, onLoopToggle,
+  onPlayPause, onSeek, onVolumeChange, onLoopToggle, onFullscreen,
 }: Props) {
   const { t } = useT();
 
@@ -65,6 +66,14 @@ export default function PlayerBar({
           onChange={e => onVolumeChange(parseFloat(e.target.value))}
         />
       </div>
+
+      <button
+        className="player-btn"
+        onClick={onFullscreen}
+        title={t('fullscreen')}
+      >
+        ⛶
+      </button>
     </div>
   );
 }

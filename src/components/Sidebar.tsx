@@ -46,7 +46,6 @@ interface Props {
   recordQuality: RecordQuality;
   onRecordQualityChange: (q: RecordQuality) => void;
   onRecordToggle: () => void;
-  onFullscreen: () => void;
   isOfflineRendering: boolean;
   onOfflineExport: () => void;
   // Mode
@@ -73,7 +72,7 @@ export default function Sidebar({
   onFileLoad, onMicToggle, onSensitivityChange, onSmoothingChange,
   onBackgroundColorChange,
   onLayerAdd, onLayerRemove, onLayerChange, onLayerReorder, onAspectRatioChange, onTransformChange,
-  onRecordToggle, onFullscreen,
+  onRecordToggle,
   mode,
   renderSettings,
   renderState,
@@ -768,9 +767,6 @@ export default function Sidebar({
             >
               {isRecording ? t('stopRec') : t('record')}
             </button>
-            <button onClick={onFullscreen} title={t('fullscreen')} style={{ flexShrink: 0 }}>
-              ⛶
-            </button>
           </div>
         </div>
       )}
@@ -792,11 +788,6 @@ export default function Sidebar({
               onExport={onExport}
               onReset={onRenderReset}
             />
-          </div>
-          <div className="sb-row" style={{ padding: '10px 12px' }}>
-            <button onClick={onFullscreen} className="btn-full" title={t('fullscreen')}>
-              ⛶ {t('fullscreen')}
-            </button>
           </div>
         </>
       )}

@@ -55,6 +55,7 @@ export class AudioSourceManager {
     if (!this.context) {
       this.context = new AudioContext();
       this.analyser = new AudioAnalyser(this.context);
+      this.analyser.setVolume(this.state.volume);
     }
     return this.context;
   }
