@@ -307,8 +307,7 @@ export default function Sidebar({
             title={isMicActive ? t('micOn') : t('mic')}
             onClick={onMicToggle}
           >
-            {isMicActive ? <MicOff size={14} /> : <Mic size={14} />}
-            {isMicActive ? t('micOn') : t('mic')}
+            <Mic size={14} /> {t('mic')}
           </button>
           <button
             style={{ flex: 1, padding: '0 6px', gap: 5 }}
@@ -317,8 +316,7 @@ export default function Sidebar({
             title={displayUnsupportedReason ?? (isDisplayActive ? t('displayAudioOn') : t('displayAudio'))}
             onClick={onDisplayToggle}
           >
-            {isDisplayActive ? <MonitorOff size={14} /> : <Monitor size={14} />}
-            {isDisplayActive ? t('displayAudioOn') : t('displayAudio')}
+            <Monitor size={14} /> {t('displayAudio')}
           </button>
         </div>
         <input
