@@ -75,8 +75,8 @@ function SliderValueWithReset({
 }) {
   return (
     <span className="slider-value">
-      {value}
       <SliderResetButton title={title} onClick={onReset} />
+      {value}
     </span>
   );
 }
