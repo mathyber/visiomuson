@@ -96,12 +96,17 @@ export interface Layer {
   // Text fields
   text?: string;
   fontFamily?: string;
-  fontSize?: number;       // in "1080p units", scaled by canvas height/1080
+  fontSize?: number;         // in "1080p units", scaled by canvas height/1080
   fontWeight?: 'normal' | 'bold';
-  textColor?: string;      // hex, default '#ffffff'
+  fontStyle?: 'normal' | 'italic';
+  textColor?: string;        // hex, default '#ffffff'
+  textDecoration?: 'none' | 'underline' | 'line-through';
+  textStrokeEnabled?: boolean;
+  textStrokeColor?: string;  // hex, default '#000000'
+  textStrokeWidth?: number;  // in "1080p units", default 3
   textAlign?: 'left' | 'center' | 'right';
-  textPositionX?: number;  // 0..100 (% of canvas width), default 50
-  textPositionY?: number;  // 0..100 (% of canvas height), default 50
+  textPositionX?: number;    // 0..100 (% of canvas width), default 50
+  textPositionY?: number;    // 0..100 (% of canvas height), default 50
   // Shared (image + text)
   pulse?: boolean;
   pulseIntensity?: number;  // 0..1, default 0.3

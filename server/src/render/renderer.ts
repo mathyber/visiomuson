@@ -114,11 +114,18 @@ function drawText(
   if (!text) return;
 
   const fontSize = Math.round((layer.fontSize ?? 64) * (h / 1080));
-  const fontWeight = layer.fontWeight ?? 'normal';
   const fontFamily = layer.fontFamily ?? 'Arial';
+  const fontParts: string[] = [];
+  if (layer.fontStyle === 'italic') fontParts.push('italic');
+  if (layer.fontWeight === 'bold') fontParts.push('bold');
+  fontParts.push(`${fontSize}px`, `"${fontFamily}"`);
 
-  ctx.font = `${fontWeight} ${fontSize}px "${fontFamily}"`;
-  ctx.textAlign = (layer.textAlign ?? 'center') as CanvasTextAlign;
+  const lines = text.split('\n');
+  const lineHeight = fontSize * 1.25;
+  const textAlign = layer.textAlign ?? 'center';
+
+  ctx.font = fontParts.join(' ');
+  ctx.textAlign = textAlign as CanvasTextAlign;
   ctx.textBaseline = 'middle';
 
   const x = ((layer.textPositionX ?? 50) / 100) * w;
@@ -133,20 +140,38 @@ function drawText(
     ctx.translate(-x, -y);
   }
 
-  const lines = text.split('\n');
-  const lineHeight = fontSize * 1.25;
   const startY = y - ((lines.length - 1) * lineHeight) / 2;
 
-  ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-  ctx.lineWidth = Math.max(1, fontSize * 0.06);
-  ctx.lineJoin = 'round';
-  for (let i = 0; i < lines.length; i++) {
-    ctx.strokeText(lines[i], x, startY + i * lineHeight);
+  if (layer.textStrokeEnabled) {
+    ctx.strokeStyle = layer.textStrokeColor ?? '#000000';
+    ctx.lineWidth = Math.max(1, (layer.textStrokeWidth ?? 3) * (h / 1080));
+    ctx.lineJoin = 'round';
+    for (let i = 0; i < lines.length; i++) {
+      ctx.strokeText(lines[i], x, startY + i * lineHeight);
+    }
   }
 
   ctx.fillStyle = layer.textColor ?? '#ffffff';
   for (let i = 0; i < lines.length; i++) {
     ctx.fillText(lines[i], x, startY + i * lineHeight);
+  }
+
+  const textDecoration = layer.textDecoration ?? 'none';
+  if (textDecoration !== 'none') {
+    ctx.strokeStyle = layer.textColor ?? '#ffffff';
+    ctx.lineWidth = Math.max(1, fontSize * 0.05);
+    for (let i = 0; i < lines.length; i++) {
+      const lineY = startY + i * lineHeight;
+      const tw = ctx.measureText(lines[i]).width;
+      let lx = x;
+      if (textAlign === 'center') lx = x - tw / 2;
+      else if (textAlign === 'right') lx = x - tw;
+      const decorY = textDecoration === 'underline' ? lineY + fontSize * 0.55 : lineY;
+      ctx.beginPath();
+      ctx.moveTo(lx, decorY);
+      ctx.lineTo(lx + tw, decorY);
+      ctx.stroke();
+    }
   }
 }
 

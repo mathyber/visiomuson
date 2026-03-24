@@ -570,16 +570,32 @@ export default function Sidebar({
                       />
                     </div>
 
-                    {/* Bold + Color */}
+                    {/* Style buttons + Color */}
                     <div className="sb-row">
                       <button
                         className={`btn-full${layer.fontWeight === 'bold' ? ' active' : ''}`}
                         title={t('textBold')}
-                        style={{ fontWeight: 'bold', maxWidth: 36 }}
+                        style={{ fontWeight: 'bold', maxWidth: 32 }}
                         onClick={() => onLayerChange(layer.id, { fontWeight: layer.fontWeight === 'bold' ? 'normal' : 'bold' })}
-                      >
-                        B
-                      </button>
+                      >B</button>
+                      <button
+                        className={`btn-full${layer.fontStyle === 'italic' ? ' active' : ''}`}
+                        title={t('textItalic')}
+                        style={{ fontStyle: 'italic', maxWidth: 32 }}
+                        onClick={() => onLayerChange(layer.id, { fontStyle: layer.fontStyle === 'italic' ? 'normal' : 'italic' })}
+                      >I</button>
+                      <button
+                        className={`btn-full${layer.textDecoration === 'underline' ? ' active' : ''}`}
+                        title={t('textUnderline')}
+                        style={{ textDecoration: 'underline', maxWidth: 32 }}
+                        onClick={() => onLayerChange(layer.id, { textDecoration: layer.textDecoration === 'underline' ? 'none' : 'underline' })}
+                      >U</button>
+                      <button
+                        className={`btn-full${layer.textDecoration === 'line-through' ? ' active' : ''}`}
+                        title={t('textStrikethrough')}
+                        style={{ textDecoration: 'line-through', maxWidth: 32 }}
+                        onClick={() => onLayerChange(layer.id, { textDecoration: layer.textDecoration === 'line-through' ? 'none' : 'line-through' })}
+                      >S</button>
                       <input
                         type="color"
                         value={layer.textColor ?? '#ffffff'}
@@ -588,6 +604,40 @@ export default function Sidebar({
                         style={{ flex: 1, height: 24 }}
                       />
                     </div>
+
+                    {/* Stroke */}
+                    <div className="sb-row" style={{ alignItems: 'center' }}>
+                      <span className="sb-slider-label" style={{ flex: 1 }}><span>{t('textStroke')}</span></span>
+                      <button
+                        className={layer.textStrokeEnabled ? 'active' : ''}
+                        onClick={() => onLayerChange(layer.id, { textStrokeEnabled: !layer.textStrokeEnabled })}
+                      >{layer.textStrokeEnabled ? 'ON' : 'OFF'}</button>
+                    </div>
+                    {layer.textStrokeEnabled && (
+                      <>
+                        <div className="sb-row">
+                          <span style={{ fontSize: 11, color: 'var(--text-muted)', flex: 1 }}>{t('textStrokeColor')}</span>
+                          <input
+                            type="color"
+                            value={layer.textStrokeColor ?? '#000000'}
+                            onChange={e => onLayerChange(layer.id, { textStrokeColor: e.target.value })}
+                            title={t('textStrokeColor')}
+                            style={{ height: 24, width: 48 }}
+                          />
+                        </div>
+                        <div className="sb-slider-row">
+                          <span className="sb-slider-label">
+                            <span>{t('textStrokeWidth')}</span>
+                            <span>{layer.textStrokeWidth ?? 3}px</span>
+                          </span>
+                          <input
+                            type="range" min="1" max="30" step="1"
+                            value={layer.textStrokeWidth ?? 3}
+                            onChange={e => onLayerChange(layer.id, { textStrokeWidth: parseInt(e.target.value) })}
+                          />
+                        </div>
+                      </>
+                    )}
 
                     {/* Alignment */}
                     <div className="sb-row">
