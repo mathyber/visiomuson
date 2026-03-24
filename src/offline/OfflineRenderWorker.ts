@@ -91,7 +91,7 @@ function renderScene(data: AudioData): void {
     const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
     const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
       ? layer.customPalette
-      : getPalette(layer.palette);
+      : getPalette(layer.palette ?? 'neon');
     applyTransform(ctx, layerTransform, width, height);
     applyTransform(ctx, globalTransform, width, height);
     EFFECTS[layer.effect as EffectName]?.draw(ctx, data, width, height, palette);

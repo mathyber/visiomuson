@@ -1,4 +1,4 @@
-import { createCanvas, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
+import { createCanvas, loadImage, type Image, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
 import type { AudioData } from './analyzer.js';
 import type { PaletteName } from './palettes.js';
 import { getPalette } from './palettes.js';
@@ -54,6 +54,55 @@ function toRgba(color: string, alpha: number): string {
  * Render one frame into the given canvas context.
  * Applies the background trail, transform, and all layers in order.
  */
+function drawImageLayer(
+  ctx: SKRSContext2D,
+  img: Image,
+  layer: Layer,
+  audioData: AudioData,
+  width: number,
+  height: number,
+): void {
+  const imgW = img.width;
+  const imgH = img.height;
+  const fit = layer.fit ?? 'contain';
+
+  let dx: number, dy: number, dw: number, dh: number;
+  switch (fit) {
+    case 'contain': {
+      const s = Math.min(width / imgW, height / imgH);
+      dw = imgW * s; dh = imgH * s;
+      dx = (width - dw) / 2; dy = (height - dh) / 2;
+      break;
+    }
+    case 'cover': {
+      const s = Math.max(width / imgW, height / imgH);
+      dw = imgW * s; dh = imgH * s;
+      dx = (width - dw) / 2; dy = (height - dh) / 2;
+      break;
+    }
+    case 'none':
+      dx = (width - imgW) / 2; dy = (height - imgH) / 2;
+      dw = imgW; dh = imgH;
+      break;
+    default: // 'fill'
+      dx = 0; dy = 0; dw = width; dh = height;
+  }
+
+  const intensity = layer.pulseIntensity ?? 0.3;
+  const pulseScale = layer.pulse
+    ? 1 + audioData.energy * intensity * 0.3 * (audioData.isBeat ? 1.5 : 1.0)
+    : 1;
+
+  if (pulseScale !== 1) {
+    ctx.save();
+    ctx.translate(width / 2, height / 2);
+    ctx.scale(pulseScale, pulseScale);
+    ctx.translate(-width / 2, -height / 2);
+  }
+  ctx.drawImage(img, dx, dy, dw, dh);
+  if (pulseScale !== 1) ctx.restore();
+}
+
 export function renderFrame(
   frameData: AudioData,
   width: number,
@@ -64,6 +113,7 @@ export function renderFrame(
   backgroundColor: string,
   bgAlpha: number,
   ctx: SKRSContext2D,
+  preloadedImages?: Map<string, Image>,
 ): void {
   const alpha = bgAlpha > 0 ? bgAlpha : trailAlpha(fps);
 
@@ -92,11 +142,19 @@ export function renderFrame(
     ctx.save();
     if (layer.transform) applyTransform(layer.transform);
     applyTransform(transform);
-    const colors = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
-      ? layer.customPalette
-      : getPalette(layer.palette as PaletteName);
-    const effectInstance = effectInstances[layer.effect as EffectName] ?? effectInstances.spectrum;
-    effectInstance.draw(ctx, frameData, width, height, colors);
+
+    if (layer.layerType === 'image') {
+      const img = preloadedImages?.get(layer.id);
+      if (img) {
+        drawImageLayer(ctx, img, layer, frameData, width, height);
+      }
+    } else {
+      const colors = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
+        ? layer.customPalette
+        : getPalette(layer.palette as PaletteName);
+      const effectInstance = effectInstances[layer.effect as EffectName] ?? effectInstances.spectrum;
+      effectInstance.draw(ctx, frameData, width, height, colors);
+    }
     ctx.restore();
     ctx.restore();
   }

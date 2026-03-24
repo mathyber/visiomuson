@@ -58,7 +58,7 @@ export default function App() {
 
   // Visual settings
   const [layers, setLayers] = useState<Layer[]>([
-    { id: 'default', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM } },
+    { id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM } },
   ]);
   const [volume, setVolume] = useState(1);
   const [sensitivity, setSensitivity] = useState(1);
@@ -211,11 +211,15 @@ export default function App() {
     audioManagerRef.current?.seek(time);
   }, []);
 
-  const handleLayerAdd = useCallback(() => {
-    setLayers(prev => prev.length < 4 ? [
-      ...prev,
-      { id: crypto.randomUUID(), effect: 'spectrum', palette: 'neon', opacity: 0.8, blendMode: 'screen', transform: { ...DEFAULT_TRANSFORM } },
-    ] : prev);
+  const handleLayerAdd = useCallback((type: 'effect' | 'image' = 'effect') => {
+    setLayers(prev => {
+      if (prev.length >= 4) return prev;
+      const base = { id: crypto.randomUUID(), opacity: 0.8, transform: { ...DEFAULT_TRANSFORM } };
+      if (type === 'image') {
+        return [...prev, { ...base, layerType: 'image' as const, blendMode: 'source-over', fit: 'contain' as const, pulse: false, pulseIntensity: 0.3 }];
+      }
+      return [...prev, { ...base, layerType: 'effect' as const, effect: 'spectrum', palette: 'neon' }];
+    });
   }, []);
 
   const handleLayerRemove = useCallback((id: string) => {

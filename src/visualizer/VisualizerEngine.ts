@@ -28,6 +28,29 @@ function toRgba(color: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+function computeDrawRect(
+  imgW: number, imgH: number,
+  canvasW: number, canvasH: number,
+  fit: Layer['fit'],
+): { dx: number; dy: number; dw: number; dh: number } {
+  switch (fit) {
+    case 'contain': {
+      const s = Math.min(canvasW / imgW, canvasH / imgH);
+      const dw = imgW * s, dh = imgH * s;
+      return { dx: (canvasW - dw) / 2, dy: (canvasH - dh) / 2, dw, dh };
+    }
+    case 'cover': {
+      const s = Math.max(canvasW / imgW, canvasH / imgH);
+      const dw = imgW * s, dh = imgH * s;
+      return { dx: (canvasW - dw) / 2, dy: (canvasH - dh) / 2, dw, dh };
+    }
+    case 'none':
+      return { dx: (canvasW - imgW) / 2, dy: (canvasH - imgH) / 2, dw: imgW, dh: imgH };
+    default: // 'fill'
+      return { dx: 0, dy: 0, dw: canvasW, dh: canvasH };
+  }
+}
+
 export class VisualizerEngine {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -39,6 +62,7 @@ export class VisualizerEngine {
   private globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
   private backgroundColor = '#0a0a0f';
   private fixedSize: { width: number; height: number } | null = null;
+  private imageCache = new Map<string, HTMLImageElement>();
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -55,6 +79,20 @@ export class VisualizerEngine {
 
   setLayers(layers: Layer[]): void {
     this.layers = layers;
+
+    const activeIds = new Set(layers.map(l => l.id));
+    // Clean up cached images for removed layers
+    for (const id of this.imageCache.keys()) {
+      if (!activeIds.has(id)) this.imageCache.delete(id);
+    }
+    // Preload images for new image layers
+    for (const layer of layers) {
+      if (layer.layerType !== 'image' || !layer.imageDataUrl) continue;
+      if (this.imageCache.has(layer.id)) continue;
+      const img = new Image();
+      img.src = layer.imageDataUrl;
+      this.imageCache.set(layer.id, img);
+    }
   }
 
   setTransform(t: Partial<EffectTransform>): void {
@@ -121,20 +159,37 @@ export class VisualizerEngine {
     this.ctx.fillRect(0, 0, w, h);
 
     const data = this.getAudioData?.();
-    if (data) {
-      for (const layer of this.layers) {
-        this.ctx.save();
-        this.ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-        this.ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
-        const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
+    for (const layer of this.layers) {
+      this.ctx.save();
+      this.ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+      this.ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+      const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
+      this.applyEffectTransform(layerTransform, w, h);
+      this.applyEffectTransform(this.globalTransform, w, h);
+
+      if (layer.layerType === 'image') {
+        const img = this.imageCache.get(layer.id);
+        if (img && img.complete && img.naturalWidth > 0) {
+          const intensity = layer.pulseIntensity ?? 0.3;
+          const pulseScale = (layer.pulse && data)
+            ? 1 + data.energy * intensity * 0.3 * (data.isBeat ? 1.5 : 1.0)
+            : 1;
+          const { dx, dy, dw, dh } = computeDrawRect(img.naturalWidth, img.naturalHeight, w, h, layer.fit);
+          if (pulseScale !== 1) {
+            this.ctx.translate(w / 2, h / 2);
+            this.ctx.scale(pulseScale, pulseScale);
+            this.ctx.translate(-w / 2, -h / 2);
+          }
+          this.ctx.drawImage(img, dx, dy, dw, dh);
+        }
+      } else if (data) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
-          : getPalette(layer.palette);
-        this.applyEffectTransform(layerTransform, w, h);
-        this.applyEffectTransform(this.globalTransform, w, h);
+          : getPalette(layer.palette ?? 'neon');
         EFFECTS[layer.effect as EffectName]?.draw(this.ctx, data, w, h, palette);
-        this.ctx.restore();
       }
+
+      this.ctx.restore();
     }
 
     this.ctx.restore();
@@ -164,5 +219,6 @@ export class VisualizerEngine {
   destroy(): void {
     this.stop();
     this.resizeObserver.disconnect();
+    this.imageCache.clear();
   }
 }

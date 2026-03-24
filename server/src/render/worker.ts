@@ -1,7 +1,8 @@
 import { spawn } from 'child_process';
 import { mkdirSync } from 'fs';
 import { dirname } from 'path';
-import { createCanvas } from '@napi-rs/canvas';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
+import type { Image } from '@napi-rs/canvas';
 import { decodeAudioFile, analyzeAudio } from './analyzer.js';
 import { renderFrame } from './renderer.js';
 import type { RenderSettings } from './renderer.js';
@@ -37,6 +38,19 @@ export async function runRenderJob(
 
     const { width, height, fps, layers, transform, backgroundColor, videoBitrate } = settings;
     const total = frameDataList.length;
+
+    // Step 2.5: Pre-load images for image layers
+    const preloadedImages = new Map<string, Image>();
+    for (const layer of layers) {
+      if (layer.layerType === 'image' && layer.imageDataUrl) {
+        try {
+          const img = await loadImage(layer.imageDataUrl);
+          preloadedImages.set(layer.id, img);
+        } catch {
+          // skip layers with invalid/unloadable images
+        }
+      }
+    }
 
     // Step 3: Create canvas
     const canvas = createCanvas(width, height);
@@ -98,6 +112,7 @@ export async function runRenderJob(
         backgroundColor,
         0, // bgAlpha=0 triggers auto trail alpha
         ctx,
+        preloadedImages,
       );
 
       // canvas.data() returns raw RGBA pixel buffer matching -pix_fmt rgba

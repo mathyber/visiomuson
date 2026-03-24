@@ -49,6 +49,50 @@ let backgroundColor = '#0a0a0f';
 let latestAudioData: AudioData | null = null;
 let timerId: ReturnType<typeof setTimeout> | null = null;
 
+const imageBitmapCache = new Map<string, ImageBitmap>();
+
+async function syncImageBitmaps(newLayers: Layer[]): Promise<void> {
+  const activeIds = new Set(newLayers.map(l => l.id));
+  // Clean up bitmaps for removed layers
+  for (const [id, bmp] of imageBitmapCache) {
+    if (!activeIds.has(id)) { bmp.close(); imageBitmapCache.delete(id); }
+  }
+  // Load bitmaps for new image layers
+  for (const layer of newLayers) {
+    if (layer.layerType !== 'image' || !layer.imageDataUrl) continue;
+    if (imageBitmapCache.has(layer.id)) continue;
+    try {
+      const resp = await fetch(layer.imageDataUrl);
+      const blob = await resp.blob();
+      const bmp = await createImageBitmap(blob);
+      imageBitmapCache.set(layer.id, bmp);
+    } catch { /* skip if image fails to load */ }
+  }
+}
+
+function computeDrawRect(
+  imgW: number, imgH: number,
+  canvasW: number, canvasH: number,
+  fit: Layer['fit'],
+): { dx: number; dy: number; dw: number; dh: number } {
+  switch (fit) {
+    case 'contain': {
+      const s = Math.min(canvasW / imgW, canvasH / imgH);
+      const dw = imgW * s, dh = imgH * s;
+      return { dx: (canvasW - dw) / 2, dy: (canvasH - dh) / 2, dw, dh };
+    }
+    case 'cover': {
+      const s = Math.max(canvasW / imgW, canvasH / imgH);
+      const dw = imgW * s, dh = imgH * s;
+      return { dx: (canvasW - dw) / 2, dy: (canvasH - dh) / 2, dw, dh };
+    }
+    case 'none':
+      return { dx: (canvasW - imgW) / 2, dy: (canvasH - imgH) / 2, dw: imgW, dh: imgH };
+    default: // 'fill'
+      return { dx: 0, dy: 0, dw: canvasW, dh: canvasH };
+  }
+}
+
 function applyTransform(
   c: OffscreenCanvasRenderingContext2D,
   t: EffectTransform,
@@ -71,20 +115,37 @@ function renderFrame(): void {
   ctx.save();
   ctx.fillStyle = toRgba(backgroundColor, bgAlpha);
   ctx.fillRect(0, 0, width, height);
-  if (latestAudioData) {
-    for (const layer of layers) {
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-      ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
-      const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
+  for (const layer of layers) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+    ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+    const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
+    applyTransform(ctx, layerTransform, width, height);
+    applyTransform(ctx, globalTransform, width, height);
+
+    if (layer.layerType === 'image') {
+      const bmp = imageBitmapCache.get(layer.id);
+      if (bmp) {
+        const intensity = layer.pulseIntensity ?? 0.3;
+        const pulseScale = (layer.pulse && latestAudioData)
+          ? 1 + latestAudioData.energy * intensity * 0.3 * (latestAudioData.isBeat ? 1.5 : 1.0)
+          : 1;
+        const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, width, height, layer.fit);
+        if (pulseScale !== 1) {
+          ctx.translate(width / 2, height / 2);
+          ctx.scale(pulseScale, pulseScale);
+          ctx.translate(-width / 2, -height / 2);
+        }
+        ctx.drawImage(bmp, dx, dy, dw, dh);
+      }
+    } else if (latestAudioData) {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
-        : getPalette(layer.palette);
-      applyTransform(ctx, layerTransform, width, height);
-      applyTransform(ctx, globalTransform, width, height);
+        : getPalette(layer.palette ?? 'neon');
       EFFECTS[layer.effect as EffectName]?.draw(ctx, latestAudioData, width, height, palette);
-      ctx.restore();
     }
+
+    ctx.restore();
   }
   ctx.restore();
 }
@@ -117,6 +178,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       layers = msg.layers;
       globalTransform = msg.transform;
       backgroundColor = msg.backgroundColor;
+      syncImageBitmaps(msg.layers).catch(() => {});
       startLoop();
       break;
     case 'audioData':
@@ -124,6 +186,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       break;
     case 'setLayers':
       layers = msg.layers;
+      syncImageBitmaps(msg.layers).catch(() => {});
       break;
     case 'setTransform':
       globalTransform = msg.transform;
@@ -134,6 +197,8 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
     case 'stop':
       if (timerId !== null) { clearTimeout(timerId); timerId = null; }
       ctx = null;
+      for (const bmp of imageBitmapCache.values()) bmp.close();
+      imageBitmapCache.clear();
       break;
   }
 };

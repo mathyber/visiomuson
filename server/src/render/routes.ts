@@ -66,17 +66,35 @@ function parseSettings(raw: unknown): RenderSettings {
 
   let layers: Layer[];
   if (Array.isArray(s.layers) && s.layers.length > 0) {
-    layers = (s.layers as Layer[]).map((l) => ({
-      id: String(l.id ?? 'layer'),
-      effect: String(l.effect ?? 'spectrum'),
-      palette: String(l.palette ?? 'neon'),
-      opacity: typeof l.opacity === 'number' ? Math.max(0, Math.min(1, l.opacity)) : 1,
-      blendMode: String(l.blendMode ?? 'source-over'),
-      transform: normalizeTransform(l.transform),
-      customPalette: Array.isArray(l.customPalette)
-        ? (l.customPalette as unknown[]).filter(c => typeof c === 'string') as string[]
-        : undefined,
-    }));
+    layers = (s.layers as Layer[]).map((l) => {
+      const base = {
+        id: String(l.id ?? 'layer'),
+        opacity: typeof l.opacity === 'number' ? Math.max(0, Math.min(1, l.opacity)) : 1,
+        blendMode: String(l.blendMode ?? 'source-over'),
+        transform: normalizeTransform(l.transform),
+      };
+      if (l.layerType === 'image') {
+        return {
+          ...base,
+          layerType: 'image' as const,
+          imageDataUrl: typeof l.imageDataUrl === 'string' ? l.imageDataUrl : '',
+          imageName: typeof l.imageName === 'string' ? l.imageName : undefined,
+          fit: (['contain', 'cover', 'fill', 'none'] as const).includes(l.fit as 'contain')
+            ? l.fit
+            : 'contain' as const,
+          pulse: typeof l.pulse === 'boolean' ? l.pulse : false,
+          pulseIntensity: typeof l.pulseIntensity === 'number' ? l.pulseIntensity : 0.3,
+        };
+      }
+      return {
+        ...base,
+        effect: String(l.effect ?? 'spectrum'),
+        palette: String(l.palette ?? 'neon'),
+        customPalette: Array.isArray(l.customPalette)
+          ? (l.customPalette as unknown[]).filter(c => typeof c === 'string') as string[]
+          : undefined,
+      };
+    });
   } else {
     // Backwards compat: single effect/palette fields map to a single default layer
     layers = [{
@@ -90,7 +108,12 @@ function parseSettings(raw: unknown): RenderSettings {
 }
 
 export default async function renderRoutes(app: FastifyInstance): Promise<void> {
-  await app.register(multipart, { limits: { fileSize: 500 * 1024 * 1024 } });
+  await app.register(multipart, {
+    limits: {
+      fileSize: 500 * 1024 * 1024,  // 500MB for audio files
+      fieldSize: 50 * 1024 * 1024,  // 50MB for settings JSON (covers 3×5MB images as base64)
+    },
+  });
 
   // POST / — create a render job
   app.post('/', { preHandler: [optionalAuth] }, async (request, reply) => {
