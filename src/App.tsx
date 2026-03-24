@@ -505,10 +505,27 @@ const base = { id: crypto.randomUUID(), opacity: 0.8, transform: { ...DEFAULT_TR
   // Drag and drop
   useEffect(() => {
     let dragCounter = 0;
-    const onDragEnter = (e: DragEvent) => { e.preventDefault(); dragCounter++; setIsDragOver(true); };
-    const onDragLeave = () => { dragCounter--; if (dragCounter <= 0) { dragCounter = 0; setIsDragOver(false); } };
-    const onDragOver = (e: DragEvent) => { e.preventDefault(); };
+    const isFileDrag = (e: DragEvent) => {
+      const types = Array.from(e.dataTransfer?.types ?? []);
+      return types.includes('Files');
+    };
+    const onDragEnter = (e: DragEvent) => {
+      if (!isFileDrag(e)) return;
+      e.preventDefault();
+      dragCounter++;
+      setIsDragOver(true);
+    };
+    const onDragLeave = () => {
+      if (dragCounter <= 0) return;
+      dragCounter--;
+      if (dragCounter <= 0) { dragCounter = 0; setIsDragOver(false); }
+    };
+    const onDragOver = (e: DragEvent) => {
+      if (!isFileDrag(e)) return;
+      e.preventDefault();
+    };
     const onDrop = (e: DragEvent) => {
+      if (!isFileDrag(e)) return;
       e.preventDefault(); dragCounter = 0; setIsDragOver(false);
       const file = e.dataTransfer?.files[0];
       if (file?.type.startsWith('audio/')) { handleFileLoad(file); }
