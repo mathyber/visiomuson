@@ -479,9 +479,9 @@ export default function App() {
   }, []);
 
   // Stable ref trick for keyboard handler (avoids stale closures)
-  const handlersRef = useRef({ handlePlayPause, handleFullscreen, handleRecordToggle, layers, handleLayerChange });
+  const handlersRef = useRef({ handlePlayPause, handleFullscreen, handleRecordToggle });
   useEffect(() => {
-    handlersRef.current = { handlePlayPause, handleFullscreen, handleRecordToggle, layers, handleLayerChange };
+    handlersRef.current = { handlePlayPause, handleFullscreen, handleRecordToggle };
   });
 
   useEffect(() => {
@@ -492,9 +492,6 @@ export default function App() {
         case 'Space': e.preventDefault(); h.handlePlayPause(); break;
         case 'KeyF': h.handleFullscreen(); break;
         case 'KeyR': h.handleRecordToggle(); break;
-        case 'Digit1': h.handleLayerChange(h.layers[0]?.id ?? '', { effect: 'spectrum' }); break;
-        case 'Digit2': h.handleLayerChange(h.layers[0]?.id ?? '', { effect: 'waveform' }); break;
-        case 'Digit3': h.handleLayerChange(h.layers[0]?.id ?? '', { effect: 'circular' }); break;
       }
     };
     window.addEventListener('keydown', onKeyDown);
