@@ -254,12 +254,17 @@ export default function App() {
       if (type === 'image') {
         return [...prev, { ...base, layerType: 'image' as const, blendMode: 'source-over', fit: 'contain' as const, pulse: false, pulseIntensity: 0.3 }];
       }
-      return [...prev, { ...base, layerType: 'effect' as const, blendMode: 'screen', effect: 'spectrum', palette: 'neon' }];
+      return [...prev, { ...base, layerType: 'effect' as const, blendMode: 'source-over', effect: 'spectrum', palette: 'neon' }];
     });
   }, []);
 
   const handleLayerRemove = useCallback((id: string) => {
     setLayers(prev => prev.length > 1 ? prev.filter(l => l.id !== id) : prev);
+  }, []);
+
+  const handleLayerCopy = useCallback((layer: Layer) => {
+    const layerCopy = { ...layer, id: crypto.randomUUID() };
+    setLayers(prev => [...prev, layerCopy]);
   }, []);
 
   const handleLayerReorder = useCallback((from: number, to: number) => {
@@ -585,6 +590,7 @@ export default function App() {
           onBackgroundColorChange={setBackgroundColor}
           onLayerAdd={handleLayerAdd}
           onLayerRemove={handleLayerRemove}
+          onLayerCopy={handleLayerCopy}
           onLayerChange={handleLayerChange}
           onLayerReorder={handleLayerReorder}
           onAspectRatioChange={setAspectRatio}

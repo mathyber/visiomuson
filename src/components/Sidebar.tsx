@@ -34,6 +34,7 @@ interface Props {
   onBackgroundColorChange: (value: string) => void;
   onLayerAdd: (type: 'effect' | 'image') => void;
   onLayerRemove: (id: string) => void;
+  onLayerCopy: (layer: Layer) => void;
   onLayerChange: (id: string, patch: LayerPatch) => void;
   onLayerReorder: (from: number, to: number) => void;
   onAspectRatioChange: (ar: AspectRatio) => void;
@@ -66,7 +67,7 @@ export default function Sidebar({
   recordFps, onRecordFpsChange, recordQuality, onRecordQualityChange,
   onFileLoad, onMicToggle, onDisplayToggle, onSensitivityChange, onSmoothingChange,
   onBackgroundColorChange,
-  onLayerAdd, onLayerRemove, onLayerChange, onLayerReorder, onAspectRatioChange, onTransformChange,
+  onLayerAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder, onAspectRatioChange, onTransformChange,
   onRecordToggle,
   renderSettings,
   renderState,
@@ -269,6 +270,15 @@ export default function Sidebar({
               </div>
 
               <span className="layer-chevron">{expandedIds.has(layer.id) ? '▾' : '▸'}</span>
+
+              {
+                <button
+                  className="layer-chevron"
+                  onClick={(e) => { e.stopPropagation(); onLayerCopy(layer); }}
+                >
+                  Copy
+                </button>
+              }
 
               {layers.length > 1 && (
                 <button
