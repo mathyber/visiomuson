@@ -244,14 +244,11 @@ export default function App() {
     setLayers(prev => prev.length > 1 ? prev.filter(l => l.id !== id) : prev);
   }, []);
 
-  const handleLayerMove = useCallback((id: string, direction: 'up' | 'down') => {
+  const handleLayerReorder = useCallback((from: number, to: number) => {
     setLayers(prev => {
-      const idx = prev.findIndex(l => l.id === id);
-      if (idx === -1) return prev;
-      const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
-      if (swapIdx < 0 || swapIdx >= prev.length) return prev;
       const next = [...prev];
-      [next[idx], next[swapIdx]] = [next[swapIdx], next[idx]];
+      const [item] = next.splice(from, 1);
+      next.splice(to, 0, item);
       return next;
     });
   }, []);
@@ -661,7 +658,7 @@ export default function App() {
           onLayerAdd={handleLayerAdd}
           onLayerRemove={handleLayerRemove}
           onLayerChange={handleLayerChange}
-          onLayerMove={handleLayerMove}
+          onLayerReorder={handleLayerReorder}
           onAspectRatioChange={setAspectRatio}
           transform={transform}
           onTransformChange={(t) => setTransform(prev => ({ ...prev, ...t }))}

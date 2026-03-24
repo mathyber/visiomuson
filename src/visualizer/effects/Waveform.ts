@@ -17,11 +17,6 @@ export class Waveform extends BaseEffect {
     const amp = height * 0.45;
     const sliceWidth = width / data.waveform.length;
 
-    if (data.isBeat) {
-      ctx.shadowColor = palette[0] ?? '#ffffff';
-      ctx.shadowBlur = 20;
-    }
-
     ctx.lineWidth = lineWidth;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -45,9 +40,5 @@ export class Waveform extends BaseEffect {
       }
     }
     ctx.stroke();
-
-    if (data.isBeat) {
-      ctx.shadowBlur = 0;
-    }
   }
 }

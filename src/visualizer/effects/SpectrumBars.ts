@@ -40,18 +40,8 @@ export class SpectrumBars extends BaseEffect {
       gradient.addColorStop(1, this.interpolateColor(palette, 1));
 
       ctx.fillStyle = gradient;
-
-      if (data.isBeat) {
-        ctx.shadowColor = this.interpolateColor(palette, value);
-        ctx.shadowBlur = 12;
-      }
-
       this.roundedRect(ctx, x, y, barWidth, barHeight, CORNER_RADIUS);
       ctx.fill();
-
-      if (data.isBeat) {
-        ctx.shadowBlur = 0;
-      }
     }
   }
 

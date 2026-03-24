@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import { getPaletteNames, getPalette, DEFAULT_PALETTE } from '../visualizer/palettes.js';
 import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
@@ -36,7 +36,7 @@ interface Props {
   onLayerAdd: (type: 'effect' | 'image') => void;
   onLayerRemove: (id: string) => void;
   onLayerChange: (id: string, patch: LayerPatch) => void;
-  onLayerMove: (id: string, direction: 'up' | 'down') => void;
+  onLayerReorder: (from: number, to: number) => void;
   onAspectRatioChange: (ar: AspectRatio) => void;
   onTransformChange: (t: Partial<EffectTransform>) => void;
   exportResolution: ExportResolution;
@@ -72,7 +72,7 @@ export default function Sidebar({
   recordFps, onRecordFpsChange, recordQuality, onRecordQualityChange,
   onFileLoad, onMicToggle, onSensitivityChange, onSmoothingChange,
   onBackgroundColorChange,
-  onLayerAdd, onLayerRemove, onLayerChange, onLayerMove, onAspectRatioChange, onTransformChange,
+  onLayerAdd, onLayerRemove, onLayerChange, onLayerReorder, onAspectRatioChange, onTransformChange,
   onRecordToggle, onFullscreen,
   mode,
   renderSettings,
@@ -82,6 +82,17 @@ export default function Sidebar({
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { t } = useT();
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+  const dragIdxRef = useRef<number | null>(null);
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+
+  const toggleExpand = useCallback((id: string) => {
+    setExpandedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }, []);
   const splitAr = (ar: string): [number, number] => {
     const parsed = parseRatio(ar);
     return parsed ?? [16, 9];
@@ -200,305 +211,347 @@ export default function Sidebar({
         </div>
 
         {layers.map((layer, idx) => (
-          <div key={layer.id} className="layer-item">
-            <div className="layer-header">
-              <span className="layer-num">#{idx + 1}</span>
-              <div className="layer-header-actions">
-                <button
-                  className="layer-move"
-                  disabled={idx === 0}
-                  onClick={() => onLayerMove(layer.id, 'up')}
-                  title="Move up"
-                >↑</button>
-                <button
-                  className="layer-move"
-                  disabled={idx === layers.length - 1}
-                  onClick={() => onLayerMove(layer.id, 'down')}
-                  title="Move down"
-                >↓</button>
-                {layers.length > 1 && (
-                  <button className="layer-remove" onClick={() => onLayerRemove(layer.id)}>
-                    {t('removeLayer')}
-                  </button>
-                )}
-              </div>
-            </div>
-            {layer.layerType === 'image' ? (
-              <>
-                <input
-                  type="file"
-                  accept="image/*"
-                  id={`img-upload-${layer.id}`}
-                  style={{ display: 'none' }}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    if (file.size > 5 * 1024 * 1024) {
-                      alert('Image too large (max 5MB)');
-                      return;
-                    }
-                    const reader = new FileReader();
-                    reader.onload = (ev) => {
-                      onLayerChange(layer.id, {
-                        imageDataUrl: ev.target?.result as string,
-                        imageName: file.name,
-                      });
-                      e.target.value = '';
-                    };
-                    reader.readAsDataURL(file);
-                  }}
-                />
-                {layer.imageDataUrl && (
-                  <div style={{ marginBottom: '4px' }}>
-                    <img
-                      src={layer.imageDataUrl}
-                      alt={layer.imageName ?? ''}
-                      style={{ width: '100%', maxHeight: '80px', objectFit: 'cover', borderRadius: '4px', display: 'block' }}
-                    />
-                  </div>
-                )}
-                <label htmlFor={`img-upload-${layer.id}`} className="btn-full" style={{ cursor: 'pointer', display: 'block', textAlign: 'center' }}>
-                  {layer.imageName ?? t('uploadImage')}
-                </label>
-                <div className="sb-slider-row">
-                  <span className="sb-slider-label"><span>{t('imageFit')}</span></span>
-                  <select
-                    value={layer.fit ?? 'contain'}
-                    onChange={e => onLayerChange(layer.id, { fit: e.target.value as Layer['fit'] })}
-                  >
-                    <option value="contain">{t('fitContain')}</option>
-                    <option value="cover">{t('fitCover')}</option>
-                    <option value="fill">{t('fitFill')}</option>
-                    <option value="none">{t('fitNone')}</option>
-                  </select>
-                </div>
-                <div className="sb-row" style={{ alignItems: 'center' }}>
-                  <span className="sb-slider-label" style={{ flex: 1 }}><span>{t('imagePulse')}</span></span>
-                  <button
-                    className={layer.pulse ? 'active' : ''}
-                    onClick={() => onLayerChange(layer.id, { pulse: !layer.pulse })}
-                  >
-                    {layer.pulse ? 'ON' : 'OFF'}
-                  </button>
-                </div>
-                {layer.pulse && (
-                  <div className="sb-slider-row">
-                    <span className="sb-slider-label">
-                      <span>{t('pulseIntensity')}</span>
-                      <span>{((layer.pulseIntensity ?? 0.3) * 100).toFixed(0)}%</span>
-                    </span>
-                    <input
-                      type="range" min="0" max="1" step="0.05"
-                      value={layer.pulseIntensity ?? 0.3}
-                      onChange={e => onLayerChange(layer.id, { pulseIntensity: parseFloat(e.target.value) })}
-                    />
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <select
-                  value={layer.effect ?? 'spectrum'}
-                  onChange={e => onLayerChange(layer.id, { effect: e.target.value })}
-                >
-                  <option value="spectrum">{t('spectrumBars')}</option>
-                  <option value="waveform">{t('waveform')}</option>
-                  <option value="circular">{t('circularSpectrum')}</option>
-                </select>
-                <select
-                  value={layer.palette ?? 'neon'}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    if (value === 'custom') {
-                      const seeded = (layer.customPalette && layer.customPalette.length > 0)
-                        ? layer.customPalette
-                        : getPalette(layer.palette === 'custom' ? DEFAULT_PALETTE : (layer.palette ?? DEFAULT_PALETTE));
-                      onLayerChange(layer.id, { palette: 'custom', customPalette: seeded });
-                    } else {
-                      onLayerChange(layer.id, { palette: value });
-                    }
-                  }}
-                >
-                  {getPaletteNames().map(name => (
-                    <option key={name} value={name}>
-                      {name.charAt(0).toUpperCase() + name.slice(1)}
-                    </option>
-                  ))}
-                  <option value="custom">{t('customPalette')}</option>
-                </select>
+          <div
+            key={layer.id}
+            className={`layer-item${dragOverIdx === idx ? ' layer-drag-over' : ''}`}
+            onDragOver={(e) => { e.preventDefault(); setDragOverIdx(idx); }}
+            onDrop={(e) => { e.preventDefault(); if (dragIdxRef.current !== null && dragIdxRef.current !== idx) { onLayerReorder(dragIdxRef.current, idx); } dragIdxRef.current = null; setDragOverIdx(null); }}
+            onDragEnd={() => { dragIdxRef.current = null; setDragOverIdx(null); }}
+          >
+            {/* Compact header row — only this is draggable */}
+            <div
+              className="layer-row"
+              draggable
+              onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; dragIdxRef.current = idx; }}
+              onClick={() => toggleExpand(layer.id)}
+            >
+              <div className="layer-drag-handle" onClick={e => e.stopPropagation()}>⠿</div>
 
-                {layer.palette === 'custom' && (
-                  <div className="custom-palette">
-                    <div className="custom-palette-row">
-                      {(layer.customPalette && layer.customPalette.length > 0
+              {/* Mini preview */}
+              {layer.layerType === 'image' ? (
+                layer.imageDataUrl
+                  ? <img className="layer-preview" src={layer.imageDataUrl} alt="" />
+                  : <div className="layer-preview layer-preview--empty">?</div>
+              ) : (
+                <div
+                  className="layer-preview"
+                  style={{
+                    background: `linear-gradient(90deg, ${(
+                      layer.palette === 'custom' && layer.customPalette?.length
                         ? layer.customPalette
-                        : getPalette(DEFAULT_PALETTE)
-                      ).map((color, colorIdx) => (
-                        <div key={`${layer.id}-color-${colorIdx}`} className="custom-color">
-                          <input
-                            type="color"
-                            value={color}
-                            onChange={(e) => {
-                              const base = (layer.customPalette && layer.customPalette.length > 0)
-                                ? layer.customPalette
-                                : getPalette(DEFAULT_PALETTE);
-                              const next = [...base];
-                              next[colorIdx] = e.target.value;
-                              onLayerChange(layer.id, { customPalette: next });
-                            }}
-                            title={color}
-                          />
+                        : getPalette(layer.palette === 'custom' ? DEFAULT_PALETTE : (layer.palette ?? DEFAULT_PALETTE))
+                    ).join(', ')})`
+                  }}
+                >
+                  <span className="layer-preview-icon">
+                    {layer.effect === 'waveform' ? '〜' : layer.effect === 'circular' ? '◎' : '▌'}
+                  </span>
+                </div>
+              )}
+
+              {/* Info */}
+              <div className="layer-info">
+                <span className="layer-name">
+                  {layer.layerType === 'image'
+                    ? (layer.imageName ?? t('imageLayer'))
+                    : (layer.effect === 'waveform' ? t('waveform') : layer.effect === 'circular' ? t('circularSpectrum') : t('spectrumBars'))}
+                </span>
+                <span className="layer-meta">{Math.round(layer.opacity * 100)}%</span>
+              </div>
+
+              <span className="layer-chevron">{expandedIds.has(layer.id) ? '▾' : '▸'}</span>
+
+              {layers.length > 1 && (
+                <button
+                  className="layer-remove"
+                  onClick={(e) => { e.stopPropagation(); onLayerRemove(layer.id); }}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+
+            {/* Collapsible settings body */}
+            {expandedIds.has(layer.id) && (
+              <div className="layer-body">
+                {layer.layerType === 'image' ? (
+                  <>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      id={`img-upload-${layer.id}`}
+                      style={{ display: 'none' }}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        if (file.size > 5 * 1024 * 1024) {
+                          alert('Image too large (max 5MB)');
+                          return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = (ev) => {
+                          onLayerChange(layer.id, {
+                            imageDataUrl: ev.target?.result as string,
+                            imageName: file.name,
+                          });
+                          e.target.value = '';
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                    {layer.imageDataUrl && (
+                      <div style={{ marginBottom: '4px' }}>
+                        <img
+                          src={layer.imageDataUrl}
+                          alt={layer.imageName ?? ''}
+                          style={{ width: '100%', maxHeight: '80px', objectFit: 'cover', borderRadius: '4px', display: 'block' }}
+                        />
+                      </div>
+                    )}
+                    <label htmlFor={`img-upload-${layer.id}`} className="btn-full" style={{ cursor: 'pointer', display: 'block', textAlign: 'center' }}>
+                      {layer.imageName ?? t('uploadImage')}
+                    </label>
+                    <div className="sb-slider-row">
+                      <span className="sb-slider-label"><span>{t('imageFit')}</span></span>
+                      <select
+                        value={layer.fit ?? 'contain'}
+                        onChange={e => onLayerChange(layer.id, { fit: e.target.value as Layer['fit'] })}
+                      >
+                        <option value="contain">{t('fitContain')}</option>
+                        <option value="cover">{t('fitCover')}</option>
+                        <option value="fill">{t('fitFill')}</option>
+                        <option value="none">{t('fitNone')}</option>
+                      </select>
+                    </div>
+                    <div className="sb-row" style={{ alignItems: 'center' }}>
+                      <span className="sb-slider-label" style={{ flex: 1 }}><span>{t('imagePulse')}</span></span>
+                      <button
+                        className={layer.pulse ? 'active' : ''}
+                        onClick={() => onLayerChange(layer.id, { pulse: !layer.pulse })}
+                      >
+                        {layer.pulse ? 'ON' : 'OFF'}
+                      </button>
+                    </div>
+                    {layer.pulse && (
+                      <div className="sb-slider-row">
+                        <span className="sb-slider-label">
+                          <span>{t('pulseIntensity')}</span>
+                          <span>{((layer.pulseIntensity ?? 0.3) * 100).toFixed(0)}%</span>
+                        </span>
+                        <input
+                          type="range" min="0" max="1" step="0.05"
+                          value={layer.pulseIntensity ?? 0.3}
+                          onChange={e => onLayerChange(layer.id, { pulseIntensity: parseFloat(e.target.value) })}
+                        />
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <select
+                      value={layer.effect ?? 'spectrum'}
+                      onChange={e => onLayerChange(layer.id, { effect: e.target.value })}
+                    >
+                      <option value="spectrum">{t('spectrumBars')}</option>
+                      <option value="waveform">{t('waveform')}</option>
+                      <option value="circular">{t('circularSpectrum')}</option>
+                    </select>
+                    <select
+                      value={layer.palette ?? 'neon'}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        if (value === 'custom') {
+                          const seeded = (layer.customPalette && layer.customPalette.length > 0)
+                            ? layer.customPalette
+                            : getPalette(layer.palette === 'custom' ? DEFAULT_PALETTE : (layer.palette ?? DEFAULT_PALETTE));
+                          onLayerChange(layer.id, { palette: 'custom', customPalette: seeded });
+                        } else {
+                          onLayerChange(layer.id, { palette: value });
+                        }
+                      }}
+                    >
+                      {getPaletteNames().map(name => (
+                        <option key={name} value={name}>
+                          {name.charAt(0).toUpperCase() + name.slice(1)}
+                        </option>
+                      ))}
+                      <option value="custom">{t('customPalette')}</option>
+                    </select>
+
+                    {layer.palette === 'custom' && (
+                      <div className="custom-palette">
+                        <div className="custom-palette-row">
+                          {(layer.customPalette && layer.customPalette.length > 0
+                            ? layer.customPalette
+                            : getPalette(DEFAULT_PALETTE)
+                          ).map((color, colorIdx) => (
+                            <div key={`${layer.id}-color-${colorIdx}`} className="custom-color">
+                              <input
+                                type="color"
+                                value={color}
+                                onChange={(e) => {
+                                  const base = (layer.customPalette && layer.customPalette.length > 0)
+                                    ? layer.customPalette
+                                    : getPalette(DEFAULT_PALETTE);
+                                  const next = [...base];
+                                  next[colorIdx] = e.target.value;
+                                  onLayerChange(layer.id, { customPalette: next });
+                                }}
+                                title={color}
+                              />
+                              <button
+                                className="color-remove"
+                                disabled={(layer.customPalette?.length ?? 0) <= 1}
+                                onClick={() => {
+                                  const base = layer.customPalette ?? getPalette(DEFAULT_PALETTE);
+                                  if (base.length <= 1) return;
+                                  const next = base.filter((_, i) => i !== colorIdx);
+                                  onLayerChange(layer.id, { customPalette: next });
+                                }}
+                              >
+                                ×
+                              </button>
+                            </div>
+                          ))}
                           <button
-                            className="color-remove"
-                            disabled={(layer.customPalette?.length ?? 0) <= 1}
+                            className="color-add"
                             onClick={() => {
                               const base = layer.customPalette ?? getPalette(DEFAULT_PALETTE);
-                              if (base.length <= 1) return;
-                              const next = base.filter((_, i) => i !== colorIdx);
+                              const next = [...base, '#ffffff'];
                               onLayerChange(layer.id, { customPalette: next });
                             }}
                           >
-                            ×
+                            + {t('addColor')}
                           </button>
                         </div>
-                      ))}
-                      <button
-                        className="color-add"
-                        onClick={() => {
-                          const base = layer.customPalette ?? getPalette(DEFAULT_PALETTE);
-                          const next = [...base, '#ffffff'];
-                          onLayerChange(layer.id, { customPalette: next });
-                        }}
-                      >
-                        + {t('addColor')}
-                      </button>
-                    </div>
-                  </div>
+                      </div>
+                    )}
+                  </>
                 )}
-              </>
+                <div className="sb-slider-row">
+                  <span className="sb-slider-label">
+                    <span>{t('opacity')}</span>
+                    <span>{Math.round(layer.opacity * 100)}%</span>
+                  </span>
+                  <input
+                    type="range" min="0" max="1" step="0.05"
+                    value={layer.opacity}
+                    onChange={e => onLayerChange(layer.id, { opacity: parseFloat(e.target.value) })}
+                  />
+                </div>
+                <div className="sb-slider-row">
+                  <span className="sb-slider-label"><span>{t('blendMode')}</span></span>
+                  <select
+                    value={layer.blendMode}
+                    onChange={e => onLayerChange(layer.id, { blendMode: e.target.value })}
+                  >
+                    <option value="source-over">{t('blendNormal')}</option>
+                    <option value="screen">{t('blendScreen')}</option>
+                    <option value="lighter">{t('blendLighter')}</option>
+                    <option value="multiply">{t('blendMultiply')}</option>
+                  </select>
+                </div>
+
+                <div className="layer-transform">
+                  <div className="layer-transform-header">
+                    <span className="layer-transform-title">{t('layerTransform')}</span>
+                    <button
+                      className="sb-reset-btn"
+                      onClick={() => onLayerChange(layer.id, { transform: { ...DEFAULT_TRANSFORM } })}
+                    >
+                      {t('resetTransform')}
+                    </button>
+                  </div>
+
+                  <div className="sb-slider-row">
+                    <span className="sb-slider-label">
+                      <span>{t('rotation')}</span>
+                      <span>{(layer.transform ?? DEFAULT_TRANSFORM).rotation}°</span>
+                    </span>
+                    <input
+                      type="range" min="-180" max="180" step="1"
+                      value={(layer.transform ?? DEFAULT_TRANSFORM).rotation}
+                      onChange={(e) => onLayerChange(layer.id, { transform: { rotation: parseInt(e.target.value) } })}
+                    />
+                  </div>
+
+                  <div className="sb-slider-row">
+                    <span className="sb-slider-label">
+                      <span>{t('scale')}</span>
+                      <span>{(layer.transform ?? DEFAULT_TRANSFORM).scale.toFixed(2)}×</span>
+                    </span>
+                    <input
+                      type="range" min="0.25" max="4" step="0.05"
+                      value={(layer.transform ?? DEFAULT_TRANSFORM).scale}
+                      onChange={(e) => onLayerChange(layer.id, { transform: { scale: parseFloat(e.target.value) } })}
+                    />
+                  </div>
+
+                  <div className="sb-slider-row">
+                    <span className="sb-slider-label">
+                      <span>{t('scaleX')}</span>
+                      <span>{(layer.transform ?? DEFAULT_TRANSFORM).scaleX.toFixed(2)}x</span>
+                    </span>
+                    <input
+                      type="range" min="0.25" max="4" step="0.05"
+                      value={(layer.transform ?? DEFAULT_TRANSFORM).scaleX}
+                      onChange={(e) => onLayerChange(layer.id, { transform: { scaleX: parseFloat(e.target.value) } })}
+                    />
+                  </div>
+
+                  <div className="sb-slider-row">
+                    <span className="sb-slider-label">
+                      <span>{t('scaleY')}</span>
+                      <span>{(layer.transform ?? DEFAULT_TRANSFORM).scaleY.toFixed(2)}x</span>
+                    </span>
+                    <input
+                      type="range" min="0.25" max="4" step="0.05"
+                      value={(layer.transform ?? DEFAULT_TRANSFORM).scaleY}
+                      onChange={(e) => onLayerChange(layer.id, { transform: { scaleY: parseFloat(e.target.value) } })}
+                    />
+                  </div>
+
+                  <div className="sb-slider-row">
+                    <span className="sb-slider-label">
+                      <span>{t('offsetX')}</span>
+                      <span>{(layer.transform ?? DEFAULT_TRANSFORM).offsetX}</span>
+                    </span>
+                    <input
+                      type="range" min="-100" max="100" step="1"
+                      value={(layer.transform ?? DEFAULT_TRANSFORM).offsetX}
+                      onChange={(e) => onLayerChange(layer.id, { transform: { offsetX: parseInt(e.target.value) } })}
+                    />
+                  </div>
+
+                  <div className="sb-slider-row">
+                    <span className="sb-slider-label">
+                      <span>{t('offsetY')}</span>
+                      <span>{(layer.transform ?? DEFAULT_TRANSFORM).offsetY}</span>
+                    </span>
+                    <input
+                      type="range" min="-100" max="100" step="1"
+                      value={(layer.transform ?? DEFAULT_TRANSFORM).offsetY}
+                      onChange={(e) => onLayerChange(layer.id, { transform: { offsetY: parseInt(e.target.value) } })}
+                    />
+                  </div>
+
+                  <div className="sb-row">
+                    <button
+                      className={`btn-full${(layer.transform ?? DEFAULT_TRANSFORM).mirrorX ? ' active' : ''}`}
+                      onClick={() => onLayerChange(layer.id, { transform: { mirrorX: !(layer.transform ?? DEFAULT_TRANSFORM).mirrorX } })}
+                    >
+                      {t('mirrorH')}
+                    </button>
+                    <button
+                      className={`btn-full${(layer.transform ?? DEFAULT_TRANSFORM).mirrorY ? ' active' : ''}`}
+                      onClick={() => onLayerChange(layer.id, { transform: { mirrorY: !(layer.transform ?? DEFAULT_TRANSFORM).mirrorY } })}
+                    >
+                      {t('mirrorV')}
+                    </button>
+                  </div>
+                </div>
+              </div>
             )}
-            <div className="sb-slider-row">
-              <span className="sb-slider-label">
-                <span>{t('opacity')}</span>
-                <span>{Math.round(layer.opacity * 100)}%</span>
-              </span>
-              <input
-                type="range" min="0" max="1" step="0.05"
-                value={layer.opacity}
-                onChange={e => onLayerChange(layer.id, { opacity: parseFloat(e.target.value) })}
-              />
-            </div>
-            <div className="sb-slider-row">
-              <span className="sb-slider-label"><span>{t('blendMode')}</span></span>
-              <select
-                value={layer.blendMode}
-                onChange={e => onLayerChange(layer.id, { blendMode: e.target.value })}
-              >
-                <option value="source-over">{t('blendNormal')}</option>
-                <option value="screen">{t('blendScreen')}</option>
-                <option value="lighter">{t('blendLighter')}</option>
-                <option value="multiply">{t('blendMultiply')}</option>
-              </select>
-            </div>
-
-            <div className="layer-transform">
-              <div className="layer-transform-header">
-                <span className="layer-transform-title">{t('layerTransform')}</span>
-                <button
-                  className="sb-reset-btn"
-                  onClick={() => onLayerChange(layer.id, { transform: { ...DEFAULT_TRANSFORM } })}
-                >
-                  {t('resetTransform')}
-                </button>
-              </div>
-
-              <div className="sb-slider-row">
-                <span className="sb-slider-label">
-                  <span>{t('rotation')}</span>
-                  <span>{(layer.transform ?? DEFAULT_TRANSFORM).rotation}°</span>
-                </span>
-                <input
-                  type="range" min="-180" max="180" step="1"
-                  value={(layer.transform ?? DEFAULT_TRANSFORM).rotation}
-                  onChange={(e) => onLayerChange(layer.id, { transform: { rotation: parseInt(e.target.value) } })}
-                />
-              </div>
-
-              <div className="sb-slider-row">
-                <span className="sb-slider-label">
-                  <span>{t('scale')}</span>
-                  <span>{(layer.transform ?? DEFAULT_TRANSFORM).scale.toFixed(2)}×</span>
-                </span>
-                <input
-                  type="range" min="0.25" max="4" step="0.05"
-                  value={(layer.transform ?? DEFAULT_TRANSFORM).scale}
-                  onChange={(e) => onLayerChange(layer.id, { transform: { scale: parseFloat(e.target.value) } })}
-                />
-              </div>
-
-              <div className="sb-slider-row">
-                <span className="sb-slider-label">
-                  <span>{t('scaleX')}</span>
-                  <span>{(layer.transform ?? DEFAULT_TRANSFORM).scaleX.toFixed(2)}x</span>
-                </span>
-                <input
-                  type="range" min="0.25" max="4" step="0.05"
-                  value={(layer.transform ?? DEFAULT_TRANSFORM).scaleX}
-                  onChange={(e) => onLayerChange(layer.id, { transform: { scaleX: parseFloat(e.target.value) } })}
-                />
-              </div>
-
-              <div className="sb-slider-row">
-                <span className="sb-slider-label">
-                  <span>{t('scaleY')}</span>
-                  <span>{(layer.transform ?? DEFAULT_TRANSFORM).scaleY.toFixed(2)}x</span>
-                </span>
-                <input
-                  type="range" min="0.25" max="4" step="0.05"
-                  value={(layer.transform ?? DEFAULT_TRANSFORM).scaleY}
-                  onChange={(e) => onLayerChange(layer.id, { transform: { scaleY: parseFloat(e.target.value) } })}
-                />
-              </div>
-
-              <div className="sb-slider-row">
-                <span className="sb-slider-label">
-                  <span>{t('offsetX')}</span>
-                  <span>{(layer.transform ?? DEFAULT_TRANSFORM).offsetX}</span>
-                </span>
-                <input
-                  type="range" min="-100" max="100" step="1"
-                  value={(layer.transform ?? DEFAULT_TRANSFORM).offsetX}
-                  onChange={(e) => onLayerChange(layer.id, { transform: { offsetX: parseInt(e.target.value) } })}
-                />
-              </div>
-
-              <div className="sb-slider-row">
-                <span className="sb-slider-label">
-                  <span>{t('offsetY')}</span>
-                  <span>{(layer.transform ?? DEFAULT_TRANSFORM).offsetY}</span>
-                </span>
-                <input
-                  type="range" min="-100" max="100" step="1"
-                  value={(layer.transform ?? DEFAULT_TRANSFORM).offsetY}
-                  onChange={(e) => onLayerChange(layer.id, { transform: { offsetY: parseInt(e.target.value) } })}
-                />
-              </div>
-
-              <div className="sb-row">
-                <button
-                  className={`btn-full${(layer.transform ?? DEFAULT_TRANSFORM).mirrorX ? ' active' : ''}`}
-                  onClick={() => onLayerChange(layer.id, { transform: { mirrorX: !(layer.transform ?? DEFAULT_TRANSFORM).mirrorX } })}
-                >
-                  {t('mirrorH')}
-                </button>
-                <button
-                  className={`btn-full${(layer.transform ?? DEFAULT_TRANSFORM).mirrorY ? ' active' : ''}`}
-                  onClick={() => onLayerChange(layer.id, { transform: { mirrorY: !(layer.transform ?? DEFAULT_TRANSFORM).mirrorY } })}
-                >
-                  {t('mirrorV')}
-                </button>
-              </div>
-            </div>
           </div>
         ))}
       </div>

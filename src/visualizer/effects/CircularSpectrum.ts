@@ -47,7 +47,6 @@ export class CircularSpectrum extends BaseEffect {
 
         const colorT = i / SEGMENT_COUNT;
         const color = this.interpolateColor(palette, colorT);
-        const alpha = 0.5 + value * 0.5;
 
         // Draw filled segment from base circle to outer point
         ctx.beginPath();
@@ -60,15 +59,15 @@ export class CircularSpectrum extends BaseEffect {
           Math.sin(angle) * outerRadius,
         );
 
-        // Create gradient along the segment
+        // Gradient: dark at base → full color at tip (opacity-free)
         const gx1 = Math.cos(angle) * baseRadius;
         const gy1 = Math.sin(angle) * baseRadius;
         const gx2 = Math.cos(angle) * outerRadius;
         const gy2 = Math.sin(angle) * outerRadius;
 
         const gradient = ctx.createLinearGradient(gx1, gy1, gx2, gy2);
-        gradient.addColorStop(0, this.withAlpha(color, alpha * 0.3));
-        gradient.addColorStop(1, this.withAlpha(color, alpha));
+        gradient.addColorStop(0, this.dim(color, 0.15));
+        gradient.addColorStop(1, color);
 
         ctx.strokeStyle = gradient;
         ctx.lineWidth = Math.max(1, (Math.PI * 2 * baseRadius) / SEGMENT_COUNT * 0.7);
@@ -80,19 +79,16 @@ export class CircularSpectrum extends BaseEffect {
     const glowColor = this.interpolateColor(palette, 0.5);
     ctx.beginPath();
     ctx.arc(0, 0, baseRadius, 0, Math.PI * 2);
-    ctx.strokeStyle = this.withAlpha(glowColor, 0.6);
+    ctx.strokeStyle = this.dim(glowColor, 0.6);
     ctx.lineWidth = 2;
     ctx.stroke();
 
     if (data.isBeat) {
-      ctx.shadowColor = glowColor;
-      ctx.shadowBlur = 30;
       ctx.beginPath();
       ctx.arc(0, 0, baseRadius + data.energy * maxAmp * 0.5, 0, Math.PI * 2);
-      ctx.strokeStyle = this.withAlpha(glowColor, 0.4);
+      ctx.strokeStyle = this.dim(glowColor, 0.5);
       ctx.lineWidth = 4;
       ctx.stroke();
-      ctx.shadowBlur = 0;
     }
 
     ctx.restore();
@@ -125,10 +121,9 @@ export class CircularSpectrum extends BaseEffect {
     };
   }
 
-  private withAlpha(color: string, alpha: number): string {
-    if (color.startsWith('rgb(')) {
-      return color.replace('rgb(', 'rgba(').replace(')', `,${alpha})`);
-    }
-    return color;
+  private dim(color: string, factor: number): string {
+    const m = color.match(/rgb\((\d+),(\d+),(\d+)\)/);
+    if (!m) return color;
+    return `rgb(${Math.round(+m[1]*factor)},${Math.round(+m[2]*factor)},${Math.round(+m[3]*factor)})`;
   }
 }
