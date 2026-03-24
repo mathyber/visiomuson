@@ -733,11 +733,9 @@ select:focus {
   background: var(--surface2);
   color: var(--text);
   font-size: 12px;
-  font-family: 'Courier New', Courier, monospace;
   outline: none;
   text-align: center;
-  /* hide number spinners */
-  -moz-appearance: textfield;
+  max-width: 50px;
 }
 
 .ar-input::-webkit-outer-spin-button,

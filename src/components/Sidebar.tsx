@@ -489,9 +489,6 @@ export default function Sidebar({
                 </span>
                 <span className="layer-meta">{Math.round(layer.opacity * 100)}%</span>
               </div>
-
-              <span className="layer-chevron">{expandedIds.has(layer.id) ? '▾' : '▸'}</span>
-
               <button
                 className="layer-chevron"
                 style={{ padding: 0, width: 22, height: 22, border: 'none', background: 'transparent' }}
