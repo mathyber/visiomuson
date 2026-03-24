@@ -7,6 +7,7 @@ import { VideoRecorder } from './recorder/VideoRecorder.js';
 import type { AudioSourceType } from './audio/types.js';
 import { useT } from './i18n/index.js';
 import Sidebar, { type AppMode } from './components/Sidebar.js';
+import TopBar from './components/TopBar.js';
 import CanvasArea, { parseRatio, type AspectRatio } from './components/CanvasArea.js';
 import VisualizerWorkerCtor from './visualizer/VisualizerWorker?worker';
 import { startOfflineRender } from './offline/OfflineRenderer.js';
@@ -531,6 +532,7 @@ export default function App() {
   return (
     <div id="app">
       {offlineState && (
+
         <div className="offline-overlay">
           <div className="offline-modal">
             <div className="offline-modal-title">{t('exportOffline')}</div>
@@ -569,61 +571,67 @@ export default function App() {
         <AuthModal onClose={() => setShowAuthModal(false)} />
       )}
 
-      <Sidebar
-        sourceType={sourceType}
-        isPlaying={isPlaying}
-        isMicActive={isMicActive}
-        isRecording={isRecording}
-        recDurationMs={recDurationMs}
-        currentTime={currentTime}
-        duration={duration}
-        trackName={trackName}
-        layers={layers}
-        volume={volume}
-        sensitivity={sensitivity}
-        smoothing={smoothing}
-        aspectRatio={aspectRatio}
-        onFileLoad={handleFileLoad}
-        onMicToggle={handleMicToggle}
-        onPlayPause={handlePlayPause}
-        onVolumeChange={handleVolumeChange}
-        onSensitivityChange={handleSensitivityChange}
-        onSmoothingChange={handleSmoothingChange}
-        backgroundColor={backgroundColor}
-        onBackgroundColorChange={setBackgroundColor}
-        onLayerAdd={handleLayerAdd}
-        onLayerRemove={handleLayerRemove}
-        onLayerChange={handleLayerChange}
-        onLayerMove={handleLayerMove}
-        onAspectRatioChange={setAspectRatio}
-        transform={transform}
-        onTransformChange={(t) => setTransform(prev => ({ ...prev, ...t }))}
-        exportResolution={exportResolution}
-        onExportResolutionChange={setExportResolution}
-        recordFps={recordFps}
-        onRecordFpsChange={setRecordFps}
-        recordQuality={recordQuality}
-        onRecordQualityChange={setRecordQuality}
-        onRecordToggle={handleRecordToggle}
-        onFullscreen={handleFullscreen}
-        onSeek={handleSeek}
-        isOfflineRendering={offlineState?.status === 'rendering'}
-        onOfflineExport={handleOfflineExport}
+      <TopBar
         mode={mode}
         onModeChange={setMode}
-        loadedFile={loadedFile}
         user={user}
+        onAuthRequest={handleAuthRequest}
         currentProject={currentProject}
         onProjectLoad={handleProjectLoad}
         onProjectSave={handleProjectSave}
-        onAuthRequest={handleAuthRequest}
-        renderSettings={renderSettings}
+        onProjectClear={() => setCurrentProject(null)}
       />
-      <CanvasArea
-        canvasRef={canvasRef}
-        isDragOver={isDragOver}
-        aspectRatio={aspectRatio}
-      />
+      <div id="main">
+        <Sidebar
+          sourceType={sourceType}
+          isPlaying={isPlaying}
+          isMicActive={isMicActive}
+          isRecording={isRecording}
+          recDurationMs={recDurationMs}
+          currentTime={currentTime}
+          duration={duration}
+          trackName={trackName}
+          layers={layers}
+          volume={volume}
+          sensitivity={sensitivity}
+          smoothing={smoothing}
+          aspectRatio={aspectRatio}
+          onFileLoad={handleFileLoad}
+          onMicToggle={handleMicToggle}
+          onPlayPause={handlePlayPause}
+          onVolumeChange={handleVolumeChange}
+          onSensitivityChange={handleSensitivityChange}
+          onSmoothingChange={handleSmoothingChange}
+          backgroundColor={backgroundColor}
+          onBackgroundColorChange={setBackgroundColor}
+          onLayerAdd={handleLayerAdd}
+          onLayerRemove={handleLayerRemove}
+          onLayerChange={handleLayerChange}
+          onLayerMove={handleLayerMove}
+          onAspectRatioChange={setAspectRatio}
+          transform={transform}
+          onTransformChange={(t) => setTransform(prev => ({ ...prev, ...t }))}
+          exportResolution={exportResolution}
+          onExportResolutionChange={setExportResolution}
+          recordFps={recordFps}
+          onRecordFpsChange={setRecordFps}
+          recordQuality={recordQuality}
+          onRecordQualityChange={setRecordQuality}
+          onRecordToggle={handleRecordToggle}
+          onFullscreen={handleFullscreen}
+          onSeek={handleSeek}
+          isOfflineRendering={offlineState?.status === 'rendering'}
+          onOfflineExport={handleOfflineExport}
+          mode={mode}
+          loadedFile={loadedFile}
+          renderSettings={renderSettings}
+        />
+        <CanvasArea
+          canvasRef={canvasRef}
+          isDragOver={isDragOver}
+          aspectRatio={aspectRatio}
+        />
+      </div>
     </div>
   );
 }

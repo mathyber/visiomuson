@@ -6,10 +6,8 @@ import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
 import TimelineBar from './TimelineBar.js';
 import type { ExportResolution, RecordFps, RecordQuality } from '../App.js';
-import ProjectPanel from './ProjectPanel.js';
 import ExportPanel from './ExportPanel.js';
-import type { User, Project, RenderSettings, Layer } from '../api/client.js';
-import { useAuth } from '../auth/AuthContext.js';
+import type { RenderSettings, Layer } from '../api/client.js';
 
 const EXPORT_RESOLUTIONS: ExportResolution[] = ['screen', '720p', '1080p', '1440p', '4k'];
 const RECORD_FPS_OPTIONS: RecordFps[] = [30, 60];
@@ -60,14 +58,8 @@ interface Props {
   onOfflineExport: () => void;
   // Mode
   mode: AppMode;
-  onModeChange: (mode: AppMode) => void;
   // Project mode
   loadedFile: File | null;
-  user: User | null;
-  currentProject: Project | null;
-  onProjectLoad: (project: Project) => void;
-  onProjectSave: (name: string) => Promise<void>;
-  onAuthRequest: () => void;
   renderSettings: RenderSettings;
 }
 
@@ -88,14 +80,12 @@ export default function Sidebar({
   onBackgroundColorChange,
   onLayerAdd, onLayerRemove, onLayerChange, onLayerMove, onAspectRatioChange, onTransformChange,
   onRecordToggle, onFullscreen, onSeek,
-  mode, onModeChange,
-  loadedFile, user, currentProject,
-  onProjectLoad, onProjectSave, onAuthRequest,
+  mode,
+  loadedFile,
   renderSettings,
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { lang, setLang, t } = useT();
-  const { logout } = useAuth();
+  const { t } = useT();
   const splitAr = (ar: string): [number, number] => {
     const parsed = parseRatio(ar);
     return parsed ?? [16, 9];
@@ -124,49 +114,19 @@ export default function Sidebar({
   return (
     <div id="sidebar">
 
-      {/* ── Header ── */}
-      <div id="sb-header">
-        <div id="sb-top-row">
-          <span id="logo">MusicLights</span>
-          <div className="sb-top-right">
-            <div className="mode-toggle">
-              <button
-                className={mode === 'live' ? 'active' : ''}
-                onClick={() => onModeChange('live')}
-              >
-                {t('liveMode')}
-              </button>
-              <button
-                className={mode === 'project' ? 'active' : ''}
-                onClick={() => onModeChange('project')}
-              >
-                {t('projectMode')}
-              </button>
+      {/* ── Track / rec status ── */}
+      {(displayName || isRecording) && (
+        <div className="sb-section">
+          {displayName && <div id="track-name" title={displayName}>{displayName}</div>}
+          {isRecording && (
+            <div id="rec-badge">
+              <span id="rec-indicator" />
+              <span>REC</span>
+              {recDurationMs > 0 && <span>{formatRecDuration(recDurationMs)}</span>}
             </div>
-            <button className="lang-btn" onClick={() => setLang(lang === 'en' ? 'ru' : 'en')}>
-              {lang === 'en' ? 'RU' : 'EN'}
-            </button>
-          </div>
+          )}
         </div>
-
-        {user && (
-          <div className="user-badge">
-            <span className="user-badge-email">{user.email}</span>
-            <button className="user-badge-logout" onClick={() => logout()}>
-              {t('logout')}
-            </button>
-          </div>
-        )}
-
-        {displayName && <div id="track-name" title={displayName}>{displayName}</div>}
-        {isRecording && (
-          <div id="rec-badge">
-            <span id="rec-indicator" />
-            <span>REC</span>
-            {recDurationMs > 0 && <span>{formatRecDuration(recDurationMs)}</span>}
-          </div>
-        )}
-      </div>
+      )}
 
       {/* ── Source ── */}
       <div className="sb-section">
@@ -804,15 +764,6 @@ export default function Sidebar({
       {/* ── Project mode panels ── */}
       {mode === 'project' && (
         <>
-          <div className="sb-section">
-            <ProjectPanel
-              user={user}
-              currentProject={currentProject}
-              onProjectLoad={onProjectLoad}
-              onProjectSave={onProjectSave}
-              onAuthRequest={onAuthRequest}
-            />
-          </div>
           <div className="sb-section">
             <ExportPanel
               disabled={!isFileLoaded}
