@@ -13,8 +13,6 @@ type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<Effe
 const EXPORT_RESOLUTIONS: ExportResolution[] = ['screen', '720p', '1080p', '1440p', '4k'];
 const RECORD_FPS_OPTIONS: RecordFps[] = [30, 60];
 
-export type AppMode = 'live' | 'project';
-
 interface Props {
   // State
   sourceType: AudioSourceType;
@@ -47,11 +45,7 @@ interface Props {
   recordQuality: RecordQuality;
   onRecordQualityChange: (q: RecordQuality) => void;
   onRecordToggle: () => void;
-  isOfflineRendering: boolean;
-  onOfflineExport: () => void;
-  // Mode
-  mode: AppMode;
-  // Project mode
+  // Export / render
   renderSettings: RenderSettings;
   renderState: RenderJobState;
   onExport: (settings: RenderSettings) => void;
@@ -74,7 +68,6 @@ export default function Sidebar({
   onBackgroundColorChange,
   onLayerAdd, onLayerRemove, onLayerChange, onLayerReorder, onAspectRatioChange, onTransformChange,
   onRecordToggle,
-  mode,
   renderSettings,
   renderState,
   onExport,
@@ -148,26 +141,22 @@ export default function Sidebar({
           <button className="btn-full" onClick={() => fileInputRef.current?.click()}>
             {t('loadFile')}
           </button>
-          {mode === 'live' && (
-            <button
-              className={isMicActive ? 'active' : ''}
-              style={{ flexShrink: 0 }}
-              onClick={onMicToggle}
-            >
-              {isMicActive ? t('micOn') : t('mic')}
-            </button>
-          )}
-          {mode === 'live' && (
-            <button
-              className={isDisplayActive ? 'active' : ''}
-              style={{ flexShrink: 0 }}
-              disabled={displayUnsupportedReason !== null}
-              title={displayUnsupportedReason ?? undefined}
-              onClick={onDisplayToggle}
-            >
-              {isDisplayActive ? t('displayAudioOn') : t('displayAudio')}
-            </button>
-          )}
+          <button
+            className={isMicActive ? 'active' : ''}
+            style={{ flexShrink: 0 }}
+            onClick={onMicToggle}
+          >
+            {isMicActive ? t('micOn') : t('mic')}
+          </button>
+          <button
+            className={isDisplayActive ? 'active' : ''}
+            style={{ flexShrink: 0 }}
+            disabled={displayUnsupportedReason !== null}
+            title={displayUnsupportedReason ?? undefined}
+            onClick={onDisplayToggle}
+          >
+            {isDisplayActive ? t('displayAudioOn') : t('displayAudio')}
+          </button>
         </div>
         <input
           id="file-input"
@@ -734,82 +723,76 @@ export default function Sidebar({
         </div>
       </div>
 
-      {/* ── Output (live mode only) ── */}
-      {mode === 'live' && (
-        <div className="sb-section">
-          <div className="sb-label">{t('sectionOutput')}</div>
-          <div className="sb-slider-row">
-            <span className="sb-slider-label"><span>{t('exportResolution')}</span></span>
-            <select
-              value={exportResolution}
-              disabled={isRecording}
-              onChange={(e) => onExportResolutionChange(e.target.value as ExportResolution)}
-            >
-              {EXPORT_RESOLUTIONS.map((r) => (
-                <option key={r} value={r}>
-                  {r === 'screen' ? 'Screen' : r.toUpperCase()}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="sb-slider-row">
-            <span className="sb-slider-label"><span>{t('recordFps')}</span></span>
-            <div className="sb-row">
-              {RECORD_FPS_OPTIONS.map((f) => (
-                <button
-                  key={f}
-                  className={`btn-full${recordFps === f ? ' active' : ''}`}
-                  disabled={isRecording}
-                  onClick={() => onRecordFpsChange(f)}
-                >
-                  {f}fps
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="sb-slider-row">
-            <span className="sb-slider-label"><span>{t('recordQuality')}</span></span>
-            <select
-              value={recordQuality}
-              disabled={isRecording}
-              onChange={(e) => onRecordQualityChange(e.target.value as RecordQuality)}
-            >
-              <option value="auto">{t('qualityAuto')}</option>
-              <option value="high">{t('qualityHigh')}</option>
-              <option value="ultra">{t('qualityUltra')}</option>
-            </select>
-          </div>
+      {/* ── Output ── */}
+      <div className="sb-section">
+        <div className="sb-label">{t('sectionOutput')}</div>
+        <div className="sb-slider-row">
+          <span className="sb-slider-label"><span>{t('exportResolution')}</span></span>
+          <select
+            value={exportResolution}
+            disabled={isRecording}
+            onChange={(e) => onExportResolutionChange(e.target.value as ExportResolution)}
+          >
+            {EXPORT_RESOLUTIONS.map((r) => (
+              <option key={r} value={r}>
+                {r === 'screen' ? 'Screen' : r.toUpperCase()}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="sb-slider-row">
+          <span className="sb-slider-label"><span>{t('recordFps')}</span></span>
           <div className="sb-row">
-            <button
-              className={`btn-full${isRecording ? ' recording' : ''}`}
-              onClick={onRecordToggle}
-            >
-              {isRecording ? t('stopRec') : t('record')}
-            </button>
+            {RECORD_FPS_OPTIONS.map((f) => (
+              <button
+                key={f}
+                className={`btn-full${recordFps === f ? ' active' : ''}`}
+                disabled={isRecording}
+                onClick={() => onRecordFpsChange(f)}
+              >
+                {f}fps
+              </button>
+            ))}
           </div>
         </div>
-      )}
+        <div className="sb-slider-row">
+          <span className="sb-slider-label"><span>{t('recordQuality')}</span></span>
+          <select
+            value={recordQuality}
+            disabled={isRecording}
+            onChange={(e) => onRecordQualityChange(e.target.value as RecordQuality)}
+          >
+            <option value="auto">{t('qualityAuto')}</option>
+            <option value="high">{t('qualityHigh')}</option>
+            <option value="ultra">{t('qualityUltra')}</option>
+          </select>
+        </div>
+        <div className="sb-row">
+          <button
+            className={`btn-full${isRecording ? ' recording' : ''}`}
+            onClick={onRecordToggle}
+          >
+            {isRecording ? t('stopRec') : t('record')}
+          </button>
+        </div>
+      </div>
 
-      {/* ── Project mode panels ── */}
-      {mode === 'project' && (
-        <>
-          <div className="sb-section">
-            <ExportPanel
-              disabled={!isFileLoaded}
-              currentSettings={renderSettings}
-              resolution={projectResolution}
-              fps={recordFps}
-              quality={recordQuality}
-              onResolutionChange={(value) => onExportResolutionChange(value)}
-              onFpsChange={(value) => onRecordFpsChange(value)}
-              onQualityChange={(value) => onRecordQualityChange(value)}
-              renderState={renderState}
-              onExport={onExport}
-              onReset={onRenderReset}
-            />
-          </div>
-        </>
-      )}
+      {/* ── Export (server-side render) ── */}
+      <div className="sb-section">
+        <ExportPanel
+          disabled={!isFileLoaded}
+          currentSettings={renderSettings}
+          resolution={projectResolution}
+          fps={recordFps}
+          quality={recordQuality}
+          onResolutionChange={(value) => onExportResolutionChange(value)}
+          onFpsChange={(value) => onRecordFpsChange(value)}
+          onQualityChange={(value) => onRecordQualityChange(value)}
+          renderState={renderState}
+          onExport={onExport}
+          onReset={onRenderReset}
+        />
+      </div>
 
       {/* ── Hotkeys ── */}
       <div id="sb-hotkeys">{t('hotkeys')}</div>

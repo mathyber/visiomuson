@@ -6,12 +6,11 @@ import { initPalettes } from './visualizer/palettes.js';
 import { VideoRecorder } from './recorder/VideoRecorder.js';
 import type { AudioSourceType } from './audio/types.js';
 import { useT } from './i18n/index.js';
-import Sidebar, { type AppMode } from './components/Sidebar.js';
+import Sidebar from './components/Sidebar.js';
 import TopBar from './components/TopBar.js';
 import PlayerBar from './components/PlayerBar.js';
 import CanvasArea, { parseRatio, type AspectRatio } from './components/CanvasArea.js';
 import VisualizerWorkerCtor from './visualizer/VisualizerWorker?worker';
-import { startOfflineRender } from './offline/OfflineRenderer.js';
 import { useAuth } from './auth/AuthContext.js';
 import { api, type Project, type RenderSettings, type Layer } from './api/client.js';
 import AuthModal from './components/AuthModal.js';
@@ -82,10 +81,7 @@ export default function App() {
   // keep ref in sync so the ended handler (created once) reads current value
   useEffect(() => { loopRef.current = loop; }, [loop]);
 
-  // Mode
-  const [mode, setMode] = useState<AppMode>('live');
-
-  // Project mode
+  // Project
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
 
@@ -93,12 +89,6 @@ export default function App() {
   const [renderState, setRenderState] = useState<RenderJobState>({ phase: 'idle' });
 
   const { user } = useAuth();
-
-  type OfflineState =
-    | { status: 'rendering'; framesEncoded: number; totalFrames: number }
-    | { status: 'complete' }
-    | { status: 'error'; message: string };
-  const [offlineState, setOfflineState] = useState<OfflineState | null>(null);
 
   // Snapshot of current visual settings for offscreen engine initialization
   const visualSettingsRef = useRef({
@@ -429,50 +419,6 @@ export default function App() {
     } catch (err) { console.error('Recording failed:', err); }
   }, []);
 
-  const handleOfflineExport = useCallback(() => {
-    const file = loadedFileRef.current;
-    if (!file) return;
-    const ar = parseRatio(aspectRatio) ?? [16, 9];
-    const canvas = canvasRef.current;
-    const rawH = RESOLUTION_HEIGHTS[exportResolution] ?? canvas?.height ?? 1080;
-    const rawW = RESOLUTION_HEIGHTS[exportResolution]
-      ? Math.round(rawH * ar[0] / ar[1])
-      : (canvas?.width ?? Math.round(rawH * ar[0] / ar[1]));
-    // Video codecs require even dimensions
-    const targetW = rawW % 2 === 0 ? rawW : rawW - 1;
-    const targetH = rawH % 2 === 0 ? rawH : rawH - 1;
-    const bitrate = recordQuality !== 'auto'
-      ? QUALITY_BITRATES[exportResolution][recordQuality]
-      : QUALITY_BITRATES[exportResolution]['high'];
-    const s = visualSettingsRef.current;
-
-    setOfflineState({ status: 'rendering', framesEncoded: 0, totalFrames: 0 });
-
-    startOfflineRender(file, {
-      layers: s.layers, transform: s.transform,
-      backgroundColor,
-      sensitivity, smoothing,
-      width: targetW, height: targetH,
-      fps: recordFps, videoBitrate: bitrate,
-    }, {
-      onProgress: (framesEncoded, totalFrames) => {
-        setOfflineState({ status: 'rendering', framesEncoded, totalFrames });
-      },
-      onComplete: (blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `musiclights-export-${Date.now()}.webm`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 10_000);
-        setOfflineState({ status: 'complete' });
-      },
-      onError: (message) => {
-        setOfflineState({ status: 'error', message });
-      },
-    });
-  }, [aspectRatio, exportResolution, recordFps, recordQuality, sensitivity, smoothing]);
-
   const handleRecordToggle = useCallback(() => {
     const active = activeRecorderRef.current ?? recorderRef.current;
     if (active?.getState() === 'recording') { stopRecording(); } else { startRecording(); }
@@ -531,13 +477,6 @@ export default function App() {
   const handleAuthRequest = useCallback(() => {
     setShowAuthModal(true);
   }, []);
-
-  // Ensure project-mode export never uses "screen" resolution
-  useEffect(() => {
-    if (mode === 'project' && exportResolution === 'screen') {
-      setExportResolution('1080p');
-    }
-  }, [mode, exportResolution]);
 
   // Stable ref trick for keyboard handler (avoids stale closures)
   const handlersRef = useRef({ handlePlayPause, handleFullscreen, handleRecordToggle, layers, handleLayerChange });
@@ -605,62 +544,13 @@ export default function App() {
     height: renderH,
   };
 
-  // Match preview render resolution to export settings in project mode
-  useEffect(() => {
-    const viz = visualizerRef.current;
-    if (!viz) return;
-    if (mode === 'project') {
-      viz.setFixedSize({ width: renderW, height: renderH });
-    } else {
-      viz.setFixedSize(null);
-    }
-  }, [mode, renderW, renderH]);
-
   return (
     <div id="app">
-      {offlineState && (
-
-        <div className="offline-overlay">
-          <div className="offline-modal">
-            <div className="offline-modal-title">{t('exportOffline')}</div>
-            {offlineState.status === 'rendering' && (
-              <>
-                <div className="offline-modal-info">
-                  {t('exportRendering')} {offlineState.framesEncoded} / {offlineState.totalFrames}
-                </div>
-                {offlineState.totalFrames > 0 && (
-                  <div className="offline-progress-bar">
-                    <div
-                      className="offline-progress-fill"
-                      style={{ width: `${Math.round(offlineState.framesEncoded / offlineState.totalFrames * 100)}%` }}
-                    />
-                  </div>
-                )}
-              </>
-            )}
-            {offlineState.status === 'complete' && (
-              <div className="offline-modal-info">{t('exportComplete')}</div>
-            )}
-            {offlineState.status === 'error' && (
-              <>
-                <div className="offline-modal-error">{t('exportFailed')}</div>
-                <div className="offline-modal-error-msg">{offlineState.message}</div>
-              </>
-            )}
-            {offlineState.status !== 'rendering' && (
-              <button className="btn-full" onClick={() => setOfflineState(null)}>{t('exportClose')}</button>
-            )}
-          </div>
-        </div>
-      )}
-
       {showAuthModal && (
         <AuthModal onClose={() => setShowAuthModal(false)} />
       )}
 
       <TopBar
-        mode={mode}
-        onModeChange={setMode}
         user={user}
         onAuthRequest={handleAuthRequest}
         currentProject={currentProject}
@@ -710,9 +600,6 @@ export default function App() {
           recordQuality={recordQuality}
           onRecordQualityChange={setRecordQuality}
           onRecordToggle={handleRecordToggle}
-          isOfflineRendering={offlineState?.status === 'rendering'}
-          onOfflineExport={handleOfflineExport}
-          mode={mode}
           renderSettings={renderSettings}
           renderState={renderState}
           onExport={handleExport}
