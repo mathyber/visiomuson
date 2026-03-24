@@ -131,13 +131,16 @@ html, body, #root {
 .topbar-project-name-input {
   font-size: 12px;
   font-weight: 600;
-  padding: 2px 5px;
-  border-radius: 3px;
-  border: 1px solid var(--accent);
-  background: var(--bg);
+  padding: 3px 5px;
+  border: 1px solid rgba(0, 0, 0, 0);
+  background: rgba(0, 0, 0, 0);
   color: var(--text);
   width: 150px;
   outline: none;
+}
+
+.topbar-project-name-input:focus {
+  border: 1px solid var(--accent);
 }
 
 .topbar-projects-wrap {
@@ -151,7 +154,6 @@ html, body, #root {
   min-width: 220px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
   box-shadow: 0 8px 24px rgba(0,0,0,0.5);
   z-index: 200;
   overflow: hidden;
@@ -163,7 +165,7 @@ html, body, #root {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 7px 10px;
+  padding: 2px 5px;
   font-size: 12px;
   cursor: pointer;
   border: none;
@@ -171,13 +173,11 @@ html, body, #root {
   color: var(--text);
   text-align: left;
   width: 100%;
-  gap: 8px;
+  min-width: 250px !important;
+  max-width: 300px !important;
 }
 .topbar-dropdown-item:hover {
   background: var(--bg);
-}
-.topbar-dropdown-item.active {
-  color: var(--accent);
 }
 .topbar-dropdown-item-name {
   overflow: hidden;
@@ -197,10 +197,6 @@ html, body, #root {
   text-align: center;
 }
 
-.topbar-dropdown-item {
-  display: flex;
-  align-items: center;
-}
 .topbar-dropdown-item.active .topbar-dropdown-item-load {
   color: var(--accent);
 }
@@ -224,18 +220,19 @@ html, body, #root {
 }
 .topbar-dropdown-item-del {
   flex-shrink: 0;
-  padding: 0 8px;
+  padding: 0 2px;
   height: 100%;
-  min-height: 30px;
   background: transparent;
   border: none;
   color: var(--text-dim);
   font-size: 14px;
   cursor: pointer;
   opacity: 0;
+  display: none;
   transition: opacity 0.1s, color 0.1s;
 }
 .topbar-dropdown-item:hover .topbar-dropdown-item-del {
+  display: block;
   opacity: 1;
 }
 .topbar-dropdown-item-del:hover {
@@ -275,6 +272,9 @@ html, body, #root {
 }
 @keyframes spin {
   to { transform: rotate(360deg); }
+}
+.topbar-lang-select {
+  width: 55px !important;
 }
 
 /* ============================================================

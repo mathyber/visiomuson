@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
 import {
-  FolderOpen, Mic, MicOff, Monitor, MonitorOff,
+  FolderOpen, Mic, Monitor,
   BarChart2, Plus, ImagePlus, Type, Copy, X, RotateCcw,
   FlipHorizontal, FlipVertical, Circle, Square, Eye, EyeOff,
   AlignLeft, AlignCenter, AlignRight,
