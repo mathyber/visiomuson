@@ -52,66 +52,52 @@ function computeDrawRect(
   }
 }
 
-interface TextBitmapEntry {
-  key: string;
-  canvas: OffscreenCanvas;
-  bmpW: number;
-  bmpH: number;
-  anchorFractionX: number; // 0=left, 0.5=center, 1=right
-}
-
-function makeTextKey(layer: Layer, h: number): string {
-  return `${layer.text}|${layer.fontFamily ?? ''}|${layer.fontSize ?? ''}|${layer.fontWeight ?? ''}|${layer.textColor ?? ''}|${layer.textAlign ?? ''}|${h}`;
-}
-
-function buildTextBitmap(layer: Layer, h: number): TextBitmapEntry {
+function drawText(
+  c: CanvasRenderingContext2D,
+  layer: Layer,
+  w: number,
+  h: number,
+  audioData: AudioData | null,
+): void {
   const text = layer.text ?? '';
+  if (!text) return;
   const fontSize = Math.round((layer.fontSize ?? 64) * (h / 1080));
   const fontWeight = layer.fontWeight ?? 'normal';
   const fontFamily = layer.fontFamily ?? 'Arial';
-  const textAlign = layer.textAlign ?? 'center';
   const lines = text.split('\n');
   const lineHeight = fontSize * 1.25;
   const strokeWidth = Math.max(1, fontSize * 0.06);
-  const pad = strokeWidth + 2;
 
-  const probe = new OffscreenCanvas(1, 1);
-  const pCtx = probe.getContext('2d')!;
-  pCtx.font = `${fontWeight} ${fontSize}px "${fontFamily}"`;
-  const maxWidth = Math.max(...lines.map(l => pCtx.measureText(l).width));
+  const x = ((layer.textPositionX ?? 50) / 100) * w;
+  const y = ((layer.textPositionY ?? 50) / 100) * h;
 
-  const bmpW = Math.ceil(maxWidth) + pad * 2;
-  const bmpH = Math.ceil(lines.length * lineHeight) + pad * 2;
-
-  const bmp = new OffscreenCanvas(bmpW, bmpH);
-  const ctx = bmp.getContext('2d')!;
-  ctx.font = `${fontWeight} ${fontSize}px "${fontFamily}"`;
-  ctx.textBaseline = 'middle';
-
-  let anchorFractionX: number;
-  let textX: number;
-  if (textAlign === 'left') {
-    anchorFractionX = 0; textX = pad; ctx.textAlign = 'left';
-  } else if (textAlign === 'right') {
-    anchorFractionX = 1; textX = bmpW - pad; ctx.textAlign = 'right';
-  } else {
-    anchorFractionX = 0.5; textX = bmpW / 2; ctx.textAlign = 'center';
+  const pulseScale = (layer.pulse && audioData)
+    ? 1 + audioData.energy * (layer.pulseIntensity ?? 0.3) * 0.3 * (audioData.isBeat ? 1.5 : 1.0)
+    : 1;
+  if (pulseScale !== 1) {
+    c.save();
+    c.translate(x, y);
+    c.scale(pulseScale, pulseScale);
+    c.translate(-x, -y);
   }
 
-  const startY = pad + lineHeight / 2;
-  ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-  ctx.lineWidth = strokeWidth;
-  ctx.lineJoin = 'round';
+  c.font = `${fontWeight} ${fontSize}px "${fontFamily}"`;
+  c.textAlign = (layer.textAlign ?? 'center') as CanvasTextAlign;
+  c.textBaseline = 'middle';
+
+  const startY = y - ((lines.length - 1) * lineHeight) / 2;
+  c.strokeStyle = 'rgba(0,0,0,0.6)';
+  c.lineWidth = strokeWidth;
+  c.lineJoin = 'round';
   for (let i = 0; i < lines.length; i++) {
-    ctx.strokeText(lines[i], textX, startY + i * lineHeight);
+    c.strokeText(lines[i], x, startY + i * lineHeight);
   }
-  ctx.fillStyle = layer.textColor ?? '#ffffff';
+  c.fillStyle = layer.textColor ?? '#ffffff';
   for (let i = 0; i < lines.length; i++) {
-    ctx.fillText(lines[i], textX, startY + i * lineHeight);
+    c.fillText(lines[i], x, startY + i * lineHeight);
   }
 
-  const key = makeTextKey(layer, h);
-  return { key, canvas: bmp, bmpW, bmpH, anchorFractionX };
+  if (pulseScale !== 1) c.restore();
 }
 
 export class VisualizerEngine {
@@ -126,7 +112,6 @@ export class VisualizerEngine {
   private backgroundColor = '#0a0a0f';
   private fixedSize: { width: number; height: number } | null = null;
   private imageCache = new Map<string, HTMLImageElement>();
-  private textBitmapCache = new Map<string, TextBitmapEntry>();
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -145,21 +130,15 @@ export class VisualizerEngine {
     this.layers = layers;
 
     const activeIds = new Set(layers.map(l => l.id));
-    // Clean up cached images and text bitmaps for removed layers
     for (const id of this.imageCache.keys()) {
       if (!activeIds.has(id)) this.imageCache.delete(id);
     }
-    for (const id of this.textBitmapCache.keys()) {
-      if (!activeIds.has(id)) this.textBitmapCache.delete(id);
-    }
     for (const layer of layers) {
-      // Preload images
       if (layer.layerType === 'image' && layer.imageDataUrl && !this.imageCache.has(layer.id)) {
         const img = new Image();
         img.src = layer.imageDataUrl;
         this.imageCache.set(layer.id, img);
       }
-      // Preload fonts (fire and forget — canvas uses fallback until ready)
       if (layer.layerType === 'text' && layer.fontFamily) {
         ensureFont(layer.fontFamily).catch(() => {});
       }
@@ -255,24 +234,7 @@ export class VisualizerEngine {
           this.ctx.drawImage(img, dx, dy, dw, dh);
         }
       } else if (layer.layerType === 'text' || layer.text !== undefined) {
-        const cacheKey = makeTextKey(layer, h);
-        let entry = this.textBitmapCache.get(layer.id);
-        if (!entry || entry.key !== cacheKey) {
-          entry = buildTextBitmap(layer, h);
-          this.textBitmapCache.set(layer.id, entry);
-        }
-        const { canvas: bmpCanvas, bmpW, bmpH, anchorFractionX } = entry;
-        const x = ((layer.textPositionX ?? 50) / 100) * w;
-        const y = ((layer.textPositionY ?? 50) / 100) * h;
-        const pulseScale = (layer.pulse && data)
-          ? 1 + data.energy * (layer.pulseIntensity ?? 0.3) * 0.3 * (data.isBeat ? 1.5 : 1.0)
-          : 1;
-        if (pulseScale !== 1) {
-          this.ctx.translate(x, y);
-          this.ctx.scale(pulseScale, pulseScale);
-          this.ctx.translate(-x, -y);
-        }
-        this.ctx.drawImage(bmpCanvas, x - bmpW * anchorFractionX, y - bmpH / 2);
+        drawText(this.ctx, layer, w, h, data ?? null);
       } else if (data) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
@@ -311,6 +273,5 @@ export class VisualizerEngine {
     this.stop();
     this.resizeObserver.disconnect();
     this.imageCache.clear();
-    this.textBitmapCache.clear();
   }
 }

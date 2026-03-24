@@ -1,0 +1,67 @@
+import { GlobalFonts } from '@napi-rs/canvas';
+
+/** Google Fonts CSS URL by family name — mirrors the frontend fonts list */
+const GOOGLE_FONTS: Record<string, string> = {
+  'Roboto':           'https://fonts.googleapis.com/css2?family=Roboto&display=swap',
+  'Open Sans':        'https://fonts.googleapis.com/css2?family=Open+Sans&display=swap',
+  'Lato':             'https://fonts.googleapis.com/css2?family=Lato&display=swap',
+  'Poppins':          'https://fonts.googleapis.com/css2?family=Poppins&display=swap',
+  'Raleway':          'https://fonts.googleapis.com/css2?family=Raleway&display=swap',
+  'Playfair Display': 'https://fonts.googleapis.com/css2?family=Playfair+Display&display=swap',
+  'Quicksand':        'https://fonts.googleapis.com/css2?family=Quicksand&display=swap',
+  'Abril Fatface':    'https://fonts.googleapis.com/css2?family=Abril+Fatface&display=swap',
+  'Pacifico':         'https://fonts.googleapis.com/css2?family=Pacifico&display=swap',
+  'Orbitron':         'https://fonts.googleapis.com/css2?family=Orbitron&display=swap',
+  'Press Start 2P':   'https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap',
+  'Dancing Script':   'https://fonts.googleapis.com/css2?family=Dancing+Script&display=swap',
+};
+
+const loaded = new Set<string>();
+
+function parseWoff2Url(css: string): string | null {
+  // Prefer the latin subset; fall back to the first woff2 found
+  const latinMatch = css.match(/\/\* latin \*\/[\s\S]*?url\((https:\/\/fonts\.gstatic\.com\/[^)]+\.woff2)\)/);
+  if (latinMatch) return latinMatch[1];
+  const match = css.match(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+\.woff2)\)/);
+  return match ? match[1] : null;
+}
+
+/** Download and register a Google Font into @napi-rs/canvas's GlobalFonts. */
+async function loadGoogleFont(family: string): Promise<void> {
+  const cssUrl = GOOGLE_FONTS[family];
+  if (!cssUrl) return;
+
+  // Google Fonts requires a User-Agent that supports woff2
+  const css = await fetch(cssUrl, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36' },
+  }).then(r => r.text());
+
+  const woff2Url = parseWoff2Url(css);
+  if (!woff2Url) return;
+
+  const buf = await fetch(woff2Url).then(r => r.arrayBuffer());
+  GlobalFonts.register(Buffer.from(buf), family);
+}
+
+/**
+ * Ensure all Google Fonts referenced by text layers are registered
+ * in @napi-rs/canvas's GlobalFonts before rendering begins.
+ */
+export async function preloadFonts(layers: Array<{ layerType?: string; fontFamily?: string }>): Promise<void> {
+  const families = new Set<string>();
+  for (const layer of layers) {
+    if (layer.layerType === 'text' && layer.fontFamily) {
+      families.add(layer.fontFamily);
+    }
+  }
+
+  await Promise.all(
+    [...families]
+      .filter(f => !loaded.has(f) && f in GOOGLE_FONTS)
+      .map(f =>
+        loadGoogleFont(f)
+          .then(() => { loaded.add(f); })
+          .catch(() => { /* use system fallback */ }),
+      ),
+  );
+}

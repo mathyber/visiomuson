@@ -40,8 +40,12 @@ export function getFontDef(family: string): FontDef | undefined {
   return FONTS.find(f => f.family === family);
 }
 
-/** Extract first woff2 URL from a Google Fonts CSS response */
+/** Extract the latin-subset woff2 URL from a Google Fonts CSS response.
+ *  Google Fonts returns multiple @font-face blocks (cyrillic-ext, cyrillic,
+ *  latin-ext, latin). We want latin; falling back to the first URL found. */
 export function parseWoff2Url(css: string): string | null {
+  const latinMatch = css.match(/\/\* latin \*\/[\s\S]*?url\((https:\/\/fonts\.gstatic\.com\/[^)]+\.woff2)\)/);
+  if (latinMatch) return latinMatch[1];
   const match = css.match(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+\.woff2)\)/);
   return match ? match[1] : null;
 }
