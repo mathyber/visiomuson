@@ -11,7 +11,6 @@ type ExportFps = typeof FPS_OPTIONS[number];
 type ExportQuality = 'auto' | 'high' | 'ultra';
 
 interface Props {
-  disabled: boolean;
   currentSettings: RenderSettings;
   resolution: ExportResolution;
   fps: ExportFps;
@@ -25,7 +24,6 @@ interface Props {
 }
 
 export default function ExportPanel({
-  disabled,
   currentSettings,
   resolution,
   fps,
@@ -94,9 +92,7 @@ export default function ExportPanel({
       {renderState.phase === 'idle' && (
         <button
           className="btn-full"
-          disabled={disabled}
           onClick={handleExport}
-          title={disabled ? t('loadFileFirst') : undefined}
         >
           {t('exportVideo')}
         </button>

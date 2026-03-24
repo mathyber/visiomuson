@@ -778,21 +778,22 @@ export default function Sidebar({
       </div>
 
       {/* ── Export (server-side render) ── */}
-      <div className="sb-section">
-        <ExportPanel
-          disabled={!isFileLoaded}
-          currentSettings={renderSettings}
-          resolution={projectResolution}
-          fps={recordFps}
-          quality={recordQuality}
-          onResolutionChange={(value) => onExportResolutionChange(value)}
-          onFpsChange={(value) => onRecordFpsChange(value)}
-          onQualityChange={(value) => onRecordQualityChange(value)}
-          renderState={renderState}
-          onExport={onExport}
-          onReset={onRenderReset}
-        />
-      </div>
+      {isFileLoaded && (
+        <div className="sb-section">
+          <ExportPanel
+            currentSettings={renderSettings}
+            resolution={projectResolution}
+            fps={recordFps}
+            quality={recordQuality}
+            onResolutionChange={(value) => onExportResolutionChange(value)}
+            onFpsChange={(value) => onRecordFpsChange(value)}
+            onQualityChange={(value) => onRecordQualityChange(value)}
+            renderState={renderState}
+            onExport={onExport}
+            onReset={onRenderReset}
+          />
+        </div>
+      )}
 
       {/* ── Hotkeys ── */}
       <div id="sb-hotkeys">{t('hotkeys')}</div>
