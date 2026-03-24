@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { FilePlus, Save, LogIn, LogOut, X } from 'lucide-react';
 import { api, type User, type Project } from '../api/client.js';
 import { useT } from '../i18n/index.js';
 import { useAuth } from '../auth/AuthContext.js';
@@ -145,15 +146,16 @@ export default function TopBar({
           </span>
         )}
 
-        <button onClick={handleNewProject} title={t('newProject')}>
-          {t('newProject')}
+        <button className="btn-icon" onClick={handleNewProject} title={t('newProject')}>
+          <FilePlus size={15} />
         </button>
         <button
+          className="btn-icon"
           disabled={saving || !user}
-          title={!user ? t('loginToSave') : undefined}
+          title={!user ? t('loginToSave') : t('saveProject')}
           onClick={handleSave}
         >
-          {saving ? '…' : t('saveProject')}
+          <Save size={15} />
         </button>
 
         <div className="topbar-projects-wrap" ref={dropdownRef}>
@@ -188,7 +190,7 @@ export default function TopBar({
                     onClick={(e) => handleDelete(e, p.id)}
                     title={t('removeLayer')}
                   >
-                    {deletingId === p.id ? '…' : '×'}
+                    <X size={12} />
                   </button>
                 </div>
               ))}
@@ -225,10 +227,14 @@ export default function TopBar({
         {user ? (
           <>
             <span className="topbar-user-email" title={user.email}>{user.email}</span>
-            <button onClick={() => logout()}>{t('logout')}</button>
+            <button className="btn-icon" title={t('logout')} onClick={() => logout()}>
+              <LogOut size={15} />
+            </button>
           </>
         ) : (
-          <button onClick={onAuthRequest}>{t('login')}</button>
+          <button className="btn-icon" title={t('login')} onClick={onAuthRequest}>
+            <LogIn size={15} />
+          </button>
         )}
       </div>
     </div>

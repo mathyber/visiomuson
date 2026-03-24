@@ -1,4 +1,9 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
+import {
+  FolderOpen, Mic, MicOff, Monitor, MonitorOff,
+  BarChart2, Plus, ImagePlus, Copy, X, RotateCcw,
+  FlipHorizontal, FlipVertical, Circle, Square,
+} from 'lucide-react';
 import { getPaletteNames, getPalette, DEFAULT_PALETTE } from '../visualizer/palettes.js';
 import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
@@ -140,23 +145,30 @@ export default function Sidebar({
       <div className="sb-section">
         <div className="sb-label">{t('sectionSource')}</div>
         <div className="sb-row">
-          <button className="btn-full" onClick={() => fileInputRef.current?.click()}>
-            {t('loadFile')}
+          <button
+            style={{ flex: 1, padding: '0 6px', gap: 5 }}
+            title={t('loadFile')}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <FolderOpen size={14} />{t('loadFile')}
           </button>
           <button
+            style={{ flex: 1, padding: '0 6px', gap: 5 }}
             className={isMicActive ? 'active' : ''}
-            style={{ flexShrink: 0 }}
+            title={isMicActive ? t('micOn') : t('mic')}
             onClick={onMicToggle}
           >
+            {isMicActive ? <MicOff size={14} /> : <Mic size={14} />}
             {isMicActive ? t('micOn') : t('mic')}
           </button>
           <button
+            style={{ flex: 1, padding: '0 6px', gap: 5 }}
             className={isDisplayActive ? 'active' : ''}
-            style={{ flexShrink: 0 }}
             disabled={displayUnsupportedReason !== null}
-            title={displayUnsupportedReason ?? undefined}
+            title={displayUnsupportedReason ?? (isDisplayActive ? t('displayAudioOn') : t('displayAudio'))}
             onClick={onDisplayToggle}
           >
+            {isDisplayActive ? <MonitorOff size={14} /> : <Monitor size={14} />}
             {isDisplayActive ? t('displayAudioOn') : t('displayAudio')}
           </button>
         </div>
@@ -203,18 +215,21 @@ export default function Sidebar({
           <span>{t('layers')}</span>
           <div style={{ display: 'flex', gap: '4px' }}>
             <button
-              className="sb-reset-btn"
+              className="sb-reset-btn btn-icon"
+              title={t('addEffectLayer')}
               onClick={() => onLayerAdd('effect')}
-              disabled={layers.length >= 4}
             >
-              {t('addEffectLayer')}
+              <span style={{ position: 'relative', display: 'inline-flex' }}>
+                <BarChart2 size={13} />
+                <Plus size={8} style={{ position: 'absolute', top: -2, right: -3 }} strokeWidth={3} />
+              </span>
             </button>
             <button
-              className="sb-reset-btn"
+              className="sb-reset-btn btn-icon"
+              title={t('addImageLayer')}
               onClick={() => onLayerAdd('image')}
-              disabled={layers.length >= 4}
             >
-              {t('addImageLayer')}
+              <ImagePlus size={13} />
             </button>
           </div>
         </div>
@@ -271,21 +286,22 @@ export default function Sidebar({
 
               <span className="layer-chevron">{expandedIds.has(layer.id) ? '▾' : '▸'}</span>
 
-              {
-                <button
-                  className="layer-chevron"
-                  onClick={(e) => { e.stopPropagation(); onLayerCopy(layer); }}
-                >
-                  Copy
-                </button>
-              }
+              <button
+                className="layer-chevron"
+                style={{ padding: 0, width: 22, height: 22, border: 'none', background: 'transparent' }}
+                title={t('copyLayer')}
+                onClick={(e) => { e.stopPropagation(); onLayerCopy(layer); }}
+              >
+                <Copy size={13} />
+              </button>
 
               {layers.length > 1 && (
                 <button
                   className="layer-remove"
+                  title={t('removeLayer')}
                   onClick={(e) => { e.stopPropagation(); onLayerRemove(layer.id); }}
                 >
-                  ×
+                  <X size={13} />
                 </button>
               )}
             </div>
@@ -475,10 +491,11 @@ export default function Sidebar({
                   <div className="layer-transform-header">
                     <span className="layer-transform-title">{t('layerTransform')}</span>
                     <button
-                      className="sb-reset-btn"
+                      className="sb-reset-btn btn-icon"
+                      title={t('resetTransform')}
                       onClick={() => onLayerChange(layer.id, { transform: { ...DEFAULT_TRANSFORM } })}
                     >
-                      {t('resetTransform')}
+                      <RotateCcw size={12} />
                     </button>
                   </div>
 
@@ -557,15 +574,17 @@ export default function Sidebar({
                   <div className="sb-row">
                     <button
                       className={`btn-full${(layer.transform ?? DEFAULT_TRANSFORM).mirrorX ? ' active' : ''}`}
+                      title={t('mirrorH')}
                       onClick={() => onLayerChange(layer.id, { transform: { mirrorX: !(layer.transform ?? DEFAULT_TRANSFORM).mirrorX } })}
                     >
-                      {t('mirrorH')}
+                      <FlipHorizontal size={15} />
                     </button>
                     <button
                       className={`btn-full${(layer.transform ?? DEFAULT_TRANSFORM).mirrorY ? ' active' : ''}`}
+                      title={t('mirrorV')}
                       onClick={() => onLayerChange(layer.id, { transform: { mirrorY: !(layer.transform ?? DEFAULT_TRANSFORM).mirrorY } })}
                     >
-                      {t('mirrorV')}
+                      <FlipVertical size={15} />
                     </button>
                   </div>
                 </div>
@@ -580,10 +599,11 @@ export default function Sidebar({
         <div className="sb-label sb-label--with-action">
           <span>{t('sectionTransform')}</span>
           <button
-            className="sb-reset-btn"
+            className="sb-reset-btn btn-icon"
+            title={t('resetTransform')}
             onClick={() => onTransformChange({ ...DEFAULT_TRANSFORM })}
           >
-            {t('resetTransform')}
+            <RotateCcw size={12} />
           </button>
         </div>
 
@@ -662,15 +682,17 @@ export default function Sidebar({
         <div className="sb-row">
           <button
             className={`btn-full${transform.mirrorX ? ' active' : ''}`}
+            title={t('mirrorH')}
             onClick={() => onTransformChange({ mirrorX: !transform.mirrorX })}
           >
-            {t('mirrorH')}
+            <FlipHorizontal size={15} />
           </button>
           <button
             className={`btn-full${transform.mirrorY ? ' active' : ''}`}
+            title={t('mirrorV')}
             onClick={() => onTransformChange({ mirrorY: !transform.mirrorY })}
           >
-            {t('mirrorV')}
+            <FlipVertical size={15} />
           </button>
         </div>
       </div>
@@ -782,9 +804,12 @@ export default function Sidebar({
         <div className="sb-row">
           <button
             className={`btn-full${isRecording ? ' recording' : ''}`}
+            title={isRecording ? t('stopRec') : t('record')}
             onClick={onRecordToggle}
           >
-            {isRecording ? t('stopRec') : t('record')}
+            {isRecording
+              ? <Square size={13} fill="currentColor" />
+              : <Circle size={13} fill="currentColor" />}
           </button>
         </div>
       </div>

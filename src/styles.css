@@ -545,6 +545,17 @@ button {
   transition: background 0.12s, border-color 0.12s, color 0.12s;
   white-space: nowrap;
   user-select: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+/* Icon-only button */
+.btn-icon {
+  padding: 0;
+  width: 28px;
+  flex-shrink: 0;
 }
 
 button:hover:not(:disabled) {

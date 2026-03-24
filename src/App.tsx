@@ -249,8 +249,7 @@ export default function App() {
 
   const handleLayerAdd = useCallback((type: 'effect' | 'image' = 'effect') => {
     setLayers(prev => {
-      if (prev.length >= 4) return prev;
-      const base = { id: crypto.randomUUID(), opacity: 0.8, transform: { ...DEFAULT_TRANSFORM } };
+const base = { id: crypto.randomUUID(), opacity: 0.8, transform: { ...DEFAULT_TRANSFORM } };
       if (type === 'image') {
         return [...prev, { ...base, layerType: 'image' as const, blendMode: 'source-over', fit: 'contain' as const, pulse: false, pulseIntensity: 0.3 }];
       }

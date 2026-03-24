@@ -1,3 +1,4 @@
+import { Play, Pause, Repeat, Volume2, Maximize } from 'lucide-react';
 import TimelineBar from './TimelineBar.js';
 import { useT } from '../i18n/index.js';
 
@@ -31,7 +32,7 @@ export default function PlayerBar({
         onClick={onPlayPause}
         title={isPlaying ? t('pause') : t('play')}
       >
-        {isPlaying ? '⏸' : '▶'}
+        {isPlaying ? <Pause size={16} /> : <Play size={16} />}
       </button>
 
       {trackName && (
@@ -52,11 +53,11 @@ export default function PlayerBar({
         onClick={onLoopToggle}
         title={t('loop')}
       >
-        ⟳
+        <Repeat size={15} />
       </button>
 
       <div className="player-volume">
-        <span className="player-vol-icon">🔊</span>
+        <Volume2 size={14} style={{ flexShrink: 0, color: 'var(--text-dim)' }} />
         <input
           type="range"
           min="0"
@@ -72,7 +73,7 @@ export default function PlayerBar({
         onClick={onFullscreen}
         title={t('fullscreen')}
       >
-        ⛶
+        <Maximize size={15} />
       </button>
     </div>
   );
