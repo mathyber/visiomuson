@@ -44,6 +44,7 @@ interface Props {
   onLayerAdd: (type: 'effect' | 'image') => void;
   onLayerRemove: (id: string) => void;
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
+  onLayerMove: (id: string, direction: 'up' | 'down') => void;
   onAspectRatioChange: (ar: AspectRatio) => void;
   onTransformChange: (t: Partial<EffectTransform>) => void;
   exportResolution: ExportResolution;
@@ -85,7 +86,7 @@ export default function Sidebar({
   recordFps, onRecordFpsChange, recordQuality, onRecordQualityChange,
   onFileLoad, onMicToggle, onPlayPause, onVolumeChange, onSensitivityChange, onSmoothingChange,
   onBackgroundColorChange,
-  onLayerAdd, onLayerRemove, onLayerChange, onAspectRatioChange, onTransformChange,
+  onLayerAdd, onLayerRemove, onLayerChange, onLayerMove, onAspectRatioChange, onTransformChange,
   onRecordToggle, onFullscreen, onSeek,
   mode, onModeChange,
   loadedFile, user, currentProject,
@@ -281,11 +282,25 @@ export default function Sidebar({
           <div key={layer.id} className="layer-item">
             <div className="layer-header">
               <span className="layer-num">#{idx + 1}</span>
-              {layers.length > 1 && (
-                <button className="layer-remove" onClick={() => onLayerRemove(layer.id)}>
-                  {t('removeLayer')}
-                </button>
-              )}
+              <div className="layer-header-actions">
+                <button
+                  className="layer-move"
+                  disabled={idx === 0}
+                  onClick={() => onLayerMove(layer.id, 'up')}
+                  title="Move up"
+                >↑</button>
+                <button
+                  className="layer-move"
+                  disabled={idx === layers.length - 1}
+                  onClick={() => onLayerMove(layer.id, 'down')}
+                  title="Move down"
+                >↓</button>
+                {layers.length > 1 && (
+                  <button className="layer-remove" onClick={() => onLayerRemove(layer.id)}>
+                    {t('removeLayer')}
+                  </button>
+                )}
+              </div>
             </div>
             {layer.layerType === 'image' ? (
               <>

@@ -218,12 +218,24 @@ export default function App() {
       if (type === 'image') {
         return [...prev, { ...base, layerType: 'image' as const, blendMode: 'source-over', fit: 'contain' as const, pulse: false, pulseIntensity: 0.3 }];
       }
-      return [...prev, { ...base, layerType: 'effect' as const, effect: 'spectrum', palette: 'neon' }];
+      return [...prev, { ...base, layerType: 'effect' as const, blendMode: 'screen', effect: 'spectrum', palette: 'neon' }];
     });
   }, []);
 
   const handleLayerRemove = useCallback((id: string) => {
     setLayers(prev => prev.length > 1 ? prev.filter(l => l.id !== id) : prev);
+  }, []);
+
+  const handleLayerMove = useCallback((id: string, direction: 'up' | 'down') => {
+    setLayers(prev => {
+      const idx = prev.findIndex(l => l.id === id);
+      if (idx === -1) return prev;
+      const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (swapIdx < 0 || swapIdx >= prev.length) return prev;
+      const next = [...prev];
+      [next[idx], next[swapIdx]] = [next[swapIdx], next[idx]];
+      return next;
+    });
   }, []);
 
   const handleLayerChange = useCallback((id: string, patch: Partial<Layer>) => {
@@ -582,6 +594,7 @@ export default function App() {
         onLayerAdd={handleLayerAdd}
         onLayerRemove={handleLayerRemove}
         onLayerChange={handleLayerChange}
+        onLayerMove={handleLayerMove}
         onAspectRatioChange={setAspectRatio}
         transform={transform}
         onTransformChange={(t) => setTransform(prev => ({ ...prev, ...t }))}
