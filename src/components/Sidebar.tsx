@@ -395,7 +395,10 @@ export default function Sidebar({
               title={t('addTextLayer')}
               onClick={() => onLayerAdd('text')}
             >
-              <Type size={13} />
+              <span style={{ position: 'relative', display: 'inline-flex' }}>
+                <Type size={13} />
+                <Plus size={8} style={{ position: 'absolute', top: -2, right: -3 }} strokeWidth={3} />
+              </span>
             </button>
           </div>
         </div>

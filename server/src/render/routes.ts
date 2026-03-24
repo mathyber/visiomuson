@@ -86,6 +86,24 @@ function parseSettings(raw: unknown): RenderSettings {
           pulseIntensity: typeof l.pulseIntensity === 'number' ? l.pulseIntensity : 0.3,
         };
       }
+      if (l.layerType === 'text') {
+        return {
+          ...base,
+          layerType: 'text' as const,
+          text: typeof l.text === 'string' ? l.text : '',
+          fontFamily: typeof l.fontFamily === 'string' ? l.fontFamily : 'Arial',
+          fontSize: typeof l.fontSize === 'number' ? l.fontSize : 64,
+          fontWeight: (l.fontWeight === 'bold' ? 'bold' : 'normal') as 'normal' | 'bold',
+          textColor: typeof l.textColor === 'string' ? l.textColor : '#ffffff',
+          textAlign: (['left', 'center', 'right'] as const).includes(l.textAlign as 'left')
+            ? l.textAlign as 'left' | 'center' | 'right'
+            : 'center' as const,
+          textPositionX: typeof l.textPositionX === 'number' ? l.textPositionX : 50,
+          textPositionY: typeof l.textPositionY === 'number' ? l.textPositionY : 50,
+          pulse: typeof l.pulse === 'boolean' ? l.pulse : false,
+          pulseIntensity: typeof l.pulseIntensity === 'number' ? l.pulseIntensity : 0.3,
+        };
+      }
       return {
         ...base,
         effect: String(l.effect ?? 'spectrum'),
