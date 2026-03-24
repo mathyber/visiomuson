@@ -20,6 +20,7 @@ const EXPORT_RESOLUTIONS: ExportResolution[] = ['screen', '720p', '1080p', '1440
 const RECORD_FPS_OPTIONS: RecordFps[] = [30, 60];
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMAGE_MAX_SIZES = [4096, 3072, 2560, 2048, 1536, 1024];
+const SLIDER_RESET_ICON_SIZE = 10;
 
 async function compressImageToLimit(file: File): Promise<{ file: File; compressed: boolean }> {
   if (file.size <= MAX_IMAGE_BYTES) return { file, compressed: false };
@@ -53,6 +54,31 @@ async function compressImageToLimit(file: File): Promise<{ file: File; compresse
   if (png.size <= MAX_IMAGE_BYTES) return { file: png, compressed: true };
 
   throw new Error('image_too_large');
+}
+
+function SliderResetButton({ title, onClick }: { title: string; onClick: () => void }) {
+  return (
+    <button className="slider-reset" title={title} onClick={onClick}>
+      <RotateCcw size={SLIDER_RESET_ICON_SIZE} />
+    </button>
+  );
+}
+
+function SliderValueWithReset({
+  value,
+  title,
+  onReset,
+}: {
+  value: React.ReactNode;
+  title: string;
+  onReset: () => void;
+}) {
+  return (
+    <span className="slider-value">
+      {value}
+      <SliderResetButton title={title} onClick={onReset} />
+    </span>
+  );
 }
 
 interface Props {
@@ -236,7 +262,11 @@ export default function Sidebar({
         <div className="sb-slider-row">
           <span className="sb-slider-label">
             <span>{t('sensitivity')}</span>
-            <span>{sensitivity.toFixed(2)}</span>
+            <SliderValueWithReset
+              value={sensitivity.toFixed(2)}
+              title={t('resetTransform')}
+              onReset={() => onSensitivityChange(1)}
+            />
           </span>
           <input
             type="range" min="0.2" max="3" step="0.05" value={sensitivity}
@@ -246,7 +276,11 @@ export default function Sidebar({
         <div className="sb-slider-row">
           <span className="sb-slider-label">
             <span>{t('smoothing')}</span>
-            <span>{smoothing.toFixed(2)}</span>
+            <SliderValueWithReset
+              value={smoothing.toFixed(2)}
+              title={t('resetTransform')}
+              onReset={() => onSmoothingChange(0.8)}
+            />
           </span>
           <input
             type="range" min="0" max="0.99" step="0.01" value={smoothing}
@@ -576,7 +610,11 @@ export default function Sidebar({
                   <div className="sb-slider-row">
                     <span className="sb-slider-label">
                       <span>{t('rotation')}</span>
-                      <span>{(layer.transform ?? DEFAULT_TRANSFORM).rotation}°</span>
+                      <SliderValueWithReset
+                        value={`${(layer.transform ?? DEFAULT_TRANSFORM).rotation}°`}
+                        title={t('resetTransform')}
+                        onReset={() => onLayerChange(layer.id, { transform: { rotation: DEFAULT_TRANSFORM.rotation } })}
+                      />
                     </span>
                     <input
                       type="range" min="-180" max="180" step="1"
@@ -588,7 +626,11 @@ export default function Sidebar({
                   <div className="sb-slider-row">
                     <span className="sb-slider-label">
                       <span>{t('scale')}</span>
-                      <span>{(layer.transform ?? DEFAULT_TRANSFORM).scale.toFixed(2)}×</span>
+                      <SliderValueWithReset
+                        value={`${(layer.transform ?? DEFAULT_TRANSFORM).scale.toFixed(2)}×`}
+                        title={t('resetTransform')}
+                        onReset={() => onLayerChange(layer.id, { transform: { scale: DEFAULT_TRANSFORM.scale } })}
+                      />
                     </span>
                   <input
                       type="range" min="0.01" max="4" step="0.01"
@@ -600,7 +642,11 @@ export default function Sidebar({
                   <div className="sb-slider-row">
                     <span className="sb-slider-label">
                       <span>{t('scaleX')}</span>
-                      <span>{(layer.transform ?? DEFAULT_TRANSFORM).scaleX.toFixed(2)}x</span>
+                      <SliderValueWithReset
+                        value={`${(layer.transform ?? DEFAULT_TRANSFORM).scaleX.toFixed(2)}x`}
+                        title={t('resetTransform')}
+                        onReset={() => onLayerChange(layer.id, { transform: { scaleX: DEFAULT_TRANSFORM.scaleX } })}
+                      />
                     </span>
                   <input
                       type="range" min="0.01" max="4" step="0.01"
@@ -612,7 +658,11 @@ export default function Sidebar({
                   <div className="sb-slider-row">
                     <span className="sb-slider-label">
                       <span>{t('scaleY')}</span>
-                      <span>{(layer.transform ?? DEFAULT_TRANSFORM).scaleY.toFixed(2)}x</span>
+                      <SliderValueWithReset
+                        value={`${(layer.transform ?? DEFAULT_TRANSFORM).scaleY.toFixed(2)}x`}
+                        title={t('resetTransform')}
+                        onReset={() => onLayerChange(layer.id, { transform: { scaleY: DEFAULT_TRANSFORM.scaleY } })}
+                      />
                     </span>
                   <input
                       type="range" min="0.01" max="4" step="0.01"
@@ -624,7 +674,11 @@ export default function Sidebar({
                   <div className="sb-slider-row">
                     <span className="sb-slider-label">
                       <span>{t('offsetX')}</span>
-                      <span>{(layer.transform ?? DEFAULT_TRANSFORM).offsetX}</span>
+                      <SliderValueWithReset
+                        value={(layer.transform ?? DEFAULT_TRANSFORM).offsetX}
+                        title={t('resetTransform')}
+                        onReset={() => onLayerChange(layer.id, { transform: { offsetX: DEFAULT_TRANSFORM.offsetX } })}
+                      />
                     </span>
                     <input
                       type="range" min="-100" max="100" step="1"
@@ -636,7 +690,11 @@ export default function Sidebar({
                   <div className="sb-slider-row">
                     <span className="sb-slider-label">
                       <span>{t('offsetY')}</span>
-                      <span>{(layer.transform ?? DEFAULT_TRANSFORM).offsetY}</span>
+                      <SliderValueWithReset
+                        value={(layer.transform ?? DEFAULT_TRANSFORM).offsetY}
+                        title={t('resetTransform')}
+                        onReset={() => onLayerChange(layer.id, { transform: { offsetY: DEFAULT_TRANSFORM.offsetY } })}
+                      />
                     </span>
                     <input
                       type="range" min="-100" max="100" step="1"
@@ -684,7 +742,11 @@ export default function Sidebar({
         <div className="sb-slider-row">
           <span className="sb-slider-label">
             <span>{t('rotation')}</span>
-            <span>{transform.rotation}°</span>
+            <SliderValueWithReset
+              value={`${transform.rotation}°`}
+              title={t('resetTransform')}
+              onReset={() => onTransformChange({ rotation: DEFAULT_TRANSFORM.rotation })}
+            />
           </span>
           <input
             type="range" min="-180" max="180" step="1"
@@ -696,7 +758,11 @@ export default function Sidebar({
         <div className="sb-slider-row">
           <span className="sb-slider-label">
             <span>{t('scale')}</span>
-            <span>{transform.scale.toFixed(2)}×</span>
+            <SliderValueWithReset
+              value={`${transform.scale.toFixed(2)}×`}
+              title={t('resetTransform')}
+              onReset={() => onTransformChange({ scale: DEFAULT_TRANSFORM.scale })}
+            />
           </span>
           <input
             type="range" min="0.01" max="4" step="0.01"
@@ -708,7 +774,11 @@ export default function Sidebar({
         <div className="sb-slider-row">
           <span className="sb-slider-label">
             <span>{t('scaleX')}</span>
-            <span>{transform.scaleX.toFixed(2)}x</span>
+            <SliderValueWithReset
+              value={`${transform.scaleX.toFixed(2)}x`}
+              title={t('resetTransform')}
+              onReset={() => onTransformChange({ scaleX: DEFAULT_TRANSFORM.scaleX })}
+            />
           </span>
           <input
             type="range" min="0.01" max="4" step="0.01"
@@ -720,7 +790,11 @@ export default function Sidebar({
         <div className="sb-slider-row">
           <span className="sb-slider-label">
             <span>{t('scaleY')}</span>
-            <span>{transform.scaleY.toFixed(2)}x</span>
+            <SliderValueWithReset
+              value={`${transform.scaleY.toFixed(2)}x`}
+              title={t('resetTransform')}
+              onReset={() => onTransformChange({ scaleY: DEFAULT_TRANSFORM.scaleY })}
+            />
           </span>
           <input
             type="range" min="0.01" max="4" step="0.01"
@@ -732,7 +806,11 @@ export default function Sidebar({
         <div className="sb-slider-row">
           <span className="sb-slider-label">
             <span>{t('offsetX')}</span>
-            <span>{transform.offsetX}</span>
+            <SliderValueWithReset
+              value={transform.offsetX}
+              title={t('resetTransform')}
+              onReset={() => onTransformChange({ offsetX: DEFAULT_TRANSFORM.offsetX })}
+            />
           </span>
           <input
             type="range" min="-100" max="100" step="1"
@@ -744,7 +822,11 @@ export default function Sidebar({
         <div className="sb-slider-row">
           <span className="sb-slider-label">
             <span>{t('offsetY')}</span>
-            <span>{transform.offsetY}</span>
+            <SliderValueWithReset
+              value={transform.offsetY}
+              title={t('resetTransform')}
+              onReset={() => onTransformChange({ offsetY: DEFAULT_TRANSFORM.offsetY })}
+            />
           </span>
           <input
             type="range" min="-100" max="100" step="1"
