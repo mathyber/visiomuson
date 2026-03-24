@@ -2,9 +2,10 @@ import { useRef, useState, useEffect, useCallback } from 'react';
 import {
   FolderOpen, Mic, MicOff, Monitor, MonitorOff,
   BarChart2, Plus, ImagePlus, Type, Copy, X, RotateCcw,
-  FlipHorizontal, FlipVertical, Circle, Square,
+  FlipHorizontal, FlipVertical, Circle, Square, Eye, EyeOff,
   AlignLeft, AlignCenter, AlignRight,
 } from 'lucide-react';
+import imageCompression from 'browser-image-compression';
 import { FONTS } from '../visualizer/fonts.js';
 import { getPaletteNames, getPalette, DEFAULT_PALETTE } from '../visualizer/palettes.js';
 import type { AudioSourceType } from '../audio/types.js';
@@ -19,6 +20,145 @@ type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<Effe
 
 const EXPORT_RESOLUTIONS: ExportResolution[] = ['screen', '720p', '1080p', '1440p', '4k'];
 const RECORD_FPS_OPTIONS: RecordFps[] = [30, 60];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const IMAGE_MAX_SIZES = [4096, 3072, 2560, 2048, 1536, 1024];
+const SLIDER_RESET_ICON_SIZE = 10;
+
+async function compressImageToLimit(file: File): Promise<{ file: File; compressed: boolean }> {
+  if (file.size <= MAX_IMAGE_BYTES) return { file, compressed: false };
+
+  const baseOptions = {
+    maxSizeMB: 5,
+    useWebWorker: true,
+    maxIteration: 12,
+    initialQuality: 0.92,
+  };
+
+  const tryCompress = async (fileType: string) => {
+    let current = file;
+    for (const maxWidthOrHeight of IMAGE_MAX_SIZES) {
+      const options = { ...baseOptions, maxWidthOrHeight, fileType };
+      // eslint-disable-next-line no-await-in-loop
+      current = await imageCompression(current, options);
+      if (current.size <= MAX_IMAGE_BYTES) return current;
+    }
+    return current;
+  };
+
+  try {
+    const webp = await tryCompress('image/webp');
+    if (webp.size <= MAX_IMAGE_BYTES) return { file: webp, compressed: true };
+  } catch {
+    // Fall back below
+  }
+
+  const png = await tryCompress('image/png');
+  if (png.size <= MAX_IMAGE_BYTES) return { file: png, compressed: true };
+
+  throw new Error('image_too_large');
+}
+
+function SliderResetButton({ title, onClick }: { title: string; onClick: () => void }) {
+  return (
+    <button className="slider-reset" title={title} onClick={onClick}>
+      <RotateCcw size={SLIDER_RESET_ICON_SIZE} />
+    </button>
+  );
+}
+
+function SliderValueWithReset({
+  value,
+  title,
+  onReset,
+}: {
+  value: React.ReactNode;
+  title: string;
+  onReset: () => void;
+}) {
+  return (
+    <span className="slider-value">
+      <SliderResetButton title={title} onClick={onReset} />
+      {value}
+    </span>
+  );
+}
+
+function SliderRow({
+  label,
+  value,
+  children,
+}: {
+  label: React.ReactNode;
+  value?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="sb-slider-row">
+      <span className="sb-slider-label">
+        <span>{label}</span>
+        {value !== undefined && <span>{value}</span>}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+function SliderRange({
+  label,
+  valueDisplay,
+  min,
+  max,
+  step,
+  value,
+  onChange,
+}: {
+  label: React.ReactNode;
+  valueDisplay?: React.ReactNode;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <SliderRow label={label} value={valueDisplay}>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(parseFloat(e.target.value))}
+      />
+    </SliderRow>
+  );
+}
+
+function SliderSelect({
+  label,
+  value,
+  onChange,
+  disabled,
+  children,
+}: {
+  label: React.ReactNode;
+  value: string;
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <SliderRow label={label}>
+      <select
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {children}
+      </select>
+    </SliderRow>
+  );
+}
 
 interface Props {
   // State
@@ -86,6 +226,15 @@ export default function Sidebar({
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const dragIdxRef = useRef<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const compressNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [compressNoticeLayerId, setCompressNoticeLayerId] = useState<string | null>(null);
+
+  useEffect(() => () => {
+    if (compressNoticeTimerRef.current !== null) {
+      clearTimeout(compressNoticeTimerRef.current);
+      compressNoticeTimerRef.current = null;
+    }
+  }, []);
 
   const toggleExpand = useCallback((id: string) => {
     setExpandedIds(prev => {
@@ -160,8 +309,7 @@ export default function Sidebar({
             title={isMicActive ? t('micOn') : t('mic')}
             onClick={onMicToggle}
           >
-            {isMicActive ? <MicOff size={14} /> : <Mic size={14} />}
-            {isMicActive ? t('micOn') : t('mic')}
+            <Mic size={14} /> {t('mic')}
           </button>
           <button
             style={{ flex: 1, padding: '0 6px', gap: 5 }}
@@ -170,8 +318,7 @@ export default function Sidebar({
             title={displayUnsupportedReason ?? (isDisplayActive ? t('displayAudioOn') : t('displayAudio'))}
             onClick={onDisplayToggle}
           >
-            {isDisplayActive ? <MonitorOff size={14} /> : <Monitor size={14} />}
-            {isDisplayActive ? t('displayAudioOn') : t('displayAudio')}
+            <Monitor size={14} /> {t('displayAudio')}
           </button>
         </div>
         <input
@@ -189,26 +336,36 @@ export default function Sidebar({
       {/* Audio */}
       <div className="sb-section">
         <div className="sb-label">{t('sectionAudio')}</div>
-        <div className="sb-slider-row">
-          <span className="sb-slider-label">
-            <span>{t('sensitivity')}</span>
-            <span>{sensitivity.toFixed(2)}</span>
-          </span>
-          <input
-            type="range" min="0.2" max="3" step="0.05" value={sensitivity}
-            onChange={(e) => onSensitivityChange(parseFloat(e.target.value))}
-          />
-        </div>
-        <div className="sb-slider-row">
-          <span className="sb-slider-label">
-            <span>{t('smoothing')}</span>
-            <span>{smoothing.toFixed(2)}</span>
-          </span>
-          <input
-            type="range" min="0" max="0.99" step="0.01" value={smoothing}
-            onChange={(e) => onSmoothingChange(parseFloat(e.target.value))}
-          />
-        </div>
+        <SliderRange
+          label={t('sensitivity')}
+          valueDisplay={(
+            <SliderValueWithReset
+              value={sensitivity.toFixed(2)}
+              title={t('resetTransform')}
+              onReset={() => onSensitivityChange(1)}
+            />
+          )}
+          min={0.2}
+          max={3}
+          step={0.05}
+          value={sensitivity}
+          onChange={onSensitivityChange}
+        />
+        <SliderRange
+          label={t('smoothing')}
+          valueDisplay={(
+            <SliderValueWithReset
+              value={smoothing.toFixed(2)}
+              title={t('resetTransform')}
+              onReset={() => onSmoothingChange(0.8)}
+            />
+          )}
+          min={0}
+          max={0.99}
+          step={0.01}
+          value={smoothing}
+          onChange={onSmoothingChange}
+        />
       </div>
 
       {/* ── Layers ── */}
@@ -245,9 +402,10 @@ export default function Sidebar({
 
         {reversedLayers?.map((layer, index) => {
           const idx = layers.length - 1 - index;
+          const isVisible = layer.visible !== false;
           return <div
             key={layer.id}
-            className={`layer-item${dragOverIdx === idx ? ' layer-drag-over' : ''}`}
+            className={`layer-item${dragOverIdx === idx ? ' layer-drag-over' : ''}${isVisible ? '' : ' layer-hidden'}`}
             onDragOver={(e) => { e.preventDefault(); setDragOverIdx(idx); }}
             onDrop={(e) => { e.preventDefault(); if (dragIdxRef.current !== null && dragIdxRef.current !== idx) { onLayerReorder(dragIdxRef.current, idx); } dragIdxRef.current = null; setDragOverIdx(null); }}
             onDragEnd={() => { dragIdxRef.current = null; setDragOverIdx(null); }}
@@ -303,6 +461,15 @@ export default function Sidebar({
               </div>
 
               <span className="layer-chevron">{expandedIds.has(layer.id) ? '▾' : '▸'}</span>
+
+              <button
+                className="layer-chevron"
+                style={{ padding: 0, width: 22, height: 22, border: 'none', background: 'transparent' }}
+                title={isVisible ? t('hideLayer') : t('showLayer')}
+                onClick={(e) => { e.stopPropagation(); onLayerChange(layer.id, { visible: !isVisible }); }}
+              >
+                {isVisible ? <Eye size={13} /> : <EyeOff size={13} />}
+              </button>
 
               <button
                 className="layer-chevron"
@@ -466,22 +633,37 @@ export default function Sidebar({
                       accept="image/*"
                       id={`img-upload-${layer.id}`}
                       style={{ display: 'none' }}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
+                      onChange={async (e) => {
+                        const input = e.target as HTMLInputElement;
+                        const file = input.files?.[0];
                         if (!file) return;
-                        if (file.size > 5 * 1024 * 1024) {
-                          alert('Image too large (max 5MB)');
-                          return;
+                        input.value = '';
+                        try {
+                          const result = await compressImageToLimit(file);
+                          if (result.compressed) {
+                            setCompressNoticeLayerId(layer.id);
+                            if (compressNoticeTimerRef.current !== null) {
+                              clearTimeout(compressNoticeTimerRef.current);
+                            }
+                            compressNoticeTimerRef.current = setTimeout(() => {
+                              setCompressNoticeLayerId(null);
+                            }, 2400);
+                          }
+                          const reader = new FileReader();
+                          reader.onload = (ev) => {
+                            onLayerChange(layer.id, {
+                              imageDataUrl: ev.target?.result as string,
+                              imageName: file.name,
+                            });
+                          };
+                          reader.readAsDataURL(result.file);
+                        } catch (err) {
+                          if (err instanceof Error && err.message === 'image_too_large') {
+                            alert(t('imageTooLarge'));
+                          } else {
+                            alert(t('imageCompressFailed'));
+                          }
                         }
-                        const reader = new FileReader();
-                        reader.onload = (ev) => {
-                          onLayerChange(layer.id, {
-                            imageDataUrl: ev.target?.result as string,
-                            imageName: file.name,
-                          });
-                          e.target.value = '';
-                        };
-                        reader.readAsDataURL(file);
                       }}
                     />
                     {layer.imageDataUrl && (
@@ -496,18 +678,19 @@ export default function Sidebar({
                     <label htmlFor={`img-upload-${layer.id}`} className="btn-full" style={{ cursor: 'pointer', display: 'block', textAlign: 'center' }}>
                       {layer.imageName ?? t('uploadImage')}
                     </label>
-                    <div className="sb-slider-row">
-                      <span className="sb-slider-label"><span>{t('imageFit')}</span></span>
-                      <select
-                        value={layer.fit ?? 'contain'}
-                        onChange={e => onLayerChange(layer.id, { fit: e.target.value as Layer['fit'] })}
-                      >
-                        <option value="contain">{t('fitContain')}</option>
-                        <option value="cover">{t('fitCover')}</option>
-                        <option value="fill">{t('fitFill')}</option>
-                        <option value="none">{t('fitNone')}</option>
-                      </select>
-                    </div>
+                    {compressNoticeLayerId === layer.id && (
+                      <div className="image-compress-note">{t('imageCompressed')}</div>
+                    )}
+                    <SliderSelect
+                      label={t('imageFit')}
+                      value={layer.fit ?? 'contain'}
+                      onChange={(value) => onLayerChange(layer.id, { fit: value as Layer['fit'] })}
+                    >
+                      <option value="contain">{t('fitContain')}</option>
+                      <option value="cover">{t('fitCover')}</option>
+                      <option value="fill">{t('fitFill')}</option>
+                      <option value="none">{t('fitNone')}</option>
+                    </SliderSelect>
                     <div className="sb-row" style={{ alignItems: 'center' }}>
                       <span className="sb-slider-label" style={{ flex: 1 }}><span>{t('imagePulse')}</span></span>
                       <button
@@ -518,17 +701,15 @@ export default function Sidebar({
                       </button>
                     </div>
                     {layer.pulse && (
-                      <div className="sb-slider-row">
-                        <span className="sb-slider-label">
-                          <span>{t('pulseIntensity')}</span>
-                          <span>{((layer.pulseIntensity ?? 0.3) * 100).toFixed(0)}%</span>
-                        </span>
-                        <input
-                          type="range" min="0" max="1" step="0.05"
-                          value={layer.pulseIntensity ?? 0.3}
-                          onChange={e => onLayerChange(layer.id, { pulseIntensity: parseFloat(e.target.value) })}
-                        />
-                      </div>
+                      <SliderRange
+                        label={t('pulseIntensity')}
+                        valueDisplay={`${((layer.pulseIntensity ?? 0.3) * 100).toFixed(0)}%`}
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={layer.pulseIntensity ?? 0.3}
+                        onChange={(value) => onLayerChange(layer.id, { pulseIntensity: value })}
+                      />
                     )}
                   </>
                 ) : (
@@ -613,29 +794,25 @@ export default function Sidebar({
                     )}
                   </>
                 )}
-                <div className="sb-slider-row">
-                  <span className="sb-slider-label">
-                    <span>{t('opacity')}</span>
-                    <span>{Math.round(layer.opacity * 100)}%</span>
-                  </span>
-                  <input
-                    type="range" min="0" max="1" step="0.05"
-                    value={layer.opacity}
-                    onChange={e => onLayerChange(layer.id, { opacity: parseFloat(e.target.value) })}
-                  />
-                </div>
-                <div className="sb-slider-row">
-                  <span className="sb-slider-label"><span>{t('blendMode')}</span></span>
-                  <select
-                    value={layer.blendMode}
-                    onChange={e => onLayerChange(layer.id, { blendMode: e.target.value })}
-                  >
-                    <option value="source-over">{t('blendNormal')}</option>
-                    <option value="screen">{t('blendScreen')}</option>
-                    <option value="lighter">{t('blendLighter')}</option>
-                    <option value="multiply">{t('blendMultiply')}</option>
-                  </select>
-                </div>
+                <SliderRange
+                  label={t('opacity')}
+                  valueDisplay={`${Math.round(layer.opacity * 100)}%`}
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={layer.opacity}
+                  onChange={(value) => onLayerChange(layer.id, { opacity: value })}
+                />
+                <SliderSelect
+                  label={t('blendMode')}
+                  value={layer.blendMode}
+                  onChange={(value) => onLayerChange(layer.id, { blendMode: value })}
+                >
+                  <option value="source-over">{t('blendNormal')}</option>
+                  <option value="screen">{t('blendScreen')}</option>
+                  <option value="lighter">{t('blendLighter')}</option>
+                  <option value="multiply">{t('blendMultiply')}</option>
+                </SliderSelect>
 
                 <div className="layer-transform">
                   <div className="layer-transform-header">
@@ -649,77 +826,101 @@ export default function Sidebar({
                     </button>
                   </div>
 
-                  <div className="sb-slider-row">
-                    <span className="sb-slider-label">
-                      <span>{t('rotation')}</span>
-                      <span>{(layer.transform ?? DEFAULT_TRANSFORM).rotation}°</span>
-                    </span>
-                    <input
-                      type="range" min="-180" max="180" step="1"
-                      value={(layer.transform ?? DEFAULT_TRANSFORM).rotation}
-                      onChange={(e) => onLayerChange(layer.id, { transform: { rotation: parseInt(e.target.value) } })}
-                    />
-                  </div>
+                  <SliderRange
+                    label={t('rotation')}
+                    valueDisplay={(
+                      <SliderValueWithReset
+                        value={`${(layer.transform ?? DEFAULT_TRANSFORM).rotation}°`}
+                        title={t('resetTransform')}
+                        onReset={() => onLayerChange(layer.id, { transform: { rotation: DEFAULT_TRANSFORM.rotation } })}
+                      />
+                    )}
+                    min={-180}
+                    max={180}
+                    step={1}
+                    value={(layer.transform ?? DEFAULT_TRANSFORM).rotation}
+                    onChange={(value) => onLayerChange(layer.id, { transform: { rotation: value } })}
+                  />
 
-                  <div className="sb-slider-row">
-                    <span className="sb-slider-label">
-                      <span>{t('scale')}</span>
-                      <span>{(layer.transform ?? DEFAULT_TRANSFORM).scale.toFixed(2)}×</span>
-                    </span>
-                    <input
-                      type="range" min="0.25" max="4" step="0.05"
-                      value={(layer.transform ?? DEFAULT_TRANSFORM).scale}
-                      onChange={(e) => onLayerChange(layer.id, { transform: { scale: parseFloat(e.target.value) } })}
-                    />
-                  </div>
+                  <SliderRange
+                    label={t('scale')}
+                    valueDisplay={(
+                      <SliderValueWithReset
+                        value={`${(layer.transform ?? DEFAULT_TRANSFORM).scale.toFixed(2)}×`}
+                        title={t('resetTransform')}
+                        onReset={() => onLayerChange(layer.id, { transform: { scale: DEFAULT_TRANSFORM.scale } })}
+                      />
+                    )}
+                    min={0.01}
+                    max={4}
+                    step={0.01}
+                    value={(layer.transform ?? DEFAULT_TRANSFORM).scale}
+                    onChange={(value) => onLayerChange(layer.id, { transform: { scale: value } })}
+                  />
 
-                  <div className="sb-slider-row">
-                    <span className="sb-slider-label">
-                      <span>{t('scaleX')}</span>
-                      <span>{(layer.transform ?? DEFAULT_TRANSFORM).scaleX.toFixed(2)}x</span>
-                    </span>
-                    <input
-                      type="range" min="0.25" max="4" step="0.05"
-                      value={(layer.transform ?? DEFAULT_TRANSFORM).scaleX}
-                      onChange={(e) => onLayerChange(layer.id, { transform: { scaleX: parseFloat(e.target.value) } })}
-                    />
-                  </div>
+                  <SliderRange
+                    label={t('scaleX')}
+                    valueDisplay={(
+                      <SliderValueWithReset
+                        value={`${(layer.transform ?? DEFAULT_TRANSFORM).scaleX.toFixed(2)}x`}
+                        title={t('resetTransform')}
+                        onReset={() => onLayerChange(layer.id, { transform: { scaleX: DEFAULT_TRANSFORM.scaleX } })}
+                      />
+                    )}
+                    min={0.01}
+                    max={4}
+                    step={0.01}
+                    value={(layer.transform ?? DEFAULT_TRANSFORM).scaleX}
+                    onChange={(value) => onLayerChange(layer.id, { transform: { scaleX: value } })}
+                  />
 
-                  <div className="sb-slider-row">
-                    <span className="sb-slider-label">
-                      <span>{t('scaleY')}</span>
-                      <span>{(layer.transform ?? DEFAULT_TRANSFORM).scaleY.toFixed(2)}x</span>
-                    </span>
-                    <input
-                      type="range" min="0.25" max="4" step="0.05"
-                      value={(layer.transform ?? DEFAULT_TRANSFORM).scaleY}
-                      onChange={(e) => onLayerChange(layer.id, { transform: { scaleY: parseFloat(e.target.value) } })}
-                    />
-                  </div>
+                  <SliderRange
+                    label={t('scaleY')}
+                    valueDisplay={(
+                      <SliderValueWithReset
+                        value={`${(layer.transform ?? DEFAULT_TRANSFORM).scaleY.toFixed(2)}x`}
+                        title={t('resetTransform')}
+                        onReset={() => onLayerChange(layer.id, { transform: { scaleY: DEFAULT_TRANSFORM.scaleY } })}
+                      />
+                    )}
+                    min={0.01}
+                    max={4}
+                    step={0.01}
+                    value={(layer.transform ?? DEFAULT_TRANSFORM).scaleY}
+                    onChange={(value) => onLayerChange(layer.id, { transform: { scaleY: value } })}
+                  />
 
-                  <div className="sb-slider-row">
-                    <span className="sb-slider-label">
-                      <span>{t('offsetX')}</span>
-                      <span>{(layer.transform ?? DEFAULT_TRANSFORM).offsetX}</span>
-                    </span>
-                    <input
-                      type="range" min="-100" max="100" step="1"
-                      value={(layer.transform ?? DEFAULT_TRANSFORM).offsetX}
-                      onChange={(e) => onLayerChange(layer.id, { transform: { offsetX: parseInt(e.target.value) } })}
-                    />
-                  </div>
+                  <SliderRange
+                    label={t('offsetX')}
+                    valueDisplay={(
+                      <SliderValueWithReset
+                        value={(layer.transform ?? DEFAULT_TRANSFORM).offsetX}
+                        title={t('resetTransform')}
+                        onReset={() => onLayerChange(layer.id, { transform: { offsetX: DEFAULT_TRANSFORM.offsetX } })}
+                      />
+                    )}
+                    min={-100}
+                    max={100}
+                    step={1}
+                    value={(layer.transform ?? DEFAULT_TRANSFORM).offsetX}
+                    onChange={(value) => onLayerChange(layer.id, { transform: { offsetX: value } })}
+                  />
 
-                  <div className="sb-slider-row">
-                    <span className="sb-slider-label">
-                      <span>{t('offsetY')}</span>
-                      <span>{(layer.transform ?? DEFAULT_TRANSFORM).offsetY}</span>
-                    </span>
-                    <input
-                      type="range" min="-100" max="100" step="1"
-                      value={(layer.transform ?? DEFAULT_TRANSFORM).offsetY}
-                      onChange={(e) => onLayerChange(layer.id, { transform: { offsetY: parseInt(e.target.value) } })}
-                    />
-                  </div>
+                  <SliderRange
+                    label={t('offsetY')}
+                    valueDisplay={(
+                      <SliderValueWithReset
+                        value={(layer.transform ?? DEFAULT_TRANSFORM).offsetY}
+                        title={t('resetTransform')}
+                        onReset={() => onLayerChange(layer.id, { transform: { offsetY: DEFAULT_TRANSFORM.offsetY } })}
+                      />
+                    )}
+                    min={-100}
+                    max={100}
+                    step={1}
+                    value={(layer.transform ?? DEFAULT_TRANSFORM).offsetY}
+                    onChange={(value) => onLayerChange(layer.id, { transform: { offsetY: value } })}
+                  />
 
                   <div className="sb-row">
                     <button
@@ -757,77 +958,101 @@ export default function Sidebar({
           </button>
         </div>
 
-        <div className="sb-slider-row">
-          <span className="sb-slider-label">
-            <span>{t('rotation')}</span>
-            <span>{transform.rotation}°</span>
-          </span>
-          <input
-            type="range" min="-180" max="180" step="1"
-            value={transform.rotation}
-            onChange={(e) => onTransformChange({ rotation: parseInt(e.target.value) })}
-          />
-        </div>
+        <SliderRange
+          label={t('rotation')}
+          valueDisplay={(
+            <SliderValueWithReset
+              value={`${transform.rotation}°`}
+              title={t('resetTransform')}
+              onReset={() => onTransformChange({ rotation: DEFAULT_TRANSFORM.rotation })}
+            />
+          )}
+          min={-180}
+          max={180}
+          step={1}
+          value={transform.rotation}
+          onChange={(value) => onTransformChange({ rotation: value })}
+        />
 
-        <div className="sb-slider-row">
-          <span className="sb-slider-label">
-            <span>{t('scale')}</span>
-            <span>{transform.scale.toFixed(2)}×</span>
-          </span>
-          <input
-            type="range" min="0.25" max="4" step="0.05"
-            value={transform.scale}
-            onChange={(e) => onTransformChange({ scale: parseFloat(e.target.value) })}
-          />
-        </div>
+        <SliderRange
+          label={t('scale')}
+          valueDisplay={(
+            <SliderValueWithReset
+              value={`${transform.scale.toFixed(2)}×`}
+              title={t('resetTransform')}
+              onReset={() => onTransformChange({ scale: DEFAULT_TRANSFORM.scale })}
+            />
+          )}
+          min={0.01}
+          max={4}
+          step={0.01}
+          value={transform.scale}
+          onChange={(value) => onTransformChange({ scale: value })}
+        />
 
-        <div className="sb-slider-row">
-          <span className="sb-slider-label">
-            <span>{t('scaleX')}</span>
-            <span>{transform.scaleX.toFixed(2)}x</span>
-          </span>
-          <input
-            type="range" min="0.25" max="4" step="0.05"
-            value={transform.scaleX}
-            onChange={(e) => onTransformChange({ scaleX: parseFloat(e.target.value) })}
-          />
-        </div>
+        <SliderRange
+          label={t('scaleX')}
+          valueDisplay={(
+            <SliderValueWithReset
+              value={`${transform.scaleX.toFixed(2)}x`}
+              title={t('resetTransform')}
+              onReset={() => onTransformChange({ scaleX: DEFAULT_TRANSFORM.scaleX })}
+            />
+          )}
+          min={0.01}
+          max={4}
+          step={0.01}
+          value={transform.scaleX}
+          onChange={(value) => onTransformChange({ scaleX: value })}
+        />
 
-        <div className="sb-slider-row">
-          <span className="sb-slider-label">
-            <span>{t('scaleY')}</span>
-            <span>{transform.scaleY.toFixed(2)}x</span>
-          </span>
-          <input
-            type="range" min="0.25" max="4" step="0.05"
-            value={transform.scaleY}
-            onChange={(e) => onTransformChange({ scaleY: parseFloat(e.target.value) })}
-          />
-        </div>
+        <SliderRange
+          label={t('scaleY')}
+          valueDisplay={(
+            <SliderValueWithReset
+              value={`${transform.scaleY.toFixed(2)}x`}
+              title={t('resetTransform')}
+              onReset={() => onTransformChange({ scaleY: DEFAULT_TRANSFORM.scaleY })}
+            />
+          )}
+          min={0.01}
+          max={4}
+          step={0.01}
+          value={transform.scaleY}
+          onChange={(value) => onTransformChange({ scaleY: value })}
+        />
 
-        <div className="sb-slider-row">
-          <span className="sb-slider-label">
-            <span>{t('offsetX')}</span>
-            <span>{transform.offsetX}</span>
-          </span>
-          <input
-            type="range" min="-100" max="100" step="1"
-            value={transform.offsetX}
-            onChange={(e) => onTransformChange({ offsetX: parseInt(e.target.value) })}
-          />
-        </div>
+        <SliderRange
+          label={t('offsetX')}
+          valueDisplay={(
+            <SliderValueWithReset
+              value={transform.offsetX}
+              title={t('resetTransform')}
+              onReset={() => onTransformChange({ offsetX: DEFAULT_TRANSFORM.offsetX })}
+            />
+          )}
+          min={-100}
+          max={100}
+          step={1}
+          value={transform.offsetX}
+          onChange={(value) => onTransformChange({ offsetX: value })}
+        />
 
-        <div className="sb-slider-row">
-          <span className="sb-slider-label">
-            <span>{t('offsetY')}</span>
-            <span>{transform.offsetY}</span>
-          </span>
-          <input
-            type="range" min="-100" max="100" step="1"
-            value={transform.offsetY}
-            onChange={(e) => onTransformChange({ offsetY: parseInt(e.target.value) })}
-          />
-        </div>
+        <SliderRange
+          label={t('offsetY')}
+          valueDisplay={(
+            <SliderValueWithReset
+              value={transform.offsetY}
+              title={t('resetTransform')}
+              onReset={() => onTransformChange({ offsetY: DEFAULT_TRANSFORM.offsetY })}
+            />
+          )}
+          min={-100}
+          max={100}
+          step={1}
+          value={transform.offsetY}
+          onChange={(value) => onTransformChange({ offsetY: value })}
+        />
 
         <div className="sb-row">
           <button
@@ -865,67 +1090,65 @@ export default function Sidebar({
 
       {/* ── Aspect ratio (both modes) ── */}
       <div className="sb-section">
-        <div className="sb-slider-row">
-          <span className="sb-slider-label"><span>{t('aspectRatio')}</span></span>
-          <div className="sb-row" style={{ flexWrap: 'wrap' }}>
-            {ASPECT_RATIOS.map((ar) => (
-              <button
-                key={ar}
-                className={aspectRatio === ar ? 'active' : ''}
-                style={{ flex: '1', padding: '0 6px', fontSize: '11px' }}
-                onClick={() => onAspectRatioChange(ar)}
-              >
-                {ar}
-              </button>
-            ))}
-          </div>
-          <div className="ar-fields">
-            <input
-              className="ar-input"
-              type="number"
-              min="1"
-              value={arW}
-              onChange={(e) => {
-                const v = Math.max(1, parseInt(e.target.value) || 1);
-                setArW(v);
-                handleArField(v, arH);
-              }}
-            />
-            <span className="ar-sep">:</span>
-            <input
-              className="ar-input"
-              type="number"
-              min="1"
-              value={arH}
-              onChange={(e) => {
-                const v = Math.max(1, parseInt(e.target.value) || 1);
-                setArH(v);
-                handleArField(arW, v);
-              }}
-            />
-          </div>
-        </div>
+        <SliderRow label={t('aspectRatio')}>
+          <>
+            <div className="sb-row" style={{ flexWrap: 'wrap' }}>
+              {ASPECT_RATIOS.map((ar) => (
+                <button
+                  key={ar}
+                  className={aspectRatio === ar ? 'active' : ''}
+                  style={{ flex: '1', padding: '0 6px', fontSize: '11px' }}
+                  onClick={() => onAspectRatioChange(ar)}
+                >
+                  {ar}
+                </button>
+              ))}
+            </div>
+            <div className="ar-fields">
+              <input
+                className="ar-input"
+                type="number"
+                min="1"
+                value={arW}
+                onChange={(e) => {
+                  const v = Math.max(1, parseInt(e.target.value) || 1);
+                  setArW(v);
+                  handleArField(v, arH);
+                }}
+              />
+              <span className="ar-sep">:</span>
+              <input
+                className="ar-input"
+                type="number"
+                min="1"
+                value={arH}
+                onChange={(e) => {
+                  const v = Math.max(1, parseInt(e.target.value) || 1);
+                  setArH(v);
+                  handleArField(arW, v);
+                }}
+              />
+            </div>
+          </>
+        </SliderRow>
       </div>
 
       {/* ── Output ── */}
       <div className="sb-section">
         <div className="sb-label">{t('sectionOutput')}</div>
-        <div className="sb-slider-row">
-          <span className="sb-slider-label"><span>{t('exportResolution')}</span></span>
-          <select
-            value={exportResolution}
-            disabled={isRecording}
-            onChange={(e) => onExportResolutionChange(e.target.value as ExportResolution)}
-          >
-            {EXPORT_RESOLUTIONS.map((r) => (
-              <option key={r} value={r}>
-                {r === 'screen' ? 'Screen' : r.toUpperCase()}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="sb-slider-row">
-          <span className="sb-slider-label"><span>{t('recordFps')}</span></span>
+        <SliderSelect
+          label={t('exportResolution')}
+          value={exportResolution}
+          disabled={isRecording}
+          onChange={(value) => onExportResolutionChange(value as ExportResolution)}
+        >
+          {EXPORT_RESOLUTIONS.map((r) => (
+            <option key={r} value={r}>
+              {r === 'screen' ? 'Screen' : r.toUpperCase()}
+            </option>
+          ))}
+        </SliderSelect>
+        <SliderRow label={t('recordFps')}>
           <div className="sb-row">
             {RECORD_FPS_OPTIONS.map((f) => (
               <button
@@ -938,19 +1161,17 @@ export default function Sidebar({
               </button>
             ))}
           </div>
-        </div>
-        <div className="sb-slider-row">
-          <span className="sb-slider-label"><span>{t('recordQuality')}</span></span>
-          <select
-            value={recordQuality}
-            disabled={isRecording}
-            onChange={(e) => onRecordQualityChange(e.target.value as RecordQuality)}
-          >
-            <option value="auto">{t('qualityAuto')}</option>
-            <option value="high">{t('qualityHigh')}</option>
-            <option value="ultra">{t('qualityUltra')}</option>
-          </select>
-        </div>
+        </SliderRow>
+        <SliderSelect
+          label={t('recordQuality')}
+          value={recordQuality}
+          disabled={isRecording}
+          onChange={(value) => onRecordQualityChange(value as RecordQuality)}
+        >
+          <option value="auto">{t('qualityAuto')}</option>
+          <option value="high">{t('qualityHigh')}</option>
+          <option value="ultra">{t('qualityUltra')}</option>
+        </SliderSelect>
         <div className="sb-row">
           <button
             className={`btn-full${isRecording ? ' recording' : ''}`}

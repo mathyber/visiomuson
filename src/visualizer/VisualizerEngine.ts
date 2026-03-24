@@ -217,6 +217,7 @@ export class VisualizerEngine {
 
     const data = this.getAudioData?.();
     for (const layer of this.layers) {
+      if (layer.visible === false) continue;
       this.ctx.save();
       this.ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
       this.ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;

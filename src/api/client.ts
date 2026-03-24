@@ -84,6 +84,7 @@ export const api = {
 export interface Layer {
   id: string;
   layerType?: 'effect' | 'image' | 'text';  // undefined means 'effect'
+  visible?: boolean;
   // Effect fields
   effect?: string;
   palette?: string;

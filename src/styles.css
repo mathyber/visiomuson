@@ -1117,6 +1117,35 @@ select:focus {
 }
 .layer-item:last-child { margin-bottom: 0; }
 .layer-item.layer-drag-over { border-color: var(--accent); }
+.layer-item.layer-hidden .layer-preview,
+.layer-item.layer-hidden .layer-info {
+  opacity: 0.45;
+}
+.image-compress-note {
+  margin: 4px 0 2px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.slider-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  opacity: 0;
+  transition: opacity 120ms ease, border-color 120ms ease;
+}
+.slider-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sb-slider-row:hover .slider-reset { opacity: 0.8; }
+.slider-reset:hover { border-color: var(--border); }
 
 /* Compact header row */
 .layer-row {

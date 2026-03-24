@@ -63,7 +63,7 @@ export default function App() {
   const [isDragOver, setIsDragOver] = useState(false);
   // Visual settings
   const [layers, setLayers] = useState<Layer[]>([
-    { id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM } },
+    { id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM }, visible: true },
   ]);
   const [volume, setVolume] = useState(() => {
     const saved = localStorage.getItem('ml_volume');
@@ -249,7 +249,7 @@ export default function App() {
 
   const handleLayerAdd = useCallback((type: 'effect' | 'image' | 'text' = 'effect') => {
     setLayers(prev => {
-      const base = { id: crypto.randomUUID(), opacity: 1, transform: { ...DEFAULT_TRANSFORM } };
+            const base = { id: crypto.randomUUID(), opacity: 1, transform: { ...DEFAULT_TRANSFORM }, visible: true };
       if (type === 'image') {
         return [...prev, { ...base, layerType: 'image' as const, blendMode: 'source-over', fit: 'contain' as const, pulse: false, pulseIntensity: 0.3 }];
       }
@@ -305,7 +305,7 @@ export default function App() {
             renderPollRef.current = null;
             const a = document.createElement('a');
             a.href = api.render.downloadUrl(jobId);
-            a.download = `musiclights-export-${Date.now()}.webm`;
+            a.download = `visiomusonica-export-${Date.now()}.webm`;
             a.click();
             setRenderState({ phase: 'done', jobId });
             setTimeout(() => setRenderState({ phase: 'idle' }), 10_000);
@@ -420,7 +420,7 @@ export default function App() {
       const url = URL.createObjectURL(result.blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `musiclights-${Date.now()}.${ext}`;
+      a.download = `visiomusonica-${Date.now()}.${ext}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (err) { console.error('Recording failed:', err); }
@@ -447,6 +447,7 @@ export default function App() {
       const normalized = (s.layers as Layer[]).map((layer) => ({
         ...layer,
         transform: layer.transform ?? { ...DEFAULT_TRANSFORM },
+        visible: layer.visible ?? true,
       }));
       setLayers(normalized);
     }
@@ -508,10 +509,27 @@ export default function App() {
   // Drag and drop
   useEffect(() => {
     let dragCounter = 0;
-    const onDragEnter = (e: DragEvent) => { e.preventDefault(); dragCounter++; setIsDragOver(true); };
-    const onDragLeave = () => { dragCounter--; if (dragCounter <= 0) { dragCounter = 0; setIsDragOver(false); } };
-    const onDragOver = (e: DragEvent) => { e.preventDefault(); };
+    const isFileDrag = (e: DragEvent) => {
+      const types = Array.from(e.dataTransfer?.types ?? []);
+      return types.includes('Files');
+    };
+    const onDragEnter = (e: DragEvent) => {
+      if (!isFileDrag(e)) return;
+      e.preventDefault();
+      dragCounter++;
+      setIsDragOver(true);
+    };
+    const onDragLeave = () => {
+      if (dragCounter <= 0) return;
+      dragCounter--;
+      if (dragCounter <= 0) { dragCounter = 0; setIsDragOver(false); }
+    };
+    const onDragOver = (e: DragEvent) => {
+      if (!isFileDrag(e)) return;
+      e.preventDefault();
+    };
     const onDrop = (e: DragEvent) => {
+      if (!isFileDrag(e)) return;
       e.preventDefault(); dragCounter = 0; setIsDragOver(false);
       const file = e.dataTransfer?.files[0];
       if (file?.type.startsWith('audio/')) { handleFileLoad(file); }
@@ -534,9 +552,10 @@ export default function App() {
   const renderResW = Math.round(renderResH * renderAr[0] / renderAr[1]);
   const renderW = renderResW % 2 === 0 ? renderResW : renderResW - 1;
   const renderH = renderResH % 2 === 0 ? renderResH : renderResH - 1;
+  const renderLayers = layers.filter(layer => layer.visible !== false);
 
   const renderSettings: RenderSettings = {
-    layers,
+    layers: renderLayers,
     transform: transform as unknown as Record<string, unknown>,
     backgroundColor,
     sensitivity,
@@ -562,7 +581,7 @@ export default function App() {
         onProjectSave={handleProjectSave}
         onProjectClear={() => {
           setCurrentProject(null);
-          setLayers([{ id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM } }]);
+          setLayers([{ id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM }, visible: true }]);
           setBackgroundColor('#0a0a0f');
           setSensitivity(1);
           setSmoothing(0.8);

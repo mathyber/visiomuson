@@ -85,6 +85,7 @@ function renderScene(data: AudioData): void {
   ctx.fillStyle = toRgba(backgroundColor, bgAlpha);
   ctx.fillRect(0, 0, width, height);
   for (const layer of layers) {
+    if (layer.visible === false) continue;
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
     ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
