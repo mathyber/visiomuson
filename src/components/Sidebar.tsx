@@ -207,6 +207,33 @@ function formatRecDuration(ms: number): string {
   return `${m}:${(s % 60).toString().padStart(2, '0')}`;
 }
 
+const FontLabelTypes = {
+  system: 'fontGroupSystem',
+  builtin: 'fontGroupBuiltin',
+  google: 'fontGroupGoogle',
+} as const;
+
+type FontLabelType = typeof FontLabelTypes[keyof typeof FontLabelTypes];
+
+function FontItems({
+  label,
+  typeName
+} : {
+  label: FontLabelType,
+  typeName: string
+}) {
+  const { t } = useT();
+  const fontsArray = FONTS.filter(f => f.source === typeName);
+
+  return (
+    !!fontsArray.length && <optgroup label={t(label)}>
+        {fontsArray.map(f => (
+            <option key={f.family} value={f.family}>{f.label}</option>
+         ))}
+    </optgroup>
+  );
+}
+
 export default function Sidebar({
   sourceType, isMicActive, isRecording, recDurationMs,
   layers, sensitivity, smoothing, backgroundColor, aspectRatio, transform,
@@ -515,21 +542,18 @@ export default function Sidebar({
                         value={layer.fontFamily ?? 'Arial'}
                         onChange={e => onLayerChange(layer.id, { fontFamily: e.target.value })}
                       >
-                        <optgroup label={t('fontGroupSystem')}>
-                          {FONTS.filter(f => f.source === 'system').map(f => (
-                            <option key={f.family} value={f.family}>{f.label}</option>
-                          ))}
-                        </optgroup>
-                        <optgroup label={t('fontGroupBuiltin')}>
-                          {FONTS.filter(f => f.source === 'builtin').map(f => (
-                            <option key={f.family} value={f.family}>{f.label}</option>
-                          ))}
-                        </optgroup>
-                        <optgroup label={t('fontGroupGoogle')}>
-                          {FONTS.filter(f => f.source === 'google').map(f => (
-                            <option key={f.family} value={f.family}>{f.label}</option>
-                          ))}
-                        </optgroup>
+                        <FontItems
+                          label="fontGroupSystem"
+                          typeName="system"
+                        />
+                        <FontItems
+                          label="fontGroupBuiltin"
+                          typeName="builtin"
+                        />
+                        <FontItems
+                          label="fontGroupGoogle"
+                          typeName="google"
+                        />
                       </select>
                     </div>
 

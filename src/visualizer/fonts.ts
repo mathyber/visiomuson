@@ -17,9 +17,9 @@ export const FONTS: FontDef[] = [
   { label: 'Trebuchet MS',    family: 'Trebuchet MS',     source: 'system' },
 
   // ── Built-in (place .woff2 files in /public/fonts/ — see FONTS.md) ──
-  { label: 'Bebas Neue',  family: 'Bebas Neue',  source: 'builtin', builtinFile: 'BebasNeue-Regular.woff2' },
-  { label: 'Oswald',      family: 'Oswald',      source: 'builtin', builtinFile: 'Oswald-Regular.woff2' },
-  { label: 'Montserrat',  family: 'Montserrat',  source: 'builtin', builtinFile: 'Montserrat-Regular.woff2' },
+  // { label: 'Bebas Neue',  family: 'Bebas Neue',  source: 'builtin', builtinFile: 'BebasNeue-Regular.woff2' },
+  // { label: 'Oswald',      family: 'Oswald',      source: 'builtin', builtinFile: 'Oswald-Regular.woff2' },
+  // { label: 'Montserrat',  family: 'Montserrat',  source: 'builtin', builtinFile: 'Montserrat-Regular.woff2' },
 
   // ── Google Fonts ──────────────────────────────────────────
   { label: 'Roboto',           family: 'Roboto',           source: 'google', googleCssUrl: 'https://fonts.googleapis.com/css2?family=Roboto&display=swap' },
