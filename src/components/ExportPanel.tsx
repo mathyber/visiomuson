@@ -1,8 +1,9 @@
 import { useT } from '../i18n/index.js';
+import VideoSettingsControls from './VideoSettingsControls.js';
 import type { RenderSettings } from '../api/client.js';
 import type { RenderJobState } from '../App.js';
 
-const RESOLUTIONS = ['1080p', '1440p', '4k', '720p'] as const;
+const RESOLUTIONS = ['720p', '1080p', '1440p', '4k'] as const;
 type ExportResolution = typeof RESOLUTIONS[number];
 
 const FPS_OPTIONS = [30, 60] as const;
@@ -46,48 +47,17 @@ export default function ExportPanel({
   return (
     <div className="export-panel">
       <div className="sb-label">{t('exportVideo')}</div>
-
-      <div className="sb-slider-row">
-        <span className="sb-slider-label"><span>{t('exportResolution')}</span></span>
-        <select
-          value={resolution}
-          disabled={isRendering}
-          onChange={e => onResolutionChange(e.target.value as ExportResolution)}
-        >
-          {RESOLUTIONS.map(r => (
-            <option key={r} value={r}>{r.toUpperCase()}</option>
-          ))}
-        </select>
-      </div>
-
-      <div className="sb-slider-row">
-        <span className="sb-slider-label"><span>{t('recordFps')}</span></span>
-        <div className="sb-row">
-          {FPS_OPTIONS.map(f => (
-            <button
-              key={f}
-              className={`btn-full${fps === f ? ' active' : ''}`}
-              disabled={isRendering}
-              onClick={() => onFpsChange(f)}
-            >
-              {f}fps
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="sb-slider-row">
-        <span className="sb-slider-label"><span>{t('recordQuality')}</span></span>
-        <select
-          value={quality}
-          disabled={isRendering}
-          onChange={e => onQualityChange(e.target.value as ExportQuality)}
-        >
-          <option value="auto">{t('qualityAuto')}</option>
-          <option value="high">{t('qualityHigh')}</option>
-          <option value="ultra">{t('qualityUltra')}</option>
-        </select>
-      </div>
+      <VideoSettingsControls
+        resolution={resolution}
+        resolutionOptions={RESOLUTIONS}
+        onResolutionChange={onResolutionChange}
+        fps={fps}
+        fpsOptions={FPS_OPTIONS}
+        onFpsChange={onFpsChange}
+        quality={quality}
+        onQualityChange={onQualityChange}
+        disabled={isRendering}
+      />
 
       {renderState.phase === 'idle' && (
         <button

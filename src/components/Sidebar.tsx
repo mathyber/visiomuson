@@ -14,6 +14,7 @@ import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
 import type { ExportResolution, RecordFps, RecordQuality, RenderJobState } from '../App.js';
 import ExportPanel from './ExportPanel.js';
+import VideoSettingsControls from './VideoSettingsControls.js';
 import type { RenderSettings, Layer } from '../api/client.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
@@ -1160,42 +1161,18 @@ export default function Sidebar({
       {/* ── Output ── */}
       <div className="sb-section">
         <div className="sb-label">{t('sectionOutput')}</div>
-        <SliderSelect
-          label={t('exportResolution')}
-          value={exportResolution}
+        <VideoSettingsControls
+          resolution={exportResolution}
+          resolutionOptions={EXPORT_RESOLUTIONS}
+          onResolutionChange={onExportResolutionChange}
+          fps={recordFps}
+          fpsOptions={RECORD_FPS_OPTIONS}
+          onFpsChange={onRecordFpsChange}
+          quality={recordQuality}
+          onQualityChange={onRecordQualityChange}
           disabled={isRecording}
-          onChange={(value) => onExportResolutionChange(value as ExportResolution)}
-        >
-          {EXPORT_RESOLUTIONS.map((r) => (
-            <option key={r} value={r}>
-              {r === 'screen' ? 'Screen' : r.toUpperCase()}
-            </option>
-          ))}
-        </SliderSelect>
-        <SliderRow label={t('recordFps')}>
-          <div className="sb-row">
-            {RECORD_FPS_OPTIONS.map((f) => (
-              <button
-                key={f}
-                className={`btn-full${recordFps === f ? ' active' : ''}`}
-                disabled={isRecording}
-                onClick={() => onRecordFpsChange(f)}
-              >
-                {f}fps
-              </button>
-            ))}
-          </div>
-        </SliderRow>
-        <SliderSelect
-          label={t('recordQuality')}
-          value={recordQuality}
-          disabled={isRecording}
-          onChange={(value) => onRecordQualityChange(value as RecordQuality)}
-        >
-          <option value="auto">{t('qualityAuto')}</option>
-          <option value="high">{t('qualityHigh')}</option>
-          <option value="ultra">{t('qualityUltra')}</option>
-        </SliderSelect>
+          getResolutionLabel={(value) => (value === 'screen' ? 'Screen' : value.toUpperCase())}
+        />
         <div className="sb-row">
           <button
             className={`btn-full${isRecording ? ' recording' : ''}`}
