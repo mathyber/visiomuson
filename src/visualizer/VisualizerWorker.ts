@@ -140,53 +140,68 @@ function applyTransform(
   c.translate(-w / 2, -h / 2);
 }
 
-function drawText(
-  c: OffscreenCanvasRenderingContext2D,
-  layer: Layer,
-  w: number,
-  h: number,
-  data: AudioData | null,
-): void {
-  const text = layer.text ?? '';
-  if (!text) return;
+interface TextBitmapEntry {
+  key: string;
+  canvas: OffscreenCanvas;
+  bmpW: number;
+  bmpH: number;
+  anchorFractionX: number;
+}
 
+const textBitmapCache = new Map<string, TextBitmapEntry>();
+
+function makeTextKey(layer: Layer, h: number): string {
+  return `${layer.text}|${layer.fontFamily ?? ''}|${layer.fontSize ?? ''}|${layer.fontWeight ?? ''}|${layer.textColor ?? ''}|${layer.textAlign ?? ''}|${h}`;
+}
+
+function buildTextBitmap(layer: Layer, h: number): TextBitmapEntry {
+  const text = layer.text ?? '';
   const fontSize = Math.round((layer.fontSize ?? 64) * (h / 1080));
   const fontWeight = layer.fontWeight ?? 'normal';
   const fontFamily = layer.fontFamily ?? 'Arial';
-
-  c.font = `${fontWeight} ${fontSize}px "${fontFamily}"`;
-  c.textAlign = (layer.textAlign ?? 'center') as CanvasTextAlign;
-  c.textBaseline = 'middle';
-
-  const x = ((layer.textPositionX ?? 50) / 100) * w;
-  const y = ((layer.textPositionY ?? 50) / 100) * h;
-
-  const pulseScale = (layer.pulse && data)
-    ? 1 + data.energy * (layer.pulseIntensity ?? 0.3) * 0.3 * (data.isBeat ? 1.5 : 1.0)
-    : 1;
-  if (pulseScale !== 1) {
-    c.translate(x, y);
-    c.scale(pulseScale, pulseScale);
-    c.translate(-x, -y);
-  }
-
+  const textAlign = layer.textAlign ?? 'center';
   const lines = text.split('\n');
   const lineHeight = fontSize * 1.25;
-  const startY = y - ((lines.length - 1) * lineHeight) / 2;
+  const strokeWidth = Math.max(1, fontSize * 0.06);
+  const pad = strokeWidth + 2;
 
-  // Draw stroke outline first (for visibility against any background)
+  const probe = new OffscreenCanvas(1, 1);
+  const pCtx = probe.getContext('2d')!;
+  pCtx.font = `${fontWeight} ${fontSize}px "${fontFamily}"`;
+  const maxWidth = Math.max(...lines.map(l => pCtx.measureText(l).width));
+
+  const bmpW = Math.ceil(maxWidth) + pad * 2;
+  const bmpH = Math.ceil(lines.length * lineHeight) + pad * 2;
+
+  const bmp = new OffscreenCanvas(bmpW, bmpH);
+  const c = bmp.getContext('2d')!;
+  c.font = `${fontWeight} ${fontSize}px "${fontFamily}"`;
+  c.textBaseline = 'middle';
+
+  let anchorFractionX: number;
+  let textX: number;
+  if (textAlign === 'left') {
+    anchorFractionX = 0; textX = pad; c.textAlign = 'left';
+  } else if (textAlign === 'right') {
+    anchorFractionX = 1; textX = bmpW - pad; c.textAlign = 'right';
+  } else {
+    anchorFractionX = 0.5; textX = bmpW / 2; c.textAlign = 'center';
+  }
+
+  const startY = pad + lineHeight / 2;
   c.strokeStyle = 'rgba(0,0,0,0.6)';
-  c.lineWidth = Math.max(1, fontSize * 0.06);
+  c.lineWidth = strokeWidth;
   c.lineJoin = 'round';
   for (let i = 0; i < lines.length; i++) {
-    c.strokeText(lines[i], x, startY + i * lineHeight);
+    c.strokeText(lines[i], textX, startY + i * lineHeight);
   }
-
-  // Draw fill on top
   c.fillStyle = layer.textColor ?? '#ffffff';
   for (let i = 0; i < lines.length; i++) {
-    c.fillText(lines[i], x, startY + i * lineHeight);
+    c.fillText(lines[i], textX, startY + i * lineHeight);
   }
+
+  const key = makeTextKey(layer, h);
+  return { key, canvas: bmp, bmpW, bmpH, anchorFractionX };
 }
 
 function renderFrame(): void {
@@ -219,7 +234,24 @@ function renderFrame(): void {
         ctx.drawImage(bmp, dx, dy, dw, dh);
       }
     } else if (layer.layerType === 'text' || layer.text !== undefined) {
-      drawText(ctx, layer, width, height, latestAudioData);
+      const cacheKey = makeTextKey(layer, height);
+      let entry = textBitmapCache.get(layer.id);
+      if (!entry || entry.key !== cacheKey) {
+        entry = buildTextBitmap(layer, height);
+        textBitmapCache.set(layer.id, entry);
+      }
+      const { canvas: bmpCanvas, bmpW, bmpH, anchorFractionX } = entry;
+      const x = ((layer.textPositionX ?? 50) / 100) * width;
+      const y = ((layer.textPositionY ?? 50) / 100) * height;
+      const pulseScale = latestAudioData && layer.pulse
+        ? 1 + latestAudioData.energy * (layer.pulseIntensity ?? 0.3) * 0.3 * (latestAudioData.isBeat ? 1.5 : 1.0)
+        : 1;
+      if (pulseScale !== 1) {
+        ctx.translate(x, y);
+        ctx.scale(pulseScale, pulseScale);
+        ctx.translate(-x, -y);
+      }
+      ctx.drawImage(bmpCanvas, x - bmpW * anchorFractionX, y - bmpH / 2);
     } else if (latestAudioData) {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
@@ -267,11 +299,16 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
     case 'audioData':
       latestAudioData = msg.data;
       break;
-    case 'setLayers':
+    case 'setLayers': {
       layers = msg.layers;
+      const activeIds = new Set(msg.layers.map(l => l.id));
+      for (const id of textBitmapCache.keys()) {
+        if (!activeIds.has(id)) textBitmapCache.delete(id);
+      }
       syncImageBitmaps(msg.layers).catch(() => {});
       syncFonts(msg.layers).catch(() => {});
       break;
+    }
     case 'setTransform':
       globalTransform = msg.transform;
       break;
@@ -283,6 +320,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       ctx = null;
       for (const bmp of imageBitmapCache.values()) bmp.close();
       imageBitmapCache.clear();
+      textBitmapCache.clear();
       break;
   }
 };
