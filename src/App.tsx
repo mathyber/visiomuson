@@ -193,6 +193,27 @@ export default function App() {
     }
   }, [t]);
 
+  const handleDisplayToggle = useCallback(async () => {
+    const am = audioManagerRef.current;
+    if (!am) return;
+    if (sourceType === 'display') {
+      await am.stopAll();
+    } else {
+      try {
+        await am.startDisplayAudio();
+      } catch (err: unknown) {
+        if (err instanceof Error) {
+          if (err.message === 'no_audio') {
+            alert(t('displayAudioNoTracks'));
+          } else if (err.name !== 'NotAllowedError') {
+            // NotAllowedError = user cancelled the dialog, no need for alert
+            alert(t('displayAudioFailed'));
+          }
+        }
+      }
+    }
+  }, [sourceType, t]);
+
   const handleMicToggle = useCallback(async () => {
     const am = audioManagerRef.current;
     if (!am) return;
@@ -670,6 +691,7 @@ export default function App() {
           aspectRatio={aspectRatio}
           onFileLoad={handleFileLoad}
           onMicToggle={handleMicToggle}
+          onDisplayToggle={handleDisplayToggle}
           onSensitivityChange={handleSensitivityChange}
           onSmoothingChange={handleSmoothingChange}
           backgroundColor={backgroundColor}

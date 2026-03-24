@@ -9,7 +9,7 @@ export interface AudioData {
   bpm: number;
 }
 
-export type AudioSourceType = 'file' | 'microphone' | 'none';
+export type AudioSourceType = 'file' | 'microphone' | 'display' | 'none';
 
 export interface PlaybackState {
   isPlaying: boolean;

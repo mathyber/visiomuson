@@ -10,6 +10,8 @@ export class AudioSourceManager {
   private sourceNode: AudioBufferSourceNode | null = null;
   private microphoneSource: MediaStreamAudioSourceNode | null = null;
   private microphoneStream: MediaStream | null = null;
+  private displaySource: MediaStreamAudioSourceNode | null = null;
+  private displayStream: MediaStream | null = null;
   private audioBuffer: AudioBuffer | null = null;
   private startTime = 0;
   private pauseOffset = 0;
@@ -76,6 +78,38 @@ export class AudioSourceManager {
       sourceType: 'file',
     };
     this.emit('statechange');
+  }
+
+  async startDisplayAudio(): Promise<void> {
+    await this.stopAll();
+    const ctx = this.ensureContext();
+
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+
+    // Stop video track — we only need audio
+    stream.getVideoTracks().forEach(t => t.stop());
+
+    const audioTracks = stream.getAudioTracks();
+    if (audioTracks.length === 0) {
+      stream.getTracks().forEach(t => t.stop());
+      throw new Error('no_audio');
+    }
+
+    this.displayStream = stream;
+    this.displaySource = ctx.createMediaStreamSource(stream);
+    this.displaySource.connect(this.analyser!.inputNode);
+
+    // When user stops sharing from browser UI
+    audioTracks[0].onended = () => {
+      this.stopDisplayAudio();
+      this.state = { ...this.state, isPlaying: false, sourceType: 'none' };
+      this.emit('statechange');
+      this.stopTimeUpdate();
+    };
+
+    this.state = { ...this.state, isPlaying: true, currentTime: 0, duration: 0, sourceType: 'display' };
+    this.emit('statechange');
+    this.startTimeUpdate();
   }
 
   async startMicrophone(): Promise<void> {
@@ -169,6 +203,7 @@ export class AudioSourceManager {
   async stopAll(): Promise<void> {
     this.stopSourceNode();
     this.stopMicrophone();
+    this.stopDisplayAudio();
     this.stopTimeUpdate();
 
     this.audioBuffer = null;
@@ -192,6 +227,17 @@ export class AudioSourceManager {
       }
       this.sourceNode.disconnect();
       this.sourceNode = null;
+    }
+  }
+
+  private stopDisplayAudio(): void {
+    if (this.displaySource) {
+      this.displaySource.disconnect();
+      this.displaySource = null;
+    }
+    if (this.displayStream) {
+      this.displayStream.getTracks().forEach(t => t.stop());
+      this.displayStream = null;
     }
   }
 

@@ -102,6 +102,12 @@ const translations = {
     imagePulse: 'Pulse',
     pulseIntensity: 'Pulse Intensity',
     loop: 'Loop',
+    displayAudio: 'System Audio',
+    displayAudioOn: 'System On',
+    displayAudioUnsupported: 'Not supported in this browser',
+    displayAudioFirefox: 'Firefox does not support audio capture',
+    displayAudioNoTracks: 'No audio captured. Share a tab or window with audio enabled.',
+    displayAudioFailed: 'Failed to capture system audio.',
   },
   ru: {
     loadFile: 'Загрузить',
@@ -202,6 +208,12 @@ const translations = {
     imagePulse: 'Пульсация',
     pulseIntensity: 'Сила пульс.',
     loop: 'Повтор',
+    displayAudio: 'Звук системы',
+    displayAudioOn: 'Система Вкл',
+    displayAudioUnsupported: 'Не поддерживается в этом браузере',
+    displayAudioFirefox: 'Firefox не поддерживает захват аудио',
+    displayAudioNoTracks: 'Аудио не захвачено. Выбери вкладку или окно с включённым звуком.',
+    displayAudioFailed: 'Не удалось захватить аудио системы.',
   },
 } as const;
 

@@ -30,6 +30,7 @@ interface Props {
   // Handlers
   onFileLoad: (file: File) => void;
   onMicToggle: () => void;
+  onDisplayToggle: () => void;
   onSensitivityChange: (v: number) => void;
   onSmoothingChange: (v: number) => void;
   onBackgroundColorChange: (value: string) => void;
@@ -69,7 +70,7 @@ export default function Sidebar({
   layers, sensitivity, smoothing, backgroundColor, aspectRatio, transform,
   exportResolution, onExportResolutionChange,
   recordFps, onRecordFpsChange, recordQuality, onRecordQualityChange,
-  onFileLoad, onMicToggle, onSensitivityChange, onSmoothingChange,
+  onFileLoad, onMicToggle, onDisplayToggle, onSensitivityChange, onSmoothingChange,
   onBackgroundColorChange,
   onLayerAdd, onLayerRemove, onLayerChange, onLayerReorder, onAspectRatioChange, onTransformChange,
   onRecordToggle,
@@ -113,6 +114,12 @@ export default function Sidebar({
   };
 
   const isFileLoaded = sourceType === 'file';
+  const isDisplayActive = sourceType === 'display';
+  const displayUnsupportedReason: string | null = (() => {
+    if (typeof navigator.mediaDevices?.getDisplayMedia !== 'function') return t('displayAudioUnsupported');
+    if (/Firefox\//i.test(navigator.userAgent)) return t('displayAudioFirefox');
+    return null;
+  })();
   const projectResolution = (exportResolution === 'screen' ? '1080p' : exportResolution) as
     '720p' | '1080p' | '1440p' | '4k';
 
@@ -120,9 +127,10 @@ export default function Sidebar({
     <div id="sidebar">
 
       {/* ── Track / rec status ── */}
-      {(isMicActive || isRecording) && (
+      {(isMicActive || isDisplayActive || isRecording) && (
         <div className="sb-section">
           {isMicActive && <div id="track-name">{t('microphone')}</div>}
+          {isDisplayActive && <div id="track-name">{t('displayAudio')}</div>}
           {isRecording && (
             <div id="rec-badge">
               <span id="rec-indicator" />
@@ -147,6 +155,17 @@ export default function Sidebar({
               onClick={onMicToggle}
             >
               {isMicActive ? t('micOn') : t('mic')}
+            </button>
+          )}
+          {mode === 'live' && (
+            <button
+              className={isDisplayActive ? 'active' : ''}
+              style={{ flexShrink: 0 }}
+              disabled={displayUnsupportedReason !== null}
+              title={displayUnsupportedReason ?? undefined}
+              onClick={onDisplayToggle}
+            >
+              {isDisplayActive ? t('displayAudioOn') : t('displayAudio')}
             </button>
           )}
         </div>
