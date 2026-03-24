@@ -111,6 +111,9 @@ const translations = {
     displayAudioFirefox: 'Firefox does not support audio capture',
     displayAudioNoTracks: 'No audio captured. Share a tab or window with audio enabled.',
     displayAudioFailed: 'Failed to capture system audio.',
+    imageTooLarge: 'Image too large to compress under 5MB. Try a smaller image.',
+    imageCompressFailed: 'Image compression failed.',
+    imageCompressed: 'Compression applied',
   },
   ru: {
     loadFile: 'Загрузить',
@@ -220,6 +223,9 @@ const translations = {
     displayAudioFirefox: 'Firefox не поддерживает захват аудио',
     displayAudioNoTracks: 'Аудио не захвачено. Выбери вкладку или окно с включённым звуком.',
     displayAudioFailed: 'Не удалось захватить аудио системы.',
+    imageTooLarge: 'Картинку не удалось сжать до 5MB. Попробуй файл поменьше.',
+    imageCompressFailed: 'Не удалось сжать картинку.',
+    imageCompressed: 'Применено сжатие',
   },
 } as const;
 

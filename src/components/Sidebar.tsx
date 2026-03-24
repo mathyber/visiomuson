@@ -4,6 +4,7 @@ import {
   BarChart2, Plus, ImagePlus, Copy, X, RotateCcw,
   FlipHorizontal, FlipVertical, Circle, Square, Eye, EyeOff,
 } from 'lucide-react';
+import imageCompression from 'browser-image-compression';
 import { getPaletteNames, getPalette, DEFAULT_PALETTE } from '../visualizer/palettes.js';
 import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
@@ -17,6 +18,42 @@ type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<Effe
 
 const EXPORT_RESOLUTIONS: ExportResolution[] = ['screen', '720p', '1080p', '1440p', '4k'];
 const RECORD_FPS_OPTIONS: RecordFps[] = [30, 60];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const IMAGE_MAX_SIZES = [4096, 3072, 2560, 2048, 1536, 1024];
+
+async function compressImageToLimit(file: File): Promise<{ file: File; compressed: boolean }> {
+  if (file.size <= MAX_IMAGE_BYTES) return { file, compressed: false };
+
+  const baseOptions = {
+    maxSizeMB: 5,
+    useWebWorker: true,
+    maxIteration: 12,
+    initialQuality: 0.92,
+  };
+
+  const tryCompress = async (fileType: string) => {
+    let current = file;
+    for (const maxWidthOrHeight of IMAGE_MAX_SIZES) {
+      const options = { ...baseOptions, maxWidthOrHeight, fileType };
+      // eslint-disable-next-line no-await-in-loop
+      current = await imageCompression(current, options);
+      if (current.size <= MAX_IMAGE_BYTES) return current;
+    }
+    return current;
+  };
+
+  try {
+    const webp = await tryCompress('image/webp');
+    if (webp.size <= MAX_IMAGE_BYTES) return { file: webp, compressed: true };
+  } catch {
+    // Fall back below
+  }
+
+  const png = await tryCompress('image/png');
+  if (png.size <= MAX_IMAGE_BYTES) return { file: png, compressed: true };
+
+  throw new Error('image_too_large');
+}
 
 interface Props {
   // State
@@ -84,6 +121,15 @@ export default function Sidebar({
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const dragIdxRef = useRef<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const compressNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [compressNoticeLayerId, setCompressNoticeLayerId] = useState<string | null>(null);
+
+  useEffect(() => () => {
+    if (compressNoticeTimerRef.current !== null) {
+      clearTimeout(compressNoticeTimerRef.current);
+      compressNoticeTimerRef.current = null;
+    }
+  }, []);
 
   const toggleExpand = useCallback((id: string) => {
     setExpandedIds(prev => {
@@ -326,22 +372,37 @@ export default function Sidebar({
                       accept="image/*"
                       id={`img-upload-${layer.id}`}
                       style={{ display: 'none' }}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
+                      onChange={async (e) => {
+                        const input = e.target as HTMLInputElement;
+                        const file = input.files?.[0];
                         if (!file) return;
-                        if (file.size > 5 * 1024 * 1024) {
-                          alert('Image too large (max 5MB)');
-                          return;
+                        input.value = '';
+                        try {
+                          const result = await compressImageToLimit(file);
+                          if (result.compressed) {
+                            setCompressNoticeLayerId(layer.id);
+                            if (compressNoticeTimerRef.current !== null) {
+                              clearTimeout(compressNoticeTimerRef.current);
+                            }
+                            compressNoticeTimerRef.current = setTimeout(() => {
+                              setCompressNoticeLayerId(null);
+                            }, 2400);
+                          }
+                          const reader = new FileReader();
+                          reader.onload = (ev) => {
+                            onLayerChange(layer.id, {
+                              imageDataUrl: ev.target?.result as string,
+                              imageName: file.name,
+                            });
+                          };
+                          reader.readAsDataURL(result.file);
+                        } catch (err) {
+                          if (err instanceof Error && err.message === 'image_too_large') {
+                            alert(t('imageTooLarge'));
+                          } else {
+                            alert(t('imageCompressFailed'));
+                          }
                         }
-                        const reader = new FileReader();
-                        reader.onload = (ev) => {
-                          onLayerChange(layer.id, {
-                            imageDataUrl: ev.target?.result as string,
-                            imageName: file.name,
-                          });
-                          e.target.value = '';
-                        };
-                        reader.readAsDataURL(file);
                       }}
                     />
                     {layer.imageDataUrl && (
@@ -356,6 +417,9 @@ export default function Sidebar({
                     <label htmlFor={`img-upload-${layer.id}`} className="btn-full" style={{ cursor: 'pointer', display: 'block', textAlign: 'center' }}>
                       {layer.imageName ?? t('uploadImage')}
                     </label>
+                    {compressNoticeLayerId === layer.id && (
+                      <div className="image-compress-note">{t('imageCompressed')}</div>
+                    )}
                     <div className="sb-slider-row">
                       <span className="sb-slider-label"><span>{t('imageFit')}</span></span>
                       <select

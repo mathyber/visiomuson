@@ -1121,6 +1121,11 @@ select:focus {
 .layer-item.layer-hidden .layer-info {
   opacity: 0.45;
 }
+.image-compress-note {
+  margin: 4px 0 2px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
 
 /* Compact header row */
 .layer-row {
