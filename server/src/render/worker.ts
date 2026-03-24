@@ -6,6 +6,7 @@ import type { Image } from '@napi-rs/canvas';
 import { decodeAudioFile, analyzeAudio } from './analyzer.js';
 import { renderFrame } from './renderer.js';
 import type { RenderSettings } from './renderer.js';
+import { preloadFonts } from './fonts.js';
 import { queue } from './queue.js';
 import { config } from '../config.js';
 // SKRSContext2D is the concrete context type returned by @napi-rs/canvas getContext('2d')
@@ -39,7 +40,9 @@ export async function runRenderJob(
     const { width, height, fps, layers, transform, backgroundColor, videoBitrate } = settings;
     const total = frameDataList.length;
 
-    // Step 2.5: Pre-load images for image layers
+    // Step 2.5: Pre-load fonts and images
+    await preloadFonts(layers);
+
     const preloadedImages = new Map<string, Image>();
     for (const layer of layers) {
       if (layer.layerType === 'image' && layer.imageDataUrl) {

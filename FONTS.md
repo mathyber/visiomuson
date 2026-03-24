@@ -1,0 +1,43 @@
+# Adding Built-in Fonts
+
+Built-in fonts are served from `/public/fonts/` and loaded via the `FontFace` API.
+They work in both the main thread (display canvas) and the recording worker (OffscreenCanvas), so video exports use the correct font.
+
+## Currently configured built-in fonts
+
+| Font | File |
+|------|------|
+| Bebas Neue | `BebasNeue-Regular.woff2` |
+| Oswald | `Oswald-Regular.woff2` |
+| Montserrat | `Montserrat-Regular.woff2` |
+
+> **Note:** font files are not included in the repo. Download them (see links below) and place them in `public/fonts/`.
+
+## Download links
+
+- **Bebas Neue** — https://fonts.google.com/specimen/Bebas+Neue → Download family → extract `BebasNeue-Regular.ttf`, convert to woff2 (or find a pre-built woff2)
+- **Oswald** — https://fonts.google.com/specimen/Oswald → Download family → `Oswald-Regular.ttf`
+- **Montserrat** — https://fonts.google.com/specimen/Montserrat → Download family → `Montserrat-Regular.ttf`
+
+### TTF → WOFF2 conversion
+
+```bash
+# Option 1: fonttools (Python)
+pip install fonttools brotli
+fonttools convert MyFont-Regular.ttf --output MyFont-Regular.woff2
+
+# Option 2: online tools
+# https://cloudconvert.com/ttf-to-woff2
+```
+
+## Adding a new built-in font
+
+1. Add an entry to the `FONTS` array in `src/visualizer/fonts.ts`:
+
+```typescript
+{ label: 'My Font', family: 'My Font', source: 'builtin', builtinFile: 'MyFont-Regular.woff2' },
+```
+
+2. Place `MyFont-Regular.woff2` in `public/fonts/`.
+
+That's it. The font will appear in the **Built-in** group of the font selector and will work correctly in both live preview and video export.

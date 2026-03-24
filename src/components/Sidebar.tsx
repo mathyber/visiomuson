@@ -1,10 +1,12 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
 import {
   FolderOpen, Mic, MicOff, Monitor, MonitorOff,
-  BarChart2, Plus, ImagePlus, Copy, X, RotateCcw,
+  BarChart2, Plus, ImagePlus, Type, Copy, X, RotateCcw,
   FlipHorizontal, FlipVertical, Circle, Square, Eye, EyeOff,
+  AlignLeft, AlignCenter, AlignRight,
 } from 'lucide-react';
 import imageCompression from 'browser-image-compression';
+import { FONTS } from '../visualizer/fonts.js';
 import { getPaletteNames, getPalette, DEFAULT_PALETTE } from '../visualizer/palettes.js';
 import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
@@ -177,7 +179,7 @@ interface Props {
   onSensitivityChange: (v: number) => void;
   onSmoothingChange: (v: number) => void;
   onBackgroundColorChange: (value: string) => void;
-  onLayerAdd: (type: 'effect' | 'image') => void;
+  onLayerAdd: (type: 'effect' | 'image' | 'text') => void;
   onLayerRemove: (id: string) => void;
   onLayerCopy: (layer: Layer) => void;
   onLayerChange: (id: string, patch: LayerPatch) => void;
@@ -203,6 +205,33 @@ function formatRecDuration(ms: number): string {
   const s = Math.floor(ms / 1000);
   const m = Math.floor(s / 60);
   return `${m}:${(s % 60).toString().padStart(2, '0')}`;
+}
+
+const FontLabelTypes = {
+  system: 'fontGroupSystem',
+  builtin: 'fontGroupBuiltin',
+  google: 'fontGroupGoogle',
+} as const;
+
+type FontLabelType = typeof FontLabelTypes[keyof typeof FontLabelTypes];
+
+function FontItems({
+  label,
+  typeName
+} : {
+  label: FontLabelType,
+  typeName: string
+}) {
+  const { t } = useT();
+  const fontsArray = FONTS.filter(f => f.source === typeName);
+
+  return (
+    !!fontsArray.length && <optgroup label={t(label)}>
+        {fontsArray.map(f => (
+            <option key={f.family} value={f.family}>{f.label}</option>
+         ))}
+    </optgroup>
+  );
 }
 
 export default function Sidebar({
@@ -388,6 +417,16 @@ export default function Sidebar({
             >
               <ImagePlus size={13} />
             </button>
+            <button
+              className="sb-reset-btn btn-icon"
+              title={t('addTextLayer')}
+              onClick={() => onLayerAdd('text')}
+            >
+              <span style={{ position: 'relative', display: 'inline-flex' }}>
+                <Type size={13} />
+                <Plus size={8} style={{ position: 'absolute', top: -2, right: -3 }} strokeWidth={3} />
+              </span>
+            </button>
           </div>
         </div>
 
@@ -415,6 +454,13 @@ export default function Sidebar({
                 layer.imageDataUrl
                   ? <img className="layer-preview" src={layer.imageDataUrl} alt="" />
                   : <div className="layer-preview layer-preview--empty">?</div>
+              ) : layer.layerType === 'text' ? (
+                <div
+                  className="layer-preview"
+                  style={{ background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <span style={{ color: layer.textColor ?? '#fff', fontSize: 15, fontWeight: 700, fontFamily: layer.fontFamily ?? 'serif', lineHeight: 1 }}>T</span>
+                </div>
               ) : (
                 <div
                   className="layer-preview"
@@ -437,6 +483,8 @@ export default function Sidebar({
                 <span className="layer-name">
                   {layer.layerType === 'image'
                     ? (layer.imageName ?? t('imageLayer'))
+                    : layer.layerType === 'text'
+                    ? (layer.text ? layer.text.split('\n')[0].slice(0, 18) || t('textLayer') : t('textLayer'))
                     : (layer.effect === 'waveform' ? t('waveform') : layer.effect === 'circular' ? t('circularSpectrum') : t('spectrumBars'))}
                 </span>
                 <span className="layer-meta">{Math.round(layer.opacity * 100)}%</span>
@@ -476,7 +524,136 @@ export default function Sidebar({
             {/* Collapsible settings body */}
             {expandedIds.has(layer.id) && (
               <div className="layer-body">
-                {layer.layerType === 'image' ? (
+                {layer.layerType === 'text' ? (
+                  <>
+                    {/* Text content */}
+                    <textarea
+                      rows={3}
+                      placeholder={t('textContent')}
+                      value={layer.text ?? ''}
+                      onChange={e => onLayerChange(layer.id, { text: e.target.value })}
+                      style={{ width: '100%', resize: 'vertical', background: 'var(--surface2)', border: '1px solid var(--border)', color: 'var(--text)', padding: '4px 6px', fontSize: '12px', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }}
+                    />
+
+                    {/* Font family */}
+                    <div className="sb-slider-row">
+                      <span className="sb-slider-label"><span>{t('textFont')}</span></span>
+                      <select
+                        value={layer.fontFamily ?? 'Arial'}
+                        onChange={e => onLayerChange(layer.id, { fontFamily: e.target.value })}
+                      >
+                        <FontItems
+                          label="fontGroupSystem"
+                          typeName="system"
+                        />
+                        <FontItems
+                          label="fontGroupBuiltin"
+                          typeName="builtin"
+                        />
+                        <FontItems
+                          label="fontGroupGoogle"
+                          typeName="google"
+                        />
+                      </select>
+                    </div>
+
+                    {/* Size */}
+                    <div className="sb-slider-row">
+                      <span className="sb-slider-label">
+                        <span>{t('textSize')}</span>
+                        <span>{layer.fontSize ?? 64}px</span>
+                      </span>
+                      <input
+                        type="range" min="8" max="300" step="1"
+                        value={layer.fontSize ?? 64}
+                        onChange={e => onLayerChange(layer.id, { fontSize: parseInt(e.target.value) })}
+                      />
+                    </div>
+
+                    {/* Bold + Color */}
+                    <div className="sb-row">
+                      <button
+                        className={`btn-full${layer.fontWeight === 'bold' ? ' active' : ''}`}
+                        title={t('textBold')}
+                        style={{ fontWeight: 'bold', maxWidth: 36 }}
+                        onClick={() => onLayerChange(layer.id, { fontWeight: layer.fontWeight === 'bold' ? 'normal' : 'bold' })}
+                      >
+                        B
+                      </button>
+                      <input
+                        type="color"
+                        value={layer.textColor ?? '#ffffff'}
+                        onChange={e => onLayerChange(layer.id, { textColor: e.target.value })}
+                        title={t('textColor')}
+                        style={{ flex: 1, height: 24 }}
+                      />
+                    </div>
+
+                    {/* Alignment */}
+                    <div className="sb-row">
+                      {(['left', 'center', 'right'] as const).map(align => (
+                        <button
+                          key={align}
+                          className={`btn-full${(layer.textAlign ?? 'center') === align ? ' active' : ''}`}
+                          title={align}
+                          onClick={() => onLayerChange(layer.id, { textAlign: align })}
+                        >
+                          {align === 'left' ? <AlignLeft size={14} /> : align === 'center' ? <AlignCenter size={14} /> : <AlignRight size={14} />}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Position X */}
+                    <div className="sb-slider-row">
+                      <span className="sb-slider-label">
+                        <span>{t('textPositionX')}</span>
+                        <span>{layer.textPositionX ?? 50}%</span>
+                      </span>
+                      <input
+                        type="range" min="0" max="100" step="1"
+                        value={layer.textPositionX ?? 50}
+                        onChange={e => onLayerChange(layer.id, { textPositionX: parseInt(e.target.value) })}
+                      />
+                    </div>
+
+                    {/* Position Y */}
+                    <div className="sb-slider-row">
+                      <span className="sb-slider-label">
+                        <span>{t('textPositionY')}</span>
+                        <span>{layer.textPositionY ?? 50}%</span>
+                      </span>
+                      <input
+                        type="range" min="0" max="100" step="1"
+                        value={layer.textPositionY ?? 50}
+                        onChange={e => onLayerChange(layer.id, { textPositionY: parseInt(e.target.value) })}
+                      />
+                    </div>
+
+                    {/* Pulse */}
+                    <div className="sb-row" style={{ alignItems: 'center' }}>
+                      <span className="sb-slider-label" style={{ flex: 1 }}><span>{t('imagePulse')}</span></span>
+                      <button
+                        className={layer.pulse ? 'active' : ''}
+                        onClick={() => onLayerChange(layer.id, { pulse: !layer.pulse })}
+                      >
+                        {layer.pulse ? 'ON' : 'OFF'}
+                      </button>
+                    </div>
+                    {layer.pulse && (
+                      <div className="sb-slider-row">
+                        <span className="sb-slider-label">
+                          <span>{t('pulseIntensity')}</span>
+                          <span>{((layer.pulseIntensity ?? 0.3) * 100).toFixed(0)}%</span>
+                        </span>
+                        <input
+                          type="range" min="0" max="1" step="0.05"
+                          value={layer.pulseIntensity ?? 0.3}
+                          onChange={e => onLayerChange(layer.id, { pulseIntensity: parseFloat(e.target.value) })}
+                        />
+                      </div>
+                    )}
+                  </>
+                ) : layer.layerType === 'image' ? (
                   <>
                     <input
                       type="file"

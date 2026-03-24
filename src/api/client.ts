@@ -83,7 +83,7 @@ export const api = {
 
 export interface Layer {
   id: string;
-  layerType?: 'effect' | 'image';  // undefined means 'effect'
+  layerType?: 'effect' | 'image' | 'text';  // undefined means 'effect'
   visible?: boolean;
   // Effect fields
   effect?: string;
@@ -93,6 +93,16 @@ export interface Layer {
   imageDataUrl?: string;
   imageName?: string;
   fit?: 'contain' | 'cover' | 'fill' | 'none';
+  // Text fields
+  text?: string;
+  fontFamily?: string;
+  fontSize?: number;       // in "1080p units", scaled by canvas height/1080
+  fontWeight?: 'normal' | 'bold';
+  textColor?: string;      // hex, default '#ffffff'
+  textAlign?: 'left' | 'center' | 'right';
+  textPositionX?: number;  // 0..100 (% of canvas width), default 50
+  textPositionY?: number;  // 0..100 (% of canvas height), default 50
+  // Shared (image + text)
   pulse?: boolean;
   pulseIntensity?: number;  // 0..1, default 0.3
   // Common

@@ -103,6 +103,53 @@ function drawImageLayer(
   if (pulseScale !== 1) ctx.restore();
 }
 
+function drawText(
+  ctx: SKRSContext2D,
+  layer: Layer,
+  w: number,
+  h: number,
+  audioData: AudioData,
+): void {
+  const text = layer.text ?? '';
+  if (!text) return;
+
+  const fontSize = Math.round((layer.fontSize ?? 64) * (h / 1080));
+  const fontWeight = layer.fontWeight ?? 'normal';
+  const fontFamily = layer.fontFamily ?? 'Arial';
+
+  ctx.font = `${fontWeight} ${fontSize}px "${fontFamily}"`;
+  ctx.textAlign = (layer.textAlign ?? 'center') as CanvasTextAlign;
+  ctx.textBaseline = 'middle';
+
+  const x = ((layer.textPositionX ?? 50) / 100) * w;
+  const y = ((layer.textPositionY ?? 50) / 100) * h;
+
+  const pulseScale = layer.pulse
+    ? 1 + audioData.energy * (layer.pulseIntensity ?? 0.3) * 0.3 * (audioData.isBeat ? 1.5 : 1.0)
+    : 1;
+  if (pulseScale !== 1) {
+    ctx.translate(x, y);
+    ctx.scale(pulseScale, pulseScale);
+    ctx.translate(-x, -y);
+  }
+
+  const lines = text.split('\n');
+  const lineHeight = fontSize * 1.25;
+  const startY = y - ((lines.length - 1) * lineHeight) / 2;
+
+  ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+  ctx.lineWidth = Math.max(1, fontSize * 0.06);
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < lines.length; i++) {
+    ctx.strokeText(lines[i], x, startY + i * lineHeight);
+  }
+
+  ctx.fillStyle = layer.textColor ?? '#ffffff';
+  for (let i = 0; i < lines.length; i++) {
+    ctx.fillText(lines[i], x, startY + i * lineHeight);
+  }
+}
+
 export function renderFrame(
   frameData: AudioData,
   width: number,
@@ -148,6 +195,8 @@ export function renderFrame(
       if (img) {
         drawImageLayer(ctx, img, layer, frameData, width, height);
       }
+    } else if (layer.layerType === 'text' || layer.text !== undefined) {
+      drawText(ctx, layer, width, height, frameData);
     } else {
       const colors = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette

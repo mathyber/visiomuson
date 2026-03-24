@@ -6,6 +6,7 @@ import { CircularSpectrum } from './effects/CircularSpectrum.js';
 import { getPalette } from './palettes.js';
 import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
+import { ensureFont } from './fontLoader.js';
 
 export type EffectName = 'spectrum' | 'waveform' | 'circular';
 
@@ -51,6 +52,54 @@ function computeDrawRect(
   }
 }
 
+function drawText(
+  c: CanvasRenderingContext2D,
+  layer: Layer,
+  w: number,
+  h: number,
+  audioData: AudioData | null,
+): void {
+  const text = layer.text ?? '';
+  if (!text) return;
+  const fontSize = Math.round((layer.fontSize ?? 64) * (h / 1080));
+  const fontWeight = layer.fontWeight ?? 'normal';
+  const fontFamily = layer.fontFamily ?? 'Arial';
+  const lines = text.split('\n');
+  const lineHeight = fontSize * 1.25;
+  const strokeWidth = Math.max(1, fontSize * 0.06);
+
+  const x = ((layer.textPositionX ?? 50) / 100) * w;
+  const y = ((layer.textPositionY ?? 50) / 100) * h;
+
+  const pulseScale = (layer.pulse && audioData)
+    ? 1 + audioData.energy * (layer.pulseIntensity ?? 0.3) * 0.3 * (audioData.isBeat ? 1.5 : 1.0)
+    : 1;
+  if (pulseScale !== 1) {
+    c.save();
+    c.translate(x, y);
+    c.scale(pulseScale, pulseScale);
+    c.translate(-x, -y);
+  }
+
+  c.font = `${fontWeight} ${fontSize}px "${fontFamily}"`;
+  c.textAlign = (layer.textAlign ?? 'center') as CanvasTextAlign;
+  c.textBaseline = 'middle';
+
+  const startY = y - ((lines.length - 1) * lineHeight) / 2;
+  c.strokeStyle = 'rgba(0,0,0,0.6)';
+  c.lineWidth = strokeWidth;
+  c.lineJoin = 'round';
+  for (let i = 0; i < lines.length; i++) {
+    c.strokeText(lines[i], x, startY + i * lineHeight);
+  }
+  c.fillStyle = layer.textColor ?? '#ffffff';
+  for (let i = 0; i < lines.length; i++) {
+    c.fillText(lines[i], x, startY + i * lineHeight);
+  }
+
+  if (pulseScale !== 1) c.restore();
+}
+
 export class VisualizerEngine {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -81,17 +130,18 @@ export class VisualizerEngine {
     this.layers = layers;
 
     const activeIds = new Set(layers.map(l => l.id));
-    // Clean up cached images for removed layers
     for (const id of this.imageCache.keys()) {
       if (!activeIds.has(id)) this.imageCache.delete(id);
     }
-    // Preload images for new image layers
     for (const layer of layers) {
-      if (layer.layerType !== 'image' || !layer.imageDataUrl) continue;
-      if (this.imageCache.has(layer.id)) continue;
-      const img = new Image();
-      img.src = layer.imageDataUrl;
-      this.imageCache.set(layer.id, img);
+      if (layer.layerType === 'image' && layer.imageDataUrl && !this.imageCache.has(layer.id)) {
+        const img = new Image();
+        img.src = layer.imageDataUrl;
+        this.imageCache.set(layer.id, img);
+      }
+      if (layer.layerType === 'text' && layer.fontFamily) {
+        ensureFont(layer.fontFamily).catch(() => {});
+      }
     }
   }
 
@@ -183,6 +233,8 @@ export class VisualizerEngine {
           }
           this.ctx.drawImage(img, dx, dy, dw, dh);
         }
+      } else if (layer.layerType === 'text' || layer.text !== undefined) {
+        drawText(this.ctx, layer, w, h, data ?? null);
       } else if (data) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
