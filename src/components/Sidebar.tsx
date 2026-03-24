@@ -1097,24 +1097,24 @@ export default function Sidebar({
         </div>
       </div>
 
-      {/* Background */}
+      {/* ?????? Project settings ?????? */}
       <div className="sb-section">
-        <div className="sb-label">{t('background')}</div>
-        <div className="sb-row" style={{ gap: '8px' }}>
-          <input
-            type="color"
-            value={backgroundColor}
-            onChange={(e) => onBackgroundColorChange(e.target.value)}
-            title={backgroundColor}
-          />
-          <span className="sb-slider-label" style={{ minWidth: '70px' }}>
-            {backgroundColor.toUpperCase()}
-          </span>
+        <div className="sb-label">{t('sectionProject')}</div>
+        <div className="sb-slider-row">
+          <span className="sb-slider-label"><span>{t('background')}</span></span>
+          <div className="sb-row" style={{ gap: '8px' }}>
+            <input
+              type="color"
+              value={backgroundColor}
+              onChange={(e) => onBackgroundColorChange(e.target.value)}
+              title={backgroundColor}
+            />
+            <span className="sb-slider-label" style={{ minWidth: '70px' }}>
+              {backgroundColor.toUpperCase()}
+            </span>
+          </div>
         </div>
-      </div>
 
-      {/* ── Aspect ratio (both modes) ── */}
-      <div className="sb-section">
         <SliderRow label={t('aspectRatio')}>
           <>
             <div className="sb-row" style={{ flexWrap: 'wrap' }}>
@@ -1158,7 +1158,7 @@ export default function Sidebar({
         </SliderRow>
       </div>
 
-      {/* ── Output ── */}
+{/* ── Output ── */}
       <div className="sb-section">
         <div className="sb-label">{t('sectionOutput')}</div>
         <VideoSettingsControls
