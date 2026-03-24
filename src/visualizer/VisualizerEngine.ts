@@ -69,8 +69,6 @@ function drawText(
   ctx.font = `${fontWeight} ${fontSize}px "${fontFamily}"`;
   ctx.textAlign = (layer.textAlign ?? 'center') as CanvasTextAlign;
   ctx.textBaseline = 'middle';
-  ctx.shadowColor = 'rgba(0,0,0,0.8)';
-  ctx.shadowBlur = Math.max(6, fontSize * 0.15);
 
   const x = ((layer.textPositionX ?? 50) / 100) * w;
   const y = ((layer.textPositionY ?? 50) / 100) * h;
@@ -98,7 +96,6 @@ function drawText(
 
   // Draw fill on top
   ctx.fillStyle = layer.textColor ?? '#ffffff';
-  ctx.shadowBlur = 0; // disable shadow for fill to avoid double-shadow
   for (let i = 0; i < lines.length; i++) {
     ctx.fillText(lines[i], x, startY + i * lineHeight);
   }
