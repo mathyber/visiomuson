@@ -63,7 +63,7 @@ export default function App() {
   const [isDragOver, setIsDragOver] = useState(false);
   // Visual settings
   const [layers, setLayers] = useState<Layer[]>([
-    { id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM } },
+    { id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM }, visible: true },
   ]);
   const [volume, setVolume] = useState(() => {
     const saved = localStorage.getItem('ml_volume');
@@ -249,7 +249,7 @@ export default function App() {
 
   const handleLayerAdd = useCallback((type: 'effect' | 'image' = 'effect') => {
     setLayers(prev => {
-const base = { id: crypto.randomUUID(), opacity: 0.8, transform: { ...DEFAULT_TRANSFORM } };
+      const base = { id: crypto.randomUUID(), opacity: 0.8, transform: { ...DEFAULT_TRANSFORM }, visible: true };
       if (type === 'image') {
         return [...prev, { ...base, layerType: 'image' as const, blendMode: 'source-over', fit: 'contain' as const, pulse: false, pulseIntensity: 0.3 }];
       }
@@ -444,6 +444,7 @@ const base = { id: crypto.randomUUID(), opacity: 0.8, transform: { ...DEFAULT_TR
       const normalized = (s.layers as Layer[]).map((layer) => ({
         ...layer,
         transform: layer.transform ?? { ...DEFAULT_TRANSFORM },
+        visible: layer.visible ?? true,
       }));
       setLayers(normalized);
     }
@@ -548,9 +549,10 @@ const base = { id: crypto.randomUUID(), opacity: 0.8, transform: { ...DEFAULT_TR
   const renderResW = Math.round(renderResH * renderAr[0] / renderAr[1]);
   const renderW = renderResW % 2 === 0 ? renderResW : renderResW - 1;
   const renderH = renderResH % 2 === 0 ? renderResH : renderResH - 1;
+  const renderLayers = layers.filter(layer => layer.visible !== false);
 
   const renderSettings: RenderSettings = {
-    layers,
+    layers: renderLayers,
     transform: transform as unknown as Record<string, unknown>,
     backgroundColor,
     sensitivity,
@@ -576,7 +578,7 @@ const base = { id: crypto.randomUUID(), opacity: 0.8, transform: { ...DEFAULT_TR
         onProjectSave={handleProjectSave}
         onProjectClear={() => {
           setCurrentProject(null);
-          setLayers([{ id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM } }]);
+          setLayers([{ id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM }, visible: true }]);
           setBackgroundColor('#0a0a0f');
           setSensitivity(1);
           setSmoothing(0.8);

@@ -1117,6 +1117,10 @@ select:focus {
 }
 .layer-item:last-child { margin-bottom: 0; }
 .layer-item.layer-drag-over { border-color: var(--accent); }
+.layer-item.layer-hidden .layer-preview,
+.layer-item.layer-hidden .layer-info {
+  opacity: 0.45;
+}
 
 /* Compact header row */
 .layer-row {

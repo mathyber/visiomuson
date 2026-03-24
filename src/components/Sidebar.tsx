@@ -2,7 +2,7 @@ import { useRef, useState, useEffect, useCallback } from 'react';
 import {
   FolderOpen, Mic, MicOff, Monitor, MonitorOff,
   BarChart2, Plus, ImagePlus, Copy, X, RotateCcw,
-  FlipHorizontal, FlipVertical, Circle, Square,
+  FlipHorizontal, FlipVertical, Circle, Square, Eye, EyeOff,
 } from 'lucide-react';
 import { getPaletteNames, getPalette, DEFAULT_PALETTE } from '../visualizer/palettes.js';
 import type { AudioSourceType } from '../audio/types.js';
@@ -236,9 +236,10 @@ export default function Sidebar({
 
         {reversedLayers?.map((layer, index) => {
           const idx = layers.length - 1 - index;
+          const isVisible = layer.visible !== false;
           return <div
             key={layer.id}
-            className={`layer-item${dragOverIdx === idx ? ' layer-drag-over' : ''}`}
+            className={`layer-item${dragOverIdx === idx ? ' layer-drag-over' : ''}${isVisible ? '' : ' layer-hidden'}`}
             onDragOver={(e) => { e.preventDefault(); setDragOverIdx(idx); }}
             onDrop={(e) => { e.preventDefault(); if (dragIdxRef.current !== null && dragIdxRef.current !== idx) { onLayerReorder(dragIdxRef.current, idx); } dragIdxRef.current = null; setDragOverIdx(null); }}
             onDragEnd={() => { dragIdxRef.current = null; setDragOverIdx(null); }}
@@ -285,6 +286,15 @@ export default function Sidebar({
               </div>
 
               <span className="layer-chevron">{expandedIds.has(layer.id) ? '▾' : '▸'}</span>
+
+              <button
+                className="layer-chevron"
+                style={{ padding: 0, width: 22, height: 22, border: 'none', background: 'transparent' }}
+                title={isVisible ? t('hideLayer') : t('showLayer')}
+                onClick={(e) => { e.stopPropagation(); onLayerChange(layer.id, { visible: !isVisible }); }}
+              >
+                {isVisible ? <Eye size={13} /> : <EyeOff size={13} />}
+              </button>
 
               <button
                 className="layer-chevron"
