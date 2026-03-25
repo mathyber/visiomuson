@@ -1,0 +1,139 @@
+import { useRef, useEffect } from 'react';
+import { X } from 'lucide-react';
+import { effectInstances } from '@shared/effects/registry.js';
+import type { EffectName } from '@shared/effects/registry.js';
+import type { AudioData } from '@shared/audioData.js';
+import { getPalette } from '../visualizer/palettes.js';
+import { useT } from '../i18n/index.js';
+import { EffectLayerPreviewData } from './Sidebar.js';
+
+const CARD_W = 180;
+const CARD_H = 100;
+const FREQ_BINS = 128;
+const WAVE_BINS = 256;
+
+function makeFakeAudioData(t: number, bias: { bassBoost: number; trebleBoost: number; speed: number }): AudioData {
+  const st = t * bias.speed;
+  const frequencies = new Float32Array(FREQ_BINS);
+  for (let i = 0; i < FREQ_BINS; i++) {
+    const norm = i / FREQ_BINS;
+    // Low freq boost + sinusoidal movement
+    const baseShape = (1 - norm) * bias.bassBoost + norm * bias.trebleBoost;
+    const wave1 = 0.5 + 0.5 * Math.sin(st * 2.1 + norm * 6.28);
+    const wave2 = 0.5 + 0.5 * Math.sin(st * 3.7 + norm * 12.56 + 1.2);
+    const beat = 0.5 + 0.5 * Math.sin(st * 8.0);
+    frequencies[i] = Math.min(1, Math.max(0, baseShape * (wave1 * 0.5 + wave2 * 0.3 + beat * 0.2)));
+  }
+
+  const waveform = new Float32Array(WAVE_BINS);
+  for (let i = 0; i < WAVE_BINS; i++) {
+    const norm = i / WAVE_BINS;
+    waveform[i] = Math.sin(st * 4.0 + norm * 25.13) * 0.6
+                + Math.sin(st * 7.3 + norm * 12.57) * 0.25
+                + Math.sin(st * 13.1 + norm * 6.28) * 0.15;
+  }
+
+  const bass   = (0.5 + 0.5 * Math.sin(st * 2.0)) * bias.bassBoost;
+  const mid    = 0.4 + 0.4 * Math.sin(st * 3.1 + 1.0);
+  const treble = (0.3 + 0.3 * Math.sin(st * 5.7 + 2.0)) * bias.trebleBoost;
+  const energy = (bass + mid + treble) / 3;
+  const isBeat = Math.sin(st * 8.0) > 0.85;
+
+  return { frequencies, waveform, bass: Math.min(1, bass), mid, treble: Math.min(1, treble), energy, isBeat, bpm: 128 };
+}
+
+// ─── Single effect preview card ───────────────────────────────────────────────
+
+interface CardProps {
+  effectName: EffectName;
+  palette: string[];
+  selected: boolean;
+  label: string;
+  onClick: () => void;
+  bias: { bassBoost: number; trebleBoost: number; speed: number };
+}
+
+function EffectCard({ effectName, palette, selected, label, onClick, bias }: CardProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const rafRef    = useRef<number>(0);
+  const startRef  = useRef<number>(0);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const effect = effectInstances[effectName];
+
+    const frame = (ts: number) => {
+      if (!startRef.current) startRef.current = ts;
+      const t = (ts - startRef.current) / 1000;
+      const data = makeFakeAudioData(t, bias);
+      ctx.clearRect(0, 0, CARD_W, CARD_H);
+      effect.draw(ctx as unknown as import('@shared/canvas.js').Ctx2D, data, CARD_W, CARD_H, palette);
+      rafRef.current = requestAnimationFrame(frame);
+    };
+
+    rafRef.current = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(rafRef.current);
+  }, [effectName, palette]);
+
+  return (
+    <button
+      className={`effect-card${selected ? ' effect-card--selected' : ''}`}
+      onClick={onClick}
+      title={label}
+    >
+      <canvas ref={canvasRef} width={CARD_W} height={CARD_H} className="effect-card-canvas" />
+      <span className="effect-card-label">{label}</span>
+    </button>
+  );
+}
+
+// ─── Modal ────────────────────────────────────────────────────────────────────
+
+interface Props {
+  current: EffectName;
+  paletteName: string;
+  customPalette?: string[];
+  onSelect: (name: EffectName) => void;
+  onClose: () => void;
+  effectLayerPreviewData: EffectLayerPreviewData
+}
+
+export default function EffectPickerModal({ current, paletteName, customPalette, onSelect, onClose, effectLayerPreviewData }: Props) {
+  const {t} = useT();
+  const palette = paletteName === 'custom' && customPalette?.length ? customPalette : getPalette(paletteName);
+
+  // Close on Escape
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [onClose]);
+
+  return (
+    <div className="effect-picker-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="effect-picker-modal">
+        <div className="effect-picker-header">
+          <span className="effect-picker-title">{t('chooseEffect')}</span>
+          <button className="effect-picker-close" onClick={onClose}><X size={16} /></button>
+        </div>
+        <div className="effect-picker-grid">
+          {(Object.keys(effectLayerPreviewData) as EffectName[]).map(name => (
+            <EffectCard
+              key={name}
+              effectName={name}
+              palette={palette}
+              selected={name === current}
+              label={t(effectLayerPreviewData[name].label)}
+              bias={effectLayerPreviewData[name].audioBias}
+              onClick={() => { onSelect(name); onClose(); }}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

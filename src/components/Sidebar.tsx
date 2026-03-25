@@ -16,6 +16,7 @@ import type { ExportResolution, RecordFps, ServerExportFps, RecordQuality, Rende
 import ExportPanel from './ExportPanel.js';
 import VideoSettingsControls from './VideoSettingsControls.js';
 import SidebarSection from './SidebarSection.js';
+import EffectPickerModal from './EffectPickerModal.js';
 import type { RenderSettings, Layer } from '../api/client.js';
 import type { EffectName } from '@shared/effects/registry.js';
 
@@ -27,18 +28,19 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMAGE_MAX_SIZES = [4096, 3072, 2560, 2048, 1536, 1024];
 const SLIDER_RESET_ICON_SIZE = 10;
 
-const effectLayerPreviewData: Record<EffectName, { label: TranslationKey; icon: string }> = {
-  spectrum: { label: 'spectrumBars', icon: '▌' },
-  waveform: { label: 'waveform', icon: '▁' },
-  circular: { label: 'circularSpectrum', icon: '●' },
-  neongrid: { label: 'neonGrid', icon: '█' },
-  hypnovortex: { label: 'hypnoVortex', icon: '🌀' },
-  colorsmoke: { label: 'colorSmoke', icon: '💨' },
-  fire: { label: 'fire', icon: '🔥' },
-  tunnelribbons: { label: 'tunnelRibbons', icon: '⊞' },
+export type EffectLayerPreviewData = Record<EffectName, { label: TranslationKey; icon: string, audioBias: { bassBoost: number; trebleBoost: number; speed: number } }>;
+
+const effectLayerPreviewData: EffectLayerPreviewData = {
+  spectrum:           { label: 'spectrumBars', icon: '▌', audioBias: { bassBoost: 1.0, trebleBoost: 0.6, speed: 1.0 }, },
+  waveform:           { label: 'waveform', icon: '▁', audioBias: { bassBoost: 0.5, trebleBoost: 0.5, speed: 1.2 } },
+  circular:           { label: 'circularSpectrum', icon: '●', audioBias: { bassBoost: 0.8, trebleBoost: 0.8, speed: 0.9 } },
+  neongrid:           { label: 'neonGrid', icon: '█', audioBias: { bassBoost: 1.2, trebleBoost: 0.4, speed: 0.7 } },
+  hypnovortex:        { label: 'hypnoVortex', icon: '🌀', audioBias: { bassBoost: 0.6, trebleBoost: 0.6, speed: 0.5 } },
+  colorsmoke:         { label: 'colorSmoke', icon: '💨', audioBias: { bassBoost: 0.7, trebleBoost: 0.3, speed: 0.6 } },
+  fire:               { label: 'fire', icon: '🔥', audioBias: { bassBoost: 1.4, trebleBoost: 0.3, speed: 1.0 } },
+  tunnelribbons:      { label: 'tunnelRibbons', icon: '⊞', audioBias: { bassBoost: 0.8, trebleBoost: 0.9, speed: 0.8 } },
 } as const;
 
-const effectOptions: { value: EffectName; label: TranslationKey }[] = Object.entries(effectLayerPreviewData).map(([value, { label }]) => ({ value: value as EffectName, label }));
 
 async function compressImageToLimit(file: File): Promise<{ file: File; compressed: boolean }> {
   if (file.size <= MAX_IMAGE_BYTES) return { file, compressed: false };
@@ -277,6 +279,7 @@ export default function Sidebar({
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
   const compressNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [compressNoticeLayerId, setCompressNoticeLayerId] = useState<string | null>(null);
+  const [effectPickerLayerId, setEffectPickerLayerId] = useState<string | null>(null);
 
   useEffect(() => () => {
     if (compressNoticeTimerRef.current !== null) {
@@ -791,14 +794,14 @@ export default function Sidebar({
                   </>
                 ) : (
                   <>
-                    <select
-                      value={layer.effect ?? 'spectrum'}
-                      onChange={e => onLayerChange(layer.id, { effect: e.target.value as EffectName })}
+                    <button
+                      className="effect-trigger-btn"
+                      onClick={() => setEffectPickerLayerId(layer.id)}
                     >
-                      {effectOptions.map(opt => (
-                        <option key={opt.value} value={opt.value}>{t(opt.label)}</option>
-                      ))}
-                    </select>
+                      <span className="effect-trigger-btn-icon">{effectLayerPreviewData[layer.effect ?? 'spectrum']?.icon}</span>
+                      <span className="effect-trigger-btn-name">{t(effectLayerPreviewData[layer.effect ?? 'spectrum']?.label ?? 'spectrumBars')}</span>
+                      <span className="effect-trigger-btn-chevron">▾</span>
+                    </button>
                     <select
                       value={layer.palette ?? 'neon'}
                       onChange={(e) => {
@@ -1256,6 +1259,22 @@ export default function Sidebar({
 
       {/* ── Hotkeys ── */}
       <div id="sb-hotkeys">{t('hotkeys')}</div>
+
+      {/* ── Effect picker modal ── */}
+      {effectPickerLayerId !== null && (() => {
+        const pickerLayer = layers.find(l => l.id === effectPickerLayerId);
+        if (!pickerLayer) return null;
+        return (
+          <EffectPickerModal
+            current={pickerLayer.effect ?? 'spectrum'}
+            paletteName={pickerLayer.palette ?? 'neon'}
+            customPalette={pickerLayer.customPalette}
+            onSelect={name => onLayerChange(effectPickerLayerId, { effect: name })}
+            onClose={() => setEffectPickerLayerId(null)}
+            effectLayerPreviewData={effectLayerPreviewData}
+          />
+        );
+      })()}
 
     </div>
   );

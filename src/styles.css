@@ -1320,6 +1320,170 @@ select:focus {
   font-size: 12px;
 }
 
+/* ============================================================
+   EFFECT PICKER MODAL
+   ============================================================ */
+
+.effect-picker-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 10, 15, 0.80);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3000;
+  backdrop-filter: blur(4px);
+}
+
+.effect-picker-modal {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-width: 860px;
+  width: calc(100vw - 40px);
+  max-height: calc(100vh - 80px);
+  overflow: hidden;
+}
+
+.effect-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.effect-picker-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.effect-picker-close {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-dim);
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.effect-picker-close:hover {
+  background: var(--surface2);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.effect-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+  padding: 14px;
+  overflow-y: auto;
+}
+
+.effect-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 0;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  text-align: left;
+  height: 140px !important;
+}
+
+.effect-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+.effect-card--selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.effect-card--selected:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.effect-card-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 180 / 100;
+  pointer-events: none;
+}
+
+.effect-card-label {
+  padding: 5px 8px;
+  font-size: 11px;
+  color: var(--text-dim);
+  border-top: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--surface);
+}
+
+.effect-card--selected .effect-card-label {
+  color: var(--accent);
+}
+
+/* ─── Effect trigger button (replaces the old select) ─── */
+
+.effect-trigger-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: var(--control-h);
+  padding: 0 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+  overflow: hidden;
+}
+
+.effect-trigger-btn:hover {
+  border-color: var(--border-strong);
+  background: var(--surface2);
+}
+
+.effect-trigger-btn-icon {
+  flex-shrink: 0;
+  color: var(--text-dim);
+}
+
+.effect-trigger-btn-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.effect-trigger-btn-chevron {
+  flex-shrink: 0;
+  color: var(--text-dim);
+}
+
+/* ============================================================ */
+
 .color-add {
   height: 22px;
   padding: 0 6px;
