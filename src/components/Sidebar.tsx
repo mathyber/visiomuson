@@ -12,7 +12,7 @@ import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
 import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
-import type { ExportResolution, RecordFps, ServerExportFps, RecordQuality, RenderJobState } from '../App.js';
+import type { ExportResolution, RecordFps, ServerExportFps, RecordQuality, RenderJobState, LocalRenderState } from '../App.js';
 import ExportPanel from './ExportPanel.js';
 import VideoSettingsControls from './VideoSettingsControls.js';
 import SidebarSection from './SidebarSection.js';
@@ -202,6 +202,8 @@ interface Props {
   renderState: RenderJobState;
   onExport: (settings: RenderSettings) => void;
   onRenderReset: () => void;
+  localRenderState: LocalRenderState;
+  onLocalExport: (fps: number) => void;
 }
 
 function formatRecDuration(ms: number): string {
@@ -251,6 +253,8 @@ export default function Sidebar({
   renderState,
   onExport,
   onRenderReset,
+  localRenderState,
+  onLocalExport,
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { t } = useT();
@@ -1230,6 +1234,8 @@ export default function Sidebar({
             renderState={renderState}
             onExport={onExport}
             onReset={onRenderReset}
+            localRenderState={localRenderState}
+            onLocalExport={onLocalExport}
           />
         </SidebarSection>
       )}

@@ -13,6 +13,7 @@ import CanvasArea, { parseRatio, type AspectRatio } from './components/CanvasAre
 import VisualizerWorkerCtor from './visualizer/VisualizerWorker?worker';
 import { useAuth } from './auth/AuthContext.js';
 import { api, type Project, type RenderSettings, type Layer } from './api/client.js';
+import { startOfflineRender } from './offline/OfflineRenderer.js';
 import AuthModal from './components/AuthModal.js';
 
 export type ExportResolution = 'screen' | '720p' | '1080p' | '1440p' | '4k';
@@ -35,6 +36,12 @@ export type RenderJobState =
   | { phase: 'rendering'; jobId: string; progress: number }
   | { phase: 'done'; jobId: string }
   | { phase: 'error'; jobId: string; message: string };
+
+export type LocalRenderState =
+  | { phase: 'idle' }
+  | { phase: 'rendering'; framesEncoded: number; totalFrames: number }
+  | { phase: 'done' }
+  | { phase: 'error'; message: string };
 
 const RESOLUTION_HEIGHTS: Partial<Record<ExportResolution, number>> = {
   '720p': 720, '1080p': 1080, '1440p': 1440, '4k': 2160,
@@ -108,6 +115,7 @@ export default function App() {
 
   // Server-side render job (survives mode switches)
   const [renderState, setRenderState] = useState<RenderJobState>({ phase: 'idle' });
+  const [localRenderState, setLocalRenderState] = useState<LocalRenderState>({ phase: 'idle' });
 
   const { user } = useAuth();
 
@@ -379,6 +387,43 @@ export default function App() {
     if (renderPollRef.current !== null) { clearInterval(renderPollRef.current); renderPollRef.current = null; }
     setRenderState({ phase: 'idle' });
   }, []);
+
+  const handleLocalExport = useCallback((fps: number) => {
+    const file = loadedFileRef.current;
+    if (!file) return;
+    const bitrate = recordQuality === 'ultra'
+      ? (QUALITY_BITRATES[exportResolution]?.ultra ?? 16_000_000)
+      : (QUALITY_BITRATES[exportResolution]?.high ?? 8_000_000);
+    const resH = RESOLUTION_HEIGHTS[exportResolution] ?? 1080;
+    const ar = parseRatio(aspectRatio) ?? [16, 9];
+    const resW = Math.round(resH * ar[0] / ar[1]);
+    const w = resW % 2 === 0 ? resW : resW - 1;
+    const h = resH % 2 === 0 ? resH : resH - 1;
+    const visibleLayers = layers.filter(l => l.visible !== false);
+    setLocalRenderState({ phase: 'rendering', framesEncoded: 0, totalFrames: 0 });
+    startOfflineRender(
+      file,
+      { layers: visibleLayers, transform, backgroundColor, sensitivity, smoothing, width: w, height: h, fps, videoBitrate: bitrate },
+      {
+        onProgress: (framesEncoded, totalFrames) => {
+          setLocalRenderState({ phase: 'rendering', framesEncoded, totalFrames });
+        },
+        onComplete: (blob) => {
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `musiclights-${Date.now()}.webm`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 2000);
+          setLocalRenderState({ phase: 'done' });
+          setTimeout(() => setLocalRenderState({ phase: 'idle' }), 8000);
+        },
+        onError: (message) => {
+          setLocalRenderState({ phase: 'error', message });
+        },
+      },
+    );
+  }, [layers, transform, backgroundColor, sensitivity, smoothing, exportResolution, aspectRatio, recordQuality]);
 
   const startRecording = useCallback(() => {
     const am = audioManagerRef.current;
@@ -744,6 +789,8 @@ export default function App() {
           renderState={renderState}
           onExport={handleExport}
           onRenderReset={handleRenderReset}
+          localRenderState={localRenderState}
+          onLocalExport={handleLocalExport}
         />
         <div id="canvas-column">
           <CanvasArea

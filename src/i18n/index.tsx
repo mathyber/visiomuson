@@ -145,6 +145,16 @@ const translations = {
     imageTooLarge: 'Image too large to compress under 5MB. Try a smaller image.',
     imageCompressFailed: 'Image compression failed.',
     imageCompressed: 'Compression applied',
+    exportModeLocal: 'On This Device',
+    exportModeServer: 'Via Server',
+    exportModeLocalDesc: 'Renders on your machine using WebCodecs. Faster on powerful hardware, supports up to 120fps, no upload needed. Chrome / Edge only.',
+    exportModeServerDesc: 'Renders on our server. Works on any browser and device, even a potato.',
+    localExportBtn: 'Export Locally',
+    localExportRendering: 'Rendering\u2026',
+    localExportDone: 'Done! Downloading\u2026',
+    localExportError: 'Export failed',
+    localExportReset: 'Close',
+    localExportUnsupported: 'WebCodecs not supported. Use Chrome 94+ or Edge.',
   },
   [LANGS[1]]: {
     loadFile: 'Файл',
@@ -277,6 +287,16 @@ const translations = {
     imageTooLarge: 'Картинку не удалось сжать до 5MB. Попробуй файл поменьше.',
     imageCompressFailed: 'Не удалось сжать картинку.',
     imageCompressed: 'Применено сжатие',
+    exportModeLocal: 'На этом устройстве',
+    exportModeServer: 'Через сервер',
+    exportModeLocalDesc: 'Рендерит прямо у тебя через WebCodecs. Быстро на мощном железе, до 120fps, без загрузки на сервер. Только Chrome / Edge.',
+    exportModeServerDesc: 'Рендерит на нашем сервере. Работает в любом браузере на любом устройстве, хоть на калькуляторе.',
+    localExportBtn: 'Экспорт локально',
+    localExportRendering: 'Рендер\u2026',
+    localExportDone: 'Готово! Скачивание\u2026',
+    localExportError: 'Ошибка экспорта',
+    localExportReset: 'Закрыть',
+    localExportUnsupported: 'WebCodecs не поддерживается. Используй Chrome 94+ или Edge.',
 
   }
 } as const;

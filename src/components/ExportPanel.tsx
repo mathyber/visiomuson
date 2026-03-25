@@ -1,27 +1,33 @@
+import { useState } from 'react';
 import { useT } from '../i18n/index.js';
 import VideoSettingsControls from './VideoSettingsControls.js';
 import type { RenderSettings } from '../api/client.js';
-import type { RenderJobState } from '../App.js';
+import type { RenderJobState, LocalRenderState } from '../App.js';
 
 const RESOLUTIONS = ['720p', '1080p', '1440p', '4k'] as const;
 type ExportResolution = typeof RESOLUTIONS[number];
 
-const FPS_OPTIONS = [30, 60, 120] as const;
-type ExportFps = typeof FPS_OPTIONS[number];
+const SERVER_FPS_OPTIONS = [30, 60, 120] as const;
+type ServerFps = typeof SERVER_FPS_OPTIONS[number];
+
+const LOCAL_FPS_OPTIONS = [30, 60, 120] as const;
+type LocalFps = typeof LOCAL_FPS_OPTIONS[number];
 
 type ExportQuality = 'auto' | 'high' | 'ultra';
 
 interface Props {
   currentSettings: RenderSettings;
   resolution: ExportResolution;
-  fps: ExportFps;
+  fps: ServerFps;
   quality: ExportQuality;
   onResolutionChange: (value: ExportResolution) => void;
-  onFpsChange: (value: ExportFps) => void;
+  onFpsChange: (value: ServerFps) => void;
   onQualityChange: (value: ExportQuality) => void;
   renderState: RenderJobState;
   onExport: (settings: RenderSettings) => void;
   onReset: () => void;
+  localRenderState: LocalRenderState;
+  onLocalExport: (fps: number) => void;
 }
 
 export default function ExportPanel({
@@ -35,64 +41,155 @@ export default function ExportPanel({
   renderState,
   onExport,
   onReset,
+  localRenderState,
+  onLocalExport,
 }: Props) {
   const { t } = useT();
+  const [mode, setMode] = useState<'local' | 'server'>('server');
+  const [localFps, setLocalFps] = useState<LocalFps>(60);
 
-  const handleExport = () => {
+  const webCodecsSupported = typeof VideoEncoder !== 'undefined';
+
+  const handleServerExport = () => {
     onExport({ ...currentSettings, resolution, fps, quality });
   };
 
-  const isRendering = renderState.phase === 'rendering';
+  const isServerRendering = renderState.phase === 'rendering';
+  const isLocalRendering = localRenderState.phase === 'rendering';
+
+  const localProgress = localRenderState.phase === 'rendering' && localRenderState.totalFrames > 0
+    ? Math.round(localRenderState.framesEncoded / localRenderState.totalFrames * 100)
+    : 0;
 
   return (
     <div className="export-panel">
-      <VideoSettingsControls
-        resolution={resolution}
-        resolutionOptions={RESOLUTIONS}
-        onResolutionChange={onResolutionChange}
-        fps={fps}
-        fpsOptions={FPS_OPTIONS}
-        onFpsChange={onFpsChange}
-        quality={quality}
-        onQualityChange={onQualityChange}
-        disabled={isRendering}
-      />
-
-      {renderState.phase === 'idle' && (
+      {/* ── Mode toggle ── */}
+      <div className="sb-row">
         <button
-          className="btn-full"
-          onClick={handleExport}
+          className={`btn-full${mode === 'local' ? ' active' : ''}`}
+          onClick={() => setMode('local')}
         >
-          {t('exportVideo')}
+          {t('exportModeLocal')}
         </button>
-      )}
+        <button
+          className={`btn-full${mode === 'server' ? ' active' : ''}`}
+          onClick={() => setMode('server')}
+        >
+          {t('exportModeServer')}
+        </button>
+      </div>
+      <p style={{ fontSize: 11, color: 'var(--text-muted, #888)', margin: '4px 0 8px', lineHeight: 1.4 }}>
+        {mode === 'local' ? t('exportModeLocalDesc') : t('exportModeServerDesc')}
+      </p>
 
-      {isRendering && (
-        <div className="export-progress">
-          <div className="export-status">{t('exportProgress')}</div>
-          <div className="export-progress-bar">
-            <div
-              className="export-progress-fill"
-              style={{ width: `${renderState.progress}%` }}
-            />
-          </div>
-          <div className="export-status" style={{ opacity: 0.6 }}>{Math.round(renderState.progress)}%</div>
-        </div>
-      )}
+      {mode === 'server' ? (
+        <>
+          <VideoSettingsControls
+            resolution={resolution}
+            resolutionOptions={RESOLUTIONS}
+            onResolutionChange={onResolutionChange}
+            fps={fps}
+            fpsOptions={SERVER_FPS_OPTIONS}
+            onFpsChange={onFpsChange}
+            quality={quality}
+            onQualityChange={onQualityChange}
+            disabled={isServerRendering}
+          />
 
-      {renderState.phase === 'done' && (
-        <div className="export-progress">
-          <div className="export-status export-status--done">{t('exportDone')}</div>
-        </div>
-      )}
+          {renderState.phase === 'idle' && (
+            <button className="btn-full" onClick={handleServerExport}>
+              {t('exportVideo')}
+            </button>
+          )}
 
-      {renderState.phase === 'error' && (
-        <div className="export-progress">
-          <div className="export-status export-status--error">{renderState.message}</div>
-          <button className="btn-full" onClick={onReset} style={{ marginTop: '4px' }}>
-            {t('exportClose')}
-          </button>
-        </div>
+          {isServerRendering && (
+            <div className="export-progress">
+              <div className="export-status">{t('exportProgress')}</div>
+              <div className="export-progress-bar">
+                <div
+                  className="export-progress-fill"
+                  style={{ width: `${renderState.progress}%` }}
+                />
+              </div>
+              <div className="export-status" style={{ opacity: 0.6 }}>{Math.round(renderState.progress)}%</div>
+            </div>
+          )}
+
+          {renderState.phase === 'done' && (
+            <div className="export-progress">
+              <div className="export-status export-status--done">{t('exportDone')}</div>
+            </div>
+          )}
+
+          {renderState.phase === 'error' && (
+            <div className="export-progress">
+              <div className="export-status export-status--error">{renderState.message}</div>
+              <button className="btn-full" onClick={onReset} style={{ marginTop: 4 }}>
+                {t('exportClose')}
+              </button>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {!webCodecsSupported ? (
+            <div className="export-progress">
+              <div className="export-status export-status--error">{t('localExportUnsupported')}</div>
+            </div>
+          ) : (
+            <>
+              <VideoSettingsControls
+                resolution={resolution}
+                resolutionOptions={RESOLUTIONS}
+                onResolutionChange={onResolutionChange}
+                fps={localFps}
+                fpsOptions={LOCAL_FPS_OPTIONS}
+                onFpsChange={setLocalFps}
+                quality={quality}
+                onQualityChange={onQualityChange}
+                disabled={isLocalRendering}
+              />
+
+              {localRenderState.phase === 'idle' && (
+                <button className="btn-full" onClick={() => onLocalExport(localFps)}>
+                  {t('localExportBtn')}
+                </button>
+              )}
+
+              {isLocalRendering && (
+                <div className="export-progress">
+                  <div className="export-status">{t('localExportRendering')}</div>
+                  <div className="export-progress-bar">
+                    <div
+                      className="export-progress-fill"
+                      style={{ width: `${localProgress}%` }}
+                    />
+                  </div>
+                  <div className="export-status" style={{ opacity: 0.6 }}>
+                    {localRenderState.totalFrames > 0
+                      ? `${localRenderState.framesEncoded} / ${localRenderState.totalFrames}`
+                      : `${localProgress}%`}
+                  </div>
+                </div>
+              )}
+
+              {localRenderState.phase === 'done' && (
+                <div className="export-progress">
+                  <div className="export-status export-status--done">{t('localExportDone')}</div>
+                </div>
+              )}
+
+              {localRenderState.phase === 'error' && (
+                <div className="export-progress">
+                  <div className="export-status export-status--error">{localRenderState.message}</div>
+                  <button className="btn-full" onClick={() => onLocalExport(localFps)} style={{ marginTop: 4 }}>
+                    {t('localExportReset')}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </>
       )}
     </div>
   );
