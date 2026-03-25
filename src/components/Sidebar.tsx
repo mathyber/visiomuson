@@ -1216,7 +1216,7 @@ export default function Sidebar({
 
       {/* ── Export (server-side render) ── */}
       {isFileLoaded && (
-        <div className="sb-section">
+        <SidebarSection title={t('exportVideo')}>
           <ExportPanel
             currentSettings={renderSettings}
             resolution={projectResolution}
@@ -1229,7 +1229,7 @@ export default function Sidebar({
             onExport={onExport}
             onReset={onRenderReset}
           />
-        </div>
+        </SidebarSection>
       )}
 
       {/* ── Hotkeys ── */}

@@ -20,7 +20,7 @@ export default function SidebarSection({ title, actions, children, defaultOpen =
           </span>
           <span className="sb-label">{title}</span>
         </div>
-        {actions && (
+        {(open && actions) && (
           <div onClick={e => e.stopPropagation()}>{actions}</div>
         )}
       </div>

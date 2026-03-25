@@ -46,7 +46,6 @@ export default function ExportPanel({
 
   return (
     <div className="export-panel">
-      <div className="sb-label">{t('exportVideo')}</div>
       <VideoSettingsControls
         resolution={resolution}
         resolutionOptions={RESOLUTIONS}
