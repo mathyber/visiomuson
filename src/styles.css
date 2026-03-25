@@ -69,17 +69,11 @@ html, body, #root {
 }
 
 #topbar-logo {
-  font-size: 15px;
-  font-weight: 700;
-  background: linear-gradient(135deg, var(--accent), var(--gradient-secondary));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-  letter-spacing: 1px;
-  text-transform: uppercase;
   text-decoration: none;
   flex-shrink: 0;
   padding-right: 4px;
+  display: flex;
+  align-items: center;
 }
 
 .topbar-sep {
