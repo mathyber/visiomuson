@@ -4,8 +4,9 @@ import { CircularSpectrum } from './CircularSpectrum.js';
 import { NeonGridEffect } from './NeonGridEffect.js';
 import { HypnoVortex } from './HypnoVortex.js';
 import type { BaseEffect } from './BaseEffect.js';
+import { ColorSmokeEffect } from './ColorSmokeEffect.js';
 
-export type EffectName = 'spectrum' | 'waveform' | 'circular' | 'neongrid' | 'hypnovortex';
+export type EffectName = 'spectrum' | 'waveform' | 'circular' | 'neongrid' | 'hypnovortex'| 'colorsmoke';
 
 // Single instances per runtime (main thread / worker / server process).
 export const effectInstances: Record<EffectName, BaseEffect> = {
@@ -14,13 +15,6 @@ export const effectInstances: Record<EffectName, BaseEffect> = {
   circular: new CircularSpectrum(),
   neongrid: new NeonGridEffect(),
   hypnovortex: new HypnoVortex(),
+  colorsmoke: new ColorSmokeEffect(),
 };
-
-export const effectNames: readonly EffectName[] = [
-  'spectrum',
-  'waveform',
-  'circular',
-  'neongrid',
-  'hypnovortex',
-];
 

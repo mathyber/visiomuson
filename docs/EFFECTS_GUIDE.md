@@ -44,7 +44,6 @@ export class MyEffect extends BaseEffect {
 - новый литерал в `EffectName`
 - импорт класса эффекта
 - запись в `effectInstances`
-- (опционально) запись в `effectNames` (если используете список где-то в UI/конфиге)
 
 Пример (фрагмент):
 
@@ -105,7 +104,7 @@ myeffect: { label: 'myEffect', icon: '◉' },
 
 ```txt
 [ ] shared/effects/MyEffect.ts                 — реализация эффекта
-[ ] shared/effects/registry.ts                 — EffectName + effectInstances (+ effectNames)
+[ ] shared/effects/registry.ts                 — EffectName + effectInstances
 [ ] server/src/render/routes.ts                — EFFECT_NAMES (normalizeEffect)
 [ ] server/src/index.ts                        — /api/config.effects
 [ ] src/components/Sidebar.tsx                 — UI список эффектов/превью
