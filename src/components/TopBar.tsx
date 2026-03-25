@@ -28,6 +28,7 @@ export default function TopBar({
   const { logout } = useAuth();
 
   const [projects, setProjects] = useState<Project[]>([]);
+  const projectsReversed = [...projects].reverse();
   const [loadingList, setLoadingList] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [nameValue, setNameValue] = useState(currentProject?.name ?? t('untitledProject'));
@@ -135,7 +136,7 @@ export default function TopBar({
               {!loadingList && projects.length === 0 && (
                 <div className="topbar-dropdown-empty">{t('noProjects')}</div>
               )}
-              {projects.map(p => (
+              {projectsReversed.map(p => (
                 <div
                   key={p.id}
                   className={`topbar-dropdown-item${currentProject?.id === p.id ? ' active' : ''}`}

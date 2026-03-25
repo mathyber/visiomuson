@@ -34,7 +34,14 @@ const DEFAULT_LAYER: Layer = {
   transform: { ...DEFAULT_TRANSFORM },
 };
 
-const EFFECT_NAMES = ['spectrum', 'waveform', 'circular', 'neongrid', 'hypnovortex'] as const;
+const EFFECT_NAMES = [
+  'spectrum', 
+  'waveform', 
+  'circular', 
+  'neongrid',
+  'hypnovortex',
+  'colorsmoke'
+] as const;
 function normalizeEffect(raw: unknown): EffectName {
   const v = typeof raw === 'string' ? raw : 'spectrum';
   return (EFFECT_NAMES as readonly string[]).includes(v) ? (v as EffectName) : 'spectrum';

@@ -36,5 +36,5 @@ export interface Ctx2D {
   textBaseline: string;
   font: string;
   rect(x: number, y: number, w: number, h: number): void;
-  // createRadialGradient(arg0: number, arg1: number, arg2: number, arg3: number, arg4: number, arg5: number): unknown;
+  drawImage: any;
 }
