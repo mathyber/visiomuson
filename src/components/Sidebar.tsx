@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
 import {
-  FolderOpen, Mic, MicOff, Monitor, MonitorOff,
+  FolderOpen, Mic, Monitor,
   BarChart2, Plus, ImagePlus, Type, Copy, X, RotateCcw,
   FlipHorizontal, FlipVertical, Circle, Square, Eye, EyeOff,
   AlignLeft, AlignCenter, AlignRight,
@@ -14,6 +14,7 @@ import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
 import type { ExportResolution, RecordFps, RecordQuality, RenderJobState } from '../App.js';
 import ExportPanel from './ExportPanel.js';
+import VideoSettingsControls from './VideoSettingsControls.js';
 import type { RenderSettings, Layer } from '../api/client.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
@@ -489,9 +490,6 @@ export default function Sidebar({
                 </span>
                 <span className="layer-meta">{Math.round(layer.opacity * 100)}%</span>
               </div>
-
-              <span className="layer-chevron">{expandedIds.has(layer.id) ? '▾' : '▸'}</span>
-
               <button
                 className="layer-chevron"
                 style={{ padding: 0, width: 22, height: 22, border: 'none', background: 'transparent' }}
@@ -1160,24 +1158,24 @@ export default function Sidebar({
         </div>
       </div>
 
-      {/* Background */}
+      {/* ?????? Project settings ?????? */}
       <div className="sb-section">
-        <div className="sb-label">{t('background')}</div>
-        <div className="sb-row" style={{ gap: '8px' }}>
-          <input
-            type="color"
-            value={backgroundColor}
-            onChange={(e) => onBackgroundColorChange(e.target.value)}
-            title={backgroundColor}
-          />
-          <span className="sb-slider-label" style={{ minWidth: '70px' }}>
-            {backgroundColor.toUpperCase()}
-          </span>
+        <div className="sb-label">{t('sectionProject')}</div>
+        <div className="sb-slider-row">
+          <span className="sb-slider-label"><span>{t('background')}</span></span>
+          <div className="sb-row" style={{ gap: '8px' }}>
+            <input
+              type="color"
+              value={backgroundColor}
+              onChange={(e) => onBackgroundColorChange(e.target.value)}
+              title={backgroundColor}
+            />
+            <span className="sb-slider-label" style={{ minWidth: '70px' }}>
+              {backgroundColor.toUpperCase()}
+            </span>
+          </div>
         </div>
-      </div>
 
-      {/* ── Aspect ratio (both modes) ── */}
-      <div className="sb-section">
         <SliderRow label={t('aspectRatio')}>
           <>
             <div className="sb-row" style={{ flexWrap: 'wrap' }}>
@@ -1221,45 +1219,21 @@ export default function Sidebar({
         </SliderRow>
       </div>
 
-      {/* ── Output ── */}
+{/* ── Output ── */}
       <div className="sb-section">
         <div className="sb-label">{t('sectionOutput')}</div>
-        <SliderSelect
-          label={t('exportResolution')}
-          value={exportResolution}
+        <VideoSettingsControls
+          resolution={exportResolution}
+          resolutionOptions={EXPORT_RESOLUTIONS}
+          onResolutionChange={onExportResolutionChange}
+          fps={recordFps}
+          fpsOptions={RECORD_FPS_OPTIONS}
+          onFpsChange={onRecordFpsChange}
+          quality={recordQuality}
+          onQualityChange={onRecordQualityChange}
           disabled={isRecording}
-          onChange={(value) => onExportResolutionChange(value as ExportResolution)}
-        >
-          {EXPORT_RESOLUTIONS.map((r) => (
-            <option key={r} value={r}>
-              {r === 'screen' ? 'Screen' : r.toUpperCase()}
-            </option>
-          ))}
-        </SliderSelect>
-        <SliderRow label={t('recordFps')}>
-          <div className="sb-row">
-            {RECORD_FPS_OPTIONS.map((f) => (
-              <button
-                key={f}
-                className={`btn-full${recordFps === f ? ' active' : ''}`}
-                disabled={isRecording}
-                onClick={() => onRecordFpsChange(f)}
-              >
-                {f}fps
-              </button>
-            ))}
-          </div>
-        </SliderRow>
-        <SliderSelect
-          label={t('recordQuality')}
-          value={recordQuality}
-          disabled={isRecording}
-          onChange={(value) => onRecordQualityChange(value as RecordQuality)}
-        >
-          <option value="auto">{t('qualityAuto')}</option>
-          <option value="high">{t('qualityHigh')}</option>
-          <option value="ultra">{t('qualityUltra')}</option>
-        </SliderSelect>
+          getResolutionLabel={(value) => (value === 'screen' ? 'Screen' : value.toUpperCase())}
+        />
         <div className="sb-row">
           <button
             className={`btn-full${isRecording ? ' recording' : ''}`}

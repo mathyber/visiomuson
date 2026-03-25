@@ -1,9 +1,20 @@
 import { createContext, useContext, useState, useMemo, type ReactNode } from 'react';
 
-export type Lang = 'en' | 'ru';
+export const LANGS = ['en', 'ru'] as const;
+
+export type Lang = typeof LANGS[number];
+
+export const langObjects = LANGS.map(lang => ({
+  value: lang,
+  label: lang.toUpperCase(),
+}));
+
+export const isLang = (value: string): value is Lang => {
+  return (LANGS as readonly string[]).includes(value);
+};
 
 const translations = {
-  en: {
+  [LANGS[0]]: {
     loadFile: 'Load File',
     mic: 'Mic',
     micOn: 'Mic On',
@@ -30,6 +41,7 @@ const translations = {
     sectionAudio: 'Audio',
     sectionVisual: 'Visual',
     sectionOutput: 'Output',
+    sectionProject: 'Project',
     background: 'Background',
     aspectRatio: 'Aspect Ratio',
     fullscreen: 'Fullscreen',
@@ -61,6 +73,7 @@ const translations = {
     saveProject: 'Save',
     loadProject: 'Load',
     newProject: 'New Project',
+    openProject: 'Open Project',
     untitledProject: 'Untitled',
     loginToSave: 'Log in to save projects',
     login: 'Log In',
@@ -135,7 +148,7 @@ const translations = {
     imageCompressFailed: 'Image compression failed.',
     imageCompressed: 'Compression applied',
   },
-  ru: {
+  [LANGS[1]]: {
     loadFile: 'Файл',
     mic: 'Микрофон',
     micOn: 'Микрофон включён',
@@ -162,6 +175,7 @@ const translations = {
     sectionAudio: 'Аудио',
     sectionVisual: 'Визуал',
     sectionOutput: 'Запись',
+    sectionProject: 'Проект',
     background: 'Фон',
     aspectRatio: 'Соотношение сторон',
     fullscreen: 'Полный экран',
@@ -193,6 +207,7 @@ const translations = {
     saveProject: 'Сохранить',
     loadProject: 'Загрузить',
     newProject: 'Новый проект',
+    openProject: 'Открыть проект',
     untitledProject: 'Без названия',
     loginToSave: 'Войдите, чтобы сохранять проекты',
     login: 'Войти',
@@ -279,7 +294,7 @@ interface LangCtx {
 }
 
 const LangContext = createContext<LangCtx>({
-  lang: 'en',
+  lang: LANGS[0],
   setLang: () => undefined,
   t: (key) => key,
 });
@@ -288,8 +303,8 @@ const LANG_KEY = 'ml_lang';
 
 function detectLang(): Lang {
   const saved = localStorage.getItem(LANG_KEY);
-  if (saved === 'ru' || saved === 'en') return saved;
-  return navigator.language.startsWith('ru') ? 'ru' : 'en';
+  if (saved === LANGS[1] || saved === LANGS[0]) return saved;
+  return navigator.language.startsWith(LANGS[1]) ? LANGS[1] : LANGS[0];
 }
 
 export function LangProvider({ children }: { children: ReactNode }) {

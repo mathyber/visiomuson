@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
-import { FilePlus, Save, LogIn, LogOut, X } from 'lucide-react';
+import { FilePlus, Save, LogIn, LogOut, X, FolderOpenDot } from 'lucide-react';
 import { api, type User, type Project } from '../api/client.js';
-import { useT } from '../i18n/index.js';
+import { isLang, langObjects, useT } from '../i18n/index.js';
 import { useAuth } from '../auth/AuthContext.js';
 import type { RenderJobState } from '../App.js';
 
@@ -30,7 +30,6 @@ export default function TopBar({
   const [projects, setProjects] = useState<Project[]>([]);
   const [loadingList, setLoadingList] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
-  const [nameEditing, setNameEditing] = useState(false);
   const [nameValue, setNameValue] = useState(currentProject?.name ?? t('untitledProject'));
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -66,7 +65,6 @@ export default function TopBar({
   }, [projectsOpen]);
 
   const handleNameBlur = () => {
-    setNameEditing(false);
     const trimmed = nameValue.trim() || t('untitledProject');
     setNameValue(trimmed);
   };
@@ -75,7 +73,6 @@ export default function TopBar({
     if (e.key === 'Enter') nameInputRef.current?.blur();
     if (e.key === 'Escape') {
       setNameValue(currentProject?.name ?? t('untitledProject'));
-      setNameEditing(false);
     }
   };
 
@@ -124,42 +121,11 @@ export default function TopBar({
       <a href="/" id="topbar-logo">visiomusonica</a>
 
       <div className="topbar-sep" />
-
       <div className="topbar-project-name-wrap">
-        {nameEditing ? (
-          <input
-            ref={nameInputRef}
-            className="topbar-project-name-input"
-            value={nameValue}
-            autoFocus
-            onChange={e => setNameValue(e.target.value)}
-            onBlur={handleNameBlur}
-            onKeyDown={handleNameKeyDown}
-          />
-        ) : (
-          <span
-            className="topbar-project-name"
-            title={t('clickToRename')}
-            onClick={() => setNameEditing(true)}
-          >
-            {nameValue}
-          </span>
-        )}
-
-        <button className="btn-icon" onClick={handleNewProject} title={t('newProject')}>
-          <FilePlus size={15} />
-        </button>
-        <button
-          className="btn-icon"
-          disabled={saving || !user}
-          title={!user ? t('loginToSave') : t('saveProject')}
-          onClick={handleSave}
-        >
-          <Save size={15} />
-        </button>
-
         <div className="topbar-projects-wrap" ref={dropdownRef}>
-          <button onClick={() => setProjectsOpen(o => !o)}>▾</button>
+          <button className='btn-icon' onClick={() => setProjectsOpen(o => !o)} title={t('openProject')}>
+            <FolderOpenDot size={15} />
+          </button>
 
           {projectsOpen && (
             <div className="topbar-dropdown">
@@ -197,6 +163,27 @@ export default function TopBar({
             </div>
           )}
         </div>
+        <button className="btn-icon" onClick={handleNewProject} title={t('newProject')}>
+          <FilePlus size={15} />
+        </button>
+        <button
+          className="btn-icon"
+          disabled={saving || !user}
+          title={!user ? t('loginToSave') : t('saveProject')}
+          onClick={handleSave}
+        >
+          <Save size={15} />
+        </button>
+      </div>
+      <div className="topbar-project-name-wrap">
+        <input
+          ref={nameInputRef}
+          className="topbar-project-name-input"
+          value={nameValue}
+          onChange={e => setNameValue(e.target.value)}
+          onBlur={handleNameBlur}
+          onKeyDown={handleNameKeyDown}
+        />
       </div>
 
       {renderState.phase === 'rendering' && (
@@ -217,12 +204,20 @@ export default function TopBar({
       )}
 
       <div className="topbar-right">
-        <button
-          className="lang-btn"
-          onClick={() => setLang(lang === 'en' ? 'ru' : 'en')}
+        <select
+          className='topbar-lang-select'
+          value={lang}
+          onChange={(e) => {
+            const value = e.currentTarget.value;
+            if (isLang(value)) setLang(value);
+          }}
         >
-          {lang === 'en' ? 'RU' : 'EN'}
-        </button>
+          {
+            langObjects.map(({ value, label }) => (
+              <option key={value} value={value}>{label}</option>
+            ))
+          }
+        </select>
 
         {user ? (
           <>
