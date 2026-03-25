@@ -1,17 +1,11 @@
 import { Muxer, ArrayBufferTarget } from 'webm-muxer';
-import { SpectrumBars } from '../visualizer/effects/SpectrumBars.js';
-import { Waveform } from '../visualizer/effects/Waveform.js';
-import { CircularSpectrum } from '../visualizer/effects/CircularSpectrum.js';
 import { getPalette } from '../visualizer/palettes.js';
-import type { BaseEffect } from '../visualizer/BaseEffect.js';
-import type { EffectName } from '../visualizer/VisualizerEngine.js';
+import { effectInstances, type EffectName } from '@shared/effects/registry.js';
 import type { EffectTransform } from '../visualizer/transform.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { getFontDef, parseWoff2Url } from '../visualizer/fonts.js';
-import { NeonGridEffect } from '../visualizer/effects/NeonGridEffect.js';
-import { HypnoVortex } from '../visualizer/effects/HypnoVortex.js';
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -32,13 +26,7 @@ type WorkerInMsg = InitMsg | FrameMsg | AudioPCMMsg;
 // Match display-canvas trail at 60fps (keeps 15% per frame) for any record fps
 function trailAlpha(fps: number): number { return 1 - Math.pow(0.15, 60 / fps); }
 
-const EFFECTS: Record<EffectName, BaseEffect> = {
-  spectrum: new SpectrumBars(),
-  waveform: new Waveform(),
-  circular: new CircularSpectrum(),
-  neongrid: new NeonGridEffect(),
-  hypnovortex: new HypnoVortex(),
-};
+const EFFECTS = effectInstances;
 
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
 let canvas: OffscreenCanvas | null = null;

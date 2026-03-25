@@ -1,24 +1,11 @@
 import type { AudioData } from '../audio/types.js';
-import { BaseEffect } from './BaseEffect.js';
-import { SpectrumBars } from './effects/SpectrumBars.js';
-import { Waveform } from './effects/Waveform.js';
-import { CircularSpectrum } from './effects/CircularSpectrum.js';
 import { getPalette } from './palettes.js';
 import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
-import { NeonGridEffect } from './effects/NeonGridEffect.js';
-import { HypnoVortex } from './effects/HypnoVortex.js';
+import { effectInstances, type EffectName } from '@shared/effects/registry.js';
 
-export type EffectName = 'spectrum' | 'waveform' | 'circular' | 'neongrid' | 'hypnovortex';
-
-const EFFECTS: Record<EffectName, BaseEffect> = {
-  spectrum: new SpectrumBars(),
-  waveform: new Waveform(),
-  circular: new CircularSpectrum(),
-  neongrid: new NeonGridEffect(),
-  hypnovortex: new HypnoVortex(),
-};
+const EFFECTS = effectInstances;
 
 function toRgba(color: string, alpha: number): string {
   const hex = color.trim().replace('#', '');

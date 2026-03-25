@@ -11,6 +11,7 @@ import { queue } from './queue.js';
 import { runRenderJob } from './worker.js';
 import type { RenderSettings } from './worker.js';
 import type { Transform, Layer } from './types.js';
+import type { EffectName } from '@shared/effects/registry.js';
 import { config } from '../config.js';
 
 const DEFAULT_TRANSFORM: Transform = {
@@ -32,6 +33,12 @@ const DEFAULT_LAYER: Layer = {
   blendMode: 'source-over',
   transform: { ...DEFAULT_TRANSFORM },
 };
+
+const EFFECT_NAMES = ['spectrum', 'waveform', 'circular', 'neongrid', 'hypnovortex'] as const;
+function normalizeEffect(raw: unknown): EffectName {
+  const v = typeof raw === 'string' ? raw : 'spectrum';
+  return (EFFECT_NAMES as readonly string[]).includes(v) ? (v as EffectName) : 'spectrum';
+}
 
 function parseSettings(raw: unknown): RenderSettings {
   if (!raw || typeof raw !== 'object') {
@@ -112,7 +119,7 @@ function parseSettings(raw: unknown): RenderSettings {
       }
       return {
         ...base,
-        effect: String(l.effect ?? 'spectrum'),
+        effect: normalizeEffect(l.effect),
         palette: String(l.palette ?? 'neon'),
         customPalette: Array.isArray(l.customPalette)
           ? (l.customPalette as unknown[]).filter(c => typeof c === 'string') as string[]
@@ -123,7 +130,7 @@ function parseSettings(raw: unknown): RenderSettings {
     // Backwards compat: single effect/palette fields map to a single default layer
     layers = [{
       ...DEFAULT_LAYER,
-      effect: String(s.effect ?? 'spectrum'),
+      effect: normalizeEffect((s as { effect?: unknown }).effect),
       palette: String(s.palette ?? 'neon'),
     }];
   }

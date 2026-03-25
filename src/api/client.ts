@@ -1,5 +1,5 @@
 import type { EffectTransform } from '../visualizer/transform.js';
-import { EffectName } from '../visualizer/VisualizerEngine.js';
+import type { EffectName } from '@shared/effects/registry.js';
 
 const BASE = '';
 

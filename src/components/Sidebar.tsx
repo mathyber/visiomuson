@@ -17,7 +17,7 @@ import ExportPanel from './ExportPanel.js';
 import VideoSettingsControls from './VideoSettingsControls.js';
 import SidebarSection from './SidebarSection.js';
 import type { RenderSettings, Layer } from '../api/client.js';
-import { EffectName } from '../visualizer/VisualizerEngine.js';
+import type { EffectName } from '@shared/effects/registry.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 

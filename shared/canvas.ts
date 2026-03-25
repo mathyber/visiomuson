@@ -17,6 +17,7 @@ export interface Ctx2D {
   stroke(): void;
   fill(): void;
   createLinearGradient(x0: number, y0: number, x1: number, y1: number): Gradient;
+  createRadialGradient(x0: number, y0: number, r0: number, x1: number, y1: number, r1: number): Gradient;
   fillRect(x: number, y: number, w: number, h: number): void;
   fillText(text: string, x: number, y: number): void;
   strokeText(text: string, x: number, y: number): void;
@@ -24,6 +25,8 @@ export interface Ctx2D {
   // unknown — избегаем конфликта между CanvasGradient|CanvasPattern (DOM) и SKRSContext2D
   fillStyle: unknown;
   strokeStyle: unknown;
+  shadowColor: unknown;
+  shadowBlur: number;
   lineWidth: number;
   lineCap: string;
   lineJoin: string;
@@ -32,8 +35,6 @@ export interface Ctx2D {
   textAlign: string;
   textBaseline: string;
   font: string;
-  // rect(arg0: number, arg1: number, size: number, size1: number): unknown;
+  rect(x: number, y: number, w: number, h: number): void;
   // createRadialGradient(arg0: number, arg1: number, arg2: number, arg3: number, arg4: number, arg5: number): unknown;
-  // shadowColor: string;
-  // shadowBlur: number;
 }

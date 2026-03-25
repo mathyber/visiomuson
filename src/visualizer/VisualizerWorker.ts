@@ -1,16 +1,10 @@
-import { SpectrumBars } from './effects/SpectrumBars.js';
-import { Waveform } from './effects/Waveform.js';
-import { CircularSpectrum } from './effects/CircularSpectrum.js';
 import { getPalette } from './palettes.js';
-import type { BaseEffect } from './BaseEffect.js';
-import type { EffectName } from './VisualizerEngine.js';
+import { effectInstances, type EffectName } from '@shared/effects/registry.js';
 import type { EffectTransform } from './transform.js';
 import { DEFAULT_TRANSFORM } from './transform.js';
 import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { getFontDef, parseWoff2Url } from './fonts.js';
-import { NeonGridEffect } from './effects/NeonGridEffect.js';
-import { HypnoVortex } from './effects/HypnoVortex.js';
 
 // Display canvas runs at ~60fps with trail alpha=0.85 (keeps 15% of previous frame).
 // At a different recording fps, we correct the alpha so trails fade at the same
@@ -35,13 +29,7 @@ function toRgba(color: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-const EFFECTS: Record<EffectName, BaseEffect> = {
-  spectrum: new SpectrumBars(),
-  waveform: new Waveform(),
-  circular: new CircularSpectrum(),
-  neongrid: new NeonGridEffect(),
-  hypnovortex: new HypnoVortex(),
-};
+const EFFECTS = effectInstances;
 
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
 let width = 0;
