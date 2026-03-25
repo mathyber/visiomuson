@@ -73,14 +73,5 @@ export class HypnoVortex extends BaseEffect {
     ctx.fill();
 
     ctx.restore();
-
-    // лёгкая вспышка на бите
-    if (data.isBeat) {
-      ctx.save();
-      ctx.globalAlpha = 0.18;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, width, height);
-      ctx.restore();
-    }
   }
 }
