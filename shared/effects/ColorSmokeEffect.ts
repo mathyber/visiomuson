@@ -18,6 +18,7 @@ export class ColorSmokeEffect extends BaseEffect {
   private particles: SmokeParticle[] = [];
   private textures: CanvasLike[] = [];
   private initialized = false;
+  private lastPaletteKey = '';
 
   private init(width: number, height: number, palette: string[]) {
     // частицы
@@ -70,6 +71,13 @@ export class ColorSmokeEffect extends BaseEffect {
     height: number,
     palette: string[]
   ): void {
+    const paletteKey = palette.join(',');
+
+    if (!this.initialized || paletteKey !== this.lastPaletteKey) {
+      this.init(width, height, palette);
+      this.lastPaletteKey = paletteKey;
+    }
+    
     if (!this.initialized) {
       this.init(width, height, palette);
     }
