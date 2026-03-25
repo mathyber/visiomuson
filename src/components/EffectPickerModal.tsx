@@ -1,4 +1,4 @@
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useMemo } from 'react';
 import { X } from 'lucide-react';
 import { createEffectInstance } from '@shared/effects/registry.js';
 import type { EffectName } from '@shared/effects/registry.js';
@@ -53,39 +53,82 @@ interface CardProps {
   bias: Bias;
 }
 
+// Static timestamp used for the idle snapshot (mid-cycle so it looks lively)
+const STATIC_T = 1.8;
+
 function EffectCard({ effectName, palette, selected, label, onClick, bias }: CardProps) {
   const canvasRef  = useRef<HTMLCanvasElement>(null);
   const rafRef     = useRef<number>(0);
   const startRef   = useRef<number>(0);
+  const hoveredRef = useRef(false);
   // Fresh instance so preview never mutates the shared singleton
   const effectRef  = useRef(createEffectInstance(effectName));
 
+  // Draw a single static frame (used on mount and on mouse-leave)
+  const drawStatic = useRef(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const data = makeFakeAudioData(STATIC_T, bias);
+    ctx.clearRect(0, 0, CARD_W, CARD_H);
+    effectRef.current.draw(ctx as unknown as import('@shared/canvas.js').Ctx2D, data, CARD_W, CARD_H, palette);
+  });
+
+  // Keep drawStatic in sync with current palette/bias without re-running the effect
   useEffect(() => {
+    drawStatic.current = () => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const data = makeFakeAudioData(STATIC_T, bias);
+      ctx.clearRect(0, 0, CARD_W, CARD_H);
+      effectRef.current.draw(ctx as unknown as import('@shared/canvas.js').Ctx2D, data, CARD_W, CARD_H, palette);
+    };
+    // If not hovered, refresh the static frame immediately
+    if (!hoveredRef.current) drawStatic.current();
+  }, [effectName, palette, bias]);
+
+  // Draw static frame on mount
+  useEffect(() => { drawStatic.current(); }, []);
+
+  const startAnimation = () => {
+    if (hoveredRef.current) return;
+    hoveredRef.current = true;
+    startRef.current = 0;
+
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const effect = effectRef.current;
-
     const frame = (ts: number) => {
+      if (!hoveredRef.current) return;
       if (!startRef.current) startRef.current = ts;
       const t = (ts - startRef.current) / 1000;
       const data = makeFakeAudioData(t, bias);
       ctx.clearRect(0, 0, CARD_W, CARD_H);
-      effect.draw(ctx as unknown as import('@shared/canvas.js').Ctx2D, data, CARD_W, CARD_H, palette);
+      effectRef.current.draw(ctx as unknown as import('@shared/canvas.js').Ctx2D, data, CARD_W, CARD_H, palette);
       rafRef.current = requestAnimationFrame(frame);
     };
 
     rafRef.current = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(rafRef.current);
-  }, [effectName, palette]);
+  };
+
+  const stopAnimation = () => {
+    hoveredRef.current = false;
+    cancelAnimationFrame(rafRef.current);
+    drawStatic.current();
+  };
 
   return (
     <button
       className={`effect-card${selected ? ' effect-card--selected' : ''}`}
       onClick={onClick}
       title={label}
+      onMouseEnter={startAnimation}
+      onMouseLeave={stopAnimation}
     >
       <canvas ref={canvasRef} width={CARD_W} height={CARD_H} className="effect-card-canvas" />
       <span className="effect-card-label">{label}</span>
@@ -106,7 +149,10 @@ interface Props {
 
 export default function EffectPickerModal({ current, paletteName, customPalette, onSelect, onClose, effectLayerPreviewData }: Props) {
   const {t} = useT();
-  const palette = paletteName === 'custom' && customPalette?.length ? customPalette : getPalette(paletteName);
+  const palette = useMemo(
+    () => paletteName === 'custom' && customPalette?.length ? customPalette : getPalette(paletteName),
+    [paletteName, customPalette],
+  );
 
   // Close on Escape
   useEffect(() => {
