@@ -477,7 +477,7 @@ export default function Sidebar({
                   }}
                 >
                   <span className="layer-preview-icon">
-                    {layer.effect === 'waveform' ? '〜' : layer.effect === 'circular' ? '◎' : '▌'}
+                    {layer.effect === 'waveform' ? '〜' : layer.effect === 'circular' ? '◎' : layer.effect === 'neongrid' ? '▢' : '▌'}
                   </span>
                 </div>
               )}
@@ -489,7 +489,7 @@ export default function Sidebar({
                     ? (layer.imageName ?? t('imageLayer'))
                     : layer.layerType === 'text'
                     ? (layer.text ? layer.text.split('\n')[0].slice(0, 18) || t('textLayer') : t('textLayer'))
-                    : (layer.effect === 'waveform' ? t('waveform') : layer.effect === 'circular' ? t('circularSpectrum') : t('spectrumBars'))}
+                    : (layer.effect === 'waveform' ? t('waveform') : layer.effect === 'circular' ? t('circularSpectrum') : layer.effect === 'neongrid' ? t('neonGrid') : t('spectrumBars'))}
                 </span>
                 <span className="layer-meta">{Math.round(layer.opacity * 100)}%</span>
               </div>
@@ -784,6 +784,7 @@ export default function Sidebar({
                       <option value="spectrum">{t('spectrumBars')}</option>
                       <option value="waveform">{t('waveform')}</option>
                       <option value="circular">{t('circularSpectrum')}</option>
+                      <option value="neongrid">{t('neonGrid')}</option>
                     </select>
                     <select
                       value={layer.palette ?? 'neon'}

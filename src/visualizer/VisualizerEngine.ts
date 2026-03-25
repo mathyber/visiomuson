@@ -7,13 +7,15 @@ import { getPalette } from './palettes.js';
 import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
+import { NeonGridEffect } from './effects/NeonGridEffect.js';
 
-export type EffectName = 'spectrum' | 'waveform' | 'circular';
+export type EffectName = 'spectrum' | 'waveform' | 'circular' | 'neongrid';
 
 const EFFECTS: Record<EffectName, BaseEffect> = {
   spectrum: new SpectrumBars(),
   waveform: new Waveform(),
   circular: new CircularSpectrum(),
+  neongrid: new NeonGridEffect(),
 };
 
 function toRgba(color: string, alpha: number): string {

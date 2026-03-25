@@ -9,6 +9,7 @@ import { DEFAULT_TRANSFORM } from './transform.js';
 import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { getFontDef, parseWoff2Url } from './fonts.js';
+import { NeonGridEffect } from './effects/NeonGridEffect.js';
 
 // Display canvas runs at ~60fps with trail alpha=0.85 (keeps 15% of previous frame).
 // At a different recording fps, we correct the alpha so trails fade at the same
@@ -37,6 +38,7 @@ const EFFECTS: Record<EffectName, BaseEffect> = {
   spectrum: new SpectrumBars(),
   waveform: new Waveform(),
   circular: new CircularSpectrum(),
+  neongrid: new NeonGridEffect(),
 };
 
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
