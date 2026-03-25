@@ -17,6 +17,8 @@ export class AudioSourceManager {
   private pauseOffset = 0;
   private animationFrameId: number | null = null;
   private listeners = new Map<PlaybackEventType, Set<PlaybackListener>>();
+  private sensitivity = 1.0;
+  private smoothing = 0.8;
 
   private state: PlaybackState = {
     isPlaying: false,
@@ -58,6 +60,8 @@ export class AudioSourceManager {
       this.context = new AudioContext();
       this.analyser = new AudioAnalyser(this.context);
       this.analyser.setVolume(this.state.volume);
+      this.analyser.setSensitivity(this.sensitivity);
+      this.analyser.setSmoothing(this.smoothing);
     }
     return this.context;
   }
@@ -193,10 +197,12 @@ export class AudioSourceManager {
   }
 
   setSensitivity(value: number): void {
+    this.sensitivity = value;
     this.analyser?.setSensitivity(value);
   }
 
   setSmoothing(value: number): void {
+    this.smoothing = value;
     this.analyser?.setSmoothing(value);
   }
 
