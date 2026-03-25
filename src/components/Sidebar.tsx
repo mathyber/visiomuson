@@ -34,6 +34,8 @@ const effectLayerPreviewData: Record<EffectName, { label: TranslationKey; icon: 
   neongrid: { label: 'neonGrid', icon: '█' },
 } as const;
 
+const effectOptions: { value: EffectName; label: TranslationKey }[] = Object.entries(effectLayerPreviewData).map(([value, { label }]) => ({ value: value as EffectName, label }));
+
 async function compressImageToLimit(file: File): Promise<{ file: File; compressed: boolean }> {
   if (file.size <= MAX_IMAGE_BYTES) return { file, compressed: false };
 
@@ -787,12 +789,11 @@ export default function Sidebar({
                   <>
                     <select
                       value={layer.effect ?? 'spectrum'}
-                      onChange={e => onLayerChange(layer.id, { effect: e.target.value })}
+                      onChange={e => onLayerChange(layer.id, { effect: e.target.value as EffectName })}
                     >
-                      <option value="spectrum">{t('spectrumBars')}</option>
-                      <option value="waveform">{t('waveform')}</option>
-                      <option value="circular">{t('circularSpectrum')}</option>
-                      <option value="neongrid">{t('neonGrid')}</option>
+                      {effectOptions.map(opt => (
+                        <option key={opt.value} value={opt.value}>{t(opt.label)}</option>
+                      ))}
                     </select>
                     <select
                       value={layer.palette ?? 'neon'}
