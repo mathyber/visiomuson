@@ -271,6 +271,20 @@ html, body, #root {
   width: 55px !important;
 }
 
+.demo-banner {
+  flex-shrink: 0;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(120, 80, 220, 0.18);
+  border-bottom: 1px solid rgba(140, 100, 255, 0.3);
+  font-size: 11px;
+  color: rgba(180, 150, 255, 0.9);
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+
 /* ============================================================
    SIDEBAR
    ============================================================ */
@@ -602,6 +616,41 @@ button.recording {
 
 .btn-full {
   width: 100%;
+}
+
+/* Connected button group — buttons share borders and form a unified control */
+.btn-group {
+  display: flex;
+}
+.btn-group button {
+  flex: 1;
+}
+.btn-group button + button {
+  margin-left: -1px;
+}
+.btn-group button.active,
+.btn-group button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+/* Inline label + control row */
+.sb-ctrl-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sb-ctrl-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  flex-shrink: 0;
+  width: 76px;
+  white-space: nowrap;
+}
+.sb-ctrl-row select,
+.sb-ctrl-row .btn-group {
+  flex: 1;
+  min-width: 0;
 }
 
 .btn-play {

@@ -64,15 +64,15 @@ export default function ExportPanel({
   return (
     <div className="export-panel">
       {/* ── Mode toggle ── */}
-      <div className="sb-row">
+      <div className="btn-group">
         <button
-          className={`btn-full${mode === 'local' ? ' active' : ''}`}
+          className={mode === 'local' ? 'active' : ''}
           onClick={() => setMode('local')}
         >
           {t('exportModeLocal')}
         </button>
         <button
-          className={`btn-full${mode === 'server' ? ' active' : ''}`}
+          className={mode === 'server' ? 'active' : ''}
           onClick={() => setMode('server')}
         >
           {t('exportModeServer')}

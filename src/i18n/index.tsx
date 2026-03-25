@@ -163,6 +163,8 @@ const translations = {
     localExportUnsupported: 'WebCodecs not supported. Use Chrome 94+ or Edge.',
     demoTrackName: 'Demo',
     projectNotFound: 'Project not found or access denied',
+    demoBanner: 'Demo project — changes are not saved automatically',
+    demoSaveCopy: 'Save as my copy',
   },
   [LANGS[1]]: {
     loadFile: 'Файл',
@@ -313,6 +315,8 @@ const translations = {
     localExportUnsupported: 'WebCodecs не поддерживается. Используй Chrome 94+ или Edge.',
     demoTrackName: 'Демо',
     projectNotFound: 'Проект не найден или доступ запрещён',
+    demoBanner: 'Демо-проект — изменения не сохраняются автоматически',
+    demoSaveCopy: 'Сохранить как свой',
   }
 } as const;
 

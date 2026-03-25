@@ -13,6 +13,7 @@ interface TopBarProps {
   onProjectSave: (name: string) => Promise<void>;
   onProjectClear: () => void;
   renderState: RenderJobState;
+  isDemo?: boolean;
 }
 
 export default function TopBar({
@@ -23,6 +24,7 @@ export default function TopBar({
   onProjectSave,
   onProjectClear,
   renderState,
+  isDemo,
 }: TopBarProps) {
   const { lang, setLang, t } = useT();
   const { logout } = useAuth();
@@ -118,6 +120,12 @@ export default function TopBar({
   };
 
   return (
+    <>
+    {isDemo && (
+      <div className="demo-banner">
+        {t('demoBanner')}
+      </div>
+    )}
     <div id="topbar">
       <a href="/" id="topbar-logo">
         <svg viewBox="0 0 4137 455" height="12" xmlns="http://www.w3.org/2000/svg" aria-label="visiomuson">
@@ -191,7 +199,7 @@ export default function TopBar({
         <button
           className="btn-icon"
           disabled={saving || !user}
-          title={!user ? t('loginToSave') : t('saveProject')}
+          title={!user ? t('loginToSave') : isDemo ? t('demoSaveCopy') : t('saveProject')}
           onClick={handleSave}
         >
           <Save size={15} />
@@ -255,5 +263,6 @@ export default function TopBar({
         )}
       </div>
     </div>
+    </>
   );
 }

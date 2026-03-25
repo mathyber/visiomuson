@@ -104,6 +104,9 @@ export default function App() {
   // Project
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [isDemoMode, setIsDemoMode] = useState(false);
+  const isDemoModeRef = useRef(false);
+  useEffect(() => { isDemoModeRef.current = isDemoMode; }, [isDemoMode]);
   const [pendingUrlProjectId] = useState<string | null>(() => {
     const m = window.location.pathname.match(/^\/projects\/([^/]+)$/);
     return m ? m[1] : null;
@@ -586,7 +589,18 @@ export default function App() {
 
   // Auto-load project from URL after auth resolves
   useEffect(() => {
-    if (authLoading || !pendingUrlProjectId || urlProjectAttemptedRef.current) return;
+    if (!pendingUrlProjectId || urlProjectAttemptedRef.current) return;
+
+    // Demo is public — load immediately, no auth needed
+    if (pendingUrlProjectId === 'demo') {
+      urlProjectAttemptedRef.current = true;
+      api.projects.get('demo')
+        .then(project => { handleProjectLoad(project); setIsDemoMode(true); })
+        .catch(() => window.history.replaceState(null, '', '/'));
+      return;
+    }
+
+    if (authLoading) return;
     if (!user) {
       setShowAuthModal(true);
       return;
@@ -607,18 +621,20 @@ export default function App() {
       smoothing,
       aspectRatio,
     };
-    if (currentProject?.id) {
+    // In demo mode always fork — create a new project instead of updating
+    if (currentProject?.id && !isDemoMode) {
       const updated = await api.projects.update(currentProject.id, { name, settings });
       setCurrentProject(updated);
     } else {
       const created = await api.projects.create({ name, settings });
       setCurrentProject(created);
+      setIsDemoMode(false);
     }
     isDirtyRef.current = false;
-  }, [currentProject, sensitivity, smoothing, aspectRatio, backgroundColor]);
+  }, [currentProject, isDemoMode, sensitivity, smoothing, aspectRatio, backgroundColor]);
 
   const handleAutoSave = useCallback(async () => {
-    if (!isDirtyRef.current || !currentProject || !user) return;
+    if (!isDirtyRef.current || !currentProject || !user || isDemoModeRef.current) return;
     if (debounceTimerRef.current) return; // user is still actively changing
     await handleProjectSave(currentProject.name);
   }, [currentProject, user, handleProjectSave]);
@@ -774,8 +790,10 @@ export default function App() {
         currentProject={currentProject}
         onProjectLoad={handleProjectLoad}
         onProjectSave={handleProjectSave}
+        isDemo={isDemoMode}
         onProjectClear={() => {
           setCurrentProject(null);
+          setIsDemoMode(false);
           setLayers([{ id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM }, visible: true }]);
           setBackgroundColor('#0a0a0f');
           setSensitivity(1);

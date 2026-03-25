@@ -9,7 +9,12 @@
       "Read(//d/my-projects/claude-code/musiclights/server/src/render/**)",
       "Read(//d/my-projects/claude-code/musiclights/src/components/**)",
       "Read(//d/my-projects/claude-code/musiclights/src/audio/**)",
-      "Read(//d/my-projects/claude-code/musiclights/**)"
+      "Read(//d/my-projects/claude-code/musiclights/**)",
+      "Read(//d/tmp/**)",
+      "Bash(node -e \":*)"
+    ],
+    "additionalDirectories": [
+      "D:\\my-projects\\claude-code\\musiclights"
     ]
   }
 }

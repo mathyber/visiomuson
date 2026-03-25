@@ -1153,16 +1153,16 @@ export default function Sidebar({
 
       {/* ── Project settings ── */}
       <SidebarSection title={t('sectionProject')}>
-        <div className="sb-slider-row">
-          <span className="sb-slider-label"><span>{t('background')}</span></span>
-          <div className="sb-row" style={{ gap: '8px' }}>
+        <div className="sb-ctrl-row">
+          <span className="sb-ctrl-label">{t('background')}</span>
+          <div className="sb-row" style={{ gap: '8px', flex: 1 }}>
             <input
               type="color"
               value={backgroundColor}
               onChange={(e) => onBackgroundColorChange(e.target.value)}
               title={backgroundColor}
             />
-            <span className="sb-slider-label" style={{ minWidth: '70px' }}>
+            <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>
               {backgroundColor.toUpperCase()}
             </span>
           </div>
@@ -1170,12 +1170,12 @@ export default function Sidebar({
 
         <SliderRow label={t('aspectRatio')}>
           <>
-            <div className="sb-row" style={{ flexWrap: 'wrap' }}>
+            <div className="btn-group">
               {ASPECT_RATIOS.map((ar) => (
                 <button
                   key={ar}
                   className={aspectRatio === ar ? 'active' : ''}
-                  style={{ flex: '1', padding: '0 6px', fontSize: '11px' }}
+                  style={{ padding: '0 4px', fontSize: '11px' }}
                   onClick={() => onAspectRatioChange(ar)}
                 >
                   {ar}

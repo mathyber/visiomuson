@@ -42,8 +42,8 @@ export default function VideoSettingsControls<R extends string, F extends number
 
   return (
     <>
-      <div className="sb-slider-row">
-        <span className="sb-slider-label"><span>{t('exportResolution')}</span></span>
+      <div className="sb-ctrl-row">
+        <span className="sb-ctrl-label">{t('exportResolution')}</span>
         <select
           value={resolution}
           disabled={disabled}
@@ -57,13 +57,13 @@ export default function VideoSettingsControls<R extends string, F extends number
         </select>
       </div>
 
-      <div className="sb-slider-row">
-        <span className="sb-slider-label"><span>{t('recordFps')}</span></span>
-        <div className="sb-row">
+      <div className="sb-ctrl-row">
+        <span className="sb-ctrl-label">{t('recordFps')}</span>
+        <div className="btn-group">
           {fpsOptions.map((f) => (
             <button
               key={f}
-              className={`btn-full${fps === f ? ' active' : ''}`}
+              className={fps === f ? 'active' : ''}
               disabled={disabled}
               onClick={() => onFpsChange(f)}
             >
@@ -73,8 +73,8 @@ export default function VideoSettingsControls<R extends string, F extends number
         </div>
       </div>
 
-      <div className="sb-slider-row">
-        <span className="sb-slider-label"><span>{t('recordQuality')}</span></span>
+      <div className="sb-ctrl-row">
+        <span className="sb-ctrl-label">{t('recordQuality')}</span>
         <select
           value={quality}
           disabled={disabled}
