@@ -15,58 +15,118 @@ export class ColorSmokeEffect extends BaseEffect {
   readonly name = 'Color Smoke';
 
   private particles: SmokeParticle[] = [];
+  private textures: HTMLCanvasElement[] = [];
   private initialized = false;
 
-  private init(width: number, height: number) {
-    this.particles = Array.from({ length: 25 }).map(() => ({
+  private init(width: number, height: number, palette: string[]) {
+    // частицы
+    this.particles = Array.from({ length: 18 }).map(() => ({
       x: Math.random() * width,
       y: Math.random() * height,
-      r: 50 + Math.random() * 80,
-      vx: (Math.random() - 0.5) * 0.5,
-      vy: (Math.random() - 0.5) * 0.5,
-      colorIndex: Math.floor(Math.random() * 5),
+      r: 80 + Math.random() * 120,
+      vx: (Math.random() - 0.5) * 0.3,
+      vy: (Math.random() - 0.5) * 0.3,
+      colorIndex: Math.floor(Math.random() * palette.length),
     }));
+
+    // создаём текстуры под каждый цвет
+    this.textures = palette.map((color) =>
+      this.createSmokeTexture(color)
+    );
+
     this.initialized = true;
   }
 
-  draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[]): void {
+  private createSmokeTexture(color: string) {
+    const size = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+
+    const ctx = canvas.getContext('2d')!;
+
+    const gradient = ctx.createRadialGradient(
+      size / 2,
+      size / 2,
+      0,
+      size / 2,
+      size / 2,
+      size / 2
+    );
+
+    gradient.addColorStop(0, color);
+    gradient.addColorStop(0.4, color + '88'); // полупрозрачный
+    gradient.addColorStop(1, 'transparent');
+
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, size, size);
+
+    return canvas;
+  }
+
+  draw(
+    ctx: Ctx2D,
+    data: AudioData,
+    width: number,
+    height: number,
+    palette: string[]
+  ): void {
     if (!this.initialized) {
-      this.init(width, height);
+      this.init(width, height, palette);
     }
 
-    // легкий fade вместо полной очистки — дает "шлейф дыма"
-    ctx.fillStyle = 'rgba(0,0,0,0.08)';
-    ctx.fillRect(0, 0, width, height);
-
     const energy = data.energy;
+
+    // мягкое затухание (дымный шлейф)
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.06)';
+    ctx.fillRect(0, 0, width, height);
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
     for (const p of this.particles) {
-      // движение
-      p.x += p.vx * (1 + energy * 2);
-      p.y += p.vy * (1 + energy * 2);
+      // движение (реакция на музыку)
+      const speed = 1 + energy * 2;
 
-      // выход за границы → респавн
-      if (p.x < -100 || p.x > width + 100 || p.y < -100 || p.y > height + 100) {
+      p.x += p.vx * speed;
+      p.y += p.vy * speed;
+
+      // лёгкий дрейф
+      p.vx += (Math.random() - 0.5) * 0.02;
+      p.vy += (Math.random() - 0.5) * 0.02;
+
+      // ограничиваем скорость
+      p.vx *= 0.98;
+      p.vy *= 0.98;
+
+      // респавн
+      if (p.x < -150 || p.x > width + 150 || p.y < -150 || p.y > height + 150) {
         p.x = Math.random() * width;
         p.y = Math.random() * height;
       }
 
-      const color = palette[p.colorIndex % palette.length] ?? '#ffffff';
+      // выбор текстуры
+      const texture =
+        this.textures[p.colorIndex % this.textures.length];
 
-      const radius = p.r * (0.8 + energy * 1.5);
+      // размер + реакция на энергию
+      const radius = p.r * (0.7 + energy * 1.3);
 
-      ctx.beginPath();
-      ctx.globalAlpha = 0.05 + energy * 0.15;
-      ctx.fillStyle = color;
+      // прозрачность
+      ctx.globalAlpha = 0.08 + energy * 0.18;
 
-      // blur-like эффект через много слоев
-      for (let i = 0; i < 3; i++) {
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, radius * (1 + i * 0.3), 0, Math.PI * 2);
-        ctx.fill();
+      // рисуем несколько слоёв → глубина
+      for (let i = 0; i < 2; i++) {
+        const scale = 1 + i * 0.4;
+        const size = radius * 2 * scale;
+
+        ctx.drawImage(
+          texture,
+          p.x - (radius * scale),
+          p.y - (radius * scale),
+          size,
+          size
+        );
       }
     }
 
