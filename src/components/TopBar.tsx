@@ -120,10 +120,10 @@ export default function TopBar({
   return (
     <div id="topbar">
       <a href="/" id="topbar-logo">
-        <svg viewBox="0 0 4137 455" height="15" xmlns="http://www.w3.org/2000/svg" aria-label="visiomuson">
+        <svg viewBox="0 0 4137 455" height="12" xmlns="http://www.w3.org/2000/svg" aria-label="visiomuson">
           <defs>
             <linearGradient id="topbar-logo-grad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="4137" y2="0">
-              <stop offset="0%" stopColor="var(--accent)" />
+              <stop offset="40%" stopColor="var(--accent)" />
               <stop offset="100%" stopColor="var(--gradient-secondary)" />
             </linearGradient>
           </defs>
