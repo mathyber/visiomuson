@@ -1,15 +1,15 @@
-import { createCanvas, loadImage, type Image, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
+import { createCanvas, type Image, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
 import type { AudioData } from './analyzer.js';
 import type { PaletteName } from './palettes.js';
 import { getPalette } from './palettes.js';
 import { SpectrumBars } from './effects/SpectrumBars.js';
 import { Waveform } from './effects/Waveform.js';
 import { CircularSpectrum } from './effects/CircularSpectrum.js';
-import type { Ctx2D } from './effects/BaseEffect.js';
 import type { Layer, Transform } from './types.js';
+import { NeonGridEffect } from './effects/NeonGridEffect.js';
 
 export type { Layer };
-export type EffectName = 'spectrum' | 'waveform' | 'circular';
+export type EffectName = 'spectrum' | 'waveform' | 'circular' | 'neongrid';
 
 export interface RenderSettings {
   layers: Layer[];
@@ -27,6 +27,7 @@ const effectInstances = {
   spectrum: new SpectrumBars(),
   waveform: new Waveform(),
   circular: new CircularSpectrum(),
+  neongrid: new NeonGridEffect(),
 };
 
 /**

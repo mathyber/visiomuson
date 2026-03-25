@@ -10,6 +10,7 @@ import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { getFontDef, parseWoff2Url } from '../visualizer/fonts.js';
+import { NeonGridEffect } from '../visualizer/effects/NeonGridEffect.js';
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -34,6 +35,7 @@ const EFFECTS: Record<EffectName, BaseEffect> = {
   spectrum: new SpectrumBars(),
   waveform: new Waveform(),
   circular: new CircularSpectrum(),
+  neongrid: new NeonGridEffect(),
 };
 
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
