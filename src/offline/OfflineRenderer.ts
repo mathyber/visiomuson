@@ -232,26 +232,34 @@ export async function startOfflineRender(
     // 4. Spawn worker
     const worker = new OfflineRenderWorkerCtor();
 
-    worker.onmessage = (e: MessageEvent) => {
-      const msg = e.data as
-        | { type: 'progress'; framesEncoded: number; totalFrames: number }
-        | { type: 'complete'; buffer: ArrayBuffer }
-        | { type: 'error'; message: string };
-
-      if (msg.type === 'progress') {
-        cbs.onProgress(msg.framesEncoded, msg.totalFrames);
-      } else if (msg.type === 'complete') {
-        worker.terminate();
-        cbs.onComplete(new Blob([msg.buffer], { type: 'video/webm' }));
-      } else {
-        worker.terminate();
-        cbs.onError(msg.message);
-      }
-    };
-    worker.onerror = (e) => cbs.onError(e.message ?? 'Worker error');
-
     // 5. Init worker
     const offCanvas = new OffscreenCanvas(settings.width, settings.height);
+
+    // Wait for 'ready' (images + fonts loaded) before sending frames
+    const workerReady = new Promise<void>((resolve, reject) => {
+      worker.onmessage = (e: MessageEvent) => {
+        const msg = e.data as
+          | { type: 'ready' }
+          | { type: 'progress'; framesEncoded: number; totalFrames: number }
+          | { type: 'complete'; buffer: ArrayBuffer }
+          | { type: 'error'; message: string };
+
+        if (msg.type === 'ready') {
+          resolve();
+        } else if (msg.type === 'progress') {
+          cbs.onProgress(msg.framesEncoded, msg.totalFrames);
+        } else if (msg.type === 'complete') {
+          worker.terminate();
+          cbs.onComplete(new Blob([msg.buffer], { type: 'video/webm' }));
+        } else {
+          worker.terminate();
+          reject(new Error(msg.message));
+          cbs.onError(msg.message);
+        }
+      };
+    });
+    worker.onerror = (e) => cbs.onError(e.message ?? 'Worker error');
+
     worker.postMessage(
       {
         type: 'init',
@@ -266,6 +274,8 @@ export async function startOfflineRender(
       },
       [offCanvas],
     );
+
+    await workerReady;
 
     // 6. Send audio PCM (transfer buffers to avoid copy)
     const leftCopy  = new Float32Array(left);

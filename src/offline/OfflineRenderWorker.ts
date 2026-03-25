@@ -9,6 +9,7 @@ import type { EffectTransform } from '../visualizer/transform.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
+import { getFontDef, parseWoff2Url } from '../visualizer/fonts.js';
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -49,6 +50,11 @@ let framesEncoded = 0;
 let audioReady = false;
 let videoReady = false;
 
+const imageBitmapCache = new Map<string, ImageBitmap>();
+const loadedFonts = new Set<string>();
+
+// ── Helpers ───────────────────────────────────────────────────
+
 function applyTransform(
   c: OffscreenCanvasRenderingContext2D,
   t: EffectTransform,
@@ -79,6 +85,147 @@ function toRgba(color: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+function computeDrawRect(
+  imgW: number, imgH: number,
+  canvasW: number, canvasH: number,
+  fit: Layer['fit'],
+): { dx: number; dy: number; dw: number; dh: number } {
+  switch (fit) {
+    case 'contain': {
+      const s = Math.min(canvasW / imgW, canvasH / imgH);
+      const dw = imgW * s, dh = imgH * s;
+      return { dx: (canvasW - dw) / 2, dy: (canvasH - dh) / 2, dw, dh };
+    }
+    case 'cover': {
+      const s = Math.max(canvasW / imgW, canvasH / imgH);
+      const dw = imgW * s, dh = imgH * s;
+      return { dx: (canvasW - dw) / 2, dy: (canvasH - dh) / 2, dw, dh };
+    }
+    case 'none':
+      return { dx: (canvasW - imgW) / 2, dy: (canvasH - imgH) / 2, dw: imgW, dh: imgH };
+    default: // 'fill'
+      return { dx: 0, dy: 0, dw: canvasW, dh: canvasH };
+  }
+}
+
+function drawText(
+  c: OffscreenCanvasRenderingContext2D,
+  layer: Layer,
+  w: number,
+  h: number,
+  audioData: AudioData | null,
+): void {
+  const text = layer.text ?? '';
+  if (!text) return;
+  const fontSize = Math.round((layer.fontSize ?? 64) * (h / 1080));
+  const fontFamily = layer.fontFamily ?? 'Arial';
+  const fontParts: string[] = [];
+  if (layer.fontStyle === 'italic') fontParts.push('italic');
+  if (layer.fontWeight === 'bold') fontParts.push('bold');
+  fontParts.push(`${fontSize}px`, `"${fontFamily}"`);
+
+  const lines = text.split('\n');
+  const lineHeight = fontSize * 1.25;
+  const textAlign = layer.textAlign ?? 'center';
+
+  const x = w / 2;
+  const y = h / 2;
+
+  const pulseScale = (layer.pulse && audioData)
+    ? 1 + audioData.energy * (layer.pulseIntensity ?? 0.3) * 0.3 * (audioData.isBeat ? 1.5 : 1.0)
+    : 1;
+  if (pulseScale !== 1) {
+    c.save();
+    c.translate(x, y);
+    c.scale(pulseScale, pulseScale);
+    c.translate(-x, -y);
+  }
+
+  c.font = fontParts.join(' ');
+  c.textAlign = textAlign as CanvasTextAlign;
+  c.textBaseline = 'middle';
+
+  const startY = y - ((lines.length - 1) * lineHeight) / 2;
+
+  if (layer.textStrokeEnabled) {
+    c.strokeStyle = toRgba(layer.textStrokeColor ?? '#000000', layer.textStrokeOpacity ?? 1);
+    c.lineWidth = Math.max(1, (layer.textStrokeWidth ?? 3) * (h / 1080));
+    c.lineJoin = 'round';
+    for (let i = 0; i < lines.length; i++) {
+      c.strokeText(lines[i], x, startY + i * lineHeight);
+    }
+  }
+
+  c.fillStyle = layer.textColor ?? '#ffffff';
+  for (let i = 0; i < lines.length; i++) {
+    c.fillText(lines[i], x, startY + i * lineHeight);
+  }
+
+  const textDecoration = layer.textDecoration ?? 'none';
+  if (textDecoration !== 'none') {
+    c.strokeStyle = layer.textColor ?? '#ffffff';
+    c.lineWidth = Math.max(1, fontSize * 0.05);
+    for (let i = 0; i < lines.length; i++) {
+      const lineY = startY + i * lineHeight;
+      const tw = c.measureText(lines[i]).width;
+      let lx = x;
+      if (textAlign === 'center') lx = x - tw / 2;
+      else if (textAlign === 'right') lx = x - tw;
+      const decorY = textDecoration === 'underline' ? lineY + fontSize * 0.55 : lineY;
+      c.beginPath();
+      c.moveTo(lx, decorY);
+      c.lineTo(lx + tw, decorY);
+      c.stroke();
+    }
+  }
+
+  if (pulseScale !== 1) c.restore();
+}
+
+async function syncImageBitmaps(newLayers: Layer[]): Promise<void> {
+  const activeIds = new Set(newLayers.map(l => l.id));
+  for (const [id, bmp] of imageBitmapCache) {
+    if (!activeIds.has(id)) { bmp.close(); imageBitmapCache.delete(id); }
+  }
+  for (const layer of newLayers) {
+    if (layer.layerType !== 'image' || !layer.imageDataUrl) continue;
+    if (imageBitmapCache.has(layer.id)) continue;
+    try {
+      const resp = await fetch(layer.imageDataUrl);
+      const blob = await resp.blob();
+      const bmp = await createImageBitmap(blob);
+      imageBitmapCache.set(layer.id, bmp);
+    } catch { /* skip if image fails to load */ }
+  }
+}
+
+async function syncFonts(newLayers: Layer[]): Promise<void> {
+  for (const layer of newLayers) {
+    if (layer.layerType !== 'text' || !layer.fontFamily) continue;
+    const family = layer.fontFamily;
+    if (loadedFonts.has(family)) continue;
+    const font = getFontDef(family);
+    if (!font || font.source === 'system') { loadedFonts.add(family); continue; }
+    try {
+      let src: string | null = null;
+      if (font.source === 'builtin' && font.builtinFile) {
+        src = `/fonts/${font.builtinFile}`;
+      } else if (font.source === 'google' && font.googleCssUrl) {
+        const css = await fetch(font.googleCssUrl).then(r => r.text());
+        src = parseWoff2Url(css);
+      }
+      if (src) {
+        const face = new FontFace(family, `url(${src})`);
+        await face.load();
+        (self as unknown as { fonts: FontFaceSet }).fonts.add(face);
+      }
+      loadedFonts.add(family);
+    } catch {
+      loadedFonts.add(family);
+    }
+  }
+}
+
 function renderScene(data: AudioData): void {
   if (!ctx) return;
   ctx.save();
@@ -90,12 +237,33 @@ function renderScene(data: AudioData): void {
     ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
     ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
     const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
-    const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
-      ? layer.customPalette
-      : getPalette(layer.palette ?? 'neon');
     applyTransform(ctx, layerTransform, width, height);
     applyTransform(ctx, globalTransform, width, height);
-    EFFECTS[layer.effect as EffectName]?.draw(ctx, data, width, height, palette);
+
+    if (layer.layerType === 'image') {
+      const bmp = imageBitmapCache.get(layer.id);
+      if (bmp) {
+        const intensity = layer.pulseIntensity ?? 0.3;
+        const pulseScale = (layer.pulse && data)
+          ? 1 + data.energy * intensity * 0.3 * (data.isBeat ? 1.5 : 1.0)
+          : 1;
+        const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, width, height, layer.fit);
+        if (pulseScale !== 1) {
+          ctx.translate(width / 2, height / 2);
+          ctx.scale(pulseScale, pulseScale);
+          ctx.translate(-width / 2, -height / 2);
+        }
+        ctx.drawImage(bmp, dx, dy, dw, dh);
+      }
+    } else if (layer.layerType === 'text' || layer.text !== undefined) {
+      drawText(ctx, layer, width, height, data);
+    } else {
+      const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
+        ? layer.customPalette
+        : getPalette(layer.palette ?? 'neon');
+      EFFECTS[layer.effect as EffectName]?.draw(ctx, data, width, height, palette);
+    }
+
     ctx.restore();
   }
   ctx.restore();
@@ -162,6 +330,13 @@ self.onmessage = async (e: MessageEvent<WorkerInMsg>) => {
         sampleRate: msg.audioSampleRate,
         bitrate: 192_000,
       });
+
+      // Load images and fonts before signalling ready so frames render correctly
+      await Promise.all([
+        syncImageBitmaps(msg.layers),
+        syncFonts(msg.layers),
+      ]);
+      self.postMessage({ type: 'ready' });
       break;
     }
 
