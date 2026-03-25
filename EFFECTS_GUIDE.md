@@ -2,25 +2,41 @@
 
 ## Два разных сценария
 
-**Сценарий A: Новый визуальный эффект** — новая анимация в рамках существующего типа слоя `'effect'` (как "spectrum", "waveform", "circular"). Это самый частый случай.
+**Сценарий A: Новый визуальный эффект** — новая анимация в рамках существующего типа слоя `'effect'` (как "spectrum", "waveform", "circular"). Самый частый случай. Один файл реализации работает везде.
 
-**Сценарий B: Новый тип слоя** — совершенно новая категория слоёв (как `'image'` или `'text'`). Это сложнее, требует изменений в 8 местах.
+**Сценарий B: Новый тип слоя** — совершенно новая категория слоёв (как `'image'` или `'text'`). Сложнее, требует изменений в 8 местах.
 
 ---
 
 ## Сценарий A: Новый визуальный эффект
 
-### Шаг 1 — Создать класс эффекта
+### Архитектура shared/
 
-Создай файл в `src/visualizer/effects/`, например `MyEffect.ts`:
+С версии, где появилась папка `shared/`, все эффекты живут в **одном** месте и работают во всех трёх контекстах рендеринга:
+
+```
+shared/effects/MyEffect.ts   ← единственная реализация
+     ↓ ре-экспорт
+src/visualizer/effects/MyEffect.ts       → VisualizerEngine (live preview)
+src/visualizer/effects/MyEffect.ts       → VisualizerWorker (локальная запись)
+server/src/render/effects/MyEffect.ts    → renderer.ts (серверный экспорт)
+```
+
+Тип `Ctx2D` определён в `shared/canvas.ts` как структурный интерфейс — все три canvas-контекста (`CanvasRenderingContext2D`, `OffscreenCanvasRenderingContext2D`, `SKRSContext2D`) автоматически ему удовлетворяют без `implements`.
+
+---
+
+### Шаг 1 — Создать класс в `shared/effects/`
+
+Создай `shared/effects/MyEffect.ts`:
 
 ```typescript
-import type { AudioData } from '../../audio/types.js';
+import { BaseEffect } from './BaseEffect.js';
+import type { Ctx2D } from '../canvas.js';
+import type { AudioData } from '../audioData.js';
 
-type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-
-export class MyEffect {
-  readonly name = 'myeffect';
+export class MyEffect extends BaseEffect {
+  readonly name = 'My Effect';
 
   draw(
     ctx: Ctx2D,
@@ -29,7 +45,7 @@ export class MyEffect {
     height: number,
     palette: string[],
   ): void {
-    // Пример: рисуем круги на каждый бит
+    // Пример: пульсирующий круг на каждый бит
     if (data.isBeat) {
       ctx.fillStyle = palette[0] ?? '#ffffff';
       ctx.beginPath();
@@ -53,45 +69,60 @@ export class MyEffect {
 | `isBeat` | `boolean` | Обнаружен бит в этом кадре |
 | `bpm` | `number` | Оценённый BPM |
 
-**Важно:** на сервере используется `SKRSContext2D` из `@napi-rs/canvas` — он совместим с Canvas API, но **не наследует** от `CanvasRenderingContext2D`. Поэтому сигнатура `draw` принимает `Ctx2D`, а для сервера класс импортируется напрямую без общего базового типа.
+**Canvas API:** `fillStyle` и `strokeStyle` типизированы как `unknown` — это специально, чтобы обойти несовместимость DOM-типов (`CanvasGradient | CanvasPattern`) и napi-rs. Присваивай строку или объект градиента напрямую:
+```typescript
+ctx.fillStyle = '#ff0000';           // OK
+ctx.fillStyle = ctx.createLinearGradient(...); // OK
+```
 
 ---
 
-### Шаг 2 — Зарегистрировать в трёх рендерах
+### Шаг 2 — Создать ре-экспорты
 
-Это **главная боль** — эффект нужно добавить в три файла, иначе он будет работать только в части контекстов.
+Два маленьких файла-прокси, которые просто перенаправляют из shared:
+
+**`src/visualizer/effects/MyEffect.ts`:**
+```typescript
+export { MyEffect } from '@shared/effects/MyEffect.js';
+```
+
+**`server/src/render/effects/MyEffect.ts`:**
+```typescript
+export { MyEffect } from '@shared/effects/MyEffect.js';
+```
+
+---
+
+### Шаг 3 — Зарегистрировать в трёх рендерах
+
+Добавить импорт и запись в словарь `EFFECTS` в трёх файлах:
 
 **`src/visualizer/VisualizerEngine.ts`** (live preview):
 ```typescript
 import { MyEffect } from './effects/MyEffect.js';
 // В словаре EFFECTS:
-const EFFECTS = {
-  spectrum: new SpectrumBars(),
-  waveform: new Waveform(),
-  circular: new CircularSpectrum(),
-  myeffect: new MyEffect(),   // ← добавить
-};
+myeffect: new MyEffect(),
 ```
 
 **`src/visualizer/VisualizerWorker.ts`** (локальная запись):
 ```typescript
 import { MyEffect } from './effects/MyEffect.js';
-// В словаре EFFECTS — та же строка
+// В словаре EFFECTS:
+myeffect: new MyEffect(),
 ```
 
 **`server/src/render/renderer.ts`** (серверный экспорт):
 ```typescript
-import { MyEffect } from '../../visualizer/effects/MyEffect.js'; // путь от сервера
-// В словаре EFFECTS — та же строка
+import { MyEffect } from './effects/MyEffect.js';
+// В словаре EFFECTS:
+myeffect: new MyEffect(),
 ```
-
-> На сервере класс используется с `SKRSContext2D`. TypeScript может ругаться на несовпадение типа — сделай `as unknown as Ctx2D` при вызове либо расширь union в `draw()`.
 
 ---
 
-### Шаг 3 — Добавить в UI
+### Шаг 4 — Добавить в UI
 
-**`src/components/Sidebar.tsx`** — найди блок с dropdown эффектов и добавь опцию:
+**`src/components/Sidebar.tsx`** — найти dropdown с эффектами и добавить опцию:
 ```tsx
 <option value="myeffect">My Effect</option>
 ```
@@ -109,7 +140,9 @@ effectMyeffect: 'Мой Эффект',
 ### Итог для Сценария A — чеклист
 
 ```
-[ ] src/visualizer/effects/MyEffect.ts       — создать класс
+[ ] shared/effects/MyEffect.ts               — создать класс (наследовать BaseEffect)
+[ ] src/visualizer/effects/MyEffect.ts       — ре-экспорт из @shared
+[ ] server/src/render/effects/MyEffect.ts    — ре-экспорт из @shared
 [ ] src/visualizer/VisualizerEngine.ts       — добавить в EFFECTS
 [ ] src/visualizer/VisualizerWorker.ts       — добавить в EFFECTS
 [ ] server/src/render/renderer.ts            — добавить в EFFECTS
@@ -129,7 +162,6 @@ effectMyeffect: 'Мой Эффект',
 ```typescript
 export interface Layer {
   layerType?: 'effect' | 'image' | 'text' | 'particles'; // ← добавить
-  // ... существующие поля ...
   // поля только для particles:
   particleCount?: number;
   particleSpeed?: number;
@@ -145,7 +177,7 @@ particleSpeed?: number;
 
 **3. `server/src/render/routes.ts`** — **КРИТИЧНО**, это ловушка:
 
-`parseSettings()` вручную реконструирует каждый слой. Любое поле, не упомянутое здесь, **молча отбрасывается** и никогда не доходит до рендерера. Добавь блок:
+`parseSettings()` вручную реконструирует каждый слой. Любое поле, не упомянутое здесь, **молча отбрасывается** и никогда не доходит до рендерера. Добавить блок:
 ```typescript
 if (l.layerType === 'particles') {
   return {
@@ -183,10 +215,16 @@ if (l.layerType === 'particles') {
 - `width` × `height` — размер canvas
 - Трансформация (поворот, масштаб, смещение) применена снаружи через `ctx.save()` / `ctx.restore()`
 
-Рисуй как будто canvas чистый, трансформации не нужно применять вручную.
+Рисуй как будто canvas чистый, трансформации не нужно применять вручную. Если эффект делает `ctx.save()` / `ctx.translate()` внутри (как `CircularSpectrum`), не забудь вызвать `ctx.restore()` перед выходом.
 
 ---
 
-## Почему сервер — отдельный файл, а не shared
+## Таблица трёх контекстов рендеринга
 
-Сервер использует `@napi-rs/canvas` (`SKRSContext2D`) — C++ биндинги к Skia. Он **не наследует** от браузерного `CanvasRenderingContext2D`, поэтому общий базовый тип невозможен. Но API практически идентичный — `fillRect`, `arc`, `beginPath`, `fillStyle` и т.д. работают так же. Единственный нюанс: некоторые CSS-специфичные методы могут отсутствовать или вести себя иначе, проверяй в документации `@napi-rs/canvas`.
+| Контекст | Файл | Canvas API |
+|---|---|---|
+| Live preview | `src/visualizer/VisualizerEngine.ts` | `CanvasRenderingContext2D` |
+| Локальная запись | `src/visualizer/VisualizerWorker.ts` | `OffscreenCanvasRenderingContext2D` |
+| Серверный экспорт | `server/src/render/renderer.ts` | `SKRSContext2D` из `@napi-rs/canvas` |
+
+Все три удовлетворяют интерфейсу `Ctx2D` из `shared/canvas.ts` структурно. Реализация эффекта в `shared/` работает во всех трёх без изменений.
