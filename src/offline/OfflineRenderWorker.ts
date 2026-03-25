@@ -228,17 +228,23 @@ async function syncFonts(newLayers: Layer[]): Promise<void> {
 
 function renderScene(data: AudioData): void {
   if (!ctx) return;
+  // Normalize to 1920 logical pixels — matches server renderer and VisualizerWorker
+  const LW = 1920;
+  const scale = width / LW;
+  const lh = Math.round(height / scale);
+
   ctx.save();
+  ctx.scale(scale, scale);
   ctx.fillStyle = toRgba(backgroundColor, bgAlpha);
-  ctx.fillRect(0, 0, width, height);
+  ctx.fillRect(0, 0, LW, lh);
   for (const layer of layers) {
     if (layer.visible === false) continue;
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
     ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
     const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
-    applyTransform(ctx, layerTransform, width, height);
-    applyTransform(ctx, globalTransform, width, height);
+    applyTransform(ctx, layerTransform, LW, lh);
+    applyTransform(ctx, globalTransform, LW, lh);
 
     if (layer.layerType === 'image') {
       const bmp = imageBitmapCache.get(layer.id);
@@ -247,21 +253,21 @@ function renderScene(data: AudioData): void {
         const pulseScale = (layer.pulse && data)
           ? 1 + data.energy * intensity * 0.3 * (data.isBeat ? 1.5 : 1.0)
           : 1;
-        const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, width, height, layer.fit);
+        const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, LW, lh, layer.fit);
         if (pulseScale !== 1) {
-          ctx.translate(width / 2, height / 2);
+          ctx.translate(LW / 2, lh / 2);
           ctx.scale(pulseScale, pulseScale);
-          ctx.translate(-width / 2, -height / 2);
+          ctx.translate(-LW / 2, -lh / 2);
         }
         ctx.drawImage(bmp, dx, dy, dw, dh);
       }
     } else if (layer.layerType === 'text' || layer.text !== undefined) {
-      drawText(ctx, layer, width, height, data);
+      drawText(ctx, layer, LW, lh, data);
     } else {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
         : getPalette(layer.palette ?? 'neon');
-      EFFECTS[layer.effect as EffectName]?.draw(ctx, data, width, height, palette);
+      EFFECTS[layer.effect as EffectName]?.draw(ctx, data, LW, lh, palette);
     }
 
     ctx.restore();

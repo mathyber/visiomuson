@@ -223,16 +223,19 @@ export class VisualizerEngine {
   private loop(): void {
     this.rafId = requestAnimationFrame(() => this.loop());
 
-    const w = this.logicalWidth;
-    const h = this.logicalHeight;
+    // Always render at 1920px logical width so transforms and bar counts match
+    // the recording worker and server renderer exactly.
+    const LW = 1920;
+    const scale = this.canvas.width / LW;
+    const lh = Math.round(this.canvas.height / scale);
 
     this.ctx.save();
-    this.ctx.scale(this.dpr, this.dpr);
+    this.ctx.scale(scale, scale);
 
     // Background fill is not transformed — always covers the full canvas for trail effect
     // Alpha matches server formula: 1 - 0.15^(60/fps), assumes ~60fps RAF
     this.ctx.fillStyle = toRgba(this.backgroundColor, 0.85);
-    this.ctx.fillRect(0, 0, w, h);
+    this.ctx.fillRect(0, 0, LW, lh);
 
     const data = this.getAudioData?.();
     for (const layer of this.layers) {
@@ -241,8 +244,8 @@ export class VisualizerEngine {
       this.ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
       this.ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
       const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
-      this.applyEffectTransform(layerTransform, w, h);
-      this.applyEffectTransform(this.globalTransform, w, h);
+      this.applyEffectTransform(layerTransform, LW, lh);
+      this.applyEffectTransform(this.globalTransform, LW, lh);
 
       if (layer.layerType === 'image') {
         const img = this.imageCache.get(layer.id);
@@ -251,21 +254,21 @@ export class VisualizerEngine {
           const pulseScale = (layer.pulse && data)
             ? 1 + data.energy * intensity * 0.3 * (data.isBeat ? 1.5 : 1.0)
             : 1;
-          const { dx, dy, dw, dh } = computeDrawRect(img.naturalWidth, img.naturalHeight, w, h, layer.fit);
+          const { dx, dy, dw, dh } = computeDrawRect(img.naturalWidth, img.naturalHeight, LW, lh, layer.fit);
           if (pulseScale !== 1) {
-            this.ctx.translate(w / 2, h / 2);
+            this.ctx.translate(LW / 2, lh / 2);
             this.ctx.scale(pulseScale, pulseScale);
-            this.ctx.translate(-w / 2, -h / 2);
+            this.ctx.translate(-LW / 2, -lh / 2);
           }
           this.ctx.drawImage(img, dx, dy, dw, dh);
         }
       } else if (layer.layerType === 'text' || layer.text !== undefined) {
-        drawText(this.ctx, layer, w, h, data ?? null);
+        drawText(this.ctx, layer, LW, lh, data ?? null);
       } else if (data) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
           : getPalette(layer.palette ?? 'neon');
-        EFFECTS[layer.effect as EffectName]?.draw(this.ctx, data, w, h, palette);
+        EFFECTS[layer.effect as EffectName]?.draw(this.ctx, data, LW, lh, palette);
       }
 
       this.ctx.restore();
