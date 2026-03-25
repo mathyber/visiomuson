@@ -614,7 +614,7 @@ export default function Sidebar({
                     {layer.textStrokeEnabled && (
                       <>
                         <div className="sb-row">
-                          <span style={{ fontSize: 11, color: 'var(--text-muted)', flex: 1 }}>{t('textStrokeColor')}</span>
+                          <span className="sb-slider-label" style={{ flex: 1 }}>{t('textStrokeColor')}</span>
                           <input
                             type="color"
                             value={layer.textStrokeColor ?? '#000000'}
