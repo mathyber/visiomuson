@@ -579,13 +579,13 @@ export default function App() {
         return;
       }
 
-      if (isInputFocused) return;
-
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
         e.preventDefault();
         h.handleUndo();
         return;
       }
+
+      if (isInputFocused) return;
 
       switch (e.code) {
         case 'Space': e.preventDefault(); h.handlePlayPause(); break;
