@@ -119,7 +119,7 @@ export default function TopBar({
 
   return (
     <div id="topbar">
-      <a href="/" id="topbar-logo">visiomusonica</a>
+      <a href="/" id="topbar-logo">visiomuson</a>
 
       <div className="topbar-sep" />
       <div className="topbar-project-name-wrap">
