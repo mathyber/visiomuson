@@ -1,6 +1,7 @@
 import { BaseEffect } from './BaseEffect.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
+import { createOffscreenCanvas, type CanvasLike } from '../canvasFactory.js';
 
 type SmokeParticle = {
   x: number;
@@ -15,7 +16,7 @@ export class ColorSmokeEffect extends BaseEffect {
   readonly name = 'Color Smoke';
 
   private particles: SmokeParticle[] = [];
-  private textures: HTMLCanvasElement[] = [];
+  private textures: CanvasLike[] = [];
   private initialized = false;
 
   private init(width: number, height: number, palette: string[]) {
@@ -39,9 +40,7 @@ export class ColorSmokeEffect extends BaseEffect {
 
   private createSmokeTexture(color: string) {
     const size = 256;
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
+    const canvas = createOffscreenCanvas(size, size);
 
     const ctx = canvas.getContext('2d')!;
 

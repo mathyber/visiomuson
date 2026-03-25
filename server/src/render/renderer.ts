@@ -1,4 +1,7 @@
 import { createCanvas, type Image, type Canvas, type SKRSContext2D } from '@napi-rs/canvas';
+import { setCanvasFactory } from '@shared/canvasFactory.js';
+
+setCanvasFactory((w, h) => createCanvas(w, h));
 import type { AudioData } from './analyzer.js';
 import type { PaletteName } from './palettes.js';
 import { getPalette } from './palettes.js';
