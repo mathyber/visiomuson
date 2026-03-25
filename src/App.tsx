@@ -101,6 +101,8 @@ export default function App() {
     { layers, backgroundColor, sensitivity, smoothing, aspectRatio, transform },
   ]);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isDirtyRef = useRef(false);
+  const isFirstDebounceRef = useRef(true);
 
   // Server-side render job (survives mode switches)
   const [renderState, setRenderState] = useState<RenderJobState>({ phase: 'idle' });
@@ -125,16 +127,22 @@ export default function App() {
       const snapshot: VisualSnapshot = { layers, backgroundColor, sensitivity, smoothing, aspectRatio, transform };
       const h = historyRef.current;
       const last = h[h.length - 1];
-      if (last &&
+      if (!(last &&
         last.layers === snapshot.layers &&
         last.backgroundColor === snapshot.backgroundColor &&
         last.sensitivity === snapshot.sensitivity &&
         last.smoothing === snapshot.smoothing &&
         last.aspectRatio === snapshot.aspectRatio &&
         last.transform === snapshot.transform
-      ) return;
-      h.push(snapshot);
-      if (h.length > HISTORY_MAX) h.splice(0, h.length - HISTORY_MAX);
+      )) {
+        h.push(snapshot);
+        if (h.length > HISTORY_MAX) h.splice(0, h.length - HISTORY_MAX);
+      }
+      if (!isFirstDebounceRef.current) {
+        isDirtyRef.current = true;
+      } else {
+        isFirstDebounceRef.current = false;
+      }
     }, 400);
   }, [layers, backgroundColor, sensitivity, smoothing, aspectRatio, transform]);
 
@@ -499,6 +507,8 @@ export default function App() {
     audioManagerRef.current?.setSmoothing(s.smoothing);
     setCurrentProject(project);
     historyRef.current = [];
+    isDirtyRef.current = false;
+    isFirstDebounceRef.current = true;
   }, []);
 
   const handleProjectSave = useCallback(async (name: string) => {
@@ -518,7 +528,14 @@ export default function App() {
       const created = await api.projects.create({ name, settings });
       setCurrentProject(created);
     }
+    isDirtyRef.current = false;
   }, [currentProject, sensitivity, smoothing, aspectRatio, backgroundColor]);
+
+  const handleAutoSave = useCallback(async () => {
+    if (!isDirtyRef.current || !currentProject || !user) return;
+    if (debounceTimerRef.current) return; // user is still actively changing
+    await handleProjectSave(currentProject.name);
+  }, [currentProject, user, handleProjectSave]);
 
   // Opens the auth modal — only called when the user is a guest and wants to log in
   const handleAuthRequest = useCallback(() => {
@@ -546,9 +563,9 @@ export default function App() {
   }, [user, currentProject, handleProjectSave, t]);
 
   // Stable ref trick for keyboard handler (avoids stale closures)
-  const handlersRef = useRef({ handlePlayPause, handleFullscreen, handleRecordToggle, handleUndo, handleGlobalSave });
+  const handlersRef = useRef({ handlePlayPause, handleFullscreen, handleRecordToggle, handleUndo, handleGlobalSave, handleAutoSave });
   useEffect(() => {
-    handlersRef.current = { handlePlayPause, handleFullscreen, handleRecordToggle, handleUndo, handleGlobalSave };
+    handlersRef.current = { handlePlayPause, handleFullscreen, handleRecordToggle, handleUndo, handleGlobalSave, handleAutoSave };
   });
 
   useEffect(() => {
@@ -578,6 +595,24 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Auto-save every 3s if dirty and project exists
+  useEffect(() => {
+    const interval = setInterval(() => {
+      handlersRef.current.handleAutoSave();
+    }, 3000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Block page unload if there are unsaved changes
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!isDirtyRef.current) return;
+      e.preventDefault();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, []);
 
   // Drag and drop
@@ -664,6 +699,8 @@ export default function App() {
           audioManagerRef.current?.setSensitivity(1);
           audioManagerRef.current?.setSmoothing(0.8);
           historyRef.current = [];
+          isDirtyRef.current = false;
+          isFirstDebounceRef.current = true;
         }}
         renderState={renderState}
       />
