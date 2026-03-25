@@ -35,12 +35,13 @@ const DEFAULT_LAYER: Layer = {
 };
 
 const EFFECT_NAMES = [
-  'spectrum', 
-  'waveform', 
-  'circular', 
+  'spectrum',
+  'waveform',
+  'circular',
   'neongrid',
   'hypnovortex',
-  'colorsmoke'
+  'colorsmoke',
+  'fire',
 ] as const;
 function normalizeEffect(raw: unknown): EffectName {
   const v = typeof raw === 'string' ? raw : 'spectrum';

@@ -104,6 +104,11 @@ export default function App() {
   // Project
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [pendingUrlProjectId] = useState<string | null>(() => {
+    const m = window.location.pathname.match(/^\/projects\/([^/]+)$/);
+    return m ? m[1] : null;
+  });
+  const urlProjectAttemptedRef = useRef(false);
 
   // Undo history
   const historyRef = useRef<VisualSnapshot[]>([
@@ -117,7 +122,7 @@ export default function App() {
   const [renderState, setRenderState] = useState<RenderJobState>({ phase: 'idle' });
   const [localRenderState, setLocalRenderState] = useState<LocalRenderState>({ phase: 'idle' });
 
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
 
   // Snapshot of current visual settings for offscreen engine initialization
   const visualSettingsRef = useRef({
@@ -277,11 +282,23 @@ export default function App() {
     }
   }, [isMicActive, t]);
 
-  const handlePlayPause = useCallback(() => {
+  const handlePlayPause = useCallback(async () => {
     const am = audioManagerRef.current;
     if (!am) return;
-    if (am.getState().isPlaying) { am.pause(); } else { am.play(); }
-  }, []);
+    if (am.getState().isPlaying) {
+      am.pause();
+    } else if (am.getState().sourceType === 'none') {
+      try {
+        await am.loadUrl('/demo.mp3');
+        setTrackName(t('demoTrackName'));
+        am.play();
+      } catch {
+        // demo not available
+      }
+    } else {
+      am.play();
+    }
+  }, [t]);
 
   const handleVolumeChange = useCallback((v: number) => {
     audioManagerRef.current?.setVolume(v);
@@ -558,6 +575,28 @@ export default function App() {
     isFirstDebounceRef.current = true;
   }, []);
 
+  // Keep browser URL in sync with the currently open project
+  useEffect(() => {
+    if (!currentProject) return;
+    const path = `/projects/${currentProject.id}`;
+    if (window.location.pathname !== path) {
+      window.history.replaceState(null, '', path);
+    }
+  }, [currentProject]);
+
+  // Auto-load project from URL after auth resolves
+  useEffect(() => {
+    if (authLoading || !pendingUrlProjectId || urlProjectAttemptedRef.current) return;
+    if (!user) {
+      setShowAuthModal(true);
+      return;
+    }
+    urlProjectAttemptedRef.current = true;
+    api.projects.get(pendingUrlProjectId)
+      .then(project => handleProjectLoad(project))
+      .catch(() => window.history.replaceState(null, '', '/'));
+  }, [authLoading, user, pendingUrlProjectId, handleProjectLoad]);
+
   const handleProjectSave = useCallback(async (name: string) => {
     const s = visualSettingsRef.current;
     const settings = {
@@ -748,6 +787,7 @@ export default function App() {
           historyRef.current = [];
           isDirtyRef.current = false;
           isFirstDebounceRef.current = true;
+          window.history.replaceState(null, '', '/');
         }}
         renderState={renderState}
       />
@@ -800,7 +840,7 @@ export default function App() {
           />
           <PlayerBar
             isPlaying={isPlaying}
-            isFileLoaded={sourceType === 'file'}
+            isFileLoaded={sourceType === 'file' || sourceType === 'none'}
             currentTime={currentTime}
             duration={duration}
             volume={volume}

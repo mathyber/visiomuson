@@ -31,6 +31,7 @@ const translations = {
     neonGrid: 'Neon Grid',
     hypnoVortex: 'Hypno Vortex',
     colorSmoke: 'Color Smoke',
+    fire: 'Fire',
     circularSpectrum: 'Circular',
     dropAudioHere: 'Drop audio file here',
     hotkeys: 'Space Play · F Full · R Rec',
@@ -158,6 +159,8 @@ const translations = {
     localExportError: 'Export failed',
     localExportReset: 'Close',
     localExportUnsupported: 'WebCodecs not supported. Use Chrome 94+ or Edge.',
+    demoTrackName: 'Demo',
+    projectNotFound: 'Project not found or access denied',
   },
   [LANGS[1]]: {
     loadFile: 'Файл',
@@ -176,6 +179,7 @@ const translations = {
     neonGrid: 'Неоновая сетка',
     hypnoVortex: 'Гипнотический вихрь',
     colorSmoke: 'Цветной дым',
+    fire: 'Огонь',
     circularSpectrum: 'Круговой спектр',
     dropAudioHere: 'Перетащи аудио сюда',
     hotkeys: 'Пробел — воспроизведение · F — полный экран · R — запись',
@@ -303,7 +307,8 @@ const translations = {
     localExportError: 'Ошибка экспорта',
     localExportReset: 'Закрыть',
     localExportUnsupported: 'WebCodecs не поддерживается. Используй Chrome 94+ или Edge.',
-
+    demoTrackName: 'Демо',
+    projectNotFound: 'Проект не найден или доступ запрещён',
   }
 } as const;
 

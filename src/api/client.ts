@@ -50,6 +50,7 @@ export const api = {
   },
   projects: {
     list: () => request<Project[]>('/api/projects'),
+    get: (id: string) => request<Project>(`/api/projects/${id}`),
     create: (data: Partial<Project>) =>
       request<Project>('/api/projects', { method: 'POST', body: JSON.stringify(data) }),
     update: (id: string, data: Partial<Project>) =>

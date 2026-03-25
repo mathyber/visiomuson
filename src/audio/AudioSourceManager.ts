@@ -66,6 +66,23 @@ export class AudioSourceManager {
     return this.context;
   }
 
+  async loadUrl(url: string): Promise<void> {
+    await this.stopAll();
+    const ctx = this.ensureContext();
+    const response = await fetch(url);
+    const arrayBuffer = await response.arrayBuffer();
+    this.audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+    this.pauseOffset = 0;
+    this.state = {
+      ...this.state,
+      isPlaying: false,
+      currentTime: 0,
+      duration: this.audioBuffer.duration,
+      sourceType: 'file',
+    };
+    this.emit('statechange');
+  }
+
   async loadFile(file: File): Promise<void> {
     await this.stopAll();
     const ctx = this.ensureContext();
