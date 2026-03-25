@@ -6,7 +6,7 @@ import type { RenderJobState } from '../App.js';
 const RESOLUTIONS = ['720p', '1080p', '1440p', '4k'] as const;
 type ExportResolution = typeof RESOLUTIONS[number];
 
-const FPS_OPTIONS = [30, 60] as const;
+const FPS_OPTIONS = [30, 60, 120] as const;
 type ExportFps = typeof FPS_OPTIONS[number];
 
 type ExportQuality = 'auto' | 'high' | 'ultra';

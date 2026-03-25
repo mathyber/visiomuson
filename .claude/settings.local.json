@@ -3,7 +3,12 @@
     "allow": [
       "Bash(npm install:*)",
       "Bash(npx tsc:*)",
-      "Bash(npm run:*)"
+      "Bash(npm run:*)",
+      "Read(//d/my-projects/claude-code/musiclights/src/api/**)",
+      "Read(//d/my-projects/claude-code/musiclights/src/visualizer/**)",
+      "Read(//d/my-projects/claude-code/musiclights/server/src/render/**)",
+      "Read(//d/my-projects/claude-code/musiclights/src/components/**)",
+      "Read(//d/my-projects/claude-code/musiclights/src/audio/**)"
     ]
   }
 }

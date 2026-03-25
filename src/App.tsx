@@ -17,6 +17,7 @@ import AuthModal from './components/AuthModal.js';
 
 export type ExportResolution = 'screen' | '720p' | '1080p' | '1440p' | '4k';
 export type RecordFps = 30 | 60;
+export type ServerExportFps = 30 | 60 | 120;
 export type RecordQuality = 'auto' | 'high' | 'ultra';
 
 type VisualSnapshot = {
@@ -87,6 +88,7 @@ export default function App() {
   const [transform, setTransform] = useState<EffectTransform>({ ...DEFAULT_TRANSFORM });
   const [exportResolution, setExportResolution] = useState<ExportResolution>('1080p');
   const [recordFps, setRecordFps] = useState<RecordFps>(60);
+  const [serverExportFps, setServerExportFps] = useState<ServerExportFps>(60);
   const [recordQuality, setRecordQuality] = useState<RecordQuality>('high');
   const [loop, setLoop] = useState(false);
   // keep ref in sync so the ended handler (created once) reads current value
@@ -670,7 +672,7 @@ export default function App() {
     sensitivity,
     smoothing,
     resolution: exportResolution,
-    fps: recordFps,
+    fps: serverExportFps,
     quality: recordQuality,
     width: renderW,
     height: renderH,
@@ -733,6 +735,8 @@ export default function App() {
           onExportResolutionChange={setExportResolution}
           recordFps={recordFps}
           onRecordFpsChange={setRecordFps}
+          serverExportFps={serverExportFps}
+          onServerExportFpsChange={setServerExportFps}
           recordQuality={recordQuality}
           onRecordQualityChange={setRecordQuality}
           onRecordToggle={handleRecordToggle}

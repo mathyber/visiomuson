@@ -12,7 +12,7 @@ import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
 import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
-import type { ExportResolution, RecordFps, RecordQuality, RenderJobState } from '../App.js';
+import type { ExportResolution, RecordFps, ServerExportFps, RecordQuality, RenderJobState } from '../App.js';
 import ExportPanel from './ExportPanel.js';
 import VideoSettingsControls from './VideoSettingsControls.js';
 import SidebarSection from './SidebarSection.js';
@@ -192,6 +192,8 @@ interface Props {
   onExportResolutionChange: (r: ExportResolution) => void;
   recordFps: RecordFps;
   onRecordFpsChange: (fps: RecordFps) => void;
+  serverExportFps: ServerExportFps;
+  onServerExportFpsChange: (fps: ServerExportFps) => void;
   recordQuality: RecordQuality;
   onRecordQualityChange: (q: RecordQuality) => void;
   onRecordToggle: () => void;
@@ -240,7 +242,7 @@ export default function Sidebar({
   sourceType, isMicActive, isRecording, recDurationMs,
   layers, sensitivity, smoothing, backgroundColor, aspectRatio, transform,
   exportResolution, onExportResolutionChange,
-  recordFps, onRecordFpsChange, recordQuality, onRecordQualityChange,
+  recordFps, onRecordFpsChange, serverExportFps, onServerExportFpsChange, recordQuality, onRecordQualityChange,
   onFileLoad, onMicToggle, onDisplayToggle, onSensitivityChange, onSmoothingChange,
   onBackgroundColorChange,
   onLayerAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder, onAspectRatioChange, onTransformChange,
@@ -1220,10 +1222,10 @@ export default function Sidebar({
           <ExportPanel
             currentSettings={renderSettings}
             resolution={projectResolution}
-            fps={recordFps}
+            fps={serverExportFps}
             quality={recordQuality}
             onResolutionChange={(value) => onExportResolutionChange(value)}
-            onFpsChange={(value) => onRecordFpsChange(value)}
+            onFpsChange={onServerExportFpsChange}
             onQualityChange={(value) => onRecordQualityChange(value)}
             renderState={renderState}
             onExport={onExport}
