@@ -9,7 +9,7 @@ import imageCompression from 'browser-image-compression';
 import { FONTS } from '../visualizer/fonts.js';
 import { getPaletteNames, getPalette, DEFAULT_PALETTE } from '../visualizer/palettes.js';
 import type { AudioSourceType } from '../audio/types.js';
-import { useT } from '../i18n/index.js';
+import { TranslationKey, useT } from '../i18n/index.js';
 import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
 import type { ExportResolution, RecordFps, ServerExportFps, RecordQuality, RenderJobState, LocalRenderState } from '../App.js';
@@ -17,6 +17,7 @@ import ExportPanel from './ExportPanel.js';
 import VideoSettingsControls from './VideoSettingsControls.js';
 import SidebarSection from './SidebarSection.js';
 import type { RenderSettings, Layer } from '../api/client.js';
+import { EffectName } from '../visualizer/VisualizerEngine.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 
@@ -25,6 +26,13 @@ const RECORD_FPS_OPTIONS: RecordFps[] = [30, 60];
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMAGE_MAX_SIZES = [4096, 3072, 2560, 2048, 1536, 1024];
 const SLIDER_RESET_ICON_SIZE = 10;
+
+const effectLayerPreviewData: Record<EffectName, { label: TranslationKey; icon: string }> = {
+  spectrum: { label: 'spectrumBars', icon: '▌' },
+  waveform: { label: 'waveform', icon: '▁' },
+  circular: { label: 'circularSpectrum', icon: '●' },
+  neongrid: { label: 'neonGrid', icon: '█' },
+} as const;
 
 async function compressImageToLimit(file: File): Promise<{ file: File; compressed: boolean }> {
   if (file.size <= MAX_IMAGE_BYTES) return { file, compressed: false };
@@ -477,7 +485,7 @@ export default function Sidebar({
                   }}
                 >
                   <span className="layer-preview-icon">
-                    {layer.effect === 'waveform' ? '〜' : layer.effect === 'circular' ? '◎' : layer.effect === 'neongrid' ? '▢' : '▌'}
+                    {layer.effect && effectLayerPreviewData[layer.effect]?.icon || '?'}
                   </span>
                 </div>
               )}
@@ -489,7 +497,7 @@ export default function Sidebar({
                     ? (layer.imageName ?? t('imageLayer'))
                     : layer.layerType === 'text'
                     ? (layer.text ? layer.text.split('\n')[0].slice(0, 18) || t('textLayer') : t('textLayer'))
-                    : (layer.effect === 'waveform' ? t('waveform') : layer.effect === 'circular' ? t('circularSpectrum') : layer.effect === 'neongrid' ? t('neonGrid') : t('spectrumBars'))}
+                    : t(!!layer.effect && effectLayerPreviewData[layer.effect]?.label || 'effectLayer')}
                 </span>
                 <span className="layer-meta">{Math.round(layer.opacity * 100)}%</span>
               </div>

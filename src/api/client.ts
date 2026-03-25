@@ -1,4 +1,5 @@
 import type { EffectTransform } from '../visualizer/transform.js';
+import { EffectName } from '../visualizer/VisualizerEngine.js';
 
 const BASE = '';
 
@@ -86,7 +87,7 @@ export interface Layer {
   layerType?: 'effect' | 'image' | 'text';  // undefined means 'effect'
   visible?: boolean;
   // Effect fields
-  effect?: string;
+  effect?: EffectName;
   palette?: string;
   customPalette?: string[];
   // Image fields
