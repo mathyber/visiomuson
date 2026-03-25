@@ -10,6 +10,7 @@ import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { getFontDef, parseWoff2Url } from './fonts.js';
 import { NeonGridEffect } from './effects/NeonGridEffect.js';
+import { HypnoVortex } from './effects/HypnoVortex.js';
 
 // Display canvas runs at ~60fps with trail alpha=0.85 (keeps 15% of previous frame).
 // At a different recording fps, we correct the alpha so trails fade at the same
@@ -39,6 +40,7 @@ const EFFECTS: Record<EffectName, BaseEffect> = {
   waveform: new Waveform(),
   circular: new CircularSpectrum(),
   neongrid: new NeonGridEffect(),
+  hypnovortex: new HypnoVortex(),
 };
 
 let ctx: OffscreenCanvasRenderingContext2D | null = null;

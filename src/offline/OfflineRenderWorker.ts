@@ -11,6 +11,7 @@ import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { getFontDef, parseWoff2Url } from '../visualizer/fonts.js';
 import { NeonGridEffect } from '../visualizer/effects/NeonGridEffect.js';
+import { HypnoVortex } from '../visualizer/effects/HypnoVortex.js';
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -36,6 +37,7 @@ const EFFECTS: Record<EffectName, BaseEffect> = {
   waveform: new Waveform(),
   circular: new CircularSpectrum(),
   neongrid: new NeonGridEffect(),
+  hypnovortex: new HypnoVortex(),
 };
 
 let ctx: OffscreenCanvasRenderingContext2D | null = null;

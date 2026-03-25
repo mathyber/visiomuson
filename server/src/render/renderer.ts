@@ -7,9 +7,10 @@ import { Waveform } from './effects/Waveform.js';
 import { CircularSpectrum } from './effects/CircularSpectrum.js';
 import type { Layer, Transform } from './types.js';
 import { NeonGridEffect } from './effects/NeonGridEffect.js';
+import { HypnoVortex } from './effects/HypnoVortex.js';
 
 export type { Layer };
-export type EffectName = 'spectrum' | 'waveform' | 'circular' | 'neongrid';
+export type EffectName = 'spectrum' | 'waveform' | 'circular' | 'neongrid' | 'hypnovortex';
 
 export interface RenderSettings {
   layers: Layer[];
@@ -28,6 +29,8 @@ const effectInstances = {
   waveform: new Waveform(),
   circular: new CircularSpectrum(),
   neongrid: new NeonGridEffect(),
+  hypnovortex: new HypnoVortex(),
+
 };
 
 /**

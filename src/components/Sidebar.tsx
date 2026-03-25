@@ -32,6 +32,7 @@ const effectLayerPreviewData: Record<EffectName, { label: TranslationKey; icon: 
   waveform: { label: 'waveform', icon: '▁' },
   circular: { label: 'circularSpectrum', icon: '●' },
   neongrid: { label: 'neonGrid', icon: '█' },
+  hypnovortex: { label: 'hypnoVortex', icon: '🌀' },
 } as const;
 
 const effectOptions: { value: EffectName; label: TranslationKey }[] = Object.entries(effectLayerPreviewData).map(([value, { label }]) => ({ value: value as EffectName, label }));

@@ -8,14 +8,16 @@ import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
 import { NeonGridEffect } from './effects/NeonGridEffect.js';
+import { HypnoVortex } from './effects/HypnoVortex.js';
 
-export type EffectName = 'spectrum' | 'waveform' | 'circular' | 'neongrid';
+export type EffectName = 'spectrum' | 'waveform' | 'circular' | 'neongrid' | 'hypnovortex';
 
 const EFFECTS: Record<EffectName, BaseEffect> = {
   spectrum: new SpectrumBars(),
   waveform: new Waveform(),
   circular: new CircularSpectrum(),
   neongrid: new NeonGridEffect(),
+  hypnovortex: new HypnoVortex(),
 };
 
 function toRgba(color: string, alpha: number): string {

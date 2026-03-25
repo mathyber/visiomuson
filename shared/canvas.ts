@@ -32,4 +32,8 @@ export interface Ctx2D {
   textAlign: string;
   textBaseline: string;
   font: string;
+  // rect(arg0: number, arg1: number, size: number, size1: number): unknown;
+  // createRadialGradient(arg0: number, arg1: number, arg2: number, arg3: number, arg4: number, arg5: number): unknown;
+  // shadowColor: string;
+  // shadowBlur: number;
 }
