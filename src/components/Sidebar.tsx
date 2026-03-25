@@ -28,7 +28,8 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMAGE_MAX_SIZES = [4096, 3072, 2560, 2048, 1536, 1024];
 const SLIDER_RESET_ICON_SIZE = 10;
 
-export type EffectLayerPreviewData = Record<EffectName, { label: TranslationKey; icon: string, audioBias: { bassBoost: number; trebleBoost: number; speed: number } }>;
+export type Bias = { bassBoost: number; trebleBoost: number; speed: number };
+export type EffectLayerPreviewData = Record<EffectName, { label: TranslationKey; icon: string, audioBias: Bias }>;
 
 const effectLayerPreviewData: EffectLayerPreviewData = {
   spectrum:           { label: 'spectrumBars', icon: '▌', audioBias: { bassBoost: 1.0, trebleBoost: 0.6, speed: 1.0 }, },
