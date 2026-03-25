@@ -1,13 +1,4 @@
-export interface AudioData {
-  frequencies: Float32Array<ArrayBuffer>;
-  waveform: Float32Array<ArrayBuffer>;
-  bass: number;
-  mid: number;
-  treble: number;
-  energy: number;
-  isBeat: boolean;
-  bpm: number;
-}
+export type { AudioData } from '@shared/audioData.js';
 
 export type AudioSourceType = 'file' | 'microphone' | 'display' | 'none';
 

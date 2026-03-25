@@ -1,16 +1,8 @@
 import { spawn } from 'child_process';
 import { config } from '../config.js';
 
-export interface AudioData {
-  frequencies: Float32Array;
-  waveform: Float32Array;
-  bass: number;
-  mid: number;
-  treble: number;
-  energy: number;
-  isBeat: boolean;
-  bpm: number;
-}
+import type { AudioData } from '@shared/audioData.js';
+export type { AudioData };
 
 const FFT_SIZE = 2048;
 const BEAT_HISTORY = 43;
