@@ -188,16 +188,22 @@ export function renderFrame(
   preloadedImages?: Map<string, Image>,
 ): void {
   const alpha = bgAlpha > 0 ? bgAlpha : trailAlpha(fps);
+  const scale = width / 1920;
+  const lw = 1920;
+  const lh = Math.round(height / scale);
+
+  ctx.save();
+  ctx.scale(scale, scale);
 
   // 1. Trail / background fill
   ctx.fillStyle = toRgba(backgroundColor, alpha);
-  ctx.fillRect(0, 0, width, height);
+  ctx.fillRect(0, 0, lw, lh);
 
   const applyTransform = (t: Transform) => {
-    const cx = width / 2;
-    const cy = height / 2;
-    const ox = (t.offsetX / 100) * (width / 2);
-    const oy = (t.offsetY / 100) * (height / 2);
+    const cx = lw / 2;
+    const cy = lh / 2;
+    const ox = (t.offsetX / 100) * (lw / 2);
+    const oy = (t.offsetY / 100) * (lh / 2);
     ctx.translate(cx + ox, cy + oy);
     ctx.rotate((t.rotation * Math.PI) / 180);
     const sx = t.scale * t.scaleX * (t.mirrorX ? -1 : 1);
@@ -218,20 +224,22 @@ export function renderFrame(
     if (layer.layerType === 'image') {
       const img = preloadedImages?.get(layer.id);
       if (img) {
-        drawImageLayer(ctx, img, layer, frameData, width, height);
+        drawImageLayer(ctx, img, layer, frameData, lw, lh);
       }
     } else if (layer.layerType === 'text' || layer.text !== undefined) {
-      drawText(ctx, layer, width, height, frameData);
+      drawText(ctx, layer, lw, lh, frameData);
     } else {
       const colors = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
         : getPalette(layer.palette as PaletteName);
       const effectInstance = effectInstances[layer.effect as EffectName] ?? effectInstances.spectrum;
-      effectInstance.draw(ctx, frameData, width, height, colors);
+      effectInstance.draw(ctx, frameData, lw, lh, colors);
     }
     ctx.restore();
     ctx.restore();
   }
+
+  ctx.restore();
 }
 
 /**
