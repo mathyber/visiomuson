@@ -2,7 +2,7 @@ import { BaseEffect } from '../BaseEffect.js';
 import type { Ctx2D } from '../BaseEffect.js';
 import type { AudioData } from '../../audio/types.js';
 
-const SEGMENT_COUNT = 180;
+const SEGMENT_COUNT = 100;
 const BASE_RADIUS_RATIO = 0.25;
 const AMPLITUDE_RATIO = 0.35;
 
