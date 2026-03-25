@@ -1,8 +1,10 @@
+import { EffectName } from "./renderer";
+
 export interface Layer {
   id: string;
   layerType?: 'effect' | 'image' | 'text';  // undefined means 'effect'
   // Effect fields
-  effect?: string;   // 'spectrum' | 'waveform' | 'circular' | 'neongrid'
+  effect?: EffectName;
   palette?: string;
   customPalette?: string[];
   // Image fields
