@@ -1,18 +1,18 @@
 import { useRef, useEffect } from 'react';
 import { X } from 'lucide-react';
-import { effectInstances } from '@shared/effects/registry.js';
+import { createEffectInstance } from '@shared/effects/registry.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { AudioData } from '@shared/audioData.js';
 import { getPalette } from '../visualizer/palettes.js';
 import { useT } from '../i18n/index.js';
-import { EffectLayerPreviewData } from './Sidebar.js';
+import { Bias, EffectLayerPreviewData } from './Sidebar.js';
 
 const CARD_W = 180;
 const CARD_H = 100;
 const FREQ_BINS = 128;
 const WAVE_BINS = 256;
 
-function makeFakeAudioData(t: number, bias: { bassBoost: number; trebleBoost: number; speed: number }): AudioData {
+function makeFakeAudioData(t: number, bias: Bias): AudioData {
   const st = t * bias.speed;
   const frequencies = new Float32Array(FREQ_BINS);
   for (let i = 0; i < FREQ_BINS; i++) {
@@ -50,13 +50,15 @@ interface CardProps {
   selected: boolean;
   label: string;
   onClick: () => void;
-  bias: { bassBoost: number; trebleBoost: number; speed: number };
+  bias: Bias;
 }
 
 function EffectCard({ effectName, palette, selected, label, onClick, bias }: CardProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const rafRef    = useRef<number>(0);
-  const startRef  = useRef<number>(0);
+  const canvasRef  = useRef<HTMLCanvasElement>(null);
+  const rafRef     = useRef<number>(0);
+  const startRef   = useRef<number>(0);
+  // Fresh instance so preview never mutates the shared singleton
+  const effectRef  = useRef(createEffectInstance(effectName));
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -64,7 +66,7 @@ function EffectCard({ effectName, palette, selected, label, onClick, bias }: Car
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const effect = effectInstances[effectName];
+    const effect = effectRef.current;
 
     const frame = (ts: number) => {
       if (!startRef.current) startRef.current = ts;

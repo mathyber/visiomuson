@@ -22,3 +22,17 @@ export const effectInstances: Record<EffectName, BaseEffect> = {
   tunnelribbons: new TunnelRibbons(),
 };
 
+/** Creates a fresh, isolated effect instance (for previews that must not share state). */
+export function createEffectInstance(name: EffectName): BaseEffect {
+  switch (name) {
+    case 'spectrum':      return new SpectrumBars();
+    case 'waveform':      return new Waveform();
+    case 'circular':      return new CircularSpectrum();
+    case 'neongrid':      return new NeonGridEffect();
+    case 'hypnovortex':   return new HypnoVortex();
+    case 'colorsmoke':    return new ColorSmokeEffect();
+    case 'fire':          return new FireEffect();
+    case 'tunnelribbons': return new TunnelRibbons();
+  }
+}
+
