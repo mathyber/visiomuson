@@ -20,8 +20,9 @@ export interface Layer {
   textColor?: string;        // hex, default '#ffffff'
   textDecoration?: 'none' | 'underline' | 'line-through';
   textStrokeEnabled?: boolean;
-  textStrokeColor?: string;  // hex, default '#000000'
-  textStrokeWidth?: number;  // in "1080p units", default 3
+  textStrokeColor?: string;    // hex, default '#000000'
+  textStrokeOpacity?: number;  // 0..1, default 1
+  textStrokeWidth?: number;    // in "1080p units", default 3
   textAlign?: 'left' | 'center' | 'right';
   textPositionX?: number;    // 0..100 (% of canvas width), default 50
   textPositionY?: number;    // 0..100 (% of canvas height), default 50

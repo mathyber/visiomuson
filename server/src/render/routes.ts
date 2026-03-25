@@ -94,7 +94,15 @@ function parseSettings(raw: unknown): RenderSettings {
           fontFamily: typeof l.fontFamily === 'string' ? l.fontFamily : 'Arial',
           fontSize: typeof l.fontSize === 'number' ? l.fontSize : 64,
           fontWeight: (l.fontWeight === 'bold' ? 'bold' : 'normal') as 'normal' | 'bold',
+          fontStyle: (l.fontStyle === 'italic' ? 'italic' : 'normal') as 'normal' | 'italic',
           textColor: typeof l.textColor === 'string' ? l.textColor : '#ffffff',
+          textDecoration: (['none', 'underline', 'line-through'] as const).includes(l.textDecoration as 'none')
+            ? l.textDecoration as 'none' | 'underline' | 'line-through'
+            : 'none' as const,
+          textStrokeEnabled: typeof l.textStrokeEnabled === 'boolean' ? l.textStrokeEnabled : false,
+          textStrokeColor: typeof l.textStrokeColor === 'string' ? l.textStrokeColor : '#000000',
+          textStrokeOpacity: typeof l.textStrokeOpacity === 'number' ? Math.max(0, Math.min(1, l.textStrokeOpacity)) : 1,
+          textStrokeWidth: typeof l.textStrokeWidth === 'number' ? l.textStrokeWidth : 3,
           textAlign: (['left', 'center', 'right'] as const).includes(l.textAlign as 'left')
             ? l.textAlign as 'left' | 'center' | 'right'
             : 'center' as const,

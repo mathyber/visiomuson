@@ -92,7 +92,7 @@ function drawText(
   const startY = y - ((lines.length - 1) * lineHeight) / 2;
 
   if (layer.textStrokeEnabled) {
-    c.strokeStyle = layer.textStrokeColor ?? '#000000';
+    c.strokeStyle = toRgba(layer.textStrokeColor ?? '#000000', layer.textStrokeOpacity ?? 1);
     c.lineWidth = Math.max(1, (layer.textStrokeWidth ?? 3) * (h / 1080));
     c.lineJoin = 'round';
     for (let i = 0; i < lines.length; i++) {

@@ -627,6 +627,17 @@ export default function Sidebar({
                         </div>
                         <div className="sb-slider-row">
                           <span className="sb-slider-label">
+                            <span>{t('textStrokeOpacity')}</span>
+                            <span>{Math.round((layer.textStrokeOpacity ?? 1) * 100)}%</span>
+                          </span>
+                          <input
+                            type="range" min="0" max="1" step="0.05"
+                            value={layer.textStrokeOpacity ?? 1}
+                            onChange={e => onLayerChange(layer.id, { textStrokeOpacity: parseFloat(e.target.value) })}
+                          />
+                        </div>
+                        <div className="sb-slider-row">
+                          <span className="sb-slider-label">
                             <span>{t('textStrokeWidth')}</span>
                             <span>{layer.textStrokeWidth ?? 3}px</span>
                           </span>
