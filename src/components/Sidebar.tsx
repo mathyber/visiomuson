@@ -35,6 +35,7 @@ const effectLayerPreviewData: Record<EffectName, { label: TranslationKey; icon: 
   hypnovortex: { label: 'hypnoVortex', icon: '🌀' },
   colorsmoke: { label: 'colorSmoke', icon: '💨' },
   fire: { label: 'fire', icon: '🔥' },
+  tunnelribbons: { label: 'tunnelRibbons', icon: '⊞' },
 } as const;
 
 const effectOptions: { value: EffectName; label: TranslationKey }[] = Object.entries(effectLayerPreviewData).map(([value, { label }]) => ({ value: value as EffectName, label }));

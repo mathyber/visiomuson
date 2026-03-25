@@ -6,8 +6,9 @@ import { HypnoVortex } from './HypnoVortex.js';
 import type { BaseEffect } from './BaseEffect.js';
 import { ColorSmokeEffect } from './ColorSmokeEffect.js';
 import { FireEffect } from './FireEffect.js';
+import { TunnelRibbons } from './TunnelRibbons.js';
 
-export type EffectName = 'spectrum' | 'waveform' | 'circular' | 'neongrid' | 'hypnovortex' | 'colorsmoke' | 'fire';
+export type EffectName = 'spectrum' | 'waveform' | 'circular' | 'neongrid' | 'hypnovortex' | 'colorsmoke' | 'fire' | 'tunnelribbons';
 
 // Single instances per runtime (main thread / worker / server process).
 export const effectInstances: Record<EffectName, BaseEffect> = {
@@ -18,5 +19,6 @@ export const effectInstances: Record<EffectName, BaseEffect> = {
   hypnovortex: new HypnoVortex(),
   colorsmoke: new ColorSmokeEffect(),
   fire: new FireEffect(),
+  tunnelribbons: new TunnelRibbons(),
 };
 

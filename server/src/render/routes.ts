@@ -42,6 +42,7 @@ const EFFECT_NAMES = [
   'hypnovortex',
   'colorsmoke',
   'fire',
+  'tunnelribbons',
 ] as const;
 function normalizeEffect(raw: unknown): EffectName {
   const v = typeof raw === 'string' ? raw : 'spectrum';
