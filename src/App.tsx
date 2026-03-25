@@ -18,6 +18,17 @@ import AuthModal from './components/AuthModal.js';
 export type ExportResolution = 'screen' | '720p' | '1080p' | '1440p' | '4k';
 export type RecordFps = 30 | 60;
 export type RecordQuality = 'auto' | 'high' | 'ultra';
+
+type VisualSnapshot = {
+  layers: Layer[];
+  backgroundColor: string;
+  sensitivity: number;
+  smoothing: number;
+  aspectRatio: AspectRatio;
+  transform: EffectTransform;
+};
+
+const HISTORY_MAX = 50;
 export type RenderJobState =
   | { phase: 'idle' }
   | { phase: 'rendering'; jobId: string; progress: number }
@@ -85,6 +96,12 @@ export default function App() {
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
 
+  // Undo history
+  const historyRef = useRef<VisualSnapshot[]>([
+    { layers, backgroundColor, sensitivity, smoothing, aspectRatio, transform },
+  ]);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   // Server-side render job (survives mode switches)
   const [renderState, setRenderState] = useState<RenderJobState>({ phase: 'idle' });
 
@@ -99,6 +116,27 @@ export default function App() {
   useEffect(() => {
     visualSettingsRef.current = { layers, transform, backgroundColor };
   }, [layers, transform, backgroundColor]);
+
+  // Push a debounced snapshot to undo history on every visual change
+  useEffect(() => {
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null;
+      const snapshot: VisualSnapshot = { layers, backgroundColor, sensitivity, smoothing, aspectRatio, transform };
+      const h = historyRef.current;
+      const last = h[h.length - 1];
+      if (last &&
+        last.layers === snapshot.layers &&
+        last.backgroundColor === snapshot.backgroundColor &&
+        last.sensitivity === snapshot.sensitivity &&
+        last.smoothing === snapshot.smoothing &&
+        last.aspectRatio === snapshot.aspectRatio &&
+        last.transform === snapshot.transform
+      ) return;
+      h.push(snapshot);
+      if (h.length > HISTORY_MAX) h.splice(0, h.length - HISTORY_MAX);
+    }, 400);
+  }, [layers, backgroundColor, sensitivity, smoothing, aspectRatio, transform]);
 
   const { t } = useT();
 
@@ -460,6 +498,7 @@ export default function App() {
     audioManagerRef.current?.setSensitivity(s.sensitivity);
     audioManagerRef.current?.setSmoothing(s.smoothing);
     setCurrentProject(project);
+    historyRef.current = [];
   }, []);
 
   const handleProjectSave = useCallback(async (name: string) => {
@@ -486,16 +525,51 @@ export default function App() {
     setShowAuthModal(true);
   }, []);
 
+  const handleUndo = useCallback(() => {
+    const h = historyRef.current;
+    if (h.length < 2) return;
+    h.pop();
+    const prev = h[h.length - 1];
+    setLayers(prev.layers);
+    setBackgroundColor(prev.backgroundColor);
+    setSensitivity(prev.sensitivity);
+    setSmoothing(prev.smoothing);
+    setAspectRatio(prev.aspectRatio);
+    setTransform(prev.transform);
+    audioManagerRef.current?.setSensitivity(prev.sensitivity);
+    audioManagerRef.current?.setSmoothing(prev.smoothing);
+  }, []);
+
+  const handleGlobalSave = useCallback(async () => {
+    if (!user) { setShowAuthModal(true); return; }
+    await handleProjectSave(currentProject?.name ?? t('untitledProject'));
+  }, [user, currentProject, handleProjectSave, t]);
+
   // Stable ref trick for keyboard handler (avoids stale closures)
-  const handlersRef = useRef({ handlePlayPause, handleFullscreen, handleRecordToggle });
+  const handlersRef = useRef({ handlePlayPause, handleFullscreen, handleRecordToggle, handleUndo, handleGlobalSave });
   useEffect(() => {
-    handlersRef.current = { handlePlayPause, handleFullscreen, handleRecordToggle };
+    handlersRef.current = { handlePlayPause, handleFullscreen, handleRecordToggle, handleUndo, handleGlobalSave };
   });
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
+      const isInputFocused = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement;
       const h = handlersRef.current;
+
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
+        e.preventDefault();
+        h.handleGlobalSave();
+        return;
+      }
+
+      if (isInputFocused) return;
+
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
+        e.preventDefault();
+        h.handleUndo();
+        return;
+      }
+
       switch (e.code) {
         case 'Space': e.preventDefault(); h.handlePlayPause(); break;
         case 'KeyF': h.handleFullscreen(); break;
@@ -589,6 +663,7 @@ export default function App() {
           setTransform({ ...DEFAULT_TRANSFORM });
           audioManagerRef.current?.setSensitivity(1);
           audioManagerRef.current?.setSmoothing(0.8);
+          historyRef.current = [];
         }}
         renderState={renderState}
       />
