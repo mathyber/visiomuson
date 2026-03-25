@@ -662,32 +662,6 @@ export default function Sidebar({
                       ))}
                     </div>
 
-                    {/* Position X */}
-                    <div className="sb-slider-row">
-                      <span className="sb-slider-label">
-                        <span>{t('textPositionX')}</span>
-                        <span>{layer.textPositionX ?? 50}%</span>
-                      </span>
-                      <input
-                        type="range" min="0" max="100" step="1"
-                        value={layer.textPositionX ?? 50}
-                        onChange={e => onLayerChange(layer.id, { textPositionX: parseInt(e.target.value) })}
-                      />
-                    </div>
-
-                    {/* Position Y */}
-                    <div className="sb-slider-row">
-                      <span className="sb-slider-label">
-                        <span>{t('textPositionY')}</span>
-                        <span>{layer.textPositionY ?? 50}%</span>
-                      </span>
-                      <input
-                        type="range" min="0" max="100" step="1"
-                        value={layer.textPositionY ?? 50}
-                        onChange={e => onLayerChange(layer.id, { textPositionY: parseInt(e.target.value) })}
-                      />
-                    </div>
-
                     {/* Pulse */}
                     <div className="sb-row" style={{ alignItems: 'center' }}>
                       <span className="sb-slider-label" style={{ flex: 1 }}><span>{t('imagePulse')}</span></span>

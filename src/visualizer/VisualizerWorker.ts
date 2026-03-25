@@ -160,8 +160,8 @@ function drawText(
   const lineHeight = fontSize * 1.25;
   const textAlign = layer.textAlign ?? 'center';
 
-  const x = ((layer.textPositionX ?? 50) / 100) * w;
-  const y = ((layer.textPositionY ?? 50) / 100) * h;
+  const x = w / 2;
+  const y = h / 2;
 
   const pulseScale = (layer.pulse && audioData)
     ? 1 + audioData.energy * (layer.pulseIntensity ?? 0.3) * 0.3 * (audioData.isBeat ? 1.5 : 1.0)

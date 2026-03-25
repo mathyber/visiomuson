@@ -254,7 +254,7 @@ export default function App() {
         return [...prev, { ...base, layerType: 'image' as const, blendMode: 'source-over', fit: 'contain' as const, pulse: false, pulseIntensity: 0.3 }];
       }
       if (type === 'text') {
-        return [...prev, { ...base, layerType: 'text' as const, blendMode: 'source-over', text: 'Text', fontFamily: 'Arial', fontSize: 64, fontWeight: 'normal' as const, textColor: '#ffffff', textAlign: 'center' as const, textPositionX: 50, textPositionY: 20, pulse: false, pulseIntensity: 0.3 }];
+        return [...prev, { ...base, layerType: 'text' as const, blendMode: 'source-over', text: 'Text', fontFamily: 'Arial', fontSize: 64, fontWeight: 'normal' as const, textColor: '#ffffff', textAlign: 'center' as const, pulse: false, pulseIntensity: 0.3 }];
       }
       return [...prev, { ...base, layerType: 'effect' as const, blendMode: 'source-over', effect: 'spectrum', palette: 'neon' }];
     });

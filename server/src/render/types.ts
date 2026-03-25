@@ -24,8 +24,6 @@ export interface Layer {
   textStrokeOpacity?: number;  // 0..1, default 1
   textStrokeWidth?: number;    // in "1080p units", default 3
   textAlign?: 'left' | 'center' | 'right';
-  textPositionX?: number;    // 0..100 (% of canvas width), default 50
-  textPositionY?: number;    // 0..100 (% of canvas height), default 50
   // Common
   opacity: number;  // 0..1
   blendMode: string; // 'source-over' | 'screen' | 'lighter' | 'multiply'

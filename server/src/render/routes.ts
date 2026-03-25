@@ -106,8 +106,6 @@ function parseSettings(raw: unknown): RenderSettings {
           textAlign: (['left', 'center', 'right'] as const).includes(l.textAlign as 'left')
             ? l.textAlign as 'left' | 'center' | 'right'
             : 'center' as const,
-          textPositionX: typeof l.textPositionX === 'number' ? l.textPositionX : 50,
-          textPositionY: typeof l.textPositionY === 'number' ? l.textPositionY : 50,
           pulse: typeof l.pulse === 'boolean' ? l.pulse : false,
           pulseIntensity: typeof l.pulseIntensity === 'number' ? l.pulseIntensity : 0.3,
         };
