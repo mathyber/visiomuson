@@ -15,6 +15,7 @@ import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform
 import type { ExportResolution, RecordFps, RecordQuality, RenderJobState } from '../App.js';
 import ExportPanel from './ExportPanel.js';
 import VideoSettingsControls from './VideoSettingsControls.js';
+import SidebarSection from './SidebarSection.js';
 import type { RenderSettings, Layer } from '../api/client.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
@@ -321,8 +322,7 @@ export default function Sidebar({
       )}
 
       {/* ── Source ── */}
-      <div className="sb-section">
-        <div className="sb-label">{t('sectionSource')}</div>
+      <SidebarSection title={t('sectionSource')}>
         <div className="sb-row">
           <button
             style={{ flex: 1, padding: '0 6px', gap: 5 }}
@@ -359,11 +359,10 @@ export default function Sidebar({
             if (file) { onFileLoad(file); e.target.value = ''; }
           }}
         />
-      </div>
+      </SidebarSection>
 
       {/* Audio */}
-      <div className="sb-section">
-        <div className="sb-label">{t('sectionAudio')}</div>
+      <SidebarSection title={t('sectionAudio')}>
         <SliderRange
           label={t('sensitivity')}
           valueDisplay={(
@@ -394,42 +393,40 @@ export default function Sidebar({
           value={smoothing}
           onChange={onSmoothingChange}
         />
-      </div>
+      </SidebarSection>
 
       {/* ── Layers ── */}
-      <div className="sb-section">
-        <div className="sb-label sb-label--with-action">
-          <span>{t('layers')}</span>
-          <div style={{ display: 'flex', gap: '4px' }}>
-            <button
-              className="sb-reset-btn btn-icon"
-              title={t('addEffectLayer')}
-              onClick={() => onLayerAdd('effect')}
-            >
-              <span style={{ position: 'relative', display: 'inline-flex' }}>
-                <BarChart2 size={13} />
-                <Plus size={8} style={{ position: 'absolute', top: -2, right: -3 }} strokeWidth={3} />
-              </span>
-            </button>
-            <button
-              className="sb-reset-btn btn-icon"
-              title={t('addImageLayer')}
-              onClick={() => onLayerAdd('image')}
-            >
-              <ImagePlus size={13} />
-            </button>
-            <button
-              className="sb-reset-btn btn-icon"
-              title={t('addTextLayer')}
-              onClick={() => onLayerAdd('text')}
-            >
-              <span style={{ position: 'relative', display: 'inline-flex' }}>
-                <Type size={13} />
-                <Plus size={8} style={{ position: 'absolute', top: -2, right: -3 }} strokeWidth={3} />
-              </span>
-            </button>
-          </div>
+      <SidebarSection title={t('layers')} actions={
+        <div style={{ display: 'flex', gap: '4px' }}>
+          <button
+            className="sb-reset-btn btn-icon"
+            title={t('addEffectLayer')}
+            onClick={() => onLayerAdd('effect')}
+          >
+            <span style={{ position: 'relative', display: 'inline-flex' }}>
+              <BarChart2 size={13} />
+              <Plus size={8} style={{ position: 'absolute', top: -2, right: -3 }} strokeWidth={3} />
+            </span>
+          </button>
+          <button
+            className="sb-reset-btn btn-icon"
+            title={t('addImageLayer')}
+            onClick={() => onLayerAdd('image')}
+          >
+            <ImagePlus size={13} />
+          </button>
+          <button
+            className="sb-reset-btn btn-icon"
+            title={t('addTextLayer')}
+            onClick={() => onLayerAdd('text')}
+          >
+            <span style={{ position: 'relative', display: 'inline-flex' }}>
+              <Type size={13} />
+              <Plus size={8} style={{ position: 'absolute', top: -2, right: -3 }} strokeWidth={3} />
+            </span>
+          </button>
         </div>
+      }>
 
         {reversedLayers?.map((layer, index) => {
           const idx = layers.length - 1 - index;
@@ -1003,20 +1000,18 @@ export default function Sidebar({
             )}
           </div>
         })}
-      </div>
+      </SidebarSection>
 
       {/* ── Transform ── */}
-      <div className="sb-section">
-        <div className="sb-label sb-label--with-action">
-          <span>{t('sectionTransform')}</span>
-          <button
-            className="sb-reset-btn btn-icon"
-            title={t('resetTransform')}
-            onClick={() => onTransformChange({ ...DEFAULT_TRANSFORM })}
-          >
-            <RotateCcw size={12} />
-          </button>
-        </div>
+      <SidebarSection title={t('sectionTransform')} actions={
+        <button
+          className="sb-reset-btn btn-icon"
+          title={t('resetTransform')}
+          onClick={() => onTransformChange({ ...DEFAULT_TRANSFORM })}
+        >
+          <RotateCcw size={12} />
+        </button>
+      }>
 
         <SliderRange
           label={t('rotation')}
@@ -1130,11 +1125,10 @@ export default function Sidebar({
             <FlipVertical size={15} />
           </button>
         </div>
-      </div>
+      </SidebarSection>
 
-      {/* ?????? Project settings ?????? */}
-      <div className="sb-section">
-        <div className="sb-label">{t('sectionProject')}</div>
+      {/* ── Project settings ── */}
+      <SidebarSection title={t('sectionProject')}>
         <div className="sb-slider-row">
           <span className="sb-slider-label"><span>{t('background')}</span></span>
           <div className="sb-row" style={{ gap: '8px' }}>
@@ -1191,11 +1185,10 @@ export default function Sidebar({
             </div>
           </>
         </SliderRow>
-      </div>
+      </SidebarSection>
 
-{/* ── Output ── */}
-      <div className="sb-section">
-        <div className="sb-label">{t('sectionOutput')}</div>
+      {/* ── Output ── */}
+      <SidebarSection title={t('sectionOutput')}>
         <VideoSettingsControls
           resolution={exportResolution}
           resolutionOptions={EXPORT_RESOLUTIONS}
@@ -1219,7 +1212,7 @@ export default function Sidebar({
               : <Circle size={13} fill="currentColor" />}
           </button>
         </div>
-      </div>
+      </SidebarSection>
 
       {/* ── Export (server-side render) ── */}
       {isFileLoaded && (
