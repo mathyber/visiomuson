@@ -11,7 +11,9 @@
       "Read(//d/my-projects/claude-code/musiclights/src/audio/**)",
       "Read(//d/my-projects/claude-code/musiclights/**)",
       "Read(//d/tmp/**)",
-      "Bash(node -e \":*)"
+      "Bash(node -e \":*)",
+      "Bash(node -e \"const c = require\\(''@napi-rs/canvas''\\); console.log\\(Object.keys\\(c\\).filter\\(k => k.toLowerCase\\(\\).includes\\(''path''\\) || k === ''createCanvas''\\)\\)\")",
+      "Bash(node -e \"const c = require\\(''@napi-rs/canvas''\\); console.log\\(Object.keys\\(c\\).filter\\(k => /path|canvas|Path|Canvas/i.test\\(k\\)\\)\\)\")"
     ],
     "additionalDirectories": [
       "D:\\my-projects\\claude-code\\musiclights"
