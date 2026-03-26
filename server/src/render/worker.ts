@@ -95,16 +95,15 @@ export async function runRenderJob(
       '-i', 'pipe:0',
       // Audio input from file
       '-i', audioFilePath,
-      // Video encoding — cpu-used: 2=ultra quality, 4=high, 6=fast
-      '-c:v', 'libvpx-vp9',
+      // Video encoding — preset: slow=ultra quality, fast=high
+      '-c:v', 'libx264',
       '-b:v', `${videoBitrate}`,
-      '-cpu-used', quality === 'ultra' ? '2' : '4',
-      '-row-mt', '1',
+      '-preset', quality === 'ultra' ? 'slow' : 'fast',
       // Lanczos downscale when supersampling — produces the final target resolution
       ...(ssScale > 1 ? ['-vf', `scale=${width}:${height}:flags=lanczos`] : []),
       '-pix_fmt', 'yuv420p',
       // Audio encoding
-      '-c:a', 'libopus',
+      '-c:a', 'aac',
       '-b:a', '192k',
       '-shortest',
       outputPath,

@@ -195,7 +195,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
       return reply.status(400).send({ error: String(err) });
     }
 
-    const outputPath = join(jobOutputDir, 'output.webm');
+    const outputPath = join(jobOutputDir, 'output.mp4');
     const now = Date.now();
 
     // Persist job to DB
@@ -302,8 +302,8 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
       });
       stream.on('error', () => { /* client disconnected — ignore */ });
       return reply
-        .header('Content-Type', 'video/webm')
-        .header('Content-Disposition', `attachment; filename="render-${jobId}.webm"`)
+        .header('Content-Type', 'video/mp4')
+        .header('Content-Disposition', `attachment; filename="render-${jobId}.mp4"`)
         .send(stream);
     },
   );
