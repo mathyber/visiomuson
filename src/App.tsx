@@ -384,16 +384,17 @@ export default function App() {
   const handleExport = useCallback(async (settings: RenderSettings) => {
     const file = await resolveAudioFile();
     if (!file) return;
-    if (renderPollRef.current !== null) clearInterval(renderPollRef.current);
+    if (renderPollRef.current !== null) clearTimeout(renderPollRef.current);
     setRenderState({ phase: 'rendering', jobId: '', progress: 0 });
     try {
       const { jobId } = await api.render.start(file, settings);
       setRenderState({ phase: 'rendering', jobId, progress: 0 });
-      renderPollRef.current = setInterval(async () => {
+      const poll = async () => {
+        if (renderPollRef.current === null) return; // stopped externally
         try {
           const result = await api.render.status(jobId);
+          if (renderPollRef.current === null) return; // stopped while awaiting
           if (result.status === 'done') {
-            clearInterval(renderPollRef.current!);
             renderPollRef.current = null;
             const a = document.createElement('a');
             a.href = api.render.downloadUrl(jobId);
@@ -402,25 +403,26 @@ export default function App() {
             setRenderState({ phase: 'done', jobId });
             setTimeout(() => setRenderState({ phase: 'idle' }), 10_000);
           } else if (result.status === 'error') {
-            clearInterval(renderPollRef.current!);
             renderPollRef.current = null;
             setRenderState({ phase: 'error', jobId, message: result.error ?? 'Export failed' });
           } else {
             setRenderState({ phase: 'rendering', jobId, progress: result.progress ?? 0 });
+            renderPollRef.current = setTimeout(poll, 1000) as unknown as ReturnType<typeof setInterval>;
           }
         } catch {
-          clearInterval(renderPollRef.current!);
+          if (renderPollRef.current === null) return;
           renderPollRef.current = null;
           setRenderState({ phase: 'error', jobId, message: 'Export failed' });
         }
-      }, 1000);
+      };
+      renderPollRef.current = setTimeout(poll, 1000) as unknown as ReturnType<typeof setInterval>;
     } catch (err) {
       setRenderState({ phase: 'error', jobId: '', message: err instanceof Error ? err.message : 'Export failed' });
     }
   }, [resolveAudioFile]);
 
   const handleRenderReset = useCallback(() => {
-    if (renderPollRef.current !== null) { clearInterval(renderPollRef.current); renderPollRef.current = null; }
+    if (renderPollRef.current !== null) { clearTimeout(renderPollRef.current); renderPollRef.current = null; }
     setRenderState({ phase: 'idle' });
   }, []);
 
@@ -781,6 +783,10 @@ export default function App() {
   const renderH = renderResH % 2 === 0 ? renderResH : renderResH - 1;
   const renderLayers = layers.filter(layer => layer.visible !== false);
 
+  const serverVideoBitrate = recordQuality !== 'auto'
+    ? (QUALITY_BITRATES[exportResolution]?.[recordQuality] ?? 8_000_000)
+    : 8_000_000;
+
   const renderSettings: RenderSettings = {
     layers: renderLayers,
     transform: transform as unknown as Record<string, unknown>,
@@ -790,6 +796,7 @@ export default function App() {
     resolution: exportResolution,
     fps: serverExportFps,
     quality: recordQuality,
+    videoBitrate: serverVideoBitrate,
     width: renderW,
     height: renderH,
   };

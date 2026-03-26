@@ -62,6 +62,7 @@ function parseSettings(raw: unknown): RenderSettings {
   const sensitivity = typeof s.sensitivity === 'number' ? s.sensitivity : 1.0;
   const smoothing = typeof s.smoothing === 'number' ? s.smoothing : 0.8;
   const videoBitrate = typeof s.videoBitrate === 'number' ? s.videoBitrate : 4000000;
+  const quality = typeof s.quality === 'string' ? s.quality : 'high';
   const backgroundColor = typeof s.backgroundColor === 'string' ? s.backgroundColor : '#0a0a0f';
 
   const normalizeTransform = (raw: unknown): Transform => {
@@ -144,7 +145,7 @@ function parseSettings(raw: unknown): RenderSettings {
     }];
   }
 
-  return { layers, transform, backgroundColor, sensitivity, smoothing, width, height, fps, videoBitrate };
+  return { layers, transform, backgroundColor, sensitivity, smoothing, width, height, fps, videoBitrate, quality };
 }
 
 export default async function renderRoutes(app: FastifyInstance): Promise<void> {

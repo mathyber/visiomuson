@@ -4,118 +4,10 @@ import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
 import { effectInstances, type EffectName } from '@shared/effects/registry.js';
+import { toRgba, computeDrawRect, drawText, applyTransform } from '@shared/renderUtils.js';
+import type { Ctx2D } from '@shared/canvas.js';
 
 const EFFECTS = effectInstances;
-
-function toRgba(color: string, alpha: number): string {
-  const hex = color.trim().replace('#', '');
-  const valid = hex.length === 3 || hex.length === 6;
-  if (!valid) return `rgba(10, 10, 15, ${alpha})`;
-  const full = hex.length === 3
-    ? hex.split('').map(ch => ch + ch).join('')
-    : hex;
-  const r = parseInt(full.slice(0, 2), 16);
-  const g = parseInt(full.slice(2, 4), 16);
-  const b = parseInt(full.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-function computeDrawRect(
-  imgW: number, imgH: number,
-  canvasW: number, canvasH: number,
-  fit: Layer['fit'],
-): { dx: number; dy: number; dw: number; dh: number } {
-  switch (fit) {
-    case 'contain': {
-      const s = Math.min(canvasW / imgW, canvasH / imgH);
-      const dw = imgW * s, dh = imgH * s;
-      return { dx: (canvasW - dw) / 2, dy: (canvasH - dh) / 2, dw, dh };
-    }
-    case 'cover': {
-      const s = Math.max(canvasW / imgW, canvasH / imgH);
-      const dw = imgW * s, dh = imgH * s;
-      return { dx: (canvasW - dw) / 2, dy: (canvasH - dh) / 2, dw, dh };
-    }
-    case 'none':
-      return { dx: (canvasW - imgW) / 2, dy: (canvasH - imgH) / 2, dw: imgW, dh: imgH };
-    default: // 'fill'
-      return { dx: 0, dy: 0, dw: canvasW, dh: canvasH };
-  }
-}
-
-function drawText(
-  c: CanvasRenderingContext2D,
-  layer: Layer,
-  w: number,
-  h: number,
-  audioData: AudioData | null,
-): void {
-  const text = layer.text ?? '';
-  if (!text) return;
-  const fontSize = Math.round((layer.fontSize ?? 64) * (h / 1080));
-  const fontFamily = layer.fontFamily ?? 'Arial';
-  const fontParts: string[] = [];
-  if (layer.fontStyle === 'italic') fontParts.push('italic');
-  if (layer.fontWeight === 'bold') fontParts.push('bold');
-  fontParts.push(`${fontSize}px`, `"${fontFamily}"`);
-
-  const lines = text.split('\n');
-  const lineHeight = fontSize * 1.25;
-  const textAlign = layer.textAlign ?? 'center';
-
-  const x = w / 2;
-  const y = h / 2;
-
-  const pulseScale = (layer.pulse && audioData)
-    ? 1 + audioData.energy * (layer.pulseIntensity ?? 0.3) * 0.3 * (audioData.isBeat ? 1.5 : 1.0)
-    : 1;
-  if (pulseScale !== 1) {
-    c.save();
-    c.translate(x, y);
-    c.scale(pulseScale, pulseScale);
-    c.translate(-x, -y);
-  }
-
-  c.font = fontParts.join(' ');
-  c.textAlign = textAlign as CanvasTextAlign;
-  c.textBaseline = 'middle';
-
-  const startY = y - ((lines.length - 1) * lineHeight) / 2;
-
-  if (layer.textStrokeEnabled) {
-    c.strokeStyle = toRgba(layer.textStrokeColor ?? '#000000', layer.textStrokeOpacity ?? 1);
-    c.lineWidth = Math.max(1, (layer.textStrokeWidth ?? 3) * (h / 1080));
-    c.lineJoin = 'round';
-    for (let i = 0; i < lines.length; i++) {
-      c.strokeText(lines[i], x, startY + i * lineHeight);
-    }
-  }
-
-  c.fillStyle = layer.textColor ?? '#ffffff';
-  for (let i = 0; i < lines.length; i++) {
-    c.fillText(lines[i], x, startY + i * lineHeight);
-  }
-
-  const textDecoration = layer.textDecoration ?? 'none';
-  if (textDecoration !== 'none') {
-    c.strokeStyle = layer.textColor ?? '#ffffff';
-    c.lineWidth = Math.max(1, fontSize * 0.05);
-    for (let i = 0; i < lines.length; i++) {
-      const lineY = startY + i * lineHeight;
-      const tw = c.measureText(lines[i]).width;
-      let lx = x;
-      if (textAlign === 'center') lx = x - tw / 2;
-      else if (textAlign === 'right') lx = x - tw;
-      const decorY = textDecoration === 'underline' ? lineY + fontSize * 0.55 : lineY;
-      c.beginPath();
-      c.moveTo(lx, decorY);
-      c.lineTo(lx + tw, decorY);
-      c.stroke();
-    }
-  }
-
-  if (pulseScale !== 1) c.restore();
-}
 
 export class VisualizerEngine {
   private canvas: HTMLCanvasElement;
@@ -129,6 +21,7 @@ export class VisualizerEngine {
   private backgroundColor = '#0a0a0f';
   private fixedSize: { width: number; height: number } | null = null;
   private imageCache = new Map<string, HTMLImageElement>();
+  private textCache = new Map<string, { canvas: OffscreenCanvas; key: string }>();
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -150,6 +43,9 @@ export class VisualizerEngine {
     const activeIds = new Set(layers.map(l => l.id));
     for (const id of this.imageCache.keys()) {
       if (!activeIds.has(id)) this.imageCache.delete(id);
+    }
+    for (const id of this.textCache.keys()) {
+      if (!activeIds.has(id)) this.textCache.delete(id);
     }
     for (const layer of layers) {
       if (layer.layerType === 'image' && layer.imageDataUrl && !this.imageCache.has(layer.id)) {
@@ -200,16 +96,31 @@ export class VisualizerEngine {
     return this.canvas.height / this.dpr;
   }
 
-  private applyEffectTransform(t: EffectTransform, w: number, h: number): void {
-    const { rotation, mirrorX, mirrorY, offsetX, offsetY, scale, scaleX, scaleY } = t;
-    const ox = (offsetX / 100) * (w / 2);
-    const oy = (offsetY / 100) * (h / 2);
-    this.ctx.translate(w / 2 + ox, h / 2 + oy);
-    this.ctx.rotate((rotation * Math.PI) / 180);
-    const sx = scale * scaleX * (mirrorX ? -1 : 1);
-    const sy = scale * scaleY * (mirrorY ? -1 : 1);
-    this.ctx.scale(sx, sy);
-    this.ctx.translate(-w / 2, -h / 2);
+  private textCacheKey(layer: Layer, lh: number): string {
+    const fontFamily = layer.fontFamily ?? 'Arial';
+    const fontSize = Math.round((layer.fontSize ?? 64) * (lh / 1080));
+    const fontReady = document.fonts.check(`${fontSize}px "${fontFamily}"`);
+    return JSON.stringify([
+      layer.text, fontFamily, fontSize,
+      layer.fontWeight, layer.fontStyle,
+      layer.textColor, layer.textDecoration,
+      layer.textStrokeEnabled, layer.textStrokeColor,
+      layer.textStrokeOpacity, layer.textStrokeWidth,
+      layer.textAlign, fontReady, lh,
+    ]);
+  }
+
+  private getOrRenderTextLayer(layer: Layer, lw: number, lh: number): OffscreenCanvas {
+    const key = this.textCacheKey(layer, lh);
+    const cached = this.textCache.get(layer.id);
+    if (cached && cached.key === key) return cached.canvas;
+
+    const offscreen = new OffscreenCanvas(lw, lh);
+    const ctx = offscreen.getContext('2d')!;
+    ctx.imageSmoothingQuality = 'high';
+    drawText(ctx as unknown as Ctx2D, layer, lw, lh, null);
+    this.textCache.set(layer.id, { canvas: offscreen, key });
+    return offscreen;
   }
 
   private loop(): void {
@@ -236,8 +147,8 @@ export class VisualizerEngine {
       this.ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
       this.ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
       const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
-      this.applyEffectTransform(layerTransform, LW, lh);
-      this.applyEffectTransform(this.globalTransform, LW, lh);
+      applyTransform(this.ctx as unknown as Ctx2D, layerTransform, LW, lh);
+      applyTransform(this.ctx as unknown as Ctx2D, this.globalTransform, LW, lh);
 
       if (layer.layerType === 'image') {
         const img = this.imageCache.get(layer.id);
@@ -255,7 +166,11 @@ export class VisualizerEngine {
           this.ctx.drawImage(img, dx, dy, dw, dh);
         }
       } else if (layer.layerType === 'text' || layer.text !== undefined) {
-        drawText(this.ctx, layer, LW, lh, data ?? null);
+        if (layer.pulse) {
+          drawText(this.ctx as unknown as Ctx2D, layer, LW, lh, data ?? null);
+        } else {
+          this.ctx.drawImage(this.getOrRenderTextLayer(layer, LW, lh), 0, 0);
+        }
       } else if (data) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
@@ -294,5 +209,6 @@ export class VisualizerEngine {
     this.stop();
     this.resizeObserver.disconnect();
     this.imageCache.clear();
+    this.textCache.clear();
   }
 }

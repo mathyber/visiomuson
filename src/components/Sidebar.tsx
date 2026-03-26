@@ -391,7 +391,14 @@ export default function Sidebar({
           ref={fileInputRef}
           onChange={(e) => {
             const file = e.target.files?.[0];
-            if (file) { onFileLoad(file); e.target.value = ''; }
+            if (!file) return;
+            if (!file.type.startsWith('audio/')) {
+              showToast(t('errorNotAudio'), 'error');
+              e.target.value = '';
+              return;
+            }
+            onFileLoad(file);
+            e.target.value = '';
           }}
         />
       </SidebarSection>

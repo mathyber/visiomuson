@@ -5,29 +5,8 @@ import { DEFAULT_TRANSFORM } from './transform.js';
 import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { getFontDef, parseWoff2Url } from './fonts.js';
-
-// Display canvas runs at ~60fps with trail alpha=0.85 (keeps 15% of previous frame).
-// At a different recording fps, we correct the alpha so trails fade at the same
-// per-second rate: alpha = 1 - (1 - 0.85)^(DISPLAY_FPS / recordFps)
-const DISPLAY_FPS = 60;
-const DISPLAY_TRAIL_KEEP = 1 - 0.85; // = 0.15
-
-function trailAlpha(fps: number): number {
-  return 1 - Math.pow(DISPLAY_TRAIL_KEEP, DISPLAY_FPS / fps);
-}
-
-function toRgba(color: string, alpha: number): string {
-  const hex = color.trim().replace('#', '');
-  const valid = hex.length === 3 || hex.length === 6;
-  if (!valid) return `rgba(10, 10, 15, ${alpha})`;
-  const full = hex.length === 3
-    ? hex.split('').map(ch => ch + ch).join('')
-    : hex;
-  const r = parseInt(full.slice(0, 2), 16);
-  const g = parseInt(full.slice(2, 4), 16);
-  const b = parseInt(full.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
+import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform } from '@shared/renderUtils.js';
+import type { Ctx2D } from '@shared/canvas.js';
 
 const EFFECTS = effectInstances;
 
@@ -44,6 +23,19 @@ let timerId: ReturnType<typeof setTimeout> | null = null;
 
 const imageBitmapCache = new Map<string, ImageBitmap>();
 const loadedFonts = new Set<string>();
+const textCache = new Map<string, { canvas: OffscreenCanvas; key: string }>();
+
+function textCacheKey(layer: Layer, lh: number): string {
+  const fontFamily = layer.fontFamily ?? 'Arial';
+  return JSON.stringify([
+    layer.text, fontFamily, layer.fontSize,
+    layer.fontWeight, layer.fontStyle,
+    layer.textColor, layer.textDecoration,
+    layer.textStrokeEnabled, layer.textStrokeColor,
+    layer.textStrokeOpacity, layer.textStrokeWidth,
+    layer.textAlign, loadedFonts.has(fontFamily), lh,
+  ]);
+}
 
 async function syncImageBitmaps(newLayers: Layer[]): Promise<void> {
   const activeIds = new Set(newLayers.map(l => l.id));
@@ -92,120 +84,6 @@ async function syncFonts(newLayers: Layer[]): Promise<void> {
   }
 }
 
-function computeDrawRect(
-  imgW: number, imgH: number,
-  canvasW: number, canvasH: number,
-  fit: Layer['fit'],
-): { dx: number; dy: number; dw: number; dh: number } {
-  switch (fit) {
-    case 'contain': {
-      const s = Math.min(canvasW / imgW, canvasH / imgH);
-      const dw = imgW * s, dh = imgH * s;
-      return { dx: (canvasW - dw) / 2, dy: (canvasH - dh) / 2, dw, dh };
-    }
-    case 'cover': {
-      const s = Math.max(canvasW / imgW, canvasH / imgH);
-      const dw = imgW * s, dh = imgH * s;
-      return { dx: (canvasW - dw) / 2, dy: (canvasH - dh) / 2, dw, dh };
-    }
-    case 'none':
-      return { dx: (canvasW - imgW) / 2, dy: (canvasH - imgH) / 2, dw: imgW, dh: imgH };
-    default: // 'fill'
-      return { dx: 0, dy: 0, dw: canvasW, dh: canvasH };
-  }
-}
-
-function applyTransform(
-  c: OffscreenCanvasRenderingContext2D,
-  t: EffectTransform,
-  w: number,
-  h: number,
-): void {
-  const { rotation, mirrorX, mirrorY, offsetX, offsetY, scale, scaleX, scaleY } = t;
-  const ox = (offsetX / 100) * (w / 2);
-  const oy = (offsetY / 100) * (h / 2);
-  c.translate(w / 2 + ox, h / 2 + oy);
-  c.rotate((rotation * Math.PI) / 180);
-  const sx = scale * scaleX * (mirrorX ? -1 : 1);
-  const sy = scale * scaleY * (mirrorY ? -1 : 1);
-  c.scale(sx, sy);
-  c.translate(-w / 2, -h / 2);
-}
-
-function drawText(
-  c: OffscreenCanvasRenderingContext2D,
-  layer: Layer,
-  w: number,
-  h: number,
-  audioData: AudioData | null,
-): void {
-  const text = layer.text ?? '';
-  if (!text) return;
-  const fontSize = Math.round((layer.fontSize ?? 64) * (h / 1080));
-  const fontFamily = layer.fontFamily ?? 'Arial';
-  const fontParts: string[] = [];
-  if (layer.fontStyle === 'italic') fontParts.push('italic');
-  if (layer.fontWeight === 'bold') fontParts.push('bold');
-  fontParts.push(`${fontSize}px`, `"${fontFamily}"`);
-
-  const lines = text.split('\n');
-  const lineHeight = fontSize * 1.25;
-  const textAlign = layer.textAlign ?? 'center';
-
-  const x = w / 2;
-  const y = h / 2;
-
-  const pulseScale = (layer.pulse && audioData)
-    ? 1 + audioData.energy * (layer.pulseIntensity ?? 0.3) * 0.3 * (audioData.isBeat ? 1.5 : 1.0)
-    : 1;
-  if (pulseScale !== 1) {
-    c.save();
-    c.translate(x, y);
-    c.scale(pulseScale, pulseScale);
-    c.translate(-x, -y);
-  }
-
-  c.font = fontParts.join(' ');
-  c.textAlign = textAlign as CanvasTextAlign;
-  c.textBaseline = 'middle';
-
-  const startY = y - ((lines.length - 1) * lineHeight) / 2;
-
-  if (layer.textStrokeEnabled) {
-    c.strokeStyle = toRgba(layer.textStrokeColor ?? '#000000', layer.textStrokeOpacity ?? 1);
-    c.lineWidth = Math.max(1, (layer.textStrokeWidth ?? 3) * (h / 1080));
-    c.lineJoin = 'round';
-    for (let i = 0; i < lines.length; i++) {
-      c.strokeText(lines[i], x, startY + i * lineHeight);
-    }
-  }
-
-  c.fillStyle = layer.textColor ?? '#ffffff';
-  for (let i = 0; i < lines.length; i++) {
-    c.fillText(lines[i], x, startY + i * lineHeight);
-  }
-
-  const textDecoration = layer.textDecoration ?? 'none';
-  if (textDecoration !== 'none') {
-    c.strokeStyle = layer.textColor ?? '#ffffff';
-    c.lineWidth = Math.max(1, fontSize * 0.05);
-    for (let i = 0; i < lines.length; i++) {
-      const lineY = startY + i * lineHeight;
-      const tw = c.measureText(lines[i]).width;
-      let lx = x;
-      if (textAlign === 'center') lx = x - tw / 2;
-      else if (textAlign === 'right') lx = x - tw;
-      const decorY = textDecoration === 'underline' ? lineY + fontSize * 0.55 : lineY;
-      c.beginPath();
-      c.moveTo(lx, decorY);
-      c.lineTo(lx + tw, decorY);
-      c.stroke();
-    }
-  }
-
-  if (pulseScale !== 1) c.restore();
-}
-
 function renderFrame(): void {
   if (!ctx) return;
   const scale = width / 1920;
@@ -221,8 +99,8 @@ function renderFrame(): void {
     ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
     ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
     const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
-    applyTransform(ctx, layerTransform, lw, lh);
-    applyTransform(ctx, globalTransform, lw, lh);
+    applyTransform(ctx as unknown as Ctx2D, layerTransform, lw, lh);
+    applyTransform(ctx as unknown as Ctx2D, globalTransform, lw, lh);
 
     if (layer.layerType === 'image') {
       const bmp = imageBitmapCache.get(layer.id);
@@ -240,7 +118,23 @@ function renderFrame(): void {
         ctx.drawImage(bmp, dx, dy, dw, dh);
       }
     } else if (layer.layerType === 'text' || layer.text !== undefined) {
-      drawText(ctx, layer, lw, lh, latestAudioData);
+      if (layer.pulse) {
+        drawText(ctx as unknown as Ctx2D, layer, lw, lh, latestAudioData);
+      } else {
+        const key = textCacheKey(layer, lh);
+        const cached = textCache.get(layer.id);
+        let bitmap: OffscreenCanvas;
+        if (cached && cached.key === key) {
+          bitmap = cached.canvas;
+        } else {
+          bitmap = new OffscreenCanvas(lw, lh);
+          const bCtx = bitmap.getContext('2d')!;
+          bCtx.imageSmoothingQuality = 'high';
+          drawText(bCtx as unknown as Ctx2D, layer, lw, lh, null);
+          textCache.set(layer.id, { canvas: bitmap, key });
+        }
+        ctx.drawImage(bitmap, 0, 0);
+      }
     } else if (latestAudioData) {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
@@ -293,6 +187,11 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       layers = msg.layers;
       syncImageBitmaps(msg.layers).catch(() => {});
       syncFonts(msg.layers).catch(() => {});
+      // Remove cached text canvases for layers that no longer exist
+      const activeIds = new Set(msg.layers.map((l: Layer) => l.id));
+      for (const id of textCache.keys()) {
+        if (!activeIds.has(id)) textCache.delete(id);
+      }
       break;
     }
     case 'setTransform':
@@ -306,6 +205,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       ctx = null;
       for (const bmp of imageBitmapCache.values()) bmp.close();
       imageBitmapCache.clear();
+      textCache.clear();
       break;
   }
 };
