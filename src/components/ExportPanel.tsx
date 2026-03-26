@@ -28,6 +28,7 @@ interface Props {
   onReset: () => void;
   localRenderState: LocalRenderState;
   onLocalExport: (fps: number) => void;
+  disabled?: boolean;
 }
 
 export default function ExportPanel({
@@ -43,6 +44,7 @@ export default function ExportPanel({
   onReset,
   localRenderState,
   onLocalExport,
+  disabled,
 }: Props) {
   const { t } = useT();
   const [mode, setMode] = useState<'local' | 'server'>('server');
@@ -97,7 +99,7 @@ export default function ExportPanel({
           />
 
           {renderState.phase === 'idle' && (
-            <button className="btn-full" onClick={handleServerExport}>
+            <button className="btn-full" onClick={handleServerExport} disabled={disabled}>
               {t('exportVideo')}
             </button>
           )}
@@ -151,7 +153,7 @@ export default function ExportPanel({
               />
 
               {localRenderState.phase === 'idle' && (
-                <button className="btn-full" onClick={() => onLocalExport(localFps)}>
+                <button className="btn-full" onClick={() => onLocalExport(localFps)} disabled={disabled}>
                   {t('localExportBtn')}
                 </button>
               )}

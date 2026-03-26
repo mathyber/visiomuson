@@ -15,6 +15,7 @@ import { useAuth } from './auth/AuthContext.js';
 import { api, type Project, type RenderSettings, type Layer } from './api/client.js';
 import { startOfflineRender } from './offline/OfflineRenderer.js';
 import AuthModal from './components/AuthModal.js';
+import { useToast } from './components/Toast.js';
 
 export type ExportResolution = 'screen' | '720p' | '1080p' | '1440p' | '4k';
 export type RecordFps = 30 | 60;
@@ -56,6 +57,7 @@ const QUALITY_BITRATES: Record<ExportResolution, Record<Exclude<RecordQuality, '
 };
 
 export default function App() {
+  const { showToast } = useToast();
   // Imperative refs — audio engine lives outside React
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const loadedFileRef = useRef<File | null>(null);
@@ -245,9 +247,9 @@ export default function App() {
       setTrackName(file.name.replace(/\.[^/.]+$/, ''));
       setIsPlaying(false);
     } catch {
-      alert(t('failedToLoadAudio'));
+      showToast(t('failedToLoadAudio'));
     }
-  }, [t]);
+  }, [t, showToast]);
 
   const handleDisplayToggle = useCallback(async () => {
     const am = audioManagerRef.current;
@@ -260,10 +262,10 @@ export default function App() {
       } catch (err: unknown) {
         if (err instanceof Error) {
           if (err.message === 'no_audio') {
-            alert(t('displayAudioNoTracks'));
+            showToast(t('displayAudioNoTracks'));
           } else if (err.name !== 'NotAllowedError') {
-            // NotAllowedError = user cancelled the dialog, no need for alert
-            alert(t('displayAudioFailed'));
+            // NotAllowedError = user cancelled the dialog, no need for toast
+            showToast(t('displayAudioFailed'));
           }
         }
       }
@@ -282,10 +284,10 @@ export default function App() {
         await am.startMicrophone();
         setIsMicActive(true);
       } catch {
-        alert(t('micDenied'));
+        showToast(t('micDenied'));
       }
     }
-  }, [isMicActive, t]);
+  }, [isMicActive, t, showToast]);
 
   const handlePlayPause = useCallback(async () => {
     const am = audioManagerRef.current;
@@ -758,7 +760,7 @@ export default function App() {
       e.preventDefault(); dragCounter = 0; setIsDragOver(false);
       const file = e.dataTransfer?.files[0];
       if (file?.type.startsWith('audio/')) { handleFileLoad(file); }
-      else if (file) { alert(t('pleaseDropAudio')); }
+      else if (file) { showToast(t('pleaseDropAudio')); }
     };
     document.addEventListener('dragenter', onDragEnter);
     document.addEventListener('dragleave', onDragLeave);

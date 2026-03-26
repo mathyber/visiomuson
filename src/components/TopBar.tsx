@@ -198,7 +198,7 @@ export default function TopBar({
         </button>
         <button
           className="btn-icon"
-          disabled={saving || !user}
+          disabled={saving}
           title={!user ? t('loginToSave') : isDemo ? t('demoSaveCopy') : t('saveProject')}
           onClick={handleSave}
         >

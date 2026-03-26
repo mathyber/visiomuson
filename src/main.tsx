@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LangProvider } from './i18n/index.js';
 import { AuthProvider } from './auth/AuthContext.js';
+import { ToastProvider } from './components/Toast.js';
 import App from './App.js';
 import './styles.css';
 
@@ -12,7 +13,9 @@ createRoot(rootEl).render(
   <StrictMode>
     <AuthProvider>
       <LangProvider>
-        <App />
+        <ToastProvider>
+          <App />
+        </ToastProvider>
       </LangProvider>
     </AuthProvider>
   </StrictMode>,

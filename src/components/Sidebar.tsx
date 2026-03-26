@@ -10,6 +10,7 @@ import { FONTS } from '../visualizer/fonts.js';
 import { getPaletteNames, getPalette, DEFAULT_PALETTE } from '../visualizer/palettes.js';
 import type { AudioSourceType } from '../audio/types.js';
 import { TranslationKey, useT } from '../i18n/index.js';
+import { useToast } from './Toast.js';
 import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
 import type { ExportResolution, RecordFps, ServerExportFps, RecordQuality, RenderJobState, LocalRenderState } from '../App.js';
@@ -75,6 +76,15 @@ async function compressImageToLimit(file: File): Promise<{ file: File; compresse
   if (png.size <= MAX_IMAGE_BYTES) return { file: png, compressed: true };
 
   throw new Error('image_too_large');
+}
+
+function ToggleSwitch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="toggle-switch">
+      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
+      <span className="toggle-track"><span className="toggle-thumb" /></span>
+    </label>
+  );
 }
 
 function SliderResetButton({ title, onClick }: { title: string; onClick: () => void }) {
@@ -275,6 +285,7 @@ export default function Sidebar({
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { t } = useT();
+  const { showToast } = useToast();
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const dragIdxRef = useRef<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
@@ -419,6 +430,66 @@ export default function Sidebar({
         />
       </SidebarSection>
 
+      {/* ── Project settings ── */}
+      <SidebarSection title={t('sectionProject')}>
+        <div className="sb-ctrl-row">
+          <span className="sb-ctrl-label">{t('background')}</span>
+          <div className="sb-row" style={{ gap: '8px', flex: 1 }}>
+            <input
+              type="color"
+              value={backgroundColor}
+              onChange={(e) => onBackgroundColorChange(e.target.value)}
+              title={backgroundColor}
+            />
+            <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+              {backgroundColor.toUpperCase()}
+            </span>
+          </div>
+        </div>
+
+        <SliderRow label={t('aspectRatio')}>
+          <>
+            <div className="btn-group">
+              {ASPECT_RATIOS.map((ar) => (
+                <button
+                  key={ar}
+                  className={aspectRatio === ar ? 'active' : ''}
+                  style={{ padding: '0 4px', fontSize: '11px' }}
+                  onClick={() => onAspectRatioChange(ar)}
+                >
+                  {ar}
+                </button>
+              ))}
+            </div>
+            <div className="ar-fields">
+              <input
+                className="ar-input"
+                type="number"
+                min="1"
+                value={arW}
+                onChange={(e) => {
+                  const v = Math.max(1, parseInt(e.target.value) || 1);
+                  setArW(v);
+                  handleArField(v, arH);
+                }}
+              />
+              <span className="ar-sep">:</span>
+              <input
+                className="ar-input"
+                type="number"
+                min="1"
+                value={arH}
+                onChange={(e) => {
+                  const v = Math.max(1, parseInt(e.target.value) || 1);
+                  setArH(v);
+                  handleArField(arW, v);
+                }}
+              />
+            </div>
+          </>
+        </SliderRow>
+      </SidebarSection>
+
       {/* ── Layers ── */}
       <SidebarSection title={t('layers')} actions={
         <div style={{ display: 'flex', gap: '4px' }}>
@@ -557,6 +628,7 @@ export default function Sidebar({
                     {/* Font family */}
                     <div className="sb-slider-row">
                       <span className="sb-slider-label"><span>{t('textFont')}</span></span>
+                      <span style={{ fontFamily: layer.fontFamily ?? 'Arial', fontSize: 12, flexShrink: 0, lineHeight: 1, color: 'var(--text)' }}>Aa</span>
                       <select
                         value={layer.fontFamily ?? 'Arial'}
                         onChange={e => onLayerChange(layer.id, { fontFamily: e.target.value })}
@@ -627,10 +699,10 @@ export default function Sidebar({
                     {/* Stroke */}
                     <div className="sb-row" style={{ alignItems: 'center' }}>
                       <span className="sb-slider-label" style={{ flex: 1 }}><span>{t('textStroke')}</span></span>
-                      <button
-                        className={layer.textStrokeEnabled ? 'active' : ''}
-                        onClick={() => onLayerChange(layer.id, { textStrokeEnabled: !layer.textStrokeEnabled })}
-                      >{layer.textStrokeEnabled ? 'ON' : 'OFF'}</button>
+                      <ToggleSwitch
+                        checked={!!layer.textStrokeEnabled}
+                        onChange={v => onLayerChange(layer.id, { textStrokeEnabled: v })}
+                      />
                     </div>
                     {layer.textStrokeEnabled && (
                       <>
@@ -686,12 +758,10 @@ export default function Sidebar({
                     {/* Pulse */}
                     <div className="sb-row" style={{ alignItems: 'center' }}>
                       <span className="sb-slider-label" style={{ flex: 1 }}><span>{t('imagePulse')}</span></span>
-                      <button
-                        className={layer.pulse ? 'active' : ''}
-                        onClick={() => onLayerChange(layer.id, { pulse: !layer.pulse })}
-                      >
-                        {layer.pulse ? 'ON' : 'OFF'}
-                      </button>
+                      <ToggleSwitch
+                        checked={!!layer.pulse}
+                        onChange={v => onLayerChange(layer.id, { pulse: v })}
+                      />
                     </div>
                     {layer.pulse && (
                       <div className="sb-slider-row">
@@ -740,9 +810,9 @@ export default function Sidebar({
                           reader.readAsDataURL(result.file);
                         } catch (err) {
                           if (err instanceof Error && err.message === 'image_too_large') {
-                            alert(t('imageTooLarge'));
+                            showToast(t('imageTooLarge'));
                           } else {
-                            alert(t('imageCompressFailed'));
+                            showToast(t('imageCompressFailed'));
                           }
                         }
                       }}
@@ -774,12 +844,10 @@ export default function Sidebar({
                     </SliderSelect>
                     <div className="sb-row" style={{ alignItems: 'center' }}>
                       <span className="sb-slider-label" style={{ flex: 1 }}><span>{t('imagePulse')}</span></span>
-                      <button
-                        className={layer.pulse ? 'active' : ''}
-                        onClick={() => onLayerChange(layer.id, { pulse: !layer.pulse })}
-                      >
-                        {layer.pulse ? 'ON' : 'OFF'}
-                      </button>
+                      <ToggleSwitch
+                        checked={!!layer.pulse}
+                        onChange={v => onLayerChange(layer.id, { pulse: v })}
+                      />
                     </div>
                     {layer.pulse && (
                       <SliderRange
@@ -1151,66 +1219,6 @@ export default function Sidebar({
         </div>
       </SidebarSection>
 
-      {/* ── Project settings ── */}
-      <SidebarSection title={t('sectionProject')}>
-        <div className="sb-ctrl-row">
-          <span className="sb-ctrl-label">{t('background')}</span>
-          <div className="sb-row" style={{ gap: '8px', flex: 1 }}>
-            <input
-              type="color"
-              value={backgroundColor}
-              onChange={(e) => onBackgroundColorChange(e.target.value)}
-              title={backgroundColor}
-            />
-            <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>
-              {backgroundColor.toUpperCase()}
-            </span>
-          </div>
-        </div>
-
-        <SliderRow label={t('aspectRatio')}>
-          <>
-            <div className="btn-group">
-              {ASPECT_RATIOS.map((ar) => (
-                <button
-                  key={ar}
-                  className={aspectRatio === ar ? 'active' : ''}
-                  style={{ padding: '0 4px', fontSize: '11px' }}
-                  onClick={() => onAspectRatioChange(ar)}
-                >
-                  {ar}
-                </button>
-              ))}
-            </div>
-            <div className="ar-fields">
-              <input
-                className="ar-input"
-                type="number"
-                min="1"
-                value={arW}
-                onChange={(e) => {
-                  const v = Math.max(1, parseInt(e.target.value) || 1);
-                  setArW(v);
-                  handleArField(v, arH);
-                }}
-              />
-              <span className="ar-sep">:</span>
-              <input
-                className="ar-input"
-                type="number"
-                min="1"
-                value={arH}
-                onChange={(e) => {
-                  const v = Math.max(1, parseInt(e.target.value) || 1);
-                  setArH(v);
-                  handleArField(arW, v);
-                }}
-              />
-            </div>
-          </>
-        </SliderRow>
-      </SidebarSection>
-
       {/* ── Output ── */}
       <SidebarSection title={t('sectionOutput')}>
         <VideoSettingsControls
@@ -1239,27 +1247,24 @@ export default function Sidebar({
       </SidebarSection>
 
       {/* ── Export (server-side render) ── */}
-      {isFileLoaded && (
-        <SidebarSection title={t('exportVideo')}>
-          <ExportPanel
-            currentSettings={renderSettings}
-            resolution={projectResolution}
-            fps={serverExportFps}
-            quality={recordQuality}
-            onResolutionChange={(value) => onExportResolutionChange(value)}
-            onFpsChange={onServerExportFpsChange}
-            onQualityChange={(value) => onRecordQualityChange(value)}
-            renderState={renderState}
-            onExport={onExport}
-            onReset={onRenderReset}
-            localRenderState={localRenderState}
-            onLocalExport={onLocalExport}
-          />
-        </SidebarSection>
-      )}
+      <SidebarSection title={t('exportVideo')}>
+        <ExportPanel
+          currentSettings={renderSettings}
+          resolution={projectResolution}
+          fps={serverExportFps}
+          quality={recordQuality}
+          onResolutionChange={(value) => onExportResolutionChange(value)}
+          onFpsChange={onServerExportFpsChange}
+          onQualityChange={(value) => onRecordQualityChange(value)}
+          renderState={renderState}
+          onExport={onExport}
+          onReset={onRenderReset}
+          localRenderState={localRenderState}
+          onLocalExport={onLocalExport}
+          disabled={!isFileLoaded}
+        />
+      </SidebarSection>
 
-      {/* ── Hotkeys ── */}
-      <div id="sb-hotkeys">{t('hotkeys')}</div>
 
       {/* ── Effect picker modal ── */}
       {effectPickerLayerId !== null && (() => {

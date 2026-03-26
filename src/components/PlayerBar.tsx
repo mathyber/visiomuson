@@ -75,6 +75,10 @@ export default function PlayerBar({
       >
         <Maximize size={15} />
       </button>
+
+      <button className="player-btn player-hotkeys-btn" title={t('hotkeys')} tabIndex={-1}>
+        ?
+      </button>
     </div>
   );
 }
