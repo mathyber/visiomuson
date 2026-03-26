@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
-import { createReadStream, existsSync, mkdirSync } from 'fs';
+import { createReadStream, existsSync, mkdirSync, rmSync } from 'fs';
 import { join, extname } from 'path';
 import { nanoid } from 'nanoid';
 import { db } from '../db/client.js';
@@ -294,7 +294,12 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
         return reply.status(404).send({ error: 'Output file not found' });
       }
 
+      const jobOutputDir = join(config.outputsDir, jobId);
       const stream = createReadStream(outputPath);
+      stream.on('close', () => {
+        try { rmSync(jobOutputDir, { recursive: true, force: true }); } catch { /* ignore */ }
+      });
+      stream.on('error', () => { /* client disconnected — ignore */ });
       return reply
         .header('Content-Type', 'video/webm')
         .header('Content-Disposition', `attachment; filename="render-${jobId}.webm"`)

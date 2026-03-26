@@ -59,6 +59,7 @@ export default function App() {
   // Imperative refs — audio engine lives outside React
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const loadedFileRef = useRef<File | null>(null);
+  const demoAudioUrl = useRef<string | null>(null);
   const audioManagerRef = useRef<AudioSourceManager | null>(null);
   const visualizerRef = useRef<VisualizerEngine | null>(null);
   const recorderRef = useRef<VideoRecorder | null>(null);         // display canvas recorder (screen mode)
@@ -240,6 +241,7 @@ export default function App() {
       setIsMicActive(false);
       await am.loadFile(file);
       loadedFileRef.current = file;
+      demoAudioUrl.current = null;
       setTrackName(file.name.replace(/\.[^/.]+$/, ''));
       setIsPlaying(false);
     } catch {
@@ -293,6 +295,7 @@ export default function App() {
     } else if (am.getState().sourceType === 'none') {
       try {
         await am.loadUrl('/demo.mp3');
+        demoAudioUrl.current = '/demo.mp3';
         setTrackName(t('demoTrackName'));
         am.play();
       } catch {
@@ -365,8 +368,19 @@ export default function App() {
     }));
   }, []);
 
+  const resolveAudioFile = useCallback(async (): Promise<File | null> => {
+    if (loadedFileRef.current) return loadedFileRef.current;
+    if (demoAudioUrl.current) {
+      const resp = await fetch(demoAudioUrl.current);
+      if (!resp.ok) return null;
+      const blob = await resp.blob();
+      return new File([blob], 'demo.mp3', { type: 'audio/mpeg' });
+    }
+    return null;
+  }, []);
+
   const handleExport = useCallback(async (settings: RenderSettings) => {
-    const file = loadedFileRef.current;
+    const file = await resolveAudioFile();
     if (!file) return;
     if (renderPollRef.current !== null) clearInterval(renderPollRef.current);
     setRenderState({ phase: 'rendering', jobId: '', progress: 0 });
@@ -401,15 +415,15 @@ export default function App() {
     } catch (err) {
       setRenderState({ phase: 'error', jobId: '', message: err instanceof Error ? err.message : 'Export failed' });
     }
-  }, []);
+  }, [resolveAudioFile]);
 
   const handleRenderReset = useCallback(() => {
     if (renderPollRef.current !== null) { clearInterval(renderPollRef.current); renderPollRef.current = null; }
     setRenderState({ phase: 'idle' });
   }, []);
 
-  const handleLocalExport = useCallback((fps: number) => {
-    const file = loadedFileRef.current;
+  const handleLocalExport = useCallback(async (fps: number) => {
+    const file = await resolveAudioFile();
     if (!file) return;
     const bitrate = recordQuality === 'ultra'
       ? (QUALITY_BITRATES[exportResolution]?.ultra ?? 16_000_000)
@@ -443,7 +457,7 @@ export default function App() {
         },
       },
     );
-  }, [layers, transform, backgroundColor, sensitivity, smoothing, exportResolution, aspectRatio, recordQuality]);
+  }, [resolveAudioFile, layers, transform, backgroundColor, sensitivity, smoothing, exportResolution, aspectRatio, recordQuality]);
 
   const startRecording = useCallback(() => {
     const am = audioManagerRef.current;
