@@ -1,18 +1,22 @@
 import { spawn } from 'child_process';
 import { mkdirSync } from 'fs';
 import { dirname } from 'path';
-import { createCanvas, loadImage } from '@napi-rs/canvas';
-import type { Image } from '@napi-rs/canvas';
+import os from 'os';
+import { Worker as ThreadWorker } from 'worker_threads';
+import { EventEmitter } from 'events';
 import { decodeAudioFile, analyzeAudio } from './analyzer.js';
-import { renderFrame } from './renderer.js';
 import type { RenderSettings } from './renderer.js';
-import { preloadFonts } from './fonts.js';
 import { queue } from './queue.js';
 import { config } from '../config.js';
-// SKRSContext2D is the concrete context type returned by @napi-rs/canvas getContext('2d')
-import type { SKRSContext2D } from '@napi-rs/canvas';
 
 export type { RenderSettings };
+
+/**
+ * How many frames to render (and discard) before a worker's real chunk
+ * to warm up the canvas trail state. With trailAlpha ≈ 0.978 at 30 fps,
+ * 10 frames reduce the "blank canvas" residual to < 1e-20 — effectively zero.
+ */
+const WARMUP_FRAMES = 10;
 
 /**
  * Convert a numeric FPS to an FFmpeg-compatible rate string.
@@ -58,28 +62,10 @@ export async function runRenderJob(
     const { width, height, fps, layers, transform, backgroundColor, videoBitrate, quality } = settings;
     const total = frameDataList.length;
 
-    // Step 2.5: Pre-load fonts and images
-    await preloadFonts(layers);
-
-    const preloadedImages = new Map<string, Image>();
-    for (const layer of layers) {
-      if (layer.layerType === 'image' && layer.imageDataUrl) {
-        try {
-          const img = await loadImage(layer.imageDataUrl);
-          preloadedImages.set(layer.id, img);
-        } catch {
-          // skip layers with invalid/unloadable images
-        }
-      }
-    }
-
-    // Step 3: Create canvas — 2× supersampling for ultra quality
+    // Step 3: Supersampling scale for ultra quality
     const ssScale = quality === 'ultra' ? 2 : 1;
     const ssWidth  = width  * ssScale;
     const ssHeight = height * ssScale;
-    const canvas = createCanvas(ssWidth, ssHeight);
-    const ctx: SKRSContext2D = canvas.getContext('2d');
-    (ctx as unknown as { imageSmoothingQuality: string }).imageSmoothingQuality = 'high';
 
     // Ensure output directory exists
     mkdirSync(dirname(outputPath), { recursive: true });
@@ -87,22 +73,17 @@ export async function runRenderJob(
     // Step 4: Spawn FFmpeg
     const ffmpegArgs = [
       '-y',
-      // Video input from pipe (may be 2× size when supersampling)
       '-f', 'rawvideo',
       '-pix_fmt', 'rgba',
       '-s', `${ssWidth}x${ssHeight}`,
       '-r', toFfmpegRate(fps),
       '-i', 'pipe:0',
-      // Audio input from file
       '-i', audioFilePath,
-      // Video encoding — preset: slow=ultra quality, fast=high
       '-c:v', 'libx264',
       '-b:v', `${videoBitrate}`,
       '-preset', quality === 'ultra' ? 'slow' : 'fast',
-      // Lanczos downscale when supersampling — produces the final target resolution
       ...(ssScale > 1 ? ['-vf', `scale=${width}:${height}:flags=lanczos`] : []),
       '-pix_fmt', 'yuv420p',
-      // Audio encoding
       '-c:a', 'aac',
       '-b:a', '192k',
       '-shortest',
@@ -115,7 +96,6 @@ export async function runRenderJob(
 
     ffmpeg.stdout.pipe(process.stdout);
     ffmpeg.stderr.pipe(process.stderr);
-    // Suppress write-after-close errors on stdin — ffmpegDone rejection handles them
     ffmpeg.stdin.on('error', () => {});
 
     let ffmpegExited = false;
@@ -123,41 +103,112 @@ export async function runRenderJob(
       ffmpeg.on('error', (err) => reject(new Error(`FFmpeg error: ${err.message}`)));
       ffmpeg.on('close', (code) => {
         ffmpegExited = true;
-        if (code === 0) {
-          resolve();
-        } else {
-          reject(new Error(`FFmpeg exited with code ${code}`));
-        }
+        if (code === 0) resolve();
+        else reject(new Error(`FFmpeg exited with code ${code}`));
       });
     });
-    // Prevent unhandled rejection while we're still in the frame loop
     ffmpegDone.catch(() => {});
 
-    // Step 5: Render frames and pipe to FFmpeg stdin
-    // Use default trail alpha (bgAlpha=0 means auto-compute from fps)
-    for (let i = 0; i < total; i++) {
-      if (ffmpegExited) break; // FFmpeg died — stop feeding frames
+    // Step 5: Parallel frame rendering via worker_threads
+    //
+    // Strategy: divide frames into N contiguous chunks, one per worker.
+    // Each worker renders its chunk sequentially (preserving canvas trail state),
+    // preceded by WARMUP_FRAMES to reach steady state from a blank canvas.
+    // The main thread collects frames via a reorder buffer and pipes them to
+    // FFmpeg in order.
 
-      renderFrame(
-        frameDataList[i],
-        ssWidth,
-        ssHeight,
-        fps,
-        layers,
-        transform,
-        backgroundColor,
-        0, // bgAlpha=0 triggers auto trail alpha
-        ctx,
-        preloadedImages,
-      );
+    const numWorkers = Math.max(1, Math.min(os.cpus().length - 1, 6));
 
-      // canvas.data() returns raw RGBA pixel buffer matching -pix_fmt rgba
-      const rawFrame = canvas.data();
+    // Resolve the worker script path for both dev (tsx .ts) and prod (node .js).
+    // In dev, a plain-JS bootstrap registers tsx/esm via Node's register() API,
+    // then imports frameWorker.ts. The bootstrap runs without any tsx loader so
+    // it can register tsx cleanly.
+    const isTsx = import.meta.url.endsWith('.ts');
+    const workerUrl = new URL(
+      isTsx ? './frameWorkerBootstrap.js' : './frameWorker.js',
+      import.meta.url,
+    );
+    // Workers inherit process.execArgv which may contain tsx's --loader or
+    // --import flags. Passing them into a fresh worker causes tsx to throw
+    // "must be loaded with --import instead of --loader". Clear execArgv
+    // entirely; the dev bootstrap re-registers tsx via Node's register() API.
+    const workerExecArgv: string[] = [];
+
+    // Reorder buffer — frames arrive out of order, must pipe in order
+    const reorderBuffer = new Map<number, Uint8Array>();
+    let nextToWrite = 0;
+    const frameEmitter = new EventEmitter();
+    frameEmitter.setMaxListeners(0);
+
+    // Step 5a: Initialize worker pool
+    const threadWorkers: ThreadWorker[] = [];
+    await Promise.all(
+      Array.from({ length: numWorkers }, () => {
+        const w = new ThreadWorker(workerUrl, { execArgv: workerExecArgv });
+        threadWorkers.push(w);
+
+        return new Promise<void>((resolve, reject) => {
+          w.on('message', (m: { type: string; frameIndex?: number; buffer?: ArrayBuffer }) => {
+            if (m.type === 'ready') {
+              resolve();
+            } else if (m.type === 'frame') {
+              reorderBuffer.set(m.frameIndex!, new Uint8Array(m.buffer!));
+              frameEmitter.emit('frame');
+            }
+          });
+          w.on('error', (err) => {
+            reject(err);
+            frameEmitter.emit('workerError', err);
+          });
+
+          w.postMessage({
+            type: 'init',
+            ssWidth, ssHeight, fps, layers, transform, backgroundColor,
+          });
+        });
+      }),
+    );
+
+    // Step 5b: Dispatch one chunk per worker
+    const chunkSize = Math.ceil(total / numWorkers);
+    let dispatchedWorkers = 0;
+
+    for (let k = 0; k < numWorkers; k++) {
+      const start = k * chunkSize;
+      if (start >= total) break;
+
+      const end = Math.min(start + chunkSize, total);
+      const warmupStart = Math.max(0, start - WARMUP_FRAMES);
+
+      threadWorkers[k].postMessage({
+        type: 'renderChunk',
+        warmupFrames: frameDataList.slice(warmupStart, start),
+        frames: frameDataList.slice(start, end),
+        startIndex: start,
+      });
+      dispatchedWorkers++;
+    }
+
+    // Step 5c: Drain reorder buffer → FFmpeg stdin in frame order
+    while (nextToWrite < total && !ffmpegExited) {
+      if (!reorderBuffer.has(nextToWrite)) {
+        // Wait for the next frame (or a worker error)
+        await new Promise<void>((res, rej) => {
+          const onFrame = () => { frameEmitter.off('workerError', onErr); res(); };
+          const onErr  = (e: Error) => { frameEmitter.off('frame', onFrame); rej(e); };
+          frameEmitter.once('frame', onFrame);
+          frameEmitter.once('workerError', onErr);
+        });
+        continue;
+      }
+
+      const frame = reorderBuffer.get(nextToWrite)!;
+      reorderBuffer.delete(nextToWrite);
+      nextToWrite++;
 
       // Write to FFmpeg stdin, respecting backpressure
-      const canContinue = ffmpeg.stdin.write(rawFrame);
+      const canContinue = ffmpeg.stdin.write(frame);
       if (!canContinue && !ffmpegExited) {
-        // Wait for drain OR ffmpeg exit — whichever comes first
         await new Promise<void>((resolve) => {
           const onDrain = () => { ffmpeg.removeListener('close', onClose); resolve(); };
           const onClose = () => { ffmpeg.stdin.removeListener('drain', onDrain); resolve(); };
@@ -166,12 +217,13 @@ export async function runRenderJob(
         });
       }
 
-      // Update progress between 5% and 95%
-      const progress = Math.round(5 + 90 * (i + 1) / total);
+      const progress = Math.round(5 + 90 * nextToWrite / total);
       queue.update(jobId, { progress });
     }
 
-    // Step 6: Close stdin and wait for FFmpeg to finish
+    // Step 6: Cleanup workers, close stdin, wait for FFmpeg
+    await Promise.all(threadWorkers.map(w => w.terminate()));
+
     ffmpeg.stdin.end();
     await ffmpegDone;
 
