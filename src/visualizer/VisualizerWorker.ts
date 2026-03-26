@@ -216,7 +216,7 @@ function renderFrame(): void {
   ctx.fillStyle = toRgba(backgroundColor, bgAlpha);
   ctx.fillRect(0, 0, lw, lh);
   for (const layer of layers) {
-    if (layer.visible === false) continue;
+    if (layer.visible === false || layer.opacity === 0) continue;
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
     ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
@@ -278,6 +278,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       frameMs = 1000 / msg.fps;
       bgAlpha = trailAlpha(msg.fps);
       ctx = msg.canvas.getContext('2d');
+      if (ctx) ctx.imageSmoothingQuality = 'high';
       layers = msg.layers;
       globalTransform = msg.transform;
       backgroundColor = msg.backgroundColor;

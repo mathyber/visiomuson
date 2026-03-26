@@ -7,6 +7,13 @@ import type { RenderJobState, LocalRenderState } from '../App.js';
 const RESOLUTIONS = ['720p', '1080p', '1440p', '4k'] as const;
 type ExportResolution = typeof RESOLUTIONS[number];
 
+const QUALITY_BITRATES: Record<ExportResolution, Record<'high' | 'ultra', number>> = {
+  '720p':  { high: 8_000_000,  ultra: 16_000_000 },
+  '1080p': { high: 16_000_000, ultra: 32_000_000 },
+  '1440p': { high: 24_000_000, ultra: 48_000_000 },
+  '4k':    { high: 40_000_000, ultra: 80_000_000 },
+};
+
 const SERVER_FPS_OPTIONS = [30, 60, 120] as const;
 type ServerFps = typeof SERVER_FPS_OPTIONS[number];
 
@@ -49,6 +56,10 @@ export default function ExportPanel({
   const { t } = useT();
   const [mode, setMode] = useState<'local' | 'server'>('server');
   const [localFps, setLocalFps] = useState<LocalFps>(60);
+
+  const bitrateHint = quality !== 'auto' && RESOLUTIONS.includes(resolution as ExportResolution)
+    ? `~${QUALITY_BITRATES[resolution as ExportResolution][quality as 'high' | 'ultra'] / 1_000_000} Mbps`
+    : null;
 
   const webCodecsSupported = typeof VideoEncoder !== 'undefined';
 
@@ -97,6 +108,11 @@ export default function ExportPanel({
             onQualityChange={onQualityChange}
             disabled={isServerRendering}
           />
+          {bitrateHint && (
+            <p style={{ fontSize: 11, color: 'var(--text-muted, #888)', margin: '2px 0 6px', textAlign: 'right' }}>
+              {bitrateHint}
+            </p>
+          )}
 
           {renderState.phase === 'idle' && (
             <button className="btn-full" onClick={handleServerExport} disabled={disabled}>
@@ -151,6 +167,11 @@ export default function ExportPanel({
                 onQualityChange={onQualityChange}
                 disabled={isLocalRendering}
               />
+              {bitrateHint && (
+                <p style={{ fontSize: 11, color: 'var(--text-muted, #888)', margin: '2px 0 6px', textAlign: 'right' }}>
+                  {bitrateHint}
+                </p>
+              )}
 
               {localRenderState.phase === 'idle' && (
                 <button className="btn-full" onClick={() => onLocalExport(localFps)} disabled={disabled}>

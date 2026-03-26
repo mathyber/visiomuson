@@ -135,6 +135,7 @@ export class VisualizerEngine {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D context not available');
     this.ctx = ctx;
+    this.ctx.imageSmoothingQuality = 'high';
     // Detached canvas (no parent) = offscreen recording — use dpr=1, fixed dimensions
     this.dpr = canvas.parentElement ? (window.devicePixelRatio || 1) : 1;
 
@@ -230,7 +231,7 @@ export class VisualizerEngine {
 
     const data = this.getAudioData?.();
     for (const layer of this.layers) {
-      if (layer.visible === false) continue;
+      if (layer.visible === false || layer.opacity === 0) continue;
       this.ctx.save();
       this.ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
       this.ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;

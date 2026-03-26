@@ -209,6 +209,7 @@ export function renderFrame(
 
   // 3. Draw each layer with its own opacity and blend mode
   for (const layer of layers) {
+    if ((layer as { visible?: boolean }).visible === false || layer.opacity === 0) continue;
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
     ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
@@ -246,5 +247,6 @@ export function createRenderCanvas(
 ): { canvas: Canvas; ctx: SKRSContext2D } {
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext('2d');
+  (ctx as unknown as { imageSmoothingQuality: string }).imageSmoothingQuality = 'high';
   return { canvas, ctx };
 }
