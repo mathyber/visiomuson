@@ -16,7 +16,8 @@
       "Bash(node -e \"const c = require\\(''@napi-rs/canvas''\\); console.log\\(Object.keys\\(c\\).filter\\(k => /path|canvas|Path|Canvas/i.test\\(k\\)\\)\\)\")"
     ],
     "additionalDirectories": [
-      "D:\\my-projects\\claude-code\\musiclights"
+      "D:\\my-projects\\claude-code\\musiclights",
+      "d:\\my-projects\\claude-code\\musiclights"
     ]
   }
 }
