@@ -1241,6 +1241,12 @@ select:focus {
 .export-status {
   font-size: 11px;
   color: var(--text-dim);
+  display: flex;
+  justify-content: space-between;
+}
+
+.export-status div:last-child {
+  opacity: 0.8;
 }
 
 .export-status--done {

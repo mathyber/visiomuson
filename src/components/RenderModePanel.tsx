@@ -69,25 +69,33 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
         disabled={phase === 'rendering'}
       />
 
-      {bitrateHint && (
-        <p style={{ fontSize: 11, color: 'var(--text-muted, #888)', margin: '2px 0 6px', textAlign: 'right' }}>
-          {bitrateHint}
-        </p>
-      )}
-
-      {phase === 'idle' && (
-        <button className="btn-full" onClick={onExport} disabled={disabled}>
-          {exportLabel}
-        </button>
-      )}
+      <div style={{ display: 'grid', gridTemplateColumns: '50% 50%' }}>
+        {bitrateHint ? (
+          <p style={{ textAlign: 'left', fontSize: 11, color: 'var(--text-muted, #888)', margin: '5px 0 6px' }}>
+            {bitrateHint}
+          </p>
+        ) : <div/>}
+        <div>
+          {phase === 'idle' && (
+            <button className="btn-full" onClick={onExport} disabled={disabled}>
+              {exportLabel}
+            </button>
+          )}
+        </div>
+      </div>
 
       {phase === 'rendering' && (
         <div className="export-progress">
-          <div className="export-status">{renderingLabel}</div>
+          <div className="export-status">
+            <div>{renderingLabel}</div>
+            <div>
+              {progressDetail}
+            </div>
+          </div>
           <div className="export-progress-bar">
             <div className="export-progress-fill" style={{ width: `${progress}%` }} />
           </div>
-          <div className="export-status" style={{ opacity: 0.6 }}>{progressDetail}</div>
+          
         </div>
       )}
 
