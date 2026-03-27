@@ -7,8 +7,9 @@ import type { BaseEffect } from './BaseEffect.js';
 import { ColorSmokeEffect } from './ColorSmokeEffect.js';
 import { FireEffect } from './FireEffect.js';
 import { TunnelRibbons } from './TunnelRibbons.js';
+import { TestEffect } from './TestEffect.js';
 
-export type EffectName = 'spectrum' | 'waveform' | 'circular' | 'neongrid' | 'hypnovortex' | 'colorsmoke' | 'fire' | 'tunnelribbons';
+export type EffectName = 'spectrum' | 'waveform' | 'circular' | 'neongrid' | 'hypnovortex' | 'colorsmoke' | 'fire' | 'tunnelribbons' | 'testeffect';
 
 // Single instances per runtime (main thread / worker / server process).
 export const effectInstances: Record<EffectName, BaseEffect> = {
@@ -20,6 +21,7 @@ export const effectInstances: Record<EffectName, BaseEffect> = {
   colorsmoke: new ColorSmokeEffect(),
   fire: new FireEffect(),
   tunnelribbons: new TunnelRibbons(),
+  testeffect: new TestEffect(),
 };
 
 /** Creates a fresh, isolated effect instance (for previews that must not share state). */
@@ -33,6 +35,7 @@ export function createEffectInstance(name: EffectName): BaseEffect {
     case 'colorsmoke':    return new ColorSmokeEffect();
     case 'fire':          return new FireEffect();
     case 'tunnelribbons': return new TunnelRibbons();
+    case 'testeffect':    return new TestEffect();
   }
 }
 
