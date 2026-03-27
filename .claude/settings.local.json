@@ -24,7 +24,8 @@
       "Bash(grep -r \"user.*data\\\\|upload.*audio\\\\|save.*audio\\\\|delete.*audio\" /d/my-projects/claude-code/musiclights/server/src --include=*.ts)",
       "Bash(find d:my-projectsclaude-codemusiclights -type f \\\\\\(-name *i18n* -o -name *locale* -o -name *lang* -o -name *translation* \\\\\\))",
       "Bash(node -e \"const {loadImage} = require\\(''''@napi-rs/canvas''''\\); console.log\\(''''ok''''\\)\")",
-      "Bash(node -e \"const c = require\\(''@napi-rs/canvas''\\); console.log\\(Object.keys\\(c\\).filter\\(k => k.toLowerCase\\(\\).includes\\(''path''\\)\\)\\)\")"
+      "Bash(node -e \"const c = require\\(''@napi-rs/canvas''\\); console.log\\(Object.keys\\(c\\).filter\\(k => k.toLowerCase\\(\\).includes\\(''path''\\)\\)\\)\")",
+      "Bash(grep -E \"\\\\.\\(json|md|tsx|ts\\)$|^d\")"
     ],
     "additionalDirectories": [
       "D:\\my-projects\\claude-code\\musiclights",

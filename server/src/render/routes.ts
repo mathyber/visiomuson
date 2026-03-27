@@ -43,7 +43,6 @@ const EFFECT_NAMES = [
   'colorsmoke',
   'fire',
   'tunnelribbons',
-  'gradientflip',
 ] as const;
 function normalizeEffect(raw: unknown): EffectName {
   const v = typeof raw === 'string' ? raw : 'spectrum';

@@ -1,5 +1,7 @@
 const BEAT_HISTORY_SIZE = 43;
-const BEAT_THRESHOLD_MULTIPLIER = 1.3;
+// Lower than the server's 1.3 because AnalyserNode smoothingTimeConstant=0.8
+// attenuates kick peaks by ~10–20%, so a threshold of 1.3 misses most real beats.
+const BEAT_THRESHOLD_MULTIPLIER = 1.15;
 const MIN_BEAT_INTERVAL_MS = 250;
 const BPM_HISTORY_SIZE = 8;
 
@@ -21,7 +23,10 @@ export class BeatDetector {
     this.historyIndex++;
 
     const averageEnergy = this.computeAverage();
+    // Mirror the server's warmup guard: don't fire beats until the history
+    // is fully populated, so the threshold is calibrated from real signal levels.
     const isBeat =
+      this.historyIndex >= BEAT_HISTORY_SIZE &&
       bassEnergy > averageEnergy * BEAT_THRESHOLD_MULTIPLIER &&
       now - this.lastBeatTime > MIN_BEAT_INTERVAL_MS;
 

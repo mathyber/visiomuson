@@ -9,27 +9,45 @@ const GRADIENT_STOPS = 10;
 // At 30 fps: 0.35 reaches 95% in ~7 frames (~230 ms) — a crisp "kick" feel.
 const FLIP_SPEED = 0.35;
 
-// Cooldown frames after a flip to prevent double-trigger if the same isBeat=true
-// audio frame is returned by getAudioData() for two consecutive render frames
-// (can happen because audio runs at ~21 Hz while preview renders at 30 fps).
-const FLIP_COOLDOWN = 7;
+// Cooldown frames after a flip (~330 ms at 30 fps) — prevents double-trigger
+// on the same kick while bass is still elevated.
+const FLIP_COOLDOWN = 10;
+
+// Slow exponential average that tracks the baseline bass level (no kicks).
+// Factor 0.05 ≈ time constant of ~20 frames (~650 ms at 30 fps).
+const BASELINE_ALPHA = 0.05;
+
+// How many times above the running baseline the current bass must be to count
+// as a kick. 1.4 = 40% above baseline. Tune up if you get false triggers,
+// tune down if kicks are missed.
+const KICK_RATIO = 1.4;
 
 export class GradientFlipEffect extends BaseEffect {
   readonly name = 'Gradient Flip';
 
-  private flipAmount = 0;  // 0 = normal top→bottom, 1 = fully inverted bottom→top
+  private flipAmount = 0;   // 0 = normal top→bottom, 1 = fully inverted bottom→top
   private flipTarget = 0;
-  private cooldown = 0;    // frames remaining before next flip is allowed
+  private cooldown = 0;     // frames remaining before next flip is allowed
+  private baseline = 0;     // slow-moving average of bass energy (kick-free level)
 
-  // Advances internal state by one frame without drawing (called by server pre-simulation).
   private advance(data: AudioData): void {
-    if (data.isBeat && this.cooldown === 0) {
+    const bass = data.bass;
+
+    // Update baseline only when we're NOT in a kick (cooldown active means we
+    // just fired, so bass is elevated — exclude that from the baseline).
+    if (this.cooldown === 0) {
+      this.baseline += (bass - this.baseline) * BASELINE_ALPHA;
+    }
+
+    // Kick = bass is significantly above the calm baseline AND no recent flip.
+    const isKick = bass > this.baseline * KICK_RATIO && this.cooldown === 0;
+
+    if (isKick) {
       this.flipTarget = 1 - this.flipTarget;
       this.cooldown = FLIP_COOLDOWN;
     }
     if (this.cooldown > 0) this.cooldown--;
 
-    // Lerp toward target — fast enough to feel like a kick snap.
     this.flipAmount += (this.flipTarget - this.flipAmount) * FLIP_SPEED;
   }
 
@@ -42,6 +60,7 @@ export class GradientFlipEffect extends BaseEffect {
       flipAmount: this.flipAmount,
       flipTarget: this.flipTarget,
       cooldown: this.cooldown,
+      baseline: this.baseline,
     };
   }
 
@@ -49,6 +68,7 @@ export class GradientFlipEffect extends BaseEffect {
     if (typeof state.flipAmount === 'number') this.flipAmount = state.flipAmount;
     if (typeof state.flipTarget === 'number') this.flipTarget = state.flipTarget;
     if (typeof state.cooldown === 'number') this.cooldown = state.cooldown;
+    if (typeof state.baseline === 'number') this.baseline = state.baseline;
   }
 
   draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[]): void {
@@ -60,8 +80,8 @@ export class GradientFlipEffect extends BaseEffect {
     const gradient = ctx.createLinearGradient(0, 0, 0, height);
 
     for (let i = 0; i < GRADIENT_STOPS; i++) {
-      const pos = i / (GRADIENT_STOPS - 1);            // 0..1 along canvas height
-      const paletteT = pos + this.flipAmount * (1 - 2 * pos); // lerps between pos and (1-pos)
+      const pos = i / (GRADIENT_STOPS - 1);
+      const paletteT = pos + this.flipAmount * (1 - 2 * pos);
       gradient.addColorStop(pos, this.interpolateColor(palette, paletteT));
     }
 
