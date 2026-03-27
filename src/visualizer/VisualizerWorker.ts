@@ -21,6 +21,8 @@ let globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
 let backgroundColor = '#0a0a0f';
 let latestAudioData: AudioData | null = null;
 let timerId: ReturnType<typeof setTimeout> | null = null;
+let workingCanvas: OffscreenCanvas | null = null;
+let workingCtx: OffscreenCanvasRenderingContext2D | null = null;
 
 const imageBitmapCache = new Map<string, ImageBitmap>();
 const loadedFonts = new Set<string>();
@@ -108,18 +110,33 @@ function renderFrame(): void {
   const scale = width / 1920;
   const lw = 1920;
   const lh = Math.round(height / scale);
-  ctx.save();
-  ctx.scale(scale, scale);
-  ctx.fillStyle = toRgba(backgroundColor, bgAlpha);
-  ctx.fillRect(0, 0, lw, lh);
+
+  // Ensure working canvas matches current logical dimensions.
+  if (!workingCanvas || workingCanvas.width !== lw || workingCanvas.height !== lh) {
+    workingCanvas = new OffscreenCanvas(lw, lh);
+    workingCtx = workingCanvas.getContext('2d')!;
+    workingCtx.imageSmoothingQuality = 'high';
+  }
+  const wCtx = workingCtx!;
+
+  // 1. Render background trail + all layers into working canvas (per-layer transforms only)
+  wCtx.fillStyle = toRgba(backgroundColor, bgAlpha);
+  wCtx.fillRect(0, 0, lw, lh);
   for (const layer of layers) {
     if (layer.visible === false || layer.opacity === 0) continue;
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-    ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+    wCtx.save();
+    wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+    wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
     const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
-    applyTransform(ctx as unknown as Ctx2D, layerTransform, lw, lh);
-    applyTransform(ctx as unknown as Ctx2D, globalTransform, lw, lh);
+    applyTransform(wCtx as unknown as Ctx2D, layerTransform, lw, lh);
+
+    const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
+    const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
+    if (cl > 0 || cr > 0 || ct > 0 || cb > 0) {
+      wCtx.beginPath();
+      wCtx.rect(cl * lw, ct * lh, (1 - cl - cr) * lw, (1 - ct - cb) * lh);
+      wCtx.clip();
+    }
 
     if (layer.layerType === 'image') {
       const bmp = imageBitmapCache.get(layer.id);
@@ -130,15 +147,15 @@ function renderFrame(): void {
           : 1;
         const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, lw, lh, layer.fit);
         if (pulseScale !== 1) {
-          ctx.translate(lw / 2, lh / 2);
-          ctx.scale(pulseScale, pulseScale);
-          ctx.translate(-lw / 2, -lh / 2);
+          wCtx.translate(lw / 2, lh / 2);
+          wCtx.scale(pulseScale, pulseScale);
+          wCtx.translate(-lw / 2, -lh / 2);
         }
-        ctx.drawImage(bmp, dx, dy, dw, dh);
+        wCtx.drawImage(bmp, dx, dy, dw, dh);
       }
     } else if (layer.layerType === 'text' || layer.text !== undefined) {
       if (layer.pulse) {
-        drawText(ctx as unknown as Ctx2D, layer, lw, lh, latestAudioData);
+        drawText(wCtx as unknown as Ctx2D, layer, lw, lh, latestAudioData);
       } else {
         const key = textCacheKey(layer, lh);
         const cached = textCache.get(layer.id);
@@ -152,17 +169,24 @@ function renderFrame(): void {
           drawText(bCtx as unknown as Ctx2D, layer, lw, lh, null);
           textCache.set(layer.id, { canvas: bitmap, key });
         }
-        ctx.drawImage(bitmap, 0, 0);
+        wCtx.drawImage(bitmap, 0, 0);
       }
     } else if (latestAudioData) {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
         : getPalette(layer.palette ?? 'neon');
-      EFFECTS[layer.effect as EffectName]?.draw(ctx, latestAudioData, lw, lh, palette);
+      EFFECTS[layer.effect as EffectName]?.draw(wCtx as unknown as Ctx2D, latestAudioData, lw, lh, palette);
     }
 
-    ctx.restore();
+    wCtx.restore();
   }
+
+  // 2. Blit working canvas onto output canvas with global transform applied.
+  ctx.save();
+  ctx.scale(scale, scale);
+  ctx.clearRect(0, 0, lw, lh);
+  applyTransform(ctx as unknown as Ctx2D, globalTransform, lw, lh);
+  ctx.drawImage(workingCanvas, 0, 0);
   ctx.restore();
 }
 
@@ -226,6 +250,8 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
     case 'resize':
       width = msg.width;
       height = msg.height;
+      workingCanvas = null;
+      workingCtx = null;
       if (offscreenCanvas) {
         offscreenCanvas.width  = msg.width;
         offscreenCanvas.height = msg.height;

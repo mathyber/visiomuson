@@ -1,5 +1,9 @@
 import { useRef, useEffect, useState, type RefObject } from 'react';
 import { useT } from '../i18n/index.js';
+import type { Layer } from '../api/client.js';
+import type { EffectTransform } from '../visualizer/transform.js';
+import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
+import LayerOverlay from './LayerOverlay.js';
 
 export const ASPECT_RATIOS = ['16:9', '4:3', '1:1', '21:9', '9:16'] as const;
 export type AspectRatio = string;
@@ -19,6 +23,10 @@ interface Props {
   canvasRef: RefObject<HTMLCanvasElement | null>;
   isDragOver: boolean;
   aspectRatio: AspectRatio;
+  globalTransform?: EffectTransform;
+  activeLayer?: Layer | null;
+  onActiveLayerTransformChange?: (patch: Partial<EffectTransform>) => void;
+  onActiveLayerChange?: (patch: Partial<Layer>) => void;
 }
 
 export function parseRatio(ar: string): [number, number] | null {
@@ -27,7 +35,7 @@ export function parseRatio(ar: string): [number, number] | null {
   return [parts[0], parts[1]];
 }
 
-export default function CanvasArea({ canvasRef, isDragOver, aspectRatio }: Props) {
+export default function CanvasArea({ canvasRef, isDragOver, aspectRatio, globalTransform, activeLayer, onActiveLayerTransformChange, onActiveLayerChange }: Props) {
   const { t } = useT();
   const outerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -70,6 +78,16 @@ export default function CanvasArea({ canvasRef, isDragOver, aspectRatio }: Props
         style={size.width > 0 ? { width: size.width, height: size.height } : undefined}
       >
         <canvas id="visualizer-canvas" ref={canvasRef} />
+        {activeLayer && onActiveLayerTransformChange && onActiveLayerChange && (
+          <LayerOverlay
+            layer={activeLayer}
+            canvasSize={size}
+            aspectRatio={aspectRatio}
+            globalTransform={globalTransform ?? DEFAULT_TRANSFORM}
+            onTransformChange={onActiveLayerTransformChange}
+            onLayerChange={onActiveLayerChange}
+          />
+        )}
         {isDragOver && (
           <div id="drop-overlay">
             <div id="drop-overlay-icon">🎵</div>

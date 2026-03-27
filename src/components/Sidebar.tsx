@@ -213,6 +213,8 @@ interface Props {
   onLayerCopy: (layer: Layer) => void;
   onLayerChange: (id: string, patch: LayerPatch) => void;
   onLayerReorder: (from: number, to: number) => void;
+  activeLayerId?: string | null;
+  onLayerSelect?: (id: string) => void;
   onAspectRatioChange: (ar: AspectRatio) => void;
   onTransformChange: (t: Partial<EffectTransform>) => void;
   exportResolution: ExportResolution;
@@ -275,6 +277,7 @@ export default function Sidebar({
   onFileLoad, onMicToggle, onDisplayToggle, onSensitivityChange, onSmoothingChange,
   onBackgroundColorChange,
   onLayerAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder, onAspectRatioChange, onTransformChange,
+  activeLayerId, onLayerSelect,
   onRecordToggle,
   renderSettings,
   renderState,
@@ -306,7 +309,8 @@ export default function Sidebar({
       if (next.has(id)) next.delete(id); else next.add(id);
       return next;
     });
-  }, []);
+    onLayerSelect?.(id);
+  }, [onLayerSelect]);
   const splitAr = (ar: string): [number, number] => {
     const parsed = parseRatio(ar);
     return parsed ?? [16, 9];
@@ -533,9 +537,10 @@ export default function Sidebar({
         {reversedLayers?.map((layer, index) => {
           const idx = layers.length - 1 - index;
           const isVisible = layer.visible !== false;
+          const isActive = layer.id === activeLayerId;
           return <div
             key={layer.id}
-            className={`layer-item${dragOverIdx === idx ? ' layer-drag-over' : ''}${isVisible ? '' : ' layer-hidden'}`}
+            className={`layer-item${dragOverIdx === idx ? ' layer-drag-over' : ''}${isVisible ? '' : ' layer-hidden'}${isActive ? ' layer-active' : ''}`}
             onDragOver={(e) => { e.preventDefault(); setDragOverIdx(idx); }}
             onDrop={(e) => { e.preventDefault(); if (dragIdxRef.current !== null && dragIdxRef.current !== idx) { onLayerReorder(dragIdxRef.current, idx); } dragIdxRef.current = null; setDragOverIdx(null); }}
             onDragEnd={() => { dragIdxRef.current = null; setDragOverIdx(null); }}
@@ -545,6 +550,7 @@ export default function Sidebar({
               className="layer-row"
               draggable
               onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; dragIdxRef.current = idx; }}
+              onMouseDown={(e) => e.stopPropagation()}
               onClick={() => toggleExpand(layer.id)}
             >
               <div className="layer-drag-handle" onClick={e => e.stopPropagation()}>⠿</div>
@@ -1050,7 +1056,7 @@ export default function Sidebar({
                     label={t('offsetX')}
                     valueDisplay={(
                       <SliderValueWithReset
-                        value={(layer.transform ?? DEFAULT_TRANSFORM).offsetX}
+                        value={(layer.transform ?? DEFAULT_TRANSFORM).offsetX.toFixed(2)}
                         title={t('resetTransform')}
                         onReset={() => onLayerChange(layer.id, { transform: { offsetX: DEFAULT_TRANSFORM.offsetX } })}
                       />
@@ -1066,7 +1072,7 @@ export default function Sidebar({
                     label={t('offsetY')}
                     valueDisplay={(
                       <SliderValueWithReset
-                        value={(layer.transform ?? DEFAULT_TRANSFORM).offsetY}
+                        value={(layer.transform ?? DEFAULT_TRANSFORM).offsetY.toFixed(2)}
                         title={t('resetTransform')}
                         onReset={() => onLayerChange(layer.id, { transform: { offsetY: DEFAULT_TRANSFORM.offsetY } })}
                       />
@@ -1077,6 +1083,25 @@ export default function Sidebar({
                     value={(layer.transform ?? DEFAULT_TRANSFORM).offsetY}
                     onChange={(value) => onLayerChange(layer.id, { transform: { offsetY: value } })}
                   />
+
+                  {(['cropLeft', 'cropRight', 'cropTop', 'cropBottom'] as const).map((key) => (
+                    <SliderRange
+                      key={key}
+                      label={t(key)}
+                      valueDisplay={(
+                        <SliderValueWithReset
+                          value={Math.round((layer[key] ?? 0) * 100)}
+                          title={t('resetCrop')}
+                          onReset={() => onLayerChange(layer.id, { [key]: 0 })}
+                        />
+                      )}
+                      min={0}
+                      max={99}
+                      step={1}
+                      value={Math.round((layer[key] ?? 0) * 100)}
+                      onChange={(value) => onLayerChange(layer.id, { [key]: value / 100 })}
+                    />
+                  ))}
 
                   <div className="sb-row">
                     <button
@@ -1180,7 +1205,7 @@ export default function Sidebar({
           label={t('offsetX')}
           valueDisplay={(
             <SliderValueWithReset
-              value={transform.offsetX}
+              value={transform.offsetX.toFixed(2)}
               title={t('resetTransform')}
               onReset={() => onTransformChange({ offsetX: DEFAULT_TRANSFORM.offsetX })}
             />
@@ -1196,7 +1221,7 @@ export default function Sidebar({
           label={t('offsetY')}
           valueDisplay={(
             <SliderValueWithReset
-              value={transform.offsetY}
+              value={transform.offsetY.toFixed(2)}
               title={t('resetTransform')}
               onReset={() => onTransformChange({ offsetY: DEFAULT_TRANSFORM.offsetY })}
             />

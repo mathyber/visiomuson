@@ -25,6 +25,10 @@ type ChunkMsg = {
 
 let canvas: Canvas;
 let ctx: SKRSContext2D;
+// Working canvas: accumulates trail and composites layers at logical resolution (1920×lh).
+// The output canvas (ctx) is cleared each frame and receives the global-transformed blit.
+let workingCanvas: Canvas;
+let workingCtx: SKRSContext2D;
 let cfg: Omit<InitMsg, 'type'>;
 const images = new Map<string, Image>();
 
@@ -34,6 +38,13 @@ parentPort!.on('message', async (msg: InitMsg | ChunkMsg) => {
     canvas = createCanvas(msg.ssWidth, msg.ssHeight);
     ctx = canvas.getContext('2d');
     (ctx as unknown as { imageSmoothingQuality: string }).imageSmoothingQuality = 'high';
+
+    // Working canvas at logical resolution (1920 × lh)
+    const lw = 1920;
+    const lh = Math.round(msg.ssHeight / (msg.ssWidth / lw));
+    workingCanvas = createCanvas(lw, lh);
+    workingCtx = workingCanvas.getContext('2d');
+    (workingCtx as unknown as { imageSmoothingQuality: string }).imageSmoothingQuality = 'high';
 
     await preloadFonts(msg.layers);
     for (const layer of msg.layers) {
@@ -52,12 +63,12 @@ parentPort!.on('message', async (msg: InitMsg | ChunkMsg) => {
 
   // Warm-up frames: render but discard to build canvas trail state
   for (const frameData of msg.warmupFrames) {
-    renderFrame(frameData, ssWidth, ssHeight, fps, layers, transform, backgroundColor, 0, ctx, images);
+    renderFrame(frameData, ssWidth, ssHeight, fps, layers, transform, backgroundColor, 0, ctx, images, workingCtx, workingCanvas);
   }
 
   // Real frames: render and stream back to main thread
   for (let i = 0; i < msg.frames.length; i++) {
-    renderFrame(msg.frames[i], ssWidth, ssHeight, fps, layers, transform, backgroundColor, 0, ctx, images);
+    renderFrame(msg.frames[i], ssWidth, ssHeight, fps, layers, transform, backgroundColor, 0, ctx, images, workingCtx, workingCanvas);
     const raw = canvas.data();
     const buf = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;
     parentPort!.postMessage(

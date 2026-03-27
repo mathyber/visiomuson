@@ -34,6 +34,8 @@ let bgAlpha = trailAlpha(30);
 let layers: Layer[] = [];
 let globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
 let backgroundColor = '#0a0a0f';
+let workingCanvas: OffscreenCanvas | null = null;
+let workingCtx: OffscreenCanvasRenderingContext2D | null = null;
 let videoEncoder: VideoEncoder | null = null;
 let audioEncoder: AudioEncoder | null = null;
 let muxer: Muxer<ArrayBufferTarget> | null = null;
@@ -97,18 +99,32 @@ function renderScene(data: AudioData): void {
   const scale = width / LW;
   const lh = Math.round(height / scale);
 
-  ctx.save();
-  ctx.scale(scale, scale);
-  ctx.fillStyle = toRgba(backgroundColor, bgAlpha);
-  ctx.fillRect(0, 0, LW, lh);
+  // Ensure working canvas matches current logical dimensions.
+  if (!workingCanvas || workingCanvas.width !== LW || workingCanvas.height !== lh) {
+    workingCanvas = new OffscreenCanvas(LW, lh);
+    workingCtx = workingCanvas.getContext('2d')!;
+    workingCtx.imageSmoothingQuality = 'high';
+  }
+  const wCtx = workingCtx!;
+
+  // 1. Render background trail + all layers into working canvas (per-layer transforms only)
+  wCtx.fillStyle = toRgba(backgroundColor, bgAlpha);
+  wCtx.fillRect(0, 0, LW, lh);
   for (const layer of layers) {
     if (layer.visible === false || layer.opacity === 0) continue;
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-    ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+    wCtx.save();
+    wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+    wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
     const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
-    applyTransform(ctx as unknown as Ctx2D, layerTransform, LW, lh);
-    applyTransform(ctx as unknown as Ctx2D, globalTransform, LW, lh);
+    applyTransform(wCtx as unknown as Ctx2D, layerTransform, LW, lh);
+
+    const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
+    const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
+    if (cl > 0 || cr > 0 || ct > 0 || cb > 0) {
+      wCtx.beginPath();
+      wCtx.rect(cl * LW, ct * lh, (1 - cl - cr) * LW, (1 - ct - cb) * lh);
+      wCtx.clip();
+    }
 
     if (layer.layerType === 'image') {
       const bmp = imageBitmapCache.get(layer.id);
@@ -119,23 +135,30 @@ function renderScene(data: AudioData): void {
           : 1;
         const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, LW, lh, layer.fit);
         if (pulseScale !== 1) {
-          ctx.translate(LW / 2, lh / 2);
-          ctx.scale(pulseScale, pulseScale);
-          ctx.translate(-LW / 2, -lh / 2);
+          wCtx.translate(LW / 2, lh / 2);
+          wCtx.scale(pulseScale, pulseScale);
+          wCtx.translate(-LW / 2, -lh / 2);
         }
-        ctx.drawImage(bmp, dx, dy, dw, dh);
+        wCtx.drawImage(bmp, dx, dy, dw, dh);
       }
     } else if (layer.layerType === 'text' || layer.text !== undefined) {
-      drawText(ctx as unknown as Ctx2D, layer, LW, lh, data);
+      drawText(wCtx as unknown as Ctx2D, layer, LW, lh, data);
     } else {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
         : getPalette(layer.palette ?? 'neon');
-      EFFECTS[layer.effect as EffectName]?.draw(ctx, data, LW, lh, palette);
+      EFFECTS[layer.effect as EffectName]?.draw(wCtx as unknown as Ctx2D, data, LW, lh, palette);
     }
 
-    ctx.restore();
+    wCtx.restore();
   }
+
+  // 2. Blit working canvas onto output canvas with global transform applied.
+  ctx.save();
+  ctx.scale(scale, scale);
+  ctx.clearRect(0, 0, LW, lh);
+  applyTransform(ctx as unknown as Ctx2D, globalTransform, LW, lh);
+  ctx.drawImage(workingCanvas, 0, 0);
   ctx.restore();
 }
 

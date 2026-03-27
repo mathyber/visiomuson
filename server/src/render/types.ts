@@ -26,6 +26,11 @@ export interface Layer {
   textStrokeOpacity?: number;  // 0..1, default 1
   textStrokeWidth?: number;    // in "1080p units", default 3
   textAlign?: 'left' | 'center' | 'right';
+  // Crop (fraction of canvas to clip from each edge, 0..1)
+  cropLeft?: number;
+  cropRight?: number;
+  cropTop?: number;
+  cropBottom?: number;
   // Common
   opacity: number;  // 0..1
   blendMode: string; // 'source-over' | 'screen' | 'lighter' | 'multiply'

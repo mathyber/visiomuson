@@ -84,11 +84,16 @@ function parseSettings(raw: unknown): RenderSettings {
   let layers: Layer[];
   if (Array.isArray(s.layers) && s.layers.length > 0) {
     layers = (s.layers as Layer[]).map((l) => {
+      const normCrop = (v: unknown) => typeof v === 'number' ? Math.max(0, Math.min(1, v)) : 0;
       const base = {
         id: String(l.id ?? 'layer'),
         opacity: typeof l.opacity === 'number' ? Math.max(0, Math.min(1, l.opacity)) : 1,
         blendMode: String(l.blendMode ?? 'source-over'),
         transform: normalizeTransform(l.transform),
+        cropLeft: normCrop(l.cropLeft),
+        cropRight: normCrop(l.cropRight),
+        cropTop: normCrop(l.cropTop),
+        cropBottom: normCrop(l.cropBottom),
       };
       if (l.layerType === 'image') {
         return {

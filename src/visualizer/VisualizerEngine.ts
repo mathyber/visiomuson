@@ -19,6 +19,8 @@ export class VisualizerEngine {
   private dpr: number;
   private globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
   private backgroundColor = '#0a0a0f';
+  private workingCanvas: OffscreenCanvas | null = null;
+  private workingCtx: OffscreenCanvasRenderingContext2D | null = null;
   private fixedSize: { width: number; height: number } | null = null;
   private imageCache = new Map<string, HTMLImageElement>();
   private textCache = new Map<string, { canvas: OffscreenCanvas; key: string }>();
@@ -176,22 +178,36 @@ export class VisualizerEngine {
     const scale = this.canvas.width / LW;
     const lh = Math.round(this.canvas.height / scale);
 
-    this.ctx.save();
-    this.ctx.scale(scale, scale);
+    // Ensure working canvas exists and matches current logical dimensions.
+    // The working canvas accumulates the trail; layers are drawn here WITHOUT
+    // the global transform so that all layers composite identically.
+    if (!this.workingCanvas || this.workingCanvas.width !== LW || this.workingCanvas.height !== lh) {
+      this.workingCanvas = new OffscreenCanvas(LW, lh);
+      this.workingCtx = this.workingCanvas.getContext('2d')!;
+      this.workingCtx.imageSmoothingQuality = 'high';
+    }
+    const wCtx = this.workingCtx!;
 
-    // Background fill trail alpha calibrated to 30 fps (matches server formula)
-    this.ctx.fillStyle = toRgba(this.backgroundColor, trailAlpha(30));
-    this.ctx.fillRect(0, 0, LW, lh);
+    // 1. Render background trail + all layers into working canvas (per-layer transforms only)
+    wCtx.fillStyle = toRgba(this.backgroundColor, trailAlpha(30));
+    wCtx.fillRect(0, 0, LW, lh);
 
     const data = this.getAudioData?.();
     for (const layer of this.layers) {
       if (layer.visible === false || layer.opacity === 0) continue;
-      this.ctx.save();
-      this.ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-      this.ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+      wCtx.save();
+      wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+      wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
       const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
-      applyTransform(this.ctx as unknown as Ctx2D, layerTransform, LW, lh);
-      applyTransform(this.ctx as unknown as Ctx2D, this.globalTransform, LW, lh);
+      applyTransform(wCtx as unknown as Ctx2D, layerTransform, LW, lh);
+
+      const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
+      const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
+      if (cl > 0 || cr > 0 || ct > 0 || cb > 0) {
+        wCtx.beginPath();
+        wCtx.rect(cl * LW, ct * lh, (1 - cl - cr) * LW, (1 - ct - cb) * lh);
+        wCtx.clip();
+      }
 
       if (layer.layerType === 'image') {
         const img = this.imageCache.get(layer.id);
@@ -202,28 +218,35 @@ export class VisualizerEngine {
             : 1;
           const { dx, dy, dw, dh } = computeDrawRect(img.naturalWidth, img.naturalHeight, LW, lh, layer.fit);
           if (pulseScale !== 1) {
-            this.ctx.translate(LW / 2, lh / 2);
-            this.ctx.scale(pulseScale, pulseScale);
-            this.ctx.translate(-LW / 2, -lh / 2);
+            wCtx.translate(LW / 2, lh / 2);
+            wCtx.scale(pulseScale, pulseScale);
+            wCtx.translate(-LW / 2, -lh / 2);
           }
-          this.ctx.drawImage(img, dx, dy, dw, dh);
+          wCtx.drawImage(img, dx, dy, dw, dh);
         }
       } else if (layer.layerType === 'text' || layer.text !== undefined) {
         if (layer.pulse) {
-          drawText(this.ctx as unknown as Ctx2D, layer, LW, lh, data ?? null);
+          drawText(wCtx as unknown as Ctx2D, layer, LW, lh, data ?? null);
         } else {
-          this.ctx.drawImage(this.getOrRenderTextLayer(layer, LW, lh), 0, 0);
+          wCtx.drawImage(this.getOrRenderTextLayer(layer, LW, lh), 0, 0);
         }
       } else if (data) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
           : getPalette(layer.palette ?? 'neon');
-        EFFECTS[layer.effect as EffectName]?.draw(this.ctx, data, LW, lh, palette);
+        EFFECTS[layer.effect as EffectName]?.draw(wCtx as unknown as Ctx2D, data, LW, lh, palette);
       }
 
-      this.ctx.restore();
+      wCtx.restore();
     }
 
+    // 2. Blit working canvas onto display canvas with global transform applied.
+    // Clear first so previous frame content doesn't bleed (trail lives on workingCanvas).
+    this.ctx.save();
+    this.ctx.scale(scale, scale);
+    this.ctx.clearRect(0, 0, LW, lh);
+    applyTransform(this.ctx as unknown as Ctx2D, this.globalTransform, LW, lh);
+    this.ctx.drawImage(this.workingCanvas, 0, 0);
     this.ctx.restore();
   }
 

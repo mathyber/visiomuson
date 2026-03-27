@@ -111,6 +111,11 @@ export interface Layer {
   // Shared (image + text)
   pulse?: boolean;
   pulseIntensity?: number;  // 0..1, default 0.3
+  // Crop (fraction of canvas to clip from each edge, 0..1)
+  cropLeft?: number;
+  cropRight?: number;
+  cropTop?: number;
+  cropBottom?: number;
   // Common
   opacity: number;  // 0..1
   blendMode: string; // 'source-over' | 'screen' | 'lighter' | 'multiply'

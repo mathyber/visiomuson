@@ -84,6 +84,7 @@ export default function App() {
   const [trackName, setTrackName] = useState('');
   const [sourceType, setSourceType] = useState<AudioSourceType>('none');
   const [isDragOver, setIsDragOver] = useState(false);
+  const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
   // Visual settings
   const [layers, setLayers] = useState<Layer[]>([
     { id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM }, visible: true },
@@ -105,6 +106,14 @@ export default function App() {
   const [loop, setLoop] = useState(false);
   // keep ref in sync so the ended handler (created once) reads current value
   useEffect(() => { loopRef.current = loop; }, [loop]);
+
+  // Deselect active layer on any mousedown outside the layer overlay / sidebar row
+  useEffect(() => {
+    if (!activeLayerId) return;
+    const handler = () => setActiveLayerId(null);
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [activeLayerId]);
 
   // Project
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
@@ -859,6 +868,8 @@ export default function App() {
           onLayerCopy={handleLayerCopy}
           onLayerChange={handleLayerChange}
           onLayerReorder={handleLayerReorder}
+          activeLayerId={activeLayerId}
+          onLayerSelect={setActiveLayerId}
           onAspectRatioChange={setAspectRatio}
           transform={transform}
           onTransformChange={(t) => setTransform(prev => ({ ...prev, ...t }))}
@@ -883,6 +894,10 @@ export default function App() {
             canvasRef={canvasRef}
             isDragOver={isDragOver}
             aspectRatio={aspectRatio}
+            globalTransform={transform}
+            activeLayer={layers.find(l => l.id === activeLayerId) ?? null}
+            onActiveLayerTransformChange={(patch) => activeLayerId && handleLayerChange(activeLayerId, { transform: patch })}
+            onActiveLayerChange={(patch) => activeLayerId && handleLayerChange(activeLayerId, patch as Parameters<typeof handleLayerChange>[1])}
           />
           <PlayerBar
             isPlaying={isPlaying}

@@ -65,48 +65,70 @@ export function renderFrame(
   bgAlpha: number,
   ctx: SKRSContext2D,
   preloadedImages?: Map<string, Image>,
+  workingCtx?: SKRSContext2D,
+  workingCanvas?: Canvas,
 ): void {
   const alpha = bgAlpha > 0 ? bgAlpha : trailAlpha(fps);
   const scale = width / 1920;
   const lw = 1920;
   const lh = Math.round(height / scale);
 
-  ctx.save();
-  ctx.scale(scale, scale);
+  // Working canvas (lw×lh, logical pixels) accumulates the trail and composites all layers
+  // with their per-layer transforms only. The output ctx then blits the working canvas with
+  // the global transform, so it acts on the fully-composited frame — not per-layer.
+  // When no working canvas is provided, fall back to rendering directly into ctx (no global transform).
+  const wCtx = workingCtx ?? ctx;
+  const useScale = !workingCtx; // working canvas is already at logical resolution
 
   // 1. Trail / background fill
-  ctx.fillStyle = toRgba(backgroundColor, alpha);
-  ctx.fillRect(0, 0, lw, lh);
+  wCtx.save();
+  if (useScale) wCtx.scale(scale, scale);
+  wCtx.fillStyle = toRgba(backgroundColor, alpha);
+  wCtx.fillRect(0, 0, lw, lh);
 
-  // 2. Draw each layer with its own opacity and blend mode
+  // 2. Draw each layer (per-layer transforms; global transform deferred to step 3)
   for (const layer of layers) {
     if ((layer as { visible?: boolean }).visible === false || layer.opacity === 0) continue;
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-    ctx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
-    ctx.save();
-    if (layer.transform) applyTransform(ctx as unknown as Ctx2D, layer.transform, lw, lh);
-    applyTransform(ctx as unknown as Ctx2D, transform, lw, lh);
+    wCtx.save();
+    wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+    wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+    if (layer.transform) applyTransform(wCtx as unknown as Ctx2D, layer.transform, lw, lh);
+
+    const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
+    const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
+    if (cl > 0 || cr > 0 || ct > 0 || cb > 0) {
+      wCtx.beginPath();
+      wCtx.rect(cl * lw, ct * lh, (1 - cl - cr) * lw, (1 - ct - cb) * lh);
+      wCtx.clip();
+    }
 
     if (layer.layerType === 'image') {
       const img = preloadedImages?.get(layer.id);
       if (img) {
-        drawImageLayer(ctx, img, layer, frameData, lw, lh);
+        drawImageLayer(wCtx, img, layer, frameData, lw, lh);
       }
     } else if (layer.layerType === 'text' || layer.text !== undefined) {
-      drawText(ctx as unknown as Ctx2D, layer, lw, lh, frameData);
+      drawText(wCtx as unknown as Ctx2D, layer, lw, lh, frameData);
     } else {
       const colors = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
         : getPalette(layer.palette as PaletteName);
       const effectInstance = effectInstances[layer.effect as EffectName] ?? effectInstances.spectrum;
-      effectInstance.draw(ctx, frameData, lw, lh, colors);
+      effectInstance.draw(wCtx as unknown as Ctx2D, frameData, lw, lh, colors);
     }
-    ctx.restore();
+    wCtx.restore();
+  }
+  wCtx.restore();
+
+  // 3. Blit working canvas onto output canvas with global transform applied to the whole frame
+  if (workingCtx && workingCanvas) {
+    ctx.save();
+    ctx.scale(scale, scale);
+    ctx.clearRect(0, 0, lw, lh);
+    applyTransform(ctx as unknown as Ctx2D, transform, lw, lh);
+    ctx.drawImage(workingCanvas as unknown as Parameters<typeof ctx.drawImage>[0], 0, 0);
     ctx.restore();
   }
-
-  ctx.restore();
 }
 
 /**
