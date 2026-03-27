@@ -10,6 +10,7 @@ import type { Ctx2D } from '@shared/canvas.js';
 
 const EFFECTS = effectInstances;
 
+let offscreenCanvas: OffscreenCanvas | null = null;
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
 let width = 0;
 let height = 0;
@@ -156,11 +157,14 @@ function startLoop(): void {
 }
 
 type WorkerMsg =
-  | { type: 'init'; canvas: OffscreenCanvas; width: number; height: number; fps: number; layers: Layer[]; transform: EffectTransform; backgroundColor: string }
+  // canvas present → recording mode: render directly into the transferred OffscreenCanvas
+  // canvas absent  → preview mode:   render into an internal OffscreenCanvas and post ImageBitmaps back
+  | { type: 'init'; canvas?: OffscreenCanvas; width: number; height: number; fps: number; layers: Layer[]; transform: EffectTransform; backgroundColor: string }
   | { type: 'audioData'; data: AudioData }
   | { type: 'setLayers'; layers: Layer[] }
   | { type: 'setTransform'; transform: EffectTransform }
   | { type: 'setBackground'; backgroundColor: string }
+  | { type: 'resize'; width: number; height: number }
   | { type: 'stop' };
 
 self.onmessage = (e: MessageEvent<WorkerMsg>) => {
@@ -171,7 +175,8 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       height = msg.height;
       frameMs = 1000 / msg.fps;
       bgAlpha = trailAlpha(msg.fps);
-      ctx = msg.canvas.getContext('2d');
+      offscreenCanvas = msg.canvas ?? null;
+      ctx = msg.canvas ? msg.canvas.getContext('2d') : null;
       if (ctx) ctx.imageSmoothingQuality = 'high';
       layers = msg.layers;
       globalTransform = msg.transform;
@@ -199,6 +204,15 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       break;
     case 'setBackground':
       backgroundColor = msg.backgroundColor;
+      break;
+    case 'resize':
+      width = msg.width;
+      height = msg.height;
+      if (offscreenCanvas) {
+        offscreenCanvas.width  = msg.width;
+        offscreenCanvas.height = msg.height;
+      }
+      textCache.clear();
       break;
     case 'stop':
       if (timerId !== null) { clearTimeout(timerId); timerId = null; }

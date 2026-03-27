@@ -63,7 +63,8 @@ export default function App() {
   const loadedFileRef = useRef<File | null>(null);
   const demoAudioUrl = useRef<string | null>(null);
   const audioManagerRef = useRef<AudioSourceManager | null>(null);
-  const visualizerRef = useRef<VisualizerEngine | null>(null);
+  const visualizerRef = useRef<VisualizerEngine | null>(null);  // fallback (Safari)
+  const previewWorkerRef = useRef<Worker | null>(null);
   const recorderRef = useRef<VideoRecorder | null>(null);         // display canvas recorder (screen mode)
   const activeRecorderRef = useRef<VideoRecorder | null>(null);   // whichever recorder is active
   const recordAudioDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
@@ -208,29 +209,29 @@ export default function App() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const viz = new VisualizerEngine(canvas);
-    visualizerRef.current = viz;
-    viz.setAudioDataSource(() => {
-      const analyser = audioManagerRef.current?.getAnalyser();
-      return analyser ? analyser.getAudioData() : null;
-    });
-    viz.start();
     recorderRef.current = new VideoRecorder(canvas);
 
-    return () => { viz.destroy(); };
-  }, []);
+    const viz = new VisualizerEngine(canvas);
+    visualizerRef.current = viz;
+    viz.setAudioDataSource(() => audioManagerRef.current?.getAnalyser()?.getAudioData() ?? null);
+    viz.start();
+    return () => { viz.destroy(); visualizerRef.current = null; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Sync visual settings to display engine + worker (if active)
+  // Sync visual settings to preview (worker or fallback engine) + recording worker
   useEffect(() => {
     visualizerRef.current?.setLayers(layers);
+    previewWorkerRef.current?.postMessage({ type: 'setLayers', layers });
     recWorkerRef.current?.postMessage({ type: 'setLayers', layers });
   }, [layers]);
   useEffect(() => {
     visualizerRef.current?.setTransform(transform);
+    previewWorkerRef.current?.postMessage({ type: 'setTransform', transform });
     recWorkerRef.current?.postMessage({ type: 'setTransform', transform });
   }, [transform]);
   useEffect(() => {
     visualizerRef.current?.setBackgroundColor(backgroundColor);
+    previewWorkerRef.current?.postMessage({ type: 'setBackground', backgroundColor });
     recWorkerRef.current?.postMessage({ type: 'setBackground', backgroundColor });
   }, [backgroundColor]);
 
