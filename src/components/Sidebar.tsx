@@ -1,10 +1,11 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
 import {
   FolderOpen, Mic, Monitor,
-  BarChart2, Plus, ImagePlus, Type, Copy, X, RotateCcw,
+  BarChart2, ImagePlus, Type, Copy, X, RotateCcw,
   FlipHorizontal, FlipVertical, Circle, Square, Eye, EyeOff,
   AlignLeft, AlignCenter, AlignRight,
 } from 'lucide-react';
+import { IconWithPlus } from './IconWithPlus.js';
 import imageCompression from 'browser-image-compression';
 import { FONTS } from '../visualizer/fonts.js';
 import { getPaletteNames, getPalette, DEFAULT_PALETTE } from '../visualizer/palettes.js';
@@ -357,23 +358,21 @@ export default function Sidebar({
       <SidebarSection title={t('sectionSource')}>
         <div className="sb-row">
           <button
-            style={{ flex: 1, padding: '0 6px', gap: 5 }}
+            className="sb-source-btn"
             title={t('loadFile')}
             onClick={() => fileInputRef.current?.click()}
           >
             <FolderOpen size={14} />{t('loadFile')}
           </button>
           <button
-            style={{ flex: 1, padding: '0 6px', gap: 5 }}
-            className={isMicActive ? 'active' : ''}
+            className={`sb-source-btn${isMicActive ? ' active' : ''}`}
             title={isMicActive ? t('micOn') : t('mic')}
             onClick={onMicToggle}
           >
             <Mic size={14} /> {t('mic')}
           </button>
           <button
-            style={{ flex: 1, padding: '0 6px', gap: 5 }}
-            className={isDisplayActive ? 'active' : ''}
+            className={`sb-source-btn${isDisplayActive ? ' active' : ''}`}
             disabled={displayUnsupportedReason !== null}
             title={displayUnsupportedReason ?? (isDisplayActive ? t('displayAudioOn') : t('displayAudio'))}
             onClick={onDisplayToggle}
@@ -496,16 +495,13 @@ export default function Sidebar({
 
       {/* ── Layers ── */}
       <SidebarSection title={t('layers')} actions={
-        <div style={{ display: 'flex', gap: '4px' }}>
+        <div className="sb-section-actions">
           <button
             className="sb-reset-btn btn-icon"
             title={t('addEffectLayer')}
             onClick={() => onLayerAdd('effect')}
           >
-            <span style={{ position: 'relative', display: 'inline-flex' }}>
-              <BarChart2 size={13} />
-              <Plus size={8} style={{ position: 'absolute', top: -2, right: -3 }} strokeWidth={3} />
-            </span>
+            <IconWithPlus icon={<BarChart2 size={13} />} />
           </button>
           <button
             className="sb-reset-btn btn-icon"
@@ -519,10 +515,7 @@ export default function Sidebar({
             title={t('addTextLayer')}
             onClick={() => onLayerAdd('text')}
           >
-            <span style={{ position: 'relative', display: 'inline-flex' }}>
-              <Type size={13} />
-              <Plus size={8} style={{ position: 'absolute', top: -2, right: -3 }} strokeWidth={3} />
-            </span>
+            <IconWithPlus icon={<Type size={13} />} />
           </button>
         </div>
       }>
@@ -590,7 +583,6 @@ export default function Sidebar({
               </div>
               <button
                 className="layer-chevron"
-                style={{ padding: 0, width: 22, height: 22, border: 'none', background: 'transparent' }}
                 title={isVisible ? t('hideLayer') : t('showLayer')}
                 onClick={(e) => { e.stopPropagation(); onLayerChange(layer.id, { visible: !isVisible }); }}
               >
@@ -599,7 +591,6 @@ export default function Sidebar({
 
               <button
                 className="layer-chevron"
-                style={{ padding: 0, width: 22, height: 22, border: 'none', background: 'transparent' }}
                 title={t('copyLayer')}
                 onClick={(e) => { e.stopPropagation(); onLayerCopy(layer); }}
               >
@@ -628,13 +619,13 @@ export default function Sidebar({
                       placeholder={t('textContent')}
                       value={layer.text ?? ''}
                       onChange={e => onLayerChange(layer.id, { text: e.target.value })}
-                      style={{ width: '100%', resize: 'vertical', background: 'var(--surface2)', border: '1px solid var(--border)', color: 'var(--text)', padding: '4px 6px', fontSize: '12px', fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }}
+                      className="sb-textarea"
                     />
 
                     {/* Font family */}
                     <div className="sb-slider-row">
                       <span className="sb-slider-label"><span>{t('textFont')}</span></span>
-                      <span style={{ fontFamily: layer.fontFamily ?? 'Arial', fontSize: 12, flexShrink: 0, lineHeight: 1, color: 'var(--text)' }}>Aa</span>
+                      <span className="sb-font-preview" style={{ fontFamily: layer.fontFamily ?? 'Arial' }}>Aa</span>
                       <select
                         value={layer.fontFamily ?? 'Arial'}
                         onChange={e => onLayerChange(layer.id, { fontFamily: e.target.value })}
@@ -670,27 +661,27 @@ export default function Sidebar({
                     {/* Style buttons + Color */}
                     <div className="sb-row">
                       <button
-                        className={`btn-full${layer.fontWeight === 'bold' ? ' active' : ''}`}
+                        className={`btn-full btn-format${layer.fontWeight === 'bold' ? ' active' : ''}`}
                         title={t('textBold')}
-                        style={{ fontWeight: 'bold', maxWidth: 32 }}
+                        style={{ fontWeight: 'bold' }}
                         onClick={() => onLayerChange(layer.id, { fontWeight: layer.fontWeight === 'bold' ? 'normal' : 'bold' })}
                       >B</button>
                       <button
-                        className={`btn-full${layer.fontStyle === 'italic' ? ' active' : ''}`}
+                        className={`btn-full btn-format${layer.fontStyle === 'italic' ? ' active' : ''}`}
                         title={t('textItalic')}
-                        style={{ fontStyle: 'italic', maxWidth: 32 }}
+                        style={{ fontStyle: 'italic' }}
                         onClick={() => onLayerChange(layer.id, { fontStyle: layer.fontStyle === 'italic' ? 'normal' : 'italic' })}
                       >I</button>
                       <button
-                        className={`btn-full${layer.textDecoration === 'underline' ? ' active' : ''}`}
+                        className={`btn-full btn-format${layer.textDecoration === 'underline' ? ' active' : ''}`}
                         title={t('textUnderline')}
-                        style={{ textDecoration: 'underline', maxWidth: 32 }}
+                        style={{ textDecoration: 'underline' }}
                         onClick={() => onLayerChange(layer.id, { textDecoration: layer.textDecoration === 'underline' ? 'none' : 'underline' })}
                       >U</button>
                       <button
-                        className={`btn-full${layer.textDecoration === 'line-through' ? ' active' : ''}`}
+                        className={`btn-full btn-format${layer.textDecoration === 'line-through' ? ' active' : ''}`}
                         title={t('textStrikethrough')}
-                        style={{ textDecoration: 'line-through', maxWidth: 32 }}
+                        style={{ textDecoration: 'line-through' }}
                         onClick={() => onLayerChange(layer.id, { textDecoration: layer.textDecoration === 'line-through' ? 'none' : 'line-through' })}
                       >S</button>
                       <input
@@ -698,13 +689,14 @@ export default function Sidebar({
                         value={layer.textColor ?? '#ffffff'}
                         onChange={e => onLayerChange(layer.id, { textColor: e.target.value })}
                         title={t('textColor')}
-                        style={{ flex: 1, height: 24 }}
+                        className="sb-color-input"
+                        style={{ flex: 1 }}
                       />
                     </div>
 
                     {/* Stroke */}
-                    <div className="sb-row" style={{ alignItems: 'center' }}>
-                      <span className="sb-slider-label" style={{ flex: 1 }}><span>{t('textStroke')}</span></span>
+                    <div className="sb-row">
+                      <span className="sb-slider-label sb-slider-label--full"><span>{t('textStroke')}</span></span>
                       <ToggleSwitch
                         checked={!!layer.textStrokeEnabled}
                         onChange={v => onLayerChange(layer.id, { textStrokeEnabled: v })}
@@ -713,13 +705,14 @@ export default function Sidebar({
                     {layer.textStrokeEnabled && (
                       <>
                         <div className="sb-row">
-                          <span className="sb-slider-label" style={{ flex: 1 }}>{t('textStrokeColor')}</span>
+                          <span className="sb-slider-label sb-slider-label--full">{t('textStrokeColor')}</span>
                           <input
                             type="color"
                             value={layer.textStrokeColor ?? '#000000'}
                             onChange={e => onLayerChange(layer.id, { textStrokeColor: e.target.value })}
                             title={t('textStrokeColor')}
-                            style={{ height: 24, width: 48 }}
+                            className="sb-color-input"
+                            style={{ width: 48 }}
                           />
                         </div>
                         <div className="sb-slider-row">
@@ -762,8 +755,8 @@ export default function Sidebar({
                     </div>
 
                     {/* Pulse */}
-                    <div className="sb-row" style={{ alignItems: 'center' }}>
-                      <span className="sb-slider-label" style={{ flex: 1 }}><span>{t('imagePulse')}</span></span>
+                    <div className="sb-row">
+                      <span className="sb-slider-label sb-slider-label--full"><span>{t('imagePulse')}</span></span>
                       <ToggleSwitch
                         checked={!!layer.pulse}
                         onChange={v => onLayerChange(layer.id, { pulse: v })}
@@ -824,15 +817,15 @@ export default function Sidebar({
                       }}
                     />
                     {layer.imageDataUrl && (
-                      <div style={{ marginBottom: '4px' }}>
+                      <div className="sb-image-preview-wrap">
                         <img
                           src={layer.imageDataUrl}
                           alt={layer.imageName ?? ''}
-                          style={{ width: '100%', maxHeight: '80px', objectFit: 'cover', borderRadius: '4px', display: 'block' }}
+                          className="sb-image-preview"
                         />
                       </div>
                     )}
-                    <label htmlFor={`img-upload-${layer.id}`} className="btn-full" style={{ cursor: 'pointer', display: 'block', textAlign: 'center' }}>
+                    <label htmlFor={`img-upload-${layer.id}`} className="btn-full sb-upload-label">
                       {layer.imageName ?? t('uploadImage')}
                     </label>
                     {compressNoticeLayerId === layer.id && (
@@ -848,8 +841,8 @@ export default function Sidebar({
                       <option value="fill">{t('fitFill')}</option>
                       <option value="none">{t('fitNone')}</option>
                     </SliderSelect>
-                    <div className="sb-row" style={{ alignItems: 'center' }}>
-                      <span className="sb-slider-label" style={{ flex: 1 }}><span>{t('imagePulse')}</span></span>
+                    <div className="sb-row">
+                      <span className="sb-slider-label sb-slider-label--full"><span>{t('imagePulse')}</span></span>
                       <ToggleSwitch
                         checked={!!layer.pulse}
                         onChange={v => onLayerChange(layer.id, { pulse: v })}

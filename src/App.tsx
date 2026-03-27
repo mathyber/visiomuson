@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { triggerDownload } from './utils/download.js';
 import { AudioSourceManager } from './audio/AudioSourceManager.js';
 import { VisualizerEngine } from './visualizer/VisualizerEngine.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './visualizer/transform.js';
@@ -410,10 +411,7 @@ export default function App() {
           if (renderPollRef.current === null) return; // stopped while awaiting
           if (result.status === 'done') {
             renderPollRef.current = null;
-            const a = document.createElement('a');
-            a.href = api.render.downloadUrl(jobId);
-            a.download = `visiomuson-export-${Date.now()}.webm`;
-            a.click();
+            triggerDownload(api.render.downloadUrl(jobId), `visiomuson-export-${Date.now()}.webm`);
             setRenderState({ phase: 'done', jobId });
             setTimeout(() => setRenderState({ phase: 'idle' }), 10_000);
           } else if (result.status === 'error') {
@@ -462,10 +460,7 @@ export default function App() {
         },
         onComplete: (blob) => {
           const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `musiclights-${Date.now()}.webm`;
-          a.click();
+          triggerDownload(url, `musiclights-${Date.now()}.webm`);
           setTimeout(() => URL.revokeObjectURL(url), 2000);
           setLocalRenderState({ phase: 'done' });
           setTimeout(() => setLocalRenderState({ phase: 'idle' }), 8000);
@@ -563,10 +558,7 @@ export default function App() {
       activeRecorderRef.current = null;
       const ext = result.mimeType.includes('mp4') ? 'mp4' : 'webm';
       const url = URL.createObjectURL(result.blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `visiomuson-${Date.now()}.${ext}`;
-      a.click();
+      triggerDownload(url, `visiomuson-${Date.now()}.${ext}`);
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (err) { console.error('Recording failed:', err); }
   }, []);

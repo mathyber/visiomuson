@@ -71,7 +71,7 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
 
       <div className='d-flex'>
         {bitrateHint && (
-          <p style={{ textAlign: 'left', fontSize: 11, color: 'var(--text-muted, #888)', margin: '5px 0 6px' }}>
+          <p className="export-hint">
             {bitrateHint}
           </p>
         )}
@@ -106,7 +106,7 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
       {phase === 'error' && (
         <div className="export-progress">
           <div className="export-status export-status--error">{errorMessage}</div>
-          <button className="btn-full" onClick={onErrorAction} style={{ marginTop: 4 }}>
+          <button className="btn-full" onClick={onErrorAction} style={{ marginTop: '4px' }}>
             {errorActionLabel}
           </button>
         </div>

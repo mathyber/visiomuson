@@ -44,7 +44,7 @@ export default function TimelineBar({ currentTime, duration, disabled, onSeek }:
   return (
     <div
       id="timeline"
-      style={{ opacity: disabled ? 0.4 : 1, pointerEvents: disabled ? 'none' : 'auto' }}
+      className={disabled ? 'timeline--disabled' : undefined}
     >
       <span className="time-current">{formatTime(currentTime)}</span>
       <div

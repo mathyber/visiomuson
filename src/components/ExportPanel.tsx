@@ -78,7 +78,7 @@ export default function ExportPanel({
           {t('exportModeServer')}
         </button>
       </div>
-      <p style={{ fontSize: 11, color: 'var(--text-muted, #888)', margin: '4px 0 8px', lineHeight: 1.4 }}>
+      <p className="export-hint" style={{ margin: '4px 0 8px' }}>
         {mode === 'local' ? t('exportModeLocalDesc') : t('exportModeServerDesc')}
       </p>
 

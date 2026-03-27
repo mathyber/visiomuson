@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useClickOutside } from '../hooks/useClickOutside.js';
 import { FilePlus, Save, LogIn, LogOut, X, FolderOpenDot, Settings } from 'lucide-react';
 import { api, type User, type Project } from '../api/client.js';
 import { isLang, langObjects, useT } from '../i18n/index.js';
@@ -67,28 +68,8 @@ export default function TopBar({
       .finally(() => setLoadingList(false));
   }, [user]);
 
-  // Close dropdown on outside click
-  useEffect(() => {
-    if (!projectsOpen) return;
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setProjectsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [projectsOpen]);
-
-  useEffect(() => {
-    if (!settingsOpen) return;
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (settingsRef.current && !settingsRef.current.contains(e.target as Node)) {
-        setSettingsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [settingsOpen]);
+  useClickOutside(dropdownRef, projectsOpen, () => setProjectsOpen(false));
+  useClickOutside(settingsRef, settingsOpen, () => setSettingsOpen(false));
 
   const handleNameBlur = () => {
     const trimmed = nameValue.trim() || t('untitledProject');

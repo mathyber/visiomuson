@@ -75,7 +75,7 @@ export default function PlayerBar({
         value={previewWidth}
         onChange={e => onPreviewWidthChange(Number(e.target.value) as PreviewWidth)}
         title={t('previewRes')}
-        style={{ fontSize: '11px', padding: '0 2px', height: '24px', width: '62px' }}
+        className="player-res-select"
       >
         {PREVIEW_WIDTHS.map(w => (
           <option key={w} value={w}>{PREVIEW_LABELS[w]}</option>

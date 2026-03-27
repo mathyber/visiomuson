@@ -1375,6 +1375,11 @@ select:focus {
   font-size: 11px;
   color: var(--text-dim);
   flex-shrink: 0;
+  padding: 0;
+  width: 22px;
+  height: 22px;
+  border: none;
+  background: transparent;
 }
 
 .layer-remove {
@@ -1731,4 +1736,127 @@ select:focus {
 .toggle-switch input:checked ~ .toggle-track .toggle-thumb {
   transform: translateX(14px);
   background: var(--accent);
+}
+
+/* ── IconWithPlus ── */
+.icon-with-plus {
+  position: relative;
+  display: inline-flex;
+}
+.icon-with-plus__badge {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+}
+
+/* ── sb-textarea ── */
+.sb-textarea {
+  width: 100%;
+  resize: vertical;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 4px 6px;
+  font-size: 12px;
+  font-family: inherit;
+  outline: none;
+  box-sizing: border-box;
+}
+
+/* ── Source buttons ── */
+.sb-source-btn {
+  flex: 1;
+  padding: 0 6px;
+  gap: 5px;
+}
+
+/* ── Text format buttons ── */
+.btn-format {
+  max-width: 32px;
+}
+
+/* ── Color inputs ── */
+.sb-color-input {
+  height: 24px;
+}
+
+/* ── Image preview ── */
+.sb-image-preview-wrap {
+  margin-bottom: 4px;
+}
+.sb-image-preview {
+  width: 100%;
+  max-height: 80px;
+  object-fit: cover;
+  border-radius: 4px;
+  display: block;
+}
+
+/* ── Image upload label ── */
+.sb-upload-label {
+  cursor: pointer;
+  display: block;
+  text-align: center;
+}
+
+/* ── Font family preview ── */
+.sb-font-preview {
+  font-size: 12px;
+  flex-shrink: 0;
+  line-height: 1;
+  color: var(--text);
+}
+
+/* ── Layers section actions ── */
+.sb-section-actions {
+  display: flex;
+  gap: 4px;
+}
+
+/* ── Player resolution select ── */
+.player-res-select {
+  font-size: 11px;
+  padding: 0 2px;
+  height: 24px;
+  width: 62px;
+}
+
+/* ── Export hint text ── */
+.export-hint {
+  text-align: left;
+  font-size: 11px;
+  color: var(--text-muted, #888);
+  margin: 5px 0 6px;
+  line-height: 1.4;
+}
+
+/* ── Timeline disabled state ── */
+.timeline--disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* ── LayerOverlay static classes ── */
+.overlay-root {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.overlay-crop-outline {
+  position: absolute;
+  inset: 0;
+  border: 1px dashed rgba(255,255,255,0.35);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.overlay-crop-shadow {
+  position: absolute;
+  background: rgba(0,0,0,0.45);
+  pointer-events: none;
+}
+
+/* ── sb-slider-label full width ── */
+.sb-slider-label--full {
+  flex: 1;
 }

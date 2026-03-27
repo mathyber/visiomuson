@@ -130,14 +130,7 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
   });
 
   return (
-    <div
-      style={{
-        position: 'absolute',
-        inset: 0,
-        pointerEvents: 'none',
-        overflow: 'hidden',
-      }}
-    >
+    <div className="overlay-root">
       {/* Mirror the canvas global transform so the overlay tracks the transformed content */}
       <div
         style={{
@@ -164,23 +157,15 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
       >
         {/* Dashed outline for full layer extent (only shown when crop is active) */}
         {hasCrop && (
-          <div
-            style={{
-              position: 'absolute',
-              inset: 0,
-              border: '1px dashed rgba(255,255,255,0.35)',
-              boxSizing: 'border-box',
-              pointerEvents: 'none',
-            }}
-          />
+          <div className="overlay-crop-outline" />
         )}
 
         {/* Dark overlays for cropped regions */}
         {hasCrop && <>
-          {cl > 0 && <div style={{ position: 'absolute', left: 0, top: 0, width: cropL, height: elH, background: 'rgba(0,0,0,0.45)', pointerEvents: 'none' }} />}
-          {cr > 0 && <div style={{ position: 'absolute', left: cropL + cropW, top: 0, width: cr * elW, height: elH, background: 'rgba(0,0,0,0.45)', pointerEvents: 'none' }} />}
-          {ct > 0 && <div style={{ position: 'absolute', left: cropL, top: 0, width: cropW, height: cropT, background: 'rgba(0,0,0,0.45)', pointerEvents: 'none' }} />}
-          {cb > 0 && <div style={{ position: 'absolute', left: cropL, top: cropT + cropH, width: cropW, height: cb * elH, background: 'rgba(0,0,0,0.45)', pointerEvents: 'none' }} />}
+          {cl > 0 && <div className="overlay-crop-shadow" style={{ left: 0, top: 0, width: cropL, height: elH }} />}
+          {cr > 0 && <div className="overlay-crop-shadow" style={{ left: cropL + cropW, top: 0, width: cr * elW, height: elH }} />}
+          {ct > 0 && <div className="overlay-crop-shadow" style={{ left: cropL, top: 0, width: cropW, height: cropT }} />}
+          {cb > 0 && <div className="overlay-crop-shadow" style={{ left: cropL, top: cropT + cropH, width: cropW, height: cb * elH }} />}
         </>}
 
         {/* Solid crop-region border + drag-to-move zone */}
