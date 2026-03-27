@@ -1,7 +1,23 @@
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 
+export type EffectState = Record<string, unknown>;
+
 export abstract class BaseEffect {
   abstract readonly name: string;
   abstract draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[]): void;
+
+  /**
+   * Update internal state for one frame without drawing.
+   * Used by the server pre-simulation pass to advance effect state
+   * across chunk boundaries without requiring a canvas.
+   * Default: no-op (stateless effects don't need this).
+   */
+  tick(_data: AudioData, _width: number, _height: number, _palette: string[]): void {}
+
+  /** Serialize current internal state for transfer between workers. Returns null if stateless. */
+  getState(): EffectState | null { return null; }
+
+  /** Restore internal state from a previously serialized snapshot. */
+  setState(_state: EffectState): void {}
 }

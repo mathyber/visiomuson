@@ -1,4 +1,4 @@
-import { BaseEffect } from './BaseEffect.js';
+import { BaseEffect, type EffectState } from './BaseEffect.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 
@@ -6,6 +6,13 @@ export class HypnoVortex extends BaseEffect {
   readonly name = 'Hypno Vortex';
 
   private rotation = 0;
+
+  tick(data: AudioData, _width: number, _height: number, _palette: string[]): void {
+    this.rotation = (this.rotation + data.energy * 0.022 + 0.004) % (Math.PI * 2);
+  }
+
+  getState(): EffectState { return { rotation: this.rotation }; }
+  setState(state: EffectState): void { this.rotation = state.rotation as number; }
 
   draw(
     ctx: Ctx2D,

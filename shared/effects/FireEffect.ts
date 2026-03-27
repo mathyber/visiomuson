@@ -1,4 +1,4 @@
-import { BaseEffect } from './BaseEffect.js';
+import { BaseEffect, type EffectState } from './BaseEffect.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 import { createOffscreenCanvas, type CanvasLike } from '../canvasFactory.js';
@@ -27,6 +27,9 @@ export class FireEffect extends BaseEffect {
   private pal = new Uint8Array(256 * 4);
   private lastPaletteKey = '';
   private windPhase = 0;
+  // Pending state applied on next init() (from setState before first draw)
+  private _pendingCells: Uint8Array | null = null;
+  private _pendingWindPhase: number | null = null;
 
   private buildPalette(palette: string[]): void {
     const colors = palette.slice(0, 6).map(parseHex);
@@ -62,7 +65,17 @@ export class FireEffect extends BaseEffect {
     this.fw = Math.max(80, Math.floor(width / 4));
     this.fh = Math.max(45, Math.floor(height / 4));
     this.offscreen = createOffscreenCanvas(this.fw, this.fh);
-    this.cells = new Uint8Array(this.fw * this.fh);
+    // Apply pending cells state if it matches the grid size, otherwise start fresh
+    if (this._pendingCells && this._pendingCells.length === this.fw * this.fh) {
+      this.cells = new Uint8Array(this._pendingCells);
+    } else {
+      this.cells = new Uint8Array(this.fw * this.fh);
+    }
+    this._pendingCells = null;
+    if (this._pendingWindPhase !== null) {
+      this.windPhase = this._pendingWindPhase;
+      this._pendingWindPhase = null;
+    }
     const offCtx = this.offscreen.getContext('2d') as any;
     this.imgData = offCtx.createImageData(this.fw, this.fh);
     this.buildPalette(palette);
@@ -109,6 +122,47 @@ export class FireEffect extends BaseEffect {
         const cooled = avg - Math.random() * cooling;
         c[y * W + x] = cooled < 1 ? 0 : cooled > 255 ? 255 : cooled;
       }
+    }
+  }
+
+  /** Advance fire simulation state without drawing — for server pre-simulation. */
+  tick(data: AudioData, width: number, height: number, _palette: string[]): void {
+    if (!this.cells) {
+      // Initialize cells only (no offscreen canvas needed for state simulation)
+      this.fw = Math.max(80, Math.floor(width / 4));
+      this.fh = Math.max(45, Math.floor(height / 4));
+      if (this._pendingCells && this._pendingCells.length === this.fw * this.fh) {
+        this.cells = new Uint8Array(this._pendingCells);
+        this._pendingCells = null;
+      } else {
+        this.cells = new Uint8Array(this.fw * this.fh);
+      }
+      if (this._pendingWindPhase !== null) {
+        this.windPhase = this._pendingWindPhase;
+        this._pendingWindPhase = null;
+      }
+    }
+    this.step(data.bass, data.energy, data.isBeat, data.waveform);
+  }
+
+  getState(): EffectState {
+    return {
+      cells: this.cells ? Array.from(this.cells) : null,
+      windPhase: this.windPhase,
+      fw: this.fw,
+      fh: this.fh,
+    };
+  }
+
+  setState(state: EffectState): void {
+    const cells = state.cells as number[] | null;
+    this._pendingCells = cells ? new Uint8Array(cells) : null;
+    this._pendingWindPhase = typeof state.windPhase === 'number' ? state.windPhase : null;
+    this.windPhase = typeof state.windPhase === 'number' ? state.windPhase : this.windPhase;
+    // If cells are already initialized (during warmup re-apply), update directly
+    if (this.cells && cells && cells.length === this.cells.length) {
+      this.cells.set(cells);
+      this._pendingCells = null;
     }
   }
 

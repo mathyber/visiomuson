@@ -1,4 +1,4 @@
-import { BaseEffect } from './BaseEffect.js';
+import { BaseEffect, type EffectState } from './BaseEffect.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 import { createOffscreenCanvas, type CanvasLike } from '../canvasFactory.js';
@@ -17,11 +17,11 @@ export class ColorSmokeEffect extends BaseEffect {
 
   private particles: SmokeParticle[] = [];
   private textures: CanvasLike[] = [];
-  private initialized = false;
+  private particlesReady = false;
+  private texturesReady = false;
   private lastPaletteKey = '';
 
-  private init(width: number, height: number, palette: string[]) {
-    // частицы
+  private initParticles(width: number, height: number, palette: string[]): void {
     this.particles = Array.from({ length: 18 }).map(() => ({
       x: Math.random() * width,
       y: Math.random() * height,
@@ -30,13 +30,13 @@ export class ColorSmokeEffect extends BaseEffect {
       vy: (Math.random() - 0.5) * 0.3,
       colorIndex: Math.floor(Math.random() * palette.length),
     }));
+    this.particlesReady = true;
+    this.lastPaletteKey = palette.join(',');
+  }
 
-    // создаём текстуры под каждый цвет
-    this.textures = palette.map((color) =>
-      this.createSmokeTexture(color)
-    );
-
-    this.initialized = true;
+  private initTextures(palette: string[]): void {
+    this.textures = palette.map((color) => this.createSmokeTexture(color));
+    this.texturesReady = true;
   }
 
   private createSmokeTexture(color: string) {
@@ -64,6 +64,43 @@ export class ColorSmokeEffect extends BaseEffect {
     return canvas;
   }
 
+  /** Advance particle state without drawing — for server pre-simulation. No canvas needed. */
+  tick(data: AudioData, width: number, height: number, palette: string[]): void {
+    if (!this.particlesReady) {
+      this.initParticles(width, height, palette);
+    }
+    const energy = data.energy;
+    const speed = 1 + energy * 2;
+    for (const p of this.particles) {
+      p.x += p.vx * speed;
+      p.y += p.vy * speed;
+      p.vx += (Math.random() - 0.5) * 0.02;
+      p.vy += (Math.random() - 0.5) * 0.02;
+      p.vx *= 0.98;
+      p.vy *= 0.98;
+      if (p.x < -150 || p.x > width + 150 || p.y < -150 || p.y > height + 150) {
+        p.x = Math.random() * width;
+        p.y = Math.random() * height;
+      }
+    }
+  }
+
+  getState(): EffectState {
+    return {
+      particles: this.particles.map(p => ({ ...p })),
+    };
+  }
+
+  setState(state: EffectState): void {
+    const incoming = state.particles as SmokeParticle[] | undefined;
+    if (incoming && incoming.length > 0) {
+      this.particles = incoming.map(p => ({ ...p }));
+      this.particlesReady = true;
+      // Textures must be recreated on next draw() call
+      this.texturesReady = false;
+    }
+  }
+
   draw(
     ctx: Ctx2D,
     data: AudioData,
@@ -73,13 +110,15 @@ export class ColorSmokeEffect extends BaseEffect {
   ): void {
     const paletteKey = palette.join(',');
 
-    if (!this.initialized || paletteKey !== this.lastPaletteKey) {
-      this.init(width, height, palette);
-      this.lastPaletteKey = paletteKey;
+    // Particles: reinit only if never initialized. Palette changes don't reset positions —
+    // colorIndex values are range-clamped with % in the draw loop below, keeping them safe.
+    if (!this.particlesReady) {
+      this.initParticles(width, height, palette);
     }
-    
-    if (!this.initialized) {
-      this.init(width, height, palette);
+    // Textures: always recreate on palette change or after setState().
+    if (!this.texturesReady || paletteKey !== this.lastPaletteKey) {
+      this.initTextures(palette);
+      this.lastPaletteKey = paletteKey;
     }
 
     const energy = data.energy;

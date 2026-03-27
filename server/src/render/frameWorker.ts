@@ -5,6 +5,8 @@ import { renderFrame } from './renderer.js';
 import { preloadFonts } from './fonts.js';
 import type { Layer, Transform } from './types.js';
 import type { AudioData } from './analyzer.js';
+import { effectInstances, type EffectName } from '@shared/effects/registry.js';
+import type { EffectState } from '@shared/effects/BaseEffect.js';
 
 type InitMsg = {
   type: 'init';
@@ -22,6 +24,8 @@ type ChunkMsg = {
   warmupFrames: AudioData[];
   frames: AudioData[];
   startIndex: number;
+  /** Effect states captured at this chunk's start frame by the pre-simulation pass. */
+  initialEffectStates?: Record<string, EffectState>;
 };
 
 let canvas: Canvas;
@@ -62,10 +66,25 @@ parentPort!.on('message', async (msg: InitMsg | ChunkMsg) => {
   // type === 'renderChunk'
   const { ssWidth, ssHeight, fps, layers, transform, backgroundColor } = cfg;
 
+  // Apply initial effect states before warmup so the canvas trail is built
+  // using the correct effect appearance (fire at correct density, smoke at correct positions).
+  const applyEffectStates = (states: Record<string, EffectState> | undefined): void => {
+    if (!states) return;
+    for (const [name, state] of Object.entries(states)) {
+      effectInstances[name as EffectName]?.setState(state);
+    }
+  };
+
+  applyEffectStates(msg.initialEffectStates);
+
   // Warm-up frames: render but discard to build canvas trail state
   for (const frameData of msg.warmupFrames) {
     renderFrame(frameData, ssWidth, ssHeight, fps, layers, transform, backgroundColor, 0, ctx, images, workingCtx, workingCanvas, !cfg.removeWatermark);
   }
+
+  // After warmup the effect instances have advanced beyond the chunk start.
+  // Restore them to the exact chunk-start state so real frames are continuous.
+  applyEffectStates(msg.initialEffectStates);
 
   // Real frames: render and stream back to main thread
   for (let i = 0; i < msg.frames.length; i++) {

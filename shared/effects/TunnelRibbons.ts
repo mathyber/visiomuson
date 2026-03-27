@@ -1,4 +1,4 @@
-import { BaseEffect } from './BaseEffect.js';
+import { BaseEffect, type EffectState } from './BaseEffect.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 
@@ -22,6 +22,13 @@ export class TunnelRibbons extends BaseEffect {
   readonly name = 'Tunnel Ribbons';
 
   private phase = 0;
+
+  tick(data: AudioData, _width: number, _height: number, _palette: string[]): void {
+    this.phase += 0.018 + data.energy * 0.025;
+  }
+
+  getState(): EffectState { return { phase: this.phase }; }
+  setState(state: EffectState): void { this.phase = state.phase as number; }
 
   draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[]): void {
     const cx = width / 2;

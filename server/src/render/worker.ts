@@ -8,6 +8,10 @@ import { decodeAudioFile, analyzeAudio } from './analyzer.js';
 import type { RenderSettings } from './renderer.js';
 import { queue } from './queue.js';
 import { config } from '../config.js';
+import { createEffectInstance, type EffectName } from '@shared/effects/registry.js';
+import type { EffectState } from '@shared/effects/BaseEffect.js';
+import { getPalette } from './palettes.js';
+import type { PaletteName } from './palettes.js';
 
 export type { RenderSettings };
 
@@ -17,6 +21,16 @@ export type { RenderSettings };
  * 10 frames reduce the "blank canvas" residual to < 1e-20 — effectively zero.
  */
 const WARMUP_FRAMES = 10;
+
+/**
+ * Stateful effects need extra warmup frames so the canvas trail (e.g. smoke glow)
+ * reaches steady state before the real chunk begins.
+ * ColorSmokeEffect uses a 6% black fade per frame: (0.94)^100 ≈ 0.002 residual — near zero.
+ */
+const WARMUP_FRAMES_STATEFUL = 100;
+
+/** Effects that maintain internal state across frames and need special handling. */
+const STATEFUL_EFFECTS = new Set<EffectName>(['fire', 'colorsmoke', 'hypnovortex', 'tunnelribbons']);
 
 /**
  * Convert a numeric FPS to an FFmpeg-compatible rate string.
@@ -170,8 +184,71 @@ export async function runRenderJob(
       }),
     );
 
-    // Step 5b: Dispatch one chunk per worker
+    // Step 5b: Pre-simulate stateful effects to capture states at chunk boundaries.
+    //
+    // Stateful effects (fire, smoke, etc.) maintain internal state across frames.
+    // Each parallel worker starts with fresh instances, creating visible seams at
+    // chunk boundaries. We fix this by:
+    //   1. Simulating the effect state through all frames in the main thread (fast,
+    //      no canvas — just the math inside each effect's tick() method).
+    //   2. Capturing the state at each chunk's start frame.
+    //   3. Passing those states to workers, which apply them before warmup AND
+    //      restore them after warmup (warmup advances state; we reset it so real
+    //      frames start from exactly the right point in time).
+
     const chunkSize = Math.ceil(total / numWorkers);
+
+    const lw = 1920;
+    const lh = Math.round(ssHeight / (ssWidth / lw));
+
+    const hasStatefulEffects = layers.some(l =>
+      STATEFUL_EFFECTS.has((l.effect ?? '') as EffectName)
+    );
+
+    // chunkBoundaryStates[k] = effect states at the first frame of chunk k
+    const chunkBoundaryStates: Array<Record<string, EffectState>> = Array.from(
+      { length: numWorkers }, () => ({})
+    );
+
+    if (hasStatefulEffects && numWorkers > 1) {
+      // Build per-effect-type sim instances (matching the singleton pattern in effectInstances)
+      const simInstances = new Map<EffectName, ReturnType<typeof createEffectInstance>>();
+      for (const layer of layers) {
+        const eName = (layer.effect ?? '') as EffectName;
+        if (STATEFUL_EFFECTS.has(eName) && !simInstances.has(eName)) {
+          simInstances.set(eName, createEffectInstance(eName));
+        }
+      }
+
+      for (let frame = 0; frame < total; frame++) {
+        const chunkIdx = Math.min(Math.floor(frame / chunkSize), numWorkers - 1);
+
+        // Capture state at the start of each chunk (before ticking frame `chunkStart`)
+        if (frame === chunkIdx * chunkSize) {
+          for (const [eName, inst] of simInstances) {
+            const state = inst.getState();
+            if (state) chunkBoundaryStates[chunkIdx][eName] = state;
+          }
+        }
+
+        // Tick all stateful effects (no canvas needed)
+        const frameData = frameDataList[frame];
+        for (const layer of layers) {
+          const eName = (layer.effect ?? '') as EffectName;
+          const inst = simInstances.get(eName);
+          if (inst) {
+            const colors = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
+              ? layer.customPalette
+              : getPalette(layer.palette as PaletteName);
+            inst.tick(frameData, lw, lh, colors);
+          }
+        }
+      }
+    }
+
+    // Determine warmup size: stateful effects need more frames to rebuild the canvas trail
+    const warmupSize = hasStatefulEffects ? WARMUP_FRAMES_STATEFUL : WARMUP_FRAMES;
+
     let dispatchedWorkers = 0;
 
     for (let k = 0; k < numWorkers; k++) {
@@ -179,13 +256,15 @@ export async function runRenderJob(
       if (start >= total) break;
 
       const end = Math.min(start + chunkSize, total);
-      const warmupStart = Math.max(0, start - WARMUP_FRAMES);
+      const warmupStart = Math.max(0, start - warmupSize);
+      const initialEffectStates = chunkBoundaryStates[k];
 
       threadWorkers[k].postMessage({
         type: 'renderChunk',
         warmupFrames: frameDataList.slice(warmupStart, start),
         frames: frameDataList.slice(start, end),
         startIndex: start,
+        initialEffectStates: Object.keys(initialEffectStates).length > 0 ? initialEffectStates : undefined,
       });
       dispatchedWorkers++;
     }
