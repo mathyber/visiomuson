@@ -167,6 +167,10 @@ const translations = {
     projectNotFound: 'Project not found or access denied',
     demoBanner: 'Demo project — changes are not saved automatically',
     demoSaveCopy: 'Save as my copy',
+    theme: 'Theme',
+    themeStandard: 'Standard',
+    themeLight: 'Light',
+    themeUltraBlack: 'Ultra Black',
   },
   [LANGS[1]]: {
     loadFile: 'Файл',
@@ -321,6 +325,10 @@ const translations = {
     projectNotFound: 'Проект не найден или доступ запрещён',
     demoBanner: 'Демо-проект — изменения не сохраняются автоматически',
     demoSaveCopy: 'Сохранить как свой',
+    theme: 'Тема',
+    themeStandard: 'Стандартная',
+    themeLight: 'Светлая',
+    themeUltraBlack: 'Ультра-чёрная',
   }
 } as const;
 

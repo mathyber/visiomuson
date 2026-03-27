@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import { FilePlus, Save, LogIn, LogOut, X, FolderOpenDot } from 'lucide-react';
+import { FilePlus, Save, LogIn, LogOut, X, FolderOpenDot, Settings } from 'lucide-react';
 import { api, type User, type Project } from '../api/client.js';
 import { isLang, langObjects, useT } from '../i18n/index.js';
 import { useAuth } from '../auth/AuthContext.js';
+import { THEMES, useTheme, type Theme } from '../theme.js';
 import type { RenderJobState } from '../App.js';
 
 interface TopBarProps {
@@ -28,6 +29,13 @@ export default function TopBar({
 }: TopBarProps) {
   const { lang, setLang, t } = useT();
   const { logout } = useAuth();
+  const [theme, setTheme] = useTheme();
+
+  const themeLabels: Record<Theme, string> = {
+    'standard': t('themeStandard'),
+    'light': t('themeLight'),
+    'ultra-black': t('themeUltraBlack'),
+  };
 
   const [projects, setProjects] = useState<Project[]>([]);
   const projectsReversed = [...projects].reverse();
@@ -37,8 +45,11 @@ export default function TopBar({
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
   const nameInputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const settingsRef = useRef<HTMLDivElement>(null);
 
   // Keep local name in sync when project changes externally
   useEffect(() => {
@@ -66,6 +77,17 @@ export default function TopBar({
     document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, [projectsOpen]);
+
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (settingsRef.current && !settingsRef.current.contains(e.target as Node)) {
+        setSettingsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [settingsOpen]);
 
   const handleNameBlur = () => {
     const trimmed = nameValue.trim() || t('untitledProject');
@@ -234,6 +256,31 @@ export default function TopBar({
       )}
 
       <div className="topbar-right">
+        <div className="topbar-settings-wrap" ref={settingsRef}>
+          <button
+            className="btn-icon"
+            title="Settings"
+            onClick={() => setSettingsOpen(o => !o)}
+          >
+            <Settings size={15} />
+          </button>
+          {settingsOpen && (
+            <div className="topbar-settings-dropdown">
+              <div className="topbar-settings-row">
+                <span className="topbar-settings-label">{t('theme')}</span>
+                <select
+                  className="topbar-theme-select"
+                  value={theme}
+                  onChange={(e) => setTheme(e.currentTarget.value as Theme)}
+                >
+                  {THEMES.map((th) => (
+                    <option key={th} value={th}>{themeLabels[th]}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+        </div>
         <select
           className='topbar-lang-select'
           value={lang}
