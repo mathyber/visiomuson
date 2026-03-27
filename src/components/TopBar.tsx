@@ -35,6 +35,7 @@ export default function TopBar({
     'standard': t('themeStandard'),
     'light': t('themeLight'),
     'ultra-black': t('themeUltraBlack'),
+    'blue': t('themeBlue'),
   };
 
   const [projects, setProjects] = useState<Project[]>([]);

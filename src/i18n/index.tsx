@@ -170,6 +170,7 @@ const translations = {
     theme: 'Theme',
     themeStandard: 'Standard',
     themeLight: 'Light',
+    themeBlue: 'Blue',
     themeUltraBlack: 'Ultra Black',
   },
   [LANGS[1]]: {
@@ -328,6 +329,7 @@ const translations = {
     theme: 'Тема',
     themeStandard: 'Стандартная',
     themeLight: 'Светлая',
+    themeBlue: 'Синяя',
     themeUltraBlack: 'Ультра-чёрная',
   }
 } as const;

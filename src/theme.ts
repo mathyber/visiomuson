@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 
-export const THEMES = ['standard', 'light', 'ultra-black'] as const;
+export const THEMES = ['standard', 'light', 'ultra-black', 'blue'] as const;
 export type Theme = typeof THEMES[number];
 
 const THEME_KEY = 'ml_theme';
