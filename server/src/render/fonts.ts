@@ -18,12 +18,10 @@ const GOOGLE_FONTS: Record<string, string> = {
 
 const loaded = new Set<string>();
 
-function parseWoff2Url(css: string): string | null {
-  // Prefer the latin subset; fall back to the first woff2 found
-  const latinMatch = css.match(/\/\* latin \*\/[\s\S]*?url\((https:\/\/fonts\.gstatic\.com\/[^)]+\.woff2)\)/);
-  if (latinMatch) return latinMatch[1];
-  const match = css.match(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+\.woff2)\)/);
-  return match ? match[1] : null;
+function parseAllWoff2Urls(css: string): string[] {
+  // Extract every woff2 URL — covers all subsets (latin, cyrillic, etc.)
+  const matches = [...css.matchAll(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+\.woff2)\)/g)];
+  return matches.map(m => m[1]);
 }
 
 /** Download and register a Google Font into @napi-rs/canvas's GlobalFonts. */
@@ -36,11 +34,17 @@ async function loadGoogleFont(family: string): Promise<void> {
     headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36' },
   }).then(r => r.text());
 
-  const woff2Url = parseWoff2Url(css);
-  if (!woff2Url) return;
+  const woff2Urls = parseAllWoff2Urls(css);
+  if (woff2Urls.length === 0) return;
 
-  const buf = await fetch(woff2Url).then(r => r.arrayBuffer());
-  GlobalFonts.register(Buffer.from(buf), family);
+  // Register every subset so all scripts (latin, cyrillic, etc.) render correctly
+  await Promise.all(
+    woff2Urls.map(url =>
+      fetch(url)
+        .then(r => r.arrayBuffer())
+        .then(buf => GlobalFonts.register(Buffer.from(buf), family)),
+    ),
+  );
 }
 
 /**
