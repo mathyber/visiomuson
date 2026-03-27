@@ -150,7 +150,9 @@ function parseSettings(raw: unknown): RenderSettings {
     }];
   }
 
-  return { layers, transform, backgroundColor, sensitivity, smoothing, width, height, fps, videoBitrate, quality };
+  const removeWatermark = typeof s.removeWatermark === 'boolean' ? s.removeWatermark : false;
+
+  return { layers, transform, backgroundColor, sensitivity, smoothing, width, height, fps, videoBitrate, quality, removeWatermark };
 }
 
 export default async function renderRoutes(app: FastifyInstance): Promise<void> {

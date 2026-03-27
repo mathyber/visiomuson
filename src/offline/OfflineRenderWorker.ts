@@ -11,6 +11,9 @@ import type { Ctx2D } from '@shared/canvas.js';
 
 // ── Types ────────────────────────────────────────────────────
 
+// White miniLogo SVG for watermark overlay
+const WATERMARK_SVG = `<svg width="985" height="657" viewBox="0 0 985 657" xmlns="http://www.w3.org/2000/svg"><path d="M766.249 0L985 419H856.675L794.174 290.64C788.412 279.555 783.093 268.47 778.217 257.386C773.341 246.744 768.465 234.551 763.589 220.806C758.713 234.551 753.837 246.744 748.961 257.386C744.085 268.47 738.766 279.555 733.004 290.64L670.503 419H547.497L766.249 0Z" fill="white"/><path d="M451.751 0L670.503 419H542.178L479.677 290.64C473.915 279.555 468.596 268.47 463.72 257.386C458.844 246.744 453.968 234.551 449.092 220.806C444.216 234.551 439.34 246.744 434.464 257.386C429.588 268.47 424.269 279.555 418.507 290.64L354 419L235 421.5L451.751 0Z" fill="white"/><path d="M547.497 419H670.503L614.999 356.696L547.497 419Z" fill="white"/><path d="M228.472 657L0 219.5H134.028L199.306 353.528C205.324 365.102 210.88 376.676 215.972 388.25C221.065 399.361 226.157 412.093 231.25 426.445C236.343 412.093 241.435 399.361 246.528 388.25C251.62 376.676 257.176 365.102 263.194 353.528L359 181.5L465 185.5C398.5 349.5 317.696 486.146 228.472 657Z" fill="white"/></svg>`;
+
 type InitMsg = {
   type: 'init';
   canvas: OffscreenCanvas;
@@ -18,6 +21,7 @@ type InitMsg = {
   videoBitrate: number;
   audioSampleRate: number; audioChannels: number;
   layers: Layer[]; transform: EffectTransform; backgroundColor: string;
+  removeWatermark?: boolean;
 };
 type FrameMsg    = { type: 'frame'; frameIndex: number; audioData: AudioData };
 type AudioPCMMsg = { type: 'audioPCM'; left: Float32Array; right: Float32Array; sampleRate: number; numFrames: number };
@@ -30,6 +34,7 @@ const EFFECTS = effectInstances;
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
 let canvas: OffscreenCanvas | null = null;
 let width = 0, height = 0, fps = 30, totalFrames = 0;
+let watermarkBitmap: ImageBitmap | null = null;
 let bgAlpha = trailAlpha(30);
 let layers: Layer[] = [];
 let globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
@@ -160,6 +165,17 @@ function renderScene(data: AudioData): void {
   applyTransform(ctx as unknown as Ctx2D, globalTransform, LW, lh);
   ctx.drawImage(workingCanvas, 0, 0);
   ctx.restore();
+
+  // 3. Watermark overlay — always in bottom-right, after global transform
+  if (watermarkBitmap) {
+    const wmW = Math.round(width * 0.07);
+    const wmH = Math.round(wmW * (657 / 985));
+    const pad  = Math.round(width * 0.015);
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    ctx.drawImage(watermarkBitmap, width - wmW - pad, height - wmH - pad, wmW, wmH);
+    ctx.restore();
+  }
 }
 
 function tryFinalize(): void {
@@ -225,10 +241,20 @@ self.onmessage = async (e: MessageEvent<WorkerInMsg>) => {
         bitrate: 192_000,
       });
 
-      // Load images and fonts before signalling ready so frames render correctly
+      // Load images, fonts, and watermark before signalling ready
+      const loadWatermark = msg.removeWatermark
+        ? Promise.resolve()
+        : (async () => {
+            try {
+              const blob = new Blob([WATERMARK_SVG], { type: 'image/svg+xml' });
+              watermarkBitmap = await createImageBitmap(blob);
+            } catch { watermarkBitmap = null; }
+          })();
+
       await Promise.all([
         syncImageBitmaps(msg.layers),
         syncFonts(msg.layers),
+        loadWatermark,
       ]);
       self.postMessage({ type: 'ready' });
       break;

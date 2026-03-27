@@ -34,7 +34,7 @@ interface Props {
   onExport: (settings: RenderSettings) => void;
   onReset: () => void;
   localRenderState: LocalRenderState;
-  onLocalExport: (fps: number) => void;
+  onLocalExport: (fps: number, removeWatermark: boolean) => void;
   disabled?: boolean;
 }
 
@@ -56,6 +56,7 @@ export default function ExportPanel({
   const { t } = useT();
   const [mode, setMode] = useState<'local' | 'server'>('server');
   const [localFps, setLocalFps] = useState<LocalFps>(60);
+  const [removeWatermark, setRemoveWatermark] = useState(false);
 
   const bitrateHint = quality !== 'auto' && RESOLUTIONS.includes(resolution as ExportResolution)
     ? `~${QUALITY_BITRATES[resolution as ExportResolution][quality as 'high' | 'ultra'] / 1_000_000} Mbps`
@@ -64,7 +65,7 @@ export default function ExportPanel({
   const webCodecsSupported = typeof VideoEncoder !== 'undefined';
 
   const handleServerExport = () => {
-    onExport({ ...currentSettings, resolution, fps, quality });
+    onExport({ ...currentSettings, resolution, fps, quality, removeWatermark });
   };
 
   const isServerRendering = renderState.phase === 'rendering';
@@ -113,6 +114,16 @@ export default function ExportPanel({
               {bitrateHint}
             </p>
           )}
+
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer', margin: '4px 0 8px' }}>
+            <input
+              type="checkbox"
+              checked={removeWatermark}
+              onChange={e => setRemoveWatermark(e.target.checked)}
+              disabled={isServerRendering}
+            />
+            {t('removeWatermark')}
+          </label>
 
           {renderState.phase === 'idle' && (
             <button className="btn-full" onClick={handleServerExport} disabled={disabled}>
@@ -173,8 +184,18 @@ export default function ExportPanel({
                 </p>
               )}
 
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer', margin: '4px 0 8px' }}>
+                <input
+                  type="checkbox"
+                  checked={removeWatermark}
+                  onChange={e => setRemoveWatermark(e.target.checked)}
+                  disabled={isLocalRendering}
+                />
+                {t('removeWatermark')}
+              </label>
+
               {localRenderState.phase === 'idle' && (
-                <button className="btn-full" onClick={() => onLocalExport(localFps)} disabled={disabled}>
+                <button className="btn-full" onClick={() => onLocalExport(localFps, removeWatermark)} disabled={disabled}>
                   {t('localExportBtn')}
                 </button>
               )}

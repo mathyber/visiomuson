@@ -152,4 +152,5 @@ export interface RenderSettings extends ProjectSettings {
   videoBitrate: number;
   width: number;
   height: number;
+  removeWatermark?: boolean;
 }

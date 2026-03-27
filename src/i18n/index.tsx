@@ -177,6 +177,7 @@ const translations = {
     themeLight: 'Light',
     themeBlue: 'Blue',
     themeUltraBlack: 'Ultra Black',
+    removeWatermark: 'Remove watermark',
   },
   [LANGS[1]]: {
     loadFile: 'Файл',
@@ -341,6 +342,7 @@ const translations = {
     themeLight: 'Светлая',
     themeBlue: 'Синяя',
     themeUltraBlack: 'Ультра-чёрная',
+    removeWatermark: 'Убрать вотермарку',
   }
 } as const;
 

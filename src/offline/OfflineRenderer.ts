@@ -13,6 +13,7 @@ export interface OfflineRenderSettings {
   height: number;
   fps: number;
   videoBitrate: number;
+  removeWatermark?: boolean;
 }
 
 export interface OfflineRenderCallbacks {
@@ -271,6 +272,7 @@ export async function startOfflineRender(
         audioChannels: resampled.numberOfChannels,
         layers: settings.layers, transform: settings.transform,
         backgroundColor: settings.backgroundColor,
+        removeWatermark: settings.removeWatermark ?? false,
       },
       [offCanvas],
     );

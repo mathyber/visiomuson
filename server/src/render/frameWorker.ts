@@ -1,7 +1,7 @@
 import { parentPort } from 'worker_threads';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import type { Canvas, SKRSContext2D, Image } from '@napi-rs/canvas';
-import { renderFrame } from './renderer.js';
+import { renderFrame, WATERMARK_SVG } from './renderer.js';
 import { preloadFonts } from './fonts.js';
 import type { Layer, Transform } from './types.js';
 import type { AudioData } from './analyzer.js';
@@ -14,6 +14,7 @@ type InitMsg = {
   layers: Layer[];
   transform: Transform;
   backgroundColor: string;
+  removeWatermark: boolean;
 };
 
 type ChunkMsg = {
@@ -31,6 +32,7 @@ let workingCanvas: Canvas;
 let workingCtx: SKRSContext2D;
 let cfg: Omit<InitMsg, 'type'>;
 const images = new Map<string, Image>();
+let watermarkImage: Image | null = null;
 
 parentPort!.on('message', async (msg: InitMsg | ChunkMsg) => {
   if (msg.type === 'init') {
@@ -54,6 +56,13 @@ parentPort!.on('message', async (msg: InitMsg | ChunkMsg) => {
       }
     }
 
+    if (!msg.removeWatermark) {
+      try { watermarkImage = await loadImage(Buffer.from(WATERMARK_SVG)); }
+      catch { watermarkImage = null; }
+    } else {
+      watermarkImage = null;
+    }
+
     parentPort!.postMessage({ type: 'ready' });
     return;
   }
@@ -63,12 +72,12 @@ parentPort!.on('message', async (msg: InitMsg | ChunkMsg) => {
 
   // Warm-up frames: render but discard to build canvas trail state
   for (const frameData of msg.warmupFrames) {
-    renderFrame(frameData, ssWidth, ssHeight, fps, layers, transform, backgroundColor, 0, ctx, images, workingCtx, workingCanvas);
+    renderFrame(frameData, ssWidth, ssHeight, fps, layers, transform, backgroundColor, 0, ctx, images, workingCtx, workingCanvas, watermarkImage);
   }
 
   // Real frames: render and stream back to main thread
   for (let i = 0; i < msg.frames.length; i++) {
-    renderFrame(msg.frames[i], ssWidth, ssHeight, fps, layers, transform, backgroundColor, 0, ctx, images, workingCtx, workingCanvas);
+    renderFrame(msg.frames[i], ssWidth, ssHeight, fps, layers, transform, backgroundColor, 0, ctx, images, workingCtx, workingCanvas, watermarkImage);
     const raw = canvas.data();
     const buf = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;
     parentPort!.postMessage(

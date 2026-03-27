@@ -232,7 +232,7 @@ interface Props {
   onExport: (settings: RenderSettings) => void;
   onRenderReset: () => void;
   localRenderState: LocalRenderState;
-  onLocalExport: (fps: number) => void;
+  onLocalExport: (fps: number, removeWatermark: boolean) => void;
 }
 
 function formatRecDuration(ms: number): string {

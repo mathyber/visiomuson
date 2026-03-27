@@ -17,7 +17,12 @@
       "Bash(node -e \"const fs = require\\(''fs''\\); console.log\\(fs.existsSync\\(''./shared/renderUtils.ts''\\)\\)\")",
       "Bash(npx tsx:*)",
       "Bash(grep -n \"createOffscreenCanvas\\\\|canvasFactory\" shared/renderUtils.ts shared/effects/*.ts)",
-      "Bash(grep -r \"backgroundColor\\\\|color\" /d/my-projects/claude-code/musiclights/src/components/*.tsx)"
+      "Bash(grep -r \"backgroundColor\\\\|color\" /d/my-projects/claude-code/musiclights/src/components/*.tsx)",
+      "Bash(grep -r \"google.*font\\\\|fonts.google\" /d/my-projects/claude-code/musiclights/src --include=*.ts --include=*.tsx)",
+      "Bash(grep -r \"privacy\\\\|terms\\\\|cookie\\\\|GDPR\\\\|CCPA\" /d/my-projects/claude-code/musiclights --include=*.md --include=*.txt)",
+      "Bash(grep -r \"localStorage\\\\|sessionStorage\" /d/my-projects/claude-code/musiclights/src --include=*.ts --include=*.tsx)",
+      "Bash(grep -r \"user.*data\\\\|upload.*audio\\\\|save.*audio\\\\|delete.*audio\" /d/my-projects/claude-code/musiclights/server/src --include=*.ts)",
+      "Bash(find d:my-projectsclaude-codemusiclights -type f \\\\\\(-name *i18n* -o -name *locale* -o -name *lang* -o -name *translation* \\\\\\))"
     ],
     "additionalDirectories": [
       "D:\\my-projects\\claude-code\\musiclights",

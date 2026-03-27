@@ -59,7 +59,7 @@ export async function runRenderJob(
 
     queue.update(jobId, { progress: 5 });
 
-    const { width, height, fps, layers, transform, backgroundColor, videoBitrate, quality } = settings;
+    const { width, height, fps, layers, transform, backgroundColor, videoBitrate, quality, removeWatermark } = settings;
     const total = frameDataList.length;
 
     // Step 3: Supersampling scale for ultra quality
@@ -164,6 +164,7 @@ export async function runRenderJob(
           w.postMessage({
             type: 'init',
             ssWidth, ssHeight, fps, layers, transform, backgroundColor,
+            removeWatermark: !!removeWatermark,
           });
         });
       }),

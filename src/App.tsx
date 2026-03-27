@@ -440,7 +440,7 @@ export default function App() {
     setRenderState({ phase: 'idle' });
   }, []);
 
-  const handleLocalExport = useCallback(async (fps: number) => {
+  const handleLocalExport = useCallback(async (fps: number, removeWatermark: boolean) => {
     const file = await resolveAudioFile();
     if (!file) return;
     const bitrate = recordQuality === 'ultra'
@@ -455,7 +455,7 @@ export default function App() {
     setLocalRenderState({ phase: 'rendering', framesEncoded: 0, totalFrames: 0 });
     startOfflineRender(
       file,
-      { layers: visibleLayers, transform, backgroundColor, sensitivity, smoothing, width: w, height: h, fps, videoBitrate: bitrate },
+      { layers: visibleLayers, transform, backgroundColor, sensitivity, smoothing, width: w, height: h, fps, videoBitrate: bitrate, removeWatermark },
       {
         onProgress: (framesEncoded, totalFrames) => {
           setLocalRenderState({ phase: 'rendering', framesEncoded, totalFrames });
