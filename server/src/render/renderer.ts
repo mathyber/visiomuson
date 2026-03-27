@@ -154,14 +154,18 @@ export function renderFrame(
     const wmH = Math.round(wmW * (455 / 4137));
     const pad  = Math.round(width * 0.015);
     const s    = wmW / 4137;
+    // Draw all paths onto an offscreen canvas first (full opacity) to avoid
+    // alpha compounding where overlapping paths meet (e.g. the "M" triangle).
+    const wmCanvas = createCanvas(wmW, wmH);
+    const wmCtx = wmCanvas.getContext('2d');
+    wmCtx.scale(s, s);
+    (wmCtx as unknown as { fillStyle: string }).fillStyle = 'white';
+    for (const d of WATERMARK_PATHS) {
+      wmCtx.fill(new Path2D(d));
+    }
     ctx.save();
     ctx.globalAlpha = 0.35;
-    ctx.translate(width - wmW - pad, height - wmH - pad);
-    ctx.scale(s, s);
-    (ctx as unknown as { fillStyle: string }).fillStyle = 'white';
-    for (const d of WATERMARK_PATHS) {
-      ctx.fill(new Path2D(d));
-    }
+    ctx.drawImage(wmCanvas as unknown as Parameters<typeof ctx.drawImage>[0], width - wmW - pad, height - wmH - pad, wmW, wmH);
     ctx.restore();
   }
 }

@@ -185,14 +185,18 @@ function renderScene(data: AudioData): void {
     const wmH = Math.round(wmW * (455 / 4137));
     const pad  = Math.round(width * 0.015);
     const s    = wmW / 4137;
+    // Draw all paths onto an offscreen canvas first (full opacity) to avoid
+    // alpha compounding where overlapping paths meet (e.g. the "M" triangle).
+    const wmCanvas = new OffscreenCanvas(wmW, wmH);
+    const wmCtx = wmCanvas.getContext('2d')!;
+    wmCtx.scale(s, s);
+    wmCtx.fillStyle = 'white';
+    for (const d of WATERMARK_PATHS) {
+      wmCtx.fill(new Path2D(d));
+    }
     ctx.save();
     ctx.globalAlpha = 0.35;
-    ctx.translate(width - wmW - pad, height - wmH - pad);
-    ctx.scale(s, s);
-    ctx.fillStyle = 'white';
-    for (const d of WATERMARK_PATHS) {
-      ctx.fill(new Path2D(d));
-    }
+    ctx.drawImage(wmCanvas, width - wmW - pad, height - wmH - pad, wmW, wmH);
     ctx.restore();
   }
 }
