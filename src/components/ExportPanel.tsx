@@ -211,7 +211,7 @@ export default function ExportPanel({
               {localRenderState.phase === 'error' && (
                 <div className="export-progress">
                   <div className="export-status export-status--error">{localRenderState.message}</div>
-                  <button className="btn-full" onClick={() => onLocalExport(localFps)} style={{ marginTop: 4 }}>
+                  <button className="btn-full" onClick={() => onLocalExport(localFps, removeWatermark)} style={{ marginTop: 4 }}>
                     {t('localExportReset')}
                   </button>
                 </div>
