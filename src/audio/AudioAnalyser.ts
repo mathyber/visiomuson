@@ -3,6 +3,7 @@ import type { AudioData } from './types.js';
 
 const FFT_SIZE = 2048;
 const SMOOTHING = 0.8;
+const ENERGY_SMOOTH_COEF = 0.92; // ~200 ms half-life at 30 fps
 
 export class AudioAnalyser {
   readonly context: AudioContext;
@@ -12,6 +13,10 @@ export class AudioAnalyser {
   private waveformData: Float32Array<ArrayBuffer>;
   private beatDetector: BeatDetector;
   private sensitivity = 1.0;
+
+  // State for derived fields
+  private prevNormalizedFrequencies: Float32Array | null = null;
+  private energySmoothed = 0;
 
   constructor(context: AudioContext) {
     this.context = context;
@@ -54,34 +59,81 @@ export class AudioAnalyser {
     this.analyserNode.getFloatTimeDomainData(this.waveformData);
 
     const binHz = this.context.sampleRate / FFT_SIZE;
-    const bassEnd = Math.floor(250 / binHz);
-    const midEnd = Math.floor(4000 / binHz);
     const binCount = this.analyserNode.frequencyBinCount;
+
+    // Broad band boundaries
+    const bassEnd     = Math.floor(250   / binHz);
+    const midEnd      = Math.floor(4000  / binHz);
+    // Narrow band boundaries
+    const subBassEnd  = Math.floor(60    / binHz);
+    const presenceStart = Math.floor(2000 / binHz);
+    const presenceEnd   = Math.floor(5000 / binHz);
+    const airStart      = Math.floor(10000 / binHz);
 
     const normalizedFrequencies = this.normalizeFrequencies(this.frequencyData);
 
-    const bass = this.bandAverage(normalizedFrequencies, 0, bassEnd);
-    const mid = this.bandAverage(normalizedFrequencies, bassEnd, midEnd);
+    // Broad bands
+    const bass   = this.bandAverage(normalizedFrequencies, 0, bassEnd);
+    const mid    = this.bandAverage(normalizedFrequencies, bassEnd, midEnd);
     const treble = this.bandAverage(normalizedFrequencies, midEnd, binCount);
 
-    const energy = this.computeRms(this.waveformData);
+    // Narrow bands
+    const subBass  = this.bandAverage(normalizedFrequencies, 0, subBassEnd);
+    const presence = this.bandAverage(normalizedFrequencies, presenceStart, presenceEnd);
+    const air      = this.bandAverage(normalizedFrequencies, airStart, binCount);
 
-    const { isBeat, bpm } = this.beatDetector.detect(bass);
+    // Spectral centroid: weighted mean bin index, normalised to 0-1
+    let centroidNum = 0;
+    let centroidDen = 0;
+    for (let i = 0; i < binCount; i++) {
+      centroidNum += i * normalizedFrequencies[i];
+      centroidDen += normalizedFrequencies[i];
+    }
+    const spectralCentroid = centroidDen > 0 ? (centroidNum / centroidDen) / (binCount - 1) : 0;
+
+    // Spectral flux: sum of positive bin-to-bin differences vs previous frame
+    let flux = 0;
+    if (this.prevNormalizedFrequencies) {
+      for (let i = 0; i < binCount; i++) {
+        const diff = normalizedFrequencies[i] - this.prevNormalizedFrequencies[i];
+        if (diff > 0) flux += diff;
+      }
+      flux = Math.min(1, flux / binCount * 20); // scale to ~0-1
+    }
+    this.prevNormalizedFrequencies = normalizedFrequencies;
+
+    // Energy + smoothed energy
+    const energy = this.computeRms(this.waveformData);
+    this.energySmoothed = this.energySmoothed * ENERGY_SMOOTH_COEF + energy * (1 - ENERGY_SMOOTH_COEF);
+
+    const { isBeat, bpm, beatStrength, timeSinceLastBeat, beatPhase } =
+      this.beatDetector.detect(bass);
 
     return {
       frequencies: normalizedFrequencies,
       waveform: this.waveformData,
-      bass: Math.min(1, bass * this.sensitivity),
-      mid: Math.min(1, mid * this.sensitivity),
-      treble: Math.min(1, treble * this.sensitivity),
-      energy: Math.min(1, energy * this.sensitivity),
+      bass:     Math.min(1, bass    * this.sensitivity),
+      mid:      Math.min(1, mid     * this.sensitivity),
+      treble:   Math.min(1, treble  * this.sensitivity),
+      subBass:  Math.min(1, subBass * this.sensitivity),
+      presence: Math.min(1, presence * this.sensitivity),
+      air:      Math.min(1, air     * this.sensitivity),
+      spectralCentroid,
+      spectralFlux: flux,
+      energy:         Math.min(1, energy          * this.sensitivity),
+      energySmoothed: Math.min(1, this.energySmoothed * this.sensitivity),
       isBeat,
       bpm,
+      beatStrength,
+      timeSinceLastBeat,
+      beatPhase,
     };
   }
 
   resetBeatDetector(): void {
     this.beatDetector.reset();
+    this.prevNormalizedFrequencies = null;
+    this.energySmoothed = 0;
   }
 
   private normalizeFrequencies(data: Float32Array<ArrayBuffer>): Float32Array<ArrayBuffer> {

@@ -27,6 +27,7 @@ export interface OfflineRenderCallbacks {
 const BEAT_HISTORY = 43;
 const BEAT_THRESHOLD = 1.3;
 const MIN_BEAT_GAP_MS = 250;
+const ENERGY_SMOOTH_COEF = 0.92;
 
 interface BeatState {
   history: Float32Array;
@@ -34,13 +35,29 @@ interface BeatState {
   lastBeatMs: number;
   bpmHistory: number[];
   bpm: number;
+  lastBeatStrength: number;
 }
 
 function makeBeatState(): BeatState {
-  return { history: new Float32Array(BEAT_HISTORY), idx: 0, lastBeatMs: -Infinity, bpmHistory: [], bpm: 0 };
+  return {
+    history: new Float32Array(BEAT_HISTORY),
+    idx: 0,
+    lastBeatMs: -Infinity,
+    bpmHistory: [],
+    bpm: 0,
+    lastBeatStrength: 0,
+  };
 }
 
-function detectBeat(bass: number, simMs: number, s: BeatState): { isBeat: boolean; bpm: number } {
+interface BeatResult {
+  isBeat: boolean;
+  bpm: number;
+  beatStrength: number;
+  timeSinceLastBeat: number;
+  beatPhase: number;
+}
+
+function detectBeat(bass: number, simMs: number, s: BeatState): BeatResult {
   s.history[s.idx % BEAT_HISTORY] = bass;
   s.idx++;
   let avg = 0;
@@ -48,6 +65,10 @@ function detectBeat(bass: number, simMs: number, s: BeatState): { isBeat: boolea
   avg /= BEAT_HISTORY;
   const isBeat = bass > avg * BEAT_THRESHOLD && simMs - s.lastBeatMs > MIN_BEAT_GAP_MS;
   if (isBeat) {
+    s.lastBeatStrength = Math.min(
+      1,
+      ((bass / Math.max(0.0001, avg)) - 1) / (BEAT_THRESHOLD - 1),
+    );
     if (s.lastBeatMs > -Infinity) {
       const bpm = 60_000 / (simMs - s.lastBeatMs);
       if (bpm > 40 && bpm < 240) {
@@ -58,7 +79,13 @@ function detectBeat(bass: number, simMs: number, s: BeatState): { isBeat: boolea
     }
     s.lastBeatMs = simMs;
   }
-  return { isBeat, bpm: s.bpm };
+  const timeSinceLastBeat = s.lastBeatMs > -Infinity ? simMs - s.lastBeatMs : 999999;
+  const beatIntervalMs = s.bpm > 0 ? 60_000 / s.bpm : 0;
+  const beatPhase =
+    beatIntervalMs > 0 && s.lastBeatMs > -Infinity
+      ? (timeSinceLastBeat % beatIntervalMs) / beatIntervalMs
+      : 0;
+  return { isBeat, bpm: s.bpm, beatStrength: s.lastBeatStrength, timeSinceLastBeat, beatPhase };
 }
 
 // ── Pure-JS FFT (Cooley-Tukey radix-2, in-place) ──────────────
@@ -130,12 +157,21 @@ async function analyzeFrames(
   const beat = makeBeatState();
 
   const binHz = sr / FFT_SIZE;
-  const bassEnd = Math.floor(250 / binHz);
-  const midEnd  = Math.floor(4000 / binHz);
+  // Broad band boundaries
+  const bassEnd       = Math.floor(250   / binHz);
+  const midEnd        = Math.floor(4000  / binHz);
+  // Narrow band boundaries
+  const subBassEnd    = Math.floor(60    / binHz);
+  const presenceStart = Math.floor(2000  / binHz);
+  const presenceEnd   = Math.floor(5000  / binHz);
+  const airStart      = Math.floor(10000 / binHz);
   const nch = buf.numberOfChannels;
 
   // Per-bin IIR smoothing state (matches AnalyserNode smoothingTimeConstant)
   const smoothedMag = new Float32Array(BINS);
+  const prevSmoothedMag = new Float32Array(BINS);
+  let isFirstFrame = true;
+  let energySmoothed = 0;
 
   const re = new Float32Array(FFT_SIZE);
   const im = new Float32Array(FFT_SIZE);
@@ -170,6 +206,31 @@ async function analyzeFrames(
     const mid    = Math.min(1, bandAvg(frequencies, bassEnd, midEnd));
     const treble = Math.min(1, bandAvg(frequencies, midEnd, BINS));
 
+    // Narrow bands
+    const subBass  = Math.min(1, bandAvg(frequencies, 0, subBassEnd));
+    const presence = Math.min(1, bandAvg(frequencies, presenceStart, presenceEnd));
+    const air      = Math.min(1, bandAvg(frequencies, airStart, BINS));
+
+    // Spectral centroid (0-1)
+    let centroidNum = 0, centroidDen = 0;
+    for (let b = 0; b < BINS; b++) {
+      centroidNum += b * frequencies[b];
+      centroidDen += frequencies[b];
+    }
+    const spectralCentroid = centroidDen > 0 ? (centroidNum / centroidDen) / (BINS - 1) : 0;
+
+    // Spectral flux (0-1)
+    let flux = 0;
+    if (!isFirstFrame) {
+      for (let b = 0; b < BINS; b++) {
+        const diff = frequencies[b] - prevSmoothedMag[b];
+        if (diff > 0) flux += diff;
+      }
+      flux = Math.min(1, (flux / BINS) * 20);
+    }
+    prevSmoothedMag.set(smoothedMag);
+    isFirstFrame = false;
+
     // Waveform: raw mono samples around frame center
     const waveform = new Float32Array(BINS) as Float32Array<ArrayBuffer>;
     for (let ch = 0; ch < nch; ch++) {
@@ -181,9 +242,20 @@ async function analyzeFrames(
     }
 
     const energy = Math.min(1, rmsVal(waveform) * sensitivity);
-    const { isBeat, bpm } = detectBeat(bass, (i / fps) * 1000, beat);
+    energySmoothed = energySmoothed * ENERGY_SMOOTH_COEF + energy * (1 - ENERGY_SMOOTH_COEF);
 
-    frames[i] = { frequencies, waveform, bass, mid, treble, energy, isBeat, bpm };
+    const { isBeat, bpm, beatStrength, timeSinceLastBeat, beatPhase } =
+      detectBeat(bass, (i / fps) * 1000, beat);
+
+    frames[i] = {
+      frequencies, waveform,
+      bass, mid, treble,
+      subBass, presence, air,
+      spectralCentroid, spectralFlux: flux,
+      energy, energySmoothed: Math.min(1, energySmoothed),
+      isBeat, bpm,
+      beatStrength, timeSinceLastBeat, beatPhase,
+    };
 
     // Yield every 200 frames to keep the page responsive
     if (i % 200 === 199) await new Promise<void>(r => setTimeout(r, 0));

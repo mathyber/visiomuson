@@ -5,18 +5,30 @@ const BEAT_THRESHOLD_MULTIPLIER = 1.15;
 const MIN_BEAT_INTERVAL_MS = 250;
 const BPM_HISTORY_SIZE = 8;
 
+export interface BeatInfo {
+  isBeat: boolean;
+  bpm: number;
+  /** 0-1 normalised excess energy of the last detected beat. Held until next beat. */
+  beatStrength: number;
+  /** Milliseconds since the last detected beat (use for exponential decay). */
+  timeSinceLastBeat: number;
+  /** 0-1 position inside the current beat cycle based on BPM (resets to 0 on each beat). */
+  beatPhase: number;
+}
+
 export class BeatDetector {
   private energyHistory: Float32Array;
   private historyIndex = 0;
   private lastBeatTime = 0;
   private bpmHistory: number[] = [];
   private currentBpm = 0;
+  private lastBeatStrength = 0;
 
   constructor() {
     this.energyHistory = new Float32Array(BEAT_HISTORY_SIZE);
   }
 
-  detect(bassEnergy: number): { isBeat: boolean; bpm: number } {
+  detect(bassEnergy: number): BeatInfo {
     const now = performance.now();
 
     this.energyHistory[this.historyIndex % BEAT_HISTORY_SIZE] = bassEnergy;
@@ -31,6 +43,12 @@ export class BeatDetector {
       now - this.lastBeatTime > MIN_BEAT_INTERVAL_MS;
 
     if (isBeat) {
+      // Normalised excess: (ratio - 1) * 2 so that 1.5× avg → 1.0, 1.25× avg → 0.5
+      this.lastBeatStrength = Math.min(
+        1,
+        ((bassEnergy / Math.max(0.0001, averageEnergy)) - 1) * (1 / (BEAT_THRESHOLD_MULTIPLIER - 1)),
+      );
+
       if (this.lastBeatTime > 0) {
         const interval = now - this.lastBeatTime;
         const bpm = 60000 / interval;
@@ -45,7 +63,20 @@ export class BeatDetector {
       this.lastBeatTime = now;
     }
 
-    return { isBeat, bpm: this.currentBpm };
+    const timeSinceLastBeat = this.lastBeatTime > 0 ? now - this.lastBeatTime : 999999;
+    const beatIntervalMs = this.currentBpm > 0 ? 60000 / this.currentBpm : 0;
+    const beatPhase =
+      beatIntervalMs > 0 && this.lastBeatTime > 0
+        ? (timeSinceLastBeat % beatIntervalMs) / beatIntervalMs
+        : 0;
+
+    return {
+      isBeat,
+      bpm: this.currentBpm,
+      beatStrength: this.lastBeatStrength,
+      timeSinceLastBeat,
+      beatPhase,
+    };
   }
 
   reset(): void {
@@ -54,6 +85,7 @@ export class BeatDetector {
     this.lastBeatTime = 0;
     this.bpmHistory = [];
     this.currentBpm = 0;
+    this.lastBeatStrength = 0;
   }
 
   private computeAverage(): number {

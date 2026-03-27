@@ -31,7 +31,7 @@ await app.register(cookie);
 
 app.get('/api/config', async () => ({
   palettes: PALETTES,
-  effects: ['spectrum', 'waveform', 'circular', 'neongrid', 'hypnovortex', 'colorsmoke', 'fire', 'tunnelribbons', 'testeffect'] as const,
+  effects: ['spectrum', 'waveform', 'circular', 'neongrid', 'hypnovortex', 'colorsmoke', 'fire', 'tunnelribbons', 'testeffect', 'audiofields'] as const,
 }));
 
 // Route plugins

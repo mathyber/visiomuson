@@ -8,6 +8,7 @@ const FFT_SIZE = 2048;
 const BEAT_HISTORY = 43;
 const BEAT_THRESHOLD = 1.3;
 const MIN_BEAT_GAP_MS = 250;
+const ENERGY_SMOOTH_COEF = 0.92;
 
 /**
  * Cooley-Tukey radix-2 in-place FFT.
@@ -88,16 +89,30 @@ export function analyzeAudio(
   const re = new Float32Array(FFT_SIZE);
   const im = new Float32Array(FFT_SIZE);
   const smoothedMag = new Float32Array(FFT_SIZE / 2);
+  const prevSmoothedMag = new Float32Array(FFT_SIZE / 2);
 
   const binHz = sampleRate / FFT_SIZE;
-  const bassEnd = Math.floor(250 / binHz);
-  const midEnd = Math.floor(4000 / binHz);
+  const BINS = FFT_SIZE / 2;
+
+  // Broad band boundaries
+  const bassEnd     = Math.floor(250   / binHz);
+  const midEnd      = Math.floor(4000  / binHz);
+  // Narrow band boundaries
+  const subBassEnd    = Math.floor(60    / binHz);
+  const presenceStart = Math.floor(2000  / binHz);
+  const presenceEnd   = Math.floor(5000  / binHz);
+  const airStart      = Math.floor(10000 / binHz);
 
   // Beat detection state
   const energyHistory: number[] = [];
   let lastBeatTime = -MIN_BEAT_GAP_MS;
   let estimatedBpm = 0;
   const beatTimes: number[] = [];
+  let lastBeatStrength = 0;
+
+  // Derived field state
+  let energySmoothed = 0;
+  let isFirstFrame = true;
 
   for (let i = 0; i < totalFrames; i++) {
     const frameTimeMs = (i / fps) * 1000;
@@ -122,7 +137,7 @@ export function analyzeAudio(
       smoothedMag[b] = smoothedMag[b] * smoothing + norm * (1 - smoothing);
     }
 
-    // Band averages
+    // Broad band averages
     let bassSum = 0;
     for (let b = 0; b < bassEnd; b++) bassSum += smoothedMag[b];
     const bass = bassEnd > 0 ? bassSum / bassEnd : 0;
@@ -131,10 +146,45 @@ export function analyzeAudio(
     for (let b = bassEnd; b < midEnd; b++) midSum += smoothedMag[b];
     const mid = midEnd > bassEnd ? midSum / (midEnd - bassEnd) : 0;
 
-    const trebleBins = FFT_SIZE / 2 - midEnd;
+    const trebleBins = BINS - midEnd;
     let trebleSum = 0;
-    for (let b = midEnd; b < FFT_SIZE / 2; b++) trebleSum += smoothedMag[b];
+    for (let b = midEnd; b < BINS; b++) trebleSum += smoothedMag[b];
     const treble = trebleBins > 0 ? trebleSum / trebleBins : 0;
+
+    // Narrow band averages
+    let subBassSum = 0;
+    for (let b = 0; b < subBassEnd; b++) subBassSum += smoothedMag[b];
+    const subBass = subBassEnd > 0 ? subBassSum / subBassEnd : 0;
+
+    let presenceSum = 0;
+    for (let b = presenceStart; b < presenceEnd && b < BINS; b++) presenceSum += smoothedMag[b];
+    const presenceBins = Math.min(presenceEnd, BINS) - presenceStart;
+    const presence = presenceBins > 0 ? presenceSum / presenceBins : 0;
+
+    let airSum = 0;
+    for (let b = airStart; b < BINS; b++) airSum += smoothedMag[b];
+    const airBins = BINS - airStart;
+    const air = airBins > 0 ? airSum / airBins : 0;
+
+    // Spectral centroid (0-1)
+    let centroidNum = 0, centroidDen = 0;
+    for (let b = 0; b < BINS; b++) {
+      centroidNum += b * smoothedMag[b];
+      centroidDen += smoothedMag[b];
+    }
+    const spectralCentroid = centroidDen > 0 ? (centroidNum / centroidDen) / (BINS - 1) : 0;
+
+    // Spectral flux (0-1): positive spectrum change vs previous frame
+    let flux = 0;
+    if (!isFirstFrame) {
+      for (let b = 0; b < BINS; b++) {
+        const diff = smoothedMag[b] - prevSmoothedMag[b];
+        if (diff > 0) flux += diff;
+      }
+      flux = Math.min(1, (flux / BINS) * 20);
+    }
+    prevSmoothedMag.set(smoothedMag);
+    isFirstFrame = false;
 
     // Waveform: raw samples around center
     const waveformSize = Math.min(2048, audioData.length);
@@ -146,6 +196,7 @@ export function analyzeAudio(
     }
 
     const energy = rmsVal(waveform) * sensitivity;
+    energySmoothed = energySmoothed * ENERGY_SMOOTH_COEF + energy * (1 - ENERGY_SMOOTH_COEF);
 
     // Beat detection
     energyHistory.push(energy);
@@ -161,6 +212,10 @@ export function analyzeAudio(
       gapOk;
 
     if (isBeat) {
+      lastBeatStrength = Math.min(
+        1,
+        ((energy / Math.max(0.0001, avgEnergy)) - 1) / (BEAT_THRESHOLD - 1),
+      );
       lastBeatTime = frameTimeMs;
       beatTimes.push(frameTimeMs);
 
@@ -178,15 +233,31 @@ export function analyzeAudio(
       }
     }
 
+    const timeSinceLastBeat = lastBeatTime >= 0 ? frameTimeMs - lastBeatTime : 999999;
+    const beatIntervalMs = estimatedBpm > 0 ? 60000 / estimatedBpm : 0;
+    const beatPhase =
+      beatIntervalMs > 0 && lastBeatTime >= 0
+        ? (timeSinceLastBeat % beatIntervalMs) / beatIntervalMs
+        : 0;
+
     results.push({
-      frequencies: smoothedMag.slice(0, FFT_SIZE / 2),
+      frequencies: smoothedMag.slice(0, BINS),
       waveform,
       bass,
       mid,
       treble,
+      subBass,
+      presence,
+      air,
+      spectralCentroid,
+      spectralFlux: flux,
       energy,
+      energySmoothed: Math.min(1, energySmoothed),
       isBeat,
       bpm: estimatedBpm,
+      beatStrength: lastBeatStrength,
+      timeSinceLastBeat,
+      beatPhase,
     });
   }
 

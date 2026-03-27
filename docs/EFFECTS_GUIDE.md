@@ -9,6 +9,106 @@
 
 ---
 
+## Справочник AudioData
+
+Каждый кадр `draw()` получает объект `AudioData`. Ниже — полный список полей, их смысл и типичные паттерны использования.
+
+```ts
+interface AudioData {
+  // ── Сырые данные ────────────────────────────────────────────
+  frequencies: Float32Array;  // Нормализованный FFT-спектр, 0-1 по бинам
+  waveform:    Float32Array;  // Сырые сэмплы временно́й области (-1..1)
+
+  // ── Широкие полосы (0-1) ─────────────────────────────────────
+  bass:   number;   // 0-250 Hz
+  mid:    number;   // 250-4000 Hz
+  treble: number;   // 4000+ Hz
+
+  // ── Узкие полосы (0-1) ───────────────────────────────────────
+  subBass:  number;  // 20-60 Hz   — удар кик-барабана
+  presence: number;  // 2-5 kHz    — вокал, атака гитары
+  air:      number;  // 10 kHz+    — тарелки, "воздух"
+
+  // ── Спектральные дескрипторы (0-1) ──────────────────────────
+  spectralCentroid: number;
+  // Центр тяжести спектра. 0 = весь звук в басах, 1 = весь звук в ВЧ.
+  // Практика: менять цвет/оттенок фона под тембр трека.
+
+  spectralFlux: number;
+  // Насколько резко изменился спектр за кадр. 0 = тишина/монотон, ~1 = острая атака.
+  // Реагирует на любые транзиенты: снэр, хэт, акцент. Не только на кик.
+  // Практика: вспышка рамки/краёв экрана на каждый удар.
+
+  // ── Динамика громкости ───────────────────────────────────────
+  energy:        number;  // RMS текущего кадра (быстрый, «дёрганый»)
+  energySmoothed: number; // IIR-сглаженный RMS (~200 мс постоянная времени)
+  // Практика: energySmoothed — для плавного масштабирования орба/фона;
+  //           energy — для моментальных вспышек.
+
+  // ── Бит и ритм ───────────────────────────────────────────────
+  isBeat:  boolean; // true ровно один кадр при обнаружении бита
+  bpm:     number;  // Оценённый BPM (0 до первых битов)
+
+  beatStrength: number;
+  // 0-1. Нормированная «сила» последнего зафиксированного бита.
+  // Хранится до следующего бита (не обнуляется между битами).
+  // Практика: beatStrength * Math.exp(-timeSinceLastBeat / τ)
+  //           даёт затухающую вспышку с правильной яркостью.
+
+  timeSinceLastBeat: number;
+  // Миллисекунды с момента последнего бита.
+  // Практика: экспоненциальный decay — e^(-t/τ), τ ≈ 150-300 мс.
+
+  beatPhase: number;
+  // 0-1. Позиция внутри текущего битового цикла (сбрасывается в 0 на каждом бите).
+  // Требует установленного BPM (0 при bpm=0).
+  // Практика: плавная анимация синхронная темпу — дуги, маятники, пульсация.
+}
+```
+
+### Рецепты
+
+**Затухающая вспышка после бита:**
+```ts
+const flash = data.beatStrength * Math.exp(-data.timeSinceLastBeat / 200);
+ctx.fillStyle = `rgba(255,255,255,${flash * 0.5})`;
+ctx.fillRect(0, 0, width, height);
+```
+
+**Дуга-часы по beatPhase:**
+```ts
+ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + data.beatPhase * Math.PI * 2);
+```
+
+**Цвет фона по тембру (spectralCentroid):**
+```ts
+const hue = 240 - data.spectralCentroid * 180; // синий (бас) → жёлтый (ВЧ)
+ctx.fillStyle = `hsl(${hue}, 80%, ${5 + data.energySmoothed * 20}%)`;
+```
+
+**Вспышка рамки на транзиент (spectralFlux):**
+```ts
+if (data.spectralFlux > 0.08) {
+  ctx.strokeStyle = `rgba(255,255,255,${data.spectralFlux})`;
+  ctx.lineWidth = data.spectralFlux * 20;
+  ctx.beginPath(); ctx.rect(0, 0, width, height); ctx.stroke();
+}
+```
+
+**Кольца от кика (subBass):**
+```ts
+// В классе: private prevSubBass = 0; private rings: Ring[] = [];
+if (data.subBass > 0.25 && data.subBass > this.prevSubBass * 1.25) {
+  this.rings.push({ phase: 0, strength: data.subBass });
+}
+this.prevSubBass = data.subBass;
+```
+
+> **Живой пример** всех полей — эффект `audiofields` (`shared/effects/AudioFieldsDemoEffect.ts`).
+> Включите его в UI чтобы видеть числовые значения каждого поля в реальном времени.
+
+---
+
 ## Stateful vs Stateless эффекты
 
 Эффекты делятся на два типа:
