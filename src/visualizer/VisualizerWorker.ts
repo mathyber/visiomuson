@@ -57,6 +57,24 @@ async function syncImageBitmaps(newLayers: Layer[]): Promise<void> {
   }
 }
 
+async function preloadTextCache(newLayers: Layer[]): Promise<void> {
+  if (!width || !height) return;
+  const lw = 1920;
+  const lh = Math.round(height / (width / lw));
+  await syncFonts(newLayers);
+  for (const layer of newLayers) {
+    if ((layer.layerType !== 'text' && layer.text === undefined) || layer.pulse) continue;
+    const key = textCacheKey(layer, lh);
+    const cached = textCache.get(layer.id);
+    if (cached && cached.key === key) continue;
+    const canvas = new OffscreenCanvas(lw, lh);
+    const bCtx = canvas.getContext('2d')!;
+    bCtx.imageSmoothingQuality = 'high';
+    drawText(bCtx as unknown as Ctx2D, layer, lw, lh, null);
+    textCache.set(layer.id, { canvas, key });
+  }
+}
+
 async function syncFonts(newLayers: Layer[]): Promise<void> {
   for (const layer of newLayers) {
     if (layer.layerType !== 'text' || !layer.fontFamily) continue;
@@ -182,7 +200,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       globalTransform = msg.transform;
       backgroundColor = msg.backgroundColor;
       syncImageBitmaps(msg.layers).catch(() => {});
-      syncFonts(msg.layers).catch(() => {});
+      preloadTextCache(msg.layers).catch(() => {});
       startLoop();
       break;
     case 'audioData':
@@ -191,7 +209,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
     case 'setLayers': {
       layers = msg.layers;
       syncImageBitmaps(msg.layers).catch(() => {});
-      syncFonts(msg.layers).catch(() => {});
+      preloadTextCache(msg.layers).catch(() => {});
       // Remove cached text canvases for layers that no longer exist
       const activeIds = new Set(msg.layers.map((l: Layer) => l.id));
       for (const id of textCache.keys()) {

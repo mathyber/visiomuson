@@ -24,6 +24,7 @@ export class VisualizerEngine {
   private textCache = new Map<string, { canvas: OffscreenCanvas; key: string }>();
   private lastFrameTime = 0;
   private previewWidth = 1280;
+  private preloadPromise: Promise<void> | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -55,10 +56,42 @@ export class VisualizerEngine {
         img.src = layer.imageDataUrl;
         this.imageCache.set(layer.id, img);
       }
+    }
+    this.preloadPromise = this.runPreload(layers);
+  }
+
+  /** Resolves when fonts are loaded, images decoded, and text caches pre-rendered. */
+  waitForPreload(): Promise<void> {
+    return this.preloadPromise ?? Promise.resolve();
+  }
+
+  private async runPreload(layers: Layer[]): Promise<void> {
+    const lw = 1920;
+    const lh = this.canvas.width > 0
+      ? Math.round(this.canvas.height / (this.canvas.width / lw))
+      : 1080;
+
+    const tasks: Promise<void>[] = [];
+
+    for (const layer of layers) {
+      if (layer.layerType === 'image') {
+        const img = this.imageCache.get(layer.id);
+        if (img) tasks.push(img.decode().catch(() => {}));
+      }
       if (layer.layerType === 'text' && layer.fontFamily) {
-        ensureFont(layer.fontFamily).catch(() => {});
+        const l = layer;
+        tasks.push(
+          ensureFont(l.fontFamily!).then(() => {
+            // Pre-render text into OffscreenCanvas while font is guaranteed ready.
+            // fontReady=true will be baked into the cache key, so the first RAF
+            // frame hits the cache instead of re-rendering.
+            if (!l.pulse) this.getOrRenderTextLayer(l, lw, lh);
+          }).catch(() => {})
+        );
       }
     }
+
+    await Promise.all(tasks);
   }
 
   setTransform(t: Partial<EffectTransform>): void {
