@@ -30,7 +30,7 @@ const WARMUP_FRAMES = 10;
 const WARMUP_FRAMES_STATEFUL = 100;
 
 /** Effects that maintain internal state across frames and need special handling. */
-const STATEFUL_EFFECTS = new Set<EffectName>(['fire', 'colorsmoke', 'hypnovortex', 'tunnelribbons']);
+const STATEFUL_EFFECTS = new Set<EffectName>(['fire', 'colorsmoke', 'hypnovortex', 'tunnelribbons', 'gradientflip']);
 
 /**
  * Convert a numeric FPS to an FFmpeg-compatible rate string.

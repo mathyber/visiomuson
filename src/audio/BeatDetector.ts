@@ -52,11 +52,13 @@ export class BeatDetector {
   }
 
   private computeAverage(): number {
+    const count = Math.min(this.historyIndex, BEAT_HISTORY_SIZE);
+    if (count === 0) return 0;
     let sum = 0;
-    for (let i = 0; i < BEAT_HISTORY_SIZE; i++) {
+    for (let i = 0; i < count; i++) {
       sum += this.energyHistory[i];
     }
-    return sum / BEAT_HISTORY_SIZE;
+    return sum / count;
   }
 
   private computeBpmAverage(): number {
