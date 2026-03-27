@@ -22,7 +22,9 @@
       "Bash(grep -r \"privacy\\\\|terms\\\\|cookie\\\\|GDPR\\\\|CCPA\" /d/my-projects/claude-code/musiclights --include=*.md --include=*.txt)",
       "Bash(grep -r \"localStorage\\\\|sessionStorage\" /d/my-projects/claude-code/musiclights/src --include=*.ts --include=*.tsx)",
       "Bash(grep -r \"user.*data\\\\|upload.*audio\\\\|save.*audio\\\\|delete.*audio\" /d/my-projects/claude-code/musiclights/server/src --include=*.ts)",
-      "Bash(find d:my-projectsclaude-codemusiclights -type f \\\\\\(-name *i18n* -o -name *locale* -o -name *lang* -o -name *translation* \\\\\\))"
+      "Bash(find d:my-projectsclaude-codemusiclights -type f \\\\\\(-name *i18n* -o -name *locale* -o -name *lang* -o -name *translation* \\\\\\))",
+      "Bash(node -e \"const {loadImage} = require\\(''''@napi-rs/canvas''''\\); console.log\\(''''ok''''\\)\")",
+      "Bash(node -e \"const c = require\\(''@napi-rs/canvas''\\); console.log\\(Object.keys\\(c\\).filter\\(k => k.toLowerCase\\(\\).includes\\(''path''\\)\\)\\)\")"
     ],
     "additionalDirectories": [
       "D:\\my-projects\\claude-code\\musiclights",

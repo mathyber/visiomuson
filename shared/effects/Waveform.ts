@@ -25,7 +25,8 @@ export class Waveform extends BaseEffect {
     const gradient = ctx.createLinearGradient(0, 0, width, 0);
     const stops = palette.length;
     palette.forEach((color, i) => {
-      gradient.addColorStop(i / (stops - 1), color);
+      gradient.addColorStop(stops === 1 ? 0 : i / (stops - 1), color);
+      if (stops === 1) gradient.addColorStop(1, color);
     });
     ctx.strokeStyle = gradient;
 
