@@ -256,31 +256,6 @@ export default function TopBar({
       )}
 
       <div className="topbar-right">
-        <div className="topbar-settings-wrap" ref={settingsRef}>
-          <button
-            className="btn-icon"
-            title="Settings"
-            onClick={() => setSettingsOpen(o => !o)}
-          >
-            <Settings size={15} />
-          </button>
-          {settingsOpen && (
-            <div className="topbar-settings-dropdown">
-              <div className="topbar-settings-row">
-                <span className="topbar-settings-label">{t('theme')}</span>
-                <select
-                  className="topbar-theme-select"
-                  value={theme}
-                  onChange={(e) => setTheme(e.currentTarget.value as Theme)}
-                >
-                  {THEMES.map((th) => (
-                    <option key={th} value={th}>{themeLabels[th]}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          )}
-        </div>
         <select
           className='topbar-lang-select'
           value={lang}
@@ -309,6 +284,31 @@ export default function TopBar({
           </button>
         )}
       </div>
+              <div className="topbar-settings-wrap" ref={settingsRef}>
+          <button
+            className="btn-icon"
+            title="Settings"
+            onClick={() => setSettingsOpen(o => !o)}
+          >
+            <Settings size={15} />
+          </button>
+          {settingsOpen && (
+            <div className="topbar-settings-dropdown">
+              <div className="topbar-settings-row">
+                <span className="topbar-settings-label">{t('theme')}</span>
+                <select
+                  className="topbar-theme-select"
+                  value={theme}
+                  onChange={(e) => setTheme(e.currentTarget.value as Theme)}
+                >
+                  {THEMES.map((th) => (
+                    <option key={th} value={th}>{themeLabels[th]}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+        </div>
     </div>
     </>
   );
