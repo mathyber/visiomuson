@@ -49,6 +49,8 @@ export class AudioFieldsDemoEffect extends BaseEffect {
       beatStrength    = 0,
       timeSinceLastBeat = 999999,
       beatPhase       = 0,
+      bpm             = 120,
+      isBeat          = false,
     } = data;
 
     this.frame++;
@@ -168,6 +170,7 @@ export class AudioFieldsDemoEffect extends BaseEffect {
 
     const labels: Array<[string, number, boolean]> = [
       // [label, value, invertForBar]
+      ['bpm             ', bpm,               false],
       ['subBass         ', subBass,           false],
       ['presence        ', presence,          false],
       ['air             ', air,               false],
@@ -176,6 +179,7 @@ export class AudioFieldsDemoEffect extends BaseEffect {
       ['energySmoothed  ', energySmoothed,    false],
       ['beatStrength    ', beatStrength,      false],
       ['beatPhase       ', beatPhase,         false],
+      ['isBeat          ', isBeat ? 1 : 0,    false],
       ['timeSinceBeat ms', Math.min(9999, timeSinceLastBeat), true],
     ];
 
