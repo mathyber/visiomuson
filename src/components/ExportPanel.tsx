@@ -1,13 +1,5 @@
 import { useState } from 'react';
-
-function ToggleSwitch({ checked, onChange, disabled }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
-  return (
-    <label className="toggle-switch">
-      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} disabled={disabled} />
-      <span className="toggle-track"><span className="toggle-thumb" /></span>
-    </label>
-  );
-}
+import LabeledToggle from './LabeledToggle.js';
 import { useT } from '../i18n/index.js';
 import VideoSettingsControls from './VideoSettingsControls.js';
 import type { RenderSettings } from '../api/client.js';
@@ -130,14 +122,7 @@ export default function ExportPanel({
             </button>
           )}
 
-          <div className="sb-row" style={{ alignItems: 'center' }}>
-            <span className="sb-slider-label" style={{ flex: 1 }}><span>{t('removeWatermark')}</span></span>
-            <ToggleSwitch
-              checked={removeWatermark}
-              onChange={setRemoveWatermark}
-              disabled={isServerRendering}
-            />
-          </div>
+          <LabeledToggle label={t('removeWatermark')} checked={removeWatermark} onChange={setRemoveWatermark} disabled={isServerRendering} />
 
           {isServerRendering && (
             <div className="export-progress">
@@ -198,14 +183,7 @@ export default function ExportPanel({
                 </button>
               )}
 
-              <div className="sb-row" style={{ alignItems: 'center' }}>
-                <span className="sb-slider-label" style={{ flex: 1 }}><span>{t('removeWatermark')}</span></span>
-                <ToggleSwitch
-                  checked={removeWatermark}
-                  onChange={setRemoveWatermark}
-                  disabled={isLocalRendering}
-                />
-              </div>
+              <LabeledToggle label={t('removeWatermark')} checked={removeWatermark} onChange={setRemoveWatermark} disabled={isLocalRendering} />
 
               {isLocalRendering && (
                 <div className="export-progress">

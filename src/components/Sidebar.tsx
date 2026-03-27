@@ -15,6 +15,7 @@ import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
 import type { ExportResolution, RecordFps, ServerExportFps, RecordQuality, RenderJobState, LocalRenderState } from '../App.js';
 import ExportPanel from './ExportPanel.js';
+import ToggleSwitch from './ToggleSwitch.js';
 import VideoSettingsControls from './VideoSettingsControls.js';
 import SidebarSection from './SidebarSection.js';
 import EffectPickerModal from './EffectPickerModal.js';
@@ -78,14 +79,6 @@ async function compressImageToLimit(file: File): Promise<{ file: File; compresse
   throw new Error('image_too_large');
 }
 
-function ToggleSwitch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="toggle-switch">
-      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
-      <span className="toggle-track"><span className="toggle-thumb" /></span>
-    </label>
-  );
-}
 
 function SliderResetButton({ title, onClick }: { title: string; onClick: () => void }) {
   return (
