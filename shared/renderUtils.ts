@@ -124,7 +124,10 @@ export function drawText(
   const fontParts: string[] = [];
   if (layer.fontStyle === 'italic') fontParts.push('italic');
   if (layer.fontWeight === 'bold') fontParts.push('bold');
-  fontParts.push(`${fontSize}px`, `"${fontFamily}"`);
+  // Include Roboto as a Cyrillic fallback. On the server Roboto is always
+  // pre-registered; in the browser it's skipped if not loaded and the browser
+  // falls through to system fonts — same behaviour as before.
+  fontParts.push(`${fontSize}px`, `"${fontFamily}", "Roboto", sans-serif`);
 
   const lines = text.split('\n');
   const lineHeight = fontSize * 1.25;

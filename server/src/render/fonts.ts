@@ -87,6 +87,10 @@ export async function preloadFonts(layers: Array<{ layerType?: string; fontFamil
     }
   }
 
+  // Always register Roboto as a Cyrillic fallback so that fonts without Cyrillic
+  // glyphs (Pacifico, Orbitron, etc.) fall through to it instead of showing squares.
+  families.add('Roboto');
+
   await Promise.all(
     [...families]
       .filter(f => !loaded.has(f) && f in GOOGLE_FONTS)
