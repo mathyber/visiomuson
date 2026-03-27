@@ -16,12 +16,42 @@ const GOOGLE_FONTS: Record<string, string> = {
   'Dancing Script':   'https://fonts.googleapis.com/css2?family=Dancing+Script&display=swap',
 };
 
+const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36';
+
 const loaded = new Set<string>();
 
-function parseAllWoff2Urls(css: string): string[] {
-  // Extract every woff2 URL — covers all subsets (latin, cyrillic, etc.)
-  const matches = [...css.matchAll(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+\.woff2)\)/g)];
-  return matches.map(m => m[1]);
+/**
+ * Characters we want available in every server-loaded font.
+ * The Google Fonts `text=` parameter returns a single woff2 file that covers
+ * exactly these characters from all scripts the font supports — so Latin digits
+ * and Cyrillic are both included in one file with no subset splitting.
+ */
+const PRELOAD_TEXT = [
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',
+  '0123456789',
+  ' .,!?-:;()\'"@#$%&+=/<>',
+  // Cyrillic А–Я, а–я, Ёё
+  'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя',
+  '–—…«»№',
+].join('');
+
+/**
+ * Extract the first woff2 URL from the @font-face block that declares the given family.
+ * When `text=` is used, Google may inject fallback fonts for unsupported scripts —
+ * those blocks declare a *different* family name and must be skipped.
+ */
+function parseWoff2UrlForFamily(css: string, family: string): string | null {
+  // Split into @font-face blocks, find the one(s) for our family
+  const blocks = css.split('@font-face');
+  for (const block of blocks) {
+    const braceEnd = block.indexOf('}');
+    if (braceEnd === -1) continue;
+    const content = block.slice(0, braceEnd);
+    if (!content.includes(`'${family}'`) && !content.includes(`"${family}"`)) continue;
+    const m = content.match(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+)\)/);
+    if (m) return m[1];
+  }
+  return null;
 }
 
 /** Download and register a Google Font into @napi-rs/canvas's GlobalFonts. */
@@ -29,22 +59,20 @@ async function loadGoogleFont(family: string): Promise<void> {
   const cssUrl = GOOGLE_FONTS[family];
   if (!cssUrl) return;
 
-  // Google Fonts requires a User-Agent that supports woff2
-  const css = await fetch(cssUrl, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36' },
+  // Use text= to get a single woff2 containing both Latin and Cyrillic glyphs.
+  // This avoids the subset-splitting problem where Latin and Cyrillic end up in
+  // separate files that can't both be registered under the same family name.
+  const url = `${cssUrl}&text=${encodeURIComponent(PRELOAD_TEXT)}`;
+
+  const css = await fetch(url, {
+    headers: { 'User-Agent': UA },
   }).then(r => r.text());
 
-  const woff2Urls = parseAllWoff2Urls(css);
-  if (woff2Urls.length === 0) return;
+  const woff2Url = parseWoff2UrlForFamily(css, family);
+  if (!woff2Url) return;
 
-  // Register every subset so all scripts (latin, cyrillic, etc.) render correctly
-  await Promise.all(
-    woff2Urls.map(url =>
-      fetch(url)
-        .then(r => r.arrayBuffer())
-        .then(buf => GlobalFonts.register(Buffer.from(buf), family)),
-    ),
-  );
+  const buf = await fetch(woff2Url).then(r => r.arrayBuffer());
+  GlobalFonts.register(Buffer.from(buf), family);
 }
 
 /**
