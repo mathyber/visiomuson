@@ -4,7 +4,7 @@ import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
 import { effectInstances, type EffectName } from '@shared/effects/registry.js';
-import { toRgba, computeDrawRect, drawText, applyTransform } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 const EFFECTS = effectInstances;
@@ -22,6 +22,8 @@ export class VisualizerEngine {
   private fixedSize: { width: number; height: number } | null = null;
   private imageCache = new Map<string, HTMLImageElement>();
   private textCache = new Map<string, { canvas: OffscreenCanvas; key: string }>();
+  private lastFrameTime = 0;
+  private previewWidth = 1280;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -71,6 +73,11 @@ export class VisualizerEngine {
     this.getAudioData = getter;
   }
 
+  setPreviewWidth(lw: number): void {
+    this.previewWidth = lw;
+    this.handleResize();
+  }
+
   setFixedSize(size: { width: number; height: number } | null): void {
     this.fixedSize = size;
     this.handleResize();
@@ -78,7 +85,7 @@ export class VisualizerEngine {
 
   start(): void {
     if (this.rafId !== null) return;
-    this.loop();
+    this.rafId = requestAnimationFrame(this.loop);
   }
 
   stop(): void {
@@ -123,11 +130,15 @@ export class VisualizerEngine {
     return offscreen;
   }
 
-  private loop(): void {
-    this.rafId = requestAnimationFrame(() => this.loop());
+  private loop = (timestamp: number): void => {
+    this.rafId = requestAnimationFrame(this.loop);
 
-    // Always render at 1920px logical width so transforms and bar counts match
-    // the recording worker and server renderer exactly.
+    // Cap preview at 30 fps — halves render work vs 60 fps monitor
+    if (timestamp - this.lastFrameTime < 1000 / 30) return;
+    this.lastFrameTime = timestamp;
+
+    // Always render at 1920px logical width — effects keep correct proportions.
+    // Buffer resolution is controlled by previewWidth in handleResize().
     const LW = 1920;
     const scale = this.canvas.width / LW;
     const lh = Math.round(this.canvas.height / scale);
@@ -135,9 +146,8 @@ export class VisualizerEngine {
     this.ctx.save();
     this.ctx.scale(scale, scale);
 
-    // Background fill is not transformed — always covers the full canvas for trail effect
-    // Alpha matches server formula: 1 - 0.15^(60/fps), assumes ~60fps RAF
-    this.ctx.fillStyle = toRgba(this.backgroundColor, 0.85);
+    // Background fill trail alpha calibrated to 30 fps (matches server formula)
+    this.ctx.fillStyle = toRgba(this.backgroundColor, trailAlpha(30));
     this.ctx.fillRect(0, 0, LW, lh);
 
     const data = this.getAudioData?.();
@@ -198,9 +208,13 @@ export class VisualizerEngine {
       return;
     }
 
-    this.dpr = window.devicePixelRatio || 1;
-    this.canvas.width = Math.floor(width * this.dpr);
-    this.canvas.height = Math.floor(height * this.dpr);
+    // Cap buffer resolution by previewWidth — browser upscales to CSS size,
+    // so effect proportions stay correct regardless of the chosen quality.
+    const physDpr = window.devicePixelRatio || 1;
+    const bufW = Math.max(1, Math.min(Math.floor(width * physDpr), this.previewWidth));
+    this.dpr = bufW / width;
+    this.canvas.width = bufW;
+    this.canvas.height = Math.max(1, Math.floor(height * this.dpr));
     this.canvas.style.width = `${width}px`;
     this.canvas.style.height = `${height}px`;
   }

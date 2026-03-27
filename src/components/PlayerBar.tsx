@@ -1,6 +1,7 @@
 import { Play, Pause, Repeat, Volume2, Maximize } from 'lucide-react';
 import TimelineBar from './TimelineBar.js';
 import { useT } from '../i18n/index.js';
+import { PREVIEW_WIDTHS, PREVIEW_LABELS, type PreviewWidth } from './CanvasArea.js';
 
 interface Props {
   isPlaying: boolean;
@@ -10,17 +11,19 @@ interface Props {
   volume: number;
   loop: boolean;
   trackName: string;
+  previewWidth: PreviewWidth;
   onPlayPause: () => void;
   onSeek: (time: number) => void;
   onVolumeChange: (v: number) => void;
   onLoopToggle: () => void;
   onFullscreen: () => void;
+  onPreviewWidthChange: (w: PreviewWidth) => void;
 }
 
 export default function PlayerBar({
   isPlaying, isFileLoaded, currentTime, duration,
-  volume, loop, trackName,
-  onPlayPause, onSeek, onVolumeChange, onLoopToggle, onFullscreen,
+  volume, loop, trackName, previewWidth,
+  onPlayPause, onSeek, onVolumeChange, onLoopToggle, onFullscreen, onPreviewWidthChange,
 }: Props) {
   const { t } = useT();
 
@@ -67,6 +70,17 @@ export default function PlayerBar({
           onChange={e => onVolumeChange(parseFloat(e.target.value))}
         />
       </div>
+
+      <select
+        value={previewWidth}
+        onChange={e => onPreviewWidthChange(Number(e.target.value) as PreviewWidth)}
+        title={t('previewRes')}
+        style={{ fontSize: '11px', padding: '0 2px', height: '24px', width: '62px' }}
+      >
+        {PREVIEW_WIDTHS.map(w => (
+          <option key={w} value={w}>{PREVIEW_LABELS[w]}</option>
+        ))}
+      </select>
 
       <button
         className="player-btn"

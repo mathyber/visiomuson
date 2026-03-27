@@ -4,6 +4,17 @@ import { useT } from '../i18n/index.js';
 export const ASPECT_RATIOS = ['16:9', '4:3', '1:1', '21:9', '9:16'] as const;
 export type AspectRatio = string;
 
+// Width values are standard 16:9 horizontal resolutions (label reflects vertical "p" name)
+export const PREVIEW_WIDTHS = [640, 854, 1280, 1920, 3840] as const;
+export type PreviewWidth = typeof PREVIEW_WIDTHS[number];
+export const PREVIEW_LABELS: Record<PreviewWidth, string> = {
+  640: '360p',
+  854: '480p',
+  1280: '720p',
+  1920: '1080p',
+  3840: '4K',
+};
+
 interface Props {
   canvasRef: RefObject<HTMLCanvasElement | null>;
   isDragOver: boolean;

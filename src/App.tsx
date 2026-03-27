@@ -9,7 +9,7 @@ import { useT } from './i18n/index.js';
 import Sidebar from './components/Sidebar.js';
 import TopBar from './components/TopBar.js';
 import PlayerBar from './components/PlayerBar.js';
-import CanvasArea, { parseRatio, type AspectRatio } from './components/CanvasArea.js';
+import CanvasArea, { parseRatio, type AspectRatio, type PreviewWidth } from './components/CanvasArea.js';
 import VisualizerWorkerCtor from './visualizer/VisualizerWorker?worker';
 import { useAuth } from './auth/AuthContext.js';
 import { api, type Project, type RenderSettings, type Layer } from './api/client.js';
@@ -96,6 +96,7 @@ export default function App() {
   const [smoothing, setSmoothing] = useState(0.8);
   const [backgroundColor, setBackgroundColor] = useState('#0a0a0f');
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
+  const [previewWidth, setPreviewWidth] = useState<PreviewWidth>(1280);
   const [transform, setTransform] = useState<EffectTransform>({ ...DEFAULT_TRANSFORM });
   const [exportResolution, setExportResolution] = useState<ExportResolution>('1080p');
   const [recordFps, setRecordFps] = useState<RecordFps>(60);
@@ -234,6 +235,9 @@ export default function App() {
     previewWorkerRef.current?.postMessage({ type: 'setBackground', backgroundColor });
     recWorkerRef.current?.postMessage({ type: 'setBackground', backgroundColor });
   }, [backgroundColor]);
+  useEffect(() => {
+    visualizerRef.current?.setPreviewWidth(previewWidth);
+  }, [previewWidth]);
 
   // ── Handlers ──────────────────────────────────────────────
 
@@ -888,11 +892,13 @@ export default function App() {
             volume={volume}
             loop={loop}
             trackName={trackName}
+            previewWidth={previewWidth}
             onPlayPause={handlePlayPause}
             onSeek={handleSeek}
             onVolumeChange={handleVolumeChange}
             onLoopToggle={() => setLoop(l => !l)}
             onFullscreen={handleFullscreen}
+            onPreviewWidthChange={setPreviewWidth}
           />
         </div>
       </div>
