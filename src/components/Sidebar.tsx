@@ -1260,13 +1260,13 @@ export default function Sidebar({
         />
         <div className="sb-row">
           <button
-            className={`btn-full${isRecording ? ' recording' : ''}`}
+            className={`btn-right${isRecording ? ' recording' : ''}`}
             title={isRecording ? t('stopRec') : t('record')}
             onClick={onRecordToggle}
           >
             {isRecording
-              ? <Square size={13} fill="currentColor" />
-              : <Circle size={13} fill="currentColor" />}
+              ? <><Square size={13} fill="currentColor" /> {t('stopRec')}</>
+              : <><Circle size={13} fill="currentColor" /> {t('record')}</>}
           </button>
         </div>
       </SidebarSection>

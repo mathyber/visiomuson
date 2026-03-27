@@ -69,19 +69,17 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
         disabled={phase === 'rendering'}
       />
 
-      <div style={{ display: 'grid', gridTemplateColumns: '50% 50%' }}>
-        {bitrateHint ? (
+      <div className='d-flex'>
+        {bitrateHint && (
           <p style={{ textAlign: 'left', fontSize: 11, color: 'var(--text-muted, #888)', margin: '5px 0 6px' }}>
             {bitrateHint}
           </p>
-        ) : <div/>}
-        <div>
-          {phase === 'idle' && (
-            <button className="btn-full" onClick={onExport} disabled={disabled}>
-              {exportLabel}
-            </button>
-          )}
-        </div>
+        )}
+        {phase === 'idle' && (
+           <button className="btn-right" onClick={onExport} disabled={disabled}>
+            {exportLabel}
+           </button>
+        )}
       </div>
 
       {phase === 'rendering' && (

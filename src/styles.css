@@ -698,6 +698,10 @@ button.recording {
   width: 100%;
 }
 
+.btn-right {
+  margin-left: auto !important;
+}
+
 /* Connected button group — buttons share borders and form a unified control */
 .btn-group {
   display: flex;
@@ -706,7 +710,7 @@ button.recording {
   flex: 1;
 }
 .btn-group button + button {
-  margin-left: -1px;
+  margin-left: 0;
 }
 .btn-group button.active,
 .btn-group button:focus-visible {
@@ -1624,6 +1628,10 @@ select:focus {
   height: 22px;
   padding: 0 6px;
   font-size: 10px;
+}
+
+.d-flex {
+  display: flex;
 }
 
 /* ============================================================
