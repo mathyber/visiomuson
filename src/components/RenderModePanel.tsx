@@ -61,6 +61,14 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
         onQualityChange={onQualityChange}
         disabled={phase === 'rendering'}
       />
+
+      <LabeledToggle
+        label={t('removeWatermark')}
+        checked={removeWatermark}
+        onChange={onRemoveWatermarkChange}
+        disabled={phase === 'rendering'}
+      />
+
       {bitrateHint && (
         <p style={{ fontSize: 11, color: 'var(--text-muted, #888)', margin: '2px 0 6px', textAlign: 'right' }}>
           {bitrateHint}
@@ -72,13 +80,6 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
           {exportLabel}
         </button>
       )}
-
-      <LabeledToggle
-        label={t('removeWatermark')}
-        checked={removeWatermark}
-        onChange={onRemoveWatermarkChange}
-        disabled={phase === 'rendering'}
-      />
 
       {phase === 'rendering' && (
         <div className="export-progress">
