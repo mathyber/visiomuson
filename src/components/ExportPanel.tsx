@@ -1,4 +1,13 @@
 import { useState } from 'react';
+
+function ToggleSwitch({ checked, onChange, disabled }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return (
+    <label className="toggle-switch">
+      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} disabled={disabled} />
+      <span className="toggle-track"><span className="toggle-thumb" /></span>
+    </label>
+  );
+}
 import { useT } from '../i18n/index.js';
 import VideoSettingsControls from './VideoSettingsControls.js';
 import type { RenderSettings } from '../api/client.js';
@@ -115,21 +124,20 @@ export default function ExportPanel({
             </p>
           )}
 
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer', margin: '4px 0 8px' }}>
-            <input
-              type="checkbox"
-              checked={removeWatermark}
-              onChange={e => setRemoveWatermark(e.target.checked)}
-              disabled={isServerRendering}
-            />
-            {t('removeWatermark')}
-          </label>
-
           {renderState.phase === 'idle' && (
             <button className="btn-full" onClick={handleServerExport} disabled={disabled}>
               {t('exportVideo')}
             </button>
           )}
+
+          <div className="sb-row" style={{ alignItems: 'center' }}>
+            <span className="sb-slider-label" style={{ flex: 1 }}><span>{t('removeWatermark')}</span></span>
+            <ToggleSwitch
+              checked={removeWatermark}
+              onChange={setRemoveWatermark}
+              disabled={isServerRendering}
+            />
+          </div>
 
           {isServerRendering && (
             <div className="export-progress">
@@ -184,21 +192,20 @@ export default function ExportPanel({
                 </p>
               )}
 
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, cursor: 'pointer', margin: '4px 0 8px' }}>
-                <input
-                  type="checkbox"
-                  checked={removeWatermark}
-                  onChange={e => setRemoveWatermark(e.target.checked)}
-                  disabled={isLocalRendering}
-                />
-                {t('removeWatermark')}
-              </label>
-
               {localRenderState.phase === 'idle' && (
                 <button className="btn-full" onClick={() => onLocalExport(localFps, removeWatermark)} disabled={disabled}>
                   {t('localExportBtn')}
                 </button>
               )}
+
+              <div className="sb-row" style={{ alignItems: 'center' }}>
+                <span className="sb-slider-label" style={{ flex: 1 }}><span>{t('removeWatermark')}</span></span>
+                <ToggleSwitch
+                  checked={removeWatermark}
+                  onChange={setRemoveWatermark}
+                  disabled={isLocalRendering}
+                />
+              </div>
 
               {isLocalRendering && (
                 <div className="export-progress">
