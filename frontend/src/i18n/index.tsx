@@ -38,7 +38,7 @@ const translations = {
     circularSpectrum: 'Circular',
     chooseEffect: 'Choose Effect',
     dropAudioHere: 'Drop audio file here',
-    hotkeys: 'Space Play · F Full · R Rec',
+    hotkeys: 'Space Play · F Full · R Rec · Ctrl+Z/Y Undo/Redo · Ctrl+D Duplicate · Del Remove',
     microphone: 'Microphone',
     failedToLoadAudio: 'Failed to load audio file. Please try a different format.',
     micDenied: 'Microphone access was denied. Please allow it and try again.',
@@ -180,6 +180,7 @@ const translations = {
     themeBlue: 'Blue',
     themeUltraBlack: 'Ultra Black',
     removeWatermark: 'Remove watermark',
+    hotkeysTitle: 'Keyboard Shortcuts',
   },
   [LANGS[1]]: {
     loadFile: 'Файл',
@@ -205,7 +206,7 @@ const translations = {
     circularSpectrum: 'Круговой спектр',
     chooseEffect: 'Выбор эффекта',
     dropAudioHere: 'Перетащи аудио сюда',
-    hotkeys: 'Пробел — воспроизведение · F — полный экран · R — запись',
+    hotkeys: 'Пробел — воспроизведение · F — полный экран · R — запись · Ctrl+Z/Y — отмена/возврат · Ctrl+D — дублировать · Del — удалить',
     microphone: 'Микрофон',
     failedToLoadAudio: 'Не удалось загрузить аудио. Попробуй другой формат.',
     micDenied: 'Доступ к микрофону запрещён. Разреши и попробуй снова.',
@@ -347,6 +348,7 @@ const translations = {
     themeBlue: 'Синяя',
     themeUltraBlack: 'Ультра-чёрная',
     removeWatermark: 'Убрать вотермарку',
+    hotkeysTitle: 'Горячие клавиши',
   }
 } as const;
 

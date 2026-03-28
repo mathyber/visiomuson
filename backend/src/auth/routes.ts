@@ -22,13 +22,12 @@ const COOKIE_OPTS = {
   sameSite: 'lax' as const,
   path: '/',
   maxAge: 60 * 60 * 24 * 30, // 30 days in seconds
+  secure: process.env.NODE_ENV === 'production',
 };
 
 export default async function authRoutes(app: FastifyInstance): Promise<void> {
   // POST /register
   app.post<{ Body: RegisterBody }>('/register', async (request, reply) => {
-    console.log('[register] content-type:', request.headers['content-type']);
-    console.log('[register] body:', request.body);
     const { email, password } = request.body ?? {};
 
     if (!email || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {

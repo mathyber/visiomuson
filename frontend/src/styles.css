@@ -514,6 +514,63 @@ html, body, #root {
   flex-shrink: 0;
 }
 
+/* ── Hotkeys modal ── */
+.hotkeys-modal {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  width: 380px;
+  max-width: calc(100vw - 40px);
+  max-height: calc(100vh - 80px);
+  overflow: hidden;
+}
+
+.hotkeys-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 16px 18px 20px;
+  overflow-y: auto;
+}
+
+.hotkeys-section-title {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+}
+
+.hotkeys-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 3px 0;
+}
+
+.hotkeys-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 110px;
+  padding: 3px 8px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 11px;
+  color: var(--text);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.hotkeys-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
 /* ============================================================
    CANVAS AREA
    ============================================================ */

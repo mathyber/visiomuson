@@ -20,8 +20,22 @@ const hasFrontendBuild = existsSync(path.join(distDir, 'index.html'));
 mkdirSync(config.uploadsDir, { recursive: true });
 mkdirSync(config.outputsDir, { recursive: true });
 
+const allowedOrigins = config.frontendUrl
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+const isDev = process.env.NODE_ENV !== 'production';
+
 await app.register(cors, {
-  origin: true, // reflects request Origin back — required for credentials: true
+  origin: (origin, cb) => {
+    // Allow requests with no origin (same-origin, curl, server-to-server)
+    if (!origin) return cb(null, true);
+    // In dev, allow any localhost origin regardless of port
+    if (isDev && /^https?:\/\/localhost(:\d+)?$/.test(origin)) return cb(null, true);
+    if (allowedOrigins.includes(origin)) return cb(null, true);
+    cb(new Error('CORS: origin not allowed: ' + origin), false);
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization'],

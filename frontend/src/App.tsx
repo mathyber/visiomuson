@@ -16,6 +16,7 @@ import { useAuth } from './auth/AuthContext.js';
 import { api, type Project, type RenderSettings, type Layer } from './api/client.js';
 import { startOfflineRender } from './offline/OfflineRenderer.js';
 import AuthModal from './components/AuthModal.js';
+import HotkeysModal from './components/HotkeysModal.js';
 import { useToast } from './components/Toast.js';
 
 export type ExportResolution = 'screen' | '720p' | '1080p' | '1440p' | '4k';
@@ -119,6 +120,7 @@ export default function App() {
   // Project
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showHotkeysModal, setShowHotkeysModal] = useState(false);
   const [isDemoMode, setIsDemoMode] = useState(false);
   const isDemoModeRef = useRef(false);
   useEffect(() => { isDemoModeRef.current = isDemoMode; }, [isDemoMode]);
@@ -132,6 +134,7 @@ export default function App() {
   const historyRef = useRef<VisualSnapshot[]>([
     { layers, backgroundColor, sensitivity, smoothing, aspectRatio, transform },
   ]);
+  const historyIdxRef = useRef(0);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isDirtyRef = useRef(false);
   const isFirstDebounceRef = useRef(true);
@@ -159,7 +162,8 @@ export default function App() {
       debounceTimerRef.current = null;
       const snapshot: VisualSnapshot = { layers, backgroundColor, sensitivity, smoothing, aspectRatio, transform };
       const h = historyRef.current;
-      const last = h[h.length - 1];
+      const idx = historyIdxRef.current;
+      const last = h[idx];
       if (!(last &&
         last.layers === snapshot.layers &&
         last.backgroundColor === snapshot.backgroundColor &&
@@ -168,8 +172,10 @@ export default function App() {
         last.aspectRatio === snapshot.aspectRatio &&
         last.transform === snapshot.transform
       )) {
+        h.splice(idx + 1);
         h.push(snapshot);
         if (h.length > HISTORY_MAX) h.splice(0, h.length - HISTORY_MAX);
+        historyIdxRef.current = h.length - 1;
       }
       if (!isFirstDebounceRef.current) {
         isDirtyRef.current = true;
@@ -598,6 +604,7 @@ export default function App() {
     audioManagerRef.current?.setSmoothing(s.smoothing);
     setCurrentProject(project);
     historyRef.current = [];
+    historyIdxRef.current = 0;
     isDirtyRef.current = false;
     isFirstDebounceRef.current = true;
   }, []);
@@ -670,9 +677,10 @@ export default function App() {
 
   const handleUndo = useCallback(() => {
     const h = historyRef.current;
-    if (h.length < 2) return;
-    h.pop();
-    const prev = h[h.length - 1];
+    const idx = historyIdxRef.current;
+    if (idx < 1) return;
+    historyIdxRef.current = idx - 1;
+    const prev = h[idx - 1];
     setLayers(prev.layers);
     setBackgroundColor(prev.backgroundColor);
     setSensitivity(prev.sensitivity);
@@ -683,16 +691,36 @@ export default function App() {
     audioManagerRef.current?.setSmoothing(prev.smoothing);
   }, []);
 
+  const handleRedo = useCallback(() => {
+    const h = historyRef.current;
+    const idx = historyIdxRef.current;
+    if (idx >= h.length - 1) return;
+    historyIdxRef.current = idx + 1;
+    const next = h[idx + 1];
+    setLayers(next.layers);
+    setBackgroundColor(next.backgroundColor);
+    setSensitivity(next.sensitivity);
+    setSmoothing(next.smoothing);
+    setAspectRatio(next.aspectRatio);
+    setTransform(next.transform);
+    audioManagerRef.current?.setSensitivity(next.sensitivity);
+    audioManagerRef.current?.setSmoothing(next.smoothing);
+  }, []);
+
   const handleGlobalSave = useCallback(async () => {
     if (!user) { setShowAuthModal(true); return; }
     await handleProjectSave(currentProject?.name ?? t('untitledProject'));
   }, [user, currentProject, handleProjectSave, t]);
 
   // Stable ref trick for keyboard handler (avoids stale closures)
-  const handlersRef = useRef({ handlePlayPause, handleFullscreen, handleRecordToggle, handleUndo, handleGlobalSave, handleAutoSave });
+  const handlersRef = useRef({ handlePlayPause, handleFullscreen, handleRecordToggle, handleUndo, handleRedo, handleGlobalSave, handleAutoSave, handleLayerCopy, handleLayerRemove });
+  const activeLayerRef = useRef<{ layers: Layer[]; activeLayerId: string | null }>({ layers, activeLayerId });
   useEffect(() => {
-    handlersRef.current = { handlePlayPause, handleFullscreen, handleRecordToggle, handleUndo, handleGlobalSave, handleAutoSave };
+    handlersRef.current = { handlePlayPause, handleFullscreen, handleRecordToggle, handleUndo, handleRedo, handleGlobalSave, handleAutoSave, handleLayerCopy, handleLayerRemove };
   });
+  useEffect(() => {
+    activeLayerRef.current = { layers, activeLayerId };
+  }, [layers, activeLayerId]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -711,12 +739,31 @@ export default function App() {
         return;
       }
 
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') {
+        e.preventDefault();
+        h.handleRedo();
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyD') {
+        e.preventDefault();
+        const { layers: ls, activeLayerId: aid } = activeLayerRef.current;
+        const layer = ls.find(l => l.id === aid);
+        if (layer) h.handleLayerCopy(layer);
+        return;
+      }
+
       if (isInputFocused) return;
 
       switch (e.code) {
         case 'Space': e.preventDefault(); h.handlePlayPause(); break;
         case 'KeyF': h.handleFullscreen(); break;
         case 'KeyR': h.handleRecordToggle(); break;
+        case 'Delete': {
+          const { layers: ls, activeLayerId: aid } = activeLayerRef.current;
+          if (aid && ls.length > 1) h.handleLayerRemove(aid);
+          break;
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -812,6 +859,9 @@ export default function App() {
       {showAuthModal && (
         <AuthModal onClose={() => setShowAuthModal(false)} />
       )}
+      {showHotkeysModal && (
+        <HotkeysModal onClose={() => setShowHotkeysModal(false)} />
+      )}
 
       <TopBar
         user={user}
@@ -906,6 +956,7 @@ export default function App() {
             onLoopToggle={() => setLoop(l => !l)}
             onFullscreen={handleFullscreen}
             onPreviewWidthChange={setPreviewWidth}
+            onShowHotkeys={() => setShowHotkeysModal(true)}
           />
         </div>
       </div>

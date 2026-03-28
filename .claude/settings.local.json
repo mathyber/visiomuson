@@ -38,7 +38,10 @@
       "Bash(grep -n \"server/src\\\\|]\\\\`src/\" /d/my-projects/claude-code/musiclights/docs/EFFECTS_GUIDE.md)",
       "Bash(find /d/my-projects/claude-code/musiclights -path */node_modules/@shared*)",
       "Bash(NODE_OPTIONS=\"--import tsx/esm\" node -e \":*)",
-      "Bash(node --import tsx/esm -e \":*)"
+      "Bash(node --import tsx/esm -e \":*)",
+      "Bash(find /d/my-projects/claude-code/musiclights -name .env* -o -name *.env)",
+      "Bash(python3 -c \":*)",
+      "Bash(node_modules/.bin/tsc --noEmit)"
     ],
     "additionalDirectories": [
       "D:\\my-projects\\claude-code\\musiclights",
