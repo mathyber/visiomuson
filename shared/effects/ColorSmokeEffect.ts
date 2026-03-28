@@ -70,14 +70,15 @@ export class ColorSmokeEffect extends BaseEffect {
       this.initParticles(width, height, palette);
     }
     const energy = data.energy;
+    const dt = (data.deltaTime ?? 1 / 30) * 30;
     const speed = 1 + energy * 2;
     for (const p of this.particles) {
-      p.x += p.vx * speed;
-      p.y += p.vy * speed;
-      p.vx += (Math.random() - 0.5) * 0.02;
-      p.vy += (Math.random() - 0.5) * 0.02;
-      p.vx *= 0.98;
-      p.vy *= 0.98;
+      p.x += p.vx * speed * dt;
+      p.y += p.vy * speed * dt;
+      p.vx += (Math.random() - 0.5) * 0.02 * dt;
+      p.vy += (Math.random() - 0.5) * 0.02 * dt;
+      p.vx *= Math.pow(0.98, dt);
+      p.vy *= Math.pow(0.98, dt);
       if (p.x < -150 || p.x > width + 150 || p.y < -150 || p.y > height + 150) {
         p.x = Math.random() * width;
         p.y = Math.random() * height;
@@ -122,9 +123,12 @@ export class ColorSmokeEffect extends BaseEffect {
     }
 
     const energy = data.energy;
+    // dt=1 at 30 fps reference; scales physics and fade to be fps-independent
+    const dt = (data.deltaTime ?? 1 / 30) * 30;
 
-    // мягкое затухание (дымный шлейф)
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.06)';
+    // мягкое затухание (дымный шлейф) — нормализовано по fps
+    const fadeAlpha = 1 - Math.pow(0.94, dt);
+    ctx.fillStyle = `rgba(0, 0, 0, ${fadeAlpha})`;
     ctx.fillRect(0, 0, width, height);
 
     ctx.save();
@@ -134,16 +138,16 @@ export class ColorSmokeEffect extends BaseEffect {
       // движение (реакция на музыку)
       const speed = 1 + energy * 2;
 
-      p.x += p.vx * speed;
-      p.y += p.vy * speed;
+      p.x += p.vx * speed * dt;
+      p.y += p.vy * speed * dt;
 
       // лёгкий дрейф
-      p.vx += (Math.random() - 0.5) * 0.02;
-      p.vy += (Math.random() - 0.5) * 0.02;
+      p.vx += (Math.random() - 0.5) * 0.02 * dt;
+      p.vy += (Math.random() - 0.5) * 0.02 * dt;
 
       // ограничиваем скорость
-      p.vx *= 0.98;
-      p.vy *= 0.98;
+      p.vx *= Math.pow(0.98, dt);
+      p.vy *= Math.pow(0.98, dt);
 
       // респавн
       if (p.x < -150 || p.x > width + 150 || p.y < -150 || p.y > height + 150) {

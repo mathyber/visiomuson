@@ -141,6 +141,7 @@ export class AudioAnalyser {
       beatStrength,
       timeSinceLastBeat,
       beatPhase,
+      deltaTime: 1 / 30,
     };
   }
 

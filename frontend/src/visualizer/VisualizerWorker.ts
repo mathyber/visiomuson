@@ -229,6 +229,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       break;
     case 'audioData':
       latestAudioData = msg.data;
+      latestAudioData.deltaTime = frameMs / 1000;
       break;
     case 'setLayers': {
       layers = msg.layers;

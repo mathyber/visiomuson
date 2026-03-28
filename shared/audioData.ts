@@ -21,4 +21,5 @@ export interface AudioData {
   beatStrength: number;       // 0-1 normalised excess energy of the last detected beat
   timeSinceLastBeat: number;  // milliseconds since last beat (use for decay: strength * e^(-t/τ))
   beatPhase: number;          // 0-1 position inside current beat cycle (resets to 0 on each beat)
+  deltaTime: number;          // seconds per frame (1/fps) — use to normalise per-frame animations
 }

@@ -64,7 +64,8 @@
       "Bash(npx playwright:*)",
       "Bash(node -e \"const {chromium} = require\\(''playwright''\\); chromium.launch\\({headless:true}\\).then\\(b=>{console.log\\(''browser OK''\\); b.close\\(\\);}\\)\")",
       "Bash(node:*)",
-      "Bash(echo \"EXIT: $?\")"
+      "Bash(echo \"EXIT: $?\")",
+      "Bash(ls -la \"d:\\\\my-projects\\\\claude-code\\\\musiclights\\\\backend\\\\src\\\\render\"\" 2>/dev/null || echo \"Directory not found \")"
     ],
     "additionalDirectories": [
       "D:\\my-projects\\claude-code\\musiclights",

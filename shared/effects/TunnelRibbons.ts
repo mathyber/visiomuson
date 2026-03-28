@@ -24,7 +24,8 @@ export class TunnelRibbons extends BaseEffect {
   private phase = 0;
 
   tick(data: AudioData, _width: number, _height: number, _palette: string[]): void {
-    this.phase += 0.018 + data.energy * 0.025;
+    const dt = (data.deltaTime ?? 1 / 30) * 30;
+    this.phase += (0.018 + data.energy * 0.025) * dt;
   }
 
   getState(): EffectState { return { phase: this.phase }; }
@@ -34,7 +35,8 @@ export class TunnelRibbons extends BaseEffect {
     const cx = width / 2;
     const cy = height / 2;
 
-    this.phase += 0.018 + data.energy * 0.025;
+    const dt = (data.deltaTime ?? 1 / 30) * 30;
+    this.phase += (0.018 + data.energy * 0.025) * dt;
 
     // Ribbon origins: 2 from left edge, 1 from right — converge to center
     const origins: Array<{ x: number; y: number }> = [

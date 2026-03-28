@@ -277,6 +277,7 @@ export function analyzeAudio(
       beatStrength: lastBeatStrength,
       timeSinceLastBeat,
       beatPhase,
+      deltaTime: 1 / fps,
     });
   }
 

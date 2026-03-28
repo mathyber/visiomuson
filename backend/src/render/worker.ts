@@ -246,8 +246,15 @@ export async function runRenderJob(
       }
     }
 
-    // Determine warmup size: stateful effects need more frames to rebuild the canvas trail
-    const warmupSize = hasStatefulEffects ? WARMUP_FRAMES_STATEFUL : WARMUP_FRAMES;
+    // Determine warmup size: stateful effects need more frames to rebuild the canvas trail.
+    // WARMUP_FRAMES_STATEFUL is calibrated at 30 fps; scale linearly with fps so the
+    // trail reaches the same visual steady state regardless of render frame rate.
+    // Cap at chunkSize: all workers then do the same amount of warmup renders, so they
+    // all start producing real frames at roughly the same time — keeping the reorder
+    // buffer bounded and preventing memory pressure at high frame rates.
+    const warmupSize = hasStatefulEffects
+      ? Math.min(Math.ceil(WARMUP_FRAMES_STATEFUL * fps / 30), chunkSize)
+      : WARMUP_FRAMES;
 
     let dispatchedWorkers = 0;
 
