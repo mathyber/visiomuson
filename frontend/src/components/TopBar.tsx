@@ -220,7 +220,8 @@ export default function TopBar({
         />
       </div>
 
-      {renderState.phase === 'rendering' && (
+      <div className="topbar-right">
+        {renderState.phase === 'rendering' && (
         <div className="topbar-render-badge">
           <span className="topbar-render-spinner" />
           {Math.round(renderState.progress)}%
@@ -236,8 +237,6 @@ export default function TopBar({
           ✕ {t('exportError')}
         </div>
       )}
-
-      <div className="topbar-right">
         <select
           className='topbar-lang-select'
           value={lang}

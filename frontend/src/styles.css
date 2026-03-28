@@ -177,7 +177,8 @@ html, body, #root {
   border: 1px solid rgba(0, 0, 0, 0);
   background: rgba(0, 0, 0, 0);
   color: var(--text);
-  width: 150px;
+  min-width: 150px;
+  width: 40vw;
   outline: none;
 }
 
