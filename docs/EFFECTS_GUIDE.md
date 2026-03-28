@@ -1,11 +1,11 @@
 # Гайд по добавлению эффектов (актуально)
 
 В проекте эффекты реализуются **один раз** в `shared/` и используются во всех контекстах:
-- Live preview (main thread): `src/visualizer/VisualizerEngine.ts`
-- Локальная запись (Web Worker): `src/visualizer/VisualizerWorker.ts` и `src/offline/OfflineRenderWorker.ts`
-- Серверный экспорт видео: `server/src/render/renderer.ts`
+- Live preview (main thread): `frontend/src/visualizer/VisualizerEngine.ts`
+- Локальная запись (Web Worker): `frontend/src/visualizer/VisualizerWorker.ts` и `frontend/src/offline/OfflineRenderWorker.ts`
+- Серверный экспорт видео: `backend/src/render/renderer.ts`
 
-Ключевое отличие от старой схемы: **нет файлов‑прокладок** в `src/visualizer/effects/*` и `server/src/render/effects/*`.
+Ключевое отличие от старой схемы: **нет файлов‑прокладок** в `frontend/src/visualizer/effects/*` и `backend/src/render/effects/*`.
 
 ---
 
@@ -250,7 +250,7 @@ export function createEffectInstance(name: EffectName): BaseEffect {
 }
 ```
 
-Если эффект **stateful**, также добавь его в `STATEFUL_EFFECTS` в `server/src/render/worker.ts`:
+Если эффект **stateful**, также добавь его в `STATEFUL_EFFECTS` в `backend/src/render/worker.ts`:
 
 ```ts
 const STATEFUL_EFFECTS = new Set<EffectName>([
@@ -265,7 +265,7 @@ const STATEFUL_EFFECTS = new Set<EffectName>([
 
 ### 3) Обнови серверную валидацию входящих настроек (КРИТИЧНО)
 
-`server/src/render/routes.ts` **нормализует** поле `layer.effect` в `parseSettings()`.
+`backend/src/render/routes.ts` **нормализует** поле `layer.effect` в `parseSettings()`.
 Если не обновить список допустимых эффектов, сервер будет молча падать обратно на `'spectrum'`.
 
 Найди `EFFECT_NAMES` и добавь новый ключ:
@@ -278,7 +278,7 @@ const EFFECT_NAMES = ['spectrum', 'waveform', 'circular', 'neongrid', 'hypnovort
 
 ### 4) Обнови `/api/config`, чтобы фронт видел новый эффект
 
-Список эффектов отдаётся в `server/src/index.ts` в `GET /api/config`.
+Список эффектов отдаётся в `backend/src/index.ts` в `GET /api/config`.
 Добавь новый ключ в `effects: [...]`.
 
 ---
@@ -286,8 +286,8 @@ const EFFECT_NAMES = ['spectrum', 'waveform', 'circular', 'neongrid', 'hypnovort
 ### 5) Обнови UI (выбор эффекта + превью)
 
 Эффекты в интерфейсе завязаны на `EffectName`. Основные точки:
-- `src/components/Sidebar.tsx` — `effectLayerPreviewData` / список опций
-- `src/i18n/index.tsx` — переводы (если используете)
+- `frontend/src/components/Sidebar.tsx` — `effectLayerPreviewData` / список опций
+- `frontend/src/i18n/index.tsx` — переводы (если используете)
 
 Добавь новый пункт в `effectLayerPreviewData`:
 
@@ -302,9 +302,9 @@ myeffect: { label: 'myEffect', icon: '◉' },
 ```txt
 [ ] shared/effects/MyEffect.ts                 — реализация эффекта
 [ ] shared/effects/registry.ts                 — EffectName + effectInstances + createEffectInstance
-[ ] server/src/render/worker.ts                — STATEFUL_EFFECTS (только если stateful)
-[ ] server/src/render/routes.ts                — EFFECT_NAMES (normalizeEffect)
-[ ] server/src/index.ts                        — /api/config.effects
+[ ] backend/src/render/worker.ts                — STATEFUL_EFFECTS (только если stateful)
+[ ] backend/src/render/routes.ts                — EFFECT_NAMES (normalizeEffect)
+[ ] backend/src/index.ts                        — /api/config.effects
 [ ] src/components/Sidebar.tsx                 — UI список эффектов/превью
 [ ] src/i18n/index.tsx                         — переводы (если нужно)
 ```
@@ -316,13 +316,13 @@ myeffect: { label: 'myEffect', icon: '◉' },
 Если добавляешь новый `layerType` (не просто эффект), то это отдельная ветка рендера.
 Минимально нужно помнить ловушку:
 
-### `server/src/render/routes.ts` — "место, где поля пропадают"
+### `backend/src/render/routes.ts` — "место, где поля пропадают"
 
 `parseSettings()` **вручную** пересобирает слой. Любое поле, которое не перечислено в соответствующей ветке (`image` / `text` / effect), будет **молча отброшено** и не попадет в серверный рендер.
 
 Дальше нужно синхронно поддержать ветку рендера в:
-- `src/visualizer/VisualizerEngine.ts`
-- `src/visualizer/VisualizerWorker.ts`
-- `src/offline/OfflineRenderWorker.ts` (если требуется)
-- `server/src/render/renderer.ts`
+- `frontend/src/visualizer/VisualizerEngine.ts`
+- `frontend/src/visualizer/VisualizerWorker.ts`
+- `frontend/src/offline/OfflineRenderWorker.ts` (если требуется)
+- `backend/src/render/renderer.ts`
 - UI + i18n

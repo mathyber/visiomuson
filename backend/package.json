@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "start": "node dist/server/src/index.js"
+    "start": "node dist/backend/src/index.js"
   },
   "dependencies": {
     "@fastify/cors": "^9.0.1",

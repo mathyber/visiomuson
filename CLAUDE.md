@@ -8,15 +8,15 @@ has no effect in the server-rendered video.
 
 ### The 5 places (in order)
 
-1. **`src/api/client.ts`** — `Layer` interface (frontend source of truth)
-2. **`server/src/render/types.ts`** — server-side `Layer` interface (must mirror the frontend one)
-3. **`server/src/render/routes.ts`** — `parseSettings()` → the `if (l.layerType === 'text')` block
+1. **`frontend/src/api/client.ts`** — `Layer` interface (frontend source of truth)
+2. **`backend/src/render/types.ts`** — server-side `Layer` interface (must mirror the frontend one)
+3. **`backend/src/render/routes.ts`** — `parseSettings()` → the `if (l.layerType === 'text')` block
    (and the `'image'` block if the field applies to images too).
    **This is where fields get silently dropped.** The function explicitly constructs each layer
    object — any field not listed here never reaches the renderer.
-4. **`src/visualizer/VisualizerEngine.ts`** — `drawText()` / render loop (live preview, main thread)
-5. **`src/visualizer/VisualizerWorker.ts`** — `drawText()` / render loop (local recording worker)
-6. **`server/src/render/renderer.ts`** — `drawText()` / render loop (server-side video export)
+4. **`frontend/src/visualizer/VisualizerEngine.ts`** — `drawText()` / render loop (live preview, main thread)
+5. **`frontend/src/visualizer/VisualizerWorker.ts`** — `drawText()` / render loop (local recording worker)
+6. **`backend/src/render/renderer.ts`** — `drawText()` / render loop (server-side video export)
 
 > Yes, that's 6 items. Steps 4–6 are the three render contexts that must all be kept in sync.
 
@@ -25,14 +25,14 @@ has no effect in the server-rendered video.
 When adding a field like `fontStyle`:
 
 ```
-[ ] src/api/client.ts             — add to Layer interface
-[ ] server/src/render/types.ts    — add to Layer interface
-[ ] server/src/render/routes.ts   — add to parseSettings() text/image block with validation
-[ ] src/visualizer/VisualizerEngine.ts  — use in drawText / render
-[ ] src/visualizer/VisualizerWorker.ts  — use in drawText / render
-[ ] server/src/render/renderer.ts       — use in drawText / render
-[ ] src/components/Sidebar.tsx    — UI controls (if user-facing)
-[ ] src/i18n/index.tsx            — translation keys EN + RU (if user-facing)
+[ ] frontend/src/api/client.ts             — add to Layer interface
+[ ] backend/src/render/types.ts            — add to Layer interface
+[ ] backend/src/render/routes.ts           — add to parseSettings() text/image block with validation
+[ ] frontend/src/visualizer/VisualizerEngine.ts  — use in drawText / render
+[ ] frontend/src/visualizer/VisualizerWorker.ts  — use in drawText / render
+[ ] backend/src/render/renderer.ts               — use in drawText / render
+[ ] frontend/src/components/Sidebar.tsx    — UI controls (if user-facing)
+[ ] frontend/src/i18n/index.tsx            — translation keys EN + RU (if user-facing)
 ```
 
 ### Why `routes.ts` is the trap
@@ -55,9 +55,9 @@ myNewEnum:  (['a', 'b', 'c'] as const).includes(l.myNewEnum as 'a') ? l.myNewEnu
 
 | Context | File | Canvas API |
 |---|---|---|
-| Live preview | `src/visualizer/VisualizerEngine.ts` | `CanvasRenderingContext2D` (RAF, main thread) |
-| Local recording | `src/visualizer/VisualizerWorker.ts` | `OffscreenCanvasRenderingContext2D` (Web Worker) |
-| Server video export | `server/src/render/renderer.ts` | `SKRSContext2D` from `@napi-rs/canvas` |
+| Live preview | `frontend/src/visualizer/VisualizerEngine.ts` | `CanvasRenderingContext2D` (RAF, main thread) |
+| Local recording | `frontend/src/visualizer/VisualizerWorker.ts` | `OffscreenCanvasRenderingContext2D` (Web Worker) |
+| Server video export | `backend/src/render/renderer.ts` | `SKRSContext2D` from `@napi-rs/canvas` |
 
 All three rendering paths must stay in sync. If a feature works in live preview but not in
 the exported video, the culprit is almost always either `routes.ts` (field stripped) or
@@ -66,9 +66,9 @@ the exported video, the culprit is almost always either `routes.ts` (field strip
 ## Font loading
 
 - Frontend fonts: `FontFace` API → `document.fonts.add()` (main thread) / `self.fonts.add()` (worker).
-  Loaded lazily in `src/visualizer/fontLoader.ts` and `src/visualizer/VisualizerWorker.ts → syncFonts()`.
+  Loaded lazily in `frontend/src/visualizer/fontLoader.ts` and `frontend/src/visualizer/VisualizerWorker.ts → syncFonts()`.
 - Server fonts: `GlobalFonts.register(Buffer, familyName)` from `@napi-rs/canvas`.
   **Use `GlobalFonts.register`, NOT `GlobalFonts.registerFromData`** — the latter does not exist
-  in the installed version. Loaded in `server/src/render/fonts.ts → preloadFonts()`.
+  in the installed version. Loaded in `backend/src/render/fonts.ts → preloadFonts()`.
 - Google Fonts CSS returns multiple `@font-face` blocks (cyrillic-ext, cyrillic, latin-ext, latin).
   Always extract the `/* latin */` block using `parseWoff2Url()` to get the correct glyphs.

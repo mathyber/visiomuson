@@ -1,4 +1,4 @@
-import type { EffectName } from '@shared/effects/registry.js';
+import type { EffectName } from '@shared/effects/registry.ts';
 
 export interface Layer {
   id: string;

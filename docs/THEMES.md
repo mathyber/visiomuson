@@ -9,14 +9,14 @@
 
 | Файл | Роль |
 |---|---|
-| `src/theme.ts` | Тип `Theme`, список `THEMES`, хук `useTheme()`, инициализация |
-| `src/styles.css` | CSS-переменные для каждой темы (`[data-theme="..."]`) |
-| `src/i18n/index.tsx` | Названия тем на EN и RU |
-| `src/components/TopBar.tsx` | Выпадалка в шестерёнке — читает `THEMES`, рендерит `<option>` автоматически |
+| `frontend/src/theme.ts` | Тип `Theme`, список `THEMES`, хук `useTheme()`, инициализация |
+| `frontend/src/styles.css` | CSS-переменные для каждой темы (`[data-theme="..."]`) |
+| `frontend/src/i18n/index.tsx` | Названия тем на EN и RU |
+| `frontend/src/components/TopBar.tsx` | Выпадалка в шестерёнке — читает `THEMES`, рендерит `<option>` автоматически |
 
 ## Шаги для добавления новой темы
 
-### 1. Зарегистрировать тему в `src/theme.ts`
+### 1. Зарегистрировать тему в `frontend/src/theme.ts`
 
 ```ts
 export const THEMES = ['standard', 'light', 'ultra-black', 'my-theme'] as const;
@@ -24,7 +24,7 @@ export const THEMES = ['standard', 'light', 'ultra-black', 'my-theme'] as const;
 
 Тип `Theme` выводится из этого массива автоматически — больше ничего менять в этом файле не нужно.
 
-### 2. Добавить CSS-переменные в `src/styles.css`
+### 2. Добавить CSS-переменные в `frontend/src/styles.css`
 
 Найди блок `[data-theme="ultra-black"]` и добавь свой блок после него:
 
@@ -66,7 +66,7 @@ export const THEMES = ['standard', 'light', 'ultra-black', 'my-theme'] as const;
 
 Переменные `--control-h`, `--sidebar-w`, `--topbar-h` — размерные, тему не касаются.
 
-### 3. Добавить переводы в `src/i18n/index.tsx`
+### 3. Добавить переводы в `frontend/src/i18n/index.tsx`
 
 В блок `en` (≈ строка 170) и `ru` (≈ строка 325):
 

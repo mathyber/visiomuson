@@ -11,7 +11,7 @@ They work in both the main thread (display canvas) and the recording worker (Off
 | Oswald | `Oswald-Regular.woff2` |
 | Montserrat | `Montserrat-Regular.woff2` |
 
-> **Note:** font files are not included in the repo. Download them (see links below) and place them in `public/fonts/`.
+> **Note:** font files are not included in the repo. Download them (see links below) and place them in `frontend/public/fonts/`.
 
 ## Download links
 
@@ -32,12 +32,12 @@ fonttools convert MyFont-Regular.ttf --output MyFont-Regular.woff2
 
 ## Adding a new built-in font
 
-1. Add an entry to the `FONTS` array in `src/visualizer/fonts.ts`:
+1. Add an entry to the `FONTS` array in `frontend/src/visualizer/fonts.ts`:
 
 ```typescript
 { label: 'My Font', family: 'My Font', source: 'builtin', builtinFile: 'MyFont-Regular.woff2' },
 ```
 
-2. Place `MyFont-Regular.woff2` in `public/fonts/`.
+2. Place `MyFont-Regular.woff2` in `frontend/public/fonts/`.
 
 That's it. The font will appear in the **Built-in** group of the font selector and will work correctly in both live preview and video export.

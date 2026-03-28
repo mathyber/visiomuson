@@ -1,6 +1,6 @@
 import { Muxer, ArrayBufferTarget } from 'webm-muxer';
 import { getPalette } from '../visualizer/palettes.js';
-import { effectInstances, type EffectName } from '@shared/effects/registry.js';
+import { effectInstances, type EffectName } from '@shared/effects/registry.ts';
 import type { EffectTransform } from '../visualizer/transform.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import type { AudioData } from '../audio/types.js';

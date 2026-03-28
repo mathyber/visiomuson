@@ -13,7 +13,7 @@ const VISIOMUSON_LOGO_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAyAAA
 const app = Fastify({ logger: true });
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const distDir = path.resolve(__dirname, '../../dist');
+const distDir = path.resolve(__dirname, '../../../../frontend/dist');
 const hasFrontendBuild = existsSync(path.join(distDir, 'index.html'));
 
 // Ensure data directories exist on startup

@@ -1,5 +1,5 @@
 import { getPalette } from './palettes.js';
-import { effectInstances, type EffectName } from '@shared/effects/registry.js';
+import { effectInstances, type EffectName } from '@shared/effects/registry.ts';
 import type { EffectTransform } from './transform.js';
 import { DEFAULT_TRANSFORM } from './transform.js';
 import type { AudioData } from '../audio/types.js';

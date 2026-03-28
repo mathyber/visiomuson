@@ -26,11 +26,27 @@
       "Bash(node -e \"const {loadImage} = require\\(''''@napi-rs/canvas''''\\); console.log\\(''''ok''''\\)\")",
       "Bash(node -e \"const c = require\\(''@napi-rs/canvas''\\); console.log\\(Object.keys\\(c\\).filter\\(k => k.toLowerCase\\(\\).includes\\(''path''\\)\\)\\)\")",
       "Bash(grep -E \"\\\\.\\(json|md|tsx|ts\\)$|^d\")",
-      "Bash(grep -E \"\\\\.\\(ts|tsx\\)$\")"
+      "Bash(grep -E \"\\\\.\\(ts|tsx\\)$\")",
+      "Bash(find /d/my-projects/claude-code/musiclights/server -maxdepth 2 -name tsconfig* -o -name package.json)",
+      "Bash(find /d/my-projects/claude-code/musiclights/server/src -type f \\\\\\(-name *.ts -o -name *.tsx \\\\\\))",
+      "Bash(find /d/my-projects/claude-code/musiclights -maxdepth 3 -not -path */node_modules/* -not -path */.git/* -not -path */.claude/* -not -path */dist/*)",
+      "Bash(mkdir -p frontend)",
+      "Bash(mv src:*)",
+      "Bash(mv public:*)",
+      "Bash(mv index.html frontend/index.html)",
+      "Bash(mv vite.config.ts frontend/vite.config.ts)",
+      "Bash(grep -n \"server/src\\\\|]\\\\`src/\" /d/my-projects/claude-code/musiclights/docs/EFFECTS_GUIDE.md)",
+      "Bash(find /d/my-projects/claude-code/musiclights -path */node_modules/@shared*)",
+      "Bash(NODE_OPTIONS=\"--import tsx/esm\" node -e \":*)",
+      "Bash(node --import tsx/esm -e \":*)"
     ],
     "additionalDirectories": [
       "D:\\my-projects\\claude-code\\musiclights",
-      "d:\\my-projects\\claude-code\\musiclights"
+      "d:\\my-projects\\claude-code\\musiclights",
+      "D:\\my-projects\\claude-code\\musiclights\\server",
+      "D:\\my-projects\\claude-code\\musiclights\\backend\\src",
+      "D:\\my-projects\\claude-code\\musiclights\\docs",
+      "D:\\my-projects\\claude-code\\musiclights\\backend\\dist"
     ]
   }
 }

@@ -11,7 +11,7 @@ import { queue } from './queue.js';
 import { runRenderJob } from './worker.js';
 import type { RenderSettings } from './worker.js';
 import type { Transform, Layer } from './types.js';
-import type { EffectName } from '@shared/effects/registry.js';
+import type { EffectName } from '@shared/effects/registry.ts';
 import { config } from '../config.js';
 
 const DEFAULT_TRANSFORM: Transform = {
