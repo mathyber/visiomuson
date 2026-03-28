@@ -100,7 +100,8 @@ export default function ExportPanel({
           onRemoveWatermarkChange={setRemoveWatermark}
 
           phase={renderState.phase}
-          renderingLabel={t('exportProgress')}
+          queuePosition={renderState.phase === 'queued' ? renderState.queuePosition : undefined}
+          renderingLabel={renderState.phase === 'queued' ? t('exportQueued') : t('exportProgress')}
           progress={renderState.phase === 'rendering' ? renderState.progress : 0}
           progressDetail={renderState.phase === 'rendering' ? `${Math.round(renderState.progress)}%` : ''}
           doneLabel={t('exportDone')}

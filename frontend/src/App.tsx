@@ -36,6 +36,7 @@ type VisualSnapshot = {
 const HISTORY_MAX = 50;
 export type RenderJobState =
   | { phase: 'idle' }
+  | { phase: 'queued'; jobId: string; queuePosition: number }
   | { phase: 'rendering'; jobId: string; progress: number }
   | { phase: 'done'; jobId: string }
   | { phase: 'error'; jobId: string; message: string };
@@ -402,6 +403,48 @@ export default function App() {
     return null;
   }, []);
 
+  const startRenderPolling = useCallback((jobId: string) => {
+    const poll = async () => {
+      if (renderPollRef.current === null) return;
+      try {
+        const result = await api.render.status(jobId);
+        if (renderPollRef.current === null) return;
+        if (result.status === 'done') {
+          renderPollRef.current = null;
+          localStorage.setItem('ml_render_job', `done:${jobId}`);
+          triggerDownload(api.render.downloadUrl(jobId), `visiomuson-export-${Date.now()}.mp4`);
+          setRenderState({ phase: 'done', jobId });
+          setTimeout(() => {
+            localStorage.removeItem('ml_render_job');
+            setRenderState(prev => prev.phase === 'done' ? { phase: 'idle' } : prev);
+          }, 10_000);
+        } else if (result.status === 'error') {
+          renderPollRef.current = null;
+          localStorage.removeItem('ml_render_job');
+          setRenderState({ phase: 'error', jobId, message: result.error ?? 'Export failed' });
+        } else if (result.status === 'queued') {
+          setRenderState({ phase: 'queued', jobId, queuePosition: result.queuePosition ?? 1 });
+          renderPollRef.current = setTimeout(poll, 2000) as unknown as ReturnType<typeof setInterval>;
+        } else {
+          setRenderState({ phase: 'rendering', jobId, progress: result.progress ?? 0 });
+          renderPollRef.current = setTimeout(poll, 1000) as unknown as ReturnType<typeof setInterval>;
+        }
+      } catch (err) {
+        if (renderPollRef.current === null) return;
+        // Job not found on server → terminal, clear state
+        if (err instanceof Error && err.message === 'Job not found') {
+          renderPollRef.current = null;
+          localStorage.removeItem('ml_render_job');
+          setRenderState({ phase: 'error', jobId, message: 'Export failed' });
+        } else {
+          // Transient network error → retry in 3s, keep localStorage
+          renderPollRef.current = setTimeout(poll, 3000) as unknown as ReturnType<typeof setInterval>;
+        }
+      }
+    };
+    renderPollRef.current = setTimeout(poll, 1000) as unknown as ReturnType<typeof setInterval>;
+  }, []);
+
   const handleExport = useCallback(async (settings: RenderSettings) => {
     const file = await resolveAudioFile();
     if (!file) return;
@@ -409,39 +452,67 @@ export default function App() {
     setRenderState({ phase: 'rendering', jobId: '', progress: 0 });
     try {
       const { jobId } = await api.render.start(file, settings);
+      localStorage.setItem('ml_render_job', jobId);
       setRenderState({ phase: 'rendering', jobId, progress: 0 });
-      const poll = async () => {
-        if (renderPollRef.current === null) return; // stopped externally
-        try {
-          const result = await api.render.status(jobId);
-          if (renderPollRef.current === null) return; // stopped while awaiting
-          if (result.status === 'done') {
-            renderPollRef.current = null;
-            triggerDownload(api.render.downloadUrl(jobId), `visiomuson-export-${Date.now()}.webm`);
-            setRenderState({ phase: 'done', jobId });
-            setTimeout(() => setRenderState({ phase: 'idle' }), 10_000);
-          } else if (result.status === 'error') {
-            renderPollRef.current = null;
-            setRenderState({ phase: 'error', jobId, message: result.error ?? 'Export failed' });
-          } else {
-            setRenderState({ phase: 'rendering', jobId, progress: result.progress ?? 0 });
-            renderPollRef.current = setTimeout(poll, 1000) as unknown as ReturnType<typeof setInterval>;
-          }
-        } catch {
-          if (renderPollRef.current === null) return;
-          renderPollRef.current = null;
-          setRenderState({ phase: 'error', jobId, message: 'Export failed' });
-        }
-      };
-      renderPollRef.current = setTimeout(poll, 1000) as unknown as ReturnType<typeof setInterval>;
+      startRenderPolling(jobId);
     } catch (err) {
       setRenderState({ phase: 'error', jobId: '', message: err instanceof Error ? err.message : 'Export failed' });
     }
-  }, [resolveAudioFile]);
+  }, [resolveAudioFile, startRenderPolling]);
 
   const handleRenderReset = useCallback(() => {
     if (renderPollRef.current !== null) { clearTimeout(renderPollRef.current); renderPollRef.current = null; }
+    localStorage.removeItem('ml_render_job');
     setRenderState({ phase: 'idle' });
+  }, []);
+
+  // Restore in-progress render job after page refresh
+  useEffect(() => {
+    const saved = localStorage.getItem('ml_render_job');
+    if (!saved) return;
+
+    // Already downloaded — show done banner without re-downloading
+    if (saved.startsWith('done:')) {
+      const jobId = saved.slice(5);
+      setRenderState({ phase: 'done', jobId });
+      setTimeout(() => {
+        localStorage.removeItem('ml_render_job');
+        setRenderState(prev => prev.phase === 'done' ? { phase: 'idle' } : prev);
+      }, 10_000);
+      return;
+    }
+
+    // Cancellation token: Strict Mode runs this effect twice; the first run is
+    // cancelled by its cleanup, only the second (real) run proceeds.
+    let cancelled = false;
+    const savedJobId = saved;
+    api.render.status(savedJobId).then(result => {
+      if (cancelled) return;
+      if (result.status === 'done') {
+        localStorage.setItem('ml_render_job', `done:${savedJobId}`);
+        triggerDownload(api.render.downloadUrl(savedJobId), `visiomuson-export-${Date.now()}.mp4`);
+        setRenderState({ phase: 'done', jobId: savedJobId });
+        setTimeout(() => {
+          localStorage.removeItem('ml_render_job');
+          setRenderState(prev => prev.phase === 'done' ? { phase: 'idle' } : prev);
+        }, 10_000);
+      } else if (result.status === 'error') {
+        localStorage.removeItem('ml_render_job');
+      } else if (result.status === 'queued') {
+        setRenderState({ phase: 'queued', jobId: savedJobId, queuePosition: result.queuePosition ?? 1 });
+        startRenderPolling(savedJobId);
+      } else {
+        setRenderState({ phase: 'rendering', jobId: savedJobId, progress: result.progress ?? 0 });
+        startRenderPolling(savedJobId);
+      }
+    }).catch((err) => {
+      if (cancelled) return;
+      if (err instanceof Error && err.message === 'Job not found') {
+        localStorage.removeItem('ml_render_job');
+      }
+    });
+    return () => { cancelled = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleLocalExport = useCallback(async (fps: number, removeWatermark: boolean) => {

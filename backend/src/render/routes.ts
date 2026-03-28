@@ -5,7 +5,7 @@ import { join, extname } from 'path';
 import { nanoid } from 'nanoid';
 import { db } from '../db/client.js';
 import { renderJobs } from '../db/schema.js';
-import { eq } from 'drizzle-orm';
+import { eq, and, lt, isNotNull } from 'drizzle-orm';
 import { optionalAuth } from '../auth/middleware.js';
 import { queue } from './queue.js';
 import { runRenderJob } from './worker.js';
@@ -157,6 +157,34 @@ function parseSettings(raw: unknown): RenderSettings {
   return { layers, transform, backgroundColor, sensitivity, smoothing, width, height, fps, videoBitrate, quality, removeWatermark };
 }
 
+function startCleanupJob(): void {
+  const TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+  const run = () => {
+    const cutoff = Date.now() - TTL_MS;
+    const expired = db
+      .select()
+      .from(renderJobs)
+      .where(
+        and(
+          isNotNull(renderJobs.completedAt),
+          lt(renderJobs.completedAt, cutoff),
+        ),
+      )
+      .all();
+
+    for (const job of expired) {
+      const jobDir = join(config.outputsDir, job.id);
+      try { rmSync(jobDir, { recursive: true, force: true }); } catch { /* ignore */ }
+      db.update(renderJobs)
+        .set({ outputPath: null })
+        .where(eq(renderJobs.id, job.id))
+        .run();
+    }
+  };
+  run(); // clean up leftovers on startup
+  setInterval(run, 60 * 60 * 1000); // then every hour
+}
+
 export default async function renderRoutes(app: FastifyInstance): Promise<void> {
   await app.register(multipart, {
     limits: {
@@ -223,18 +251,20 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
     // Register in in-memory queue
     queue.add(jobId);
 
-    // Fire and forget — errors are captured and stored in queue
-    runRenderJob(jobId, audioFilePath, settings, outputPath).then(() => {
-      db.update(renderJobs)
-        .set({ status: 'done', progress: 100, outputPath, completedAt: Date.now() })
-        .where(eq(renderJobs.id, jobId))
-        .run();
-    }).catch((err: unknown) => {
-      db.update(renderJobs)
-        .set({ status: 'error', error: String(err), completedAt: Date.now() })
-        .where(eq(renderJobs.id, jobId))
-        .run();
-    });
+    // Fire and forget — the queue controls concurrency (MAX_CONCURRENT jobs at a time)
+    queue.submit(jobId, () => runRenderJob(jobId, audioFilePath, settings, outputPath))
+      .then(() => {
+        db.update(renderJobs)
+          .set({ status: 'done', progress: 100, outputPath, completedAt: Date.now() })
+          .where(eq(renderJobs.id, jobId))
+          .run();
+      })
+      .catch((err: unknown) => {
+        db.update(renderJobs)
+          .set({ status: 'error', error: String(err), completedAt: Date.now() })
+          .where(eq(renderJobs.id, jobId))
+          .run();
+      });
 
     return reply.status(202).send({ jobId });
   });
@@ -253,6 +283,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
           status: memJob.status,
           progress: memJob.progress,
           error: memJob.error,
+          ...(memJob.status === 'queued' && { queuePosition: queue.queuePosition(jobId) }),
         });
       }
 
@@ -304,11 +335,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
         return reply.status(404).send({ error: 'Output file not found' });
       }
 
-      const jobOutputDir = join(config.outputsDir, jobId);
       const stream = createReadStream(outputPath);
-      stream.on('close', () => {
-        try { rmSync(jobOutputDir, { recursive: true, force: true }); } catch { /* ignore */ }
-      });
       stream.on('error', () => { /* client disconnected — ignore */ });
       return reply
         .header('Content-Type', 'video/mp4')
@@ -316,4 +343,6 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
         .send(stream);
     },
   );
+
+  startCleanupJob();
 }

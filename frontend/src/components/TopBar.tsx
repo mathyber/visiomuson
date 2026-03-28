@@ -221,6 +221,12 @@ export default function TopBar({
       </div>
 
       <div className="topbar-right">
+        {renderState.phase === 'queued' && (
+          <div className="topbar-render-badge">
+            <span className="topbar-render-spinner" />
+            #{renderState.queuePosition}
+          </div>
+        )}
         {renderState.phase === 'rendering' && (
           <div className="topbar-render-badge">
             <span className="topbar-render-spinner" />

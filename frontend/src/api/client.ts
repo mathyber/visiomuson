@@ -82,7 +82,7 @@ export const api = {
       }).then(r => r.json()) as Promise<{ jobId: string }>;
     },
     status: (jobId: string) =>
-      request<{ status: string; progress: number; error?: string }>(`/api/render/${jobId}`),
+      request<{ status: string; progress: number; error?: string; queuePosition?: number }>(`/api/render/${jobId}`),
     downloadUrl: (jobId: string) => `${BASE}/api/render/${jobId}/download`,
   },
 };

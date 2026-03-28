@@ -2,7 +2,7 @@ import VideoSettingsControls from './VideoSettingsControls.js';
 import LabeledToggle from './LabeledToggle.js';
 import { useT } from '../i18n/index.js';
 
-export type RenderPhase = 'idle' | 'rendering' | 'done' | 'error';
+export type RenderPhase = 'idle' | 'queued' | 'rendering' | 'done' | 'error';
 
 interface Props<R extends string, F extends number, Q extends string> {
   // VideoSettings
@@ -27,6 +27,7 @@ interface Props<R extends string, F extends number, Q extends string> {
 
   // State
   phase: RenderPhase;
+  queuePosition?: number;
   renderingLabel: string;
   progress: number;
   progressDetail: string;
@@ -43,7 +44,7 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
   bitrateHint, disabled,
   exportLabel, onExport,
   removeWatermark, onRemoveWatermarkChange,
-  phase, renderingLabel, progress, progressDetail,
+  phase, queuePosition, renderingLabel, progress, progressDetail,
   doneLabel, errorMessage, onErrorAction, errorActionLabel,
 }: Props<R, F, Q>) {
   const { t } = useT();
@@ -59,14 +60,14 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
         onFpsChange={onFpsChange}
         quality={quality}
         onQualityChange={onQualityChange}
-        disabled={phase === 'rendering'}
+        disabled={phase === 'rendering' || phase === 'queued'}
       />
 
       <LabeledToggle
         label={t('removeWatermark')}
         checked={removeWatermark}
         onChange={onRemoveWatermarkChange}
-        disabled={phase === 'rendering'}
+        disabled={phase === 'rendering' || phase === 'queued'}
       />
 
       <div className='d-flex'>
@@ -82,10 +83,10 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
         )}
       </div>
 
-      {phase === 'rendering' && (
+      {(phase === 'rendering' || phase === 'queued') && (
         <div className="export-progress">
           <div className="export-status">
-            <div>{renderingLabel}</div>
+            <div>{renderingLabel}{phase === 'queued' && queuePosition ? ` · #${queuePosition}` : ''}</div>
             <div>
               {progressDetail}
             </div>
@@ -93,7 +94,7 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
           <div className="export-progress-bar">
             <div className="export-progress-fill" style={{ width: `${progress}%` }} />
           </div>
-          
+
         </div>
       )}
 
