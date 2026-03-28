@@ -205,8 +205,14 @@ export async function runRenderJob(
       STATEFUL_EFFECTS.has((l.effect ?? '') as EffectName)
     );
 
-    // chunkBoundaryStates[k] = effect states at the first frame of chunk k
+    // chunkBoundaryStates[k] = effect states at the first frame of chunk k (post-warmup restore target)
     const chunkBoundaryStates: Array<Record<string, EffectState>> = Array.from(
+      { length: numWorkers }, () => ({})
+    );
+    // chunkWarmupStartStates[k] = effect states at the start of worker k's warmup window.
+    // Using the correct warmup-origin state ensures warmup follows the exact same particle
+    // trajectory as the pre-simulation, so the canvas glow is in the right positions.
+    const chunkWarmupStartStates: Array<Record<string, EffectState>> = Array.from(
       { length: numWorkers }, () => ({})
     );
 
@@ -220,14 +226,36 @@ export async function runRenderJob(
         }
       }
 
+      // Pre-compute the warmup-start frame index for each worker.
+      // warmupSize is not yet computed here; derive it inline (same formula used below).
+      const warmupSizeForSim = Math.min(
+        Math.ceil(WARMUP_FRAMES_STATEFUL * fps / 30),
+        chunkSize,
+      );
+      const warmupStartFrameForWorker = (k: number): number =>
+        Math.max(0, k * chunkSize - warmupSizeForSim);
+
       for (let frame = 0; frame < total; frame++) {
         const chunkIdx = Math.min(Math.floor(frame / chunkSize), numWorkers - 1);
 
-        // Capture state at the start of each chunk (before ticking frame `chunkStart`)
+        // Capture chunk-boundary state (before ticking frame `chunkStart`).
+        // This is the post-warmup restore target for worker chunkIdx.
         if (frame === chunkIdx * chunkSize) {
           for (const [eName, inst] of simInstances) {
             const state = inst.getState();
             if (state) chunkBoundaryStates[chunkIdx][eName] = state;
+          }
+        }
+
+        // Capture warmup-start states for workers whose warmup begins at this frame
+        // (warmupStart > 0 only; frame-0 case is handled after tick below).
+        for (let k = 1; k < numWorkers; k++) {
+          const ws = warmupStartFrameForWorker(k);
+          if (ws > 0 && frame === ws) {
+            for (const [eName, inst] of simInstances) {
+              const state = inst.getState();
+              if (state) chunkWarmupStartStates[k][eName] = state;
+            }
           }
         }
 
@@ -241,6 +269,21 @@ export async function runRenderJob(
               ? layer.customPalette
               : getPalette(layer.palette as PaletteName);
             inst.tick(frameData, lw, lh, colors);
+          }
+        }
+
+        // After the very first tick, particle arrays are populated (initParticles ran).
+        // Capture this as the warmup-start state for any worker whose warmup begins at
+        // frame 0. This ensures worker 0 and those workers use the same random seed as
+        // the pre-simulation, so their trajectories — and the canvas glow — match.
+        if (frame === 0) {
+          for (let k = 0; k < numWorkers; k++) {
+            if (warmupStartFrameForWorker(k) === 0) {
+              for (const [eName, inst] of simInstances) {
+                const state = inst.getState();
+                if (state) chunkWarmupStartStates[k][eName] = state;
+              }
+            }
           }
         }
       }
@@ -265,6 +308,7 @@ export async function runRenderJob(
       const end = Math.min(start + chunkSize, total);
       const warmupStart = Math.max(0, start - warmupSize);
       const initialEffectStates = chunkBoundaryStates[k];
+      const warmupStartStates = chunkWarmupStartStates[k];
 
       threadWorkers[k].postMessage({
         type: 'renderChunk',
@@ -272,6 +316,7 @@ export async function runRenderJob(
         frames: frameDataList.slice(start, end),
         startIndex: start,
         initialEffectStates: Object.keys(initialEffectStates).length > 0 ? initialEffectStates : undefined,
+        warmupStartEffectStates: Object.keys(warmupStartStates).length > 0 ? warmupStartStates : undefined,
       });
       dispatchedWorkers++;
     }

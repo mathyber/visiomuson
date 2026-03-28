@@ -24,8 +24,14 @@ type ChunkMsg = {
   warmupFrames: AudioData[];
   frames: AudioData[];
   startIndex: number;
-  /** Effect states captured at this chunk's start frame by the pre-simulation pass. */
+  /** Effect states captured at this chunk's start frame — applied after warmup. */
   initialEffectStates?: Record<string, EffectState>;
+  /**
+   * Effect states at the start of the warmup window (may precede the chunk start).
+   * Applied BEFORE warmup so the warmup follows the same particle trajectory as the
+   * pre-simulation, producing canvas glow at the correct positions.
+   */
+  warmupStartEffectStates?: Record<string, EffectState>;
 };
 
 let canvas: Canvas;
@@ -75,15 +81,19 @@ parentPort!.on('message', async (msg: InitMsg | ChunkMsg) => {
     }
   };
 
-  applyEffectStates(msg.initialEffectStates);
+  // Apply warmup-origin state before warmup. This is the pre-simulation's state at the
+  // beginning of the warmup window, so the warmup follows the exact same particle
+  // trajectory — and builds canvas glow at the same positions — as the pre-sim did.
+  applyEffectStates(msg.warmupStartEffectStates ?? msg.initialEffectStates);
 
   // Warm-up frames: render but discard to build canvas trail state
   for (const frameData of msg.warmupFrames) {
     renderFrame(frameData, ssWidth, ssHeight, fps, layers, transform, backgroundColor, 0, ctx, images, workingCtx, workingCanvas, !cfg.removeWatermark);
   }
 
-  // After warmup the effect instances have advanced beyond the chunk start.
-  // Restore them to the exact chunk-start state so real frames are continuous.
+  // After warmup the effect instances should naturally be at the chunk-start state
+  // (warmup replayed the exact pre-sim trajectory). Restore as a safety net in case
+  // of any floating-point drift between the sim and render paths.
   applyEffectStates(msg.initialEffectStates);
 
   // Real frames: render and stream back to main thread
