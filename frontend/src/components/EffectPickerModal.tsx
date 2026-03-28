@@ -39,7 +39,21 @@ function makeFakeAudioData(t: number, bias: Bias): AudioData {
   const energy = (bass + mid + treble) / 3;
   const isBeat = Math.sin(st * 8.0) > 0.85;
 
-  return { frequencies, waveform, bass: Math.min(1, bass), mid, treble: Math.min(1, treble), energy, isBeat, bpm: 128 };
+  const beatPhase = (Math.sin(st * 8.0) + 1) / 2;
+  return {
+    frequencies, waveform,
+    bass: Math.min(1, bass), mid, treble: Math.min(1, treble),
+    subBass: Math.min(1, bass * 1.1),
+    presence: 0.3 + 0.3 * Math.sin(st * 4.3 + 1.5),
+    air: 0.2 + 0.2 * Math.sin(st * 6.1 + 3.0),
+    spectralCentroid: 0.3 + 0.2 * Math.sin(st * 1.7),
+    spectralFlux: Math.sin(st * 8.0) > 0.8 ? 0.6 : 0.1,
+    energy, energySmoothed: energy * 0.85,
+    isBeat, bpm: 128,
+    beatStrength: isBeat ? 0.8 : 0.4,
+    timeSinceLastBeat: ((1 - beatPhase) / 8) * 1000,
+    beatPhase,
+  };
 }
 
 // ─── Single effect preview card ───────────────────────────────────────────────
