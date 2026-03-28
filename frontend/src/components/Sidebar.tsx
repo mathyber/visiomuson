@@ -21,7 +21,7 @@ import VideoSettingsControls from './VideoSettingsControls.js';
 import SidebarSection from './SidebarSection.js';
 import EffectPickerModal from './EffectPickerModal.js';
 import type { RenderSettings, Layer } from '../api/client.js';
-import type { EffectName } from '@shared/effects/registry.ts';
+import type { EffectName } from '@shared/effects/registry.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 

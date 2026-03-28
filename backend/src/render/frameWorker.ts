@@ -5,7 +5,7 @@ import { renderFrame } from './renderer.js';
 import { preloadFonts } from './fonts.js';
 import type { Layer, Transform } from './types.js';
 import type { AudioData } from './analyzer.js';
-import { effectInstances, type EffectName } from '@shared/effects/registry.ts';
+import { effectInstances, type EffectName } from '@shared/effects/registry.js';
 import type { EffectState } from '@shared/effects/BaseEffect.js';
 
 type InitMsg = {

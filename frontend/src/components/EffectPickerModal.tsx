@@ -1,7 +1,7 @@
 import { useRef, useEffect, useMemo } from 'react';
 import { X } from 'lucide-react';
-import { createEffectInstance } from '@shared/effects/registry.ts';
-import type { EffectName } from '@shared/effects/registry.ts';
+import { createEffectInstance } from '@shared/effects/registry.js';
+import type { EffectName } from '@shared/effects/registry.js';
 import type { AudioData } from '@shared/audioData.js';
 import { getPalette } from '../visualizer/palettes.js';
 import { useT } from '../i18n/index.js';

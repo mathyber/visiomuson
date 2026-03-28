@@ -6,7 +6,7 @@ import type { AudioData } from './analyzer.js';
 import type { PaletteName } from './palettes.js';
 import { getPalette } from './palettes.js';
 import type { Layer, Transform } from './types.js';
-import { effectInstances, type EffectName } from '@shared/effects/registry.ts';
+import { effectInstances, type EffectName } from '@shared/effects/registry.js';
 import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
