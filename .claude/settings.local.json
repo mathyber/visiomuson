@@ -49,7 +49,22 @@
       "Bash(curl -s --max-time 3 http://localhost:3001/ -o /dev/null -w \"backend: %{http_code}\\\\n\")",
       "Bash(curl -s --max-time 5 http://localhost:5173/ -o /dev/null -w \"frontend: %{http_code}\\\\n\")",
       "Bash(curl -s --max-time 5 http://localhost:3001/api/auth/me -w \"\\\\nbackend: %{http_code}\\\\n\")",
-      "Bash(curl -s --max-time 5 http://localhost:3001/api/auth/me -w \"\\\\nstatus: %{http_code}\")"
+      "Bash(curl -s --max-time 5 http://localhost:3001/api/auth/me -w \"\\\\nstatus: %{http_code}\")",
+      "Bash(curl -s --max-time 5 http://localhost:3001/api/auth/me)",
+      "Bash(curl -s --max-time 5 http://localhost:5173/ -o /dev/null -w \"frontend: %{http_code}\")",
+      "Bash(curl -v --max-time 5 http://127.0.0.1:3001/api/auth/me)",
+      "Bash(curl -v --max-time 5 http://127.0.0.1:3001/)",
+      "Bash(curl:*)",
+      "Bash(echo \"exit: $?\")",
+      "Bash(echo \"curl exit: $?\")",
+      "Bash(tasklist)",
+      "Bash(kill 1416 1432 1444)",
+      "Bash(netstat -ano)",
+      "Bash(tasklist /FI 'PID eq 1496')",
+      "Bash(npx playwright:*)",
+      "Bash(node -e \"const {chromium} = require\\(''playwright''\\); chromium.launch\\({headless:true}\\).then\\(b=>{console.log\\(''browser OK''\\); b.close\\(\\);}\\)\")",
+      "Bash(node:*)",
+      "Bash(echo \"EXIT: $?\")"
     ],
     "additionalDirectories": [
       "D:\\my-projects\\claude-code\\musiclights",
