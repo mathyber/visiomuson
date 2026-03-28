@@ -41,7 +41,15 @@
       "Bash(node --import tsx/esm -e \":*)",
       "Bash(find /d/my-projects/claude-code/musiclights -name .env* -o -name *.env)",
       "Bash(python3 -c \":*)",
-      "Bash(node_modules/.bin/tsc --noEmit)"
+      "Bash(node_modules/.bin/tsc --noEmit)",
+      "Bash(npx --yes playwright --version)",
+      "Bash(curl -s http://localhost:5173 -o /dev/null -w \"%{http_code}\")",
+      "Bash(curl -s http://localhost:3001/api/auth/me -o /dev/null -w \"%{http_code}\")",
+      "Bash(curl -s --max-time 3 http://localhost:5173/ -o /dev/null -w \"frontend: %{http_code}\\\\n\")",
+      "Bash(curl -s --max-time 3 http://localhost:3001/ -o /dev/null -w \"backend: %{http_code}\\\\n\")",
+      "Bash(curl -s --max-time 5 http://localhost:5173/ -o /dev/null -w \"frontend: %{http_code}\\\\n\")",
+      "Bash(curl -s --max-time 5 http://localhost:3001/api/auth/me -w \"\\\\nbackend: %{http_code}\\\\n\")",
+      "Bash(curl -s --max-time 5 http://localhost:3001/api/auth/me -w \"\\\\nstatus: %{http_code}\")"
     ],
     "additionalDirectories": [
       "D:\\my-projects\\claude-code\\musiclights",
