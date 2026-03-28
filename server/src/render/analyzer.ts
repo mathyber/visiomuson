@@ -8,6 +8,9 @@ const FFT_SIZE = 2048;
 const BEAT_HISTORY = 43;
 const BEAT_THRESHOLD = 1.3;
 const MIN_BEAT_GAP_MS = 250;
+// Minimum normalised kick-band spectral flux to confirm a beat.
+// Filters out sustained bass lines that trip the energy threshold without a real onset.
+const KICK_FLUX_GATE = 0.2;
 const ENERGY_SMOOTH_COEF = 0.92;
 
 /**
@@ -103,6 +106,10 @@ export function analyzeAudio(
   const presenceEnd   = Math.floor(5000  / binHz);
   const airStart      = Math.floor(10000 / binHz);
 
+  // Kick-band boundaries for flux-based beat gating
+  const kickStart = Math.floor(40  / binHz);
+  const kickEnd   = Math.ceil(120  / binHz);
+
   // Beat detection state
   const energyHistory: number[] = [];
   let lastBeatTime = -MIN_BEAT_GAP_MS;
@@ -176,12 +183,23 @@ export function analyzeAudio(
 
     // Spectral flux (0-1): positive spectrum change vs previous frame
     let flux = 0;
+    let kickFlux = 0;
     if (!isFirstFrame) {
       for (let b = 0; b < BINS; b++) {
         const diff = smoothedMag[b] - prevSmoothedMag[b];
         if (diff > 0) flux += diff;
       }
       flux = Math.min(1, (flux / BINS) * 20);
+
+      // Kick-band flux: narrow onset detector used to gate beat detection.
+      const kEnd = Math.min(kickEnd, BINS);
+      const kBins = Math.max(1, kEnd - kickStart);
+      let kickFluxSum = 0;
+      for (let b = kickStart; b < kEnd; b++) {
+        const diff = smoothedMag[b] - prevSmoothedMag[b];
+        if (diff > 0) kickFluxSum += diff;
+      }
+      kickFlux = Math.min(1, (kickFluxSum / kBins) * 5);
     }
     prevSmoothedMag.set(smoothedMag);
     isFirstFrame = false;
@@ -209,6 +227,7 @@ export function analyzeAudio(
     const gapOk = frameTimeMs - lastBeatTime >= MIN_BEAT_GAP_MS;
     const isBeat = energyHistory.length >= BEAT_HISTORY &&
       energy > avgEnergy * BEAT_THRESHOLD &&
+      kickFlux >= KICK_FLUX_GATE &&
       gapOk;
 
     if (isBeat) {

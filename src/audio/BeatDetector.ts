@@ -4,6 +4,9 @@ const BEAT_HISTORY_SIZE = 43;
 const BEAT_THRESHOLD_MULTIPLIER = 1.15;
 const MIN_BEAT_INTERVAL_MS = 250;
 const BPM_HISTORY_SIZE = 8;
+// Minimum normalised kick-band spectral flux required to confirm a beat.
+// Sustained bass lines have near-zero flux; kick transients produce a clear spike.
+const KICK_FLUX_GATE = 0.2;
 
 export interface BeatInfo {
   isBeat: boolean;
@@ -28,7 +31,13 @@ export class BeatDetector {
     this.energyHistory = new Float32Array(BEAT_HISTORY_SIZE);
   }
 
-  detect(bassEnergy: number): BeatInfo {
+  /**
+   * @param bassEnergy  0-1 broad bass band (0–250 Hz) energy this frame.
+   * @param kickFlux    0-1 normalised spectral flux in the kick band (40–120 Hz).
+   *                    Filters out sustained bass lines that would otherwise trip
+   *                    the energy threshold without a real transient attack.
+   */
+  detect(bassEnergy: number, kickFlux: number): BeatInfo {
     const now = performance.now();
 
     this.energyHistory[this.historyIndex % BEAT_HISTORY_SIZE] = bassEnergy;
@@ -37,9 +46,12 @@ export class BeatDetector {
     const averageEnergy = this.computeAverage();
     // Mirror the server's warmup guard: don't fire beats until the history
     // is fully populated, so the threshold is calibrated from real signal levels.
+    // kickFlux gate rejects sustained bass lines that trip the energy threshold
+    // without a sharp onset (real kicks always produce a detectable flux spike).
     const isBeat =
       this.historyIndex >= BEAT_HISTORY_SIZE &&
       bassEnergy > averageEnergy * BEAT_THRESHOLD_MULTIPLIER &&
+      kickFlux >= KICK_FLUX_GATE &&
       now - this.lastBeatTime > MIN_BEAT_INTERVAL_MS;
 
     if (isBeat) {

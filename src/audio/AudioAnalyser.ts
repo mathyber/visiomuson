@@ -93,12 +93,26 @@ export class AudioAnalyser {
 
     // Spectral flux: sum of positive bin-to-bin differences vs previous frame
     let flux = 0;
+    // Kick-band flux (40–120 Hz): narrow-band onset detector for beat gating.
+    // Sustained bass lines have near-zero flux; kick transients produce a clear spike.
+    const kickStart = Math.floor(40  / binHz);
+    const kickEnd   = Math.ceil(120  / binHz);
+    let kickFlux = 0;
     if (this.prevNormalizedFrequencies) {
       for (let i = 0; i < binCount; i++) {
         const diff = normalizedFrequencies[i] - this.prevNormalizedFrequencies[i];
         if (diff > 0) flux += diff;
       }
       flux = Math.min(1, flux / binCount * 20); // scale to ~0-1
+
+      const kEnd = Math.min(kickEnd, binCount);
+      const kBins = Math.max(1, kEnd - kickStart);
+      let kickFluxSum = 0;
+      for (let i = kickStart; i < kEnd; i++) {
+        const diff = normalizedFrequencies[i] - this.prevNormalizedFrequencies[i];
+        if (diff > 0) kickFluxSum += diff;
+      }
+      kickFlux = Math.min(1, (kickFluxSum / kBins) * 5); // scale to ~0-1
     }
     this.prevNormalizedFrequencies = normalizedFrequencies;
 
@@ -107,7 +121,7 @@ export class AudioAnalyser {
     this.energySmoothed = this.energySmoothed * ENERGY_SMOOTH_COEF + energy * (1 - ENERGY_SMOOTH_COEF);
 
     const { isBeat, bpm, beatStrength, timeSinceLastBeat, beatPhase } =
-      this.beatDetector.detect(bass);
+      this.beatDetector.detect(bass, kickFlux);
 
     return {
       frequencies: normalizedFrequencies,
