@@ -222,21 +222,21 @@ export default function TopBar({
 
       <div className="topbar-right">
         {renderState.phase === 'rendering' && (
-        <div className="topbar-render-badge">
-          <span className="topbar-render-spinner" />
-          {Math.round(renderState.progress)}%
-        </div>
-      )}
-      {renderState.phase === 'done' && (
-        <div className="topbar-render-badge topbar-render-badge--done">
-          ✓ {t('exportDone')}
-        </div>
-      )}
-      {renderState.phase === 'error' && (
-        <div className="topbar-render-badge topbar-render-badge--error">
-          ✕ {t('exportError')}
-        </div>
-      )}
+          <div className="topbar-render-badge">
+            <span className="topbar-render-spinner" />
+            {Math.round(renderState.progress)}%
+          </div>
+        )}
+        {renderState.phase === 'done' && (
+          <div className="topbar-render-badge topbar-render-badge--done">
+            ✓ {t('exportDone')}
+          </div>
+        )}
+        {renderState.phase === 'error' && (
+          <div className="topbar-render-badge topbar-render-badge--error">
+            ✕ {t('exportError')}
+          </div>
+        )}
         <select
           className='topbar-lang-select'
           value={lang}
