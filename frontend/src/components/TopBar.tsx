@@ -27,6 +27,13 @@ function formatRecDuration(ms: number): string {
   return `${m}:${(s % 60).toString().padStart(2, '0')}`;
 }
 
+const RenderSpinner = ({ text }: { text: string }) => {
+  return (<div className="badge topbar-render-badge">
+      <span className="topbar-render-spinner" />
+      {text}
+    </div>)
+}
+
 export default function TopBar({
   user,
   onAuthRequest,
@@ -168,10 +175,26 @@ export default function TopBar({
       <div className="topbar-sep" />
       <div className="topbar-project-name-wrap">
         {isRecording && (
-          <div id="rec-badge">
-            <span id="rec-indicator" />
+          <div className="badge rec-badge">
+            <span className="rec-indicator" />
             <span>REC</span>
             {recDurationMs > 0 && <span>{formatRecDuration(recDurationMs)}</span>}
+          </div>
+        )}
+        {renderState.phase === 'queued' && (
+          <RenderSpinner text={`#${renderState.queuePosition}`}/>
+        )}
+        {renderState.phase === 'rendering' && (
+          <RenderSpinner text={`${Math.round(renderState.progress)}%`}/>
+        )}
+        {renderState.phase === 'done' && (
+          <div className="badge topbar-render-badge topbar-render-badge--done">
+            ✓ {t('exportDone')}
+          </div>
+        )}
+        {renderState.phase === 'error' && (
+          <div className="badge topbar-render-badge topbar-render-badge--error">
+            ✕ {t('exportError')}
           </div>
         )}
         <div className="topbar-projects-wrap" ref={dropdownRef}>
@@ -239,28 +262,6 @@ export default function TopBar({
       </div>
 
       <div className="topbar-right">
-        {renderState.phase === 'queued' && (
-          <div className="topbar-render-badge">
-            <span className="topbar-render-spinner" />
-            #{renderState.queuePosition}
-          </div>
-        )}
-        {renderState.phase === 'rendering' && (
-          <div className="topbar-render-badge">
-            <span className="topbar-render-spinner" />
-            {Math.round(renderState.progress)}%
-          </div>
-        )}
-        {renderState.phase === 'done' && (
-          <div className="topbar-render-badge topbar-render-badge--done">
-            ✓ {t('exportDone')}
-          </div>
-        )}
-        {renderState.phase === 'error' && (
-          <div className="topbar-render-badge topbar-render-badge--error">
-            ✕ {t('exportError')}
-          </div>
-        )}
         <select
           className='topbar-lang-select'
           value={lang}
