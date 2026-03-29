@@ -6,6 +6,7 @@ import { isLang, langObjects, useT } from '../i18n/index.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { THEMES, useTheme, type Theme } from '../theme.js';
 import type { RenderJobState } from '../App.js';
+import { useToast } from './Toast.js';
 
 interface TopBarProps {
   user: User | null;
@@ -49,6 +50,7 @@ export default function TopBar({
   const { lang, setLang, t } = useT();
   const { logout } = useAuth();
   const [theme, setTheme] = useTheme();
+  const { showToast } = useToast();
 
   const themeLabels: Record<Theme, string> = {
     'standard': t('themeStandard'),
@@ -108,8 +110,8 @@ export default function TopBar({
       await onProjectSave(nameValue.trim() || t('untitledProject'));
       const updated = await api.projects.list();
       setProjects(updated);
-    } catch {
-      // Error is handled upstream
+    } catch (err: any) {
+      showToast(t(err?.message ?? 'saveError'), 'error');
     } finally {
       setSaving(false);
     }
