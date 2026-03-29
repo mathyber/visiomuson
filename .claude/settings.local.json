@@ -65,7 +65,17 @@
       "Bash(node -e \"const {chromium} = require\\(''playwright''\\); chromium.launch\\({headless:true}\\).then\\(b=>{console.log\\(''browser OK''\\); b.close\\(\\);}\\)\")",
       "Bash(node:*)",
       "Bash(echo \"EXIT: $?\")",
-      "Bash(ls -la \"d:\\\\my-projects\\\\claude-code\\\\musiclights\\\\backend\\\\src\\\\render\"\" 2>/dev/null || echo \"Directory not found \")"
+      "Bash(ls -la \"d:\\\\my-projects\\\\claude-code\\\\musiclights\\\\backend\\\\src\\\\render\"\" 2>/dev/null || echo \"Directory not found \")",
+      "Read(//d/my-projects/claude-code/musiclights/$USERPROFILE/**)",
+      "Bash(python -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(json.dumps\\(d, indent=2\\)\\)\")",
+      "Bash(python -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(json.dumps\\(d.get\\(''''mcpServers''''\\), indent=2\\)\\)\")",
+      "Bash(cmd /c npx -y @playwright/mcp-server --help)",
+      "Bash(cmd /c npx @playwright/mcp-server --version)",
+      "Bash(npm show:*)",
+      "Bash(npm --version)",
+      "Bash(npm search:*)",
+      "Bash(cmd /c npx -y @playwright/mcp --help)",
+      "Bash(cmd /c npx -y @playwright/mcp --version)"
     ],
     "additionalDirectories": [
       "D:\\my-projects\\claude-code\\musiclights",
