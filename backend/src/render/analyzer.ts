@@ -206,11 +206,11 @@ export function analyzeAudio(
 
     // Waveform: raw samples around center
     const waveformSize = Math.min(2048, audioData.length);
-    const waveform = new Float32Array(waveformSize);
+    const waveform = new Float32Array(BINS) as Float32Array<ArrayBuffer>;
+    
     for (let k = 0; k < waveformSize; k++) {
       const sampleIdx = centerSample - waveformSize / 2 + k;
-      waveform[k] =
-        sampleIdx >= 0 && sampleIdx < audioData.length ? audioData[sampleIdx] : 0;
+      waveform[k] = Math.tanh(audioData[sampleIdx]);
     }
 
     const energy = rmsVal(waveform) * sensitivity;
