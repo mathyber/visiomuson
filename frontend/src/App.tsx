@@ -958,13 +958,14 @@ export default function App() {
           window.history.replaceState(null, '', '/');
         }}
         renderState={renderState}
+        isRecording={isRecording}
+        recDurationMs={recDurationMs}
       />
       <div id="main">
         <Sidebar
           sourceType={sourceType}
           isMicActive={isMicActive}
           isRecording={isRecording}
-          recDurationMs={recDurationMs}
           layers={layers}
           sensitivity={sensitivity}
           smoothing={smoothing}

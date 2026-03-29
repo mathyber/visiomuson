@@ -16,6 +16,15 @@ interface TopBarProps {
   onProjectClear: () => void;
   renderState: RenderJobState;
   isDemo?: boolean;
+  isRecording: boolean;
+  recDurationMs: number;
+}
+
+function formatRecDuration(ms: number): string {
+  if (ms <= 0) return '';
+  const s = Math.floor(ms / 1000);
+  const m = Math.floor(s / 60);
+  return `${m}:${(s % 60).toString().padStart(2, '0')}`;
 }
 
 export default function TopBar({
@@ -27,6 +36,8 @@ export default function TopBar({
   onProjectClear,
   renderState,
   isDemo,
+  isRecording,
+  recDurationMs
 }: TopBarProps) {
   const { lang, setLang, t } = useT();
   const { logout } = useAuth();
@@ -156,6 +167,13 @@ export default function TopBar({
 
       <div className="topbar-sep" />
       <div className="topbar-project-name-wrap">
+        {isRecording && (
+          <div id="rec-badge">
+            <span id="rec-indicator" />
+            <span>REC</span>
+            {recDurationMs > 0 && <span>{formatRecDuration(recDurationMs)}</span>}
+          </div>
+        )}
         <div className="topbar-projects-wrap" ref={dropdownRef}>
           <button className='btn-icon' onClick={() => setProjectsOpen(o => !o)} title={t('openProject')}>
             <FolderOpenDot size={15} />

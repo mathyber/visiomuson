@@ -190,7 +190,6 @@ interface Props {
   sourceType: AudioSourceType;
   isMicActive: boolean;
   isRecording: boolean;
-  recDurationMs: number;
   layers: Layer[];
   sensitivity: number;
   smoothing: number;
@@ -231,13 +230,6 @@ interface Props {
   onLocalExport: (fps: number, removeWatermark: boolean) => void;
 }
 
-function formatRecDuration(ms: number): string {
-  if (ms <= 0) return '';
-  const s = Math.floor(ms / 1000);
-  const m = Math.floor(s / 60);
-  return `${m}:${(s % 60).toString().padStart(2, '0')}`;
-}
-
 const FontLabelTypes = {
   system: 'fontGroupSystem',
   builtin: 'fontGroupBuiltin',
@@ -266,7 +258,7 @@ function FontItems({
 }
 
 export default function Sidebar({
-  sourceType, isMicActive, isRecording, recDurationMs,
+  sourceType, isMicActive, isRecording,
   layers, sensitivity, smoothing, backgroundColor, aspectRatio, transform,
   exportResolution, onExportResolutionChange,
   recordFps, onRecordFpsChange, serverExportFps, onServerExportFpsChange, recordQuality, onRecordQualityChange,
@@ -340,22 +332,6 @@ export default function Sidebar({
 
   return (
     <div id="sidebar">
-
-      {/* ── Track / rec status ── */}
-      {(isMicActive || isDisplayActive || isRecording) && (
-        <div className="sb-section">
-          {isMicActive && <div id="track-name">{t('microphone')}</div>}
-          {isDisplayActive && <div id="track-name">{t('displayAudio')}</div>}
-          {isRecording && (
-            <div id="rec-badge">
-              <span id="rec-indicator" />
-              <span>REC</span>
-              {recDurationMs > 0 && <span>{formatRecDuration(recDurationMs)}</span>}
-            </div>
-          )}
-        </div>
-      )}
-
       {/* ── Source ── */}
       <SidebarSection title={t('sectionSource')}>
         <div className="sb-row">
