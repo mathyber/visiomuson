@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>visiomuson — Guide</title>
+  <style>
+    /* ── exact copy of app tokens ── */
+    :root {
+      --bg: #3a3a3a;
+      --surface: #2c2c2c;
+      --surface2: #585858;
+      --accent: #1eff00;
+      --gradient-secondary: #ff1e00;
+      --gradient: linear-gradient(90deg, var(--accent), var(--gradient-secondary));
+      --accent-hover: #857dff;
+      --accent-dim: rgba(99,255,125,0.22);
+      --text: #ffffff;
+      --text-dim: #a5a5a5;
+      --danger: #ff4466;
+      --border: #383838;
+      --border-strong: #696969;
+      --control-h: 24px;
+      --topbar-h: 36px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* ── topbar (mirrors app exactly) ── */
+    #guide-topbar {
+      height: var(--topbar-h);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      gap: 8px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .topbar-logo-link {
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+      padding-right: 4px;
+    }
+    .topbar-logo-link svg { display: block; }
+    .topbar-sep {
+      width: 1px; height: 16px;
+      background: var(--border-strong);
+      flex-shrink: 0;
+    }
+    .topbar-title {
+      font-size: 12px;
+      color: var(--text-dim);
+      font-weight: 600;
+    }
+    .topbar-right-guide {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-guide {
+      height: var(--control-h);
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: 0;
+      background: var(--surface2);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .btn-guide:hover {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .lang-btns { display: flex; gap: 0; }
+    .lang-btns .btn-guide { padding: 0 8px; font-size: 11px; }
+    .lang-btns .btn-guide.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #000;
+      font-weight: 700;
+    }
+
+    /* ── page layout ── */
+    .guide-wrap {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 0 16px 60px;
+    }
+
+    /* ── section labels (like sidebar .sb-label) ── */
+    .guide-section {
+      margin-top: 32px;
+      scroll-margin-top: 52px;
+    }
+    .guide-section-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--text-dim);
+      padding: 20px 0 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .guide-section-label .num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px; height: 18px;
+      background: var(--accent);
+      color: #000;
+      font-size: 10px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .guide-section-label .num.star {
+      background: linear-gradient(135deg, #ffcc00, #ff8800);
+      font-size: 12px;
+    }
+    .guide-section-label .num.faq {
+      background: linear-gradient(135deg, #5566ff, #aa44ff);
+    }
+
+    p { font-size: 13px; color: var(--text); margin-bottom: 10px; }
+    p:last-child { margin-bottom: 0; }
+
+    /* ── steps list ── */
+    .steps { list-style: none; display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+    .steps li { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; }
+    .step-n {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 20px; height: 20px;
+      background: var(--surface2);
+      border: 1px solid var(--border-strong);
+      color: var(--accent);
+      font-size: 10px; font-weight: 700;
+      flex-shrink: 0; margin-top: 1px;
+    }
+
+    /* ── tip / warn blocks ── */
+    .tip, .warn {
+      padding: 8px 12px;
+      font-size: 12px;
+      color: var(--text-dim);
+      border-left: 2px solid var(--accent);
+      background: rgba(30,255,0,0.05);
+      margin: 12px 0;
+    }
+    .warn { border-left-color: #ff9900; background: rgba(255,153,0,0.05); }
+    .tip strong { color: var(--accent); }
+    .warn strong { color: #ff9900; }
+
+    ul.plain { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 10px 0 10px 0; }
+    ul.plain li { font-size: 13px; color: var(--text); padding-left: 12px; position: relative; }
+    ul.plain li::before { content:'–'; position:absolute; left:0; color: var(--accent); }
+
+    kbd {
+      background: var(--surface2);
+      border: 1px solid var(--border-strong);
+      border-bottom-width: 2px;
+      padding: 1px 5px;
+      font-family: monospace;
+      font-size: 11px;
+      color: var(--text);
+    }
+
+    /* ── TOC ── */
+    .toc {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 2px;
+      margin: 16px 0 0;
+    }
+    .toc a {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      text-decoration: none;
+      font-size: 12px;
+      transition: border-color 0.1s, color 0.1s, background 0.1s;
+    }
+    .toc a:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(30,255,0,0.05);
+    }
+    .toc a .n { color: var(--accent); font-weight: 700; font-size: 10px; min-width: 16px; }
+
+    /* ── hotkeys grid ── */
+    .hotkeys-grid {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: 5px 16px;
+      margin: 10px 0;
+    }
+    .hk-key { text-align: right; white-space: nowrap; }
+    .hk-desc { color: var(--text-dim); font-size: 12px; display: flex; align-items: center; }
+
+    /* ── UI mockups using actual CSS components ── */
+    .ui-mock {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      margin: 14px 0;
+      overflow: hidden;
+    }
+    .ui-mock-cap {
+      padding: 5px 10px;
+      font-size: 10px;
+      color: var(--text-dim);
+      border-top: 1px solid var(--border);
+      background: #222;
+      letter-spacing: 0.3px;
+    }
+    .ui-mock-body { padding: 10px 12px; }
+
+    /* sidebar section sim */
+    .sb-sim { display: flex; flex-direction: column; gap: 7px; }
+    .sb-sim-label {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.9px; color: var(--text-dim);
+    }
+    .sb-sim-row { display: flex; gap: 6px; align-items: center; }
+
+    /* button sim */
+    .btn-sim {
+      height: 24px; padding: 0 10px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text); font-size: 11px;
+      display: inline-flex; align-items: center; gap: 4px;
+      white-space: nowrap; cursor: default;
+    }
+    .btn-sim.accent {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .btn-sim.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #000; font-weight: 700;
+    }
+    .btn-sim.danger-outline {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    /* slider sim */
+    .slider-sim-wrap { display: flex; flex-direction: column; gap: 4px; }
+    .slider-sim-header { display: flex; justify-content: space-between; align-items: center; }
+    .slider-sim-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-dim); }
+    .slider-sim-val { font-size: 11px; color: var(--text-dim); }
+    .slider-sim-track { position: relative; height: 4px; background: var(--bg); }
+    .slider-sim-fill { height: 100%; background: var(--accent); }
+    .slider-sim-thumb {
+      position: absolute; top: 50%; transform: translate(-50%,-50%);
+      width: 10px; height: 10px; background: var(--accent);
+      border: 1.5px solid #fff;
+    }
+
+    /* layer row sim */
+    .layer-row {
+      display: flex; align-items: center; gap: 8px;
+      padding: 5px 8px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      cursor: default;
+    }
+    .layer-row.active-layer {
+      background: rgba(30,255,0,0.08);
+      border-color: rgba(30,255,0,0.4);
+    }
+    .layer-color-bar { width: 3px; height: 20px; flex-shrink: 0; }
+    .layer-type-badge {
+      font-size: 9px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.5px; color: var(--text-dim);
+      background: var(--bg); padding: 1px 4px;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .layer-name { font-size: 12px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .layer-actions { display: flex; gap: 4px; flex-shrink: 0; }
+    .layer-action { font-size: 10px; color: var(--text-dim); cursor: pointer; padding: 1px 3px; }
+
+    /* palette swatch sim */
+    .palette-row { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+    .swatch {
+      width: 18px; height: 18px;
+      border: 1px solid rgba(0,0,0,0.3);
+      cursor: default; flex-shrink: 0;
+    }
+    .swatch.active { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    /* topbar sim */
+    .topbar-sim {
+      height: 36px; background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center;
+      padding: 0 10px; gap: 8px;
+    }
+    .topbar-sim-logo {
+      font-size: 10px; font-weight: 700; letter-spacing: 1px;
+      background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text; padding-right: 4px; flex-shrink: 0;
+    }
+    .topbar-sim-sep { width: 1px; height: 16px; background: var(--border-strong); flex-shrink: 0; }
+    .topbar-sim-input {
+      font-size: 12px; font-weight: 600; color: var(--text);
+      background: transparent; border: 1px solid transparent;
+      padding: 2px 5px; min-width: 120px; outline: none;
+    }
+    .topbar-sim-right {
+      margin-left: auto; display: flex; align-items: center; gap: 6px;
+    }
+    .topbar-sim-email { font-size: 11px; color: var(--text-dim); }
+
+    /* canvas area sim */
+    .canvas-sim {
+      background: #1a1a1a;
+      border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      position: relative; overflow: hidden;
+    }
+    .canvas-sim-ratio-16-9 { aspect-ratio: 16/9; }
+
+    /* player bar sim */
+    .player-sim {
+      height: 36px; background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex; align-items: center;
+      padding: 0 10px; gap: 8px;
+    }
+    .timeline-track {
+      flex: 1; height: 4px; background: var(--bg);
+      position: relative; cursor: pointer;
+    }
+    .timeline-fill { height: 100%; background: var(--accent); width: 37%; }
+    .timeline-thumb {
+      position: absolute; top: 50%; left: 37%;
+      transform: translate(-50%,-50%);
+      width: 10px; height: 10px; background: var(--accent);
+      border: 1.5px solid #fff;
+    }
+
+    /* source buttons */
+    .source-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 4px; }
+    .source-btn {
+      padding: 6px 4px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text-dim);
+      font-size: 11px;
+      text-align: center;
+      cursor: default;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+    }
+    .source-btn.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .source-btn-icon { font-size: 14px; }
+
+    /* effect grid */
+    .effect-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+    .effect-card {
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      padding: 8px;
+      cursor: default;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .effect-card.selected { border-color: var(--accent); background: rgba(30,255,0,0.07); }
+    .effect-card-preview {
+      height: 60px; background: #111;
+      display: flex; align-items: flex-end; justify-content: center;
+      gap: 2px; padding: 4px;
+      overflow: hidden; position: relative;
+    }
+    .effect-card-name { font-size: 11px; color: var(--text-dim); }
+    .effect-card.selected .effect-card-name { color: var(--accent); }
+
+    /* spectrum bars preview */
+    .bar-preview { display: flex; align-items: flex-end; gap: 2px; height: 100%; width: 100%; justify-content: center; }
+    .bar { width: 5px; background: var(--accent); flex-shrink: 0; }
+
+    /* circular preview */
+    .circular-preview {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .circular-ring {
+      width: 44px; height: 44px; border-radius: 50%;
+      border: 1.5px solid #00aaff;
+      position: absolute;
+    }
+
+    /* text layer preview */
+    .text-preview {
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: 700; color: #fff;
+      text-shadow: 0 0 8px rgba(255,255,255,0.4);
+      width: 100%; height: 100%;
+    }
+
+    /* section label in sb-sim */
+    .sb-block { display: flex; flex-direction: column; gap: 6px; }
+
+    /* select sim */
+    .select-sim {
+      height: 24px; padding: 0 8px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text-dim);
+      font-size: 11px;
+      display: inline-flex; align-items: center; gap: 4px;
+      white-space: nowrap;
+    }
+
+    /* mode card */
+    .mode-card {
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      padding: 10px 12px;
+      display: flex; align-items: flex-start; gap: 10px; flex: 1;
+    }
+    .mode-card.selected { border-color: var(--accent); background: rgba(30,255,0,0.07); }
+    .mode-radio {
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 1.5px solid var(--border-strong);
+      flex-shrink: 0; margin-top: 2px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .mode-radio.on { border-color: var(--accent); }
+    .mode-radio.on::after { content:''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+    .mode-card-title { font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+    .mode-card.selected .mode-card-title { color: var(--accent); }
+    .mode-card-desc { font-size: 11px; color: var(--text-dim); line-height: 1.4; }
+
+    /* dropdown sim */
+    .dropdown-sim {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+      min-width: 220px;
+    }
+    .dropdown-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 7px 10px;
+      font-size: 12px; cursor: default;
+      gap: 8px;
+    }
+    .dropdown-item:hover, .dropdown-item.active { background: var(--bg); }
+    .dropdown-item.active .dropdown-item-name { color: var(--accent); }
+    .dropdown-item-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dropdown-item-date { font-size: 10px; color: var(--text-dim); flex-shrink: 0; }
+    .dropdown-item-del { font-size: 10px; color: var(--text-dim); flex-shrink: 0; }
+
+    /* faq accordion */
+    details {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      margin-bottom: 2px;
+    }
+    details > summary {
+      padding: 9px 12px;
+      cursor: pointer;
+      font-size: 12px; font-weight: 600;
+      display: flex; align-items: center; gap: 8px;
+      list-style: none;
+      user-select: none;
+    }
+    details > summary::-webkit-details-marker { display: none; }
+    details > summary::before {
+      content: '▶';
+      color: var(--accent);
+      font-size: 9px;
+      transition: transform 0.15s;
+      flex-shrink: 0;
+    }
+    details[open] > summary::before { transform: rotate(90deg); }
+    details > summary:hover { background: rgba(30,255,0,0.05); }
+    details .faq-body {
+      padding: 0 12px 12px;
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.6;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+    }
+
+    /* i18n — controlled via data-lang attribute on <html> */
+    .ru { display: none; }
+    .block-ru { display: none; }
+    .flex-ru { display: none; }
+
+    [data-lang="ru"] .ru { display: inline; }
+    [data-lang="ru"] .en { display: none; }
+    [data-lang="ru"] .block-ru { display: block; }
+    [data-lang="ru"] .block-en { display: none; }
+    [data-lang="ru"] .flex-ru { display: flex; }
+    [data-lang="ru"] .flex-en { display: none; }
+
+    /* full-layout preview (interface overview) */
+    .layout-preview {
+      display: grid;
+      grid-template-rows: 36px 1fr 36px;
+      grid-template-columns: 200px 1fr;
+      height: 340px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      background: var(--bg);
+      margin: 14px 0;
+      position: relative;
+    }
+    .lp-topbar {
+      grid-column: 1 / -1;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center;
+      padding: 0 10px; gap: 8px;
+      font-size: 11px;
+    }
+    .lp-sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 8px;
+      overflow: hidden;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .lp-canvas {
+      background: #1a1a1a;
+      display: flex; align-items: center; justify-content: center;
+      position: relative; overflow: hidden;
+    }
+    .lp-playerbar {
+      grid-column: 1 / -1;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex; align-items: center;
+      padding: 0 10px; gap: 8px;
+      font-size: 11px;
+    }
+    /* zone labels */
+    .zone-label {
+      position: absolute;
+      background: var(--accent);
+      color: #000;
+      font-size: 9px; font-weight: 800;
+      padding: 2px 5px;
+      z-index: 10;
+    }
+    .zone-label.tl { top: 2px; left: 2px; }
+    .zone-label.inline {
+      position: static;
+      display: inline-block;
+      margin-right: 4px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── topbar (mirrors app) ── -->
+<div id="guide-topbar">
+  <a class="topbar-logo-link" href="/">
+    <svg viewBox="0 0 4137 455" height="12" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="4137" y2="0">
+          <stop offset="40%" stop-color="var(--accent)"/>
+          <stop offset="100%" stop-color="var(--gradient-secondary)"/>
+        </linearGradient>
+      </defs>
+      <path fill="url(#lg)" d="M228.472 451.389L0 13.8888H134.028L199.306 147.917C205.324 159.491 210.88 171.065 215.972 182.639C221.065 193.75 226.157 206.482 231.25 220.833C236.343 206.482 241.435 193.75 246.528 182.639C251.62 171.065 257.176 159.491 263.194 147.917L328.472 13.8888H456.944L228.472 451.389Z"/>
+      <path fill="url(#lg)" d="M507.899 430.556V13.8888H628.733V430.556H507.899Z"/>
+      <path fill="url(#lg)" d="M858.16 444.444C829.919 444.444 801.215 439.815 772.049 430.556C743.345 421.296 720.891 408.796 704.688 393.056L734.549 279.167C747.975 297.685 766.493 313.889 790.104 327.778C814.178 341.667 838.947 348.611 864.41 348.611C881.539 348.611 893.808 345.37 901.215 338.889C909.086 332.407 913.021 324.537 913.021 315.278C913.021 304.63 909.086 296.991 901.215 292.361C893.345 287.268 885.243 283.102 876.91 279.861L818.576 257.639C805.613 252.546 790.799 245.602 774.132 236.806C757.465 228.009 742.882 215.509 730.382 199.306C718.345 183.102 712.326 161.806 712.326 135.417C712.326 111.343 718.345 89.1204 730.382 68.75C742.419 48.3796 759.78 31.9444 782.465 19.4445C805.613 6.4815 833.391 0 865.799 0C895.891 0 923.9 5.09253 949.826 15.2777C976.215 25.4629 995.428 36.8056 1007.47 49.3055L979.688 159.028C963.947 138.657 945.197 123.148 923.438 112.5C902.141 101.389 881.771 95.8334 862.326 95.8334C847.512 95.8334 836.632 98.8426 829.688 104.861C822.743 110.88 819.271 117.824 819.271 125.694C819.271 131.713 821.586 137.731 826.215 143.75C831.308 149.306 839.641 154.398 851.215 159.028L905.382 179.167C921.123 184.722 937.789 192.13 955.382 201.389C973.438 210.648 988.715 223.611 1001.22 240.278C1013.72 256.481 1019.97 278.935 1019.97 307.639C1019.97 347.917 1004.92 380.787 974.826 406.25C945.197 431.713 906.308 444.444 858.16 444.444Z"/>
+      <path fill="url(#lg)" d="M1090.91 430.556V13.8888H1211.74V430.556H1090.91Z"/>
+      <path fill="url(#lg)" d="M1508.53 444.444C1467.32 444.444 1429.59 434.491 1395.33 414.583C1361.07 394.676 1333.76 367.824 1313.39 334.028C1293.48 300.231 1283.53 262.963 1283.53 222.222C1283.53 181.019 1293.48 143.75 1313.39 110.417C1333.76 76.6203 1361.07 49.7685 1395.33 29.8611C1429.59 9.95369 1467.32 0 1508.53 0C1550.2 0 1587.93 9.95369 1621.72 29.8611C1655.98 49.7685 1683.07 76.6203 1702.97 110.417C1723.34 143.75 1733.53 181.019 1733.53 222.222C1733.53 262.963 1723.34 300.231 1702.97 334.028C1683.07 367.824 1655.98 394.676 1621.72 414.583C1587.93 434.491 1550.2 444.444 1508.53 444.444ZM1508.53 336.111C1529.36 336.111 1548.11 331.019 1564.78 320.833C1581.91 310.648 1595.33 296.991 1605.06 279.861C1615.24 262.268 1620.33 243.056 1620.33 222.222C1620.33 200.926 1615.24 181.713 1605.06 164.583C1595.33 147.454 1581.91 133.796 1564.78 123.611C1548.11 113.426 1529.36 108.333 1508.53 108.333C1487.7 108.333 1468.71 113.426 1451.58 123.611C1434.92 133.796 1421.49 147.454 1411.31 164.583C1401.58 181.713 1396.72 200.926 1396.72 222.222C1396.72 243.056 1401.58 262.268 1411.31 279.861C1421.49 296.991 1434.92 310.648 1451.58 320.833C1468.71 331.019 1487.7 336.111 1508.53 336.111Z"/>
+      <path fill="url(#lg)" d="M2636.84 448.445C2607.67 448.445 2580.13 441.5 2554.2 427.611C2528.28 413.26 2507.21 392.658 2491.01 365.806C2475.27 338.491 2467.4 305.621 2467.4 267.195V17.889H2588.23V251.223C2588.23 274.371 2595.17 294.972 2609.06 313.028C2623.42 331.084 2643.32 340.111 2668.79 340.111C2689.62 340.111 2708.14 332.704 2724.34 317.889C2741.01 302.611 2749.34 280.852 2749.34 252.611V17.889H2870.17V434.556H2760.45V390.806C2745.64 409.324 2727.35 423.676 2705.59 433.861C2684.3 443.584 2661.38 448.445 2636.84 448.445Z"/>
+      <path fill="url(#lg)" d="M3098.86 448.445C3070.62 448.445 3041.92 443.815 3012.75 434.556C2984.05 425.297 2961.6 412.797 2945.39 397.056L2975.25 283.167C2988.68 301.685 3007.2 317.889 3030.81 331.778C3054.88 345.667 3079.65 352.611 3105.11 352.611C3122.24 352.611 3134.51 349.371 3141.92 342.889C3149.79 336.408 3153.72 328.537 3153.72 319.278C3153.72 308.63 3149.79 300.991 3141.92 296.361C3134.05 291.269 3125.95 287.102 3117.61 283.861L3059.28 261.639C3046.32 256.546 3031.5 249.602 3014.84 240.806C2998.17 232.009 2983.59 219.509 2971.09 203.306C2959.05 187.102 2953.03 165.806 2953.03 139.417C2953.03 115.343 2959.05 93.1206 2971.09 72.7502C2983.12 52.3799 3000.48 35.9447 3023.17 23.4447C3046.32 10.4817 3074.1 4.00024 3106.5 4.00024C3136.6 4.00024 3164.6 9.09277 3190.53 19.278C3216.92 29.4631 3236.13 40.8058 3248.17 53.3058L3220.39 163.028C3204.65 142.658 3185.9 127.148 3164.14 116.5C3142.85 105.389 3122.47 99.8336 3103.03 99.8336C3088.22 99.8336 3077.34 102.843 3070.39 108.861C3063.45 114.88 3059.97 121.824 3059.97 129.695C3059.97 135.713 3062.29 141.732 3066.92 147.75C3072.01 153.306 3080.35 158.398 3091.92 163.028L3146.09 183.167C3161.83 188.722 3178.49 196.13 3196.09 205.389C3214.14 214.648 3229.42 227.611 3241.92 244.278C3254.42 260.482 3260.67 282.935 3260.67 311.639C3260.67 351.917 3245.62 384.787 3215.53 410.25C3185.9 435.713 3147.01 448.445 3098.86 448.445Z"/>
+      <path fill="url(#lg)" d="M3534.39 448.445C3493.19 448.445 3455.45 438.491 3421.19 418.584C3386.94 398.676 3359.62 371.824 3339.25 338.028C3319.34 304.232 3309.39 266.963 3309.39 226.223C3309.39 185.019 3319.34 147.75 3339.25 114.417C3359.62 80.6206 3386.94 53.7687 3421.19 33.8613C3455.45 13.9539 3493.19 4.00024 3534.39 4.00024C3576.06 4.00024 3613.79 13.9539 3647.58 33.8613C3681.84 53.7687 3708.93 80.6206 3728.83 114.417C3749.2 147.75 3759.39 185.019 3759.39 226.223C3759.39 266.963 3749.2 304.232 3728.83 338.028C3708.93 371.824 3681.84 398.676 3647.58 418.584C3613.79 438.491 3576.06 448.445 3534.39 448.445ZM3534.39 340.111C3555.22 340.111 3573.97 335.019 3590.64 324.834C3607.77 314.648 3621.19 300.991 3630.92 283.861C3641.1 266.269 3646.19 247.056 3646.19 226.223C3646.19 204.926 3641.1 185.713 3630.92 168.584C3621.19 151.454 3607.77 137.797 3590.64 127.611C3573.97 117.426 3555.22 112.334 3534.39 112.334C3513.56 112.334 3494.57 117.426 3477.44 127.611C3460.78 137.797 3447.35 151.454 3437.17 168.584C3427.44 185.713 3422.58 204.926 3422.58 226.223C3422.58 247.056 3427.44 266.269 3437.17 283.861C3447.35 300.991 3460.78 314.648 3477.44 324.834C3494.57 335.019 3513.56 340.111 3534.39 340.111Z"/>
+      <path fill="url(#lg)" d="M2238.25 10.5565L2457 429.557H2328.67L2266.17 301.196C2260.41 290.111 2255.09 279.027 2250.22 267.942C2245.34 257.301 2240.46 245.108 2235.59 231.363C2230.71 245.108 2225.84 257.301 2220.96 267.942C2216.09 279.027 2210.77 290.111 2205 301.196L2142.5 429.557H2019.5L2238.25 10.5565Z"/>
+      <path fill="url(#lg)" d="M1923.75 10.5565L2142.5 429.557H2014.18L1951.68 301.196C1945.91 290.111 1940.6 279.027 1935.72 267.942C1930.84 257.301 1925.97 245.108 1921.09 231.363C1916.22 245.108 1911.34 257.301 1906.46 267.942C1901.59 279.027 1896.27 290.111 1890.51 301.196L1828.01 429.557H1705L1923.75 10.5565Z"/>
+      <path fill="url(#lg)" d="M2019.5 429.557H2142.5L2081 311.753L2019.5 429.557Z"/>
+      <path fill="url(#lg)" d="M4137 455L3876 190L3915 200V440.906H3805V4L4033 213.5V18.0938H4137V455Z"/>
+    </svg>
+  </a>
+  <div class="topbar-sep"></div>
+  <span class="topbar-title"><span class="en">User Guide</span><span class="ru">Руководство пользователя</span></span>
+  <div class="topbar-right-guide">
+    <div class="lang-btns">
+      <button class="btn-guide active" onclick="setLang('en')">EN</button>
+      <button class="btn-guide" onclick="setLang('ru')">RU</button>
+    </div>
+    <a class="btn-guide" href="/">← <span class="en">Back to app</span><span class="ru">В приложение</span></a>
+  </div>
+</div>
+
+<!-- ── content ── -->
+<div class="guide-wrap">
+
+  <!-- TOC -->
+  <div class="guide-section" id="toc">
+    <div class="guide-section-label">
+      <span class="en">Contents</span><span class="ru">Содержание</span>
+    </div>
+    <nav class="toc">
+      <a href="#qs"><span class="n">★</span><span class="en">Quick Start</span><span class="ru">Быстрый старт</span></a>
+      <a href="#s1"><span class="n">1</span><span class="en">Interface Overview</span><span class="ru">Обзор интерфейса</span></a>
+      <a href="#s2"><span class="n">2</span><span class="en">Loading Audio</span><span class="ru">Загрузка аудио</span></a>
+      <a href="#s3"><span class="n">3</span><span class="en">Effects</span><span class="ru">Эффекты</span></a>
+      <a href="#s4"><span class="n">4</span><span class="en">Layers</span><span class="ru">Слои</span></a>
+      <a href="#s4t"><span class="n">4a</span><span class="en">Text Layers</span><span class="ru">Текстовые слои</span></a>
+      <a href="#s4i"><span class="n">4b</span><span class="en">Image Layers</span><span class="ru">Слои-изображения</span></a>
+      <a href="#s5"><span class="n">5</span><span class="en">Playback</span><span class="ru">Воспроизведение</span></a>
+      <a href="#s6"><span class="n">6</span><span class="en">Canvas Transform</span><span class="ru">Трансформ холста</span></a>
+      <a href="#s7"><span class="n">7</span><span class="en">Export Video</span><span class="ru">Экспорт видео</span></a>
+      <a href="#s8"><span class="n">8</span><span class="en">Projects</span><span class="ru">Проекты</span></a>
+      <a href="#s9"><span class="n">9</span><span class="en">Shortcuts</span><span class="ru">Горячие клавиши</span></a>
+      <a href="#faq"><span class="n">?</span><span class="en">FAQ</span><span class="ru">FAQ</span></a>
+    </nav>
+  </div>
+
+  <!-- ★ Quick Start -->
+  <div class="guide-section" id="qs">
+    <div class="guide-section-label"><span class="num star">★</span><span class="en">Quick Start — first video in 5 steps</span><span class="ru">Быстрый старт — первое видео за 5 шагов</span></div>
+    <ol class="steps">
+      <li><span class="step-n">1</span><span><span class="en"><strong>Load audio.</strong> Drag an MP3/WAV onto the canvas, or click <em>Load File</em> in the sidebar.</span><span class="ru"><strong>Загрузи аудио.</strong> Перетащи MP3/WAV на холст или нажми <em>Load File</em> в сайдбаре.</span></span></li>
+      <li><span class="step-n">2</span><span><span class="en"><strong>Pick an effect.</strong> In the Layers section click <em>+ Effect</em>, choose e.g. <em>Spectrum Bars</em>.</span><span class="ru"><strong>Выбери эффект.</strong> В разделе Layers нажми <em>+ Effect</em>, выбери <em>Spectrum Bars</em>.</span></span></li>
+      <li><span class="step-n">3</span><span><span class="en"><strong>Press Play.</strong> Hit <kbd>Space</kbd> and watch the visualizer react to your music.</span><span class="ru"><strong>Нажми Play.</strong> Нажми <kbd>Пробел</kbd> и смотри реакцию на музыку.</span></span></li>
+      <li><span class="step-n">4</span><span><span class="en"><strong>Adjust colours.</strong> Click a palette swatch or drag the Sensitivity slider to taste.</span><span class="ru"><strong>Настрой цвета.</strong> Кликни на палитру или подвинь ползунок Sensitivity.</span></span></li>
+      <li><span class="step-n">5</span><span><span class="en"><strong>Export.</strong> Scroll to <em>Output</em> in the sidebar → choose resolution → <em>Export Video</em>. File downloads automatically.</span><span class="ru"><strong>Экспортируй.</strong> Прокрути до <em>Output</em> → выбери разрешение → <em>Export Video</em>. Файл скачается сам.</span></span></li>
+    </ol>
+    <div class="tip"><strong><span class="en">Total time:</span><span class="ru">Итого:</span></strong> <span class="en">under 2 minutes from opening the app to downloading your first video.</span><span class="ru">менее 2 минут от открытия приложения до скачивания первого видео.</span></div>
+  </div>
+
+  <!-- 1. Interface Overview -->
+  <div class="guide-section" id="s1">
+    <div class="guide-section-label"><span class="num">1</span><span class="en">Interface Overview</span><span class="ru">Обзор интерфейса</span></div>
+    <div class="block-en"><p>Four zones make up the interface:</p></div>
+    <div class="block-ru"><p>Интерфейс состоит из четырёх зон:</p></div>
+
+    <!-- Full layout mockup using real CSS -->
+    <div class="layout-preview">
+      <!-- A: topbar -->
+      <div class="lp-topbar">
+        <span class="zone-label inline">A</span>
+        <span style="font-size:10px;font-weight:700;background:var(--gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">visiomuson</span>
+        <div style="width:1px;height:14px;background:var(--border-strong);"></div>
+        <div style="display:flex;gap:4px;">
+          <div class="btn-sim" style="width:24px;padding:0;justify-content:center;">⊞</div>
+          <div class="btn-sim" style="width:24px;padding:0;justify-content:center;">+</div>
+          <div class="btn-sim" style="width:24px;padding:0;justify-content:center;">💾</div>
+        </div>
+        <span style="font-size:11px;font-weight:600;color:var(--text);">My Project</span>
+        <div style="margin-left:auto;display:flex;gap:6px;align-items:center;">
+          <div class="select-sim" style="width:50px;">EN ▾</div>
+          <div class="btn-sim" style="width:24px;padding:0;">⚙</div>
+          <div class="btn-sim" style="width:24px;padding:0;">?</div>
+          <div class="btn-sim" style="width:24px;padding:0;">→</div>
+        </div>
+      </div>
+      <!-- B: sidebar -->
+      <div class="lp-sidebar" style="position:relative;">
+        <span class="zone-label tl">B</span>
+        <div style="margin-top:14px;">
+          <div class="sb-sim-label" style="margin-bottom:4px;">Source</div>
+          <div class="source-grid" style="grid-template-columns:repeat(2,1fr);">
+            <div class="source-btn active"><div class="source-btn-icon">📁</div><div>File</div></div>
+            <div class="source-btn"><div class="source-btn-icon">🎙</div><div>Mic</div></div>
+          </div>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:6px;">
+          <div class="sb-sim-label" style="margin-bottom:4px;">Layers</div>
+          <div class="layer-row active-layer" style="margin-bottom:3px;">
+            <div class="layer-color-bar" style="background:var(--accent);"></div>
+            <span class="layer-type-badge">FX</span>
+            <span class="layer-name">Spectrum Bars</span>
+          </div>
+          <div class="layer-row" style="margin-bottom:3px;">
+            <div class="layer-color-bar" style="background:#888;"></div>
+            <span class="layer-type-badge">IMG</span>
+            <span class="layer-name">logo.png</span>
+          </div>
+          <div class="layer-row">
+            <div class="layer-color-bar" style="background:#888;"></div>
+            <span class="layer-type-badge">TXT</span>
+            <span class="layer-name">Song Title</span>
+          </div>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:6px;">
+          <div class="sb-sim-label" style="margin-bottom:4px;">Output</div>
+          <div class="btn-sim primary" style="font-size:10px;">Export Video</div>
+        </div>
+      </div>
+      <!-- C: canvas -->
+      <div class="lp-canvas" style="position:relative;">
+        <span class="zone-label tl">C</span>
+        <!-- spectrum bars decoration -->
+        <div style="display:flex;align-items:flex-end;gap:3px;height:120px;padding:0 20px;">
+          <div style="width:8px;height:55%;background:var(--accent);opacity:0.9;"></div>
+          <div style="width:8px;height:80%;background:var(--accent);opacity:0.9;"></div>
+          <div style="width:8px;height:95%;background:var(--accent);opacity:0.9;"></div>
+          <div style="width:8px;height:100%;background:var(--accent);opacity:0.9;"></div>
+          <div style="width:8px;height:78%;background:var(--accent);opacity:0.9;"></div>
+          <div style="width:8px;height:60%;background:var(--accent);opacity:0.9;"></div>
+          <div style="width:8px;height:42%;background:var(--accent);opacity:0.9;"></div>
+          <div style="width:8px;height:58%;background:var(--accent);opacity:0.9;"></div>
+          <div style="width:8px;height:72%;background:var(--accent);opacity:0.9;"></div>
+          <div style="width:8px;height:88%;background:var(--accent);opacity:0.9;"></div>
+          <div style="width:8px;height:65%;background:var(--accent);opacity:0.9;"></div>
+          <div style="width:8px;height:48%;background:var(--accent);opacity:0.9;"></div>
+          <div style="width:8px;height:35%;background:var(--accent);opacity:0.9;"></div>
+          <div style="width:8px;height:28%;background:var(--accent);opacity:0.9;"></div>
+        </div>
+        <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:18px;font-weight:700;color:#fff;text-shadow:0 0 12px rgba(255,255,255,0.5);white-space:nowrap;">Song Title</div>
+      </div>
+      <!-- D: playerbar -->
+      <div class="lp-playerbar">
+        <span class="zone-label inline">D</span>
+        <div class="btn-sim" style="width:24px;padding:0;color:var(--accent);">▶</div>
+        <div class="btn-sim" style="width:24px;padding:0;">↺</div>
+        <div class="timeline-track" style="flex:1;">
+          <div class="timeline-fill"></div>
+          <div class="timeline-thumb"></div>
+        </div>
+        <span style="font-size:10px;color:var(--text-dim);">1:24 / 3:45</span>
+        <div style="margin-left:auto;display:flex;gap:6px;align-items:center;">
+          <div class="select-sim">720p ▾</div>
+          <div class="btn-sim" style="width:24px;padding:0;">⛶</div>
+        </div>
+      </div>
+    </div>
+    <p style="font-size:11px;color:var(--text-dim);">
+      <span class="en"><strong style="color:var(--accent)">A</strong> — top bar &nbsp;|&nbsp; <strong style="color:var(--accent)">B</strong> — sidebar (all controls) &nbsp;|&nbsp; <strong style="color:var(--accent)">C</strong> — canvas (live preview) &nbsp;|&nbsp; <strong style="color:var(--accent)">D</strong> — player bar</span>
+      <span class="ru"><strong style="color:var(--accent)">A</strong> — верхняя панель &nbsp;|&nbsp; <strong style="color:var(--accent)">B</strong> — сайдбар (все настройки) &nbsp;|&nbsp; <strong style="color:var(--accent)">C</strong> — холст (живой просмотр) &nbsp;|&nbsp; <strong style="color:var(--accent)">D</strong> — плеер</span>
+    </p>
+  </div>
+
+  <!-- 2. Loading Audio -->
+  <div class="guide-section" id="s2">
+    <div class="guide-section-label"><span class="num">2</span><span class="en">Loading Audio</span><span class="ru">Загрузка аудио</span></div>
+    <div class="block-en"><p>Three sources are available in the <strong>Source</strong> section:</p></div>
+    <div class="block-ru"><p>В разделе <strong>Source</strong> доступны три источника:</p></div>
+
+    <div class="ui-mock">
+      <div class="ui-mock-body">
+        <div class="sb-block">
+          <div class="sb-sim-label">Source</div>
+          <div class="source-grid">
+            <div class="source-btn active"><div class="source-btn-icon">📁</div><div class="en">Load File</div><div class="ru">Файл</div></div>
+            <div class="source-btn"><div class="source-btn-icon">🎙</div><div class="en">Mic</div><div class="ru">Микрофон</div></div>
+            <div class="source-btn"><div class="source-btn-icon">🖥</div><div class="en">System Audio</div><div class="ru">Системное аудио</div></div>
+            <div class="source-btn"><div class="source-btn-icon">🎵</div><div class="en">Demo</div><div class="ru">Демо</div></div>
+          </div>
+          <div style="border:1px dashed var(--border-strong);padding:12px;text-align:center;font-size:11px;color:var(--border-strong);">
+            <span class="en">Drop audio file here (mp3, wav, flac, ogg…)</span>
+            <span class="ru">Перетащи аудиофайл сюда (mp3, wav, flac, ogg…)</span>
+          </div>
+        </div>
+      </div>
+      <div class="ui-mock-cap"><span class="en">Source section in the sidebar</span><span class="ru">Секция Source в сайдбаре</span></div>
+    </div>
+    <div class="tip"><strong><span class="en">Tip:</span><span class="ru">Совет:</span></strong> <span class="en">Drag &amp; drop works anywhere on the canvas — no need to find the button.</span><span class="ru">Перетаскивание работает в любую точку холста.</span></div>
+  </div>
+
+  <!-- 3. Effects -->
+  <div class="guide-section" id="s3">
+    <div class="guide-section-label"><span class="num">3</span><span class="en">Visual Effects</span><span class="ru">Визуальные эффекты</span></div>
+    <div class="block-en"><p>Click <strong>+ Effect</strong> to open the picker. Ten effects are available:</p></div>
+    <div class="block-ru"><p>Нажми <strong>+ Effect</strong>, чтобы открыть выбор эффекта. Доступно десять:</p></div>
+
+    <div class="ui-mock">
+      <div class="ui-mock-body">
+        <div class="effect-grid">
+          <!-- Spectrum Bars -->
+          <div class="effect-card selected">
+            <div class="effect-card-preview">
+              <div class="bar-preview">
+                <div class="bar" style="height:45%"></div><div class="bar" style="height:70%"></div><div class="bar" style="height:90%"></div>
+                <div class="bar" style="height:100%"></div><div class="bar" style="height:75%"></div><div class="bar" style="height:60%"></div>
+                <div class="bar" style="height:40%"></div><div class="bar" style="height:55%"></div><div class="bar" style="height:80%"></div>
+                <div class="bar" style="height:30%"></div>
+              </div>
+            </div>
+            <div class="effect-card-name"><span class="en">Spectrum Bars</span><span class="ru">Спектр (столбцы)</span></div>
+          </div>
+          <!-- Waveform -->
+          <div class="effect-card">
+            <div class="effect-card-preview" style="align-items:center;">
+              <svg width="100%" height="40" style="overflow:visible">
+                <polyline points="4,20 16,10 28,30 40,8 52,25 64,12 76,28 88,15 100,22 112,9" fill="none" stroke="#ff8800" stroke-width="2"/>
+              </svg>
+            </div>
+            <div class="effect-card-name"><span class="en">Waveform</span><span class="ru">Волновая форма</span></div>
+          </div>
+          <!-- Circular -->
+          <div class="effect-card">
+            <div class="effect-card-preview">
+              <div class="circular-preview">
+                <div class="circular-ring" style="width:52px;height:52px;border-color:#00aaff;"></div>
+                <div class="circular-ring" style="width:36px;height:36px;border-color:#0066ff;"></div>
+                <div class="circular-ring" style="width:20px;height:20px;border-color:#00ccff;"></div>
+              </div>
+            </div>
+            <div class="effect-card-name"><span class="en">Circular</span><span class="ru">Круговой спектр</span></div>
+          </div>
+          <!-- Neon Grid -->
+          <div class="effect-card">
+            <div class="effect-card-preview" style="padding:0;overflow:hidden;">
+              <svg width="100%" height="100%" style="position:absolute;inset:0">
+                <defs><pattern id="grid" width="12" height="12" patternUnits="userSpaceOnUse">
+                  <path d="M 12 0 L 0 0 0 12" fill="none" stroke="#00ffaa" stroke-width="0.5" opacity="0.6"/>
+                </pattern></defs>
+                <rect width="100%" height="100%" fill="url(#grid)"/>
+              </svg>
+            </div>
+            <div class="effect-card-name"><span class="en">Neon Grid</span><span class="ru">Неоновая сетка</span></div>
+          </div>
+          <!-- Hypno Vortex -->
+          <div class="effect-card">
+            <div class="effect-card-preview">
+              <div class="circular-preview">
+                <div style="width:50px;height:50px;border-radius:50%;border:3px solid #aa00ff;border-top-color:transparent;position:absolute;"></div>
+                <div style="width:34px;height:34px;border-radius:50%;border:2px solid #ff00aa;border-bottom-color:transparent;position:absolute;"></div>
+                <div style="width:18px;height:18px;border-radius:50%;background:rgba(170,0,255,0.4);position:absolute;"></div>
+              </div>
+            </div>
+            <div class="effect-card-name"><span class="en">Hypno Vortex</span><span class="ru">Гипнотический вихрь</span></div>
+          </div>
+          <!-- Color Smoke -->
+          <div class="effect-card">
+            <div class="effect-card-preview">
+              <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 40% 60%, rgba(255,68,0,0.4) 0%, transparent 60%), radial-gradient(ellipse at 60% 40%, rgba(255,0,136,0.3) 0%, transparent 60%), radial-gradient(ellipse at 50% 50%, rgba(255,170,0,0.25) 0%, transparent 50%);"></div>
+            </div>
+            <div class="effect-card-name"><span class="en">Color Smoke</span><span class="ru">Цветной дым</span></div>
+          </div>
+          <!-- Fire -->
+          <div class="effect-card">
+            <div class="effect-card-preview">
+              <div style="position:absolute;bottom:0;left:0;right:0;height:80%;background:linear-gradient(to top, #ff4400, #ff8800 40%, #ffcc00 70%, transparent);opacity:0.8;"></div>
+            </div>
+            <div class="effect-card-name"><span class="en">Fire</span><span class="ru">Огонь</span></div>
+          </div>
+          <!-- Tunnel Ribbons -->
+          <div class="effect-card">
+            <div class="effect-card-preview">
+              <div class="circular-preview">
+                <div style="width:56px;height:30px;border-radius:50%;border:1px solid #0044ff;position:absolute;"></div>
+                <div style="width:42px;height:22px;border-radius:50%;border:1px solid #0088ff;position:absolute;"></div>
+                <div style="width:28px;height:14px;border-radius:50%;border:1px solid #00ccff;position:absolute;"></div>
+                <div style="width:14px;height:7px;border-radius:50%;border:1px solid #00ffff;position:absolute;"></div>
+              </div>
+            </div>
+            <div class="effect-card-name"><span class="en">Tunnel Ribbons</span><span class="ru">Тоннельные ленты</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="ui-mock-cap"><span class="en">Effect picker — click a card to add it as a new layer</span><span class="ru">Выбор эффекта — нажми на карточку, чтобы добавить слой</span></div>
+    </div>
+
+    <div class="block-en">
+      <p>After picking an effect, its settings appear in the sidebar:</p>
+      <ul class="plain">
+        <li><strong>Palette</strong> — click a swatch to switch colour scheme, or choose <em>Custom</em> to build your own.</li>
+        <li><strong>Sensitivity</strong> — how strongly the effect reacts to the audio.</li>
+        <li><strong>Smoothing</strong> — slows changes for a smoother animation.</li>
+        <li><strong>Opacity &amp; Blend</strong> — transparency and compositing mode for this layer.</li>
+      </ul>
+    </div>
+    <div class="block-ru">
+      <p>После выбора эффекта его настройки появятся в сайдбаре:</p>
+      <ul class="plain">
+        <li><strong>Palette (Палитра)</strong> — кликни на свотч, чтобы сменить цветовую схему, или выбери <em>Custom</em> для своей.</li>
+        <li><strong>Sensitivity (Чувствительность)</strong> — насколько сильно эффект реагирует на аудио.</li>
+        <li><strong>Smoothing (Сглаживание)</strong> — замедляет изменения для плавной анимации.</li>
+        <li><strong>Opacity &amp; Blend</strong> — прозрачность и режим наложения слоя.</li>
+      </ul>
+    </div>
+
+    <div class="ui-mock">
+      <div class="ui-mock-body">
+        <div class="sb-block">
+          <div class="sb-sim-label"><span class="en">Palette</span><span class="ru">Палитра</span></div>
+          <div class="palette-row">
+            <div class="swatch" style="background:#ff2200;"></div>
+            <div class="swatch" style="background:#ff8800;"></div>
+            <div class="swatch" style="background:#ffee00;"></div>
+            <div class="swatch active" style="background:#1eff00;"></div>
+            <div class="swatch" style="background:#0088ff;"></div>
+            <div class="swatch" style="background:#aa00ff;"></div>
+            <div class="swatch" style="background:#ffffff;"></div>
+            <div class="btn-sim" style="font-size:10px;margin-left:4px;">Custom</div>
+          </div>
+          <div class="slider-sim-wrap">
+            <div class="slider-sim-header">
+              <span class="slider-sim-label"><span class="en">Sensitivity</span><span class="ru">Чувствительность</span></span>
+              <span class="slider-sim-val">0.7</span>
+            </div>
+            <div class="slider-sim-track">
+              <div class="slider-sim-fill" style="width:70%;"></div>
+              <div class="slider-sim-thumb" style="left:70%;"></div>
+            </div>
+          </div>
+          <div class="slider-sim-wrap">
+            <div class="slider-sim-header">
+              <span class="slider-sim-label"><span class="en">Smoothing</span><span class="ru">Сглаживание</span></span>
+              <span class="slider-sim-val">0.4</span>
+            </div>
+            <div class="slider-sim-track">
+              <div class="slider-sim-fill" style="width:40%;"></div>
+              <div class="slider-sim-thumb" style="left:40%;"></div>
+            </div>
+          </div>
+          <div class="sb-sim-row">
+            <span style="font-size:11px;color:var(--text-dim);"><span class="en">Opacity</span><span class="ru">Непрозрачность</span></span>
+            <div class="slider-sim-track" style="flex:1;">
+              <div class="slider-sim-fill" style="width:100%;"></div>
+              <div class="slider-sim-thumb" style="left:100%;"></div>
+            </div>
+            <div class="select-sim" style="min-width:80px;">Screen ▾</div>
+          </div>
+        </div>
+      </div>
+      <div class="ui-mock-cap"><span class="en">Effect layer settings — palette, sensitivity, smoothing, opacity, blend mode</span><span class="ru">Настройки слоя-эффекта — палитра, чувствительность, сглаживание, непрозрачность, режим</span></div>
+    </div>
+  </div>
+
+  <!-- 4. Layers -->
+  <div class="guide-section" id="s4">
+    <div class="guide-section-label"><span class="num">4</span><span class="en">Layers</span><span class="ru">Слои</span></div>
+    <div class="block-en"><p>Layers stack on top of each other to build the final image. Three types:</p></div>
+    <div class="block-ru"><p>Слои накладываются друг на друга и образуют итоговую картинку. Три типа:</p></div>
+    <ol class="steps">
+      <li><span class="step-n">FX</span><span><span class="en"><strong>Effect</strong> — audio-reactive animation (spectrum, fire, etc.).</span><span class="ru"><strong>Effect</strong> — аудио-реактивная анимация (спектр, огонь и т. д.).</span></span></li>
+      <li><span class="step-n">IMG</span><span><span class="en"><strong>Image</strong> — upload PNG/JPG logo or background. Enable Pulse to react to the beat.</span><span class="ru"><strong>Image</strong> — PNG/JPG логотип или фон. Включи Pulse, чтобы реагировал на бит.</span></span></li>
+      <li><span class="step-n">TXT</span><span><span class="en"><strong>Text</strong> — text overlay with custom font, size, colour, bold/italic, stroke.</span><span class="ru"><strong>Text</strong> — текст с шрифтом, размером, цветом, жирным/курсивом, обводкой.</span></span></li>
+    </ol>
+
+    <div class="ui-mock">
+      <div class="ui-mock-body">
+        <div class="sb-block">
+          <div class="sb-sim-label">Layers</div>
+          <div class="layer-row active-layer" style="margin-bottom:2px;">
+            <div class="layer-color-bar" style="background:var(--accent);"></div>
+            <span style="font-size:11px;color:var(--text-dim);">👁</span>
+            <span class="layer-type-badge">FX</span>
+            <span class="layer-name">Spectrum Bars</span>
+            <div class="layer-actions">
+              <span class="layer-action">⧉</span>
+              <span class="layer-action">↑</span>
+              <span class="layer-action">↓</span>
+              <span class="layer-action" style="color:var(--danger);">✕</span>
+            </div>
+          </div>
+          <div class="layer-row" style="margin-bottom:2px;">
+            <div class="layer-color-bar" style="background:#888;"></div>
+            <span style="font-size:11px;color:var(--text-dim);">👁</span>
+            <span class="layer-type-badge">IMG</span>
+            <span class="layer-name">my_logo.png</span>
+            <div class="layer-actions">
+              <span class="layer-action">⧉</span>
+              <span class="layer-action">↑</span>
+              <span class="layer-action">↓</span>
+              <span class="layer-action" style="color:var(--danger);">✕</span>
+            </div>
+          </div>
+          <div class="layer-row" style="margin-bottom:6px;">
+            <div class="layer-color-bar" style="background:#888;"></div>
+            <span style="font-size:11px;color:var(--text-dim);">👁</span>
+            <span class="layer-type-badge">TXT</span>
+            <span class="layer-name">Song Title – Artist</span>
+            <div class="layer-actions">
+              <span class="layer-action">⧉</span>
+              <span class="layer-action">↑</span>
+              <span class="layer-action">↓</span>
+              <span class="layer-action" style="color:var(--danger);">✕</span>
+            </div>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <div class="btn-sim accent" style="font-size:10px;">+ <span class="en">Effect</span><span class="ru">Эффект</span></div>
+            <div class="btn-sim accent" style="font-size:10px;">+ <span class="en">Image</span><span class="ru">Изображение</span></div>
+            <div class="btn-sim accent" style="font-size:10px;">+ <span class="en">Text</span><span class="ru">Текст</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="ui-mock-cap"><span class="en">Layer list — click a layer to select it and see its settings below</span><span class="ru">Список слоёв — нажми на слой, чтобы выбрать и увидеть его настройки</span></div>
+    </div>
+    <div class="tip"><strong><span class="en">Blend tip:</span><span class="ru">Совет по наложению:</span></strong> <span class="en">Use <em>Screen</em> or <em>Add</em> blend modes for glow effects over a dark background.</span><span class="ru">Используй режимы <em>Screen</em> или <em>Add</em> для эффекта свечения на тёмном фоне.</span></div>
+  </div>
+
+  <!-- 4a. Text Layers -->
+  <div class="guide-section" id="s4t">
+    <div class="guide-section-label"><span class="num">4a</span><span class="en">Text Layers</span><span class="ru">Текстовые слои</span></div>
+    <div class="block-en"><p>Click <strong>+ Text</strong>, then select the layer to see settings:</p></div>
+    <div class="block-ru"><p>Нажми <strong>+ Text</strong>, выбери слой — появятся настройки:</p></div>
+
+    <div class="ui-mock">
+      <div class="ui-mock-body">
+        <div class="sb-block">
+          <div class="sb-sim-label"><span class="en">Text content</span><span class="ru">Текст</span></div>
+          <div style="border:1px solid var(--border);background:var(--bg);padding:5px 8px;font-size:12px;color:var(--text);">Song Title – Artist Name</div>
+
+          <div class="sb-sim-row" style="gap:8px;flex-wrap:wrap;">
+            <div>
+              <div class="sb-sim-label" style="margin-bottom:3px;"><span class="en">Font group</span><span class="ru">Группа шрифта</span></div>
+              <div style="display:flex;gap:2px;">
+                <div class="btn-sim"><span class="en">System</span><span class="ru">Системные</span></div>
+                <div class="btn-sim"><span class="en">Built-in</span><span class="ru">Встроенные</span></div>
+                <div class="btn-sim accent">Google Fonts</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sb-sim-row">
+            <div style="flex:1;">
+              <div class="sb-sim-label" style="margin-bottom:3px;"><span class="en">Font name</span><span class="ru">Шрифт</span></div>
+              <div style="border:1px solid var(--accent);background:var(--bg);padding:3px 7px;font-size:12px;color:var(--text);">Montserrat</div>
+            </div>
+            <div>
+              <div class="sb-sim-label" style="margin-bottom:3px;"><span class="en">Size</span><span class="ru">Размер</span></div>
+              <div style="border:1px solid var(--border);background:var(--bg);padding:3px 7px;font-size:12px;color:var(--text);width:52px;text-align:center;">64</div>
+            </div>
+          </div>
+
+          <div class="sb-sim-row" style="gap:6px;">
+            <span class="sb-sim-label"><span class="en">Style</span><span class="ru">Стиль</span></span>
+            <div class="btn-sim accent" style="font-weight:900;font-size:13px;width:28px;padding:0;">B</div>
+            <div class="btn-sim" style="font-style:italic;font-size:13px;width:28px;padding:0;">I</div>
+            <div class="btn-sim" style="text-decoration:underline;font-size:13px;width:28px;padding:0;">U</div>
+            <div class="btn-sim" style="text-decoration:line-through;font-size:13px;width:28px;padding:0;">S</div>
+            <span class="sb-sim-label" style="margin-left:8px;"><span class="en">Align</span><span class="ru">Выравнивание</span></span>
+            <div class="btn-sim" style="width:28px;padding:0;">≡←</div>
+            <div class="btn-sim accent" style="width:28px;padding:0;">≡</div>
+            <div class="btn-sim" style="width:28px;padding:0;">→≡</div>
+          </div>
+
+          <div class="sb-sim-row">
+            <span class="sb-sim-label">Stroke</span>
+            <div style="width:32px;height:16px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:flex-end;padding-right:2px;cursor:default;flex-shrink:0;">
+              <div style="width:12px;height:12px;background:#fff;border-radius:50%;"></div>
+            </div>
+            <div style="width:20px;height:20px;background:#000000;border:1px solid var(--border-strong);flex-shrink:0;"></div>
+            <div class="slider-sim-track" style="flex:1;">
+              <div class="slider-sim-fill" style="width:40%;"></div>
+              <div class="slider-sim-thumb" style="left:40%;"></div>
+            </div>
+            <span style="font-size:10px;color:var(--text-dim);">w: 3</span>
+          </div>
+
+          <div style="background:#111;height:40px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);">
+            <span style="font-size:18px;font-weight:700;color:#fff;font-family:serif;text-shadow:0 0 8px rgba(255,255,255,0.5);">Song Title – Artist Name</span>
+          </div>
+        </div>
+      </div>
+      <div class="ui-mock-cap"><span class="en">Text layer — font, size, colour, bold/italic, align, stroke</span><span class="ru">Текстовый слой — шрифт, размер, цвет, жирный/курсив, выравнивание, обводка</span></div>
+    </div>
+    <div class="tip"><strong><span class="en">Google Fonts:</span><span class="ru">Google Fonts:</span></strong> <span class="en">Type the exact font name from fonts.google.com (e.g. <em>Bebas Neue</em>). Loads automatically over the internet.</span><span class="ru">Введи точное имя шрифта с fonts.google.com (напр. <em>Bebas Neue</em>). Загружается автоматически.</span></div>
+  </div>
+
+  <!-- 4b. Image Layers -->
+  <div class="guide-section" id="s4i">
+    <div class="guide-section-label"><span class="num">4b</span><span class="en">Image Layers</span><span class="ru">Слои-изображения</span></div>
+    <div class="ui-mock">
+      <div class="ui-mock-body">
+        <div class="sb-block">
+          <div class="sb-sim-row">
+            <div class="btn-sim accent" style="font-size:11px;"><span class="en">Upload Image</span><span class="ru">Загрузить изображение</span></div>
+            <span style="font-size:11px;color:var(--text-dim);">my_logo.png (320×240)</span>
+          </div>
+
+          <div>
+            <div class="sb-sim-label" style="margin-bottom:3px;"><span class="en">Fit</span><span class="ru">Режим вписывания</span></div>
+            <div style="display:flex;gap:2px;flex-wrap:wrap;">
+              <div class="btn-sim accent" style="font-size:10px;">Contain</div>
+              <div class="btn-sim" style="font-size:10px;">Cover</div>
+              <div class="btn-sim" style="font-size:10px;">Fill</div>
+              <div class="btn-sim" style="font-size:10px;"><span class="en">Original</span><span class="ru">Оригинал</span></div>
+            </div>
+          </div>
+
+          <div class="sb-sim-row">
+            <span class="sb-sim-label">Pulse</span>
+            <div style="width:32px;height:16px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:flex-end;padding-right:2px;cursor:default;flex-shrink:0;">
+              <div style="width:12px;height:12px;background:#fff;border-radius:50%;"></div>
+            </div>
+          </div>
+          <div class="slider-sim-wrap">
+            <div class="slider-sim-header">
+              <span class="slider-sim-label"><span class="en">Pulse Intensity</span><span class="ru">Интенсивность пульсации</span></span>
+              <span class="slider-sim-val">0.6</span>
+            </div>
+            <div class="slider-sim-track">
+              <div class="slider-sim-fill" style="width:60%;"></div>
+              <div class="slider-sim-thumb" style="left:60%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="ui-mock-cap"><span class="en">Image layer — upload, fit mode, pulse beat effect</span><span class="ru">Слой изображения — загрузка, режим вписывания, пульсация</span></div>
+    </div>
+  </div>
+
+  <!-- 5. Playback -->
+  <div class="guide-section" id="s5">
+    <div class="guide-section-label"><span class="num">5</span><span class="en">Playback Controls</span><span class="ru">Управление воспроизведением</span></div>
+    <div class="ui-mock">
+      <div class="ui-mock-body" style="padding:0;">
+        <div class="player-sim" style="height:auto;padding:8px 12px;gap:8px;flex-wrap:wrap;">
+          <div class="btn-sim" style="width:28px;padding:0;color:var(--accent);font-size:14px;">▶</div>
+          <div class="btn-sim" style="width:28px;padding:0;" title="Loop">↺</div>
+          <div class="timeline-track" style="flex:1;min-width:120px;">
+            <div class="timeline-fill"></div>
+            <div class="timeline-thumb"></div>
+          </div>
+          <span style="font-size:11px;color:var(--text-dim);">1:24 / 3:45</span>
+          <span style="font-size:11px;color:var(--text-dim);"><span class="en">Vol</span><span class="ru">Гром</span></span>
+          <div class="timeline-track" style="width:60px;">
+            <div style="height:100%;width:70%;background:var(--surface2);"></div>
+          </div>
+          <div class="select-sim">720p ▾</div>
+          <div class="btn-sim" style="width:28px;padding:0;">⛶</div>
+        </div>
+      </div>
+      <div class="ui-mock-cap"><span class="en">Player bar — play, loop, timeline, time, volume, preview resolution, fullscreen</span><span class="ru">Плеер — воспроизведение, loop, таймлайн, время, громкость, разрешение превью, полный экран</span></div>
+    </div>
+    <ul class="plain">
+      <li><span class="en"><strong>▶ / ⏸</strong> — play/pause, or press <kbd>Space</kbd>.</span><span class="ru"><strong>▶ / ⏸</strong> — воспроизведение/пауза, или <kbd>Пробел</kbd>.</span></li>
+      <li><span class="en"><strong>↺ Loop</strong> — track restarts automatically when it ends.</span><span class="ru"><strong>↺ Loop</strong> — трек перезапускается автоматически.</span></li>
+      <li><span class="en"><strong>Timeline</strong> — click or drag to jump to any position in the track.</span><span class="ru"><strong>Таймлайн</strong> — кликни или потяни, чтобы перейти в любое место трека.</span></li>
+      <li><span class="en"><strong>Volume</strong> — browser playback level only. Does not affect the exported video.</span><span class="ru"><strong>Громкость</strong> — только для воспроизведения в браузере. Не влияет на экспортируемое видео.</span></li>
+      <li><span class="en"><strong>Preview resolution</strong> — lower (360p/480p) for smoother preview on slower machines; export always uses the quality you chose.</span><span class="ru"><strong>Разрешение превью</strong> — снизь (360p/480p) для плавного превью на слабом железе; экспорт идёт в выбранном качестве.</span></li>
+      <li><span class="en"><strong>⛶ Fullscreen</strong> — press <kbd>F</kbd> or <kbd>Esc</kbd> to toggle.</span><span class="ru"><strong>⛶ Полный экран</strong> — <kbd>F</kbd> или <kbd>Esc</kbd> для переключения.</span></li>
+    </ul>
+  </div>
+
+  <!-- 6. Canvas Transform -->
+  <div class="guide-section" id="s6">
+    <div class="guide-section-label"><span class="num">6</span><span class="en">Canvas Transform</span><span class="ru">Трансформ холста</span></div>
+    <div class="block-en"><p>In the <strong>Visual</strong> section of the sidebar — affects the whole canvas at once:</p></div>
+    <div class="block-ru"><p>В разделе <strong>Visual</strong> сайдбара — влияет на весь холст целиком:</p></div>
+    <div class="ui-mock">
+      <div class="ui-mock-body">
+        <div class="sb-block">
+          <div class="sb-sim-row">
+            <span class="sb-sim-label" style="min-width:90px;"><span class="en">Aspect Ratio</span><span class="ru">Соотношение сторон</span></span>
+            <div style="display:flex;gap:2px;">
+              <div class="btn-sim accent" style="font-size:10px;">16:9</div>
+              <div class="btn-sim" style="font-size:10px;">4:3</div>
+              <div class="btn-sim" style="font-size:10px;">1:1</div>
+              <div class="btn-sim" style="font-size:10px;">21:9</div>
+              <div class="btn-sim" style="font-size:10px;">9:16</div>
+            </div>
+          </div>
+          <div class="sb-sim-row">
+            <span class="sb-sim-label" style="min-width:90px;"><span class="en">Background</span><span class="ru">Фон</span></span>
+            <div style="width:20px;height:20px;background:#000;border:1px solid var(--border-strong);"></div>
+            <div style="width:20px;height:20px;background:#1a1a2e;border:1px solid var(--border-strong);"></div>
+            <div style="width:20px;height:20px;background:#2d1b00;border:1px solid var(--border-strong);"></div>
+          </div>
+          <div class="slider-sim-wrap">
+            <div class="slider-sim-header">
+              <span class="slider-sim-label"><span class="en">Rotation</span><span class="ru">Вращение</span></span>
+              <span class="slider-sim-val">0°</span>
+            </div>
+            <div class="slider-sim-track"><div class="slider-sim-fill" style="width:50%;"></div><div class="slider-sim-thumb" style="left:50%;"></div></div>
+          </div>
+          <div class="slider-sim-wrap">
+            <div class="slider-sim-header">
+              <span class="slider-sim-label"><span class="en">Scale</span><span class="ru">Масштаб</span></span>
+              <span class="slider-sim-val">1.00</span>
+            </div>
+            <div class="slider-sim-track"><div class="slider-sim-fill" style="width:50%;"></div><div class="slider-sim-thumb" style="left:50%;"></div></div>
+          </div>
+          <div class="sb-sim-row">
+            <span class="sb-sim-label"><span class="en">Mirror</span><span class="ru">Зеркало</span></span>
+            <div class="btn-sim" style="font-size:10px;">Mirror H</div>
+            <div class="btn-sim accent" style="font-size:10px;">Mirror V ✓</div>
+            <div style="margin-left:auto;"><div class="btn-sim" style="font-size:10px;"><span class="en">Reset</span><span class="ru">Сброс</span></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="ui-mock-cap"><span class="en">Canvas Transform — aspect ratio, background, rotation, scale, mirror, crop</span><span class="ru">Трансформ холста — соотношение сторон, фон, поворот, масштаб, зеркало, обрезка</span></div>
+    </div>
+    <div class="tip"><span class="en"><strong>9:16 aspect ratio</strong> is perfect for Instagram Reels, TikTok, and YouTube Shorts.</span><span class="ru">Соотношение сторон <strong>9:16</strong> идеально для Instagram Reels, TikTok и YouTube Shorts.</span></div>
+  </div>
+
+  <!-- 7. Export -->
+  <div class="guide-section" id="s7">
+    <div class="guide-section-label"><span class="num">7</span><span class="en">Exporting Video</span><span class="ru">Экспорт видео</span></div>
+    <div class="block-en"><p>Find the <strong>Output</strong> section in the sidebar. Two render modes:</p></div>
+    <div class="block-ru"><p>Раздел <strong>Output</strong> в сайдбаре. Два режима рендера:</p></div>
+    <div class="ui-mock">
+      <div class="ui-mock-body">
+        <div class="sb-block">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <div class="mode-card selected" style="flex:1;min-width:200px;">
+              <div class="mode-radio on"></div>
+              <div>
+                <div class="mode-card-title"><span class="en">On This Device</span><span class="ru">На этом устройстве</span></div>
+                <div class="mode-card-desc"><span class="en">WebCodecs · Chrome/Edge only · fastest on good hardware</span><span class="ru">WebCodecs · только Chrome/Edge · быстро на мощном железе</span></div>
+              </div>
+            </div>
+            <div class="mode-card" style="flex:1;min-width:200px;">
+              <div class="mode-radio"></div>
+              <div>
+                <div class="mode-card-title"><span class="en">Via Server</span><span class="ru">Через сервер</span></div>
+                <div class="mode-card-desc"><span class="en">Any browser · any device · works on Firefox/Safari</span><span class="ru">Любой браузер · любое устройство · работает в Firefox/Safari</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sb-sim-row" style="flex-wrap:wrap;gap:6px;">
+            <div>
+              <div class="sb-sim-label" style="margin-bottom:3px;"><span class="en">Resolution</span><span class="ru">Разрешение</span></div>
+              <div style="display:flex;gap:2px;">
+                <div class="btn-sim" style="font-size:10px;">Screen</div>
+                <div class="btn-sim" style="font-size:10px;">720p</div>
+                <div class="btn-sim accent" style="font-size:10px;">1080p</div>
+                <div class="btn-sim" style="font-size:10px;">1440p</div>
+                <div class="btn-sim" style="font-size:10px;">4K</div>
+              </div>
+            </div>
+          </div>
+          <div class="sb-sim-row">
+            <div>
+              <div class="sb-sim-label" style="margin-bottom:3px;">FPS</div>
+              <div style="display:flex;gap:2px;">
+                <div class="btn-sim accent" style="font-size:10px;">30</div>
+                <div class="btn-sim" style="font-size:10px;">60</div>
+              </div>
+            </div>
+            <div style="margin-left:16px;">
+              <div class="sb-sim-label" style="margin-bottom:3px;"><span class="en">Quality</span><span class="ru">Качество</span></div>
+              <div style="display:flex;gap:2px;">
+                <div class="btn-sim accent" style="font-size:10px;">Auto</div>
+                <div class="btn-sim" style="font-size:10px;">High</div>
+                <div class="btn-sim" style="font-size:10px;">Ultra</div>
+              </div>
+            </div>
+          </div>
+          <div class="btn-sim primary" style="width:fit-content;font-size:12px;height:28px;padding:0 16px;"><span class="en">Export Video</span><span class="ru">Экспорт видео</span></div>
+        </div>
+      </div>
+      <div class="ui-mock-cap"><span class="en">Output section — render mode, resolution, FPS, quality, export button</span><span class="ru">Секция Output — режим рендера, разрешение, FPS, качество, кнопка экспорта</span></div>
+    </div>
+    <div class="warn"><strong><span class="en">Note:</span><span class="ru">Важно:</span></strong> <span class="en">An audio file must be loaded before exporting — the video duration comes from the audio track.</span><span class="ru">Перед экспортом должен быть загружен аудиофайл — длина видео определяется треком.</span></div>
+  </div>
+
+  <!-- 8. Projects -->
+  <div class="guide-section" id="s8">
+    <div class="guide-section-label"><span class="num">8</span><span class="en">Projects</span><span class="ru">Проекты</span></div>
+    <div class="block-en"><p>Projects save all layers, effects, canvas config, and export settings to the cloud. Requires an account.</p></div>
+    <div class="block-ru"><p>Проект сохраняет слои, эффекты, настройки холста и экспорта в облако. Нужен аккаунт.</p></div>
+    <ol class="steps">
+      <li><span class="step-n">1</span><span><span class="en"><strong>Log in</strong> — click the → icon in the top-right corner.</span><span class="ru"><strong>Войди</strong> — нажми иконку → в правом верхнем углу.</span></span></li>
+      <li><span class="step-n">2</span><span><span class="en"><strong>Name the project</strong> — click the project name field in the top bar and type.</span><span class="ru"><strong>Назови проект</strong> — кликни на поле названия в верхней панели.</span></span></li>
+      <li><span class="step-n">3</span><span><span class="en"><strong>Save</strong> — click 💾. Saved to the cloud.</span><span class="ru"><strong>Сохрани</strong> — нажми 💾. Сохранится в облако.</span></span></li>
+      <li><span class="step-n">4</span><span><span class="en"><strong>Load</strong> — click ⊞ to open the project list.</span><span class="ru"><strong>Загрузи</strong> — нажми ⊞, чтобы открыть список проектов.</span></span></li>
+      <li><span class="step-n">5</span><span><span class="en"><strong>New project</strong> — click + to clear the canvas and start fresh.</span><span class="ru"><strong>Новый проект</strong> — нажми +, чтобы очистить холст.</span></span></li>
+    </ol>
+
+    <div class="ui-mock">
+      <div class="ui-mock-body" style="padding:0;">
+        <div class="topbar-sim">
+          <span class="topbar-sim-logo">visiomuson</span>
+          <div class="topbar-sim-sep"></div>
+          <div style="display:flex;gap:3px;">
+            <div class="btn-sim" style="width:24px;padding:0;">⊞</div>
+            <div class="btn-sim" style="width:24px;padding:0;">+</div>
+            <div class="btn-sim" style="width:24px;padding:0;">💾</div>
+          </div>
+          <input class="topbar-sim-input" value="My Visualizer" readonly/>
+          <div style="margin-left:auto;display:flex;gap:6px;align-items:center;">
+            <span class="topbar-sim-email">user@email.com</span>
+            <div class="btn-sim" style="width:24px;padding:0;">←</div>
+          </div>
+        </div>
+        <div style="padding:6px 10px;">
+          <div class="dropdown-sim">
+            <div class="dropdown-item active">
+              <span class="dropdown-item-name">My Visualizer</span>
+              <span class="dropdown-item-date">29 Mar</span>
+              <span class="dropdown-item-del">✕</span>
+            </div>
+            <div class="dropdown-item">
+              <span class="dropdown-item-name">Old Demo</span>
+              <span class="dropdown-item-date">15 Mar</span>
+              <span class="dropdown-item-del">✕</span>
+            </div>
+            <div class="dropdown-item">
+              <span class="dropdown-item-name">Album Cover Loop</span>
+              <span class="dropdown-item-date">2 Feb</span>
+              <span class="dropdown-item-del">✕</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="ui-mock-cap"><span class="en">Project dropdown — open with ⊞, click a project to load it</span><span class="ru">Список проектов — открыть по ⊞, нажать на проект для загрузки</span></div>
+    </div>
+    <div class="tip"><strong><span class="en">Demo mode:</span><span class="ru">Демо-режим:</span></strong> <span class="en">When you open a shared project link without logging in, you can edit freely but changes aren't saved. Log in and click 💾 to save your own copy.</span><span class="ru">При открытии ссылки на чужой проект без входа можно редактировать, но изменения не сохраняются. Войди и нажми 💾 для сохранения своей копии.</span></div>
+  </div>
+
+  <!-- 9. Shortcuts -->
+  <div class="guide-section" id="s9">
+    <div class="guide-section-label"><span class="num">9</span><span class="en">Keyboard Shortcuts</span><span class="ru">Горячие клавиши</span></div>
+    <div class="hotkeys-grid">
+      <div class="hk-key"><kbd>Space</kbd></div>
+      <div class="hk-desc"><span class="en">Play / Pause</span><span class="ru">Воспроизведение / Пауза</span></div>
+      <div class="hk-key"><kbd>F</kbd></div>
+      <div class="hk-desc"><span class="en">Toggle fullscreen</span><span class="ru">Полноэкранный режим</span></div>
+      <div class="hk-key"><kbd>R</kbd></div>
+      <div class="hk-desc"><span class="en">Start / Stop screen recording</span><span class="ru">Начать / Остановить запись экрана</span></div>
+      <div class="hk-key"><kbd>Ctrl</kbd>+<kbd>Z</kbd></div>
+      <div class="hk-desc"><span class="en">Undo</span><span class="ru">Отменить</span></div>
+      <div class="hk-key"><kbd>Ctrl</kbd>+<kbd>Y</kbd></div>
+      <div class="hk-desc"><span class="en">Redo</span><span class="ru">Повторить</span></div>
+      <div class="hk-key"><kbd>Ctrl</kbd>+<kbd>D</kbd></div>
+      <div class="hk-desc"><span class="en">Duplicate selected layer</span><span class="ru">Дублировать выбранный слой</span></div>
+      <div class="hk-key"><kbd>Del</kbd></div>
+      <div class="hk-desc"><span class="en">Delete selected layer</span><span class="ru">Удалить выбранный слой</span></div>
+    </div>
+  </div>
+
+  <!-- FAQ -->
+  <div class="guide-section" id="faq">
+    <div class="guide-section-label"><span class="num faq">?</span>FAQ</div>
+
+    <details>
+      <summary><span class="en">Exported video is black / effects are missing.</span><span class="ru">Экспортированное видео чёрное / нет эффектов.</span></summary>
+      <div class="faq-body"><span class="en">Usually means you're using <strong>On This Device</strong> in a browser without WebCodecs support. Switch to <strong>Via Server</strong> mode, or use Chrome / Edge 94+.</span><span class="ru">Обычно это <strong>локальный экспорт</strong> в браузере без поддержки WebCodecs. Переключись на <strong>Via Server</strong> или используй Chrome/Edge 94+.</span></div>
+    </details>
+    <details>
+      <summary><span class="en">Microphone / System Audio doesn't work.</span><span class="ru">Микрофон / системное аудио не работает.</span></summary>
+      <div class="faq-body"><span class="en">For <strong>mic</strong>: check browser permissions (look for a blocked mic icon in the address bar). For <strong>System Audio</strong>: Chrome/Edge only — in the screen-share dialog make sure to tick "Share audio".</span><span class="ru">Для <strong>микрофона</strong>: проверь разрешения браузера. Для <strong>системного аудио</strong>: только Chrome/Edge — в диалоге захвата экрана поставь галочку «Передавать звук».</span></div>
+    </details>
+    <details>
+      <summary><span class="en">Preview is choppy / laggy.</span><span class="ru">Превью тормозит.</span></summary>
+      <div class="faq-body"><span class="en">Lower the <strong>Preview resolution</strong> in the player bar (360p or 480p). Only affects live preview — export uses the quality you set in Output.</span><span class="ru">Снизь <strong>разрешение превью</strong> в нижней панели (360p или 480p). Влияет только на живой просмотр — экспорт идёт в выбранном качестве.</span></div>
+    </details>
+    <details>
+      <summary><span class="en">Google Font doesn't show up.</span><span class="ru">Шрифт с Google Fonts не отображается.</span></summary>
+      <div class="faq-body"><span class="en">Type the name <em>exactly</em> as on fonts.google.com — capitalisation matters (e.g. <em>Bebas Neue</em>). An internet connection is required.</span><span class="ru">Имя должно совпадать <em>точь-в-точь</em> с fonts.google.com — регистр важен (<em>Bebas Neue</em>, не <em>bebas neue</em>). Нужен интернет.</span></div>
+    </details>
+    <details>
+      <summary><span class="en">Vertical video for Instagram Reels / TikTok?</span><span class="ru">Вертикальное видео для Reels / TikTok?</span></summary>
+      <div class="faq-body"><span class="en">Set <strong>Aspect Ratio → 9:16</strong> in the Visual section. Choose 1080p for full HD.</span><span class="ru">Установи <strong>Aspect Ratio → 9:16</strong> в секции Visual. Для Full HD выбери 1080p.</span></div>
+    </details>
+    <details>
+      <summary><span class="en">Save project without an account?</span><span class="ru">Сохранить проект без аккаунта?</span></summary>
+      <div class="faq-body"><span class="en">Cloud saving requires an account. However, your last session is automatically restored when you reopen the app in the same browser (until you clear browser data).</span><span class="ru">Облачное сохранение требует аккаунта. Но последняя сессия автоматически восстанавливается при повторном открытии в том же браузере (пока не очищены данные).</span></div>
+    </details>
+    <details>
+      <summary><span class="en">Effect reacts too weakly / too aggressively.</span><span class="ru">Эффект реагирует слишком слабо / агрессивно.</span></summary>
+      <div class="faq-body"><span class="en">Adjust <strong>Sensitivity</strong> in the Audio section (global) or per-layer in the effect settings. Increase <strong>Smoothing</strong> to reduce rapid flickering.</span><span class="ru">Настрой <strong>Sensitivity</strong> в разделе Audio (глобально) или в настройках конкретного слоя. Увеличь <strong>Smoothing</strong> для устранения мигания.</span></div>
+    </details>
+  </div>
+
+</div><!-- /guide-wrap -->
+
+<script>
+  function setLang(l) {
+    document.documentElement.setAttribute('data-lang', l);
+    document.querySelectorAll('.lang-btns .btn-guide').forEach(b => {
+      b.classList.toggle('active', b.textContent.trim() === l.toUpperCase());
+    });
+    localStorage.setItem('guide-lang', l);
+  }
+  const saved = localStorage.getItem('guide-lang');
+  const auto = navigator.language?.startsWith('ru') ? 'ru' : 'en';
+  setLang(saved || auto);
+</script>
+</body>
+</html>

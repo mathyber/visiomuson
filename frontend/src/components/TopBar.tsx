@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useClickOutside } from '../hooks/useClickOutside.js';
-import { FilePlus, Save, LogIn, LogOut, X, FolderOpenDot, Settings } from 'lucide-react';
+import { FilePlus, Save, LogIn, LogOut, X, FolderOpenDot, Settings, HelpCircle } from 'lucide-react';
 import { api, type User, type Project } from '../api/client.js';
 import { isLang, langObjects, useT } from '../i18n/index.js';
 import { useAuth } from '../auth/AuthContext.js';
@@ -132,7 +132,7 @@ export default function TopBar({
     )}
     <div id="topbar">
       <a href="/" id="topbar-logo">
-        <svg viewBox="0 0 4137 455" height="12" xmlns="http://www.w3.org/2000/svg" aria-label="visiomuson">
+        <svg viewBox="0 0 4137 455" height="12" width="109" xmlns="http://www.w3.org/2000/svg" aria-label="visiomuson">
           <defs>
             <linearGradient id="topbar-logo-grad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="4137" y2="0">
               <stop offset="40%" stopColor="var(--accent)" />
@@ -271,7 +271,10 @@ export default function TopBar({
           </button>
         )}
       </div>
-              <div className="topbar-settings-wrap" ref={settingsRef}>
+              <button className="btn-icon" title="User Guide" onClick={() => window.open('/guide.html', '_blank', 'noreferrer')}>
+          <HelpCircle size={15} />
+        </button>
+        <div className="topbar-settings-wrap" ref={settingsRef}>
           <button
             className="btn-icon"
             title="Settings"
