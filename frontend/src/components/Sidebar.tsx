@@ -44,6 +44,7 @@ const effectLayerPreviewData: EffectLayerPreviewData = {
   fire:               { label: 'fire', icon: '🔥', audioBias: { bassBoost: 1.4, trebleBoost: 0.3, speed: 1.0 } },
   tunnelribbons:      { label: 'tunnelRibbons', icon: '⊞', audioBias: { bassBoost: 0.8, trebleBoost: 0.9, speed: 0.8 } },
   testeffect:         { label: 'testEffect', icon: '🧪', audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 } },
+  pulseprism:        { label: 'pulsePrism', icon: '?', audioBias: { bassBoost: 0.9, trebleBoost: 0.9, speed: 0.8 } },
   renderdiagnostics:  { label: 'renderDiagnostics', icon: '?', audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 } },
   audiofields:        { label: 'audioFieldsDemo', icon: '📊', audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 } },
 } as const;
@@ -1282,4 +1283,5 @@ export default function Sidebar({
     </div>
   );
 }
+
 
