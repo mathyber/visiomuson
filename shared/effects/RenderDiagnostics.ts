@@ -27,7 +27,7 @@ export class RenderDiagnostics extends BaseEffect {
     const top = pad;
     const boxW = width - pad * 2;
     const boxH = height - pad * 2;
-    const colSplit = Math.round(boxW * 0.52);
+    const colSplit = Math.round(boxW * 0.40);
 
     // Background panel
     ctx.fillStyle = 'rgba(0,0,0,0.65)';
@@ -119,7 +119,7 @@ export class RenderDiagnostics extends BaseEffect {
         const norm = f.invertBar
           ? Math.max(0, 1 - raw / 1000)
           : Math.max(0, Math.min(1, raw));
-        const bx = valueX + Math.round(boxW * 0.18);
+        const bx = valueX + Math.round(boxW * 0.10);
         const by = y + Math.round(lineH * 0.2);
         const bh = Math.round(lineH * 0.55);
         ctx.fillStyle = 'rgba(255,255,255,0.12)';
@@ -132,7 +132,7 @@ export class RenderDiagnostics extends BaseEffect {
     }
 
     // Mini spectrum + waveform panels (right column)
-    const panelX = left + pad + colSplit;
+    const panelX = left + pad + colSplit + Math.round(boxW * 0.10);
     const panelY = top + pad + lineH * 8;
     const panelW = Math.round(boxW * 0.42);
     const panelH = Math.round(boxH * 0.22);
