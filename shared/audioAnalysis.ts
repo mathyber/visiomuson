@@ -1,0 +1,311 @@
+import type { AudioData } from './audioData.js';
+
+export const FFT_SIZE = 2048;
+export const BINS = FFT_SIZE / 2;
+
+const BEAT_HISTORY = 43;
+const BEAT_THRESHOLD = 1.3;
+const MIN_BEAT_GAP_MS = 250;
+const KICK_FLUX_GATE = 0.2;
+const ENERGY_SMOOTH_COEF = 0.92;
+
+const HANN = new Float32Array(FFT_SIZE);
+for (let i = 0; i < FFT_SIZE; i++) {
+  HANN[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (FFT_SIZE - 1)));
+}
+
+export interface AnalyzerState {
+  smoothedMag: Float32Array;
+  prevSmoothedMag: Float32Array;
+  energyHistory: Float32Array;
+  historyIndex: number;
+  lastBeatTime: number;
+  beatTimes: number[];
+  estimatedBpm: number;
+  lastBeatStrength: number;
+  energySmoothed: number;
+  isFirstFrame: boolean;
+  frameIndex: number;
+  re: Float32Array;
+  im: Float32Array;
+}
+
+export function createAnalyzerState(): AnalyzerState {
+  return {
+    smoothedMag: new Float32Array(BINS),
+    prevSmoothedMag: new Float32Array(BINS),
+    energyHistory: new Float32Array(BEAT_HISTORY),
+    historyIndex: 0,
+    lastBeatTime: -MIN_BEAT_GAP_MS,
+    beatTimes: [],
+    estimatedBpm: 0,
+    lastBeatStrength: 0,
+    energySmoothed: 0,
+    isFirstFrame: true,
+    frameIndex: 0,
+    re: new Float32Array(FFT_SIZE),
+    im: new Float32Array(FFT_SIZE),
+  };
+}
+
+export function resetAnalyzerState(state: AnalyzerState): void {
+  state.smoothedMag.fill(0);
+  state.prevSmoothedMag.fill(0);
+  state.energyHistory.fill(0);
+  state.historyIndex = 0;
+  state.lastBeatTime = -MIN_BEAT_GAP_MS;
+  state.beatTimes = [];
+  state.estimatedBpm = 0;
+  state.lastBeatStrength = 0;
+  state.energySmoothed = 0;
+  state.isFirstFrame = true;
+  state.frameIndex = 0;
+  state.re.fill(0);
+  state.im.fill(0);
+}
+
+/**
+ * Cooley-Tukey radix-2 in-place FFT.
+ * re and im must have length that is a power of 2.
+ */
+export function fft(re: Float32Array, im: Float32Array): void {
+  const n = re.length;
+
+  // Bit-reversal permutation
+  let j = 0;
+  for (let i = 1; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) {
+      j ^= bit;
+    }
+    j ^= bit;
+    if (i < j) {
+      let tmp = re[i]; re[i] = re[j]; re[j] = tmp;
+      tmp = im[i]; im[i] = im[j]; im[j] = tmp;
+    }
+  }
+
+  // FFT butterfly
+  for (let len = 2; len <= n; len <<= 1) {
+    const halfLen = len >> 1;
+    const angleStep = (-2 * Math.PI) / len;
+    const wRe = Math.cos(angleStep);
+    const wIm = Math.sin(angleStep);
+
+    for (let i = 0; i < n; i += len) {
+      let curRe = 1;
+      let curIm = 0;
+
+      for (let k = 0; k < halfLen; k++) {
+        const uRe = re[i + k];
+        const uIm = im[i + k];
+        const vRe = re[i + k + halfLen] * curRe - im[i + k + halfLen] * curIm;
+        const vIm = re[i + k + halfLen] * curIm + im[i + k + halfLen] * curRe;
+
+        re[i + k] = uRe + vRe;
+        im[i + k] = uIm + vIm;
+        re[i + k + halfLen] = uRe - vRe;
+        im[i + k + halfLen] = uIm - vIm;
+
+        const nextRe = curRe * wRe - curIm * wIm;
+        curIm = curRe * wIm + curIm * wRe;
+        curRe = nextRe;
+      }
+    }
+  }
+}
+
+function rmsVal(samples: Float32Array): number {
+  let sum = 0;
+  for (let i = 0; i < samples.length; i++) {
+    sum += samples[i] * samples[i];
+  }
+  return Math.sqrt(sum / samples.length);
+}
+
+function bandAverage(data: Float32Array, start: number, end: number): number {
+  const clampedEnd = Math.min(end, data.length);
+  if (clampedEnd <= start) return 0;
+  let sum = 0;
+  for (let i = start; i < clampedEnd; i++) sum += data[i];
+  return sum / (clampedEnd - start);
+}
+
+function downsampleWaveform(samples: Float32Array, out: Float32Array): void {
+  const n = samples.length;
+  if (n >= FFT_SIZE) {
+    for (let i = 0; i < out.length; i++) {
+      const k = i * 2;
+      const a = samples[k] ?? 0;
+      const b = samples[k + 1] ?? 0;
+      out[i] = (a + b) * 0.5;
+    }
+    return;
+  }
+
+  const scale = n / out.length;
+  for (let i = 0; i < out.length; i++) {
+    const idx = Math.floor(i * scale);
+    out[i] = samples[idx] ?? 0;
+  }
+}
+
+/**
+ * Analyze a single time-domain window (length FFT_SIZE is ideal).
+ * Uses `state.frameIndex` and `fps` to compute beat timing.
+ */
+export function analyzeFrameFromSamples(
+  samples: Float32Array,
+  sampleRate: number,
+  fps: number,
+  sensitivity: number,
+  smoothing: number,
+  state: AnalyzerState,
+): AudioData {
+  const frameTimeMs = (state.frameIndex / fps) * 1000;
+  state.frameIndex += 1;
+
+  const re = state.re;
+  const im = state.im;
+  const sampleLen = samples.length;
+  for (let k = 0; k < FFT_SIZE; k++) {
+    const src = Math.floor((k * sampleLen) / FFT_SIZE);
+    const sample = src >= 0 && src < sampleLen ? samples[src] : 0;
+    re[k] = sample * HANN[k];
+    im[k] = 0;
+  }
+
+  fft(re, im);
+
+  const binHz = sampleRate / FFT_SIZE;
+  const bassEnd = Math.floor(250 / binHz);
+  const midEnd = Math.floor(4000 / binHz);
+  const subBassEnd = Math.floor(60 / binHz);
+  const presenceStart = Math.floor(2000 / binHz);
+  const presenceEnd = Math.floor(5000 / binHz);
+  const airStart = Math.floor(10000 / binHz);
+  const kickStart = Math.floor(40 / binHz);
+  const kickEnd = Math.ceil(120 / binHz);
+
+  const smoothedMag = state.smoothedMag;
+  const prevSmoothedMag = state.prevSmoothedMag;
+
+  const clampSmoothing = Math.max(0, Math.min(1, smoothing));
+
+  for (let b = 0; b < BINS; b++) {
+    const mag = (Math.sqrt(re[b] * re[b] + im[b] * im[b]) * 2) / FFT_SIZE;
+    const db = 20 * Math.log10(Math.max(mag, 1e-10));
+    const norm = Math.max(0, (db + 100) / 100) * sensitivity;
+    smoothedMag[b] = smoothedMag[b] * clampSmoothing + norm * (1 - clampSmoothing);
+  }
+
+  const frequencies = smoothedMag.slice(0, BINS) as Float32Array<ArrayBuffer>;
+
+  const bass = Math.min(1, bandAverage(frequencies, 0, bassEnd));
+  const mid = Math.min(1, bandAverage(frequencies, bassEnd, midEnd));
+  const treble = Math.min(1, bandAverage(frequencies, midEnd, BINS));
+  const subBass = Math.min(1, bandAverage(frequencies, 0, subBassEnd));
+  const presence = Math.min(1, bandAverage(frequencies, presenceStart, presenceEnd));
+  const air = Math.min(1, bandAverage(frequencies, airStart, BINS));
+
+  // Spectral centroid (0-1)
+  let centroidNum = 0;
+  let centroidDen = 0;
+  for (let b = 0; b < BINS; b++) {
+    centroidNum += b * frequencies[b];
+    centroidDen += frequencies[b];
+  }
+  const spectralCentroid = centroidDen > 0 ? (centroidNum / centroidDen) / (BINS - 1) : 0;
+
+  // Spectral flux + kick flux
+  let flux = 0;
+  let kickFlux = 0;
+  if (!state.isFirstFrame) {
+    for (let b = 0; b < BINS; b++) {
+      const diff = smoothedMag[b] - prevSmoothedMag[b];
+      if (diff > 0) flux += diff;
+    }
+    flux = Math.min(1, (flux / BINS) * 20);
+
+    const kEnd = Math.min(kickEnd, BINS);
+    const kBins = Math.max(1, kEnd - kickStart);
+    let kickFluxSum = 0;
+    for (let b = kickStart; b < kEnd; b++) {
+      const diff = smoothedMag[b] - prevSmoothedMag[b];
+      if (diff > 0) kickFluxSum += diff;
+    }
+    kickFlux = Math.min(1, (kickFluxSum / kBins) * 5);
+  }
+  prevSmoothedMag.set(smoothedMag);
+  state.isFirstFrame = false;
+
+  const waveform = new Float32Array(BINS) as Float32Array<ArrayBuffer>;
+  downsampleWaveform(samples, waveform);
+
+  const energy = Math.min(1, rmsVal(waveform) * sensitivity);
+  state.energySmoothed = state.energySmoothed * ENERGY_SMOOTH_COEF + energy * (1 - ENERGY_SMOOTH_COEF);
+
+  // Beat detection
+  state.energyHistory[state.historyIndex % BEAT_HISTORY] = energy;
+  state.historyIndex += 1;
+  const historyCount = Math.min(state.historyIndex, BEAT_HISTORY);
+  let avgEnergy = 0;
+  for (let i = 0; i < historyCount; i++) avgEnergy += state.energyHistory[i];
+  avgEnergy /= historyCount;
+
+  const gapOk = frameTimeMs - state.lastBeatTime >= MIN_BEAT_GAP_MS;
+  const isBeat =
+    historyCount >= BEAT_HISTORY &&
+    energy > avgEnergy * BEAT_THRESHOLD &&
+    kickFlux >= KICK_FLUX_GATE &&
+    gapOk;
+
+  if (isBeat) {
+    state.lastBeatStrength = Math.min(
+      1,
+      ((energy / Math.max(0.0001, avgEnergy)) - 1) / (BEAT_THRESHOLD - 1),
+    );
+    state.lastBeatTime = frameTimeMs;
+    state.beatTimes.push(frameTimeMs);
+
+    if (state.beatTimes.length >= 4) {
+      const recent = state.beatTimes.slice(-8);
+      let intervalSum = 0;
+      for (let b = 1; b < recent.length; b++) {
+        intervalSum += recent[b] - recent[b - 1];
+      }
+      const avgInterval = intervalSum / (recent.length - 1);
+      if (avgInterval > 0) {
+        state.estimatedBpm = Math.round(60000 / avgInterval);
+      }
+    }
+  }
+
+  const timeSinceLastBeat = state.lastBeatTime >= 0 ? frameTimeMs - state.lastBeatTime : 999999;
+  const beatIntervalMs = state.estimatedBpm > 0 ? 60000 / state.estimatedBpm : 0;
+  const beatPhase =
+    beatIntervalMs > 0 && state.lastBeatTime >= 0
+      ? (timeSinceLastBeat % beatIntervalMs) / beatIntervalMs
+      : 0;
+
+  return {
+    frequencies,
+    waveform,
+    bass,
+    mid,
+    treble,
+    subBass,
+    presence,
+    air,
+    spectralCentroid,
+    spectralFlux: flux,
+    energy,
+    energySmoothed: Math.min(1, state.energySmoothed),
+    isBeat,
+    bpm: state.estimatedBpm,
+    beatStrength: state.lastBeatStrength,
+    timeSinceLastBeat,
+    beatPhase,
+    deltaTime: 1 / fps,
+  };
+}

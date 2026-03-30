@@ -231,7 +231,7 @@ export default function App() {
 
     const viz = new VisualizerEngine(canvas);
     visualizerRef.current = viz;
-    viz.setAudioDataSource(() => audioManagerRef.current?.getAnalyser()?.getAudioData() ?? null);
+    viz.setAudioDataSource(() => audioManagerRef.current?.getAnalyser()?.getAudioData(30) ?? null);
     viz.start();
     return () => { viz.destroy(); visualizerRef.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -582,7 +582,7 @@ export default function App() {
 
       // Forward audio data to worker at recording fps
       const interval = setInterval(() => {
-        const data = audioManagerRef.current?.getAnalyser()?.getAudioData();
+        const data = audioManagerRef.current?.getAnalyser()?.getAudioData(recordFps);
         if (data) recWorkerRef.current?.postMessage({ type: 'audioData', data });
       }, Math.floor(1000 / recordFps));
       recAudioIntervalRef.current = interval;
