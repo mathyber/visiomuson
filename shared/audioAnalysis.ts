@@ -26,6 +26,7 @@ export interface AnalyzerState {
   energySmoothed: number;
   isFirstFrame: boolean;
   frameIndex: number;
+  waveformGain: number;
   re: Float32Array;
   im: Float32Array;
 }
@@ -43,6 +44,7 @@ export function createAnalyzerState(): AnalyzerState {
     energySmoothed: 0,
     isFirstFrame: true,
     frameIndex: 0,
+    waveformGain: 1,
     re: new Float32Array(FFT_SIZE),
     im: new Float32Array(FFT_SIZE),
   };
@@ -60,6 +62,7 @@ export function resetAnalyzerState(state: AnalyzerState): void {
   state.energySmoothed = 0;
   state.isFirstFrame = true;
   state.frameIndex = 0;
+  state.waveformGain = 1;
   state.re.fill(0);
   state.im.fill(0);
 }
@@ -243,6 +246,27 @@ export function analyzeFrameFromSamples(
   downsampleWaveform(samples, waveform);
 
   const energy = Math.min(1, rmsVal(waveform) * sensitivity);
+
+  // Normalise waveform peaks smoothly for rendering (avoids hard clipping).
+  // Fast attack, slow release so the line doesn't "pump" each frame.
+  let peak = 0;
+  for (let i = 0; i < waveform.length; i++) {
+    const a = Math.abs(waveform[i]);
+    if (a > peak) peak = a;
+  }
+  const targetPeak = 0.95;
+  const maxGain = 4;
+  const desiredGain = peak > 1e-5 ? Math.min(maxGain, targetPeak / peak) : maxGain;
+  const attack = 0.5;
+  const release = 0.08;
+  const g = desiredGain < state.waveformGain
+    ? state.waveformGain + (desiredGain - state.waveformGain) * attack
+    : state.waveformGain + (desiredGain - state.waveformGain) * release;
+  state.waveformGain = g;
+  for (let i = 0; i < waveform.length; i++) {
+    const v = waveform[i] * g;
+    waveform[i] = Math.abs(v) > 1 ? Math.tanh(v) : v;
+  }
   state.energySmoothed = state.energySmoothed * ENERGY_SMOOTH_COEF + energy * (1 - ENERGY_SMOOTH_COEF);
 
   // Beat detection
