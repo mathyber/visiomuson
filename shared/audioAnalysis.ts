@@ -24,9 +24,14 @@ export interface AnalyzerState {
   estimatedBpm: number;
   lastBeatStrength: number;
   energySmoothed: number;
+  prevEnergySmoothed: number;
   isFirstFrame: boolean;
   frameIndex: number;
   waveformGain: number;
+  transientWindow: Uint8Array;
+  transientIndex: number;
+  transientCount: number;
+  transientWindowSize: number;
   re: Float32Array;
   im: Float32Array;
 }
@@ -42,9 +47,14 @@ export function createAnalyzerState(): AnalyzerState {
     estimatedBpm: 0,
     lastBeatStrength: 0,
     energySmoothed: 0,
+    prevEnergySmoothed: 0,
     isFirstFrame: true,
     frameIndex: 0,
     waveformGain: 1,
+    transientWindow: new Uint8Array(60),
+    transientIndex: 0,
+    transientCount: 0,
+    transientWindowSize: 60,
     re: new Float32Array(FFT_SIZE),
     im: new Float32Array(FFT_SIZE),
   };
@@ -60,9 +70,14 @@ export function resetAnalyzerState(state: AnalyzerState): void {
   state.estimatedBpm = 0;
   state.lastBeatStrength = 0;
   state.energySmoothed = 0;
+  state.prevEnergySmoothed = 0;
   state.isFirstFrame = true;
   state.frameIndex = 0;
   state.waveformGain = 1;
+  state.transientWindow.fill(0);
+  state.transientIndex = 0;
+  state.transientCount = 0;
+  state.transientWindowSize = state.transientWindow.length;
   state.re.fill(0);
   state.im.fill(0);
 }
@@ -189,6 +204,10 @@ export function analyzeFrameFromSamples(
   const airStart = Math.floor(10000 / binHz);
   const kickStart = Math.floor(40 / binHz);
   const kickEnd = Math.ceil(120 / binHz);
+  const snareStart = Math.floor(180 / binHz);
+  const snareEnd = Math.ceil(2500 / binHz);
+  const hatStart = Math.floor(6000 / binHz);
+  const hatEnd = Math.ceil(12000 / binHz);
 
   const smoothedMag = state.smoothedMag;
   const prevSmoothedMag = state.prevSmoothedMag;
@@ -210,6 +229,9 @@ export function analyzeFrameFromSamples(
   const subBass = Math.min(1, bandAverage(frequencies, 0, subBassEnd));
   const presence = Math.min(1, bandAverage(frequencies, presenceStart, presenceEnd));
   const air = Math.min(1, bandAverage(frequencies, airStart, BINS));
+  const kick = Math.min(1, bandAverage(frequencies, kickStart, kickEnd));
+  const snare = Math.min(1, bandAverage(frequencies, snareStart, snareEnd));
+  const hat = Math.min(1, bandAverage(frequencies, hatStart, hatEnd));
 
   // Spectral centroid (0-1)
   let centroidNum = 0;
@@ -219,6 +241,55 @@ export function analyzeFrameFromSamples(
     centroidDen += frequencies[b];
   }
   const spectralCentroid = centroidDen > 0 ? (centroidNum / centroidDen) / (BINS - 1) : 0;
+
+  // Spectral rolloff (85% energy)
+  let rolloffBin = 0;
+  if (centroidDen > 0) {
+    let cumulative = 0;
+    const target = centroidDen * 0.85;
+    for (let b = 0; b < BINS; b++) {
+      cumulative += frequencies[b];
+      if (cumulative >= target) { rolloffBin = b; break; }
+    }
+  }
+  const spectralRolloff = rolloffBin / Math.max(1, BINS - 1);
+  const spectralRolloffHz = rolloffBin * binHz;
+
+  // Spectral spread, skewness, kurtosis
+  let spread = 0;
+  let skewness = 0;
+  let kurtosis = 0;
+  if (centroidDen > 0) {
+    const mean = (centroidNum / centroidDen);
+    let m2 = 0, m3 = 0, m4 = 0;
+    for (let b = 0; b < BINS; b++) {
+      const d = b - mean;
+      const w = frequencies[b];
+      m2 += w * d * d;
+      m3 += w * d * d * d;
+      m4 += w * d * d * d * d;
+    }
+    const varVal = m2 / centroidDen;
+    const std = Math.sqrt(Math.max(1e-12, varVal));
+    spread = std / Math.max(1, BINS - 1);
+    skewness = (m3 / centroidDen) / (std * std * std);
+    kurtosis = (m4 / centroidDen) / (std * std * std * std);
+  }
+
+  // Spectral flatness (noise ratio)
+  let geoSum = 0;
+  let arithSum = 0;
+  const eps = 1e-12;
+  for (let b = 0; b < BINS; b++) {
+    const v = Math.max(eps, frequencies[b]);
+    geoSum += Math.log(v);
+    arithSum += v;
+  }
+  const geoMean = Math.exp(geoSum / BINS);
+  const arithMean = arithSum / BINS;
+  const spectralFlatness = arithMean > 0 ? Math.min(1, geoMean / arithMean) : 0;
+  const noiseRatio = spectralFlatness;
+  const tonalRatio = 1 - noiseRatio;
 
   // Spectral flux + kick flux
   let flux = 0;
@@ -246,6 +317,20 @@ export function analyzeFrameFromSamples(
   downsampleWaveform(samples, waveform);
 
   const energy = Math.min(1, rmsVal(waveform) * sensitivity);
+
+  // Raw time-domain stats (pre-normalisation)
+  let peakRaw = 0;
+  let sumSqRaw = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const v = samples[i];
+    const a = Math.abs(v);
+    if (a > peakRaw) peakRaw = a;
+    sumSqRaw += v * v;
+  }
+  const rmsRaw = Math.sqrt(sumSqRaw / Math.max(1, samples.length));
+  const crestFactor = peakRaw / Math.max(1e-9, rmsRaw);
+  const loudnessDb = 20 * Math.log10(Math.max(1e-9, rmsRaw));
+  const dynamicRangeDb = 20 * Math.log10(Math.max(1e-9, crestFactor));
 
   // Normalise waveform peaks smoothly for rendering (avoids hard clipping).
   // Fast attack, slow release so the line doesn't "pump" each frame.
@@ -312,6 +397,73 @@ export function analyzeFrameFromSamples(
       ? (timeSinceLastBeat % beatIntervalMs) / beatIntervalMs
       : 0;
 
+  // Tempo stability from recent beat intervals
+  let tempoStability = 0;
+  if (state.beatTimes.length >= 4) {
+    const recent = state.beatTimes.slice(-8);
+    const intervals: number[] = [];
+    for (let i = 1; i < recent.length; i++) intervals.push(recent[i] - recent[i - 1]);
+    const mean = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+    if (mean > 0) {
+      const varSum = intervals.reduce((a, b) => a + (b - mean) * (b - mean), 0) / intervals.length;
+      const cv = Math.sqrt(varSum) / mean;
+      tempoStability = Math.max(0, Math.min(1, 1 - cv / 0.3));
+    }
+  }
+  const beatConfidence = Math.min(1, state.lastBeatStrength * 0.7 + tempoStability * 0.3);
+
+  // Transient rate (density of recent flux spikes)
+  const targetWindow = Math.max(15, Math.round(fps));
+  if (state.transientWindowSize !== targetWindow) {
+    state.transientWindow = new Uint8Array(targetWindow);
+    state.transientIndex = 0;
+    state.transientCount = 0;
+    state.transientWindowSize = targetWindow;
+  }
+  const isTransient = flux > 0.08 ? 1 : 0;
+  const prev = state.transientWindow[state.transientIndex];
+  state.transientWindow[state.transientIndex] = isTransient;
+  state.transientIndex = (state.transientIndex + 1) % state.transientWindowSize;
+  state.transientCount = state.transientCount + isTransient - prev;
+  const transientRate = state.transientCount / state.transientWindowSize;
+
+  // Pitch estimation via autocorrelation
+  let pitchHz = 0;
+  let pitchConfidence = 0;
+  const minFreq = 50;
+  const maxFreq = 1000;
+  const minLag = Math.floor(sampleRate / maxFreq);
+  const maxLag = Math.floor(sampleRate / minFreq);
+  const maxCorrLag = Math.min(maxLag, samples.length - 1);
+  if (maxCorrLag > minLag + 2) {
+    let bestLag = 0;
+    let bestCorr = 0;
+    for (let lag = minLag; lag <= maxCorrLag; lag++) {
+      let sum = 0;
+      for (let i = 0; i < samples.length - lag; i++) {
+        sum += samples[i] * samples[i + lag];
+      }
+      if (sum > bestCorr) {
+        bestCorr = sum;
+        bestLag = lag;
+      }
+    }
+    const norm = sumSqRaw > 0 ? bestCorr / sumSqRaw : 0;
+    pitchConfidence = Math.max(0, Math.min(1, norm));
+    if (pitchConfidence > 0.2 && bestLag > 0) {
+      pitchHz = sampleRate / bestLag;
+    }
+  }
+  const pitchClass =
+    pitchHz > 0
+      ? ((Math.round(12 * Math.log2(pitchHz / 440) + 69)) % 12 + 12) % 12
+      : -1;
+
+  // Energy slope + novelty
+  const energySlope = state.energySmoothed - state.prevEnergySmoothed;
+  state.prevEnergySmoothed = state.energySmoothed;
+  const novelty = Math.max(0, Math.min(1, flux * 0.7 + Math.max(0, energySlope) * 2));
+
   return {
     frequencies,
     waveform,
@@ -331,5 +483,29 @@ export function analyzeFrameFromSamples(
     timeSinceLastBeat,
     beatPhase,
     deltaTime: 1 / fps,
+
+    onsetStrength: flux,
+    kick,
+    snare,
+    hat,
+    beatConfidence,
+    tempoStability,
+    transientRate,
+    pitchHz,
+    pitchClass,
+    pitchConfidence,
+    tonalRatio,
+    noiseRatio,
+    spectralRolloff,
+    spectralRolloffHz,
+    spectralFlatness,
+    spectralSpread: spread,
+    spectralSkewness: skewness,
+    spectralKurtosis: kurtosis,
+    crestFactor,
+    loudnessDb,
+    dynamicRangeDb,
+    energySlope,
+    novelty,
   };
 }

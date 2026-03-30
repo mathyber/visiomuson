@@ -22,4 +22,34 @@ export interface AudioData {
   timeSinceLastBeat: number;  // milliseconds since last beat (use for decay: strength * e^(-t/τ))
   beatPhase: number;          // 0-1 position inside current beat cycle (resets to 0 on each beat)
   deltaTime: number;          // seconds per frame (1/fps) — use to normalise per-frame animations
+
+  // ── Extra diagnostics / advanced features ──────────────────────────────────
+  onsetStrength: number;      // 0-1 spectral onset strength (transient)
+  kick: number;               // 0-1 kick-band energy (40–120 Hz)
+  snare: number;              // 0-1 snare-band energy (~180–2500 Hz)
+  hat: number;                // 0-1 hat-band energy (~6–12 kHz)
+
+  beatConfidence: number;     // 0-1 confidence based on strength + tempo stability
+  tempoStability: number;     // 0-1 stability of recent BPM intervals
+  transientRate: number;      // 0-1 density of recent transients
+
+  pitchHz: number;            // estimated fundamental frequency (0 if unknown)
+  pitchClass: number;         // 0-11 (C..B), -1 if unknown
+  pitchConfidence: number;    // 0-1 autocorrelation peak
+
+  tonalRatio: number;         // 0-1 tonal vs noise (1=tonal)
+  noiseRatio: number;         // 0-1 noise-like (1=flat/noisy)
+
+  spectralRolloff: number;    // 0-1 rolloff position (85% energy)
+  spectralRolloffHz: number;  // rolloff in Hz
+  spectralFlatness: number;   // 0-1 (1=flat/noisy)
+  spectralSpread: number;     // 0-1 spectral width
+  spectralSkewness: number;   // shape (positive = high-frequency tail)
+  spectralKurtosis: number;   // peakedness
+
+  crestFactor: number;        // peak / RMS
+  loudnessDb: number;         // RMS in dBFS
+  dynamicRangeDb: number;     // crest factor in dB
+  energySlope: number;        // delta of smoothed energy vs previous frame
+  novelty: number;            // 0-1 section/change hint
 }

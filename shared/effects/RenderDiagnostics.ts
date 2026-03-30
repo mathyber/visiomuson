@@ -21,13 +21,13 @@ export class RenderDiagnostics extends BaseEffect {
     palette: string[],
   ): void {
     const pad = Math.round(Math.min(width, height) * 0.02);
-    const fontSize = Math.max(10, Math.round(Math.min(width, height) * 0.018));
-    const lineH = Math.round(fontSize * 1.45);
+    const fontSize = Math.max(9, Math.round(Math.min(width, height) * 0.016));
+    const lineH = Math.round(fontSize * 1.4);
     const left = pad;
     const top = pad;
     const boxW = width - pad * 2;
     const boxH = height - pad * 2;
-    const colSplit = Math.round(boxW * 0.40);
+    const colSplit = Math.round(boxW * 0.32);
 
     // Background panel
     ctx.fillStyle = 'rgba(0,0,0,0.65)';
@@ -96,15 +96,51 @@ export class RenderDiagnostics extends BaseEffect {
       { label: 'waveRms', value: waveRms, bar: true },
       { label: 'freqBins', value: freq.length, format: 'int' },
       { label: 'waveBins', value: wave.length, format: 'int' },
+      { label: 'onsetStrength', value: data.onsetStrength, bar: true },
+      { label: 'kick', value: data.kick, bar: true },
+      { label: 'snare', value: data.snare, bar: true },
+      { label: 'hat', value: data.hat, bar: true },
+      { label: 'beatConfidence', value: data.beatConfidence, bar: true },
+      { label: 'tempoStability', value: data.tempoStability, bar: true },
+      { label: 'transientRate', value: data.transientRate, bar: true },
+      { label: 'pitchHz', value: data.pitchHz, format: 'float' },
+      { label: 'pitchClass', value: data.pitchClass, format: 'int' },
+      { label: 'pitchConfidence', value: data.pitchConfidence, bar: true },
+      { label: 'tonalRatio', value: data.tonalRatio, bar: true },
+      { label: 'noiseRatio', value: data.noiseRatio, bar: true },
+      { label: 'spectralRolloff', value: data.spectralRolloff, bar: true },
+      { label: 'spectralRolloffHz', value: data.spectralRolloffHz, format: 'int' },
+      { label: 'spectralFlatness', value: data.spectralFlatness, bar: true },
+      { label: 'spectralSpread', value: data.spectralSpread, bar: true },
+      { label: 'spectralSkewness', value: data.spectralSkewness },
+      { label: 'spectralKurtosis', value: data.spectralKurtosis },
+      { label: 'crestFactor', value: data.crestFactor },
+      { label: 'loudnessDb', value: data.loudnessDb },
+      { label: 'dynamicRangeDb', value: data.dynamicRangeDb },
+      { label: 'energySlope', value: data.energySlope },
+      { label: 'novelty', value: data.novelty, bar: true },
     ];
 
-    const barMaxW = Math.round(boxW * 0.32);
-    const textX = left + pad;
-    const valueX = left + pad + colSplit;
-    let y = top + pad + lineH * 1.6;
+    const panelZoneW = Math.round(boxW * 0.40);
+    const panelZoneX = left + boxW - pad - panelZoneW;
+    const tableRight = panelZoneX - Math.round(pad * 1.2);
 
-    for (const f of fields) {
-      if (y + lineH > top + boxH - pad - lineH * 5) break;
+    const contentTop = top + pad + lineH * 1.6;
+    const contentBottom = top + boxH - pad - lineH * 2;
+    const maxRows = Math.max(1, Math.floor((contentBottom - contentTop) / lineH));
+    const tableWidth = Math.max(200, tableRight - (left + pad));
+    const cols = Math.max(2, Math.min(4, Math.ceil(fields.length / maxRows)));
+    const colW = Math.floor(tableWidth / cols);
+    const barMaxW = Math.round(colW * 0.42);
+
+    for (let i = 0; i < fields.length; i++) {
+      const col = Math.floor(i / maxRows);
+      const row = i % maxRows;
+      const xBase = left + pad + col * colW;
+      const y = contentTop + row * lineH;
+      if (xBase + colW > tableRight) break;
+
+      const f = fields[i];
       const raw = f.value;
       const display =
         f.format === 'int' ? Math.round(raw).toString()
@@ -112,14 +148,14 @@ export class RenderDiagnostics extends BaseEffect {
         : raw.toFixed(3);
 
       ctx.fillStyle = 'rgba(255,255,255,0.8)';
-      ctx.fillText(f.label, textX, y);
-      ctx.fillText(display, valueX, y);
+      ctx.fillText(f.label, xBase, y);
+      ctx.fillText(display, xBase + Math.round(colW * 0.52), y);
 
       if (f.bar) {
         const norm = f.invertBar
           ? Math.max(0, 1 - raw / 1000)
           : Math.max(0, Math.min(1, raw));
-        const bx = valueX + Math.round(boxW * 0.10);
+        const bx = xBase + Math.round(colW * 0.78);
         const by = y + Math.round(lineH * 0.2);
         const bh = Math.round(lineH * 0.55);
         ctx.fillStyle = 'rgba(255,255,255,0.12)';
@@ -127,14 +163,12 @@ export class RenderDiagnostics extends BaseEffect {
         ctx.fillStyle = palette[0] ?? '#ffffff';
         ctx.fillRect(bx, by, barMaxW * norm, bh);
       }
-
-      y += lineH;
     }
 
     // Mini spectrum + waveform panels (right column)
-    const panelX = left + pad + colSplit + Math.round(boxW * 0.10);
-    const panelY = top + pad + lineH * 8;
-    const panelW = Math.round(boxW * 0.42);
+    const panelX = panelZoneX;
+    const panelY = top + pad + lineH * 2.2;
+    const panelW = panelZoneW;
     const panelH = Math.round(boxH * 0.22);
 
     // Spectrum
