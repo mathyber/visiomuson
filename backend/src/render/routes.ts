@@ -45,6 +45,7 @@ const EFFECT_NAMES = [
   'tunnelribbons',
   'testeffect',
   'audiofields',
+  'renderdiagnostics',
 ] as const;
 function normalizeEffect(raw: unknown): EffectName {
   const v = typeof raw === 'string' ? raw : 'spectrum';

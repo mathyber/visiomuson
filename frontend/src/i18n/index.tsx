@@ -35,6 +35,7 @@ const translations = {
     tunnelRibbons: 'Tunnel Ribbons',
     testEffect: 'Test Effect',
     audioFieldsDemo: 'Audio Fields Demo',
+    renderDiagnostics: 'Render Diagnostics',
     circularSpectrum: 'Circular',
     chooseEffect: 'Choose Effect',
     dropAudioHere: 'Drop audio file here',
@@ -204,6 +205,7 @@ const translations = {
     tunnelRibbons: 'Тоннельные ленты',
     testEffect: 'Тест-эффект',
     audioFieldsDemo: 'Демо аудиополей',
+    renderDiagnostics: 'Render Diagnostics',
     circularSpectrum: 'Круговой спектр',
     chooseEffect: 'Выбор эффекта',
     dropAudioHere: 'Перетащи аудио сюда',
@@ -395,3 +397,4 @@ export function LangProvider({ children }: { children: ReactNode }) {
 export function useT() {
   return useContext(LangContext);
 }
+
