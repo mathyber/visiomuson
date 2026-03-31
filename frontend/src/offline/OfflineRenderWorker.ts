@@ -63,6 +63,7 @@ let videoReady = false;
 
 const imageBitmapCache = new Map<string, ImageBitmap>();
 const loadedFonts = new Set<string>();
+const pulseCropCache = new Map<string, { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D; w: number; h: number }>();
 
 // ── Helpers ───────────────────────────────────────────────────
 
@@ -138,13 +139,53 @@ function renderScene(data: AudioData): void {
 
     const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
     const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
-    if (cl > 0 || cr > 0 || ct > 0 || cb > 0) {
+    const hasCrop = cl > 0 || cr > 0 || ct > 0 || cb > 0;
+    const needsPulseCrop = !!(layer.pulse && hasCrop && (layer.layerType === 'image' || layer.layerType === 'text' || layer.text !== undefined));
+
+    if (hasCrop && !needsPulseCrop) {
       wCtx.beginPath();
       wCtx.rect(cl * LW, ct * lh, (1 - cl - cr) * LW, (1 - ct - cb) * lh);
       wCtx.clip();
     }
 
-    if (layer.layerType === 'image') {
+    if (needsPulseCrop) {
+      const cropW = Math.max(1, Math.round((1 - cl - cr) * LW));
+      const cropH = Math.max(1, Math.round((1 - ct - cb) * lh));
+      let entry = pulseCropCache.get(layer.id);
+      if (!entry || entry.w !== cropW || entry.h !== cropH) {
+        const canvas = new OffscreenCanvas(cropW, cropH);
+        const ctx = canvas.getContext('2d')!;
+        ctx.imageSmoothingQuality = 'high';
+        entry = { canvas, ctx, w: cropW, h: cropH };
+        pulseCropCache.set(layer.id, entry);
+      }
+      const cCtx = entry.ctx;
+      cCtx.clearRect(0, 0, cropW, cropH);
+      cCtx.save();
+      cCtx.translate(-cl * LW, -ct * lh);
+
+      if (layer.layerType === 'image') {
+        const bmp = imageBitmapCache.get(layer.id);
+        if (bmp) {
+          const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, LW, lh, layer.fit);
+          cCtx.drawImage(bmp, dx, dy, dw, dh);
+        }
+      } else {
+        drawText(cCtx as unknown as Ctx2D, layer, LW, lh, null);
+      }
+      cCtx.restore();
+
+      const intensity = layer.pulseIntensity ?? 0.3;
+      const pulseScale = (layer.pulse && data)
+        ? 1 + data.energy * intensity * 0.3 * (data.isBeat ? 1.5 : 1.0)
+        : 1;
+      if (pulseScale !== 1) {
+        wCtx.translate(LW / 2, lh / 2);
+        wCtx.scale(pulseScale, pulseScale);
+        wCtx.translate(-LW / 2, -lh / 2);
+      }
+      wCtx.drawImage(entry.canvas, cl * LW, ct * lh);
+    } else if (layer.layerType === 'image') {
       const bmp = imageBitmapCache.get(layer.id);
       if (bmp) {
         const intensity = layer.pulseIntensity ?? 0.3;
@@ -233,6 +274,7 @@ self.onmessage = async (e: MessageEvent<WorkerInMsg>) => {
       if (ctx) ctx.imageSmoothingQuality = 'high';
       framesEncoded = 0; audioReady = false; videoReady = false;
       showWatermark = !msg.removeWatermark;
+      pulseCropCache.clear();
 
       const target = new ArrayBufferTarget();
       muxer = new Muxer({

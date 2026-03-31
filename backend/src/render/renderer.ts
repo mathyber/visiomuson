@@ -42,6 +42,8 @@ const WATERMARK_PATHS = [
   'M4137 455L3876 190L3915 200V440.906H3805V4L4033 213.5V18.0938H4137V455Z',
 ];
 
+const pulseCropCache = new Map<string, { canvas: Canvas; ctx: SKRSContext2D; w: number; h: number }>();
+
 function drawImageLayer(
   ctx: SKRSContext2D,
   img: Image,
@@ -114,13 +116,53 @@ export function renderFrame(
 
     const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
     const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
-    if (cl > 0 || cr > 0 || ct > 0 || cb > 0) {
+    const hasCrop = cl > 0 || cr > 0 || ct > 0 || cb > 0;
+    const needsPulseCrop = !!(layer.pulse && hasCrop && (layer.layerType === 'image' || layer.layerType === 'text' || layer.text !== undefined));
+    if (hasCrop && !needsPulseCrop) {
       wCtx.beginPath();
       wCtx.rect(cl * lw, ct * lh, (1 - cl - cr) * lw, (1 - ct - cb) * lh);
       wCtx.clip();
     }
 
-    if (layer.layerType === 'image') {
+    if (needsPulseCrop) {
+      const cropW = Math.max(1, Math.round((1 - cl - cr) * lw));
+      const cropH = Math.max(1, Math.round((1 - ct - cb) * lh));
+      let entry = pulseCropCache.get(layer.id);
+      if (!entry || entry.w !== cropW || entry.h !== cropH) {
+        const canvas = createCanvas(cropW, cropH);
+        const ctx = canvas.getContext('2d');
+        (ctx as unknown as { imageSmoothingQuality: string }).imageSmoothingQuality = 'high';
+        entry = { canvas, ctx, w: cropW, h: cropH };
+        pulseCropCache.set(layer.id, entry);
+      }
+      const cCtx = entry.ctx;
+      cCtx.clearRect(0, 0, cropW, cropH);
+      cCtx.save();
+      cCtx.translate(-cl * lw, -ct * lh);
+      if (layer.layerType === 'image') {
+        const img = preloadedImages?.get(layer.id);
+        if (img) {
+          const { dx, dy, dw, dh } = computeDrawRect(img.width, img.height, lw, lh, layer.fit);
+          cCtx.drawImage(img, dx, dy, dw, dh);
+        }
+      } else {
+        drawText(cCtx as unknown as Ctx2D, layer, lw, lh, null);
+      }
+      cCtx.restore();
+
+      const intensity = layer.pulseIntensity ?? 0.3;
+      const pulseScale = layer.pulse
+        ? 1 + frameData.energy * intensity * 0.3 * (frameData.isBeat ? 1.5 : 1.0)
+        : 1;
+      if (pulseScale !== 1) {
+        wCtx.save();
+        wCtx.translate(lw / 2, lh / 2);
+        wCtx.scale(pulseScale, pulseScale);
+        wCtx.translate(-lw / 2, -lh / 2);
+      }
+      wCtx.drawImage(entry.canvas, cl * lw, ct * lh);
+      if (pulseScale !== 1) wCtx.restore();
+    } else if (layer.layerType === 'image') {
       const img = preloadedImages?.get(layer.id);
       if (img) {
         drawImageLayer(wCtx, img, layer, frameData, lw, lh);

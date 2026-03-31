@@ -23,6 +23,7 @@ let latestAudioData: AudioData | null = null;
 let timerId: ReturnType<typeof setTimeout> | null = null;
 let workingCanvas: OffscreenCanvas | null = null;
 let workingCtx: OffscreenCanvasRenderingContext2D | null = null;
+const pulseCropCache = new Map<string, { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D; w: number; h: number }>();
 
 const imageBitmapCache = new Map<string, ImageBitmap>();
 const loadedFonts = new Set<string>();
@@ -132,13 +133,65 @@ function renderFrame(): void {
 
     const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
     const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
-    if (cl > 0 || cr > 0 || ct > 0 || cb > 0) {
+    const hasCrop = cl > 0 || cr > 0 || ct > 0 || cb > 0;
+    const needsPulseCrop = !!(layer.pulse && hasCrop && (layer.layerType === 'image' || layer.layerType === 'text' || layer.text !== undefined));
+
+    if (hasCrop && !needsPulseCrop) {
       wCtx.beginPath();
       wCtx.rect(cl * lw, ct * lh, (1 - cl - cr) * lw, (1 - ct - cb) * lh);
       wCtx.clip();
     }
 
-    if (layer.layerType === 'image') {
+    if (needsPulseCrop) {
+      const cropW = Math.max(1, Math.round((1 - cl - cr) * lw));
+      const cropH = Math.max(1, Math.round((1 - ct - cb) * lh));
+      let entry = pulseCropCache.get(layer.id);
+      if (!entry || entry.w !== cropW || entry.h !== cropH) {
+        const canvas = new OffscreenCanvas(cropW, cropH);
+        const ctx = canvas.getContext('2d')!;
+        ctx.imageSmoothingQuality = 'high';
+        entry = { canvas, ctx, w: cropW, h: cropH };
+        pulseCropCache.set(layer.id, entry);
+      }
+      const cCtx = entry.ctx;
+      cCtx.clearRect(0, 0, cropW, cropH);
+      cCtx.save();
+      cCtx.translate(-cl * lw, -ct * lh);
+
+      if (layer.layerType === 'image') {
+        const bmp = imageBitmapCache.get(layer.id);
+        if (bmp) {
+          const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, lw, lh, layer.fit);
+          cCtx.drawImage(bmp, dx, dy, dw, dh);
+        }
+      } else {
+        const key = textCacheKey(layer, lh);
+        const cached = textCache.get(layer.id);
+        let bitmap: OffscreenCanvas;
+        if (cached && cached.key === key) {
+          bitmap = cached.canvas;
+        } else {
+          bitmap = new OffscreenCanvas(lw, lh);
+          const bCtx = bitmap.getContext('2d')!;
+          bCtx.imageSmoothingQuality = 'high';
+          drawText(bCtx as unknown as Ctx2D, layer, lw, lh, null);
+          textCache.set(layer.id, { canvas: bitmap, key });
+        }
+        cCtx.drawImage(bitmap, 0, 0);
+      }
+      cCtx.restore();
+
+      const intensity = layer.pulseIntensity ?? 0.3;
+      const pulseScale = (layer.pulse && latestAudioData)
+        ? 1 + latestAudioData.energy * intensity * 0.3 * (latestAudioData.isBeat ? 1.5 : 1.0)
+        : 1;
+      if (pulseScale !== 1) {
+        wCtx.translate(lw / 2, lh / 2);
+        wCtx.scale(pulseScale, pulseScale);
+        wCtx.translate(-lw / 2, -lh / 2);
+      }
+      wCtx.drawImage(entry.canvas, cl * lw, ct * lh);
+    } else if (layer.layerType === 'image') {
       const bmp = imageBitmapCache.get(layer.id);
       if (bmp) {
         const intensity = layer.pulseIntensity ?? 0.3;
@@ -240,6 +293,9 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       for (const id of textCache.keys()) {
         if (!activeIds.has(id)) textCache.delete(id);
       }
+      for (const id of pulseCropCache.keys()) {
+        if (!activeIds.has(id)) pulseCropCache.delete(id);
+      }
       break;
     }
     case 'setTransform':
@@ -253,6 +309,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       height = msg.height;
       workingCanvas = null;
       workingCtx = null;
+      pulseCropCache.clear();
       if (offscreenCanvas) {
         offscreenCanvas.width  = msg.width;
         offscreenCanvas.height = msg.height;
@@ -265,6 +322,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       for (const bmp of imageBitmapCache.values()) bmp.close();
       imageBitmapCache.clear();
       textCache.clear();
+      pulseCropCache.clear();
       break;
   }
 };
