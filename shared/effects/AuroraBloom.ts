@@ -192,7 +192,7 @@ export class AuroraBloom extends BaseEffect {
     const c1 = palette[1] ?? c0;
     const c2 = palette[2] ?? c1;
 
-    ctx.fillStyle = '#05050a';
+    ctx.fillStyle = '#00000000';
     ctx.fillRect(0, 0, width, height);
 
     const back = ctx.createLinearGradient(0, 0, 0, height);
