@@ -6,7 +6,7 @@ import { nanoid } from 'nanoid';
 import { db } from '../db/client.js';
 import { renderJobs, projects } from '../db/schema.js';
 import { eq, and, lt, isNotNull } from 'drizzle-orm';
-import { optionalAuth } from '../auth/middleware.js';
+import { authenticate } from '../auth/middleware.js';
 import { queue } from './queue.js';
 import { runRenderJob } from './worker.js';
 import type { RenderSettings } from './worker.js';
@@ -221,7 +221,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
   });
 
   // POST / — create a render job
-  app.post('/', { preHandler: [optionalAuth] }, async (request, reply) => {
+  app.post('/', { preHandler: [authenticate] }, async (request, reply) => {
     const jobId = nanoid();
     const jobOutputDir = join(config.outputsDir, jobId);
     mkdirSync(jobOutputDir, { recursive: true });
@@ -300,7 +300,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
   // GET /:jobId — get job status
   app.get<{ Params: { jobId: string } }>(
     '/:jobId',
-    { preHandler: [optionalAuth] },
+    { preHandler: [authenticate] },
     async (request, reply) => {
       const { jobId } = request.params;
 
@@ -337,6 +337,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
   // GET /:jobId/download — download rendered video
   app.get<{ Params: { jobId: string } }>(
     '/:jobId/download',
+    { preHandler: [authenticate] },
     async (request, reply) => {
       const { jobId } = request.params;
 

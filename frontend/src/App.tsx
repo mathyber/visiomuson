@@ -424,10 +424,23 @@ export default function App() {
     return created;
   }, [currentProject, isDemoMode, stripInlineImages]);
 
+  const fileToDataUrl = useCallback((file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('read_failed'));
+      reader.onload = () => resolve(String(reader.result ?? ''));
+      reader.readAsDataURL(file);
+    });
+  }, []);
+
   const handleImageUpload = useCallback(async (layerId: string, file: File, originalName: string) => {
     if (!user) {
-      setShowAuthModal(true);
-      throw new Error('auth_required');
+      const dataUrl = await fileToDataUrl(file);
+      handleLayerChange(layerId, {
+        imageDataUrl: dataUrl,
+        imageName: originalName,
+      });
+      return;
     }
     const baseSettings = buildProjectSettings();
     const project = await ensureProjectForSave(currentProject?.name ?? t('untitledProject'), baseSettings);
@@ -436,7 +449,7 @@ export default function App() {
       imageDataUrl: uploaded.imageUrl,
       imageName: uploaded.imageName ?? originalName,
     });
-  }, [user, buildProjectSettings, ensureProjectForSave, currentProject, t, handleLayerChange]);
+  }, [user, fileToDataUrl, buildProjectSettings, ensureProjectForSave, currentProject, t, handleLayerChange]);
 
   const resolveAudioFile = useCallback(async (): Promise<File | null> => {
     if (loadedFileRef.current) return loadedFileRef.current;
@@ -492,6 +505,11 @@ export default function App() {
   }, []);
 
   const handleExport = useCallback(async (settings: RenderSettings) => {
+    if (!user) {
+      setShowAuthModal(true);
+      showToast(t('loginToSave'));
+      return;
+    }
     const file = await resolveAudioFile();
     if (!file) return;
     if (renderPollRef.current !== null) clearTimeout(renderPollRef.current);
@@ -504,7 +522,7 @@ export default function App() {
     } catch (err) {
       setRenderState({ phase: 'error', jobId: '', message: err instanceof Error ? err.message : 'Export failed' });
     }
-  }, [resolveAudioFile, startRenderPolling]);
+  }, [user, resolveAudioFile, startRenderPolling, showToast, t]);
 
   const handleRenderReset = useCallback(() => {
     if (renderPollRef.current !== null) { clearTimeout(renderPollRef.current); renderPollRef.current = null; }
@@ -792,6 +810,11 @@ export default function App() {
   }, [dataUrlToFile]);
 
   const handleProjectSave = useCallback(async (name: string) => {
+    if (!user) {
+      setShowAuthModal(true);
+      showToast(t('loginToSave'));
+      return;
+    }
     const baseSettings = buildProjectSettings();
     const project = await ensureProjectForSave(name, baseSettings);
     const { layers: uploadedLayers, changed } = await uploadInlineImages(project.id, baseSettings.layers);
@@ -800,7 +823,7 @@ export default function App() {
     const updated = await api.projects.update(project.id, { name, settings });
     setCurrentProject(updated);
     isDirtyRef.current = false;
-  }, [buildProjectSettings, ensureProjectForSave, uploadInlineImages]);
+  }, [user, buildProjectSettings, ensureProjectForSave, uploadInlineImages, showToast, t]);
 
   const handleAutoSave = useCallback(async () => {
     if (!isDirtyRef.current || !currentProject || !user || isDemoModeRef.current) return;
