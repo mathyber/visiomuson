@@ -125,25 +125,44 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     document.addEventListener('mouseup', onUp);
   }, [cl, cr, ct, cb, elW, elH, onLayerChange]);
 
-  const handleCropCornerMouseDown = useCallback((e: React.MouseEvent, hSide: 'left' | 'right', vSide: 'top' | 'bottom') => {
+  const handleScaleCornerMouseDown = useCallback((e: React.MouseEvent, hSide: 'left' | 'right', vSide: 'top' | 'bottom') => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
     const startX = e.clientX;
     const startY = e.clientY;
-    const startCl = cl, startCr = cr, startCt = ct, startCb = cb;
-    const w = elW, h = elH;
-    const clampCrop = (v: number, other: number) => Math.max(0, Math.min(1 - other - 0.01, v));
+    const startScaleX = t.scaleX;
+    const startScaleY = t.scaleY;
+    const w = elW;
+    const h = elH;
+    const rot = (t.rotation * Math.PI) / 180;
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+    const clampScale = (v: number) => Math.max(0.01, Math.min(4, v));
 
     const onMove = (ev: MouseEvent) => {
       const dx = ev.clientX - startX;
       const dy = ev.clientY - startY;
-      let nextCl = startCl, nextCr = startCr, nextCt = startCt, nextCb = startCb;
-      if (hSide === 'left') nextCl = clampCrop(startCl + dx / w, startCr);
-      else nextCr = clampCrop(startCr - dx / w, startCl);
-      if (vSide === 'top') nextCt = clampCrop(startCt + dy / h, startCb);
-      else nextCb = clampCrop(startCb - dy / h, startCt);
-      onLayerChange({ cropLeft: nextCl, cropRight: nextCr, cropTop: nextCt, cropBottom: nextCb });
+      const localDx = dx * cos + dy * sin;
+      const localDy = -dx * sin + dy * cos;
+      const signX = hSide === 'left' ? -1 : 1;
+      const signY = vSide === 'top' ? -1 : 1;
+      const scaleXFactor = 1 + (2 * signX * localDx) / w;
+      const scaleYFactor = 1 + (2 * signY * localDy) / h;
+      if (ev.shiftKey) {
+        const dominant =
+          Math.abs(scaleXFactor - 1) >= Math.abs(scaleYFactor - 1)
+            ? scaleXFactor
+            : scaleYFactor;
+        const uniform = Math.max(0.01, dominant);
+        const nextScaleX = clampScale(startScaleX * uniform);
+        const nextScaleY = clampScale(startScaleY * uniform);
+        onTransformChange({ scaleX: nextScaleX, scaleY: nextScaleY });
+      } else {
+        const nextScaleX = clampScale(startScaleX * scaleXFactor);
+        const nextScaleY = clampScale(startScaleY * scaleYFactor);
+        onTransformChange({ scaleX: nextScaleX, scaleY: nextScaleY });
+      }
     };
     const onUp = () => {
       document.removeEventListener('mousemove', onMove);
@@ -151,7 +170,7 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
-  }, [cl, cr, ct, cb, elW, elH, onLayerChange]);
+  }, [t.scaleX, t.scaleY, t.rotation, elW, elH, onTransformChange]);
 
   const handleRotateMouseDown = useCallback((e: React.MouseEvent) => {
     if (e.button !== 0) return;
@@ -247,9 +266,8 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
           transformOrigin: 'center center',
           boxSizing: 'border-box',
           pointerEvents: 'auto',
-          }}
-          ref={cropBoxRef}
-          onMouseDown={(e) => e.stopPropagation()}
+        }}
+        onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Dashed outline for full layer extent (only shown when crop is active) */}
         {hasCrop && (
@@ -284,7 +302,7 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
         />
 
 
-        {/* Crop corner handles - resize */}
+        {/* Scale corner handles */}
         <div
           style={{
             ...handleStyle('nwse-resize'),
@@ -293,8 +311,8 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
             width: HANDLE_CORNER,
             height: HANDLE_CORNER,
           }}
-          onMouseDown={(e) => handleCropCornerMouseDown(e, 'left', 'top')}
-          title="Crop top-left"
+          onMouseDown={(e) => handleScaleCornerMouseDown(e, 'left', 'top')}
+          title="Scale top-left"
         />
         <div
           style={{
@@ -304,8 +322,8 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
             width: HANDLE_CORNER,
             height: HANDLE_CORNER,
           }}
-          onMouseDown={(e) => handleCropCornerMouseDown(e, 'right', 'top')}
-          title="Crop top-right"
+          onMouseDown={(e) => handleScaleCornerMouseDown(e, 'right', 'top')}
+          title="Scale top-right"
         />
         <div
           style={{
@@ -315,8 +333,8 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
             width: HANDLE_CORNER,
             height: HANDLE_CORNER,
           }}
-          onMouseDown={(e) => handleCropCornerMouseDown(e, 'left', 'bottom')}
-          title="Crop bottom-left"
+          onMouseDown={(e) => handleScaleCornerMouseDown(e, 'left', 'bottom')}
+          title="Scale bottom-left"
         />
         <div
           style={{
@@ -326,8 +344,8 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
             width: HANDLE_CORNER,
             height: HANDLE_CORNER,
           }}
-          onMouseDown={(e) => handleCropCornerMouseDown(e, 'right', 'bottom')}
-          title="Crop bottom-right"
+          onMouseDown={(e) => handleScaleCornerMouseDown(e, 'right', 'bottom')}
+          title="Scale bottom-right"
         />
 
         {/* Rotate handles - corners */}
@@ -421,6 +439,10 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     </div>
   );
 }
+
+
+
+
 
 
 
