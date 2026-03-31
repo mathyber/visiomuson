@@ -2,8 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
 import { eq, and } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { mkdirSync, unlinkSync, existsSync } from 'fs';
-import { join, extname } from 'path';
+import { mkdirSync, unlinkSync, existsSync, rmSync, createReadStream, readdirSync } from 'fs';
+import { join, extname, basename } from 'path';
 import { pipeline } from 'stream/promises';
 import { createWriteStream } from 'fs';
 import { db } from '../db/client.js';
@@ -121,6 +121,18 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       .where(eq(projects.id, request.params.id))
       .run();
 
+    if (settings !== undefined) {
+      const nextImages = collectProjectImageFiles(settings, request.params.id);
+      const imagesDir = projectImagesDir(userId, request.params.id);
+      if (existsSync(imagesDir)) {
+        for (const file of readdirSync(imagesDir)) {
+          if (!nextImages.has(file)) {
+            try { rmSync(join(imagesDir, file), { force: true }); } catch { /* ignore */ }
+          }
+        }
+      }
+    }
+
     const updated = db.select().from(projects).where(eq(projects.id, request.params.id)).get()!;
 
     return reply.send({
@@ -146,13 +158,12 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       return reply.status(404).send({ error: 'Project not found' });
     }
 
-    // Delete audio file if it exists
-    if (project.audioPath && existsSync(project.audioPath)) {
-      try {
-        unlinkSync(project.audioPath);
-      } catch {
-        // Non-fatal — continue deletion
-      }
+    const projectDir = projectUploadsDir(userId, request.params.id);
+    if (existsSync(projectDir)) {
+      try { rmSync(projectDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    } else if (project.audioPath && existsSync(project.audioPath)) {
+      // Backward compat: audio stored directly
+      try { unlinkSync(project.audioPath); } catch { /* ignore */ }
     }
 
     db.delete(projects).where(eq(projects.id, request.params.id)).run();
@@ -179,7 +190,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     }
 
     const ext = extname(data.filename) || '.bin';
-    const dir = join(config.uploadsDir, userId, request.params.id);
+    const dir = projectUploadsDir(userId, request.params.id);
     mkdirSync(dir, { recursive: true });
 
     const audioFileName = `audio${ext}`;
@@ -207,6 +218,69 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
 
     return reply.send({ ok: true, audioFileName: data.filename });
   });
+
+  // POST /:id/images — upload image file
+  app.post<{ Params: { id: string } }>('/:id/images', async (request, reply) => {
+    const userId = request.userId!;
+    const project = db
+      .select()
+      .from(projects)
+      .where(and(eq(projects.id, request.params.id), eq(projects.userId, userId)))
+      .get();
+
+    if (!project) {
+      return reply.status(404).send({ error: 'Project not found' });
+    }
+
+    const data = await request.file();
+    if (!data) {
+      return reply.status(400).send({ error: 'No file uploaded' });
+    }
+
+    const ext = extname(data.filename) || '.bin';
+    const imagesDir = projectImagesDir(userId, request.params.id);
+    mkdirSync(imagesDir, { recursive: true });
+
+    const imageId = nanoid();
+    const imageFileName = `${imageId}${ext}`;
+    const imagePath = join(imagesDir, imageFileName);
+
+    await pipeline(data.file, createWriteStream(imagePath));
+
+    const imageUrl = `/api/projects/${request.params.id}/images/${imageFileName}`;
+    return reply.send({ imageUrl, imageName: data.filename });
+  });
+
+  // GET /:id/images/:imageId — serve project image
+  app.get<{ Params: { id: string; imageId: string } }>(
+    '/:id/images/:imageId',
+    async (request, reply) => {
+      const userId = request.userId!;
+      const project = db
+        .select()
+        .from(projects)
+        .where(and(eq(projects.id, request.params.id), eq(projects.userId, userId)))
+        .get();
+
+      if (!project) {
+        return reply.status(404).send({ error: 'Project not found' });
+      }
+
+      const safeName = basename(request.params.imageId);
+      const imagePath = join(projectImagesDir(userId, request.params.id), safeName);
+      if (!existsSync(imagePath)) {
+        return reply.status(404).send({ error: 'Image not found' });
+      }
+
+      const contentType = contentTypeForExt(extname(safeName));
+      const stream = createReadStream(imagePath);
+      stream.on('error', () => { /* client disconnected — ignore */ });
+      return reply
+        .header('Content-Type', contentType)
+        .header('Cache-Control', 'private, max-age=3600')
+        .send(stream);
+    },
+  );
 }
 
 function safeParseJson(value: string | null | undefined): unknown {
@@ -217,3 +291,49 @@ function safeParseJson(value: string | null | undefined): unknown {
     return {};
   }
 }
+
+function projectUploadsDir(userId: string, projectId: string): string {
+  return join(config.uploadsDir, userId, projectId);
+}
+
+function projectImagesDir(userId: string, projectId: string): string {
+  return join(projectUploadsDir(userId, projectId), 'images');
+}
+
+function collectProjectImageFiles(settings: unknown, projectId: string): Set<string> {
+  const out = new Set<string>();
+  if (!settings || typeof settings !== 'object') return out;
+  const layers = (settings as { layers?: unknown }).layers;
+  if (!Array.isArray(layers)) return out;
+  const prefix = `/api/projects/${projectId}/images/`;
+  for (const layer of layers) {
+    if (!layer || typeof layer !== 'object') continue;
+    const l = layer as { layerType?: unknown; imageDataUrl?: unknown };
+    if (l.layerType !== 'image') continue;
+    const url = typeof l.imageDataUrl === 'string' ? l.imageDataUrl : '';
+    if (url.startsWith(prefix)) {
+      const file = basename(url.slice(prefix.length));
+      if (file) out.add(file);
+    } else {
+      const idx = url.indexOf(prefix);
+      if (idx >= 0) {
+        const file = basename(url.slice(idx + prefix.length));
+        if (file) out.add(file);
+      }
+    }
+  }
+  return out;
+}
+
+function contentTypeForExt(ext: string): string {
+  switch (ext.toLowerCase()) {
+    case '.png': return 'image/png';
+    case '.jpg':
+    case '.jpeg': return 'image/jpeg';
+    case '.webp': return 'image/webp';
+    case '.gif': return 'image/gif';
+    case '.svg': return 'image/svg+xml';
+    default: return 'application/octet-stream';
+  }
+}
+

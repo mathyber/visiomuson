@@ -8,7 +8,7 @@ export interface Layer {
   palette?: string;
   customPalette?: string[];
   // Image fields
-  imageDataUrl?: string;    // base64 data URL sent from frontend
+  imageDataUrl?: string;    // data URL or /api/projects/:id/images/:file (resolved server-side)
   imageName?: string;
   fit?: 'contain' | 'cover' | 'fill' | 'none';
   pulse?: boolean;

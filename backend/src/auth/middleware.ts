@@ -1,5 +1,5 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
-import { verifyAccessToken } from './jwt.js';
+import { verifyAccessToken, verifyRefreshToken } from './jwt.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -13,8 +13,19 @@ export async function authenticate(
 ): Promise<void> {
   const authHeader = request.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    await reply.status(401).send({ error: 'Unauthorized' });
-    return;
+    const refreshToken = request.cookies?.refreshToken;
+    if (!refreshToken) {
+      await reply.status(401).send({ error: 'Unauthorized' });
+      return;
+    }
+    try {
+      const payload = await verifyRefreshToken(refreshToken);
+      request.userId = payload.userId;
+      return;
+    } catch {
+      await reply.status(401).send({ error: 'Invalid or expired token' });
+      return;
+    }
   }
 
   const token = authHeader.slice(7);
@@ -34,6 +45,14 @@ export async function optionalAuth(
 
   const authHeader = request.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    const refreshToken = request.cookies?.refreshToken;
+    if (!refreshToken) return;
+    try {
+      const payload = await verifyRefreshToken(refreshToken);
+      request.userId = payload.userId;
+    } catch {
+      // ignore invalid refresh token
+    }
     return;
   }
 

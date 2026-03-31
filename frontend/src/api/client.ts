@@ -63,11 +63,26 @@ export const api = {
     uploadAudio: (id: string, file: File) => {
       const form = new FormData();
       form.append('audio', file);
+      const headers: Record<string, string> = {};
+      if (_authToken) headers['Authorization'] = `Bearer ${_authToken}`;
       return fetch(`${BASE}/api/projects/${id}/audio`, {
         method: 'POST',
         body: form,
         credentials: 'include',
+        headers,
       }).then(r => r.json()) as Promise<unknown>;
+    },
+    uploadImage: (id: string, file: File) => {
+      const form = new FormData();
+      form.append('image', file);
+      const headers: Record<string, string> = {};
+      if (_authToken) headers['Authorization'] = `Bearer ${_authToken}`;
+      return fetch(`${BASE}/api/projects/${id}/images`, {
+        method: 'POST',
+        body: form,
+        credentials: 'include',
+        headers,
+      }).then(r => r.json()) as Promise<{ imageUrl: string; imageName: string }>;
     },
   },
   render: {
@@ -96,7 +111,7 @@ export interface Layer {
   palette?: string;
   customPalette?: string[];
   // Image fields
-  imageDataUrl?: string;
+  imageDataUrl?: string; // data URL or /api/projects/:id/images/:file
   imageName?: string;
   fit?: 'contain' | 'cover' | 'fill' | 'none';
   // Text fields

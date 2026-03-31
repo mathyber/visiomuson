@@ -392,6 +392,52 @@ export default function App() {
     }));
   }, []);
 
+  const buildProjectSettings = useCallback((layersOverride?: Layer[]) => {
+    const s = visualSettingsRef.current;
+    return {
+      layers: layersOverride ?? s.layers,
+      transform: s.transform as Record<string, unknown>,
+      backgroundColor,
+      sensitivity,
+      smoothing,
+      aspectRatio,
+    };
+  }, [backgroundColor, sensitivity, smoothing, aspectRatio]);
+
+  const stripInlineImages = useCallback((layersInput: Layer[]) => {
+    return layersInput.map((layer) => {
+      if (layer.layerType !== 'image') return layer;
+      const url = typeof layer.imageDataUrl === 'string' ? layer.imageDataUrl : '';
+      if (url.startsWith('data:') || url.startsWith('blob:')) {
+        return { ...layer, imageDataUrl: undefined };
+      }
+      return layer;
+    });
+  }, []);
+
+  const ensureProjectForSave = useCallback(async (name: string, settings: ReturnType<typeof buildProjectSettings>) => {
+    if (currentProject?.id && !isDemoMode) return currentProject;
+    const stripped = { ...settings, layers: stripInlineImages(settings.layers) };
+    const created = await api.projects.create({ name, settings: stripped });
+    setCurrentProject(created);
+    setIsDemoMode(false);
+    return created;
+  }, [currentProject, isDemoMode, stripInlineImages]);
+
+  const handleImageUpload = useCallback(async (layerId: string, file: File, originalName: string) => {
+    if (!user) {
+      setShowAuthModal(true);
+      throw new Error('auth_required');
+    }
+    const baseSettings = buildProjectSettings();
+    const project = await ensureProjectForSave(currentProject?.name ?? t('untitledProject'), baseSettings);
+    const uploaded = await api.projects.uploadImage(project.id, file);
+    handleLayerChange(layerId, {
+      imageDataUrl: uploaded.imageUrl,
+      imageName: uploaded.imageName ?? originalName,
+    });
+  }, [user, buildProjectSettings, ensureProjectForSave, currentProject, t, handleLayerChange]);
+
   const resolveAudioFile = useCallback(async (): Promise<File | null> => {
     if (loadedFileRef.current) return loadedFileRef.current;
     if (demoAudioUrl.current) {
@@ -713,27 +759,48 @@ export default function App() {
       .catch(() => window.history.replaceState(null, '', '/'));
   }, [authLoading, user, pendingUrlProjectId, handleProjectLoad]);
 
-  const handleProjectSave = useCallback(async (name: string) => {
-    const s = visualSettingsRef.current;
-    const settings = {
-      layers: s.layers,
-      transform: s.transform as Record<string, unknown>,
-      backgroundColor,
-      sensitivity,
-      smoothing,
-      aspectRatio,
-    };
-    // In demo mode always fork — create a new project instead of updating
-    if (currentProject?.id && !isDemoMode) {
-      const updated = await api.projects.update(currentProject.id, { name, settings });
-      setCurrentProject(updated);
-    } else {
-      const created = await api.projects.create({ name, settings });
-      setCurrentProject(created);
-      setIsDemoMode(false);
+  const dataUrlToFile = useCallback(async (dataUrl: string, name: string) => {
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    return new File([blob], name, { type: blob.type || 'application/octet-stream' });
+  }, []);
+
+  const uploadInlineImages = useCallback(async (projectId: string, layersInput: Layer[]) => {
+    let changed = false;
+    const next: Layer[] = [];
+    for (const layer of layersInput) {
+      if (layer.layerType !== 'image' || !layer.imageDataUrl) {
+        next.push(layer);
+        continue;
+      }
+      const url = layer.imageDataUrl;
+      if (!url.startsWith('data:') && !url.startsWith('blob:')) {
+        next.push(layer);
+        continue;
+      }
+      const fileName = layer.imageName ?? `image-${layer.id}.png`;
+      const file = await dataUrlToFile(url, fileName);
+      const uploaded = await api.projects.uploadImage(projectId, file);
+      next.push({
+        ...layer,
+        imageDataUrl: uploaded.imageUrl,
+        imageName: uploaded.imageName ?? layer.imageName,
+      });
+      changed = true;
     }
+    return { layers: next, changed };
+  }, [dataUrlToFile]);
+
+  const handleProjectSave = useCallback(async (name: string) => {
+    const baseSettings = buildProjectSettings();
+    const project = await ensureProjectForSave(name, baseSettings);
+    const { layers: uploadedLayers, changed } = await uploadInlineImages(project.id, baseSettings.layers);
+    if (changed) setLayers(uploadedLayers);
+    const settings = buildProjectSettings(uploadedLayers);
+    const updated = await api.projects.update(project.id, { name, settings });
+    setCurrentProject(updated);
     isDirtyRef.current = false;
-  }, [currentProject, isDemoMode, sensitivity, smoothing, aspectRatio, backgroundColor]);
+  }, [buildProjectSettings, ensureProjectForSave, uploadInlineImages]);
 
   const handleAutoSave = useCallback(async () => {
     if (!isDirtyRef.current || !currentProject || !user || isDemoModeRef.current) return;
@@ -982,6 +1049,7 @@ export default function App() {
           onLayerCopy={handleLayerCopy}
           onLayerChange={handleLayerChange}
           onLayerReorder={handleLayerReorder}
+          onImageUpload={handleImageUpload}
           activeLayerId={activeLayerId}
           onLayerSelect={setActiveLayerId}
           onAspectRatioChange={setAspectRatio}
@@ -1035,3 +1103,5 @@ export default function App() {
     </div>
   );
 }
+
+

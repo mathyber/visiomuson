@@ -4,7 +4,7 @@ import { createReadStream, existsSync, mkdirSync, rmSync } from 'fs';
 import { join, extname } from 'path';
 import { nanoid } from 'nanoid';
 import { db } from '../db/client.js';
-import { renderJobs } from '../db/schema.js';
+import { renderJobs, projects } from '../db/schema.js';
 import { eq, and, lt, isNotNull } from 'drizzle-orm';
 import { optionalAuth } from '../auth/middleware.js';
 import { queue } from './queue.js';
@@ -160,6 +160,30 @@ function parseSettings(raw: unknown): RenderSettings {
   return { layers, transform, backgroundColor, sensitivity, smoothing, width, height, fps, videoBitrate, quality, removeWatermark };
 }
 
+async function resolveProjectImagePaths(settings: RenderSettings, userId: string | null): Promise<void> {
+  for (const layer of settings.layers) {
+    if (layer.layerType !== 'image' || !layer.imageDataUrl) continue;
+    const resolved = await resolveProjectImagePath(layer.imageDataUrl, userId);
+    layer.imageDataUrl = resolved;
+  }
+}
+
+async function resolveProjectImagePath(url: string, userId: string | null): Promise<string> {
+  const match = url.match(/^(?:https?:\/\/[^/]+)?\/api\/projects\/([^/]+)\/images\/([^/]+)$/);
+  if (!match) return url;
+  if (!userId) throw new Error('Authentication required for project images');
+  const [, projectId, fileName] = match;
+  const project = db
+    .select()
+    .from(projects)
+    .where(and(eq(projects.id, projectId), eq(projects.userId, userId)))
+    .get();
+  if (!project) throw new Error('Project not found');
+  const imagePath = join(config.uploadsDir, userId, projectId, 'images', fileName);
+  if (!existsSync(imagePath)) throw new Error('Image not found');
+  return imagePath;
+}
+
 function startCleanupJob(): void {
   const TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
   const run = () => {
@@ -231,6 +255,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
     let settings: RenderSettings;
     try {
       settings = parseSettings(rawSettings ?? {});
+      await resolveProjectImagePaths(settings, request.userId ?? null);
     } catch (err) {
       return reply.status(400).send({ error: String(err) });
     }

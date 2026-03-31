@@ -211,6 +211,7 @@ interface Props {
   onLayerCopy: (layer: Layer) => void;
   onLayerChange: (id: string, patch: LayerPatch) => void;
   onLayerReorder: (from: number, to: number) => void;
+  onImageUpload: (layerId: string, file: File, originalName: string) => Promise<void>;
   activeLayerId?: string | null;
   onLayerSelect?: (id: string) => void;
   onAspectRatioChange: (ar: AspectRatio) => void;
@@ -268,6 +269,7 @@ export default function Sidebar({
   onFileLoad, onMicToggle, onDisplayToggle, onSensitivityChange, onSmoothingChange,
   onBackgroundColorChange,
   onLayerAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder, onAspectRatioChange, onTransformChange,
+  onImageUpload,
   activeLayerId, onLayerSelect,
   onRecordToggle,
   renderSettings,
@@ -780,17 +782,12 @@ export default function Sidebar({
                               setCompressNoticeLayerId(null);
                             }, 2400);
                           }
-                          const reader = new FileReader();
-                          reader.onload = (ev) => {
-                            onLayerChange(layer.id, {
-                              imageDataUrl: ev.target?.result as string,
-                              imageName: file.name,
-                            });
-                          };
-                          reader.readAsDataURL(result.file);
+                          await onImageUpload(layer.id, result.file, file.name);
                         } catch (err) {
                           if (err instanceof Error && err.message === 'image_too_large') {
                             showToast(t('imageTooLarge'));
+                          } else if (err instanceof Error && err.message === 'auth_required') {
+                            // Auth modal is opened upstream
                           } else {
                             showToast(t('imageCompressFailed'));
                           }
