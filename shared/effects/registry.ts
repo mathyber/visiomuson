@@ -11,8 +11,9 @@ import { TestEffect } from './TestEffect.js';
 import { AudioFieldsDemoEffect } from './AudioFieldsDemoEffect.js';
 import { RenderDiagnostics } from './RenderDiagnostics.js';
 import { PulsePrism } from './PulsePrism.js';
+import { AuroraBloom } from './AuroraBloom.js';
 
-export type EffectName = 'spectrum' | 'waveform' | 'circular' | 'neongrid' | 'hypnovortex' | 'colorsmoke' | 'fire' | 'tunnelribbons' | 'testeffect' | 'audiofields' | 'renderdiagnostics' | 'pulseprism';
+export type EffectName = 'spectrum' | 'waveform' | 'circular' | 'neongrid' | 'hypnovortex' | 'colorsmoke' | 'fire' | 'tunnelribbons' | 'testeffect' | 'audiofields' | 'renderdiagnostics' | 'pulseprism' | 'aurorabloom';
 
 // Single instances per runtime (main thread / worker / server process).
 export const effectInstances: Record<EffectName, BaseEffect> = {
@@ -28,6 +29,7 @@ export const effectInstances: Record<EffectName, BaseEffect> = {
   audiofields: new AudioFieldsDemoEffect(),
   renderdiagnostics: new RenderDiagnostics(),
   pulseprism: new PulsePrism(),
+  aurorabloom: new AuroraBloom(),
 };
 
 /** Creates a fresh, isolated effect instance (for previews that must not share state). */
@@ -45,6 +47,7 @@ export function createEffectInstance(name: EffectName): BaseEffect {
     case 'audiofields':   return new AudioFieldsDemoEffect();
     case 'renderdiagnostics': return new RenderDiagnostics();
     case 'pulseprism':    return new PulsePrism();
+    case 'aurorabloom':   return new AuroraBloom();
   }
 }
 

@@ -47,6 +47,7 @@ const EFFECT_NAMES = [
   'audiofields',
   'renderdiagnostics',
   'pulseprism',
+  'aurorabloom',
 ] as const;
 function normalizeEffect(raw: unknown): EffectName {
   const v = typeof raw === 'string' ? raw : 'spectrum';
