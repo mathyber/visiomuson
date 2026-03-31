@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { Layer } from '../api/client.js';
 import type { EffectTransform } from '../visualizer/transform.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
@@ -45,6 +45,7 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
   const cropH = (1 - ct - cb) * elH;
   const [snapX, setSnapX] = useState(false);
   const [snapY, setSnapY] = useState(false);
+  const cropBoxRef = useRef<HTMLDivElement | null>(null);
 
   const handleMoveMouseDown = useCallback((e: React.MouseEvent) => {
     if (e.button !== 0) return;
@@ -124,6 +125,58 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     document.addEventListener('mouseup', onUp);
   }, [cl, cr, ct, cb, elW, elH, onLayerChange]);
 
+  const handleCropCornerMouseDown = useCallback((e: React.MouseEvent, hSide: 'left' | 'right', vSide: 'top' | 'bottom') => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startCl = cl, startCr = cr, startCt = ct, startCb = cb;
+    const w = elW, h = elH;
+    const clampCrop = (v: number, other: number) => Math.max(0, Math.min(1 - other - 0.01, v));
+
+    const onMove = (ev: MouseEvent) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      let nextCl = startCl, nextCr = startCr, nextCt = startCt, nextCb = startCb;
+      if (hSide === 'left') nextCl = clampCrop(startCl + dx / w, startCr);
+      else nextCr = clampCrop(startCr - dx / w, startCl);
+      if (vSide === 'top') nextCt = clampCrop(startCt + dy / h, startCb);
+      else nextCb = clampCrop(startCb - dy / h, startCt);
+      onLayerChange({ cropLeft: nextCl, cropRight: nextCr, cropTop: nextCt, cropBottom: nextCb });
+    };
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }, [cl, cr, ct, cb, elW, elH, onLayerChange]);
+
+  const handleRotateMouseDown = useCallback((e: React.MouseEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = cropBoxRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const startAngle = Math.atan2(e.clientY - cy, e.clientX - cx);
+    const startRot = t.rotation;
+
+    const onMove = (ev: MouseEvent) => {
+      const angle = Math.atan2(ev.clientY - cy, ev.clientX - cx);
+      const delta = (angle - startAngle) * 180 / Math.PI;
+      onTransformChange({ rotation: startRot + delta });
+    };
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }, [t.rotation, onTransformChange]);
+
   const handleCropReset = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -143,6 +196,9 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
   const HANDLE_LONG = 28;
   const HANDLE_SHORT = 8;
   const HANDLE_OFFSET = 4;
+  const HANDLE_CORNER = 12;
+  const ROTATE_SIZE = 12;
+  const ROTATE_OFFSET = 18;
 
   const handleStyle = (cursor: string): React.CSSProperties => ({
     position: 'absolute',
@@ -153,6 +209,18 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     boxShadow: '0 1px 4px rgba(0,0,0,0.6)',
     zIndex: 1,
   });
+  const rotateHandleStyle: React.CSSProperties = {
+    position: 'absolute',
+    width: ROTATE_SIZE,
+    height: ROTATE_SIZE,
+    borderRadius: '50%',
+    border: '2px solid rgba(255,255,255,0.95)',
+    background: 'rgba(0,0,0,0.2)',
+    cursor: 'grab',
+    pointerEvents: 'auto',
+    boxShadow: '0 1px 4px rgba(0,0,0,0.6)',
+    zIndex: 2,
+  };
 
   return (
     <div className="overlay-root">
@@ -179,8 +247,9 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
           transformOrigin: 'center center',
           boxSizing: 'border-box',
           pointerEvents: 'auto',
-        }}
-        onMouseDown={(e) => e.stopPropagation()}
+          }}
+          ref={cropBoxRef}
+          onMouseDown={(e) => e.stopPropagation()}
       >
         {/* Dashed outline for full layer extent (only shown when crop is active) */}
         {hasCrop && (
@@ -208,9 +277,95 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
             cursor: 'move',
             pointerEvents: 'auto',
           }}
+          ref={cropBoxRef}
           onMouseDown={handleMoveMouseDown}
           onDoubleClick={hasCrop ? handleCropReset : undefined}
           title={hasCrop ? 'Drag to move · Double-click to reset crop' : 'Drag to move'}
+        />
+
+
+        {/* Crop corner handles - resize */}
+        <div
+          style={{
+            ...handleStyle('nwse-resize'),
+            left: cropL - HANDLE_CORNER / 2,
+            top: cropT - HANDLE_CORNER / 2,
+            width: HANDLE_CORNER,
+            height: HANDLE_CORNER,
+          }}
+          onMouseDown={(e) => handleCropCornerMouseDown(e, 'left', 'top')}
+          title="Crop top-left"
+        />
+        <div
+          style={{
+            ...handleStyle('nesw-resize'),
+            left: cropL + cropW - HANDLE_CORNER / 2,
+            top: cropT - HANDLE_CORNER / 2,
+            width: HANDLE_CORNER,
+            height: HANDLE_CORNER,
+          }}
+          onMouseDown={(e) => handleCropCornerMouseDown(e, 'right', 'top')}
+          title="Crop top-right"
+        />
+        <div
+          style={{
+            ...handleStyle('nesw-resize'),
+            left: cropL - HANDLE_CORNER / 2,
+            top: cropT + cropH - HANDLE_CORNER / 2,
+            width: HANDLE_CORNER,
+            height: HANDLE_CORNER,
+          }}
+          onMouseDown={(e) => handleCropCornerMouseDown(e, 'left', 'bottom')}
+          title="Crop bottom-left"
+        />
+        <div
+          style={{
+            ...handleStyle('nwse-resize'),
+            left: cropL + cropW - HANDLE_CORNER / 2,
+            top: cropT + cropH - HANDLE_CORNER / 2,
+            width: HANDLE_CORNER,
+            height: HANDLE_CORNER,
+          }}
+          onMouseDown={(e) => handleCropCornerMouseDown(e, 'right', 'bottom')}
+          title="Crop bottom-right"
+        />
+
+        {/* Rotate handles - corners */}
+        <div
+          style={{
+            ...rotateHandleStyle,
+            left: cropL - ROTATE_OFFSET - ROTATE_SIZE / 2,
+            top: cropT - ROTATE_OFFSET - ROTATE_SIZE / 2,
+          }}
+          onMouseDown={handleRotateMouseDown}
+          title="Rotate"
+        />
+        <div
+          style={{
+            ...rotateHandleStyle,
+            left: cropL + cropW + ROTATE_OFFSET - ROTATE_SIZE / 2,
+            top: cropT - ROTATE_OFFSET - ROTATE_SIZE / 2,
+          }}
+          onMouseDown={handleRotateMouseDown}
+          title="Rotate"
+        />
+        <div
+          style={{
+            ...rotateHandleStyle,
+            left: cropL - ROTATE_OFFSET - ROTATE_SIZE / 2,
+            top: cropT + cropH + ROTATE_OFFSET - ROTATE_SIZE / 2,
+          }}
+          onMouseDown={handleRotateMouseDown}
+          title="Rotate"
+        />
+        <div
+          style={{
+            ...rotateHandleStyle,
+            left: cropL + cropW + ROTATE_OFFSET - ROTATE_SIZE / 2,
+            top: cropT + cropH + ROTATE_OFFSET - ROTATE_SIZE / 2,
+          }}
+          onMouseDown={handleRotateMouseDown}
+          title="Rotate"
         />
 
         {/* Crop handle — left */}
@@ -266,3 +421,6 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     </div>
   );
 }
+
+
+
