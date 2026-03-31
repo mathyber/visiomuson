@@ -1908,6 +1908,24 @@ select:focus {
   background: rgba(0,0,0,0.45);
   pointer-events: none;
 }
+.overlay-snap-line {
+  position: absolute;
+  background: rgba(255,255,255,0.6);
+  box-shadow: 0 0 6px rgba(255,255,255,0.35);
+  pointer-events: none;
+}
+.overlay-snap-line--v {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+}
+.overlay-snap-line--h {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+}
 
 /* ── sb-slider-label full width ── */
 .sb-slider-label--full {

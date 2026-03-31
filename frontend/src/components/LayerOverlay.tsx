@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import type { Layer } from '../api/client.js';
 import type { EffectTransform } from '../visualizer/transform.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
@@ -43,6 +43,8 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
   const cropT = ct * elH;
   const cropW = (1 - cl - cr) * elW;
   const cropH = (1 - ct - cb) * elH;
+  const [snapX, setSnapX] = useState(false);
+  const [snapY, setSnapY] = useState(false);
 
   const handleMoveMouseDown = useCallback((e: React.MouseEvent) => {
     if (e.button !== 0) return;
@@ -54,14 +56,37 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     const startOffY = t.offsetY;
     const w = canvasSize.width;
     const h = canvasSize.height;
+    const SNAP_PX = 8;
+    const canvasCx = w / 2;
+    const canvasCy = h / 2;
 
     const onMove = (ev: MouseEvent) => {
-      onTransformChange({
-        offsetX: startOffX + ((ev.clientX - startX) * 200) / w,
-        offsetY: startOffY + ((ev.clientY - startY) * 200) / h,
-      });
+      let nextOffX = startOffX + ((ev.clientX - startX) * 200) / w;
+      let nextOffY = startOffY + ((ev.clientY - startY) * 200) / h;
+
+      const nextOx = (nextOffX / 100) * (LW / 2);
+      const nextOy = (nextOffY / 100) * (lh / 2);
+      const nextCx = (LW / 2 + nextOx) * scaleF;
+      const nextCy = (lh / 2 + nextOy) * scaleF;
+      const nextBoxLeft = nextCx - elW / 2;
+      const nextBoxTop = nextCy - elH / 2;
+      const cropCenterX = nextBoxLeft + cropL + cropW / 2;
+      const cropCenterY = nextBoxTop + cropT + cropH / 2;
+
+      const deltaX = canvasCx - cropCenterX;
+      const deltaY = canvasCy - cropCenterY;
+      const doSnapX = Math.abs(deltaX) <= SNAP_PX;
+      const doSnapY = Math.abs(deltaY) <= SNAP_PX;
+      if (doSnapX) nextOffX += (deltaX * 200) / w;
+      if (doSnapY) nextOffY += (deltaY * 200) / h;
+      setSnapX(doSnapX);
+      setSnapY(doSnapY);
+
+      onTransformChange({ offsetX: nextOffX, offsetY: nextOffY });
     };
     const onUp = () => {
+      setSnapX(false);
+      setSnapY(false);
       document.removeEventListener('mousemove', onMove);
       document.removeEventListener('mouseup', onUp);
     };
@@ -131,6 +156,8 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
 
   return (
     <div className="overlay-root">
+      {snapX && <div className="overlay-snap-line overlay-snap-line--v" />}
+      {snapY && <div className="overlay-snap-line overlay-snap-line--h" />}
       {/* Mirror the canvas global transform so the overlay tracks the transformed content */}
       <div
         style={{
