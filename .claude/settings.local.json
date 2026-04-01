@@ -75,7 +75,15 @@
       "Bash(npm --version)",
       "Bash(npm search:*)",
       "Bash(cmd /c npx -y @playwright/mcp --help)",
-      "Bash(cmd /c npx -y @playwright/mcp --version)"
+      "Bash(cmd /c npx -y @playwright/mcp --version)",
+      "mcp__playwright__browser_navigate",
+      "mcp__playwright__browser_resize",
+      "mcp__playwright__browser_take_screenshot",
+      "mcp__playwright__browser_snapshot",
+      "mcp__playwright__browser_click",
+      "mcp__playwright__browser_handle_dialog",
+      "mcp__playwright__browser_press_key",
+      "mcp__playwright__browser_evaluate"
     ],
     "additionalDirectories": [
       "D:\\my-projects\\claude-code\\musiclights",
@@ -83,7 +91,8 @@
       "D:\\my-projects\\claude-code\\musiclights\\server",
       "D:\\my-projects\\claude-code\\musiclights\\backend\\src",
       "D:\\my-projects\\claude-code\\musiclights\\docs",
-      "D:\\my-projects\\claude-code\\musiclights\\backend\\dist"
+      "D:\\my-projects\\claude-code\\musiclights\\backend\\dist",
+      "d:\\my-projects\\claude-code\\musiclights\\frontend\\public"
     ]
   }
 }

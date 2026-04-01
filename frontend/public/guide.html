@@ -226,6 +226,20 @@
     .hk-key { text-align: right; white-space: nowrap; }
     .hk-desc { color: var(--text-dim); font-size: 12px; display: flex; align-items: center; }
 
+    /* ── real screenshots ── */
+    .screenshot {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      border: 1px solid var(--border);
+      margin: 14px 0 4px;
+    }
+    .screenshot-cap {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-bottom: 14px;
+    }
+
     /* ── UI mockups using actual CSS components ── */
     .ui-mock {
       background: var(--surface);
@@ -669,100 +683,10 @@
     <div class="block-en"><p>Four zones make up the interface:</p></div>
     <div class="block-ru"><p>Интерфейс состоит из четырёх зон:</p></div>
 
-    <!-- Full layout mockup using real CSS -->
-    <div class="layout-preview">
-      <!-- A: topbar -->
-      <div class="lp-topbar">
-        <span class="zone-label inline">A</span>
-        <span style="font-size:10px;font-weight:700;background:var(--gradient);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">visiomuson</span>
-        <div style="width:1px;height:14px;background:var(--border-strong);"></div>
-        <div style="display:flex;gap:4px;">
-          <div class="btn-sim" style="width:24px;padding:0;justify-content:center;">⊞</div>
-          <div class="btn-sim" style="width:24px;padding:0;justify-content:center;">+</div>
-          <div class="btn-sim" style="width:24px;padding:0;justify-content:center;">💾</div>
-        </div>
-        <span style="font-size:11px;font-weight:600;color:var(--text);">My Project</span>
-        <div style="margin-left:auto;display:flex;gap:6px;align-items:center;">
-          <div class="select-sim" style="width:50px;">EN ▾</div>
-          <div class="btn-sim" style="width:24px;padding:0;">⚙</div>
-          <div class="btn-sim" style="width:24px;padding:0;">?</div>
-          <div class="btn-sim" style="width:24px;padding:0;">→</div>
-        </div>
-      </div>
-      <!-- B: sidebar -->
-      <div class="lp-sidebar" style="position:relative;">
-        <span class="zone-label tl">B</span>
-        <div style="margin-top:14px;">
-          <div class="sb-sim-label" style="margin-bottom:4px;">Source</div>
-          <div class="source-grid" style="grid-template-columns:repeat(2,1fr);">
-            <div class="source-btn active"><div class="source-btn-icon">📁</div><div>File</div></div>
-            <div class="source-btn"><div class="source-btn-icon">🎙</div><div>Mic</div></div>
-          </div>
-        </div>
-        <div style="border-top:1px solid var(--border);padding-top:6px;">
-          <div class="sb-sim-label" style="margin-bottom:4px;">Layers</div>
-          <div class="layer-row active-layer" style="margin-bottom:3px;">
-            <div class="layer-color-bar" style="background:var(--accent);"></div>
-            <span class="layer-type-badge">FX</span>
-            <span class="layer-name">Spectrum Bars</span>
-          </div>
-          <div class="layer-row" style="margin-bottom:3px;">
-            <div class="layer-color-bar" style="background:#888;"></div>
-            <span class="layer-type-badge">IMG</span>
-            <span class="layer-name">logo.png</span>
-          </div>
-          <div class="layer-row">
-            <div class="layer-color-bar" style="background:#888;"></div>
-            <span class="layer-type-badge">TXT</span>
-            <span class="layer-name">Song Title</span>
-          </div>
-        </div>
-        <div style="border-top:1px solid var(--border);padding-top:6px;">
-          <div class="sb-sim-label" style="margin-bottom:4px;">Output</div>
-          <div class="btn-sim primary" style="font-size:10px;">Export Video</div>
-        </div>
-      </div>
-      <!-- C: canvas -->
-      <div class="lp-canvas" style="position:relative;">
-        <span class="zone-label tl">C</span>
-        <!-- spectrum bars decoration -->
-        <div style="display:flex;align-items:flex-end;gap:3px;height:120px;padding:0 20px;">
-          <div style="width:8px;height:55%;background:var(--accent);opacity:0.9;"></div>
-          <div style="width:8px;height:80%;background:var(--accent);opacity:0.9;"></div>
-          <div style="width:8px;height:95%;background:var(--accent);opacity:0.9;"></div>
-          <div style="width:8px;height:100%;background:var(--accent);opacity:0.9;"></div>
-          <div style="width:8px;height:78%;background:var(--accent);opacity:0.9;"></div>
-          <div style="width:8px;height:60%;background:var(--accent);opacity:0.9;"></div>
-          <div style="width:8px;height:42%;background:var(--accent);opacity:0.9;"></div>
-          <div style="width:8px;height:58%;background:var(--accent);opacity:0.9;"></div>
-          <div style="width:8px;height:72%;background:var(--accent);opacity:0.9;"></div>
-          <div style="width:8px;height:88%;background:var(--accent);opacity:0.9;"></div>
-          <div style="width:8px;height:65%;background:var(--accent);opacity:0.9;"></div>
-          <div style="width:8px;height:48%;background:var(--accent);opacity:0.9;"></div>
-          <div style="width:8px;height:35%;background:var(--accent);opacity:0.9;"></div>
-          <div style="width:8px;height:28%;background:var(--accent);opacity:0.9;"></div>
-        </div>
-        <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:18px;font-weight:700;color:#fff;text-shadow:0 0 12px rgba(255,255,255,0.5);white-space:nowrap;">Song Title</div>
-      </div>
-      <!-- D: playerbar -->
-      <div class="lp-playerbar">
-        <span class="zone-label inline">D</span>
-        <div class="btn-sim" style="width:24px;padding:0;color:var(--accent);">▶</div>
-        <div class="btn-sim" style="width:24px;padding:0;">↺</div>
-        <div class="timeline-track" style="flex:1;">
-          <div class="timeline-fill"></div>
-          <div class="timeline-thumb"></div>
-        </div>
-        <span style="font-size:10px;color:var(--text-dim);">1:24 / 3:45</span>
-        <div style="margin-left:auto;display:flex;gap:6px;align-items:center;">
-          <div class="select-sim">720p ▾</div>
-          <div class="btn-sim" style="width:24px;padding:0;">⛶</div>
-        </div>
-      </div>
-    </div>
-    <p style="font-size:11px;color:var(--text-dim);">
-      <span class="en"><strong style="color:var(--accent)">A</strong> — top bar &nbsp;|&nbsp; <strong style="color:var(--accent)">B</strong> — sidebar (all controls) &nbsp;|&nbsp; <strong style="color:var(--accent)">C</strong> — canvas (live preview) &nbsp;|&nbsp; <strong style="color:var(--accent)">D</strong> — player bar</span>
-      <span class="ru"><strong style="color:var(--accent)">A</strong> — верхняя панель &nbsp;|&nbsp; <strong style="color:var(--accent)">B</strong> — сайдбар (все настройки) &nbsp;|&nbsp; <strong style="color:var(--accent)">C</strong> — холст (живой просмотр) &nbsp;|&nbsp; <strong style="color:var(--accent)">D</strong> — плеер</span>
+    <img src="/screenshots/app-main.png" alt="visiomuson interface" class="screenshot">
+    <p class="screenshot-cap">
+      <span class="en"><strong style="color:var(--accent)">A</strong> — top bar &nbsp;|&nbsp; <strong style="color:var(--accent)">B</strong> — sidebar (all controls) &nbsp;|&nbsp; <strong style="color:var(--accent)">C</strong> — canvas (live preview) &nbsp;|&nbsp; <strong style="color:var(--accent)">D</strong> — player bar (bottom)</span>
+      <span class="ru"><strong style="color:var(--accent)">A</strong> — верхняя панель &nbsp;|&nbsp; <strong style="color:var(--accent)">B</strong> — сайдбар (все настройки) &nbsp;|&nbsp; <strong style="color:var(--accent)">C</strong> — холст (живой просмотр) &nbsp;|&nbsp; <strong style="color:var(--accent)">D</strong> — плеер (снизу)</span>
     </p>
   </div>
 
@@ -799,94 +723,8 @@
     <div class="block-en"><p>Click <strong>+ Effect</strong> to open the picker. Ten effects are available:</p></div>
     <div class="block-ru"><p>Нажми <strong>+ Effect</strong>, чтобы открыть выбор эффекта. Доступно десять:</p></div>
 
-    <div class="ui-mock">
-      <div class="ui-mock-body">
-        <div class="effect-grid">
-          <!-- Spectrum Bars -->
-          <div class="effect-card selected">
-            <div class="effect-card-preview">
-              <div class="bar-preview">
-                <div class="bar" style="height:45%"></div><div class="bar" style="height:70%"></div><div class="bar" style="height:90%"></div>
-                <div class="bar" style="height:100%"></div><div class="bar" style="height:75%"></div><div class="bar" style="height:60%"></div>
-                <div class="bar" style="height:40%"></div><div class="bar" style="height:55%"></div><div class="bar" style="height:80%"></div>
-                <div class="bar" style="height:30%"></div>
-              </div>
-            </div>
-            <div class="effect-card-name"><span class="en">Spectrum Bars</span><span class="ru">Спектр (столбцы)</span></div>
-          </div>
-          <!-- Waveform -->
-          <div class="effect-card">
-            <div class="effect-card-preview" style="align-items:center;">
-              <svg width="100%" height="40" style="overflow:visible">
-                <polyline points="4,20 16,10 28,30 40,8 52,25 64,12 76,28 88,15 100,22 112,9" fill="none" stroke="#ff8800" stroke-width="2"/>
-              </svg>
-            </div>
-            <div class="effect-card-name"><span class="en">Waveform</span><span class="ru">Волновая форма</span></div>
-          </div>
-          <!-- Circular -->
-          <div class="effect-card">
-            <div class="effect-card-preview">
-              <div class="circular-preview">
-                <div class="circular-ring" style="width:52px;height:52px;border-color:#00aaff;"></div>
-                <div class="circular-ring" style="width:36px;height:36px;border-color:#0066ff;"></div>
-                <div class="circular-ring" style="width:20px;height:20px;border-color:#00ccff;"></div>
-              </div>
-            </div>
-            <div class="effect-card-name"><span class="en">Circular</span><span class="ru">Круговой спектр</span></div>
-          </div>
-          <!-- Neon Grid -->
-          <div class="effect-card">
-            <div class="effect-card-preview" style="padding:0;overflow:hidden;">
-              <svg width="100%" height="100%" style="position:absolute;inset:0">
-                <defs><pattern id="grid" width="12" height="12" patternUnits="userSpaceOnUse">
-                  <path d="M 12 0 L 0 0 0 12" fill="none" stroke="#00ffaa" stroke-width="0.5" opacity="0.6"/>
-                </pattern></defs>
-                <rect width="100%" height="100%" fill="url(#grid)"/>
-              </svg>
-            </div>
-            <div class="effect-card-name"><span class="en">Neon Grid</span><span class="ru">Неоновая сетка</span></div>
-          </div>
-          <!-- Hypno Vortex -->
-          <div class="effect-card">
-            <div class="effect-card-preview">
-              <div class="circular-preview">
-                <div style="width:50px;height:50px;border-radius:50%;border:3px solid #aa00ff;border-top-color:transparent;position:absolute;"></div>
-                <div style="width:34px;height:34px;border-radius:50%;border:2px solid #ff00aa;border-bottom-color:transparent;position:absolute;"></div>
-                <div style="width:18px;height:18px;border-radius:50%;background:rgba(170,0,255,0.4);position:absolute;"></div>
-              </div>
-            </div>
-            <div class="effect-card-name"><span class="en">Hypno Vortex</span><span class="ru">Гипнотический вихрь</span></div>
-          </div>
-          <!-- Color Smoke -->
-          <div class="effect-card">
-            <div class="effect-card-preview">
-              <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 40% 60%, rgba(255,68,0,0.4) 0%, transparent 60%), radial-gradient(ellipse at 60% 40%, rgba(255,0,136,0.3) 0%, transparent 60%), radial-gradient(ellipse at 50% 50%, rgba(255,170,0,0.25) 0%, transparent 50%);"></div>
-            </div>
-            <div class="effect-card-name"><span class="en">Color Smoke</span><span class="ru">Цветной дым</span></div>
-          </div>
-          <!-- Fire -->
-          <div class="effect-card">
-            <div class="effect-card-preview">
-              <div style="position:absolute;bottom:0;left:0;right:0;height:80%;background:linear-gradient(to top, #ff4400, #ff8800 40%, #ffcc00 70%, transparent);opacity:0.8;"></div>
-            </div>
-            <div class="effect-card-name"><span class="en">Fire</span><span class="ru">Огонь</span></div>
-          </div>
-          <!-- Tunnel Ribbons -->
-          <div class="effect-card">
-            <div class="effect-card-preview">
-              <div class="circular-preview">
-                <div style="width:56px;height:30px;border-radius:50%;border:1px solid #0044ff;position:absolute;"></div>
-                <div style="width:42px;height:22px;border-radius:50%;border:1px solid #0088ff;position:absolute;"></div>
-                <div style="width:28px;height:14px;border-radius:50%;border:1px solid #00ccff;position:absolute;"></div>
-                <div style="width:14px;height:7px;border-radius:50%;border:1px solid #00ffff;position:absolute;"></div>
-              </div>
-            </div>
-            <div class="effect-card-name"><span class="en">Tunnel Ribbons</span><span class="ru">Тоннельные ленты</span></div>
-          </div>
-        </div>
-      </div>
-      <div class="ui-mock-cap"><span class="en">Effect picker — click a card to add it as a new layer</span><span class="ru">Выбор эффекта — нажми на карточку, чтобы добавить слой</span></div>
-    </div>
+    <img src="/screenshots/effect-picker.png" alt="Effect picker dialog" class="screenshot">
+    <p class="screenshot-cap"><span class="en">Effect picker — click a card to add it as a new layer</span><span class="ru">Выбор эффекта — нажми на карточку, чтобы добавить слой</span></p>
 
     <div class="block-en">
       <p>After picking an effect, its settings appear in the sidebar:</p>
@@ -1024,66 +862,8 @@
     <div class="block-en"><p>Click <strong>+ Text</strong>, then select the layer to see settings:</p></div>
     <div class="block-ru"><p>Нажми <strong>+ Text</strong>, выбери слой — появятся настройки:</p></div>
 
-    <div class="ui-mock">
-      <div class="ui-mock-body">
-        <div class="sb-block">
-          <div class="sb-sim-label"><span class="en">Text content</span><span class="ru">Текст</span></div>
-          <div style="border:1px solid var(--border);background:var(--bg);padding:5px 8px;font-size:12px;color:var(--text);">Song Title – Artist Name</div>
-
-          <div class="sb-sim-row" style="gap:8px;flex-wrap:wrap;">
-            <div>
-              <div class="sb-sim-label" style="margin-bottom:3px;"><span class="en">Font group</span><span class="ru">Группа шрифта</span></div>
-              <div style="display:flex;gap:2px;">
-                <div class="btn-sim"><span class="en">System</span><span class="ru">Системные</span></div>
-                <div class="btn-sim"><span class="en">Built-in</span><span class="ru">Встроенные</span></div>
-                <div class="btn-sim accent">Google Fonts</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="sb-sim-row">
-            <div style="flex:1;">
-              <div class="sb-sim-label" style="margin-bottom:3px;"><span class="en">Font name</span><span class="ru">Шрифт</span></div>
-              <div style="border:1px solid var(--accent);background:var(--bg);padding:3px 7px;font-size:12px;color:var(--text);">Montserrat</div>
-            </div>
-            <div>
-              <div class="sb-sim-label" style="margin-bottom:3px;"><span class="en">Size</span><span class="ru">Размер</span></div>
-              <div style="border:1px solid var(--border);background:var(--bg);padding:3px 7px;font-size:12px;color:var(--text);width:52px;text-align:center;">64</div>
-            </div>
-          </div>
-
-          <div class="sb-sim-row" style="gap:6px;">
-            <span class="sb-sim-label"><span class="en">Style</span><span class="ru">Стиль</span></span>
-            <div class="btn-sim accent" style="font-weight:900;font-size:13px;width:28px;padding:0;">B</div>
-            <div class="btn-sim" style="font-style:italic;font-size:13px;width:28px;padding:0;">I</div>
-            <div class="btn-sim" style="text-decoration:underline;font-size:13px;width:28px;padding:0;">U</div>
-            <div class="btn-sim" style="text-decoration:line-through;font-size:13px;width:28px;padding:0;">S</div>
-            <span class="sb-sim-label" style="margin-left:8px;"><span class="en">Align</span><span class="ru">Выравнивание</span></span>
-            <div class="btn-sim" style="width:28px;padding:0;">≡←</div>
-            <div class="btn-sim accent" style="width:28px;padding:0;">≡</div>
-            <div class="btn-sim" style="width:28px;padding:0;">→≡</div>
-          </div>
-
-          <div class="sb-sim-row">
-            <span class="sb-sim-label">Stroke</span>
-            <div style="width:32px;height:16px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:flex-end;padding-right:2px;cursor:default;flex-shrink:0;">
-              <div style="width:12px;height:12px;background:#fff;border-radius:50%;"></div>
-            </div>
-            <div style="width:20px;height:20px;background:#000000;border:1px solid var(--border-strong);flex-shrink:0;"></div>
-            <div class="slider-sim-track" style="flex:1;">
-              <div class="slider-sim-fill" style="width:40%;"></div>
-              <div class="slider-sim-thumb" style="left:40%;"></div>
-            </div>
-            <span style="font-size:10px;color:var(--text-dim);">w: 3</span>
-          </div>
-
-          <div style="background:#111;height:40px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);">
-            <span style="font-size:18px;font-weight:700;color:#fff;font-family:serif;text-shadow:0 0 8px rgba(255,255,255,0.5);">Song Title – Artist Name</span>
-          </div>
-        </div>
-      </div>
-      <div class="ui-mock-cap"><span class="en">Text layer — font, size, colour, bold/italic, align, stroke</span><span class="ru">Текстовый слой — шрифт, размер, цвет, жирный/курсив, выравнивание, обводка</span></div>
-    </div>
+    <img src="/screenshots/text-layer-settings.png" alt="Text layer settings" class="screenshot">
+    <p class="screenshot-cap"><span class="en">Text layer — text input, font, size, bold/italic/underline, align, stroke, pulse, opacity, blend mode</span><span class="ru">Текстовый слой — текст, шрифт, размер, жирный/курсив/подчёркивание, выравнивание, обводка, пульсация, непрозрачность, режим наложения</span></p>
     <div class="tip"><strong><span class="en">Google Fonts:</span><span class="ru">Google Fonts:</span></strong> <span class="en">Type the exact font name from fonts.google.com (e.g. <em>Bebas Neue</em>). Loads automatically over the internet.</span><span class="ru">Введи точное имя шрифта с fonts.google.com (напр. <em>Bebas Neue</em>). Загружается автоматически.</span></div>
   </div>
 
@@ -1219,60 +999,8 @@
     <div class="guide-section-label"><span class="num">7</span><span class="en">Exporting Video</span><span class="ru">Экспорт видео</span></div>
     <div class="block-en"><p>Find the <strong>Output</strong> section in the sidebar. Two render modes:</p></div>
     <div class="block-ru"><p>Раздел <strong>Output</strong> в сайдбаре. Два режима рендера:</p></div>
-    <div class="ui-mock">
-      <div class="ui-mock-body">
-        <div class="sb-block">
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <div class="mode-card selected" style="flex:1;min-width:200px;">
-              <div class="mode-radio on"></div>
-              <div>
-                <div class="mode-card-title"><span class="en">On This Device</span><span class="ru">На этом устройстве</span></div>
-                <div class="mode-card-desc"><span class="en">WebCodecs · Chrome/Edge only · fastest on good hardware</span><span class="ru">WebCodecs · только Chrome/Edge · быстро на мощном железе</span></div>
-              </div>
-            </div>
-            <div class="mode-card" style="flex:1;min-width:200px;">
-              <div class="mode-radio"></div>
-              <div>
-                <div class="mode-card-title"><span class="en">Via Server</span><span class="ru">Через сервер</span></div>
-                <div class="mode-card-desc"><span class="en">Any browser · any device · works on Firefox/Safari</span><span class="ru">Любой браузер · любое устройство · работает в Firefox/Safari</span></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="sb-sim-row" style="flex-wrap:wrap;gap:6px;">
-            <div>
-              <div class="sb-sim-label" style="margin-bottom:3px;"><span class="en">Resolution</span><span class="ru">Разрешение</span></div>
-              <div style="display:flex;gap:2px;">
-                <div class="btn-sim" style="font-size:10px;">Screen</div>
-                <div class="btn-sim" style="font-size:10px;">720p</div>
-                <div class="btn-sim accent" style="font-size:10px;">1080p</div>
-                <div class="btn-sim" style="font-size:10px;">1440p</div>
-                <div class="btn-sim" style="font-size:10px;">4K</div>
-              </div>
-            </div>
-          </div>
-          <div class="sb-sim-row">
-            <div>
-              <div class="sb-sim-label" style="margin-bottom:3px;">FPS</div>
-              <div style="display:flex;gap:2px;">
-                <div class="btn-sim accent" style="font-size:10px;">30</div>
-                <div class="btn-sim" style="font-size:10px;">60</div>
-              </div>
-            </div>
-            <div style="margin-left:16px;">
-              <div class="sb-sim-label" style="margin-bottom:3px;"><span class="en">Quality</span><span class="ru">Качество</span></div>
-              <div style="display:flex;gap:2px;">
-                <div class="btn-sim accent" style="font-size:10px;">Auto</div>
-                <div class="btn-sim" style="font-size:10px;">High</div>
-                <div class="btn-sim" style="font-size:10px;">Ultra</div>
-              </div>
-            </div>
-          </div>
-          <div class="btn-sim primary" style="width:fit-content;font-size:12px;height:28px;padding:0 16px;"><span class="en">Export Video</span><span class="ru">Экспорт видео</span></div>
-        </div>
-      </div>
-      <div class="ui-mock-cap"><span class="en">Output section — render mode, resolution, FPS, quality, export button</span><span class="ru">Секция Output — режим рендера, разрешение, FPS, качество, кнопка экспорта</span></div>
-    </div>
+    <img src="/screenshots/export-panel.png" alt="Export video panel" class="screenshot">
+    <p class="screenshot-cap"><span class="en">Export section — render mode (On Device / Via Server), resolution, FPS, quality, export button</span><span class="ru">Экспорт — режим рендера (На устройстве / Через сервер), разрешение, FPS, качество, кнопка экспорта</span></p>
     <div class="warn"><strong><span class="en">Note:</span><span class="ru">Важно:</span></strong> <span class="en">An audio file must be loaded before exporting — the video duration comes from the audio track.</span><span class="ru">Перед экспортом должен быть загружен аудиофайл — длина видео определяется треком.</span></div>
   </div>
 
