@@ -530,6 +530,15 @@ export default function App() {
     setRenderState({ phase: 'idle' });
   }, []);
 
+  const handleCancelRender = useCallback(() => {
+    const state = renderState;
+    if (state.phase !== 'queued' && state.phase !== 'rendering') return;
+    if (renderPollRef.current !== null) { clearTimeout(renderPollRef.current); renderPollRef.current = null; }
+    localStorage.removeItem('ml_render_job');
+    setRenderState({ phase: 'idle' });
+    api.render.cancel(state.jobId).catch(() => {});
+  }, [renderState]);
+
   // Restore in-progress render job after page refresh
   useEffect(() => {
     const saved = localStorage.getItem('ml_render_job');
@@ -1091,6 +1100,7 @@ export default function App() {
           renderState={renderState}
           onExport={handleExport}
           onRenderReset={handleRenderReset}
+          onCancelRender={handleCancelRender}
           localRenderState={localRenderState}
           onLocalExport={handleLocalExport}
         />

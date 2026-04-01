@@ -84,6 +84,7 @@ const translations = {
     exportComplete: 'Done! Downloading…',
     exportFailed: 'Export failed',
     exportClose: 'Close',
+    exportCancel: 'Cancel',
     // Project mode
     projectMode: 'Project',
     liveMode: 'Live',
@@ -256,6 +257,7 @@ const translations = {
     exportComplete: 'Готово! Скачивание…',
     exportFailed: 'Ошибка экспорта',
     exportClose: 'Закрыть',
+    exportCancel: 'Отмена',
     // Project mode
     projectMode: 'Проект',
     liveMode: 'Live',

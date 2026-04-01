@@ -55,12 +55,18 @@ export async function runRenderJob(
   audioFilePath: string,
   settings: RenderSettings,
   outputPath: string,
+  signal?: AbortSignal,
 ): Promise<void> {
+  const checkCancelled = () => {
+    if (signal?.aborted) throw new Error('cancelled');
+  };
+
   try {
     queue.update(jobId, { status: 'processing', progress: 0 });
 
     // Step 1: Decode audio
     const { pcm, sampleRate } = await decodeAudioFile(audioFilePath);
+    checkCancelled();
 
     // Step 2: Analyze audio — produces one AudioData per frame
     const frameDataList = analyzeAudio(
@@ -70,6 +76,7 @@ export async function runRenderJob(
       settings.sensitivity,
       settings.smoothing,
     );
+    checkCancelled();
 
     queue.update(jobId, { progress: 5 });
 
@@ -83,6 +90,9 @@ export async function runRenderJob(
 
     // Ensure output directory exists
     mkdirSync(dirname(outputPath), { recursive: true });
+
+    let ffmpeg: ReturnType<typeof spawn> | null = null;
+    let threadWorkers: ThreadWorker[] = [];
 
     // Step 4: Spawn FFmpeg
     const ffmpegArgs = [
@@ -104,7 +114,7 @@ export async function runRenderJob(
       outputPath,
     ];
 
-    const ffmpeg = spawn(config.ffmpegPath, ffmpegArgs, {
+    ffmpeg = spawn(config.ffmpegPath, ffmpegArgs, {
       stdio: ['pipe', 'pipe', 'pipe'],
     });
 
@@ -155,7 +165,6 @@ export async function runRenderJob(
     frameEmitter.setMaxListeners(0);
 
     // Step 5a: Initialize worker pool
-    const threadWorkers: ThreadWorker[] = [];
     await Promise.all(
       Array.from({ length: numWorkers }, () => {
         const w = new ThreadWorker(workerUrl, { execArgv: workerExecArgv });
@@ -323,6 +332,8 @@ export async function runRenderJob(
 
     // Step 5c: Drain reorder buffer → FFmpeg stdin in frame order
     while (nextToWrite < total && !ffmpegExited) {
+      checkCancelled();
+
       if (!reorderBuffer.has(nextToWrite)) {
         // Wait for the next frame (or a worker error)
         await new Promise<void>((res, rej) => {
@@ -361,7 +372,18 @@ export async function runRenderJob(
 
     queue.update(jobId, { status: 'done', progress: 100, outputPath });
   } catch (err) {
-    queue.update(jobId, { status: 'error', error: String(err) });
+    // Kill FFmpeg and worker threads on any error/cancellation
+    if (ffmpeg && !ffmpeg.killed) {
+      ffmpeg.stdin.destroy();
+      ffmpeg.kill();
+    }
+    await Promise.allSettled(threadWorkers.map(w => w.terminate()));
+
+    if (signal?.aborted) {
+      queue.update(jobId, { status: 'cancelled' });
+    } else {
+      queue.update(jobId, { status: 'error', error: String(err) });
+    }
     throw err;
   }
 }

@@ -230,6 +230,7 @@ interface Props {
   renderState: RenderJobState;
   onExport: (settings: RenderSettings) => void;
   onRenderReset: () => void;
+  onCancelRender: () => void;
   localRenderState: LocalRenderState;
   onLocalExport: (fps: number, removeWatermark: boolean) => void;
 }
@@ -276,6 +277,7 @@ export default function Sidebar({
   renderState,
   onExport,
   onRenderReset,
+  onCancelRender,
   localRenderState,
   onLocalExport,
 }: Props) {
@@ -1255,6 +1257,7 @@ export default function Sidebar({
           renderState={renderState}
           onExport={onExport}
           onReset={onRenderReset}
+          onCancel={onCancelRender}
           localRenderState={localRenderState}
           onLocalExport={onLocalExport}
           disabled={!isFileLoaded}

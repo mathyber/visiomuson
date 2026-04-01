@@ -24,7 +24,7 @@ export const renderJobs = sqliteTable('render_jobs', {
   id: text('id').primaryKey(),
   projectId: text('project_id'),
   userId: text('user_id'),
-  status: text('status', { enum: ['queued', 'processing', 'done', 'error'] })
+  status: text('status', { enum: ['queued', 'processing', 'done', 'error', 'cancelled'] })
     .notNull()
     .default('queued'),
   progress: integer('progress').notNull().default(0),

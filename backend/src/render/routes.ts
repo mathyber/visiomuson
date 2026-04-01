@@ -280,18 +280,34 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
     queue.add(jobId);
 
     // Fire and forget — the queue controls concurrency (MAX_CONCURRENT jobs at a time)
-    queue.submit(jobId, () => runRenderJob(jobId, audioFilePath, settings, outputPath))
+    queue.submit(jobId, (signal) => runRenderJob(jobId, audioFilePath, settings, outputPath, signal))
       .then(() => {
-        db.update(renderJobs)
-          .set({ status: 'done', progress: 100, outputPath, completedAt: Date.now() })
-          .where(eq(renderJobs.id, jobId))
-          .run();
+        const memJob = queue.get(jobId);
+        if (memJob?.status === 'cancelled') {
+          db.update(renderJobs)
+            .set({ status: 'cancelled', completedAt: Date.now() })
+            .where(eq(renderJobs.id, jobId))
+            .run();
+        } else {
+          db.update(renderJobs)
+            .set({ status: 'done', progress: 100, outputPath, completedAt: Date.now() })
+            .where(eq(renderJobs.id, jobId))
+            .run();
+        }
       })
       .catch((err: unknown) => {
-        db.update(renderJobs)
-          .set({ status: 'error', error: String(err), completedAt: Date.now() })
-          .where(eq(renderJobs.id, jobId))
-          .run();
+        const memJob = queue.get(jobId);
+        if (memJob?.status === 'cancelled') {
+          db.update(renderJobs)
+            .set({ status: 'cancelled', completedAt: Date.now() })
+            .where(eq(renderJobs.id, jobId))
+            .run();
+        } else {
+          db.update(renderJobs)
+            .set({ status: 'error', error: String(err), completedAt: Date.now() })
+            .where(eq(renderJobs.id, jobId))
+            .run();
+        }
       });
 
     return reply.status(202).send({ jobId });
@@ -370,6 +386,35 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
         .header('Content-Type', 'video/mp4')
         .header('Content-Disposition', `attachment; filename="render-${jobId}.mp4"`)
         .send(stream);
+    },
+  );
+
+  // DELETE /:jobId — cancel a queued or in-progress render job
+  app.delete<{ Params: { jobId: string } }>(
+    '/:jobId',
+    { preHandler: [authenticate] },
+    async (request, reply) => {
+      const { jobId } = request.params;
+
+      const dbJob = db
+        .select()
+        .from(renderJobs)
+        .where(and(eq(renderJobs.id, jobId), eq(renderJobs.userId, request.userId ?? '')))
+        .get();
+
+      if (!dbJob) {
+        return reply.status(404).send({ error: 'Job not found' });
+      }
+
+      const cancelled = queue.cancel(jobId);
+
+      if (!cancelled) {
+        const memJob = queue.get(jobId);
+        const status = memJob?.status ?? dbJob.status;
+        return reply.status(409).send({ error: `Cannot cancel job with status: ${status}` });
+      }
+
+      return reply.send({ ok: true });
     },
   );
 

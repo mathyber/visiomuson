@@ -33,6 +33,7 @@ interface Props {
   renderState: RenderJobState;
   onExport: (settings: RenderSettings) => void;
   onReset: () => void;
+  onCancel: () => void;
   localRenderState: LocalRenderState;
   onLocalExport: (fps: number, removeWatermark: boolean) => void;
   disabled?: boolean;
@@ -49,6 +50,7 @@ export default function ExportPanel({
   renderState,
   onExport,
   onReset,
+  onCancel,
   localRenderState,
   onLocalExport,
   disabled,
@@ -106,6 +108,8 @@ export default function ExportPanel({
           progressDetail={renderState.phase === 'rendering' ? `${Math.round(renderState.progress)}%` : ''}
           doneLabel={t('exportDone')}
           errorMessage={renderState.phase === 'error' ? renderState.message : undefined}
+          onCancel={onCancel}
+          cancelLabel={t('exportCancel')}
           onErrorAction={onReset}
           errorActionLabel={t('exportClose')}
         />

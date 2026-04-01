@@ -21,6 +21,10 @@ interface Props<R extends string, F extends number, Q extends string> {
   exportLabel: string;
   onExport: () => void;
 
+  // Cancel action (server render only)
+  onCancel?: () => void;
+  cancelLabel?: string;
+
   // Watermark
   removeWatermark: boolean;
   onRemoveWatermarkChange: (v: boolean) => void;
@@ -43,6 +47,7 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
   quality, onQualityChange,
   bitrateHint, disabled,
   exportLabel, onExport,
+  onCancel, cancelLabel,
   removeWatermark, onRemoveWatermarkChange,
   phase, queuePosition, renderingLabel, progress, progressDetail,
   doneLabel, errorMessage, onErrorAction, errorActionLabel,
@@ -94,7 +99,11 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
           <div className="export-progress-bar">
             <div className="export-progress-fill" style={{ width: `${progress}%` }} />
           </div>
-
+          {onCancel && (
+            <button className="btn-full" onClick={onCancel} style={{ marginTop: '4px' }}>
+              {cancelLabel ?? 'Cancel'}
+            </button>
+          )}
         </div>
       )}
 

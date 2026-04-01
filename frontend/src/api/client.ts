@@ -98,6 +98,8 @@ export const api = {
     },
     status: (jobId: string) =>
       request<{ status: string; progress: number; error?: string; queuePosition?: number }>(`/api/render/${jobId}`),
+    cancel: (jobId: string) =>
+      request<{ ok: boolean }>(`/api/render/${jobId}`, { method: 'DELETE' }),
     downloadUrl: (jobId: string) => `${BASE}/api/render/${jobId}/download`,
   },
 };
