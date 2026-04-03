@@ -10,7 +10,7 @@ import imageCompression from 'browser-image-compression';
 import { FONTS } from '../visualizer/fonts.js';
 import { getPaletteNames, getPalette, DEFAULT_PALETTE } from '../visualizer/palettes.js';
 import type { AudioSourceType } from '../audio/types.js';
-import { TranslationKey, useT } from '../i18n/index.js';
+import { useT } from '../i18n/index.js';
 import { useToast } from './Toast.js';
 import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
@@ -21,7 +21,7 @@ import VideoSettingsControls from './VideoSettingsControls.js';
 import SidebarSection from './SidebarSection.js';
 import EffectPickerModal from './EffectPickerModal.js';
 import type { RenderSettings, Layer } from '../api/client.js';
-import type { EffectName } from '@shared/effects/registry.js';
+import { EFFECT_REGISTRY, effectNames, type EffectName } from '@shared/effects/registry.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 
@@ -32,23 +32,15 @@ const IMAGE_MAX_SIZES = [4096, 3072, 2560, 2048, 1536, 1024];
 const SLIDER_RESET_ICON_SIZE = 10;
 
 export type Bias = { bassBoost: number; trebleBoost: number; speed: number };
-export type EffectLayerPreviewData = Record<EffectName, { label: TranslationKey; icon: string, audioBias: Bias }>;
+export type EffectLayerPreviewData = Record<EffectName, { label: { en: string; ru: string }; icon: string; audioBias: Bias }>;
 
-const effectLayerPreviewData: EffectLayerPreviewData = {
-  spectrum:           { label: 'spectrumBars', icon: '▌', audioBias: { bassBoost: 1.0, trebleBoost: 0.6, speed: 1.0 }, },
-  waveform:           { label: 'waveform', icon: '▁', audioBias: { bassBoost: 0.5, trebleBoost: 0.5, speed: 1.2 } },
-  circular:           { label: 'circularSpectrum', icon: '●', audioBias: { bassBoost: 0.8, trebleBoost: 0.8, speed: 0.9 } },
-  neongrid:           { label: 'neonGrid', icon: '█', audioBias: { bassBoost: 1.2, trebleBoost: 0.4, speed: 0.7 } },
-  hypnovortex:        { label: 'hypnoVortex', icon: '🌀', audioBias: { bassBoost: 0.6, trebleBoost: 0.6, speed: 0.5 } },
-  colorsmoke:         { label: 'colorSmoke', icon: '💨', audioBias: { bassBoost: 0.7, trebleBoost: 0.3, speed: 0.6 } },
-  fire:               { label: 'fire', icon: '🔥', audioBias: { bassBoost: 1.4, trebleBoost: 0.3, speed: 1.0 } },
-  tunnelribbons:      { label: 'tunnelRibbons', icon: '⊞', audioBias: { bassBoost: 0.8, trebleBoost: 0.9, speed: 0.8 } },
-  testeffect:         { label: 'testEffect', icon: '🧪', audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 } },
-  pulseprism:        { label: 'pulsePrism', icon: '?', audioBias: { bassBoost: 0.9, trebleBoost: 0.9, speed: 0.8 } },
-  aurorabloom:       { label: 'auroraBloom', icon: '✶', audioBias: { bassBoost: 0.7, trebleBoost: 1.1, speed: 0.7 } },
-  renderdiagnostics:  { label: 'renderDiagnostics', icon: '?', audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 } },
-  audiofields:        { label: 'audioFieldsDemo', icon: '📊', audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 } },
-} as const;
+const effectLayerPreviewData: EffectLayerPreviewData = Object.fromEntries(
+  effectNames.map(n => [n, {
+    label: EFFECT_REGISTRY[n].label,
+    icon: EFFECT_REGISTRY[n].icon,
+    audioBias: EFFECT_REGISTRY[n].audioBias,
+  }]),
+) as EffectLayerPreviewData;
 
 
 async function compressImageToLimit(file: File): Promise<{ file: File; compressed: boolean }> {
@@ -282,7 +274,7 @@ export default function Sidebar({
   onLocalExport,
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { t } = useT();
+  const { t, lang } = useT();
   const { showToast } = useToast();
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const dragIdxRef = useRef<number | null>(null);
@@ -562,7 +554,7 @@ export default function Sidebar({
                     ? (layer.imageName ?? t('imageLayer'))
                     : layer.layerType === 'text'
                     ? (layer.text ? layer.text.split('\n')[0].slice(0, 18) || t('textLayer') : t('textLayer'))
-                    : t(!!layer.effect && effectLayerPreviewData[layer.effect]?.label || 'effectLayer')}
+                    : (!!layer.effect && effectLayerPreviewData[layer.effect]?.label[lang]) || t('effectLayer')}
                 </span>
                 <span className="layer-meta">{Math.round(layer.opacity * 100)}%</span>
               </div>
@@ -847,7 +839,7 @@ export default function Sidebar({
                       onClick={() => setEffectPickerLayerId(layer.id)}
                     >
                       <span className="effect-trigger-btn-icon">{effectLayerPreviewData[layer.effect ?? 'spectrum']?.icon}</span>
-                      <span className="effect-trigger-btn-name">{t(effectLayerPreviewData[layer.effect ?? 'spectrum']?.label ?? 'spectrumBars')}</span>
+                      <span className="effect-trigger-btn-name">{effectLayerPreviewData[layer.effect ?? 'spectrum']?.label[lang]}</span>
                       <span className="effect-trigger-btn-chevron">▾</span>
                     </button>
                     <select

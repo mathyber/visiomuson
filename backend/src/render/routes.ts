@@ -11,7 +11,7 @@ import { queue } from './queue.js';
 import { runRenderJob } from './worker.js';
 import type { RenderSettings } from './worker.js';
 import type { Transform, Layer } from './types.js';
-import type { EffectName } from '@shared/effects/registry.js';
+import { effectNames, type EffectName } from '@shared/effects/registry.js';
 import { config } from '../config.js';
 
 const DEFAULT_TRANSFORM: Transform = {
@@ -34,24 +34,9 @@ const DEFAULT_LAYER: Layer = {
   transform: { ...DEFAULT_TRANSFORM },
 };
 
-const EFFECT_NAMES = [
-  'spectrum',
-  'waveform',
-  'circular',
-  'neongrid',
-  'hypnovortex',
-  'colorsmoke',
-  'fire',
-  'tunnelribbons',
-  'testeffect',
-  'audiofields',
-  'renderdiagnostics',
-  'pulseprism',
-  'aurorabloom',
-] as const;
 function normalizeEffect(raw: unknown): EffectName {
   const v = typeof raw === 'string' ? raw : 'spectrum';
-  return (EFFECT_NAMES as readonly string[]).includes(v) ? (v as EffectName) : 'spectrum';
+  return (effectNames as string[]).includes(v) ? (v as EffectName) : 'spectrum';
 }
 
 function parseSettings(raw: unknown): RenderSettings {

@@ -72,10 +72,10 @@ interface AudioData {
   // 0-1 энергия в кик-диапазоне (40–120 Hz).
 
   snare: number;
-  // 0-1 энергия в “снейр”-диапазоне (~180–2500 Hz).
+  // 0-1 энергия в "снейр"-диапазоне (~180–2500 Hz).
 
   hat: number;
-  // 0-1 энергия в “хэт”-диапазоне (~6–12 kHz).
+  // 0-1 энергия в "хэт"-диапазоне (~6–12 kHz).
 
   beatConfidence: number;
   // 0-1 уверенность в детекции бита (сила бита + стабильность темпа).
@@ -96,10 +96,10 @@ interface AudioData {
   // 0-1 уверенность в pitch (пик автокорреляции).
 
   tonalRatio: number;
-  // 0-1 “тональность” (1=более тональный сигнал).
+  // 0-1 "тональность" (1=более тональный сигнал).
 
   noiseRatio: number;
-  // 0-1 “шумность” (1=плоский спектр, шум).
+  // 0-1 "шумность" (1=плоский спектр, шум).
 
   spectralRolloff: number;
   // 0-1 позиция rolloff (85% энергии спектра).
@@ -108,7 +108,7 @@ interface AudioData {
   // rolloff в Гц.
 
   spectralFlatness: number;
-  // 0-1 спектральная “плоскость” (1=шум).
+  // 0-1 спектральная "плоскость" (1=шум).
 
   spectralSpread: number;
   // 0-1 ширина спектра (дисперсия).
@@ -117,7 +117,7 @@ interface AudioData {
   // асимметрия спектра (положительное = ВЧ хвост).
 
   spectralKurtosis: number;
-  // “пиковость” спектра.
+  // "пиковость" спектра.
 
   crestFactor: number;
   // пик / RMS.
@@ -190,6 +190,8 @@ this.prevSubBass = data.subBass;
 ---
 
 ## Сценарий A: новый визуальный эффект (слой `layerType: 'effect'`)
+
+Добавить новый эффект теперь достаточно в **двух** местах: создать файл и добавить запись в реестр.
 
 ### 1) Реализация эффекта в `shared/`
 
@@ -295,89 +297,48 @@ export class MyEffect extends BaseEffect {
 
 ---
 
-### 2) Зарегистрируй эффект в общем registry
+### 2) Зарегистрируй эффект в реестре — единственный обязательный шаг
 
-Открой `shared/effects/registry.ts` и добавь:
-- новый литерал в `EffectName`
-- импорт класса эффекта
-- запись в `effectInstances` и `createEffectInstance`
+Открой `shared/effects/registry.ts` и добавь одну запись в `EFFECT_REGISTRY`:
 
 ```ts
 import { MyEffect } from './MyEffect.js';
 
-export type EffectName = 'spectrum' | /* ... */ | 'myeffect';
+export const EFFECT_REGISTRY = reg({
+  // ... существующие эффекты ...
 
-export const effectInstances: Record<EffectName, BaseEffect> = {
-  // ...
-  myeffect: new MyEffect(),
-};
-
-export function createEffectInstance(name: EffectName): BaseEffect {
-  switch (name) {
-    // ...
-    case 'myeffect': return new MyEffect();
-  }
-}
+  myeffect: {
+    ctor: MyEffect,
+    icon: '◉',
+    label: { en: 'My Effect', ru: 'Мой эффект' },
+    audioBias: { bassBoost: 1.0, trebleBoost: 0.8, speed: 1.0 },
+    // stateful: true,  // ← раскомментировать если эффект stateful
+  },
+});
 ```
 
-Если эффект **stateful**, также добавь его в `STATEFUL_EFFECTS` в `backend/src/render/worker.ts`:
+Из этой записи автоматически выводится всё остальное:
 
-```ts
-const STATEFUL_EFFECTS = new Set<EffectName>([
-  'fire', 'colorsmoke', 'hypnovortex', 'tunnelribbons',
-  'myeffect', // <-- добавь сюда
-]);
-```
-
-Без этого сервер не будет запускать пре-симуляцию для нового эффекта, и швы на границах чанков останутся.
-
----
-
-### 3) Обнови серверную валидацию входящих настроек (КРИТИЧНО)
-
-`backend/src/render/routes.ts` **нормализует** поле `layer.effect` в `parseSettings()`.
-Если не обновить список допустимых эффектов, сервер будет молча падать обратно на `'spectrum'`.
-
-Найди `EFFECT_NAMES` и добавь новый ключ:
-
-```ts
-const EFFECT_NAMES = ['spectrum', 'waveform', 'circular', 'neongrid', 'hypnovortex', /* ... */ 'myeffect'] as const;
-```
-
----
-
-### 4) Обнови `/api/config`, чтобы фронт видел новый эффект
-
-Список эффектов отдаётся в `backend/src/index.ts` в `GET /api/config`.
-Добавь новый ключ в `effects: [...]`.
-
----
-
-### 5) Обнови UI (выбор эффекта + превью)
-
-Эффекты в интерфейсе завязаны на `EffectName`. Основные точки:
-- `frontend/src/components/Sidebar.tsx` — `effectLayerPreviewData` / список опций
-- `frontend/src/i18n/index.tsx` — переводы (если используете)
-
-Добавь новый пункт в `effectLayerPreviewData`:
-
-```ts
-myeffect: { label: 'myEffect', icon: '◉' },
-```
+| Что | Как |
+|---|---|
+| `EffectName` union type | `keyof typeof EFFECT_REGISTRY` |
+| `effectInstances` | построен через `Object.fromEntries` |
+| `createEffectInstance` | вызывает `entry.ctor` |
+| Серверная валидация (`routes.ts`) | `effectNames` из реестра |
+| `/api/config` список эффектов (`index.ts`) | `effectNames` из реестра |
+| `STATEFUL_EFFECT_NAMES` для пре-симуляции (`worker.ts`) | `filter(n => entry.stateful)` |
+| UI-список в пикере (`Sidebar.tsx` / `EffectPickerModal.tsx`) | `EFFECT_REGISTRY[n].icon` / `.label[lang]` |
 
 ---
 
 ### Итоговый чеклист для нового эффекта
 
 ```txt
-[ ] shared/effects/MyEffect.ts                 — реализация эффекта
-[ ] shared/effects/registry.ts                 — EffectName + effectInstances + createEffectInstance
-[ ] backend/src/render/worker.ts                — STATEFUL_EFFECTS (только если stateful)
-[ ] backend/src/render/routes.ts                — EFFECT_NAMES (normalizeEffect)
-[ ] backend/src/index.ts                        — /api/config.effects
-[ ] src/components/Sidebar.tsx                 — UI список эффектов/превью
-[ ] src/i18n/index.tsx                         — переводы (если нужно)
+[ ] shared/effects/MyEffect.ts          — реализация эффекта
+[ ] shared/effects/registry.ts          — одна запись в EFFECT_REGISTRY (+ import)
 ```
+
+Это всё. Никаких других файлов трогать не нужно.
 
 ---
 

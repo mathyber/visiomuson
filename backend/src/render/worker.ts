@@ -8,7 +8,7 @@ import { decodeAudioFile, analyzeAudio } from './analyzer.js';
 import type { RenderSettings } from './renderer.js';
 import { queue } from './queue.js';
 import { config } from '../config.js';
-import { createEffectInstance, type EffectName } from '@shared/effects/registry.js';
+import { createEffectInstance, STATEFUL_EFFECT_NAMES, type EffectName } from '@shared/effects/registry.js';
 import type { EffectState } from '@shared/effects/BaseEffect.js';
 import { getPalette } from './palettes.js';
 import type { PaletteName } from './palettes.js';
@@ -29,8 +29,6 @@ const WARMUP_FRAMES = 10;
  */
 const WARMUP_FRAMES_STATEFUL = 100;
 
-/** Effects that maintain internal state across frames and need special handling. */
-const STATEFUL_EFFECTS = new Set<EffectName>(['fire', 'colorsmoke', 'hypnovortex', 'tunnelribbons', 'aurorabloom']);
 
 /**
  * Convert a numeric FPS to an FFmpeg-compatible rate string.
@@ -211,7 +209,7 @@ export async function runRenderJob(
     const lh = Math.round(ssHeight / (ssWidth / lw));
 
     const hasStatefulEffects = layers.some(l =>
-      STATEFUL_EFFECTS.has((l.effect ?? '') as EffectName)
+      STATEFUL_EFFECT_NAMES.has((l.effect ?? '') as EffectName)
     );
 
     // chunkBoundaryStates[k] = effect states at the first frame of chunk k (post-warmup restore target)
@@ -230,7 +228,7 @@ export async function runRenderJob(
       const simInstances = new Map<EffectName, ReturnType<typeof createEffectInstance>>();
       for (const layer of layers) {
         const eName = (layer.effect ?? '') as EffectName;
-        if (STATEFUL_EFFECTS.has(eName) && !simInstances.has(eName)) {
+        if (STATEFUL_EFFECT_NAMES.has(eName) && !simInstances.has(eName)) {
           simInstances.set(eName, createEffectInstance(eName));
         }
       }

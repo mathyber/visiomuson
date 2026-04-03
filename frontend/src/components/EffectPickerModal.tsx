@@ -162,7 +162,7 @@ interface Props {
 }
 
 export default function EffectPickerModal({ current, paletteName, customPalette, onSelect, onClose, effectLayerPreviewData }: Props) {
-  const {t} = useT();
+  const { t, lang } = useT();
   const palette = useMemo(
     () => paletteName === 'custom' && customPalette?.length ? customPalette : getPalette(paletteName),
     [paletteName, customPalette],
@@ -189,7 +189,7 @@ export default function EffectPickerModal({ current, paletteName, customPalette,
               effectName={name}
               palette={palette}
               selected={name === current}
-              label={t(effectLayerPreviewData[name].label)}
+              label={effectLayerPreviewData[name].label[lang]}
               bias={effectLayerPreviewData[name].audioBias}
               onClick={() => { onSelect(name); onClose(); }}
             />

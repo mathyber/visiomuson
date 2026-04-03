@@ -83,7 +83,9 @@
       "mcp__playwright__browser_click",
       "mcp__playwright__browser_handle_dialog",
       "mcp__playwright__browser_press_key",
-      "mcp__playwright__browser_evaluate"
+      "mcp__playwright__browser_evaluate",
+      "Read(//d/my-projects/claude-code/musiclights/backend/src/**)",
+      "Bash(xargs grep:*)"
     ],
     "additionalDirectories": [
       "D:\\my-projects\\claude-code\\musiclights",
