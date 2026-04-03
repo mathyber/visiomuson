@@ -120,6 +120,7 @@ export default function App() {
 
   // Project
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
+  const [projectName, setProjectName] = useState<string>('');
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showHotkeysModal, setShowHotkeysModal] = useState(false);
   const [isDemoMode, setIsDemoMode] = useState(false);
@@ -753,6 +754,11 @@ export default function App() {
     isFirstDebounceRef.current = true;
   }, []);
 
+  // Keep projectName in sync when project loads/clears externally
+  useEffect(() => {
+    setProjectName(currentProject?.name ?? '');
+  }, [currentProject]);
+
   // Keep browser URL in sync with the currently open project
   useEffect(() => {
     if (!currentProject) return;
@@ -837,8 +843,8 @@ export default function App() {
   const handleAutoSave = useCallback(async () => {
     if (!isDirtyRef.current || !currentProject || !user || isDemoModeRef.current) return;
     if (debounceTimerRef.current) return; // user is still actively changing
-    await handleProjectSave(currentProject.name);
-  }, [currentProject, user, handleProjectSave]);
+    await handleProjectSave(projectName || currentProject.name);
+  }, [currentProject, user, projectName, handleProjectSave]);
 
   // Opens the auth modal — only called when the user is a guest and wants to log in
   const handleAuthRequest = useCallback(() => {
@@ -879,8 +885,8 @@ export default function App() {
 
   const handleGlobalSave = useCallback(async () => {
     if (!user) { setShowAuthModal(true); return; }
-    await handleProjectSave(currentProject?.name ?? t('untitledProject'));
-  }, [user, currentProject, handleProjectSave, t]);
+    await handleProjectSave(projectName || t('untitledProject'));
+  }, [user, projectName, handleProjectSave, t]);
 
   // Stable ref trick for keyboard handler (avoids stale closures)
   const handlersRef = useRef({ handlePlayPause, handleFullscreen, handleRecordToggle, handleUndo, handleRedo, handleGlobalSave, handleAutoSave, handleLayerCopy, handleLayerRemove });
@@ -1037,11 +1043,14 @@ export default function App() {
         user={user}
         onAuthRequest={handleAuthRequest}
         currentProject={currentProject}
+        projectName={projectName}
+        onProjectNameChange={setProjectName}
         onProjectLoad={handleProjectLoad}
         onProjectSave={handleProjectSave}
         isDemo={isDemoMode}
         onProjectClear={() => {
           setCurrentProject(null);
+          setProjectName('');
           setIsDemoMode(false);
           setLayers([{ id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM }, visible: true }]);
           setBackgroundColor('#0a0a0f');

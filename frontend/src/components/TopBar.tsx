@@ -12,6 +12,8 @@ interface TopBarProps {
   user: User | null;
   onAuthRequest: () => void;
   currentProject: Project | null;
+  projectName: string;
+  onProjectNameChange: (name: string) => void;
   onProjectLoad: (project: Project) => void;
   onProjectSave: (name: string) => Promise<void>;
   onProjectClear: () => void;
@@ -39,6 +41,8 @@ export default function TopBar({
   user,
   onAuthRequest,
   currentProject,
+  projectName,
+  onProjectNameChange,
   onProjectLoad,
   onProjectSave,
   onProjectClear,
@@ -63,7 +67,6 @@ export default function TopBar({
   const projectsReversed = [...projects].reverse();
   const [loadingList, setLoadingList] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
-  const [nameValue, setNameValue] = useState(currentProject?.name ?? t('untitledProject'));
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -72,11 +75,6 @@ export default function TopBar({
   const nameInputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
-
-  // Keep local name in sync when project changes externally
-  useEffect(() => {
-    setNameValue(currentProject?.name ?? t('untitledProject'));
-  }, [currentProject, t]);
 
   // Load project list when user changes
   useEffect(() => {
@@ -91,15 +89,27 @@ export default function TopBar({
   useClickOutside(dropdownRef, projectsOpen, () => setProjectsOpen(false));
   useClickOutside(settingsRef, settingsOpen, () => setSettingsOpen(false));
 
-  const handleNameBlur = () => {
-    const trimmed = nameValue.trim() || t('untitledProject');
-    setNameValue(trimmed);
+  const handleNameBlur = async () => {
+    const trimmed = projectName.trim() || t('untitledProject');
+    onProjectNameChange(trimmed);
+    if (user && currentProject && trimmed !== currentProject.name) {
+      setSaving(true);
+      try {
+        await onProjectSave(trimmed);
+        const updated = await api.projects.list();
+        setProjects(updated);
+      } catch (err: any) {
+        showToast(t(err?.message ?? 'saveError'), 'error');
+      } finally {
+        setSaving(false);
+      }
+    }
   };
 
   const handleNameKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') nameInputRef.current?.blur();
     if (e.key === 'Escape') {
-      setNameValue(currentProject?.name ?? t('untitledProject'));
+      onProjectNameChange(currentProject?.name ?? t('untitledProject'));
     }
   };
 
@@ -107,7 +117,7 @@ export default function TopBar({
     if (!user) { onAuthRequest(); return; }
     setSaving(true);
     try {
-      await onProjectSave(nameValue.trim() || t('untitledProject'));
+      await onProjectSave(projectName.trim() || t('untitledProject'));
       const updated = await api.projects.list();
       setProjects(updated);
     } catch (err: any) {
@@ -119,7 +129,6 @@ export default function TopBar({
 
   const handleLoad = (project: Project) => {
     onProjectLoad(project);
-    setNameValue(project.name);
     setProjectsOpen(false);
   };
 
@@ -256,8 +265,8 @@ export default function TopBar({
         <input
           ref={nameInputRef}
           className="topbar-project-name-input"
-          value={nameValue}
-          onChange={e => setNameValue(e.target.value)}
+          value={projectName || t('untitledProject')}
+          onChange={e => onProjectNameChange(e.target.value)}
           onBlur={handleNameBlur}
           onKeyDown={handleNameKeyDown}
         />
