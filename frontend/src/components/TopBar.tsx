@@ -273,21 +273,6 @@ export default function TopBar({
       </div>
 
       <div className="topbar-right">
-        <select
-          className='topbar-lang-select'
-          value={lang}
-          onChange={(e) => {
-            const value = e.currentTarget.value;
-            if (isLang(value)) setLang(value);
-          }}
-        >
-          {
-            langObjects.map(({ value, label }) => (
-              <option key={value} value={value}>{label}</option>
-            ))
-          }
-        </select>
-
         {user ? (
           <>
             <span className="topbar-user-email" title={user.email}>{user.email}</span>
@@ -314,6 +299,21 @@ export default function TopBar({
           </button>
           {settingsOpen && (
             <div className="topbar-settings-dropdown">
+              <div className="topbar-settings-row">
+                <span className="topbar-settings-label">{t('language')}</span>
+                <select
+                  className="topbar-theme-select"
+                  value={lang}
+                  onChange={(e) => {
+                    const value = e.currentTarget.value;
+                    if (isLang(value)) setLang(value);
+                  }}
+                >
+                  {langObjects.map(({ value, label }) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </div>
               <div className="topbar-settings-row">
                 <span className="topbar-settings-label">{t('theme')}</span>
                 <select
