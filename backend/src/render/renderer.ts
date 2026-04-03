@@ -6,7 +6,7 @@ import type { AudioData } from './analyzer.js';
 import type { PaletteName } from './palettes.js';
 import { getPalette } from './palettes.js';
 import type { Layer, Transform } from './types.js';
-import { effectInstances, type EffectName } from '@shared/effects/registry.js';
+import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
 import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
@@ -173,8 +173,10 @@ export function renderFrame(
       const colors = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
         : getPalette(layer.palette as PaletteName);
-      const effectInstance = effectInstances[layer.effect as EffectName] ?? effectInstances.spectrum;
-      effectInstance.draw(wCtx as unknown as Ctx2D, frameData, lw, lh, colors);
+      const effectName = (layer.effect as EffectName) ?? 'spectrum';
+      const effectInstance = effectInstances[effectName] ?? effectInstances.spectrum;
+      const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
+      effectInstance.draw(wCtx as unknown as Ctx2D, frameData, lw, lh, colors, effectParams);
     }
     wCtx.restore();
   }

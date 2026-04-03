@@ -3,7 +3,7 @@ import { getPalette } from './palettes.js';
 import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
-import { effectInstances, type EffectName } from '@shared/effects/registry.js';
+import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
 import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
@@ -279,7 +279,9 @@ export class VisualizerEngine {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
           : getPalette(layer.palette ?? 'neon');
-        EFFECTS[layer.effect as EffectName]?.draw(wCtx as unknown as Ctx2D, data, LW, lh, palette);
+        const effectName = layer.effect as EffectName;
+        const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
+        EFFECTS[effectName]?.draw(wCtx as unknown as Ctx2D, data, LW, lh, palette, effectParams);
       }
 
       wCtx.restore();

@@ -129,6 +129,9 @@ function parseSettings(raw: unknown): RenderSettings {
         customPalette: Array.isArray(l.customPalette)
           ? (l.customPalette as unknown[]).filter(c => typeof c === 'string') as string[]
           : undefined,
+        effectParams: l.effectParams !== null && typeof l.effectParams === 'object' && !Array.isArray(l.effectParams)
+          ? l.effectParams as Record<string, unknown>
+          : undefined,
       };
     });
   } else {

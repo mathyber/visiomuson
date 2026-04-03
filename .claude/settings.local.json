@@ -85,7 +85,8 @@
       "mcp__playwright__browser_press_key",
       "mcp__playwright__browser_evaluate",
       "Read(//d/my-projects/claude-code/musiclights/backend/src/**)",
-      "Bash(xargs grep:*)"
+      "Bash(xargs grep:*)",
+      "Bash(grep -E \"\\\\.ts$\")"
     ],
     "additionalDirectories": [
       "D:\\my-projects\\claude-code\\musiclights",

@@ -342,6 +342,93 @@ export const EFFECT_REGISTRY = reg({
 
 ---
 
+## Сценарий A+: специфичные настройки эффекта (`effectParams`)
+
+Эффект может объявить собственные настраиваемые параметры, которые пользователь видит в Sidebar.
+Настройки описываются один раз в `registry.ts` — UI, сериализация и передача во все контексты рендера
+подхватываются автоматически.
+
+### 1) Объяви `params` в записи реестра
+
+```ts
+myeffect: {
+  ctor: MyEffect,
+  icon: '◉',
+  label: { en: 'My Effect', ru: 'Мой эффект' },
+  audioBias: { bassBoost: 1.0, trebleBoost: 0.8, speed: 1.0 },
+  params: {
+    speed:    { type: 'number',  label: { en: 'Speed',    ru: 'Скорость'  }, default: 1.0, min: 0.1, max: 5.0, step: 0.1 },
+    glow:     { type: 'boolean', label: { en: 'Glow',     ru: 'Свечение'  }, default: false },
+    tint:     { type: 'color',   label: { en: 'Tint',     ru: 'Оттенок'   }, default: '#ffffff' },
+    mode:     { type: 'select',  label: { en: 'Mode',     ru: 'Режим'     }, default: 'normal',
+      options: [
+        { value: 'normal', label: { en: 'Normal', ru: 'Обычный'  } },
+        { value: 'soft',   label: { en: 'Soft',   ru: 'Мягкий'   } },
+      ],
+    },
+  },
+},
+```
+
+Поддерживаемые типы `ParamDef`:
+
+| `type`    | Поля                                          | Контрол в UI        |
+|-----------|-----------------------------------------------|---------------------|
+| `number`  | `default`, `min`, `max`, `step?`              | Слайдер             |
+| `boolean` | `default`                                     | Тоггл               |
+| `color`   | `default` (hex)                               | Color picker        |
+| `select`  | `default`, `options: { value, label }[]`      | Выпадающий список   |
+
+### 2) Используй `params` в `draw()`
+
+Импортируй `EffectParams` из `BaseEffect` и добавь его последним аргументом:
+
+```ts
+import { BaseEffect, type EffectParams } from './BaseEffect.js';
+
+export class MyEffect extends BaseEffect {
+  readonly name = 'My Effect';
+
+  draw(
+    ctx: Ctx2D,
+    data: AudioData,
+    width: number,
+    height: number,
+    palette: string[],
+    params: EffectParams = {},   // ← всегда с дефолтом {}
+  ): void {
+    const speed = typeof params.speed   === 'number'  ? params.speed   : 1.0;
+    const glow  = typeof params.glow    === 'boolean' ? params.glow    : false;
+    const tint  = typeof params.tint    === 'string'  ? params.tint    : '#ffffff';
+    const mode  = typeof params.mode    === 'string'  ? params.mode    : 'normal';
+
+    // ... используй speed, glow, tint, mode в рендере
+  }
+}
+```
+
+> **Почему ручные проверки типов, а не просто `params.speed as number`?**
+> `params` — `Record<string, unknown>`, TypeScript не знает типы на этапе компиляции.
+> Явная проверка защищает от испорченных данных в сохранённых проектах.
+
+### Что происходит автоматически
+
+- `getEffectDefaults(name)` собирает дефолты из схемы и merge-ит с `layer.effectParams` перед каждым вызовом `draw()` во всех трёх контекстах (Engine, Worker, renderer).
+- `EffectParamsPanel` в Sidebar читает схему и рендерит нужные контролы — слайдеры, тогглы, color picker, select.
+- `layer.effectParams` сериализуется в проект и проходит через `parseSettings()` на сервере без потерь.
+- Если у эффекта нет `params` в реестре, панель настроек не показывается.
+
+### Чеклист для новых параметров эффекта
+
+```txt
+[ ] shared/effects/registry.ts    — добавить params в запись эффекта
+[ ] shared/effects/MyEffect.ts    — читать params в draw() с явной проверкой типа и дефолтом
+```
+
+Больше ничего. Никаких 6-файловых чеклистов.
+
+---
+
 ## Сценарий B: новый тип слоя (`layerType`)
 
 Если добавляешь новый `layerType` (не просто эффект), то это отдельная ветка рендера.

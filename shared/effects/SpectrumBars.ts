@@ -1,10 +1,10 @@
-import { BaseEffect } from './BaseEffect.js';
+import { BaseEffect, type EffectParams } from './BaseEffect.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 
-const BAR_DENSITY = 10; // pixels per bar at reference width (1280px)
+const DEFAULT_BAR_DENSITY = 10; // pixels per bar at reference width (1280px)
 const BAR_GAP_RATIO = 0.25;
-const CORNER_RADIUS = 3;
+const DEFAULT_CORNER_RADIUS = 3;
 
 export class SpectrumBars extends BaseEffect {
   readonly name = 'Spectrum Bars';
@@ -15,8 +15,13 @@ export class SpectrumBars extends BaseEffect {
     width: number,
     height: number,
     palette: string[],
+    params: EffectParams = {},
   ): void {
-    const BAR_COUNT = Math.max(64, Math.min(512, Math.round(width / BAR_DENSITY)));
+    const barDensity = typeof params.barDensity === 'number' ? params.barDensity : DEFAULT_BAR_DENSITY;
+    const mirrorBars = typeof params.mirrorBars === 'boolean' ? params.mirrorBars : false;
+    const cornerRadius = typeof params.cornerRadius === 'number' ? params.cornerRadius : DEFAULT_CORNER_RADIUS;
+
+    const BAR_COUNT = Math.max(64, Math.min(512, Math.round(width / barDensity)));
     const brightness = data.isBeat ? 1.4 : 1.0;
     const totalWidth = width / BAR_COUNT;
     const barWidth = totalWidth * (1 - BAR_GAP_RATIO);
@@ -30,18 +35,31 @@ export class SpectrumBars extends BaseEffect {
 
       if (value <= 0) continue;
 
-      const barHeight = value * height * 0.9;
       const x = i * totalWidth + gap / 2;
-      const y = height - barHeight;
 
-      const gradient = ctx.createLinearGradient(x, height, x, y);
-      gradient.addColorStop(0, this.interpolateColor(palette, 0));
-      gradient.addColorStop(0.5, this.interpolateColor(palette, 0.5));
-      gradient.addColorStop(1, this.interpolateColor(palette, 1));
-
-      ctx.fillStyle = gradient;
-      this.roundedRect(ctx, x, y, barWidth, barHeight, CORNER_RADIUS);
-      ctx.fill();
+      if (mirrorBars) {
+        const barHeight = value * height * 0.45;
+        const centerY = height / 2;
+        const gradient = ctx.createLinearGradient(x, centerY, x, centerY - barHeight);
+        gradient.addColorStop(0, this.interpolateColor(palette, 0));
+        gradient.addColorStop(0.5, this.interpolateColor(palette, 0.5));
+        gradient.addColorStop(1, this.interpolateColor(palette, 1));
+        ctx.fillStyle = gradient;
+        this.roundedRect(ctx, x, centerY - barHeight, barWidth, barHeight, cornerRadius);
+        ctx.fill();
+        this.roundedRect(ctx, x, centerY, barWidth, barHeight, cornerRadius);
+        ctx.fill();
+      } else {
+        const barHeight = value * height * 0.9;
+        const y = height - barHeight;
+        const gradient = ctx.createLinearGradient(x, height, x, y);
+        gradient.addColorStop(0, this.interpolateColor(palette, 0));
+        gradient.addColorStop(0.5, this.interpolateColor(palette, 0.5));
+        gradient.addColorStop(1, this.interpolateColor(palette, 1));
+        ctx.fillStyle = gradient;
+        this.roundedRect(ctx, x, y, barWidth, barHeight, cornerRadius);
+        ctx.fill();
+      }
     }
   }
 

@@ -4,6 +4,7 @@ import { CircularSpectrum } from './CircularSpectrum.js';
 import { NeonGridEffect } from './NeonGridEffect.js';
 import { HypnoVortex } from './HypnoVortex.js';
 import type { BaseEffect } from './BaseEffect.js';
+export type { EffectParams } from './BaseEffect.js';
 import { ColorSmokeEffect } from './ColorSmokeEffect.js';
 import { FireEffect } from './FireEffect.js';
 import { TunnelRibbons } from './TunnelRibbons.js';
@@ -16,12 +17,27 @@ import { NeonOrbitalEffect } from './NeonOrbitalEffect.js';
 
 export type Bias = { bassBoost: number; trebleBoost: number; speed: number };
 
+/** Localised label for a param or select option. */
+type L10n = { en: string; ru: string };
+
+/** Definition of a single configurable param for an effect. */
+export type ParamDef =
+  | { type: 'number';  label: L10n; default: number;  min: number; max: number; step?: number }
+  | { type: 'boolean'; label: L10n; default: boolean }
+  | { type: 'color';   label: L10n; default: string }
+  | { type: 'select';  label: L10n; default: string; options: { value: string; label: L10n }[] };
+
+/** Map of param key → ParamDef. Defined once per effect in the registry entry. */
+export type ParamSchema = Record<string, ParamDef>;
+
 type EffectEntry = {
   ctor: new () => BaseEffect;
   icon: string;
   label: { en: string; ru: string };
   audioBias: Bias;
   stateful?: true;
+  /** Effect-specific configurable params. If absent, the effect has no custom settings. */
+  params?: ParamSchema;
 };
 
 /**
@@ -44,7 +60,11 @@ type EffectEntry = {
 function reg<T extends Record<string, EffectEntry>>(r: T): T { return r; }
 
 export const EFFECT_REGISTRY = reg({
-  spectrum:          { ctor: SpectrumBars,         icon: '▌',  label: { en: 'Spectrum Bars',      ru: 'Спектр (столбцы)'   }, audioBias: { bassBoost: 1.0, trebleBoost: 0.6, speed: 1.0 } },
+  spectrum:          { ctor: SpectrumBars,         icon: '▌',  label: { en: 'Spectrum Bars',      ru: 'Спектр (столбцы)'   }, audioBias: { bassBoost: 1.0, trebleBoost: 0.6, speed: 1.0 }, params: {
+    barDensity:   { type: 'number',  label: { en: 'Bar density',   ru: 'Плотность столбцов' }, default: 10,    min: 4,  max: 40, step: 1 },
+    mirrorBars:   { type: 'boolean', label: { en: 'Mirror bars',   ru: 'Зеркало'            }, default: false },
+    cornerRadius: { type: 'number',  label: { en: 'Corner radius', ru: 'Скругление'         }, default: 3,     min: 0,  max: 20, step: 1 },
+  } },
   waveform:          { ctor: Waveform,              icon: '▁',  label: { en: 'Waveform',           ru: 'Волновая форма'     }, audioBias: { bassBoost: 0.5, trebleBoost: 0.5, speed: 1.2 } },
   circular:          { ctor: CircularSpectrum,      icon: '●',  label: { en: 'Circular',           ru: 'Круговой спектр'   }, audioBias: { bassBoost: 0.8, trebleBoost: 0.8, speed: 0.9 } },
   neongrid:          { ctor: NeonGridEffect,        icon: '█',  label: { en: 'Neon Grid',          ru: 'Неоновая сетка'    }, audioBias: { bassBoost: 1.2, trebleBoost: 0.4, speed: 0.7 } },
@@ -78,4 +98,23 @@ export const effectInstances: Record<EffectName, BaseEffect> = Object.fromEntrie
 /** Creates a fresh, isolated effect instance (for previews that must not share state). */
 export function createEffectInstance(name: EffectName): BaseEffect {
   return new (EFFECT_REGISTRY[name] as EffectEntry).ctor();
+}
+
+/**
+ * Returns the default param values for an effect, derived from its ParamSchema.
+ * Call this in render contexts and merge with layer.effectParams to get the final params.
+ *
+ * @example
+ *   const params = { ...getEffectDefaults(effectName), ...layer.effectParams };
+ *   effect.draw(ctx, data, w, h, palette, params);
+ */
+export function getEffectDefaults(name: EffectName): Record<string, unknown> {
+  const schema = (EFFECT_REGISTRY[name] as EffectEntry).params;
+  if (!schema) return {};
+  return Object.fromEntries(Object.entries(schema).map(([k, def]) => [k, def.default]));
+}
+
+/** Returns the ParamSchema for an effect, or undefined if it has no custom params. */
+export function getEffectSchema(name: EffectName): ParamSchema | undefined {
+  return (EFFECT_REGISTRY[name] as EffectEntry).params;
 }

@@ -21,7 +21,7 @@ import VideoSettingsControls from './VideoSettingsControls.js';
 import SidebarSection from './SidebarSection.js';
 import EffectPickerModal from './EffectPickerModal.js';
 import type { RenderSettings, Layer } from '../api/client.js';
-import { EFFECT_REGISTRY, effectNames, type EffectName } from '@shared/effects/registry.js';
+import { EFFECT_REGISTRY, effectNames, getEffectDefaults, getEffectSchema, type EffectName } from '@shared/effects/registry.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 
@@ -177,6 +177,83 @@ function SliderSelect({
         {children}
       </select>
     </SliderRow>
+  );
+}
+
+function EffectParamsPanel({
+  layer,
+  lang,
+  onChange,
+}: {
+  layer: Layer;
+  lang: 'en' | 'ru';
+  onChange: (params: Record<string, unknown>) => void;
+}) {
+  const effectName = (layer.effect ?? 'spectrum') as EffectName;
+  const schema = getEffectSchema(effectName);
+  if (!schema || Object.keys(schema).length === 0) return null;
+
+  const current = { ...getEffectDefaults(effectName), ...layer.effectParams };
+  const set = (key: string, value: unknown) => onChange({ ...current, [key]: value });
+
+  return (
+    <>
+      {Object.entries(schema).map(([key, def]) => {
+        const value = current[key];
+        if (def.type === 'number') {
+          return (
+            <SliderRange
+              key={key}
+              label={def.label[lang]}
+              valueDisplay={String(value)}
+              min={def.min}
+              max={def.max}
+              step={def.step ?? 1}
+              value={value as number}
+              onChange={(v) => set(key, v)}
+            />
+          );
+        }
+        if (def.type === 'boolean') {
+          return (
+            <div key={key} className="sb-row">
+              <span className="sb-slider-label sb-slider-label--full"><span>{def.label[lang]}</span></span>
+              <ToggleSwitch
+                checked={value as boolean}
+                onChange={(v) => set(key, v)}
+              />
+            </div>
+          );
+        }
+        if (def.type === 'color') {
+          return (
+            <div key={key} className="slider-row">
+              <span className="slider-row-label">{def.label[lang]}</span>
+              <input
+                type="color"
+                value={value as string}
+                onChange={(e) => set(key, e.target.value)}
+              />
+            </div>
+          );
+        }
+        if (def.type === 'select') {
+          return (
+            <SliderSelect
+              key={key}
+              label={def.label[lang]}
+              value={value as string}
+              onChange={(v) => set(key, v)}
+            >
+              {def.options.map(opt => (
+                <option key={opt.value} value={opt.value}>{opt.label[lang]}</option>
+              ))}
+            </SliderSelect>
+          );
+        }
+        return null;
+      })}
+    </>
   );
 }
 
@@ -912,6 +989,11 @@ export default function Sidebar({
                         </div>
                       </div>
                     )}
+                    <EffectParamsPanel
+                      layer={layer}
+                      lang={lang}
+                      onChange={(params) => onLayerChange(layer.id, { effectParams: params })}
+                    />
                   </>
                 )}
                 <SliderRange

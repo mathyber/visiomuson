@@ -112,6 +112,7 @@ export interface Layer {
   effect?: EffectName;
   palette?: string;
   customPalette?: string[];
+  effectParams?: Record<string, unknown>;
   // Image fields
   imageDataUrl?: string; // data URL or /api/projects/:id/images/:file
   imageName?: string;

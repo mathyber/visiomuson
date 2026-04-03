@@ -3,9 +3,12 @@ import type { AudioData } from '../audioData.js';
 
 export type EffectState = Record<string, unknown>;
 
+/** A resolved map of param key → current value, merged from schema defaults + user overrides. */
+export type EffectParams = Record<string, unknown>;
+
 export abstract class BaseEffect {
   abstract readonly name: string;
-  abstract draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[]): void;
+  abstract draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[], params?: EffectParams): void;
 
   /**
    * Update internal state for one frame without drawing.

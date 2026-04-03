@@ -1,5 +1,5 @@
 import { getPalette } from './palettes.js';
-import { effectInstances, type EffectName } from '@shared/effects/registry.js';
+import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
 import type { EffectTransform } from './transform.js';
 import { DEFAULT_TRANSFORM } from './transform.js';
 import type { AudioData } from '../audio/types.js';
@@ -228,7 +228,9 @@ function renderFrame(): void {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
         : getPalette(layer.palette ?? 'neon');
-      EFFECTS[layer.effect as EffectName]?.draw(wCtx as unknown as Ctx2D, latestAudioData, lw, lh, palette);
+      const effectName = layer.effect as EffectName;
+      const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
+      EFFECTS[effectName]?.draw(wCtx as unknown as Ctx2D, latestAudioData, lw, lh, palette, effectParams);
     }
 
     wCtx.restore();
