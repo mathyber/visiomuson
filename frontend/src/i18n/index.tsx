@@ -214,6 +214,9 @@ const translations = {
     deleteAccountSuccess: 'Account deleted.',
     deleteAccountPasswordHint: 'Enter your password to confirm:',
     cancel: 'Cancel',
+    accountSettings: 'Account',
+    yourEmail: 'Email',
+    changePasswordSection: 'Change Password',
   },
   [LANGS[1]]: {
     loadFile: 'Файл',
@@ -415,6 +418,9 @@ const translations = {
     deleteAccountSuccess: 'Аккаунт удалён.',
     deleteAccountPasswordHint: 'Введите пароль для подтверждения:',
     cancel: 'Отмена',
+    accountSettings: 'Аккаунт',
+    yourEmail: 'Email',
+    changePasswordSection: 'Сменить пароль',
   }
 } as const;
 

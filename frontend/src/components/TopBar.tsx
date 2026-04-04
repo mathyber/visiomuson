@@ -7,7 +7,7 @@ import { useAuth } from '../auth/AuthContext.js';
 import { THEMES, useTheme, type Theme } from '../theme.js';
 import type { RenderJobState } from '../App.js';
 import { useToast } from './Toast.js';
-import DeleteAccountModal from './DeleteAccountModal.js';
+import UserProfileModal from './UserProfileModal.js';
 
 interface TopBarProps {
   user: User | null;
@@ -72,7 +72,7 @@ export default function TopBar({
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [showDeleteAccount, setShowDeleteAccount] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
 
   const nameInputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -277,7 +277,11 @@ export default function TopBar({
       <div className="topbar-right">
         {user ? (
           <>
-            <span className="topbar-user-email" title={user.email}>{user.email}</span>
+            <button
+              className="topbar-user-email topbar-user-email-btn"
+              title={user.email}
+              onClick={() => setShowProfile(true)}
+            >{user.email}</button>
             <button className="btn-icon" title={t('logout')} onClick={() => logout()}>
               <LogOut size={15} />
             </button>
@@ -328,26 +332,17 @@ export default function TopBar({
                   ))}
                 </select>
               </div>
-              {user && (
-                <div className="topbar-settings-row">
-                  <button
-                    className="topbar-settings-danger-btn"
-                    onClick={() => { setSettingsOpen(false); setShowDeleteAccount(true); }}
-                  >
-                    {t('deleteAccount')}
-                  </button>
-                </div>
-              )}
             </div>
           )}
         </div>
     </div>
 
-    {showDeleteAccount && (
-      <DeleteAccountModal
-        onClose={() => setShowDeleteAccount(false)}
-        onDeleted={() => {
-          setShowDeleteAccount(false);
+    {showProfile && user && (
+      <UserProfileModal
+        user={user}
+        onClose={() => setShowProfile(false)}
+        onAccountDeleted={() => {
+          setShowProfile(false);
           logout();
           showToast(t('deleteAccountSuccess'));
         }}
