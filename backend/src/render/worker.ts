@@ -59,6 +59,9 @@ export async function runRenderJob(
     if (signal?.aborted) throw new Error('cancelled');
   };
 
+  let ffmpeg: ReturnType<typeof spawn> | null = null;
+  let threadWorkers: ThreadWorker[] = [];
+
   try {
     queue.update(jobId, { status: 'processing', progress: 0 });
 
@@ -89,9 +92,6 @@ export async function runRenderJob(
     // Ensure output directory exists
     mkdirSync(dirname(outputPath), { recursive: true });
 
-    let ffmpeg: ReturnType<typeof spawn> | null = null;
-    let threadWorkers: ThreadWorker[] = [];
-
     // Step 4: Spawn FFmpeg
     const ffmpegArgs = [
       '-y',
@@ -116,14 +116,14 @@ export async function runRenderJob(
       stdio: ['pipe', 'pipe', 'pipe'],
     });
 
-    ffmpeg.stdout.pipe(process.stdout);
-    ffmpeg.stderr.pipe(process.stderr);
-    ffmpeg.stdin.on('error', () => {});
+    ffmpeg.stdout!.pipe(process.stdout);
+    ffmpeg.stderr!.pipe(process.stderr);
+    ffmpeg.stdin!.on('error', () => {});
 
     let ffmpegExited = false;
     const ffmpegDone = new Promise<void>((resolve, reject) => {
-      ffmpeg.on('error', (err) => reject(new Error(`FFmpeg error: ${err.message}`)));
-      ffmpeg.on('close', (code) => {
+      ffmpeg!.on('error', (err) => reject(new Error(`FFmpeg error: ${err.message}`)));
+      ffmpeg!.on('close', (code) => {
         ffmpegExited = true;
         if (code === 0) resolve();
         else reject(new Error(`FFmpeg exited with code ${code}`));
@@ -348,13 +348,13 @@ export async function runRenderJob(
       nextToWrite++;
 
       // Write to FFmpeg stdin, respecting backpressure
-      const canContinue = ffmpeg.stdin.write(frame);
+      const canContinue = ffmpeg.stdin!.write(frame);
       if (!canContinue && !ffmpegExited) {
         await new Promise<void>((resolve) => {
-          const onDrain = () => { ffmpeg.removeListener('close', onClose); resolve(); };
-          const onClose = () => { ffmpeg.stdin.removeListener('drain', onDrain); resolve(); };
-          ffmpeg.stdin.once('drain', onDrain);
-          ffmpeg.once('close', onClose);
+          const onDrain = () => { ffmpeg!.removeListener('close', onClose); resolve(); };
+          const onClose = () => { ffmpeg!.stdin!.removeListener('drain', onDrain); resolve(); };
+          ffmpeg!.stdin!.once('drain', onDrain);
+          ffmpeg!.once('close', onClose);
         });
       }
 
@@ -365,14 +365,14 @@ export async function runRenderJob(
     // Step 6: Cleanup workers, close stdin, wait for FFmpeg
     await Promise.all(threadWorkers.map(w => w.terminate()));
 
-    ffmpeg.stdin.end();
+    ffmpeg.stdin!.end();
     await ffmpegDone;
 
     queue.update(jobId, { status: 'done', progress: 100, outputPath });
   } catch (err) {
     // Kill FFmpeg and worker threads on any error/cancellation
     if (ffmpeg && !ffmpeg.killed) {
-      ffmpeg.stdin.destroy();
+      ffmpeg.stdin?.destroy();
       ffmpeg.kill();
     }
     await Promise.allSettled(threadWorkers.map(w => w.terminate()));

@@ -13,6 +13,7 @@ export interface Ctx2D {
   moveTo(x: number, y: number): void;
   lineTo(x: number, y: number): void;
   arc(x: number, y: number, radius: number, startAngle: number, endAngle: number): void;
+  ellipse(x: number, y: number, radiusX: number, radiusY: number, rotation: number, startAngle: number, endAngle: number, anticlockwise?: boolean): void;
   quadraticCurveTo(cpx: number, cpy: number, x: number, y: number): void;
   closePath(): void;
   stroke(): void;

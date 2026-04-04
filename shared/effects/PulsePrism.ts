@@ -16,17 +16,13 @@ export class PulsePrism extends BaseEffect {
     const pitchNorm = Math.max(0, Math.min(1, (Math.log2(pitch) - 6) / 4));
     const tonal = Math.max(0, Math.min(1, Number.isFinite(data.tonalRatio) ? data.tonalRatio : 0));
     const noise = Math.max(0, Math.min(1, Number.isFinite(data.noiseRatio) ? data.noiseRatio : 0));
-    const roll = Math.max(0, Math.min(1, Number.isFinite(data.spectralRolloff) ? data.spectralRolloff : 0));
     const beat = Math.max(0, Math.min(1, Number.isFinite(data.beatStrength) ? data.beatStrength : 0));
     const onset = Math.max(0, Math.min(1, Number.isFinite(data.onsetStrength) ? data.onsetStrength : 0));
     const conf = Math.max(0, Math.min(1, Number.isFinite(data.beatConfidence) ? data.beatConfidence : 0));
     const stability = Math.max(0, Math.min(1, Number.isFinite(data.tempoStability) ? data.tempoStability : 0));
     const trans = Math.max(0, Math.min(1, Number.isFinite(data.transientRate) ? data.transientRate : 0));
 
-    const hue = 220 - roll * 160 + pitchNorm * 60;
-    const sat = 45 + tonal * 35;
     const energySmooth = Number.isFinite(data.energySmoothed) ? data.energySmoothed : 0;
-    const baseL = 8 + energySmooth * 18;
 
     const c0 = palette[0] ?? '#ffffff';
     const c1 = palette[1] ?? c0;
