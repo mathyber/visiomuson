@@ -45,3 +45,18 @@ sqlite.exec(`
     completed_at INTEGER
   );
 `);
+
+// Add new columns to users if they don't exist yet
+const userCols = (sqlite.pragma('table_info(users)') as Array<{ name: string }>).map(c => c.name);
+const newUserCols: Array<[string, string]> = [
+  ['email_verified', 'INTEGER NOT NULL DEFAULT 0'],
+  ['verification_token', 'TEXT'],
+  ['verification_token_expiry', 'INTEGER'],
+  ['reset_token', 'TEXT'],
+  ['reset_token_expiry', 'INTEGER'],
+];
+for (const [col, def] of newUserCols) {
+  if (!userCols.includes(col)) {
+    sqlite.exec(`ALTER TABLE users ADD COLUMN ${col} ${def}`);
+  }
+}

@@ -1172,6 +1172,26 @@ select:focus {
   padding: 4px 0;
 }
 
+.auth-notice {
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 4px 0;
+}
+
+.auth-link {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 11px;
+  padding: 6px 0 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.auth-link:hover {
+  text-decoration: underline;
+}
+
 /* ============================================================
    PROJECT PANEL
    ============================================================ */

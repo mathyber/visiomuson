@@ -51,6 +51,28 @@ export const api = {
     logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
     me: () => request<{ user: User }>('/api/auth/me'),
     refresh: () => request<{ accessToken: string }>('/api/auth/refresh', { method: 'POST' }),
+    sendVerification: () =>
+      request<{ ok: boolean }>('/api/auth/send-verification', { method: 'POST' }),
+    verifyEmail: (token: string) =>
+      request<{ ok: boolean }>('/api/auth/verify-email', {
+        method: 'POST',
+        body: JSON.stringify({ token }),
+      }),
+    forgotPassword: (email: string) =>
+      request<{ ok: boolean }>('/api/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      }),
+    resetPassword: (token: string, newPassword: string) =>
+      request<{ ok: boolean }>('/api/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({ token, newPassword }),
+      }),
+    changePassword: (currentPassword: string, newPassword: string) =>
+      request<{ ok: boolean }>('/api/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword, newPassword }),
+      }),
   },
   projects: {
     list: () => request<Project[]>('/api/projects'),
@@ -150,6 +172,7 @@ export interface Layer {
 export interface User {
   id: string;
   email: string;
+  emailVerified?: boolean;
 }
 
 export interface Project {

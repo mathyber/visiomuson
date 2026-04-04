@@ -6,6 +6,9 @@ import { db } from '../db/client.js';
 import { users } from '../db/schema.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from './jwt.js';
 import { authenticate } from './middleware.js';
+import { sendVerificationEmail, sendPasswordResetEmail } from './email.js';
+
+const TOKEN_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
 
 interface RegisterBody {
   email: string;
@@ -120,6 +123,119 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
     if (!user) {
       return reply.status(404).send({ error: 'User not found' });
     }
-    return reply.send({ user: { id: user.id, email: user.email } });
+    return reply.send({ user: { id: user.id, email: user.email, emailVerified: user.emailVerified } });
   });
+
+  // POST /send-verification — (re)send verification email for the current user
+  app.post('/send-verification', { preHandler: [authenticate] }, async (request, reply) => {
+    const userId = request.userId!;
+    const user = db.select().from(users).where(eq(users.id, userId)).get();
+    if (!user) return reply.status(404).send({ error: 'User not found' });
+    if (user.emailVerified) return reply.send({ ok: true });
+
+    const token = nanoid(32);
+    const expiry = Date.now() + TOKEN_TTL_MS;
+    db.update(users)
+      .set({ verificationToken: token, verificationTokenExpiry: expiry })
+      .where(eq(users.id, userId))
+      .run();
+
+    await sendVerificationEmail(user.email, token);
+    return reply.send({ ok: true });
+  });
+
+  // POST /verify-email — validate token and mark email as verified
+  app.post<{ Body: { token: string } }>('/verify-email', async (request, reply) => {
+    const { token } = request.body ?? {};
+    if (!token || typeof token !== 'string') {
+      return reply.status(400).send({ error: 'Token is required' });
+    }
+
+    const user = db.select().from(users).where(eq(users.verificationToken, token)).get();
+    if (!user) return reply.status(400).send({ error: 'Invalid token' });
+    if (!user.verificationTokenExpiry || Date.now() > user.verificationTokenExpiry) {
+      return reply.status(400).send({ error: 'Token expired' });
+    }
+
+    db.update(users)
+      .set({ emailVerified: true, verificationToken: null, verificationTokenExpiry: null })
+      .where(eq(users.id, user.id))
+      .run();
+
+    return reply.send({ ok: true });
+  });
+
+  // POST /forgot-password — send password reset link
+  app.post<{ Body: { email: string } }>('/forgot-password', async (request, reply) => {
+    const { email } = request.body ?? {};
+    if (!email || typeof email !== 'string') {
+      return reply.status(400).send({ error: 'Email is required' });
+    }
+
+    // Always return ok to not leak whether the email exists
+    const user = db.select().from(users).where(eq(users.email, email)).get();
+    if (user) {
+      const token = nanoid(32);
+      const expiry = Date.now() + TOKEN_TTL_MS;
+      db.update(users)
+        .set({ resetToken: token, resetTokenExpiry: expiry })
+        .where(eq(users.id, user.id))
+        .run();
+      await sendPasswordResetEmail(user.email, token);
+    }
+
+    return reply.send({ ok: true });
+  });
+
+  // POST /reset-password — use reset token to set a new password
+  app.post<{ Body: { token: string; newPassword: string } }>('/reset-password', async (request, reply) => {
+    const { token, newPassword } = request.body ?? {};
+    if (!token || typeof token !== 'string') {
+      return reply.status(400).send({ error: 'Token is required' });
+    }
+    if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 8) {
+      return reply.status(400).send({ error: 'Password must be at least 8 characters' });
+    }
+
+    const user = db.select().from(users).where(eq(users.resetToken, token)).get();
+    if (!user) return reply.status(400).send({ error: 'Invalid token' });
+    if (!user.resetTokenExpiry || Date.now() > user.resetTokenExpiry) {
+      return reply.status(400).send({ error: 'Token expired' });
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    db.update(users)
+      .set({ passwordHash, resetToken: null, resetTokenExpiry: null })
+      .where(eq(users.id, user.id))
+      .run();
+
+    return reply.send({ ok: true });
+  });
+
+  // POST /change-password — change password for authenticated user
+  app.post<{ Body: { currentPassword: string; newPassword: string } }>(
+    '/change-password',
+    { preHandler: [authenticate] },
+    async (request, reply) => {
+      const { currentPassword, newPassword } = request.body ?? {};
+      if (!currentPassword || !newPassword || typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
+        return reply.status(400).send({ error: 'currentPassword and newPassword are required' });
+      }
+      if (newPassword.length < 8) {
+        return reply.status(400).send({ error: 'New password must be at least 8 characters' });
+      }
+
+      const userId = request.userId!;
+      const user = db.select().from(users).where(eq(users.id, userId)).get();
+      if (!user) return reply.status(404).send({ error: 'User not found' });
+
+      const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+      if (!valid) return reply.status(401).send({ error: 'Current password is incorrect' });
+
+      const passwordHash = await bcrypt.hash(newPassword, 10);
+      db.update(users).set({ passwordHash }).where(eq(users.id, userId)).run();
+
+      return reply.send({ ok: true });
+    }
+  );
 }

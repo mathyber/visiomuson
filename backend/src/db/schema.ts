@@ -5,6 +5,11 @@ export const users = sqliteTable('users', {
   email: text('email').unique().notNull(),
   passwordHash: text('password_hash').notNull(),
   createdAt: integer('created_at').notNull(),
+  emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
+  verificationToken: text('verification_token'),
+  verificationTokenExpiry: integer('verification_token_expiry'),
+  resetToken: text('reset_token'),
+  resetTokenExpiry: integer('reset_token_expiry'),
 });
 
 export const projects = sqliteTable('projects', {

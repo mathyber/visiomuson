@@ -122,10 +122,33 @@ export default function App() {
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
   const [projectName, setProjectName] = useState<string>('');
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authResetToken, setAuthResetToken] = useState<string | null>(null);
   const [showHotkeysModal, setShowHotkeysModal] = useState(false);
   const [isDemoMode, setIsDemoMode] = useState(false);
   const isDemoModeRef = useRef(false);
   useEffect(() => { isDemoModeRef.current = isDemoMode; }, [isDemoMode]);
+
+  // Handle ?verifyToken= and ?resetToken= from email links
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const verifyToken = params.get('verifyToken');
+    const resetToken = params.get('resetToken');
+
+    if (verifyToken) {
+      window.history.replaceState({}, '', window.location.pathname);
+      api.auth.verifyEmail(verifyToken)
+        .then(() => showToast(t('emailVerifiedSuccess')))
+        .catch(() => showToast(t('emailVerifyFailed')));
+    }
+
+    if (resetToken) {
+      window.history.replaceState({}, '', window.location.pathname);
+      setAuthResetToken(resetToken);
+      setShowAuthModal(true);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const [pendingUrlProjectId] = useState<string | null>(() => {
     const m = window.location.pathname.match(/^\/projects\/([^/]+)$/);
     return m ? m[1] : null;
@@ -1033,7 +1056,11 @@ export default function App() {
   return (
     <div id="app">
       {showAuthModal && (
-        <AuthModal onClose={() => setShowAuthModal(false)} />
+        <AuthModal
+          onClose={() => { setShowAuthModal(false); setAuthResetToken(null); }}
+          resetToken={authResetToken ?? undefined}
+          onToast={showToast}
+        />
       )}
       {showHotkeysModal && (
         <HotkeysModal onClose={() => setShowHotkeysModal(false)} />
