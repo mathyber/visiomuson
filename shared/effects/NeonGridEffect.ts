@@ -12,8 +12,9 @@ export class NeonGridEffect extends BaseEffect {
     height: number,
     palette: string[],
   ): void {
+    const cellSize = width / 16;
     const cols = 16;
-    const rows = 10;
+    const rows = Math.max(1, Math.round(height / cellSize));
 
     const cellW = width / cols;
     const cellH = height / rows;
