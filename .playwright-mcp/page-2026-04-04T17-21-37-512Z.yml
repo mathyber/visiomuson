@@ -1,0 +1,259 @@
+- generic [ref=e3]:
+  - generic [ref=e4]:
+    - link "visiomuson" [ref=e5] [cursor=pointer]:
+      - /url: /
+      - img "visiomuson" [ref=e6]
+    - generic [ref=e20]:
+      - button "Открыть проект" [ref=e22] [cursor=pointer]:
+        - img [ref=e23]
+      - button "Новый проект" [ref=e26] [cursor=pointer]:
+        - img [ref=e27]
+      - button "Сохранить" [ref=e30] [cursor=pointer]:
+        - img [ref=e31]
+    - textbox [ref=e36]: My Test Project
+    - generic [ref=e37]:
+      - button "qa+01@test.com" [ref=e38] [cursor=pointer]
+      - button "Выйти" [ref=e39] [cursor=pointer]:
+        - img [ref=e40]
+    - button "User Guide" [ref=e43] [cursor=pointer]:
+      - img [ref=e44]
+    - button "Settings" [ref=e48] [cursor=pointer]:
+      - img [ref=e49]
+  - generic [ref=e52]:
+    - generic [ref=e53]:
+      - generic [ref=e54]:
+        - generic [ref=e56] [cursor=pointer]:
+          - img [ref=e58]
+          - generic [ref=e60]: Источник
+        - generic [ref=e61]:
+          - button "Файл" [ref=e62] [cursor=pointer]:
+            - img [ref=e63]
+            - text: Файл
+          - button "Микрофон" [ref=e65] [cursor=pointer]:
+            - img [ref=e66]
+            - text: Микрофон
+          - button "Системный звук" [ref=e69] [cursor=pointer]:
+            - img [ref=e70]
+            - text: Системный звук
+      - generic [ref=e72]:
+        - generic [ref=e74] [cursor=pointer]:
+          - img [ref=e76]
+          - generic [ref=e78]: Аудио
+        - generic [ref=e79]:
+          - generic [ref=e80]:
+            - generic [ref=e81]: Чувствительность
+            - generic [ref=e83]:
+              - button "Сброс" [ref=e84] [cursor=pointer]:
+                - img [ref=e85]
+              - text: "1.50"
+          - slider [ref=e88] [cursor=pointer]: "1.5"
+        - generic [ref=e89]:
+          - generic [ref=e90]:
+            - generic [ref=e91]: Сглаживание
+            - generic [ref=e93]:
+              - button "Сброс" [ref=e94] [cursor=pointer]:
+                - img [ref=e95]
+              - text: "0.60"
+          - slider [ref=e98] [cursor=pointer]: "0.6"
+      - generic [ref=e99]:
+        - generic [ref=e101] [cursor=pointer]:
+          - img [ref=e103]
+          - generic [ref=e105]: Проект
+        - generic [ref=e106]:
+          - generic [ref=e107]: Фон
+          - generic [ref=e108]:
+            - textbox "#ff0000" [ref=e364]
+            - generic [ref=e110]: "#FF0000"
+        - generic [ref=e111]:
+          - generic [ref=e113]: Соотношение сторон
+          - generic [ref=e114]:
+            - button "16:9" [ref=e115] [cursor=pointer]
+            - button "4:3" [ref=e116] [cursor=pointer]
+            - button "1:1" [ref=e117] [cursor=pointer]
+            - button "21:9" [ref=e118] [cursor=pointer]
+            - button "9:16" [ref=e119] [cursor=pointer]
+          - generic [ref=e120]:
+            - spinbutton [ref=e121]: "16"
+            - generic [ref=e122]: ":"
+            - spinbutton [ref=e123]: "9"
+      - generic [ref=e124]:
+        - generic [ref=e125] [cursor=pointer]:
+          - generic [ref=e126]:
+            - img [ref=e128]
+            - generic [ref=e130]: Слои
+          - generic [ref=e132]:
+            - button "+ Эффект" [ref=e133]:
+              - generic [ref=e134]:
+                - img [ref=e135]
+                - img [ref=e136]
+            - button "+ Изображение" [ref=e137]:
+              - img [ref=e138]
+            - button "+ Текст" [ref=e142]:
+              - generic [ref=e143]:
+                - img [ref=e144]
+                - img [ref=e146]
+        - generic [ref=e366] [cursor=pointer]:
+          - generic [ref=e367]: ⠿
+          - generic [ref=e369]: ▌
+          - generic [ref=e370]:
+            - generic [ref=e371]: Спектр (столбцы)
+            - generic [ref=e372]: 100%
+          - button "Скрыть слой" [ref=e373]:
+            - img [ref=e374]
+          - button "Копировать слой" [ref=e377]:
+            - img [ref=e378]
+          - button "Удалить" [ref=e381]:
+            - img [ref=e382]
+        - generic [ref=e386] [cursor=pointer]:
+          - generic [ref=e387]: ⠿
+          - generic [ref=e389]: ▁
+          - generic [ref=e390]:
+            - generic [ref=e391]: Волновая форма
+            - generic [ref=e392]: 80%
+          - button "Скрыть слой" [ref=e393]:
+            - img [ref=e394]
+          - button "Копировать слой" [ref=e397]:
+            - img [ref=e398]
+          - button "Удалить" [ref=e401]:
+            - img [ref=e402]
+      - generic [ref=e163]:
+        - generic [ref=e164] [cursor=pointer]:
+          - generic [ref=e165]:
+            - img [ref=e167]
+            - generic [ref=e169]: Трансформ холста
+          - button "Сброс" [ref=e171]:
+            - img [ref=e172]
+        - generic [ref=e175]:
+          - generic [ref=e176]:
+            - generic [ref=e177]: Вращение
+            - generic [ref=e179]:
+              - button "Сброс" [ref=e180] [cursor=pointer]:
+                - img [ref=e181]
+              - text: 0°
+          - slider [ref=e184] [cursor=pointer]: "0"
+        - generic [ref=e185]:
+          - generic [ref=e186]:
+            - generic [ref=e187]: Масштаб
+            - generic [ref=e189]:
+              - button "Сброс" [ref=e190] [cursor=pointer]:
+                - img [ref=e191]
+              - text: 1.00×
+          - slider [ref=e194] [cursor=pointer]: "1"
+        - generic [ref=e195]:
+          - generic [ref=e196]:
+            - generic [ref=e197]: Масштаб X
+            - generic [ref=e199]:
+              - button "Сброс" [ref=e200] [cursor=pointer]:
+                - img [ref=e201]
+              - text: 1.00x
+          - slider [ref=e204] [cursor=pointer]: "1"
+        - generic [ref=e205]:
+          - generic [ref=e206]:
+            - generic [ref=e207]: Масштаб Y
+            - generic [ref=e209]:
+              - button "Сброс" [ref=e210] [cursor=pointer]:
+                - img [ref=e211]
+              - text: 1.00x
+          - slider [ref=e214] [cursor=pointer]: "1"
+        - generic [ref=e215]:
+          - generic [ref=e216]:
+            - generic [ref=e217]: Смещение X
+            - generic [ref=e219]:
+              - button "Сброс" [ref=e220] [cursor=pointer]:
+                - img [ref=e221]
+              - text: "0.00"
+          - slider [ref=e224] [cursor=pointer]: "0"
+        - generic [ref=e225]:
+          - generic [ref=e226]:
+            - generic [ref=e227]: Смещение Y
+            - generic [ref=e229]:
+              - button "Сброс" [ref=e230] [cursor=pointer]:
+                - img [ref=e231]
+              - text: "0.00"
+          - slider [ref=e234] [cursor=pointer]: "0"
+        - generic [ref=e235]:
+          - button "Зеркально по горизонтали" [ref=e236] [cursor=pointer]:
+            - img [ref=e237]
+          - button "Зеркально по вертикали" [ref=e240] [cursor=pointer]:
+            - img [ref=e241]
+      - generic [ref=e244]:
+        - generic [ref=e246] [cursor=pointer]:
+          - img [ref=e248]
+          - generic [ref=e250]: Запись
+        - generic [ref=e251]:
+          - generic [ref=e252]: Разрешение
+          - combobox [ref=e253] [cursor=pointer]:
+            - option "Screen"
+            - option "720P"
+            - option "1080P" [selected]
+            - option "1440P"
+            - option "4K"
+        - generic [ref=e254]:
+          - generic [ref=e255]: Кадр/с
+          - generic [ref=e256]:
+            - button "30fps" [ref=e257] [cursor=pointer]
+            - button "60fps" [ref=e258] [cursor=pointer]
+        - generic [ref=e259]:
+          - generic [ref=e260]: Качество
+          - combobox [ref=e261] [cursor=pointer]:
+            - option "Автоматически"
+            - option "Высокое" [selected]
+            - option "Ультра"
+        - button "Запись" [ref=e263] [cursor=pointer]:
+          - img [ref=e264]
+          - text: Запись
+      - generic [ref=e266]:
+        - generic [ref=e268] [cursor=pointer]:
+          - img [ref=e270]
+          - generic [ref=e272]: Экспорт видео
+        - generic [ref=e273]:
+          - generic [ref=e274]:
+            - button "На этом устройстве" [ref=e275] [cursor=pointer]
+            - button "Через сервер" [ref=e276] [cursor=pointer]
+          - paragraph [ref=e277]: Рендерит на нашем сервере. Работает в любом браузере на любом устройстве, хоть на калькуляторе.
+          - generic [ref=e278]:
+            - generic [ref=e279]: Разрешение
+            - combobox [ref=e280] [cursor=pointer]:
+              - option "720P"
+              - option "1080P" [selected]
+              - option "1440P"
+              - option "4K"
+          - generic [ref=e281]:
+            - generic [ref=e282]: Кадр/с
+            - generic [ref=e283]:
+              - button "30fps" [ref=e284] [cursor=pointer]
+              - button "60fps" [ref=e285] [cursor=pointer]
+              - button "120fps" [ref=e286] [cursor=pointer]
+          - generic [ref=e287]:
+            - generic [ref=e288]: Качество
+            - combobox [ref=e289] [cursor=pointer]:
+              - option "Автоматически"
+              - option "Высокое" [selected]
+              - option "Ультра"
+          - generic [ref=e290]:
+            - generic [ref=e292]: Убрать вотермарку
+            - generic [ref=e293] [cursor=pointer]:
+              - checkbox
+          - generic [ref=e296]:
+            - paragraph [ref=e297]: ~16 Mbps
+            - button "Экспорт видео" [disabled] [ref=e298]
+    - generic [ref=e303]:
+      - button "Воспроизвести" [ref=e304] [cursor=pointer]:
+        - img [ref=e305]
+      - generic [ref=e308]:
+        - generic [ref=e309]: 0:00
+        - generic [ref=e313]: 0:00
+      - button "Повторять" [ref=e314] [cursor=pointer]:
+        - img [ref=e315]
+      - generic [ref=e320]:
+        - img [ref=e321]
+        - slider [ref=e325] [cursor=pointer]: "1"
+      - combobox "Превью" [ref=e326] [cursor=pointer]:
+        - option "360p"
+        - option "480p"
+        - option "720p" [selected]
+        - option "1080p"
+        - option "4K"
+      - button "Полный экран" [ref=e327] [cursor=pointer]:
+        - img [ref=e328]
+      - button "?" [ref=e333] [cursor=pointer]

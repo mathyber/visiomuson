@@ -86,7 +86,21 @@
       "mcp__playwright__browser_evaluate",
       "Read(//d/my-projects/claude-code/musiclights/backend/src/**)",
       "Bash(xargs grep:*)",
-      "Bash(grep -E \"\\\\.ts$\")"
+      "Bash(grep -E \"\\\\.ts$\")",
+      "Read(//d/my-projects/claude-code/musiclights/frontend/src/i18n/**)",
+      "Read(//d/my-projects/claude-code/musiclights/frontend/src/**)",
+      "mcp__playwright__browser_fill_form",
+      "mcp__playwright__browser_wait_for",
+      "mcp__playwright__browser_console_messages",
+      "mcp__playwright__browser_network_requests",
+      "Bash(curl.exe -s http://localhost:3001/api/config -w \"\\\\nHTTP:%{http_code}\")",
+      "Bash(tasklist /FI \"PID eq 22140\")",
+      "Bash(powershell -Command \"Invoke-WebRequest -Uri 'http://localhost:3001/api/auth/login' -Method POST -ContentType 'application/json' -Body '{\\\\\"email\\\\\":\\\\\"qa+01@test.com\\\\\",\\\\\"password\\\\\":\\\\\"TestPass123\\\\\"}' -UseBasicParsing | Select-Object -ExpandProperty StatusCode\")",
+      "Bash(kill 12860)",
+      "Bash(cmd /c \"taskkill /PID 12860 /F\")",
+      "Bash(cmd /c \"taskkill /PID 12860 /F 2>&1\")",
+      "Bash(powershell.exe -Command \"Stop-Process -Id 12860 -Force; Start-Sleep -Seconds 2; netstat -ano | Select-String '3001'\")",
+      "Read(//d/my-projects/claude-code/musiclights/frontend/src/components/**)"
     ],
     "additionalDirectories": [
       "D:\\my-projects\\claude-code\\musiclights",
