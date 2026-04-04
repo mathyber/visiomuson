@@ -70,6 +70,7 @@ export default function TopBar({
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
@@ -88,7 +89,7 @@ export default function TopBar({
       .finally(() => setLoadingList(false));
   }, [user]);
 
-  useClickOutside(dropdownRef, projectsOpen, () => setProjectsOpen(false));
+  useClickOutside(dropdownRef, projectsOpen, () => { setProjectsOpen(false); setConfirmDeleteId(null); });
   useClickOutside(settingsRef, settingsOpen, () => setSettingsOpen(false));
 
   const handleNameBlur = async () => {
@@ -132,11 +133,17 @@ export default function TopBar({
   const handleLoad = (project: Project) => {
     onProjectLoad(project);
     setProjectsOpen(false);
+    setConfirmDeleteId(null);
   };
 
   const handleDelete = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     if (deletingId) return;
+    if (confirmDeleteId !== id) {
+      setConfirmDeleteId(id);
+      return;
+    }
+    setConfirmDeleteId(null);
     setDeletingId(id);
     try {
       await api.projects.delete(id);
@@ -152,6 +159,7 @@ export default function TopBar({
   const handleNewProject = () => {
     onProjectClear();
     setProjectsOpen(false);
+    setConfirmDeleteId(null);
   };
 
   return (
@@ -238,14 +246,33 @@ export default function TopBar({
                       {new Date(p.updatedAt).toLocaleDateString()}
                     </span>
                   </button>
-                  <button
-                    className="topbar-dropdown-item-del"
-                    disabled={deletingId === p.id}
-                    onClick={(e) => handleDelete(e, p.id)}
-                    title={t('removeLayer')}
-                  >
-                    <X size={12} />
-                  </button>
+                  {confirmDeleteId === p.id ? (
+                    <>
+                      <button
+                        className="topbar-dropdown-item-del topbar-dropdown-item-del--confirm"
+                        onClick={(e) => handleDelete(e, p.id)}
+                        title={t('removeLayer')}
+                      >
+                        ✓
+                      </button>
+                      <button
+                        className="topbar-dropdown-item-del"
+                        onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(null); }}
+                        title={t('cancel')}
+                      >
+                        <X size={12} />
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      className="topbar-dropdown-item-del"
+                      disabled={deletingId === p.id}
+                      onClick={(e) => handleDelete(e, p.id)}
+                      title={t('removeLayer')}
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -271,6 +298,7 @@ export default function TopBar({
           onChange={e => onProjectNameChange(e.target.value)}
           onBlur={handleNameBlur}
           onKeyDown={handleNameKeyDown}
+          maxLength={255}
         />
       </div>
 

@@ -47,6 +47,9 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
   app.post<{ Body: ProjectBody }>('/', async (request, reply) => {
     const userId = request.userId!;
     const { name = 'Untitled', settings = {} } = request.body ?? {};
+    if (typeof name === 'string' && name.length > 255) {
+      return reply.status(400).send({ error: 'Project name too long (max 255 characters)' });
+    }
 
     const id = nanoid();
     const now = Date.now();
@@ -101,6 +104,9 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
   app.put<{ Params: { id: string }; Body: ProjectBody }>('/:id', async (request, reply) => {
     const userId = request.userId!;
     const { name, settings } = request.body ?? {};
+    if (name !== undefined && typeof name === 'string' && name.length > 255) {
+      return reply.status(400).send({ error: 'Project name too long (max 255 characters)' });
+    }
 
     const existing = db
       .select()
@@ -169,6 +175,35 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     db.delete(projects).where(eq(projects.id, request.params.id)).run();
 
     return reply.send({ ok: true });
+  });
+
+  // GET /:id/audio — serve audio file
+  app.get<{ Params: { id: string } }>('/:id/audio', async (request, reply) => {
+    const userId = request.userId!;
+    const project = db
+      .select()
+      .from(projects)
+      .where(and(eq(projects.id, request.params.id), eq(projects.userId, userId)))
+      .get();
+
+    if (!project) {
+      return reply.status(404).send({ error: 'Project not found' });
+    }
+
+    const audioPath = project.audioPath;
+    if (!audioPath || !existsSync(audioPath)) {
+      return reply.status(404).send({ error: 'Audio not found' });
+    }
+
+    const ext = extname(audioPath);
+    const contentType = audioContentTypeForExt(ext);
+    const stream = createReadStream(audioPath);
+    stream.on('error', () => { /* client disconnected */ });
+    return reply
+      .header('Content-Type', contentType)
+      .header('Content-Disposition', `inline; filename="${project.audioFileName ?? 'audio' + ext}"`)
+      .header('Cache-Control', 'private, max-age=3600')
+      .send(stream);
   });
 
   // POST /:id/audio — upload audio file
@@ -323,6 +358,18 @@ function collectProjectImageFiles(settings: unknown, projectId: string): Set<str
     }
   }
   return out;
+}
+
+function audioContentTypeForExt(ext: string): string {
+  switch (ext.toLowerCase()) {
+    case '.mp3': return 'audio/mpeg';
+    case '.wav': return 'audio/wav';
+    case '.ogg': return 'audio/ogg';
+    case '.flac': return 'audio/flac';
+    case '.aac': return 'audio/aac';
+    case '.m4a': return 'audio/mp4';
+    default: return 'application/octet-stream';
+  }
 }
 
 function contentTypeForExt(ext: string): string {

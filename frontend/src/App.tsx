@@ -64,6 +64,7 @@ export default function App() {
   // Imperative refs — audio engine lives outside React
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const loadedFileRef = useRef<File | null>(null);
+  const pendingAudioUploadRef = useRef<File | null>(null);
   const demoAudioUrl = useRef<string | null>(null);
   const audioManagerRef = useRef<AudioSourceManager | null>(null);
   const visualizerRef = useRef<VisualizerEngine | null>(null);  // fallback (Safari)
@@ -289,6 +290,8 @@ export default function App() {
       setIsMicActive(false);
       await am.loadFile(file);
       loadedFileRef.current = file;
+      pendingAudioUploadRef.current = file;
+      isDirtyRef.current = true;
       demoAudioUrl.current = null;
       setTrackName(file.name.replace(/\.[^/.]+$/, ''));
       setIsPlaying(false);
@@ -752,7 +755,7 @@ export default function App() {
   }, []);
 
   // Apply all settings from a loaded project to the visualizer
-  const handleProjectLoad = useCallback((project: Project) => {
+  const handleProjectLoad = useCallback(async (project: Project) => {
     const s = project.settings;
     if (Array.isArray(s.layers)) {
       const normalized = (s.layers as Layer[]).map((layer) => ({
@@ -775,6 +778,24 @@ export default function App() {
     historyIdxRef.current = 0;
     isDirtyRef.current = false;
     isFirstDebounceRef.current = true;
+    // Restore audio from server if available
+    pendingAudioUploadRef.current = null;
+    loadedFileRef.current = null;
+    if (project.audioFileName) {
+      try {
+        const am = audioManagerRef.current;
+        if (am) {
+          await am.loadUrl(`/api/projects/${project.id}/audio`);
+          setTrackName(project.audioFileName.replace(/\.[^/.]+$/, ''));
+          setIsPlaying(false);
+        }
+      } catch {
+        // Audio file unavailable — non-fatal
+      }
+    } else {
+      demoAudioUrl.current = null;
+      setTrackName('');
+    }
   }, []);
 
   // Keep projectName in sync when project loads/clears externally
@@ -855,6 +876,10 @@ export default function App() {
     }
     const baseSettings = buildProjectSettings();
     const project = await ensureProjectForSave(name, baseSettings);
+    if (pendingAudioUploadRef.current) {
+      await api.projects.uploadAudio(project.id, pendingAudioUploadRef.current);
+      pendingAudioUploadRef.current = null;
+    }
     const { layers: uploadedLayers, changed } = await uploadInlineImages(project.id, baseSettings.layers);
     if (changed) setLayers(uploadedLayers);
     const settings = buildProjectSettings(uploadedLayers);
