@@ -7,7 +7,7 @@ import type { PaletteName } from './palettes.js';
 import { getPalette } from './palettes.js';
 import type { Layer, Transform } from './types.js';
 import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform, scaleAudioData, smoothAudioData } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 export type { Layer };
@@ -43,6 +43,7 @@ const WATERMARK_PATHS = [
 ];
 
 const pulseCropCache = new Map<string, { canvas: Canvas; ctx: SKRSContext2D; w: number; h: number }>();
+const layerPrevAudio = new Map<string, AudioData>();
 
 function drawImageLayer(
   ctx: SKRSContext2D,
@@ -109,6 +110,19 @@ export function renderFrame(
   // 2. Draw each layer (per-layer transforms; global transform deferred to step 3)
   for (const layer of layers) {
     if ((layer as { visible?: boolean }).visible === false || layer.opacity === 0) continue;
+
+    // Apply per-layer sensitivity and smoothing overrides
+    let layerFrameData = frameData;
+    if (layer.layerSensitivity !== undefined || layer.layerSmoothing !== undefined) {
+      let d = layer.layerSensitivity !== undefined ? scaleAudioData(frameData, layer.layerSensitivity) : frameData;
+      if (layer.layerSmoothing !== undefined) {
+        const prev = layerPrevAudio.get(layer.id);
+        d = prev ? smoothAudioData(prev, d, layer.layerSmoothing) : d;
+      }
+      layerPrevAudio.set(layer.id, d);
+      layerFrameData = d;
+    }
+
     wCtx.save();
     wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
     wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
@@ -152,7 +166,7 @@ export function renderFrame(
 
       const intensity = layer.pulseIntensity ?? 0.3;
       const pulseScale = layer.pulse
-        ? 1 + frameData.energy * intensity * 0.3 * (frameData.isBeat ? 1.5 : 1.0)
+        ? 1 + layerFrameData.energy * intensity * 0.3 * (layerFrameData.isBeat ? 1.5 : 1.0)
         : 1;
       if (pulseScale !== 1) {
         wCtx.save();
@@ -165,10 +179,10 @@ export function renderFrame(
     } else if (layer.layerType === 'image') {
       const img = preloadedImages?.get(layer.id);
       if (img) {
-        drawImageLayer(wCtx, img, layer, frameData, lw, lh);
+        drawImageLayer(wCtx, img, layer, layerFrameData, lw, lh);
       }
     } else if (layer.layerType === 'text' || layer.text !== undefined) {
-      drawText(wCtx as unknown as Ctx2D, layer, lw, lh, frameData);
+      drawText(wCtx as unknown as Ctx2D, layer, lw, lh, layerFrameData);
     } else {
       const colors = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
@@ -176,7 +190,7 @@ export function renderFrame(
       const effectName = (layer.effect as EffectName) ?? 'spectrum';
       const effectInstance = effectInstances[effectName] ?? effectInstances.spectrum;
       const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
-      effectInstance.draw(wCtx as unknown as Ctx2D, frameData, lw, lh, colors, effectParams);
+      effectInstance.draw(wCtx as unknown as Ctx2D, layerFrameData, lw, lh, colors, effectParams);
     }
     wCtx.restore();
   }

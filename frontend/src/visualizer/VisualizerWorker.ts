@@ -5,7 +5,7 @@ import { DEFAULT_TRANSFORM } from './transform.js';
 import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { getFontDef, parseWoff2Url } from './fonts.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform, scaleAudioData, smoothAudioData } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 const EFFECTS = effectInstances;
@@ -28,6 +28,7 @@ const pulseCropCache = new Map<string, { canvas: OffscreenCanvas; ctx: Offscreen
 const imageBitmapCache = new Map<string, ImageBitmap>();
 const loadedFonts = new Set<string>();
 const textCache = new Map<string, { canvas: OffscreenCanvas; key: string }>();
+const layerPrevAudio = new Map<string, AudioData>();
 
 function textCacheKey(layer: Layer, lh: number): string {
   const fontFamily = layer.fontFamily ?? 'Arial';
@@ -125,6 +126,21 @@ function renderFrame(): void {
   wCtx.fillRect(0, 0, lw, lh);
   for (const layer of layers) {
     if (layer.visible === false || layer.opacity === 0) continue;
+
+    // Apply per-layer sensitivity and smoothing overrides
+    let layerAudioData = latestAudioData;
+    if (latestAudioData && (layer.layerSensitivity !== undefined || layer.layerSmoothing !== undefined)) {
+      let d = layer.layerSensitivity !== undefined ? scaleAudioData(latestAudioData, layer.layerSensitivity) : latestAudioData;
+      if (layer.layerSmoothing !== undefined) {
+        const prev = layerPrevAudio.get(layer.id);
+        d = prev ? smoothAudioData(prev, d, layer.layerSmoothing) : d;
+      }
+      layerPrevAudio.set(layer.id, d);
+      layerAudioData = d;
+    } else {
+      layerPrevAudio.delete(layer.id);
+    }
+
     wCtx.save();
     wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
     wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
@@ -182,8 +198,8 @@ function renderFrame(): void {
       cCtx.restore();
 
       const intensity = layer.pulseIntensity ?? 0.3;
-      const pulseScale = (layer.pulse && latestAudioData)
-        ? 1 + latestAudioData.energy * intensity * 0.3 * (latestAudioData.isBeat ? 1.5 : 1.0)
+      const pulseScale = (layer.pulse && layerAudioData)
+        ? 1 + layerAudioData.energy * intensity * 0.3 * (layerAudioData.isBeat ? 1.5 : 1.0)
         : 1;
       if (pulseScale !== 1) {
         wCtx.translate(lw / 2, lh / 2);
@@ -195,8 +211,8 @@ function renderFrame(): void {
       const bmp = imageBitmapCache.get(layer.id);
       if (bmp) {
         const intensity = layer.pulseIntensity ?? 0.3;
-        const pulseScale = (layer.pulse && latestAudioData)
-          ? 1 + latestAudioData.energy * intensity * 0.3 * (latestAudioData.isBeat ? 1.5 : 1.0)
+        const pulseScale = (layer.pulse && layerAudioData)
+          ? 1 + layerAudioData.energy * intensity * 0.3 * (layerAudioData.isBeat ? 1.5 : 1.0)
           : 1;
         const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, lw, lh, layer.fit);
         if (pulseScale !== 1) {
@@ -208,7 +224,7 @@ function renderFrame(): void {
       }
     } else if (layer.layerType === 'text' || layer.text !== undefined) {
       if (layer.pulse) {
-        drawText(wCtx as unknown as Ctx2D, layer, lw, lh, latestAudioData);
+        drawText(wCtx as unknown as Ctx2D, layer, lw, lh, layerAudioData);
       } else {
         const key = textCacheKey(layer, lh);
         const cached = textCache.get(layer.id);
@@ -224,13 +240,13 @@ function renderFrame(): void {
         }
         wCtx.drawImage(bitmap, 0, 0);
       }
-    } else if (latestAudioData) {
+    } else if (layerAudioData) {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
         : getPalette(layer.palette ?? 'neon');
       const effectName = layer.effect as EffectName;
       const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
-      EFFECTS[effectName]?.draw(wCtx as unknown as Ctx2D, latestAudioData, lw, lh, palette, effectParams);
+      EFFECTS[effectName]?.draw(wCtx as unknown as Ctx2D, layerAudioData, lw, lh, palette, effectParams);
     }
 
     wCtx.restore();

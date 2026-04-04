@@ -138,6 +138,9 @@ export interface Layer {
   cropRight?: number;
   cropTop?: number;
   cropBottom?: number;
+  // Per-layer audio overrides (undefined = use global setting)
+  layerSensitivity?: number;  // 0.2..3, default undefined (use global)
+  layerSmoothing?: number;    // 0..0.99, default undefined (use global)
   // Common
   opacity: number;  // 0..1
   blendMode: string; // 'source-over' | 'screen' | 'lighter' | 'multiply'

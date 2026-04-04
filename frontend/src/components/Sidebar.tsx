@@ -1016,6 +1016,37 @@ export default function Sidebar({
                   <option value="multiply">{t('blendMultiply')}</option>
                 </SliderSelect>
 
+                <SliderRange
+                  label={t('layerSensitivity')}
+                  valueDisplay={(
+                    <SliderValueWithReset
+                      value={layer.layerSensitivity !== undefined ? layer.layerSensitivity.toFixed(2) : t('layerAudioGlobal')}
+                      title={t('resetTransform')}
+                      onReset={() => onLayerChange(layer.id, { layerSensitivity: undefined })}
+                    />
+                  )}
+                  min={0.2}
+                  max={3}
+                  step={0.05}
+                  value={layer.layerSensitivity ?? 1}
+                  onChange={(value) => onLayerChange(layer.id, { layerSensitivity: value })}
+                />
+                <SliderRange
+                  label={t('layerSmoothing')}
+                  valueDisplay={(
+                    <SliderValueWithReset
+                      value={layer.layerSmoothing !== undefined ? layer.layerSmoothing.toFixed(2) : t('layerAudioGlobal')}
+                      title={t('resetTransform')}
+                      onReset={() => onLayerChange(layer.id, { layerSmoothing: undefined })}
+                    />
+                  )}
+                  min={0}
+                  max={0.99}
+                  step={0.01}
+                  value={layer.layerSmoothing ?? 0.8}
+                  onChange={(value) => onLayerChange(layer.id, { layerSmoothing: value })}
+                />
+
                 <div className="layer-transform">
                   <div className="layer-transform-header">
                     <span className="layer-transform-title">{t('layerTransform')}</span>

@@ -4,7 +4,7 @@ import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
 import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform, scaleAudioData, smoothAudioData } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 const EFFECTS = effectInstances;
@@ -28,6 +28,8 @@ export class VisualizerEngine {
   private lastFrameTime = 0;
   private previewWidth = 1280;
   private preloadPromise: Promise<void> | null = null;
+  // Per-layer previous AudioData for layer-specific smoothing
+  private layerPrevAudio = new Map<string, AudioData>();
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -199,6 +201,21 @@ export class VisualizerEngine {
     const data = this.getAudioData?.();
     for (const layer of this.layers) {
       if (layer.visible === false || layer.opacity === 0) continue;
+
+      // Apply per-layer sensitivity and smoothing overrides
+      let layerData = data;
+      if (data && (layer.layerSensitivity !== undefined || layer.layerSmoothing !== undefined)) {
+        let d = layer.layerSensitivity !== undefined ? scaleAudioData(data, layer.layerSensitivity) : data;
+        if (layer.layerSmoothing !== undefined) {
+          const prev = this.layerPrevAudio.get(layer.id);
+          d = prev ? smoothAudioData(prev, d, layer.layerSmoothing) : d;
+        }
+        this.layerPrevAudio.set(layer.id, d);
+        layerData = d;
+      } else {
+        this.layerPrevAudio.delete(layer.id);
+      }
+
       wCtx.save();
       wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
       wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
@@ -245,8 +262,8 @@ export class VisualizerEngine {
         cCtx.restore();
 
         const intensity = layer.pulseIntensity ?? 0.3;
-        const pulseScale = (layer.pulse && data)
-          ? 1 + data.energy * intensity * 0.3 * (data.isBeat ? 1.5 : 1.0)
+        const pulseScale = (layer.pulse && layerData)
+          ? 1 + layerData.energy * intensity * 0.3 * (layerData.isBeat ? 1.5 : 1.0)
           : 1;
         if (pulseScale !== 1) {
           wCtx.translate(LW / 2, lh / 2);
@@ -258,8 +275,8 @@ export class VisualizerEngine {
         const img = this.imageCache.get(layer.id);
         if (img && img.complete && img.naturalWidth > 0) {
           const intensity = layer.pulseIntensity ?? 0.3;
-          const pulseScale = (layer.pulse && data)
-            ? 1 + data.energy * intensity * 0.3 * (data.isBeat ? 1.5 : 1.0)
+          const pulseScale = (layer.pulse && layerData)
+            ? 1 + layerData.energy * intensity * 0.3 * (layerData.isBeat ? 1.5 : 1.0)
             : 1;
           const { dx, dy, dw, dh } = computeDrawRect(img.naturalWidth, img.naturalHeight, LW, lh, layer.fit);
           if (pulseScale !== 1) {
@@ -271,17 +288,17 @@ export class VisualizerEngine {
         }
       } else if (layer.layerType === 'text' || layer.text !== undefined) {
         if (layer.pulse) {
-          drawText(wCtx as unknown as Ctx2D, layer, LW, lh, data ?? null);
+          drawText(wCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
         } else {
           wCtx.drawImage(this.getOrRenderTextLayer(layer, LW, lh), 0, 0);
         }
-      } else if (data) {
+      } else if (layerData) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
           : getPalette(layer.palette ?? 'neon');
         const effectName = layer.effect as EffectName;
         const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
-        EFFECTS[effectName]?.draw(wCtx as unknown as Ctx2D, data, LW, lh, palette, effectParams);
+        EFFECTS[effectName]?.draw(wCtx as unknown as Ctx2D, layerData, LW, lh, palette, effectParams);
       }
 
       wCtx.restore();

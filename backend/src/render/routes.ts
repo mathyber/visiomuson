@@ -84,6 +84,8 @@ function parseSettings(raw: unknown): RenderSettings {
         cropRight: normCrop(l.cropRight),
         cropTop: normCrop(l.cropTop),
         cropBottom: normCrop(l.cropBottom),
+        layerSensitivity: typeof l.layerSensitivity === 'number' ? Math.max(0.2, Math.min(3, l.layerSensitivity)) : undefined,
+        layerSmoothing: typeof l.layerSmoothing === 'number' ? Math.max(0, Math.min(0.99, l.layerSmoothing)) : undefined,
       };
       if (l.layerType === 'image') {
         return {

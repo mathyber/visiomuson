@@ -17,8 +17,9 @@ has no effect in the server-rendered video.
 4. **`frontend/src/visualizer/VisualizerEngine.ts`** — `drawText()` / render loop (live preview, main thread)
 5. **`frontend/src/visualizer/VisualizerWorker.ts`** — `drawText()` / render loop (local recording worker)
 6. **`backend/src/render/renderer.ts`** — `drawText()` / render loop (server-side video export)
+7. **`frontend/src/offline/OfflineRenderWorker.ts`** — `renderScene()` / render loop (local WebCodecs export)
 
-> Yes, that's 6 items. Steps 4–6 are the three render contexts that must all be kept in sync.
+> Yes, that's 7 items. Steps 4–7 are the four render contexts that must all be kept in sync.
 
 ### Checklist pattern
 
@@ -28,9 +29,10 @@ When adding a field like `fontStyle`:
 [ ] frontend/src/api/client.ts             — add to Layer interface
 [ ] backend/src/render/types.ts            — add to Layer interface
 [ ] backend/src/render/routes.ts           — add to parseSettings() text/image block with validation
-[ ] frontend/src/visualizer/VisualizerEngine.ts  — use in drawText / render
-[ ] frontend/src/visualizer/VisualizerWorker.ts  — use in drawText / render
-[ ] backend/src/render/renderer.ts               — use in drawText / render
+[ ] frontend/src/visualizer/VisualizerEngine.ts      — use in drawText / render
+[ ] frontend/src/visualizer/VisualizerWorker.ts      — use in drawText / render
+[ ] backend/src/render/renderer.ts                   — use in drawText / render
+[ ] frontend/src/offline/OfflineRenderWorker.ts      — use in renderScene / render loop
 [ ] frontend/src/components/Sidebar.tsx    — UI controls (if user-facing)
 [ ] frontend/src/i18n/index.tsx            — translation keys EN + RU (if user-facing)
 ```
