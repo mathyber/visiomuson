@@ -207,6 +207,13 @@ const translations = {
     changePassword: 'Change Password',
     currentPassword: 'Current Password',
     changePasswordSuccess: 'Password changed successfully.',
+    deleteAccount: 'Delete Account',
+    deleteAccountTitle: 'Delete Account',
+    deleteAccountWarning: 'This will permanently delete your account, all projects, and all uploaded files. This action cannot be undone.',
+    deleteAccountConfirm: 'Delete permanently',
+    deleteAccountSuccess: 'Account deleted.',
+    deleteAccountPasswordHint: 'Enter your password to confirm:',
+    cancel: 'Cancel',
   },
   [LANGS[1]]: {
     loadFile: 'Файл',
@@ -401,6 +408,13 @@ const translations = {
     changePassword: 'Сменить пароль',
     currentPassword: 'Текущий пароль',
     changePasswordSuccess: 'Пароль успешно изменён.',
+    deleteAccount: 'Удалить аккаунт',
+    deleteAccountTitle: 'Удалить аккаунт',
+    deleteAccountWarning: 'Это безвозвратно удалит ваш аккаунт, все проекты и загруженные файлы. Действие нельзя отменить.',
+    deleteAccountConfirm: 'Удалить навсегда',
+    deleteAccountSuccess: 'Аккаунт удалён.',
+    deleteAccountPasswordHint: 'Введите пароль для подтверждения:',
+    cancel: 'Отмена',
   }
 } as const;
 

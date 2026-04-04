@@ -73,6 +73,11 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ currentPassword, newPassword }),
       }),
+    deleteAccount: (password: string) =>
+      request<{ ok: boolean }>('/api/auth/account', {
+        method: 'DELETE',
+        body: JSON.stringify({ password }),
+      }),
   },
   projects: {
     list: () => request<Project[]>('/api/projects'),

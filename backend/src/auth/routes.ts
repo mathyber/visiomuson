@@ -2,11 +2,14 @@ import type { FastifyInstance } from 'fastify';
 import bcrypt from 'bcryptjs';
 import { nanoid } from 'nanoid';
 import { eq } from 'drizzle-orm';
+import { existsSync, rmSync } from 'fs';
+import { join } from 'path';
 import { db } from '../db/client.js';
-import { users } from '../db/schema.js';
+import { users, projects, renderJobs } from '../db/schema.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from './jwt.js';
 import { authenticate } from './middleware.js';
 import { sendVerificationEmail, sendPasswordResetEmail } from './email.js';
+import { config } from '../config.js';
 
 const TOKEN_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
 
@@ -235,6 +238,53 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
       const passwordHash = await bcrypt.hash(newPassword, 10);
       db.update(users).set({ passwordHash }).where(eq(users.id, userId)).run();
 
+      return reply.send({ ok: true });
+    }
+  );
+
+  // DELETE /account — permanently delete the current user's account and all associated data
+  app.delete<{ Body: { password: string } }>(
+    '/account',
+    { preHandler: [authenticate] },
+    async (request, reply) => {
+      const { password } = request.body ?? {};
+      if (!password || typeof password !== 'string') {
+        return reply.status(400).send({ error: 'Password is required to confirm deletion' });
+      }
+
+      const userId = request.userId!;
+      const user = db.select().from(users).where(eq(users.id, userId)).get();
+      if (!user) return reply.status(404).send({ error: 'User not found' });
+
+      const valid = await bcrypt.compare(password, user.passwordHash);
+      if (!valid) return reply.status(401).send({ error: 'Incorrect password' });
+
+      // 1. Delete render job output files
+      const jobs = db.select().from(renderJobs).where(eq(renderJobs.userId, userId)).all();
+      for (const job of jobs) {
+        const jobDir = join(config.outputsDir, job.id);
+        if (existsSync(jobDir)) {
+          try { rmSync(jobDir, { recursive: true, force: true }); } catch { /* ignore */ }
+        }
+      }
+
+      // 2. Delete all project upload files (audio + images) in one shot
+      const userUploadsDir = join(config.uploadsDir, userId);
+      if (existsSync(userUploadsDir)) {
+        try { rmSync(userUploadsDir, { recursive: true, force: true }); } catch { /* ignore */ }
+      }
+
+      // 3. Delete render_jobs records
+      db.delete(renderJobs).where(eq(renderJobs.userId, userId)).run();
+
+      // 4. Delete projects (would cascade on user delete, but explicit is safer)
+      db.delete(projects).where(eq(projects.userId, userId)).run();
+
+      // 5. Delete user record
+      db.delete(users).where(eq(users.id, userId)).run();
+
+      // 6. Clear auth cookie
+      reply.clearCookie('refreshToken', { path: '/' });
       return reply.send({ ok: true });
     }
   );

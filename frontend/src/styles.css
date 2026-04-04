@@ -348,6 +348,20 @@ html, body, #root {
   width: 55px !important;
 }
 
+.topbar-settings-danger-btn {
+  background: none;
+  border: none;
+  color: var(--danger);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+  text-align: left;
+}
+
+.topbar-settings-danger-btn:hover {
+  text-decoration: underline;
+}
+
 .demo-banner {
   flex-shrink: 0;
   height: 22px;
@@ -1190,6 +1204,15 @@ select:focus {
 
 .auth-link:hover {
   text-decoration: underline;
+}
+
+.btn-danger {
+  background: var(--danger) !important;
+  color: #fff !important;
+}
+
+.btn-danger:hover:not(:disabled) {
+  opacity: 0.85;
 }
 
 /* ============================================================

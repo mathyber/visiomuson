@@ -7,6 +7,7 @@ import { useAuth } from '../auth/AuthContext.js';
 import { THEMES, useTheme, type Theme } from '../theme.js';
 import type { RenderJobState } from '../App.js';
 import { useToast } from './Toast.js';
+import DeleteAccountModal from './DeleteAccountModal.js';
 
 interface TopBarProps {
   user: User | null;
@@ -71,6 +72,7 @@ export default function TopBar({
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [showDeleteAccount, setShowDeleteAccount] = useState(false);
 
   const nameInputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -326,10 +328,31 @@ export default function TopBar({
                   ))}
                 </select>
               </div>
+              {user && (
+                <div className="topbar-settings-row">
+                  <button
+                    className="topbar-settings-danger-btn"
+                    onClick={() => { setSettingsOpen(false); setShowDeleteAccount(true); }}
+                  >
+                    {t('deleteAccount')}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
     </div>
+
+    {showDeleteAccount && (
+      <DeleteAccountModal
+        onClose={() => setShowDeleteAccount(false)}
+        onDeleted={() => {
+          setShowDeleteAccount(false);
+          logout();
+          showToast(t('deleteAccountSuccess'));
+        }}
+      />
+    )}
     </>
   );
 }
