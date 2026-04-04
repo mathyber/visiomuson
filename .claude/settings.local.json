@@ -100,7 +100,8 @@
       "Bash(cmd /c \"taskkill /PID 12860 /F\")",
       "Bash(cmd /c \"taskkill /PID 12860 /F 2>&1\")",
       "Bash(powershell.exe -Command \"Stop-Process -Id 12860 -Force; Start-Sleep -Seconds 2; netstat -ano | Select-String '3001'\")",
-      "Read(//d/my-projects/claude-code/musiclights/frontend/src/components/**)"
+      "Read(//d/my-projects/claude-code/musiclights/frontend/src/components/**)",
+      "WebSearch"
     ],
     "additionalDirectories": [
       "D:\\my-projects\\claude-code\\musiclights",
