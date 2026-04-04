@@ -238,6 +238,7 @@ export class AudioSourceManager {
       sourceType: 'none',
     };
     this.pauseOffset = 0;
+    this.emit('statechange');
   }
 
   private stopSourceNode(): void {
@@ -259,7 +260,13 @@ export class AudioSourceManager {
       this.displaySource = null;
     }
     if (this.displayStream) {
-      this.displayStream.getTracks().forEach(t => t.stop());
+      // Null out onended before stopping tracks so the stale handler
+      // doesn't fire asynchronously and overwrite state after we've
+      // already restored the previous audio source.
+      this.displayStream.getAudioTracks().forEach(t => {
+        t.onended = null;
+        t.stop();
+      });
       this.displayStream = null;
     }
   }

@@ -70,7 +70,7 @@ export default function TopBar({
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deleteConfirmProject, setDeleteConfirmProject] = useState<{ id: string; name: string } | null>(null);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
@@ -89,7 +89,7 @@ export default function TopBar({
       .finally(() => setLoadingList(false));
   }, [user]);
 
-  useClickOutside(dropdownRef, projectsOpen, () => { setProjectsOpen(false); setConfirmDeleteId(null); });
+  useClickOutside(dropdownRef, projectsOpen, () => setProjectsOpen(false));
   useClickOutside(settingsRef, settingsOpen, () => setSettingsOpen(false));
 
   const handleNameBlur = async () => {
@@ -133,17 +133,17 @@ export default function TopBar({
   const handleLoad = (project: Project) => {
     onProjectLoad(project);
     setProjectsOpen(false);
-    setConfirmDeleteId(null);
   };
 
-  const handleDelete = async (e: React.MouseEvent, id: string) => {
+  const handleDeleteRequest = (e: React.MouseEvent, id: string, name: string) => {
     e.stopPropagation();
-    if (deletingId) return;
-    if (confirmDeleteId !== id) {
-      setConfirmDeleteId(id);
-      return;
-    }
-    setConfirmDeleteId(null);
+    setDeleteConfirmProject({ id, name });
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteConfirmProject) return;
+    const { id } = deleteConfirmProject;
+    setDeleteConfirmProject(null);
     setDeletingId(id);
     try {
       await api.projects.delete(id);
@@ -159,7 +159,6 @@ export default function TopBar({
   const handleNewProject = () => {
     onProjectClear();
     setProjectsOpen(false);
-    setConfirmDeleteId(null);
   };
 
   return (
@@ -246,33 +245,14 @@ export default function TopBar({
                       {new Date(p.updatedAt).toLocaleDateString()}
                     </span>
                   </button>
-                  {confirmDeleteId === p.id ? (
-                    <>
-                      <button
-                        className="topbar-dropdown-item-del topbar-dropdown-item-del--confirm"
-                        onClick={(e) => handleDelete(e, p.id)}
-                        title={t('removeLayer')}
-                      >
-                        ✓
-                      </button>
-                      <button
-                        className="topbar-dropdown-item-del"
-                        onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(null); }}
-                        title={t('cancel')}
-                      >
-                        <X size={12} />
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      className="topbar-dropdown-item-del"
-                      disabled={deletingId === p.id}
-                      onClick={(e) => handleDelete(e, p.id)}
-                      title={t('removeLayer')}
-                    >
-                      <X size={12} />
-                    </button>
-                  )}
+                  <button
+                    className="topbar-dropdown-item-del"
+                    disabled={deletingId === p.id}
+                    onClick={(e) => handleDeleteRequest(e, p.id, p.name)}
+                    title={t('removeLayer')}
+                  >
+                    <X size={12} />
+                  </button>
                 </div>
               ))}
             </div>
@@ -364,6 +344,32 @@ export default function TopBar({
           )}
         </div>
     </div>
+
+    {deleteConfirmProject && (
+      <div className="auth-modal-overlay" onClick={e => { if (e.target === e.currentTarget) setDeleteConfirmProject(null); }}>
+        <div className="auth-modal">
+          <button className="auth-modal-close" onClick={() => setDeleteConfirmProject(null)} title="Close">×</button>
+          <div className="auth-tabs">
+            <button className="auth-tab active">{t('deleteProjectTitle')}</button>
+          </div>
+          <div className="auth-form">
+            <p className="auth-notice" style={{ color: 'var(--danger)', marginBottom: '12px' }}>
+              {t('deleteProjectWarning')}
+            </p>
+            <p style={{ marginBottom: '16px', opacity: 0.8 }}>«{deleteConfirmProject.name}»</p>
+            <button
+              className="btn-full btn-danger"
+              onClick={handleDeleteConfirm}
+            >
+              {t('deleteProjectConfirm')}
+            </button>
+            <button type="button" className="auth-link" onClick={() => setDeleteConfirmProject(null)}>
+              ← {t('cancel')}
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
 
     {showProfile && user && (
       <UserProfileModal

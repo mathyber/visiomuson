@@ -64,6 +64,8 @@ export default function App() {
   // Imperative refs — audio engine lives outside React
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const loadedFileRef = useRef<File | null>(null);
+  const loadedUrlRef = useRef<string | null>(null);   // URL for server-loaded project audio
+  const loadedUrlTrackNameRef = useRef<string>('');
   const pendingAudioUploadRef = useRef<File | null>(null);
   const demoAudioUrl = useRef<string | null>(null);
   const audioManagerRef = useRef<AudioSourceManager | null>(null);
@@ -290,6 +292,8 @@ export default function App() {
       setIsMicActive(false);
       await am.loadFile(file);
       loadedFileRef.current = file;
+      loadedUrlRef.current = null;
+      loadedUrlTrackNameRef.current = '';
       pendingAudioUploadRef.current = file;
       isDirtyRef.current = true;
       demoAudioUrl.current = null;
@@ -305,6 +309,17 @@ export default function App() {
     if (!am) return;
     if (sourceType === 'display') {
       await am.stopAll();
+      if (loadedFileRef.current) {
+        await am.loadFile(loadedFileRef.current);
+      } else if (loadedUrlRef.current) {
+        await am.loadUrl(loadedUrlRef.current);
+        setTrackName(loadedUrlTrackNameRef.current);
+      } else {
+        const demoUrl = demoAudioUrl.current ?? '/demo.mp3';
+        demoAudioUrl.current = demoUrl;
+        await am.loadUrl(demoUrl);
+        if (!trackName) setTrackName(t('demoTrackName'));
+      }
     } else {
       try {
         await am.startDisplayAudio();
@@ -319,7 +334,7 @@ export default function App() {
         }
       }
     }
-  }, [sourceType, t]);
+  }, [sourceType, t, trackName]);
 
   const handleMicToggle = useCallback(async () => {
     const am = audioManagerRef.current;
@@ -327,7 +342,18 @@ export default function App() {
     if (isMicActive) {
       await am.stopAll();
       setIsMicActive(false);
-      setTrackName('');
+      if (loadedFileRef.current) {
+        await am.loadFile(loadedFileRef.current);
+        setTrackName(loadedFileRef.current.name.replace(/\.[^/.]+$/, ''));
+      } else if (loadedUrlRef.current) {
+        await am.loadUrl(loadedUrlRef.current);
+        setTrackName(loadedUrlTrackNameRef.current);
+      } else if (demoAudioUrl.current) {
+        await am.loadUrl(demoAudioUrl.current);
+        setTrackName(t('demoTrackName'));
+      } else {
+        setTrackName('');
+      }
     } else {
       try {
         await am.startMicrophone();
@@ -781,12 +807,18 @@ export default function App() {
     // Restore audio from server if available
     pendingAudioUploadRef.current = null;
     loadedFileRef.current = null;
+    loadedUrlRef.current = null;
+    loadedUrlTrackNameRef.current = '';
     if (project.audioFileName) {
       try {
         const am = audioManagerRef.current;
         if (am) {
-          await am.loadUrl(`/api/projects/${project.id}/audio`);
-          setTrackName(project.audioFileName.replace(/\.[^/.]+$/, ''));
+          const url = `/api/projects/${project.id}/audio`;
+          const name = project.audioFileName.replace(/\.[^/.]+$/, '');
+          await am.loadUrl(url);
+          loadedUrlRef.current = url;
+          loadedUrlTrackNameRef.current = name;
+          setTrackName(name);
           setIsPlaying(false);
         }
       } catch {
