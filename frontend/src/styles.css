@@ -651,8 +651,7 @@ html, body, #root {
 #canvas-wrapper {
   position: relative;
   background: #000;
-  border: 2px solid var(--border-strong);
-  outline: 4px solid var(--bg);
+  box-shadow: 0 0 0 2px var(--border-strong), 0 0 0 6px var(--bg);
   flex-shrink: 0;
   overflow: hidden;
 }
