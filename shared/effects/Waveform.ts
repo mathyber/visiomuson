@@ -1,4 +1,4 @@
-import { BaseEffect } from './BaseEffect.js';
+import { BaseEffect, type EffectParams } from './BaseEffect.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 
@@ -11,8 +11,10 @@ export class Waveform extends BaseEffect {
     width: number,
     height: number,
     palette: string[],
+    params: EffectParams = {},
   ): void {
-    const lineWidth = data.isBeat ? 5 : 3;
+    const base = typeof params.lineWidth === 'number' ? params.lineWidth : 3;
+    const lineWidth = data.isBeat ? base * (5 / 3) : base;
     const midY = height / 2;
     const amp = height * 0.45;
     const sliceWidth = width / data.waveform.length;

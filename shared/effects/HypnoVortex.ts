@@ -1,4 +1,4 @@
-import { BaseEffect, type EffectState } from './BaseEffect.js';
+import { BaseEffect, type EffectState, type EffectParams } from './BaseEffect.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 
@@ -20,9 +20,11 @@ export class HypnoVortex extends BaseEffect {
     width: number,
     height: number,
     palette: string[],
+    params: EffectParams = {},
   ): void {
+    const speed = typeof params.rotationSpeed === 'number' ? params.rotationSpeed : 1;
     // плавное вращение (чем громче — тем быстрее)
-    this.rotation += data.energy * 0.022 + 0.004;
+    this.rotation += (data.energy * 0.022 + 0.004) * speed;
     this.rotation %= Math.PI * 2;
 
     ctx.save();

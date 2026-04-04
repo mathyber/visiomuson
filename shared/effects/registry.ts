@@ -65,10 +65,14 @@ export const EFFECT_REGISTRY = reg({
     mirrorBars:   { type: 'boolean', label: { en: 'Mirror bars',   ru: 'Зеркало'            }, default: false },
     cornerRadius: { type: 'number',  label: { en: 'Corner radius', ru: 'Скругление'         }, default: 3,     min: 0,  max: 20, step: 1 },
   } },
-  waveform:          { ctor: Waveform,              icon: '▁',  label: { en: 'Waveform',           ru: 'Волновая форма'     }, audioBias: { bassBoost: 0.5, trebleBoost: 0.5, speed: 1.2 } },
+  waveform:          { ctor: Waveform,              icon: '▁',  label: { en: 'Waveform',           ru: 'Волновая форма'     }, audioBias: { bassBoost: 0.5, trebleBoost: 0.5, speed: 1.2 }, params: {
+    lineWidth: { type: 'number', label: { en: 'Line width', ru: 'Толщина линии' }, default: 3, min: 1, max: 20, step: 0.5 },
+  } },
   circular:          { ctor: CircularSpectrum,      icon: '●',  label: { en: 'Circular',           ru: 'Круговой спектр'   }, audioBias: { bassBoost: 0.8, trebleBoost: 0.8, speed: 0.9 } },
   neongrid:          { ctor: NeonGridEffect,        icon: '█',  label: { en: 'Neon Grid',          ru: 'Неоновая сетка'    }, audioBias: { bassBoost: 1.2, trebleBoost: 0.4, speed: 0.7 } },
-  hypnovortex:       { ctor: HypnoVortex,           icon: '🌀', label: { en: 'Hypno Vortex',       ru: 'Гипно-вихрь'       }, audioBias: { bassBoost: 0.6, trebleBoost: 0.6, speed: 0.5 }, stateful: true },
+  hypnovortex:       { ctor: HypnoVortex,           icon: '🌀', label: { en: 'Hypno Vortex',       ru: 'Гипно-вихрь'       }, audioBias: { bassBoost: 0.6, trebleBoost: 0.6, speed: 0.5 }, stateful: true, params: {
+    rotationSpeed: { type: 'number', label: { en: 'Rotation speed', ru: 'Скорость вращения' }, default: 1, min: 0, max: 5, step: 0.1 },
+  } },
   colorsmoke:        { ctor: ColorSmokeEffect,      icon: '💨', label: { en: 'Color Smoke',        ru: 'Цветной дым'       }, audioBias: { bassBoost: 0.7, trebleBoost: 0.3, speed: 0.6 }, stateful: true },
   fire:              { ctor: FireEffect,            icon: '🔥', label: { en: 'Fire',               ru: 'Огонь'             }, audioBias: { bassBoost: 1.4, trebleBoost: 0.3, speed: 1.0 }, stateful: true },
   tunnelribbons:     { ctor: TunnelRibbons,         icon: '⊞',  label: { en: 'Tunnel Ribbons',     ru: 'Тоннель-лента'     }, audioBias: { bassBoost: 0.8, trebleBoost: 0.9, speed: 0.8 }, stateful: true },
