@@ -1,7 +1,7 @@
 # TC-AUTH Test Execution Report
 **Date:** 2026-03-28
 **Tester:** Senior QA Engineer (automated via Playwright)
-**Application:** MusicLights — http://localhost:3000
+**Application:** Visiomuson — http://localhost:3000
 **Backend API:** http://localhost:3001
 
 ---

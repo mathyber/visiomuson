@@ -1,6 +1,6 @@
 /**
  * TC-AUTH — Authentication Test Suite
- * Application: MusicLights (http://localhost:3000)
+ * Application: Visiomuson (http://localhost:3000)
  * Backend API: http://localhost:3001
  *
  * Pre-requisite:

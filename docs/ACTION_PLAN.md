@@ -1,4 +1,4 @@
-# Action Plan — MusicLights (Visiomuson)
+# Action Plan — Visiomuson
 
 **Составлен:** 28 марта 2026
 **Источники:** RELEASE_READINESS.md, legal-analysis.md

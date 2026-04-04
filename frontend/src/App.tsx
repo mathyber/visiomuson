@@ -663,7 +663,7 @@ export default function App() {
         },
         onComplete: (blob) => {
           const url = URL.createObjectURL(blob);
-          triggerDownload(url, `musiclights-${Date.now()}.webm`);
+          triggerDownload(url, `visiomuson-${Date.now()}.webm`);
           setTimeout(() => URL.revokeObjectURL(url), 2000);
           setLocalRenderState({ phase: 'done' });
           setTimeout(() => setLocalRenderState({ phase: 'idle' }), 8000);

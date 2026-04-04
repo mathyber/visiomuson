@@ -1,4 +1,4 @@
-# Feature Gaps & Missing Functionality — MusicLights (Visiomuson)
+# Feature Gaps & Missing Functionality — Visiomuson
 
 **Дата анализа:** 28 марта 2026
 **Основано на:** полном просмотре исходного кода frontend + backend + shared

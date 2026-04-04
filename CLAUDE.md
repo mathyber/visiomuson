@@ -1,4 +1,4 @@
-# MusicLights — Notes for Claude
+# Visiomuson — Notes for Claude
 
 ## CRITICAL: Adding new Layer fields
 
