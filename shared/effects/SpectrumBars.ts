@@ -40,14 +40,19 @@ export class SpectrumBars extends BaseEffect {
       if (mirrorBars) {
         const barHeight = value * height * 0.45;
         const centerY = height / 2;
-        const gradient = ctx.createLinearGradient(x, centerY, x, centerY - barHeight);
-        gradient.addColorStop(0, this.interpolateColor(palette, 0));
-        gradient.addColorStop(0.5, this.interpolateColor(palette, 0.5));
-        gradient.addColorStop(1, this.interpolateColor(palette, 1));
-        ctx.fillStyle = gradient;
+        const gradientUp = ctx.createLinearGradient(x, centerY, x, centerY - barHeight);
+        gradientUp.addColorStop(0, this.interpolateColor(palette, 0));
+        gradientUp.addColorStop(0.5, this.interpolateColor(palette, 0.5));
+        gradientUp.addColorStop(1, this.interpolateColor(palette, 1));
+        ctx.fillStyle = gradientUp;
         this.roundedRect(ctx, x, centerY - barHeight, barWidth, barHeight, cornerRadius);
         ctx.fill();
-        this.roundedRect(ctx, x, centerY, barWidth, barHeight, cornerRadius);
+        const gradientDown = ctx.createLinearGradient(x, centerY, x, centerY + barHeight);
+        gradientDown.addColorStop(0, this.interpolateColor(palette, 0));
+        gradientDown.addColorStop(0.5, this.interpolateColor(palette, 0.5));
+        gradientDown.addColorStop(1, this.interpolateColor(palette, 1));
+        ctx.fillStyle = gradientDown;
+        this.roundedRectBottom(ctx, x, centerY, barWidth, barHeight, cornerRadius);
         ctx.fill();
       } else {
         const barHeight = value * height * 0.9;
@@ -61,6 +66,26 @@ export class SpectrumBars extends BaseEffect {
         ctx.fill();
       }
     }
+  }
+
+  private roundedRectBottom(
+    ctx: Ctx2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r: number,
+  ): void {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + w, y);
+    ctx.lineTo(x + w, y + h - radius);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+    ctx.lineTo(x + radius, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+    ctx.lineTo(x, y);
+    ctx.closePath();
   }
 
   private roundedRect(
