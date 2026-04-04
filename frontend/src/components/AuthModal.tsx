@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthContext.js';
 import { useT } from '../i18n/index.js';
 import { api } from '../api/client.js';
+import Modal from './Modal.js';
 
 type Tab = 'login' | 'register' | 'forgot';
 
@@ -48,26 +49,20 @@ export default function AuthModal({ onClose, resetToken, onToast }: Props) {
     };
 
     return (
-      <div className="auth-modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-        <div className="auth-modal">
-          <button className="auth-modal-close" onClick={onClose} title="Close">×</button>
-          <div className="auth-tabs">
-            <button className="auth-tab active">{t('resetPasswordTitle')}</button>
-          </div>
-          <form className="auth-form" onSubmit={handleReset}>
-            <label className="auth-field-label">{t('newPassword')}</label>
-            <input className="auth-input" type="password" autoComplete="new-password" required
-              value={newPassword} onChange={e => setNewPassword(e.target.value)} />
-            <label className="auth-field-label">{t('confirmPassword')}</label>
-            <input className="auth-input" type="password" autoComplete="new-password" required
-              value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
-            {error && <div className="auth-error">{error}</div>}
-            <button className="btn-full" type="submit" disabled={submitting} style={{ marginTop: '4px' }}>
-              {submitting ? '…' : t('resetPassword')}
-            </button>
-          </form>
-        </div>
-      </div>
+      <Modal title={t('resetPasswordTitle')} onClose={onClose}>
+        <form className="auth-form" onSubmit={handleReset}>
+          <label className="auth-field-label">{t('newPassword')}</label>
+          <input className="auth-input" type="password" autoComplete="new-password" required
+            value={newPassword} onChange={e => setNewPassword(e.target.value)} />
+          <label className="auth-field-label">{t('confirmPassword')}</label>
+          <input className="auth-input" type="password" autoComplete="new-password" required
+            value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
+          {error && <div className="auth-error">{error}</div>}
+          <button className="btn-full" type="submit" disabled={submitting} style={{ marginTop: '4px' }}>
+            {submitting ? '…' : t('resetPassword')}
+          </button>
+        </form>
+      </Modal>
     );
   }
 
@@ -116,135 +111,127 @@ export default function AuthModal({ onClose, resetToken, onToast }: Props) {
     }
   };
 
-  const handleOverlayClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget) onClose();
-  };
-
   const switchTab = (next: Tab) => { setTab(next); setError(''); setRegisterDone(false); setForgotDone(false); setAgreedToPolicy(false); };
 
   return (
-    <div className="auth-modal-overlay" onClick={handleOverlayClick}>
-      <div className="auth-modal">
-        <button className="auth-modal-close" onClick={onClose} title="Close">×</button>
+    <Modal onClose={onClose}>
+      {tab !== 'forgot' && (
+        <div className="auth-tabs">
+          <button className={`auth-tab${tab === 'login' ? ' active' : ''}`} onClick={() => switchTab('login')}>
+            {t('login')}
+          </button>
+          <button className={`auth-tab${tab === 'register' ? ' active' : ''}`} onClick={() => switchTab('register')}>
+            {t('register')}
+          </button>
+        </div>
+      )}
 
-        {tab !== 'forgot' && (
-          <div className="auth-tabs">
-            <button className={`auth-tab${tab === 'login' ? ' active' : ''}`} onClick={() => switchTab('login')}>
-              {t('login')}
-            </button>
-            <button className={`auth-tab${tab === 'register' ? ' active' : ''}`} onClick={() => switchTab('register')}>
-              {t('register')}
-            </button>
-          </div>
-        )}
+      {tab === 'forgot' && (
+        <div className="auth-tabs">
+          <button className="auth-tab active">{t('forgotPasswordTitle')}</button>
+        </div>
+      )}
 
-        {tab === 'forgot' && (
-          <div className="auth-tabs">
-            <button className="auth-tab active">{t('forgotPasswordTitle')}</button>
-          </div>
-        )}
-
-        {/* ── Post-register: verify email notice ── */}
-        {registerDone && (
-          <div className="auth-form">
-            <div className="auth-notice">{t('verifyEmailNotice')}</div>
-            {!resendDone
-              ? <button className="btn-full" style={{ marginTop: '8px' }} onClick={handleResend}>
-                  {t('resendVerification')}
-                </button>
-              : <div className="auth-notice" style={{ marginTop: '8px' }}>{t('verificationSent')}</div>
-            }
-            <button className="btn-full" style={{ marginTop: '8px' }} onClick={onClose}>
-              OK
-            </button>
-          </div>
-        )}
-
-        {/* ── Post-forgot: check email notice ── */}
-        {forgotDone && (
-          <div className="auth-form">
-            <div className="auth-notice">{t('resetLinkSent')}</div>
-            <button className="btn-full" style={{ marginTop: '8px' }} onClick={() => switchTab('login')}>
-              {t('login')}
-            </button>
-          </div>
-        )}
-
-        {/* ── Main form ── */}
-        {!registerDone && !forgotDone && (
-          <form className="auth-form" onSubmit={handleSubmit}>
-            {tab !== 'forgot' && (
-              <>
-                <label className="auth-field-label">{t('email')}</label>
-                <input className="auth-input" type="email" autoComplete="email" required
-                  value={email} onChange={e => setEmail(e.target.value)} />
-              </>
-            )}
-
-            {tab === 'forgot' && (
-              <>
-                <p className="auth-notice" style={{ marginBottom: '8px' }}>{t('forgotPasswordDesc')}</p>
-                <label className="auth-field-label">{t('email')}</label>
-                <input className="auth-input" type="email" autoComplete="email" required
-                  value={email} onChange={e => setEmail(e.target.value)} />
-              </>
-            )}
-
-            {tab !== 'forgot' && (
-              <>
-                <label className="auth-field-label">{t('password')}</label>
-                <input className="auth-input" type="password"
-                  autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
-                  required value={password} onChange={e => setPassword(e.target.value)} />
-              </>
-            )}
-
-            {tab === 'register' && (
-              <>
-                <label className="auth-field-label">{t('confirmPassword')}</label>
-                <input className="auth-input" type="password" autoComplete="new-password" required
-                  value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
-                <label className="auth-policy-row">
-                  <input
-                    type="checkbox"
-                    className="auth-policy-checkbox"
-                    checked={agreedToPolicy}
-                    onChange={e => setAgreedToPolicy(e.target.checked)}
-                  />
-                  <span>
-                    {t('agreeToPolicy')}{' '}
-                    <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className="auth-policy-link">
-                      {t('privacyPolicy')}
-                    </a>
-                  </span>
-                </label>
-              </>
-            )}
-
-            {error && <div className="auth-error">{error}</div>}
-
-            <button className="btn-full" type="submit" disabled={submitting} style={{ marginTop: '4px' }}>
-              {submitting ? '…' : (
-                tab === 'login' ? t('login') :
-                tab === 'register' ? t('register') :
-                t('sendResetLink')
-              )}
-            </button>
-
-            {tab === 'login' && (
-              <button type="button" className="auth-link" onClick={() => switchTab('forgot')}>
-                {t('forgotPassword')}
+      {/* ── Post-register: verify email notice ── */}
+      {registerDone && (
+        <div className="auth-form">
+          <div className="auth-notice">{t('verifyEmailNotice')}</div>
+          {!resendDone
+            ? <button className="btn-full" style={{ marginTop: '8px' }} onClick={handleResend}>
+                {t('resendVerification')}
               </button>
-            )}
+            : <div className="auth-notice" style={{ marginTop: '8px' }}>{t('verificationSent')}</div>
+          }
+          <button className="btn-full" style={{ marginTop: '8px' }} onClick={onClose}>
+            OK
+          </button>
+        </div>
+      )}
 
-            {tab === 'forgot' && (
-              <button type="button" className="auth-link" onClick={() => switchTab('login')}>
-                ← {t('login')}
-              </button>
+      {/* ── Post-forgot: check email notice ── */}
+      {forgotDone && (
+        <div className="auth-form">
+          <div className="auth-notice">{t('resetLinkSent')}</div>
+          <button className="btn-full" style={{ marginTop: '8px' }} onClick={() => switchTab('login')}>
+            {t('login')}
+          </button>
+        </div>
+      )}
+
+      {/* ── Main form ── */}
+      {!registerDone && !forgotDone && (
+        <form className="auth-form" onSubmit={handleSubmit}>
+          {tab !== 'forgot' && (
+            <>
+              <label className="auth-field-label">{t('email')}</label>
+              <input className="auth-input" type="email" autoComplete="email" required
+                value={email} onChange={e => setEmail(e.target.value)} />
+            </>
+          )}
+
+          {tab === 'forgot' && (
+            <>
+              <p className="auth-notice" style={{ marginBottom: '8px' }}>{t('forgotPasswordDesc')}</p>
+              <label className="auth-field-label">{t('email')}</label>
+              <input className="auth-input" type="email" autoComplete="email" required
+                value={email} onChange={e => setEmail(e.target.value)} />
+            </>
+          )}
+
+          {tab !== 'forgot' && (
+            <>
+              <label className="auth-field-label">{t('password')}</label>
+              <input className="auth-input" type="password"
+                autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
+                required value={password} onChange={e => setPassword(e.target.value)} />
+            </>
+          )}
+
+          {tab === 'register' && (
+            <>
+              <label className="auth-field-label">{t('confirmPassword')}</label>
+              <input className="auth-input" type="password" autoComplete="new-password" required
+                value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
+              <label className="auth-policy-row">
+                <input
+                  type="checkbox"
+                  className="auth-policy-checkbox"
+                  checked={agreedToPolicy}
+                  onChange={e => setAgreedToPolicy(e.target.checked)}
+                />
+                <span>
+                  {t('agreeToPolicy')}{' '}
+                  <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className="auth-policy-link">
+                    {t('privacyPolicy')}
+                  </a>
+                </span>
+              </label>
+            </>
+          )}
+
+          {error && <div className="auth-error">{error}</div>}
+
+          <button className="btn-full" type="submit" disabled={submitting} style={{ marginTop: '4px' }}>
+            {submitting ? '…' : (
+              tab === 'login' ? t('login') :
+              tab === 'register' ? t('register') :
+              t('sendResetLink')
             )}
-          </form>
-        )}
-      </div>
-    </div>
+          </button>
+
+          {tab === 'login' && (
+            <button type="button" className="auth-link" onClick={() => switchTab('forgot')}>
+              {t('forgotPassword')}
+            </button>
+          )}
+
+          {tab === 'forgot' && (
+            <button type="button" className="auth-link" onClick={() => switchTab('login')}>
+              ← {t('login')}
+            </button>
+          )}
+        </form>
+      )}
+    </Modal>
   );
 }

@@ -140,7 +140,7 @@ export default function App() {
     if (verifyToken) {
       window.history.replaceState({}, '', window.location.pathname);
       api.auth.verifyEmail(verifyToken)
-        .then(() => showToast(t('emailVerifiedSuccess')))
+        .then(() => showToast(t('emailVerifiedSuccess'), 'success'))
         .catch(() => showToast(t('emailVerifyFailed')));
     }
 

@@ -8,6 +8,7 @@ import { THEMES, useTheme, type Theme } from '../theme.js';
 import type { RenderJobState } from '../App.js';
 import { useToast } from './Toast.js';
 import UserProfileModal from './UserProfileModal.js';
+import Modal from './Modal.js';
 
 interface TopBarProps {
   user: User | null;
@@ -346,29 +347,20 @@ export default function TopBar({
     </div>
 
     {deleteConfirmProject && (
-      <div className="auth-modal-overlay" onClick={e => { if (e.target === e.currentTarget) setDeleteConfirmProject(null); }}>
-        <div className="auth-modal">
-          <button className="auth-modal-close" onClick={() => setDeleteConfirmProject(null)} title="Close">×</button>
-          <div className="auth-tabs">
-            <button className="auth-tab active">{t('deleteProjectTitle')}</button>
-          </div>
-          <div className="auth-form">
-            <p className="auth-notice" style={{ color: 'var(--danger)', marginBottom: '12px' }}>
-              {t('deleteProjectWarning')}
-            </p>
-            <p style={{ marginBottom: '16px', opacity: 0.8 }}>«{deleteConfirmProject.name}»</p>
-            <button
-              className="btn-full btn-danger"
-              onClick={handleDeleteConfirm}
-            >
-              {t('deleteProjectConfirm')}
-            </button>
-            <button type="button" className="auth-link" onClick={() => setDeleteConfirmProject(null)}>
-              ← {t('cancel')}
-            </button>
-          </div>
+      <Modal title={t('deleteProjectTitle')} onClose={() => setDeleteConfirmProject(null)}>
+        <div className="auth-form">
+          <p className="auth-notice" style={{ color: 'var(--danger)', marginBottom: '12px' }}>
+            {t('deleteProjectWarning')}
+          </p>
+          <p style={{ marginBottom: '16px', opacity: 0.8 }}>«{deleteConfirmProject.name}»</p>
+          <button className="btn-full btn-danger" onClick={handleDeleteConfirm}>
+            {t('deleteProjectConfirm')}
+          </button>
+          <button type="button" className="auth-link" onClick={() => setDeleteConfirmProject(null)}>
+            ← {t('cancel')}
+          </button>
         </div>
-      </div>
+      </Modal>
     )}
 
     {showProfile && user && (
