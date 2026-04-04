@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>visiomuson — Privacy Policy</title>
+  <style>
+    /* ── exact copy of app tokens ── */
+    :root {
+      --bg: #3a3a3a;
+      --surface: #2c2c2c;
+      --surface2: #585858;
+      --accent: #1eff00;
+      --gradient-secondary: #ff1e00;
+      --gradient: linear-gradient(90deg, var(--accent), var(--gradient-secondary));
+      --accent-hover: #857dff;
+      --accent-dim: rgba(99,255,125,0.22);
+      --text: #ffffff;
+      --text-dim: #a5a5a5;
+      --danger: #ff4466;
+      --border: #383838;
+      --border-strong: #696969;
+      --control-h: 24px;
+      --topbar-h: 36px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* ── topbar ── */
+    #guide-topbar {
+      height: var(--topbar-h);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      gap: 8px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .topbar-logo-link {
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+      padding-right: 4px;
+    }
+    .topbar-logo-link svg { display: block; }
+    .topbar-sep {
+      width: 1px; height: 16px;
+      background: var(--border-strong);
+      flex-shrink: 0;
+    }
+    .topbar-title {
+      font-size: 12px;
+      color: var(--text-dim);
+      font-weight: 600;
+    }
+    .topbar-right-guide {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-guide {
+      height: var(--control-h);
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: 0;
+      background: var(--surface2);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .btn-guide:hover {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .lang-btns { display: flex; gap: 0; }
+    .lang-btns .btn-guide { padding: 0 8px; font-size: 11px; }
+    .lang-btns .btn-guide.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #000;
+      font-weight: 700;
+    }
+
+    /* ── page layout ── */
+    .guide-wrap {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 0 16px 60px;
+    }
+
+    /* ── sections ── */
+    .guide-section {
+      margin-top: 32px;
+      scroll-margin-top: 52px;
+    }
+    .guide-section-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--text-dim);
+      padding: 20px 0 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .guide-section-label .num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px; height: 18px;
+      background: var(--accent);
+      color: #000;
+      font-size: 10px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    p { font-size: 13px; color: var(--text); margin-bottom: 10px; }
+    p:last-child { margin-bottom: 0; }
+
+    ul.plain { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+    ul.plain li { font-size: 13px; color: var(--text); padding-left: 12px; position: relative; }
+    ul.plain li::before { content: '–'; position: absolute; left: 0; color: var(--accent); }
+
+    /* ── table ── */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin: 10px 0;
+    }
+    th, td {
+      text-align: left;
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+    }
+    th {
+      background: var(--surface);
+      color: var(--text-dim);
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 10px;
+      letter-spacing: 0.5px;
+    }
+    td { background: var(--surface2); color: var(--text); }
+    td code {
+      font-family: monospace;
+      font-size: 11px;
+      color: var(--accent);
+    }
+
+    /* ── warn block (placeholder highlight) ── */
+    .warn {
+      padding: 8px 12px;
+      font-size: 12px;
+      color: var(--text-dim);
+      border-left: 2px solid #ff9900;
+      background: rgba(255,153,0,0.05);
+      margin: 12px 0;
+    }
+    .warn strong { color: #ff9900; }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* ── i18n ── */
+    .ru { display: none; }
+    [data-lang="ru"] .ru { display: inline; }
+    [data-lang="ru"] .en { display: none; }
+    [data-lang="ru"] .block-ru { display: block; }
+    [data-lang="ru"] .block-en { display: none; }
+  </style>
+</head>
+<body>
+
+<div id="guide-topbar">
+  <a class="topbar-logo-link" href="/">
+    <svg viewBox="0 0 4137 455" height="12" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="lg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="4137" y2="0">
+          <stop offset="40%" stop-color="var(--accent)"/>
+          <stop offset="100%" stop-color="var(--gradient-secondary)"/>
+        </linearGradient>
+      </defs>
+      <path fill="url(#lg)" d="M228.472 451.389L0 13.8888H134.028L199.306 147.917C205.324 159.491 210.88 171.065 215.972 182.639C221.065 193.75 226.157 206.482 231.25 220.833C236.343 206.482 241.435 193.75 246.528 182.639C251.62 171.065 257.176 159.491 263.194 147.917L328.472 13.8888H456.944L228.472 451.389Z"/>
+      <path fill="url(#lg)" d="M507.899 430.556V13.8888H628.733V430.556H507.899Z"/>
+      <path fill="url(#lg)" d="M858.16 444.444C829.919 444.444 801.215 439.815 772.049 430.556C743.345 421.296 720.891 408.796 704.688 393.056L734.549 279.167C747.975 297.685 766.493 313.889 790.104 327.778C814.178 341.667 838.947 348.611 864.41 348.611C881.539 348.611 893.808 345.37 901.215 338.889C909.086 332.407 913.021 324.537 913.021 315.278C913.021 304.63 909.086 296.991 901.215 292.361C893.345 287.268 885.243 283.102 876.91 279.861L818.576 257.639C805.613 252.546 790.799 245.602 774.132 236.806C757.465 228.009 742.882 215.509 730.382 199.306C718.345 183.102 712.326 161.806 712.326 135.417C712.326 111.343 718.345 89.1204 730.382 68.75C742.419 48.3796 759.78 31.9444 782.465 19.4445C805.613 6.4815 833.391 0 865.799 0C895.891 0 923.9 5.09253 949.826 15.2777C976.215 25.4629 995.428 36.8056 1007.47 49.3055L979.688 159.028C963.947 138.657 945.197 123.148 923.438 112.5C902.141 101.389 881.771 95.8334 862.326 95.8334C847.512 95.8334 836.632 98.8426 829.688 104.861C822.743 110.88 819.271 117.824 819.271 125.694C819.271 131.713 821.586 137.731 826.215 143.75C831.308 149.306 839.641 154.398 851.215 159.028L905.382 179.167C921.123 184.722 937.789 192.13 955.382 201.389C973.438 210.648 988.715 223.611 1001.22 240.278C1013.72 256.481 1019.97 278.935 1019.97 307.639C1019.97 347.917 1004.92 380.787 974.826 406.25C945.197 431.713 906.308 444.444 858.16 444.444Z"/>
+      <path fill="url(#lg)" d="M1090.91 430.556V13.8888H1211.74V430.556H1090.91Z"/>
+      <path fill="url(#lg)" d="M1508.53 444.444C1467.32 444.444 1429.59 434.491 1395.33 414.583C1361.07 394.676 1333.76 367.824 1313.39 334.028C1293.48 300.231 1283.53 262.963 1283.53 222.222C1283.53 181.019 1293.48 143.75 1313.39 110.417C1333.76 76.6203 1361.07 49.7685 1395.33 29.8611C1429.59 9.95369 1467.32 0 1508.53 0C1550.2 0 1587.93 9.95369 1621.72 29.8611C1655.98 49.7685 1683.07 76.6203 1702.97 110.417C1723.34 143.75 1733.53 181.019 1733.53 222.222C1733.53 262.963 1723.34 300.231 1702.97 334.028C1683.07 367.824 1655.98 394.676 1621.72 414.583C1587.93 434.491 1550.2 444.444 1508.53 444.444ZM1508.53 336.111C1529.36 336.111 1548.11 331.019 1564.78 320.833C1581.91 310.648 1595.33 296.991 1605.06 279.861C1615.24 262.268 1620.33 243.056 1620.33 222.222C1620.33 200.926 1615.24 181.713 1605.06 164.583C1595.33 147.454 1581.91 133.796 1564.78 123.611C1548.11 113.426 1529.36 108.333 1508.53 108.333C1487.7 108.333 1468.71 113.426 1451.58 123.611C1434.92 133.796 1421.49 147.454 1411.31 164.583C1401.58 181.713 1396.72 200.926 1396.72 222.222C1396.72 243.056 1401.58 262.268 1411.31 279.861C1421.49 296.991 1434.92 310.648 1451.58 320.833C1468.71 331.019 1487.7 336.111 1508.53 336.111Z"/>
+      <path fill="url(#lg)" d="M2636.84 448.445C2607.67 448.445 2580.13 441.5 2554.2 427.611C2528.28 413.26 2507.21 392.658 2491.01 365.806C2475.27 338.491 2467.4 305.621 2467.4 267.195V17.889H2588.23V251.223C2588.23 274.371 2595.17 294.972 2609.06 313.028C2623.42 331.084 2643.32 340.111 2668.79 340.111C2689.62 340.111 2708.14 332.704 2724.34 317.889C2741.01 302.611 2749.34 280.852 2749.34 252.611V17.889H2870.17V434.556H2760.45V390.806C2745.64 409.324 2727.35 423.676 2705.59 433.861C2684.3 443.584 2661.38 448.445 2636.84 448.445Z"/>
+      <path fill="url(#lg)" d="M3098.86 448.445C3070.62 448.445 3041.92 443.815 3012.75 434.556C2984.05 425.297 2961.6 412.797 2945.39 397.056L2975.25 283.167C2988.68 301.685 3007.2 317.889 3030.81 331.778C3054.88 345.667 3079.65 352.611 3105.11 352.611C3122.24 352.611 3134.51 349.371 3141.92 342.889C3149.79 336.408 3153.72 328.537 3153.72 319.278C3153.72 308.63 3149.79 300.991 3141.92 296.361C3134.05 291.269 3125.95 287.102 3117.61 283.861L3059.28 261.639C3046.32 256.546 3031.5 249.602 3014.84 240.806C2998.17 232.009 2983.59 219.509 2971.09 203.306C2959.05 187.102 2953.03 165.806 2953.03 139.417C2953.03 115.343 2959.05 93.1206 2971.09 72.7502C2983.12 52.3799 3000.48 35.9447 3023.17 23.4447C3046.32 10.4817 3074.1 4.00024 3106.5 4.00024C3136.6 4.00024 3164.6 9.09277 3190.53 19.278C3216.92 29.4631 3236.13 40.8058 3248.17 53.3058L3220.39 163.028C3204.65 142.658 3185.9 127.148 3164.14 116.5C3142.85 105.389 3122.47 99.8336 3103.03 99.8336C3088.22 99.8336 3077.34 102.843 3070.39 108.861C3063.45 114.88 3059.97 121.824 3059.97 129.695C3059.97 135.713 3062.29 141.732 3066.92 147.75C3072.01 153.306 3080.35 158.398 3091.92 163.028L3146.09 183.167C3161.83 188.722 3178.49 196.13 3196.09 205.389C3214.14 214.648 3229.42 227.611 3241.92 244.278C3254.42 260.482 3260.67 282.935 3260.67 311.639C3260.67 351.917 3245.62 384.787 3215.53 410.25C3185.9 435.713 3147.01 448.445 3098.86 448.445Z"/>
+      <path fill="url(#lg)" d="M3534.39 448.445C3493.19 448.445 3455.45 438.491 3421.19 418.584C3386.94 398.676 3359.62 371.824 3339.25 338.028C3319.34 304.232 3309.39 266.963 3309.39 226.223C3309.39 185.019 3319.34 147.75 3339.25 114.417C3359.62 80.6206 3386.94 53.7687 3421.19 33.8613C3455.45 13.9539 3493.19 4.00024 3534.39 4.00024C3576.06 4.00024 3613.79 13.9539 3647.58 33.8613C3681.84 53.7687 3708.93 80.6206 3728.83 114.417C3749.2 147.75 3759.39 185.019 3759.39 226.223C3759.39 266.963 3749.2 304.232 3728.83 338.028C3708.93 371.824 3681.84 398.676 3647.58 418.584C3613.79 438.491 3576.06 448.445 3534.39 448.445ZM3534.39 340.111C3555.22 340.111 3573.97 335.019 3590.64 324.834C3607.77 314.648 3621.19 300.991 3630.92 283.861C3641.1 266.269 3646.19 247.056 3646.19 226.223C3646.19 204.926 3641.1 185.713 3630.92 168.584C3621.19 151.454 3607.77 137.797 3590.64 127.611C3573.97 117.426 3555.22 112.334 3534.39 112.334C3513.56 112.334 3494.57 117.426 3477.44 127.611C3460.78 137.797 3447.35 151.454 3437.17 168.584C3427.44 185.713 3422.58 204.926 3422.58 226.223C3422.58 247.056 3427.44 266.269 3437.17 283.861C3447.35 300.991 3460.78 314.648 3477.44 324.834C3494.57 335.019 3513.56 340.111 3534.39 340.111Z"/>
+      <path fill="url(#lg)" d="M2238.25 10.5565L2457 429.557H2328.67L2266.17 301.196C2260.41 290.111 2255.09 279.027 2250.22 267.942C2245.34 257.301 2240.46 245.108 2235.59 231.363C2230.71 245.108 2225.84 257.301 2220.96 267.942C2216.09 279.027 2210.77 290.111 2205 301.196L2142.5 429.557H2019.5L2238.25 10.5565Z"/>
+      <path fill="url(#lg)" d="M1923.75 10.5565L2142.5 429.557H2014.18L1951.68 301.196C1945.91 290.111 1940.6 279.027 1935.72 267.942C1930.84 257.301 1925.97 245.108 1921.09 231.363C1916.22 245.108 1911.34 257.301 1906.46 267.942C1901.59 279.027 1896.27 290.111 1890.51 301.196L1828.01 429.557H1705L1923.75 10.5565Z"/>
+      <path fill="url(#lg)" d="M2019.5 429.557H2142.5L2081 311.753L2019.5 429.557Z"/>
+      <path fill="url(#lg)" d="M4137 455L3876 190L3915 200V440.906H3805V4L4033 213.5V18.0938H4137V455Z"/>
+    </svg>
+  </a>
+  <div class="topbar-sep"></div>
+  <span class="topbar-title">
+    <span class="en">Privacy Policy</span>
+    <span class="ru">Политика конфиденциальности</span>
+  </span>
+  <div class="topbar-right-guide">
+    <div class="lang-btns">
+      <button class="btn-guide active" onclick="setLang('en')">EN</button>
+      <button class="btn-guide" onclick="setLang('ru')">RU</button>
+    </div>
+    <a class="btn-guide" href="/">← <span class="en">Back to app</span><span class="ru">В приложение</span></a>
+  </div>
+</div>
+
+<div class="guide-wrap">
+
+  <!-- ── 1. Who We Are ── -->
+  <div class="guide-section" id="s1">
+    <div class="guide-section-label">
+      <span class="num">1</span>
+      <span class="en">Who We Are</span>
+      <span class="ru">Кто мы</span>
+    </div>
+    <p class="block-en">
+      Visiomuson (also known as MusicLights) is a web application for creating music-reactive
+      visualizations and exporting them as video files. It is operated by
+      <strong style="color:var(--accent)">[OPERATOR NAME]</strong>.
+    </p>
+    <p class="block-ru">
+      Visiomuson (также известен как MusicLights) — веб-приложение для создания
+      музыкально-реактивных визуализаций и экспорта их в видеофайлы. Оператор:
+      <strong style="color:var(--accent)">[ИМЯ ОПЕРАТОРА]</strong>.
+    </p>
+    <div class="warn">
+      <strong><span class="en">Action required before launch:</span><span class="ru">Заполнить перед релизом:</span></strong>
+      <span class="en"> replace [OPERATOR NAME] and [CONTACT EMAIL] throughout this page with real values.</span>
+      <span class="ru"> заменить [ИМЯ ОПЕРАТОРА] и [КОНТАКТНЫЙ EMAIL] на реальные данные.</span>
+    </div>
+    <p>
+      <span class="en">Contact:</span>
+      <span class="ru">Контакт:</span>
+      <strong style="color:var(--accent)">[CONTACT EMAIL]</strong>
+    </p>
+  </div>
+
+  <!-- ── 2. What Data We Collect ── -->
+  <div class="guide-section" id="s2">
+    <div class="guide-section-label">
+      <span class="num">2</span>
+      <span class="en">What Data We Collect</span>
+      <span class="ru">Какие данные мы собираем</span>
+    </div>
+    <p>
+      <span class="en">When you create an account and use the service, we collect:</span>
+      <span class="ru">При создании аккаунта и использовании сервиса мы обрабатываем:</span>
+    </p>
+    <ul class="plain">
+      <li>
+        <strong><span class="en">Email address</span><span class="ru">Адрес электронной почты</span></strong>
+        — <span class="en">used to identify your account.</span>
+           <span class="ru">для идентификации аккаунта.</span>
+      </li>
+      <li>
+        <strong><span class="en">Password</span><span class="ru">Пароль</span></strong>
+        — <span class="en">stored as a bcrypt hash. Never stored or transmitted in plaintext.</span>
+           <span class="ru">хранится в виде bcrypt-хеша. В открытом виде не хранится и не передаётся.</span>
+      </li>
+      <li>
+        <strong><span class="en">Project data</span><span class="ru">Данные проектов</span></strong>
+        — <span class="en">names, visual settings, and layer configurations you save.</span>
+           <span class="ru">названия, визуальные настройки и конфигурации слоёв.</span>
+      </li>
+      <li>
+        <strong><span class="en">Uploaded audio files</span><span class="ru">Загруженные аудиофайлы</span></strong>
+        — <span class="en">files you upload for visualization (up to 500 MB per file).</span>
+           <span class="ru">файлы для визуализации (до 500 МБ каждый).</span>
+      </li>
+      <li>
+        <strong><span class="en">Generated video files</span><span class="ru">Сгенерированные видеофайлы</span></strong>
+        — <span class="en">MP4 files produced by the render service, stored until downloaded or deleted.</span>
+           <span class="ru">MP4, создаваемые сервером рендеринга, хранятся до загрузки или удаления.</span>
+      </li>
+      <li>
+        <strong><span class="en">Session token</span><span class="ru">Токен сессии</span></strong>
+        — <span class="en">a signed token in an HttpOnly cookie to keep you logged in.</span>
+           <span class="ru">криптографически подписанный токен в HttpOnly cookie для поддержания авторизации.</span>
+      </li>
+    </ul>
+    <p>
+      <span class="en">We do <strong>not</strong> collect analytics, track page views, use advertising networks, or sell data to third parties.</span>
+      <span class="ru">Мы <strong>не собираем</strong> аналитику, не отслеживаем посещения, не используем рекламные сети и не передаём данные третьим лицам в коммерческих целях.</span>
+    </p>
+  </div>
+
+  <!-- ── 3. Legal Basis ── -->
+  <div class="guide-section" id="s3">
+    <div class="guide-section-label">
+      <span class="num">3</span>
+      <span class="en">Legal Basis for Processing</span>
+      <span class="ru">Правовое основание обработки</span>
+    </div>
+    <p class="block-en">
+      We process your personal data on the basis of <strong>contract performance</strong>
+      (Article 6(1)(b) GDPR) — we process only what is necessary to provide the service you
+      registered for. No separate consent is required for this processing.
+    </p>
+    <p class="block-ru">
+      Обработка персональных данных осуществляется на основании <strong>исполнения договора</strong>
+      (ст. 6(1)(b) GDPR, ст. 6 152-ФЗ) — только те данные, которые необходимы для предоставления
+      сервиса. Регистрируясь, вы принимаете настоящую Политику конфиденциальности.
+    </p>
+  </div>
+
+  <!-- ── 4. Retention ── -->
+  <div class="guide-section" id="s4">
+    <div class="guide-section-label">
+      <span class="num">4</span>
+      <span class="en">Data Retention</span>
+      <span class="ru">Сроки хранения данных</span>
+    </div>
+    <table>
+      <tr>
+        <th><span class="en">Data</span><span class="ru">Данные</span></th>
+        <th><span class="en">Retention period</span><span class="ru">Срок хранения</span></th>
+      </tr>
+      <tr>
+        <td><span class="en">Account data (email, password hash)</span><span class="ru">Данные аккаунта (email, хеш пароля)</span></td>
+        <td><span class="en">Until you delete your account</span><span class="ru">До удаления аккаунта</span></td>
+      </tr>
+      <tr>
+        <td><span class="en">Projects and settings</span><span class="ru">Проекты и настройки</span></td>
+        <td><span class="en">Until you delete them or your account</span><span class="ru">До удаления проекта или аккаунта</span></td>
+      </tr>
+      <tr>
+        <td><span class="en">Uploaded audio files</span><span class="ru">Загруженные аудиофайлы</span></td>
+        <td><span class="en">Until you delete the project or your account</span><span class="ru">До удаления проекта или аккаунта</span></td>
+      </tr>
+      <tr>
+        <td><span class="en">Generated video files</span><span class="ru">Сгенерированные видеофайлы</span></td>
+        <td><span class="en">Until downloaded or job deleted</span><span class="ru">До загрузки или удаления задания</span></td>
+      </tr>
+      <tr>
+        <td><code>refreshToken</code> cookie</td>
+        <td><span class="en">30 days from last login</span><span class="ru">30 дней с момента входа</span></td>
+      </tr>
+    </table>
+  </div>
+
+  <!-- ── 5. Third Parties ── -->
+  <div class="guide-section" id="s5">
+    <div class="guide-section-label">
+      <span class="num">5</span>
+      <span class="en">Third Parties</span>
+      <span class="ru">Третьи стороны</span>
+    </div>
+    <p class="block-en">
+      When you select a <strong>Google Font</strong> in the font picker, your browser sends a
+      request to <code style="color:var(--accent)">fonts.googleapis.com</code> to download the
+      font file. This request transmits your IP address to Google. Google's privacy policy applies:
+      <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">policies.google.com/privacy</a>.
+    </p>
+    <p class="block-ru">
+      При выборе <strong>Google-шрифта</strong> в настройках слоя браузер отправляет запрос на
+      <code style="color:var(--accent)">fonts.googleapis.com</code> для загрузки файла шрифта.
+      При этом Google получает IP-адрес пользователя. Применяется политика конфиденциальности Google:
+      <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">policies.google.com/privacy</a>.
+    </p>
+    <p>
+      <span class="en">No other third-party services receive your personal data. We do not use Google Analytics, Facebook Pixel, or any other tracking tools.</span>
+      <span class="ru">Никакие другие сторонние сервисы не получают ваши персональные данные. Мы не используем Google Analytics, Facebook Pixel и иные трекеры.</span>
+    </p>
+  </div>
+
+  <!-- ── 6. Cookies ── -->
+  <div class="guide-section" id="s6">
+    <div class="guide-section-label">
+      <span class="num">6</span>
+      <span class="en">Cookies</span>
+      <span class="ru">Cookie-файлы</span>
+    </div>
+    <p>
+      <span class="en">We use one cookie:</span>
+      <span class="ru">Мы используем одну cookie:</span>
+    </p>
+    <table>
+      <tr>
+        <th><span class="en">Name</span><span class="ru">Имя</span></th>
+        <th><span class="en">Purpose</span><span class="ru">Назначение</span></th>
+        <th><span class="en">Duration</span><span class="ru">Срок</span></th>
+        <th><span class="en">Type</span><span class="ru">Тип</span></th>
+      </tr>
+      <tr>
+        <td><code>refreshToken</code></td>
+        <td><span class="en">Keeps you authenticated between sessions</span><span class="ru">Поддержание авторизации</span></td>
+        <td><span class="en">30 days</span><span class="ru">30 дней</span></td>
+        <td><span class="en">Strictly necessary</span><span class="ru">Технически необходимая</span></td>
+      </tr>
+    </table>
+    <p>
+      <span class="en">This cookie is strictly necessary for authentication. Strictly necessary cookies do not require consent. We do not use analytics, advertising, or tracking cookies.</span>
+      <span class="ru">Данная cookie технически необходима для работы авторизации и не требует согласия. Аналитические, рекламные и трекинговые cookie мы не используем.</span>
+    </p>
+  </div>
+
+  <!-- ── 7. Your Rights ── -->
+  <div class="guide-section" id="s7">
+    <div class="guide-section-label">
+      <span class="num">7</span>
+      <span class="en">Your Rights</span>
+      <span class="ru">Ваши права</span>
+    </div>
+    <ul class="plain">
+      <li>
+        <strong><span class="en">Access</span><span class="ru">Доступ к данным</span></strong>
+        — <span class="en">your email is visible in your Account page. For a full data export, contact us.</span>
+           <span class="ru">ваш email отображается на странице аккаунта. Для полной выгрузки данных обратитесь к нам.</span>
+      </li>
+      <li>
+        <strong><span class="en">Rectification</span><span class="ru">Исправление</span></strong>
+        — <span class="en">change your password in Account settings.</span>
+           <span class="ru">вы можете изменить пароль в настройках аккаунта.</span>
+      </li>
+      <li>
+        <strong><span class="en">Erasure (right to be forgotten)</span><span class="ru">Удаление («право на забвение»)</span></strong>
+        — <span class="en">use the <em>Delete Account</em> option in Account settings. Deletion is immediate and irreversible — all your data, projects, and files are permanently removed.</span>
+           <span class="ru">используйте кнопку <em>«Удалить аккаунт»</em> в настройках. Удаление немедленное и необратимое: удаляются все ваши данные, проекты и файлы.</span>
+      </li>
+      <li>
+        <strong><span class="en">Data portability</span><span class="ru">Переносимость данных</span></strong>
+        — <span class="en">request a copy of your data by contacting </span>
+           <span class="ru">запросите копию данных, обратившись по адресу </span>
+        <strong style="color:var(--accent)">[CONTACT EMAIL]</strong>.
+      </li>
+      <li>
+        <strong><span class="en">Lodge a complaint</span><span class="ru">Подача жалобы</span></strong>
+        — <span class="en">you have the right to contact your national data protection authority if you believe your data is being processed unlawfully.</span>
+           <span class="ru">вы вправе обратиться в Роскомнадзор (для российских пользователей) или надзорный орган вашей страны (для пользователей из ЕС).</span>
+      </li>
+    </ul>
+  </div>
+
+  <!-- ── 8. Security ── -->
+  <div class="guide-section" id="s8">
+    <div class="guide-section-label">
+      <span class="num">8</span>
+      <span class="en">Data Security</span>
+      <span class="ru">Безопасность данных</span>
+    </div>
+    <ul class="plain">
+      <li><span class="en">Passwords are hashed with bcrypt (cost factor 10) — never stored in plaintext.</span><span class="ru">Пароли хешируются через bcrypt (коэффициент стоимости 10) — в открытом виде не хранятся.</span></li>
+      <li><span class="en">Authentication tokens are signed with secret keys and transmitted via HttpOnly cookies.</span><span class="ru">Токены аутентификации подписываются секретными ключами и передаются через HttpOnly cookie.</span></li>
+      <li><span class="en">Each user's files are stored in isolated directories not accessible to other users.</span><span class="ru">Файлы каждого пользователя хранятся в изолированных директориях, недоступных другим пользователям.</span></li>
+      <li><span class="en">All connections in production are served over HTTPS.</span><span class="ru">В production все соединения обслуживаются по HTTPS.</span></li>
+    </ul>
+  </div>
+
+  <!-- ── 9. Contact ── -->
+  <div class="guide-section" id="s9">
+    <div class="guide-section-label">
+      <span class="num">9</span>
+      <span class="en">Contact</span>
+      <span class="ru">Контакт</span>
+    </div>
+    <p>
+      <span class="en">For any privacy-related questions, data requests, or complaints:</span>
+      <span class="ru">По всем вопросам, связанным с обработкой персональных данных, запросам субъекта и жалобам:</span>
+    </p>
+    <p><strong style="color:var(--accent)">[CONTACT EMAIL]</strong></p>
+    <p style="margin-top:16px; font-size:11px; color:var(--text-dim)">
+      <span class="en">Last updated: April 4, 2026</span>
+      <span class="ru">Последнее обновление: 4 апреля 2026 г.</span>
+    </p>
+  </div>
+
+</div><!-- /guide-wrap -->
+
+<script>
+  function setLang(l) {
+    document.documentElement.setAttribute('data-lang', l);
+    document.querySelectorAll('.lang-btns .btn-guide').forEach(b => {
+      b.classList.toggle('active', b.textContent.trim() === l.toUpperCase());
+    });
+    localStorage.setItem('privacy-lang', l);
+  }
+  const saved = localStorage.getItem('privacy-lang');
+  const auto = navigator.language?.startsWith('ru') ? 'ru' : 'en';
+  setLang(saved || auto);
+</script>
+</body>
+</html>

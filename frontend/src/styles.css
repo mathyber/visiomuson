@@ -1218,6 +1218,33 @@ select:focus {
   text-decoration: underline;
 }
 
+.auth-policy-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 8px;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.auth-policy-checkbox {
+  flex-shrink: 0;
+  margin-top: 1px;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+
+.auth-policy-link {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.auth-policy-link:hover {
+  text-decoration: underline;
+}
+
 .btn-danger {
   background: var(--danger) !important;
   color: #fff !important;

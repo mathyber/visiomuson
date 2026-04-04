@@ -24,6 +24,7 @@ export default function AuthModal({ onClose, resetToken, onToast }: Props) {
   const [newPassword, setNewPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [agreedToPolicy, setAgreedToPolicy] = useState(false);
   const [registerDone, setRegisterDone] = useState(false);
   const [forgotDone, setForgotDone] = useState(false);
   const [resendDone, setResendDone] = useState(false);
@@ -79,6 +80,10 @@ export default function AuthModal({ onClose, resetToken, onToast }: Props) {
       setError(t('passwordMismatch'));
       return;
     }
+    if (tab === 'register' && !agreedToPolicy) {
+      setError(t('mustAgreeToPolicy'));
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -115,7 +120,7 @@ export default function AuthModal({ onClose, resetToken, onToast }: Props) {
     if (e.target === e.currentTarget) onClose();
   };
 
-  const switchTab = (next: Tab) => { setTab(next); setError(''); setRegisterDone(false); setForgotDone(false); };
+  const switchTab = (next: Tab) => { setTab(next); setError(''); setRegisterDone(false); setForgotDone(false); setAgreedToPolicy(false); };
 
   return (
     <div className="auth-modal-overlay" onClick={handleOverlayClick}>
@@ -199,6 +204,20 @@ export default function AuthModal({ onClose, resetToken, onToast }: Props) {
                 <label className="auth-field-label">{t('confirmPassword')}</label>
                 <input className="auth-input" type="password" autoComplete="new-password" required
                   value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
+                <label className="auth-policy-row">
+                  <input
+                    type="checkbox"
+                    className="auth-policy-checkbox"
+                    checked={agreedToPolicy}
+                    onChange={e => setAgreedToPolicy(e.target.checked)}
+                  />
+                  <span>
+                    {t('agreeToPolicy')}{' '}
+                    <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className="auth-policy-link">
+                      {t('privacyPolicy')}
+                    </a>
+                  </span>
+                </label>
               </>
             )}
 
