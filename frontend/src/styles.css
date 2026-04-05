@@ -455,8 +455,14 @@ html, body, #root {
 #right-sidebar .sb-section-header {
   position: sticky;
   top: 0;
+  padding-top: 10px;
+  padding-bottom: 5px;
   background: var(--surface);
   z-index: 1;
+}
+
+#right-sidebar .sb-section {
+  padding-top: 0;
 }
 
 .layers-bottom-header {
