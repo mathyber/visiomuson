@@ -1,22 +1,11 @@
 import { FlipHorizontal, FlipVertical, RotateCcw } from "lucide-react";
 import { TranslationKey, useT } from "../i18n";
 import { CROP_DEFAULTS, DEFAULT_TRANSFORM, type EffectTransform } from "../visualizer/transform";
-import { SliderRange, SliderValueWithReset } from "./Sidebar";
 import SidebarSection from "./SidebarSection";
-
-export type GetValueString = (value: number) => string;
-
-export type NumericFieldDef = {
-    label: TranslationKey;
-    min: number;
-    max: number;
-    step: number;
-    getValueString?: GetValueString;
-};
+import { FieldSlider, FieldSettings, NumericFieldDef } from "./FieldSlider";
+export type { GetValueString, NumericFieldDef, FieldSettings } from "./FieldSlider";
 
 type CropKey = 'cropLeft' | 'cropRight' | 'cropTop' | 'cropBottom';
-
-export type FieldSettings = Omit<NumericFieldDef, 'label'>;
 
 const OffsetFieldData: FieldSettings = {
     min: -100,
@@ -70,47 +59,6 @@ const TransformMainFields: NumericFieldDef[] = [
 ];
 
 const CropKeys: CropKey[] = ['cropLeft', 'cropRight', 'cropTop', 'cropBottom'];
-
-export function FieldSlider({
-    label,
-    min,
-    max,
-    step,
-    value,
-    defaultValue,
-    resetLabel,
-    onChange,
-    getValueString,
-}: {
-    label: TranslationKey;
-    min: number;
-    max: number;
-    step: number;
-    value: number;
-    defaultValue: number;
-    resetLabel: TranslationKey;
-    onChange: (value: number) => void;
-    getValueString?: GetValueString;
-}) {
-    const { t } = useT();
-    return (
-        <SliderRange
-            label={t(label)}
-            valueDisplay={
-                <SliderValueWithReset
-                    value={getValueString ? getValueString(value) : String(value)}
-                    title={t(resetLabel)}
-                    onReset={() => onChange(defaultValue)}
-                />
-            }
-            min={min}
-            max={max}
-            step={step}
-            value={value}
-            onChange={onChange}
-        />
-    );
-}
 
 export type TransformOnChange = (patch: Partial<EffectTransform>) => void;
 

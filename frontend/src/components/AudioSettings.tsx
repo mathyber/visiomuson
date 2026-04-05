@@ -1,6 +1,6 @@
 import { useT } from "../i18n";
+import { FieldSlider, GetValueString, NumericFieldDef } from "./FieldSlider";
 import SidebarSection from "./SidebarSection";
-import { FieldSlider, GetValueString, NumericFieldDef } from "./Transform";
 
 const getValueString: GetValueString = (v) => `${v.toFixed(2)}`;
 
