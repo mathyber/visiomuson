@@ -211,9 +211,10 @@ html, body, #root {
   border: 1px solid var(--border-strong);
   box-shadow: 0 8px 24px rgba(0,0,0,0.5);
   z-index: 200;
-  overflow: hidden;
+  overflow: auto;
   display: flex;
   flex-direction: column;
+  max-height: 50vh;
 }
 
 .topbar-dropdown-item {
@@ -456,7 +457,7 @@ html, body, #root {
   flex-direction: column;
 }
 
-.layers-panel {
+.scroll-pane {
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
@@ -464,11 +465,11 @@ html, body, #root {
   min-height: 0;
 }
 
-.layers-panel--top {
+.scroll-pane--top {
   flex-shrink: 0;
 }
 
-.layers-panel--bottom {
+.scroll-pane--bottom {
   flex: 1 1 0;
 }
 
@@ -491,7 +492,7 @@ html, body, #root {
   text-align: center;
 }
 
-#right-sidebar .layers-panel--top .sb-section-header {
+#right-sidebar .scroll-pane--top .sb-section-header {
   position: sticky;
   top: 0;
   padding-top: 10px;
@@ -504,7 +505,7 @@ html, body, #root {
   padding-top: 5px;
 }
 
-#right-sidebar .layers-panel--top .sb-section {
+#right-sidebar .scroll-pane--top .sb-section {
   padding-top: 0;
 }
 

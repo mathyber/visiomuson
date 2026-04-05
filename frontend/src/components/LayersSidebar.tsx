@@ -259,7 +259,7 @@ export default function LayersSidebar({
     <div id="right-sidebar" ref={containerRef} onMouseDown={e => e.stopPropagation()}>
 
       {/* ── Top panel: layer list ── */}
-      <div className="layers-panel layers-panel--top" style={{ height: `${splitPercent}%` }}>
+      <div className="scroll-pane scroll-pane--top" style={{ height: `${splitPercent}%` }}>
         <SidebarSection title={t('layers')} noCollapse actions={
           <div className="sb-section-actions">
             <button className="sb-reset-btn btn-icon" title={t('addEffectLayer')} onClick={() => { addPendingRef.current = true; onLayerAdd('effect'); }}>
@@ -344,7 +344,7 @@ export default function LayersSidebar({
       <div className="layers-divider" onMouseDown={handleDividerMouseDown} />
 
       {/* ── Bottom panel: layer settings ── */}
-      <div className="layers-panel layers-panel--bottom">
+      <div className="scroll-pane scroll-pane--bottom">
         <div className="layers-bottom-header">
           {activeLayer && (
             <span className="layers-bottom-type">

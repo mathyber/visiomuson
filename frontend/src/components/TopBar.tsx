@@ -227,7 +227,7 @@ export default function TopBar({
           </button>
 
           {projectsOpen && (
-            <div className="topbar-dropdown">
+            <div className="topbar-dropdown scroll-pane">
               {loadingList && (
                 <div className="topbar-dropdown-empty">…</div>
               )}
