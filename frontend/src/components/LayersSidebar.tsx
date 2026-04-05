@@ -88,7 +88,7 @@ function EffectParamsPanel({
   const set = (key: string, value: unknown) => onChange({ ...current, [key]: value });
 
   return (
-    <>
+    <div className="effect-params-panel">
       {Object.entries(schema).map(([key, def]) => {
         const value = current[key];
         if (def.type === 'number') {
@@ -126,7 +126,7 @@ function EffectParamsPanel({
         }
         return null;
       })}
-    </>
+    </div>
   );
 }
 

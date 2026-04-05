@@ -631,10 +631,21 @@ html, body, #root {
   50% { opacity: 0.3; }
 }
 
+.effect-params-panel {
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  padding: 4px 5px 8px 5px;
+  background-color: var(--bg);
+}
+
 .sb-row {
   display: flex;
   gap: 6px;
   align-items: center;
+}
+
+.sb-row:has(.toggle-switch) {
+  padding: 8px 0 5px 0;
 }
 
 .sb-slider-row {
