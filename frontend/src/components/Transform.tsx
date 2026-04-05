@@ -4,9 +4,9 @@ import { CROP_DEFAULTS, DEFAULT_TRANSFORM, type EffectTransform } from "../visua
 import { SliderRange, SliderValueWithReset } from "./Sidebar";
 import SidebarSection from "./SidebarSection";
 
-type GetValueString = (value: number) => string;
+export type GetValueString = (value: number) => string;
 
-type NumericFieldDef = {
+export type NumericFieldDef = {
     label: TranslationKey;
     min: number;
     max: number;
@@ -16,7 +16,7 @@ type NumericFieldDef = {
 
 type CropKey = 'cropLeft' | 'cropRight' | 'cropTop' | 'cropBottom';
 
-type FieldSettings = Pick<NumericFieldDef, 'min' | 'max' | 'step' | 'getValueString'>;
+export type FieldSettings = Omit<NumericFieldDef, 'label'>;
 
 const OffsetFieldData: FieldSettings = {
     min: -100,
@@ -71,7 +71,7 @@ const TransformMainFields: NumericFieldDef[] = [
 
 const CropKeys: CropKey[] = ['cropLeft', 'cropRight', 'cropTop', 'cropBottom'];
 
-function FieldSlider({
+export function FieldSlider({
     label,
     min,
     max,

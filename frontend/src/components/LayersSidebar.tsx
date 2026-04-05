@@ -19,6 +19,7 @@ import { EFFECT_REGISTRY, effectNames, getEffectDefaults, getEffectSchema, type 
 import { SliderRange, SliderSelect, SliderValueWithReset } from './Sidebar.js';
 import type { Bias, EffectLayerPreviewData } from './Sidebar.js';
 import { Crop, CropSidebarSection, Transform, TransformSidebarSection } from './Transform.js';
+import { AudioSidebarSection } from './AudioSettings.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 
@@ -191,7 +192,7 @@ export default function LayersSidebar({
       onLayerSelect?.(layers[layers.length - 1].id);
       addPendingRef.current = false;
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layers.length]);
 
   const reversedLayers = [...layers].reverse();
@@ -255,8 +256,8 @@ export default function LayersSidebar({
                       {layer.layerType === 'image'
                         ? (layer.imageName ?? t('imageLayer'))
                         : layer.layerType === 'text'
-                        ? (layer.text ? layer.text.split('\n')[0].slice(0, 18) || t('textLayer') : t('textLayer'))
-                        : (!!layer.effect && effectLayerPreviewData[layer.effect]?.label[lang]) || t('effectLayer')}
+                          ? (layer.text ? layer.text.split('\n')[0].slice(0, 18) || t('textLayer') : t('textLayer'))
+                          : (!!layer.effect && effectLayerPreviewData[layer.effect]?.label[lang]) || t('effectLayer')}
                     </span>
                     <span className="layer-meta">{Math.round(layer.opacity * 100)}%</span>
                   </div>
@@ -298,8 +299,8 @@ export default function LayersSidebar({
               ? activeLayer.layerType === 'image'
                 ? (activeLayer.imageName ?? t('imageLayer'))
                 : activeLayer.layerType === 'text'
-                ? (activeLayer.text?.split('\n')[0].slice(0, 24) || t('textLayer'))
-                : (!!activeLayer.effect && effectLayerPreviewData[activeLayer.effect]?.label[lang]) || t('effectLayer')
+                  ? (activeLayer.text?.split('\n')[0].slice(0, 24) || t('textLayer'))
+                  : (!!activeLayer.effect && effectLayerPreviewData[activeLayer.effect]?.label[lang]) || t('effectLayer')
               : '—'}
           </span>
         </div>
@@ -536,28 +537,15 @@ export default function LayersSidebar({
               <option value="lighter">{t('blendLighter')}</option>
               <option value="multiply">{t('blendMultiply')}</option>
             </SliderSelect>
-            <SliderRange label={t('layerSensitivity')}
-              valueDisplay={(
-                <SliderValueWithReset
-                  value={activeLayer.layerSensitivity !== undefined ? activeLayer.layerSensitivity.toFixed(2) : t('layerAudioGlobal')}
-                  title={t('resetTransform')} onReset={() => onLayerChange(activeLayer.id, { layerSensitivity: undefined })}
-                />
-              )}
-              min={0.2} max={3} step={0.05} value={activeLayer.layerSensitivity ?? 1}
-              onChange={(value) => onLayerChange(activeLayer.id, { layerSensitivity: value })}
-            />
-            <SliderRange label={t('layerSmoothing')}
-              valueDisplay={(
-                <SliderValueWithReset
-                  value={activeLayer.layerSmoothing !== undefined ? activeLayer.layerSmoothing.toFixed(2) : t('layerAudioGlobal')}
-                  title={t('resetTransform')} onReset={() => onLayerChange(activeLayer.id, { layerSmoothing: undefined })}
-                />
-              )}
-              min={0} max={0.99} step={0.01} value={activeLayer.layerSmoothing ?? 0.8}
-              onChange={(value) => onLayerChange(activeLayer.id, { layerSmoothing: value })}
+
+            <AudioSidebarSection
+              sensitivity={activeLayer.layerSensitivity ?? 1}
+              smoothing={activeLayer.layerSmoothing ?? 0.8}
+              onSensitivityChange={(value) => onLayerChange(activeLayer.id, { layerSensitivity: value })}
+              onSmoothingChange={(value) => onLayerChange(activeLayer.id, { layerSmoothing: value })}
             />
 
-            <TransformSidebarSection 
+            <TransformSidebarSection
               transform={activeLayer.transform ?? DEFAULT_TRANSFORM}
               onChange={(patch) => onLayerChange(activeLayer.id, { transform: { ...patch } })}
               label='layerTransform'

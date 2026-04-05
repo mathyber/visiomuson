@@ -15,6 +15,7 @@ import SidebarSection from './SidebarSection.js';
 import type { RenderSettings } from '../api/client.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import { Transform, TransformSidebarSection } from './Transform.js';
+import { AudioSidebarSection } from './AudioSettings.js';
 
 const EXPORT_RESOLUTIONS: ExportResolution[] = ['screen', '720p', '1080p', '1440p', '4k'];
 const RECORD_FPS_OPTIONS: RecordFps[] = [30, 60];
@@ -260,38 +261,12 @@ export default function Sidebar({
       </SidebarSection>
 
       {/* Audio */}
-      <SidebarSection title={t('sectionAudio')}>
-        <SliderRange
-          label={t('sensitivity')}
-          valueDisplay={(
-            <SliderValueWithReset
-              value={sensitivity.toFixed(2)}
-              title={t('resetTransform')}
-              onReset={() => onSensitivityChange(1)}
-            />
-          )}
-          min={0.2}
-          max={3}
-          step={0.05}
-          value={sensitivity}
-          onChange={onSensitivityChange}
-        />
-        <SliderRange
-          label={t('smoothing')}
-          valueDisplay={(
-            <SliderValueWithReset
-              value={smoothing.toFixed(2)}
-              title={t('resetTransform')}
-              onReset={() => onSmoothingChange(0.8)}
-            />
-          )}
-          min={0}
-          max={0.99}
-          step={0.01}
-          value={smoothing}
-          onChange={onSmoothingChange}
-        />
-      </SidebarSection>
+      <AudioSidebarSection
+        sensitivity={sensitivity}
+        smoothing={smoothing}
+        onSensitivityChange={onSensitivityChange}
+        onSmoothingChange={onSmoothingChange}
+      />
 
       {/* ── Project settings ── */}
       <SidebarSection title={t('sectionProject')}>
