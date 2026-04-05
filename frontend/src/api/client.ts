@@ -111,6 +111,18 @@ export const api = {
         headers,
       }).then(r => r.json()) as Promise<{ imageUrl: string; imageName: string }>;
     },
+    uploadThumbnail: (id: string, blob: Blob) => {
+      const form = new FormData();
+      form.append('thumbnail', blob, 'thumbnail.jpg');
+      const headers: Record<string, string> = {};
+      if (_authToken) headers['Authorization'] = `Bearer ${_authToken}`;
+      return fetch(`${BASE}/api/projects/${id}/thumbnail`, {
+        method: 'POST',
+        body: form,
+        credentials: 'include',
+        headers,
+      }).then(r => r.json()) as Promise<{ ok: boolean }>;
+    },
   },
   render: {
     start: (audioFile: File, settings: RenderSettings) => {
@@ -184,6 +196,7 @@ export interface ProjectSummary {
   id: string;
   name: string;
   audioFileName?: string;
+  thumbnailUrl?: string;
   createdAt: number;
   updatedAt: number;
 }

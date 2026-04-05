@@ -46,6 +46,12 @@ sqlite.exec(`
   );
 `);
 
+// Add new columns to projects if they don't exist yet
+const projectCols = (sqlite.pragma('table_info(projects)') as Array<{ name: string }>).map(c => c.name);
+if (!projectCols.includes('thumbnail_path')) {
+  sqlite.exec(`ALTER TABLE projects ADD COLUMN thumbnail_path TEXT`);
+}
+
 // Add new columns to users if they don't exist yet
 const userCols = (sqlite.pragma('table_info(users)') as Array<{ name: string }>).map(c => c.name);
 const newUserCols: Array<[string, string]> = [

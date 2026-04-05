@@ -20,6 +20,7 @@ export const projects = sqliteTable('projects', {
   name: text('name').notNull().default('Untitled'),
   audioFileName: text('audio_file_name'),
   audioPath: text('audio_path'),
+  thumbnailPath: text('thumbnail_path'),
   settings: text('settings').notNull().default('{}'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),

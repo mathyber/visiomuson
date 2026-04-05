@@ -339,10 +339,98 @@ export class VisualizerEngine {
     this.canvas.style.height = `${height}px`;
   }
 
+  /**
+   * Capture a thumbnail without touching the visible canvas.
+   *
+   * If a recent frame exists in the working canvas (audio was playing),
+   * downscale it directly — zero extra rendering.
+   * Otherwise render one synthetic frame into a dedicated offscreen canvas.
+   */
+  snapshotAsync(): Promise<Blob> {
+    const THUMB_W = 480;
+    const THUMB_H = 270;
+
+    const thumb = new OffscreenCanvas(THUMB_W, THUMB_H);
+    const tCtx = thumb.getContext('2d')!;
+
+    // Fresh frame available — just downscale, invisible to user
+    const msSinceFrame = performance.now() - this.lastFrameTime;
+    if (this.workingCanvas && msSinceFrame < 2000) {
+      tCtx.drawImage(this.workingCanvas, 0, 0, THUMB_W, THUMB_H);
+      return thumb.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
+    }
+
+    // No recent audio frame: render synthetic data into a separate offscreen
+    const lw = 1920;
+    const lh = 1080;
+    const offscreen = new OffscreenCanvas(lw, lh);
+    const oCtx = offscreen.getContext('2d')!;
+    oCtx.imageSmoothingQuality = 'high';
+
+    const data = makeDemoAudioData();
+    oCtx.fillStyle = this.backgroundColor;
+    oCtx.fillRect(0, 0, lw, lh);
+
+    for (const layer of this.layers) {
+      if (layer.visible === false || layer.opacity === 0) continue;
+      oCtx.save();
+      oCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+      oCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+      applyTransform(oCtx as unknown as Ctx2D, layer.transform ?? DEFAULT_TRANSFORM, lw, lh);
+      if (layer.layerType !== 'text' && layer.layerType !== 'image') {
+        const palette = layer.palette === 'custom' && layer.customPalette?.length
+          ? layer.customPalette
+          : getPalette(layer.palette ?? 'neon');
+        const effectName = layer.effect as EffectName;
+        const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
+        EFFECTS[effectName]?.draw(oCtx as unknown as Ctx2D, data, lw, lh, palette, effectParams);
+      }
+      oCtx.restore();
+    }
+
+    tCtx.drawImage(offscreen, 0, 0, THUMB_W, THUMB_H);
+    return thumb.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
+  }
+
   destroy(): void {
     this.stop();
     this.resizeObserver.disconnect();
     this.imageCache.clear();
     this.textCache.clear();
   }
+}
+
+function makeDemoAudioData(): AudioData {
+  const frequencies = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) {
+    // Bass-heavy curve with some mid presence and high rolloff
+    const norm = i / 1024;
+    const bass = Math.exp(-norm * 6) * 0.85;
+    const mid = Math.exp(-Math.pow((norm - 0.18) * 8, 2)) * 0.55;
+    const peaks = Math.sin(i / 4.5) * 0.12 * Math.exp(-norm * 3);
+    frequencies[i] = Math.max(0, Math.min(1, bass + mid + peaks));
+  }
+  const waveform = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) {
+    waveform[i] = Math.sin(i / 8) * 0.5 + Math.sin(i / 3.3) * 0.2;
+  }
+  return {
+    frequencies, waveform,
+    bass: 0.72, mid: 0.48, treble: 0.22,
+    subBass: 0.65, presence: 0.38, air: 0.15,
+    energy: 0.62, energySmoothed: 0.58,
+    spectralCentroid: 0.22, spectralFlux: 0.4,
+    isBeat: false, bpm: 128, beatStrength: 0,
+    timeSinceLastBeat: 300, beatPhase: 0.5,
+    deltaTime: 1 / 30,
+    onsetStrength: 0.3, kick: 0.6, snare: 0.3, hat: 0.15,
+    beatConfidence: 0.8, tempoStability: 0.9, transientRate: 0.3,
+    pitchHz: 0, pitchClass: -1, pitchConfidence: 0,
+    tonalRatio: 0.6, noiseRatio: 0.4,
+    spectralRolloff: 0.35, spectralRolloffHz: 3500,
+    spectralFlatness: 0.3, spectralSpread: 0.25,
+    spectralSkewness: 0.5, spectralKurtosis: 2.0,
+    crestFactor: 4, loudnessDb: -14, dynamicRangeDb: 12,
+    energySlope: 0, novelty: 0.2,
+  };
 }

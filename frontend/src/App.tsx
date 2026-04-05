@@ -834,7 +834,7 @@ export default function App() {
       const project = await api.projects.get(id);
       await handleProjectLoad(project);
     } catch {
-      navigate('/', { replace: true });
+      navigate('/new', { replace: true });
     }
   }, [handleProjectLoad, navigate]);
 
@@ -861,7 +861,7 @@ export default function App() {
       urlProjectAttemptedRef.current = true;
       api.projects.get('demo')
         .then(project => { handleProjectLoad(project); setIsDemoMode(true); })
-        .catch(() => navigate('/', { replace: true }));
+        .catch(() => navigate('/new', { replace: true }));
       return;
     }
 
@@ -870,7 +870,7 @@ export default function App() {
     urlProjectAttemptedRef.current = true;
     api.projects.get(projectId)
       .then(project => handleProjectLoad(project))
-      .catch(() => navigate('/', { replace: true }));
+      .catch(() => navigate('/new', { replace: true }));
   }, [authLoading, user, projectId, handleProjectLoad, navigate]);
 
   const dataUrlToFile = useCallback(async (dataUrl: string, name: string) => {
@@ -922,6 +922,11 @@ export default function App() {
     const updated = await api.projects.update(project.id, { name, settings });
     setCurrentProject(updated);
     isDirtyRef.current = false;
+
+    // Fire-and-forget thumbnail upload — non-blocking
+    visualizerRef.current?.snapshotAsync()
+      .then(blob => api.projects.uploadThumbnail(project.id, blob))
+      .catch(() => {});
   }, [user, buildProjectSettings, ensureProjectForSave, uploadInlineImages, showToast, t]);
 
   const handleAutoSave = useCallback(async () => {
@@ -1124,7 +1129,7 @@ export default function App() {
     historyRef.current = [];
     isDirtyRef.current = false;
     isFirstDebounceRef.current = true;
-    navigate('/');
+    navigate('/new');
   };
 
   return (
