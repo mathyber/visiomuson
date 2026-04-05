@@ -15,6 +15,7 @@ import VideoSettingsControls from './VideoSettingsControls.js';
 import SidebarSection from './SidebarSection.js';
 import type { RenderSettings } from '../api/client.js';
 import type { EffectName } from '@shared/effects/registry.js';
+import { Transform } from './Transform.js';
 
 const EXPORT_RESOLUTIONS: ExportResolution[] = ['screen', '720p', '1080p', '1440p', '4k'];
 const RECORD_FPS_OPTIONS: RecordFps[] = [30, 60];
@@ -365,118 +366,10 @@ export default function Sidebar({
         </button>
       }>
 
-        <SliderRange
-          label={t('rotation')}
-          valueDisplay={(
-            <SliderValueWithReset
-              value={`${transform.rotation}°`}
-              title={t('resetTransform')}
-              onReset={() => onTransformChange({ rotation: DEFAULT_TRANSFORM.rotation })}
-            />
-          )}
-          min={-180}
-          max={180}
-          step={1}
-          value={transform.rotation}
-          onChange={(value) => onTransformChange({ rotation: value })}
+        <Transform
+          form={transform}
+          onChange={onTransformChange}
         />
-
-        <SliderRange
-          label={t('scale')}
-          valueDisplay={(
-            <SliderValueWithReset
-              value={`${transform.scale.toFixed(2)}×`}
-              title={t('resetTransform')}
-              onReset={() => onTransformChange({ scale: DEFAULT_TRANSFORM.scale })}
-            />
-          )}
-          min={0.01}
-          max={4}
-          step={0.01}
-          value={transform.scale}
-          onChange={(value) => onTransformChange({ scale: value })}
-        />
-
-        <SliderRange
-          label={t('scaleX')}
-          valueDisplay={(
-            <SliderValueWithReset
-              value={`${transform.scaleX.toFixed(2)}x`}
-              title={t('resetTransform')}
-              onReset={() => onTransformChange({ scaleX: DEFAULT_TRANSFORM.scaleX })}
-            />
-          )}
-          min={0.01}
-          max={4}
-          step={0.01}
-          value={transform.scaleX}
-          onChange={(value) => onTransformChange({ scaleX: value })}
-        />
-
-        <SliderRange
-          label={t('scaleY')}
-          valueDisplay={(
-            <SliderValueWithReset
-              value={`${transform.scaleY.toFixed(2)}x`}
-              title={t('resetTransform')}
-              onReset={() => onTransformChange({ scaleY: DEFAULT_TRANSFORM.scaleY })}
-            />
-          )}
-          min={0.01}
-          max={4}
-          step={0.01}
-          value={transform.scaleY}
-          onChange={(value) => onTransformChange({ scaleY: value })}
-        />
-
-        <SliderRange
-          label={t('offsetX')}
-          valueDisplay={(
-            <SliderValueWithReset
-              value={transform.offsetX.toFixed(2)}
-              title={t('resetTransform')}
-              onReset={() => onTransformChange({ offsetX: DEFAULT_TRANSFORM.offsetX })}
-            />
-          )}
-          min={-100}
-          max={100}
-          step={1}
-          value={transform.offsetX}
-          onChange={(value) => onTransformChange({ offsetX: value })}
-        />
-
-        <SliderRange
-          label={t('offsetY')}
-          valueDisplay={(
-            <SliderValueWithReset
-              value={transform.offsetY.toFixed(2)}
-              title={t('resetTransform')}
-              onReset={() => onTransformChange({ offsetY: DEFAULT_TRANSFORM.offsetY })}
-            />
-          )}
-          min={-100}
-          max={100}
-          step={1}
-          value={transform.offsetY}
-          onChange={(value) => onTransformChange({ offsetY: value })}
-        />
-
-        <div className="sb-row">
-          <button
-            className={`btn-full${transform.mirrorX ? ' active' : ''}`}
-            title={t('mirrorH')}
-            onClick={() => onTransformChange({ mirrorX: !transform.mirrorX })}
-          >
-            <FlipHorizontal size={15} />
-          </button>
-          <button
-            className={`btn-full${transform.mirrorY ? ' active' : ''}`}
-            title={t('mirrorV')}
-            onClick={() => onTransformChange({ mirrorY: !transform.mirrorY })}
-          >
-            <FlipVertical size={15} />
-          </button>
-        </div>
       </SidebarSection>
 
       {/* ── Output ── */}

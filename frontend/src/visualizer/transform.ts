@@ -19,3 +19,10 @@ export const DEFAULT_TRANSFORM: EffectTransform = {
   scaleX: 1,
   scaleY: 1,
 };
+
+export interface CropSettings {
+  cropLeft: number;
+  cropRight: number;
+  cropTop: number;
+  cropBottom: number;
+}

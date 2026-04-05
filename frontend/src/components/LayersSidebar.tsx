@@ -1,7 +1,7 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
 import {
   BarChart2, ImagePlus, Type, Copy, X, RotateCcw,
-  FlipHorizontal, FlipVertical, Eye, EyeOff,
+  Eye, EyeOff,
   AlignLeft, AlignCenter, AlignRight,
 } from 'lucide-react';
 import { IconWithPlus } from './IconWithPlus.js';
@@ -18,6 +18,7 @@ import type { Layer } from '../api/client.js';
 import { EFFECT_REGISTRY, effectNames, getEffectDefaults, getEffectSchema, type EffectName } from '@shared/effects/registry.js';
 import { SliderRange, SliderSelect, SliderValueWithReset } from './Sidebar.js';
 import type { Bias, EffectLayerPreviewData } from './Sidebar.js';
+import { Crop, Transform } from './Transform.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 
@@ -564,55 +565,14 @@ export default function LayersSidebar({
                   <RotateCcw size={12} />
                 </button>
               </div>
-              <SliderRange label={t('rotation')}
-                valueDisplay={<SliderValueWithReset value={`${(activeLayer.transform ?? DEFAULT_TRANSFORM).rotation}°`} title={t('resetTransform')} onReset={() => onLayerChange(activeLayer.id, { transform: { rotation: DEFAULT_TRANSFORM.rotation } })} />}
-                min={-180} max={180} step={1} value={(activeLayer.transform ?? DEFAULT_TRANSFORM).rotation}
-                onChange={(value) => onLayerChange(activeLayer.id, { transform: { rotation: value } })}
+              <Transform
+                form={activeLayer.transform ?? DEFAULT_TRANSFORM}
+                onChange={(patch) => onLayerChange(activeLayer.id, { transform: { ...patch } })}
               />
-              <SliderRange label={t('scale')}
-                valueDisplay={<SliderValueWithReset value={`${(activeLayer.transform ?? DEFAULT_TRANSFORM).scale.toFixed(2)}×`} title={t('resetTransform')} onReset={() => onLayerChange(activeLayer.id, { transform: { scale: DEFAULT_TRANSFORM.scale } })} />}
-                min={0.01} max={4} step={0.01} value={(activeLayer.transform ?? DEFAULT_TRANSFORM).scale}
-                onChange={(value) => onLayerChange(activeLayer.id, { transform: { scale: value } })}
+              <Crop
+                form={activeLayer}
+                onChange={(patch) => onLayerChange(activeLayer.id, { ...patch })}
               />
-              <SliderRange label={t('scaleX')}
-                valueDisplay={<SliderValueWithReset value={`${(activeLayer.transform ?? DEFAULT_TRANSFORM).scaleX.toFixed(2)}x`} title={t('resetTransform')} onReset={() => onLayerChange(activeLayer.id, { transform: { scaleX: DEFAULT_TRANSFORM.scaleX } })} />}
-                min={0.01} max={4} step={0.01} value={(activeLayer.transform ?? DEFAULT_TRANSFORM).scaleX}
-                onChange={(value) => onLayerChange(activeLayer.id, { transform: { scaleX: value } })}
-              />
-              <SliderRange label={t('scaleY')}
-                valueDisplay={<SliderValueWithReset value={`${(activeLayer.transform ?? DEFAULT_TRANSFORM).scaleY.toFixed(2)}x`} title={t('resetTransform')} onReset={() => onLayerChange(activeLayer.id, { transform: { scaleY: DEFAULT_TRANSFORM.scaleY } })} />}
-                min={0.01} max={4} step={0.01} value={(activeLayer.transform ?? DEFAULT_TRANSFORM).scaleY}
-                onChange={(value) => onLayerChange(activeLayer.id, { transform: { scaleY: value } })}
-              />
-              <SliderRange label={t('offsetX')}
-                valueDisplay={<SliderValueWithReset value={(activeLayer.transform ?? DEFAULT_TRANSFORM).offsetX.toFixed(2)} title={t('resetTransform')} onReset={() => onLayerChange(activeLayer.id, { transform: { offsetX: DEFAULT_TRANSFORM.offsetX } })} />}
-                min={-100} max={100} step={1} value={(activeLayer.transform ?? DEFAULT_TRANSFORM).offsetX}
-                onChange={(value) => onLayerChange(activeLayer.id, { transform: { offsetX: value } })}
-              />
-              <SliderRange label={t('offsetY')}
-                valueDisplay={<SliderValueWithReset value={(activeLayer.transform ?? DEFAULT_TRANSFORM).offsetY.toFixed(2)} title={t('resetTransform')} onReset={() => onLayerChange(activeLayer.id, { transform: { offsetY: DEFAULT_TRANSFORM.offsetY } })} />}
-                min={-100} max={100} step={1} value={(activeLayer.transform ?? DEFAULT_TRANSFORM).offsetY}
-                onChange={(value) => onLayerChange(activeLayer.id, { transform: { offsetY: value } })}
-              />
-              {(['cropLeft', 'cropRight', 'cropTop', 'cropBottom'] as const).map((key) => (
-                <SliderRange key={key} label={t(key)}
-                  valueDisplay={<SliderValueWithReset value={Math.round((activeLayer[key] ?? 0) * 100)} title={t('resetCrop')} onReset={() => onLayerChange(activeLayer.id, { [key]: 0 })} />}
-                  min={0} max={99} step={1} value={Math.round((activeLayer[key] ?? 0) * 100)}
-                  onChange={(value) => onLayerChange(activeLayer.id, { [key]: value / 100 })}
-                />
-              ))}
-              <div className="sb-row">
-                <button className={`btn-full${(activeLayer.transform ?? DEFAULT_TRANSFORM).mirrorX ? ' active' : ''}`}
-                  title={t('mirrorH')}
-                  onClick={() => onLayerChange(activeLayer.id, { transform: { mirrorX: !(activeLayer.transform ?? DEFAULT_TRANSFORM).mirrorX } })}>
-                  <FlipHorizontal size={15} />
-                </button>
-                <button className={`btn-full${(activeLayer.transform ?? DEFAULT_TRANSFORM).mirrorY ? ' active' : ''}`}
-                  title={t('mirrorV')}
-                  onClick={() => onLayerChange(activeLayer.id, { transform: { mirrorY: !(activeLayer.transform ?? DEFAULT_TRANSFORM).mirrorY } })}>
-                  <FlipVertical size={15} />
-                </button>
-              </div>
             </div>
           </div>
         ) : (
