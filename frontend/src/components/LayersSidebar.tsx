@@ -323,103 +323,109 @@ export default function LayersSidebar({
                   onChange={e => onLayerChange(activeLayer.id, { text: e.target.value })}
                   className="sb-textarea"
                 />
-                <div className="sb-slider-row">
-                  <span className="sb-slider-label"><span>{t('textFont')}</span></span>
-                  <span className="sb-font-preview" style={{ fontFamily: activeLayer.fontFamily ?? 'Arial' }}>Aa</span>
-                  <select value={activeLayer.fontFamily ?? 'Arial'} onChange={e => onLayerChange(activeLayer.id, { fontFamily: e.target.value })}>
-                    <FontItems label="fontGroupSystem" typeName="system" />
-                    <FontItems label="fontGroupBuiltin" typeName="builtin" />
-                    <FontItems label="fontGroupGoogle" typeName="google" />
-                  </select>
-                </div>
-                <div className="sb-slider-row">
-                  <span className="sb-slider-label">
-                    <span>{t('textSize')}</span>
-                    <span>{activeLayer.fontSize ?? 64}px</span>
-                  </span>
-                  <input type="range" min="8" max="300" step="1" value={activeLayer.fontSize ?? 64}
-                    onChange={e => onLayerChange(activeLayer.id, { fontSize: parseInt(e.target.value) })}
-                  />
-                </div>
-                <div className="sb-row">
-                  <button className={`btn-full btn-format${activeLayer.fontWeight === 'bold' ? ' active' : ''}`}
-                    title={t('textBold')} style={{ fontWeight: 'bold' }}
-                    onClick={() => onLayerChange(activeLayer.id, { fontWeight: activeLayer.fontWeight === 'bold' ? 'normal' : 'bold' })}
-                  >B</button>
-                  <button className={`btn-full btn-format${activeLayer.fontStyle === 'italic' ? ' active' : ''}`}
-                    title={t('textItalic')} style={{ fontStyle: 'italic' }}
-                    onClick={() => onLayerChange(activeLayer.id, { fontStyle: activeLayer.fontStyle === 'italic' ? 'normal' : 'italic' })}
-                  >I</button>
-                  <button className={`btn-full btn-format${activeLayer.textDecoration === 'underline' ? ' active' : ''}`}
-                    title={t('textUnderline')} style={{ textDecoration: 'underline' }}
-                    onClick={() => onLayerChange(activeLayer.id, { textDecoration: activeLayer.textDecoration === 'underline' ? 'none' : 'underline' })}
-                  >U</button>
-                  <button className={`btn-full btn-format${activeLayer.textDecoration === 'line-through' ? ' active' : ''}`}
-                    title={t('textStrikethrough')} style={{ textDecoration: 'line-through' }}
-                    onClick={() => onLayerChange(activeLayer.id, { textDecoration: activeLayer.textDecoration === 'line-through' ? 'none' : 'line-through' })}
-                  >S</button>
-                  <input type="color" value={activeLayer.textColor ?? '#ffffff'}
-                    onChange={e => onLayerChange(activeLayer.id, { textColor: e.target.value })}
-                    title={t('textColor')} className="sb-color-input" style={{ flex: 1 }}
-                  />
-                </div>
-                <div className="sb-row">
-                  <span className="sb-slider-label sb-slider-label--full"><span>{t('textStroke')}</span></span>
-                  <ToggleSwitch checked={!!activeLayer.textStrokeEnabled} onChange={v => onLayerChange(activeLayer.id, { textStrokeEnabled: v })} />
-                </div>
-                {activeLayer.textStrokeEnabled && (
-                  <>
-                    <div className="sb-row">
-                      <span className="sb-slider-label sb-slider-label--full">{t('textStrokeColor')}</span>
-                      <input type="color" value={activeLayer.textStrokeColor ?? '#000000'}
-                        onChange={e => onLayerChange(activeLayer.id, { textStrokeColor: e.target.value })}
-                        title={t('textStrokeColor')} className="sb-color-input" style={{ width: 48 }}
-                      />
-                    </div>
-                    <div className="sb-slider-row">
-                      <span className="sb-slider-label">
-                        <span>{t('textStrokeOpacity')}</span>
-                        <span>{Math.round((activeLayer.textStrokeOpacity ?? 1) * 100)}%</span>
-                      </span>
-                      <input type="range" min="0" max="1" step="0.05" value={activeLayer.textStrokeOpacity ?? 1}
-                        onChange={e => onLayerChange(activeLayer.id, { textStrokeOpacity: parseFloat(e.target.value) })}
-                      />
-                    </div>
-                    <div className="sb-slider-row">
-                      <span className="sb-slider-label">
-                        <span>{t('textStrokeWidth')}</span>
-                        <span>{activeLayer.textStrokeWidth ?? 3}px</span>
-                      </span>
-                      <input type="range" min="1" max="30" step="1" value={activeLayer.textStrokeWidth ?? 3}
-                        onChange={e => onLayerChange(activeLayer.id, { textStrokeWidth: parseInt(e.target.value) })}
-                      />
-                    </div>
-                  </>
-                )}
-                <div className="sb-row">
-                  {(['left', 'center', 'right'] as const).map(align => (
-                    <button key={align} className={`btn-full${(activeLayer.textAlign ?? 'center') === align ? ' active' : ''}`}
-                      title={align} onClick={() => onLayerChange(activeLayer.id, { textAlign: align })}
-                    >
-                      {align === 'left' ? <AlignLeft size={14} /> : align === 'center' ? <AlignCenter size={14} /> : <AlignRight size={14} />}
-                    </button>
-                  ))}
-                </div>
-                <div className="sb-row">
-                  <span className="sb-slider-label sb-slider-label--full"><span>{t('imagePulse')}</span></span>
-                  <ToggleSwitch checked={!!activeLayer.pulse} onChange={v => onLayerChange(activeLayer.id, { pulse: v })} />
-                </div>
-                {activeLayer.pulse && (
+                <SidebarSection title={t('textStyle')}>
+                  <div className="sb-slider-row">
+                    <span className="sb-slider-label"><span>{t('textFont')}</span></span>
+                    <span className="sb-font-preview" style={{ fontFamily: activeLayer.fontFamily ?? 'Arial' }}>Aa</span>
+                    <select value={activeLayer.fontFamily ?? 'Arial'} onChange={e => onLayerChange(activeLayer.id, { fontFamily: e.target.value })}>
+                      <FontItems label="fontGroupSystem" typeName="system" />
+                      <FontItems label="fontGroupBuiltin" typeName="builtin" />
+                      <FontItems label="fontGroupGoogle" typeName="google" />
+                    </select>
+                  </div>
                   <div className="sb-slider-row">
                     <span className="sb-slider-label">
-                      <span>{t('pulseIntensity')}</span>
-                      <span>{((activeLayer.pulseIntensity ?? 0.3) * 100).toFixed(0)}%</span>
+                      <span>{t('textSize')}</span>
+                      <span>{activeLayer.fontSize ?? 64}px</span>
                     </span>
-                    <input type="range" min="0" max="1" step="0.05" value={activeLayer.pulseIntensity ?? 0.3}
-                      onChange={e => onLayerChange(activeLayer.id, { pulseIntensity: parseFloat(e.target.value) })}
+                    <input type="range" min="8" max="300" step="1" value={activeLayer.fontSize ?? 64}
+                      onChange={e => onLayerChange(activeLayer.id, { fontSize: parseInt(e.target.value) })}
                     />
                   </div>
-                )}
+                  <div className="sb-row">
+                    <button className={`btn-full btn-format${activeLayer.fontWeight === 'bold' ? ' active' : ''}`}
+                      title={t('textBold')} style={{ fontWeight: 'bold' }}
+                      onClick={() => onLayerChange(activeLayer.id, { fontWeight: activeLayer.fontWeight === 'bold' ? 'normal' : 'bold' })}
+                    >B</button>
+                    <button className={`btn-full btn-format${activeLayer.fontStyle === 'italic' ? ' active' : ''}`}
+                      title={t('textItalic')} style={{ fontStyle: 'italic' }}
+                      onClick={() => onLayerChange(activeLayer.id, { fontStyle: activeLayer.fontStyle === 'italic' ? 'normal' : 'italic' })}
+                    >I</button>
+                    <button className={`btn-full btn-format${activeLayer.textDecoration === 'underline' ? ' active' : ''}`}
+                      title={t('textUnderline')} style={{ textDecoration: 'underline' }}
+                      onClick={() => onLayerChange(activeLayer.id, { textDecoration: activeLayer.textDecoration === 'underline' ? 'none' : 'underline' })}
+                    >U</button>
+                    <button className={`btn-full btn-format${activeLayer.textDecoration === 'line-through' ? ' active' : ''}`}
+                      title={t('textStrikethrough')} style={{ textDecoration: 'line-through' }}
+                      onClick={() => onLayerChange(activeLayer.id, { textDecoration: activeLayer.textDecoration === 'line-through' ? 'none' : 'line-through' })}
+                    >S</button>
+                    <input type="color" value={activeLayer.textColor ?? '#ffffff'}
+                      onChange={e => onLayerChange(activeLayer.id, { textColor: e.target.value })}
+                      title={t('textColor')} className="sb-color-input" style={{ flex: 1 }}
+                    />
+                  </div>
+                  <div className="sb-row">
+                    {(['left', 'center', 'right'] as const).map(align => (
+                      <button key={align} className={`btn-full${(activeLayer.textAlign ?? 'center') === align ? ' active' : ''}`}
+                        title={align} onClick={() => onLayerChange(activeLayer.id, { textAlign: align })}
+                      >
+                        {align === 'left' ? <AlignLeft size={14} /> : align === 'center' ? <AlignCenter size={14} /> : <AlignRight size={14} />}
+                      </button>
+                    ))}
+                  </div>
+                </SidebarSection>
+                <SidebarSection title={t('textStroke')}>
+                  <div className="sb-row">
+                    <span className="sb-slider-label sb-slider-label--full"><span>{t('textStroke')}</span></span>
+                    <ToggleSwitch checked={!!activeLayer.textStrokeEnabled} onChange={v => onLayerChange(activeLayer.id, { textStrokeEnabled: v })} />
+                  </div>
+                  {activeLayer.textStrokeEnabled && (
+                    <>
+                      <div className="sb-row">
+                        <span className="sb-slider-label sb-slider-label--full">{t('textStrokeColor')}</span>
+                        <input type="color" value={activeLayer.textStrokeColor ?? '#000000'}
+                          onChange={e => onLayerChange(activeLayer.id, { textStrokeColor: e.target.value })}
+                          title={t('textStrokeColor')} className="sb-color-input" style={{ width: 48 }}
+                        />
+                      </div>
+                      <div className="sb-slider-row">
+                        <span className="sb-slider-label">
+                          <span>{t('textStrokeOpacity')}</span>
+                          <span>{Math.round((activeLayer.textStrokeOpacity ?? 1) * 100)}%</span>
+                        </span>
+                        <input type="range" min="0" max="1" step="0.05" value={activeLayer.textStrokeOpacity ?? 1}
+                          onChange={e => onLayerChange(activeLayer.id, { textStrokeOpacity: parseFloat(e.target.value) })}
+                        />
+                      </div>
+                      <div className="sb-slider-row">
+                        <span className="sb-slider-label">
+                          <span>{t('textStrokeWidth')}</span>
+                          <span>{activeLayer.textStrokeWidth ?? 3}px</span>
+                        </span>
+                        <input type="range" min="1" max="30" step="1" value={activeLayer.textStrokeWidth ?? 3}
+                          onChange={e => onLayerChange(activeLayer.id, { textStrokeWidth: parseInt(e.target.value) })}
+                        />
+                      </div>
+                    </>
+                  )}
+                </SidebarSection>
+                <SidebarSection title={t('layerAnimation')}>
+                  <div className="sb-row">
+                    <span className="sb-slider-label sb-slider-label--full"><span>{t('imagePulse')}</span></span>
+                    <ToggleSwitch checked={!!activeLayer.pulse} onChange={v => onLayerChange(activeLayer.id, { pulse: v })} />
+                  </div>
+                  {activeLayer.pulse && (
+                    <div className="sb-slider-row">
+                      <span className="sb-slider-label">
+                        <span>{t('pulseIntensity')}</span>
+                        <span>{((activeLayer.pulseIntensity ?? 0.3) * 100).toFixed(0)}%</span>
+                      </span>
+                      <input type="range" min="0" max="1" step="0.05" value={activeLayer.pulseIntensity ?? 0.3}
+                        onChange={e => onLayerChange(activeLayer.id, { pulseIntensity: parseFloat(e.target.value) })}
+                      />
+                    </div>
+                  )}
+                </SidebarSection>
               </>
             ) : activeLayer.layerType === 'image' ? (
               <>
@@ -455,21 +461,25 @@ export default function LayersSidebar({
                 {compressNoticeLayerId === activeLayer.id && (
                   <div className="image-compress-note">{t('imageCompressed')}</div>
                 )}
-                <SliderSelect label={t('imageFit')} value={activeLayer.fit ?? 'contain'}
-                  onChange={(value) => onLayerChange(activeLayer.id, { fit: value as Layer['fit'] })}
-                  options={IMAGE_FIT_OPTIONS.map(o => ({ value: o.value, label: t(o.labelKey) }))}
-                />
-                <div className="sb-row">
-                  <span className="sb-slider-label sb-slider-label--full"><span>{t('imagePulse')}</span></span>
-                  <ToggleSwitch checked={!!activeLayer.pulse} onChange={v => onLayerChange(activeLayer.id, { pulse: v })} />
-                </div>
-                {activeLayer.pulse && (
-                  <SliderRange label={t('pulseIntensity')}
-                    valueDisplay={`${((activeLayer.pulseIntensity ?? 0.3) * 100).toFixed(0)}%`}
-                    min={0} max={1} step={0.05} value={activeLayer.pulseIntensity ?? 0.3}
-                    onChange={(value) => onLayerChange(activeLayer.id, { pulseIntensity: value })}
+                <SidebarSection title={t('imageDisplay')}>
+                  <SliderSelect label={t('imageFit')} value={activeLayer.fit ?? 'contain'}
+                    onChange={(value) => onLayerChange(activeLayer.id, { fit: value as Layer['fit'] })}
+                    options={IMAGE_FIT_OPTIONS.map(o => ({ value: o.value, label: t(o.labelKey) }))}
                   />
-                )}
+                </SidebarSection>
+                <SidebarSection title={t('layerAnimation')}>
+                  <div className="sb-row">
+                    <span className="sb-slider-label sb-slider-label--full"><span>{t('imagePulse')}</span></span>
+                    <ToggleSwitch checked={!!activeLayer.pulse} onChange={v => onLayerChange(activeLayer.id, { pulse: v })} />
+                  </div>
+                  {activeLayer.pulse && (
+                    <SliderRange label={t('pulseIntensity')}
+                      valueDisplay={`${((activeLayer.pulseIntensity ?? 0.3) * 100).toFixed(0)}%`}
+                      min={0} max={1} step={0.05} value={activeLayer.pulseIntensity ?? 0.3}
+                      onChange={(value) => onLayerChange(activeLayer.id, { pulseIntensity: value })}
+                    />
+                  )}
+                </SidebarSection>
               </>
             ) : (
               <>
@@ -478,70 +488,78 @@ export default function LayersSidebar({
                   <span className="effect-trigger-btn-name">{effectLayerPreviewData[activeLayer.effect ?? 'spectrum']?.label[lang]}</span>
                   <span className="effect-trigger-btn-chevron">▾</span>
                 </button>
-                <select value={activeLayer.palette ?? 'neon'} onChange={(e) => {
-                  const value = e.target.value;
-                  if (value === 'custom') {
-                    const seeded = (activeLayer.customPalette && activeLayer.customPalette.length > 0)
-                      ? activeLayer.customPalette
-                      : getPalette(activeLayer.palette === 'custom' ? DEFAULT_PALETTE : (activeLayer.palette ?? DEFAULT_PALETTE));
-                    onLayerChange(activeLayer.id, { palette: 'custom', customPalette: seeded });
-                  } else {
-                    onLayerChange(activeLayer.id, { palette: value });
-                  }
-                }}>
-                  {getPaletteNames().map(name => (
-                    <option key={name} value={name}>{name.charAt(0).toUpperCase() + name.slice(1)}</option>
-                  ))}
-                  <option value="custom">{t('customPalette')}</option>
-                </select>
-                {activeLayer.palette === 'custom' && (
-                  <div className="custom-palette">
-                    <div className="custom-palette-row">
-                      {(activeLayer.customPalette && activeLayer.customPalette.length > 0
-                        ? activeLayer.customPalette
-                        : getPalette(DEFAULT_PALETTE)
-                      ).map((color, colorIdx) => (
-                        <div key={`${activeLayer.id}-color-${colorIdx}`} className="custom-color">
-                          <input type="color" value={color} title={color}
-                            onChange={(e) => {
-                              const base = (activeLayer.customPalette && activeLayer.customPalette.length > 0) ? activeLayer.customPalette : getPalette(DEFAULT_PALETTE);
-                              const next = [...base];
-                              next[colorIdx] = e.target.value;
-                              onLayerChange(activeLayer.id, { customPalette: next });
-                            }}
-                          />
-                          <button className="color-remove" disabled={(activeLayer.customPalette?.length ?? 0) <= 1}
-                            onClick={() => {
-                              const base = activeLayer.customPalette ?? getPalette(DEFAULT_PALETTE);
-                              if (base.length <= 1) return;
-                              onLayerChange(activeLayer.id, { customPalette: base.filter((_, i) => i !== colorIdx) });
-                            }}
-                          >×</button>
-                        </div>
-                      ))}
-                      <button className="color-add" onClick={() => {
-                        const base = activeLayer.customPalette ?? getPalette(DEFAULT_PALETTE);
-                        onLayerChange(activeLayer.id, { customPalette: [...base, '#ffffff'] });
-                      }}>+ {t('addColor')}</button>
-                    </div>
-                  </div>
-                )}
               </>
             )}
 
-            <SliderRange label={t('opacity')} valueDisplay={`${Math.round(activeLayer.opacity * 100)}%`}
-              min={0} max={1} step={0.05} value={activeLayer.opacity}
-              onChange={(value) => onLayerChange(activeLayer.id, { opacity: value })}
-            />
-            <SliderSelect label={t('blendMode')} value={activeLayer.blendMode}
-              onChange={(value) => onLayerChange(activeLayer.id, { blendMode: value })}
-              options={BLEND_MODES.map(m => ({ value: m.value, label: t(m.labelKey) }))}
-            />
+            <SidebarSection title={t('layerAppearance')}>
+              {activeLayer.layerType === 'effect' && (
+                <>
+                  <select value={activeLayer.palette ?? 'neon'} onChange={(e) => {
+                    const value = e.target.value;
+                    if (value === 'custom') {
+                      const seeded = (activeLayer.customPalette && activeLayer.customPalette.length > 0)
+                        ? activeLayer.customPalette
+                        : getPalette(activeLayer.palette === 'custom' ? DEFAULT_PALETTE : (activeLayer.palette ?? DEFAULT_PALETTE));
+                      onLayerChange(activeLayer.id, { palette: 'custom', customPalette: seeded });
+                    } else {
+                      onLayerChange(activeLayer.id, { palette: value });
+                    }
+                  }}>
+                    {getPaletteNames().map(name => (
+                      <option key={name} value={name}>{name.charAt(0).toUpperCase() + name.slice(1)}</option>
+                    ))}
+                    <option value="custom">{t('customPalette')}</option>
+                  </select>
+                  {activeLayer.palette === 'custom' && (
+                    <div className="custom-palette">
+                      <div className="custom-palette-row">
+                        {(activeLayer.customPalette && activeLayer.customPalette.length > 0
+                          ? activeLayer.customPalette
+                          : getPalette(DEFAULT_PALETTE)
+                        ).map((color, colorIdx) => (
+                          <div key={`${activeLayer.id}-color-${colorIdx}`} className="custom-color">
+                            <input type="color" value={color} title={color}
+                              onChange={(e) => {
+                                const base = (activeLayer.customPalette && activeLayer.customPalette.length > 0) ? activeLayer.customPalette : getPalette(DEFAULT_PALETTE);
+                                const next = [...base];
+                                next[colorIdx] = e.target.value;
+                                onLayerChange(activeLayer.id, { customPalette: next });
+                              }}
+                            />
+                            <button className="color-remove" disabled={(activeLayer.customPalette?.length ?? 0) <= 1}
+                              onClick={() => {
+                                const base = activeLayer.customPalette ?? getPalette(DEFAULT_PALETTE);
+                                if (base.length <= 1) return;
+                                onLayerChange(activeLayer.id, { customPalette: base.filter((_, i) => i !== colorIdx) });
+                              }}
+                            >×</button>
+                          </div>
+                        ))}
+                        <button className="color-add" onClick={() => {
+                          const base = activeLayer.customPalette ?? getPalette(DEFAULT_PALETTE);
+                          onLayerChange(activeLayer.id, { customPalette: [...base, '#ffffff'] });
+                        }}>+ {t('addColor')}</button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+              <SliderRange label={t('opacity')} valueDisplay={`${Math.round(activeLayer.opacity * 100)}%`}
+                min={0} max={1} step={0.05} value={activeLayer.opacity}
+                onChange={(value) => onLayerChange(activeLayer.id, { opacity: value })}
+              />
+              <SliderSelect label={t('blendMode')} value={activeLayer.blendMode}
+                onChange={(value) => onLayerChange(activeLayer.id, { blendMode: value })}
+                options={BLEND_MODES.map(m => ({ value: m.value, label: t(m.labelKey) }))}
+              />
+            </SidebarSection>
 
-            <EffectParamsPanel
-              layer={activeLayer}
-              onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })}
-            />
+            {activeLayer.layerType === 'effect' && (
+              <EffectParamsPanel
+                layer={activeLayer}
+                onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })}
+              />
+            )}
 
             <AudioSidebarSection
               sensitivity={activeLayer.layerSensitivity ?? 1}
