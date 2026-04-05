@@ -35,7 +35,6 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       id: p.id,
       name: p.name,
       audioFileName: p.audioFileName,
-      settings: safeParseJson(p.settings),
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
     }));

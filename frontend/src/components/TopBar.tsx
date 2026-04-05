@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import { FilePlus, Save, LogIn, LogOut, X, FolderOpenDot, Settings, HelpCircle } from 'lucide-react';
-import { api, type User, type Project } from '../api/client.js';
+import { api, type User, type Project, type ProjectSummary } from '../api/client.js';
 import { isLang, langObjects, useT } from '../i18n/index.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { THEMES, useTheme, type Theme } from '../theme.js';
@@ -12,11 +12,12 @@ import Modal from './Modal.js';
 
 interface TopBarProps {
   user: User | null;
+  authLoading: boolean;
   onAuthRequest: () => void;
   currentProject: Project | null;
   projectName: string;
   onProjectNameChange: (name: string) => void;
-  onProjectLoad: (project: Project) => void;
+  onProjectNavigate: (id: string) => void;
   onProjectSave: (name: string) => Promise<void>;
   onProjectClear: () => void;
   renderState: RenderJobState;
@@ -41,11 +42,12 @@ const RenderSpinner = ({ text }: { text: string }) => {
 
 export default function TopBar({
   user,
+  authLoading,
   onAuthRequest,
   currentProject,
   projectName,
   onProjectNameChange,
-  onProjectLoad,
+  onProjectNavigate,
   onProjectSave,
   onProjectClear,
   renderState,
@@ -65,7 +67,7 @@ export default function TopBar({
     'blue': t('themeBlue'),
   };
 
-  const [projects, setProjects] = useState<Project[]>([]);
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const projectsReversed = [...projects].reverse();
   const [loadingList, setLoadingList] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
@@ -80,15 +82,16 @@ export default function TopBar({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const settingsRef = useRef<HTMLDivElement>(null);
 
-  // Load project list when user changes
+  // Load project list once auth is resolved
   useEffect(() => {
+    if (authLoading) return;
     if (!user) { setProjects([]); return; }
     setLoadingList(true);
     api.projects.list()
       .then(setProjects)
       .catch(() => {})
       .finally(() => setLoadingList(false));
-  }, [user]);
+  }, [authLoading, user]);
 
   useClickOutside(dropdownRef, projectsOpen, () => setProjectsOpen(false));
   useClickOutside(settingsRef, settingsOpen, () => setSettingsOpen(false));
@@ -131,8 +134,8 @@ export default function TopBar({
     }
   };
 
-  const handleLoad = (project: Project) => {
-    onProjectLoad(project);
+  const handleLoad = (id: string) => {
+    onProjectNavigate(id);
     setProjectsOpen(false);
   };
 
@@ -238,7 +241,7 @@ export default function TopBar({
                 >
                   <button
                     className="topbar-dropdown-item-load"
-                    onClick={() => handleLoad(p)}
+                    onClick={() => handleLoad(p.id)}
                     title={p.name}
                   >
                     <span className="topbar-dropdown-item-name">{p.name}</span>

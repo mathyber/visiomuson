@@ -80,7 +80,7 @@ export const api = {
       }),
   },
   projects: {
-    list: () => request<Project[]>('/api/projects'),
+    list: () => request<ProjectSummary[]>('/api/projects'),
     get: (id: string) => request<Project>(`/api/projects/${id}`),
     create: (data: Partial<Project>) =>
       request<Project>('/api/projects', { method: 'POST', body: JSON.stringify(data) }),
@@ -180,13 +180,16 @@ export interface User {
   emailVerified?: boolean;
 }
 
-export interface Project {
+export interface ProjectSummary {
   id: string;
   name: string;
   audioFileName?: string;
-  settings: ProjectSettings;
   createdAt: number;
   updatedAt: number;
+}
+
+export interface Project extends ProjectSummary {
+  settings: ProjectSettings;
 }
 
 export interface ProjectSettings {

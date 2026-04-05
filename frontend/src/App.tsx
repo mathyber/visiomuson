@@ -830,6 +830,16 @@ export default function App() {
     }
   }, []);
 
+  const handleProjectNavigate = useCallback(async (id: string) => {
+    window.history.pushState(null, '', `/projects/${id}`);
+    try {
+      const project = await api.projects.get(id);
+      await handleProjectLoad(project);
+    } catch {
+      window.history.replaceState(null, '', '/');
+    }
+  }, [handleProjectLoad]);
+
   // Keep projectName in sync when project loads/clears externally
   useEffect(() => {
     setProjectName(currentProject?.name ?? '');
@@ -1125,11 +1135,12 @@ export default function App() {
 
       <TopBar
         user={user}
+        authLoading={authLoading}
         onAuthRequest={handleAuthRequest}
         currentProject={currentProject}
         projectName={projectName}
         onProjectNameChange={setProjectName}
-        onProjectLoad={handleProjectLoad}
+        onProjectNavigate={handleProjectNavigate}
         onProjectSave={handleProjectSave}
         isDemo={isDemoMode}
         onProjectClear={() => {
