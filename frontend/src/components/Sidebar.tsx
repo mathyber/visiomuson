@@ -1,8 +1,7 @@
 import { useRef, useState, useEffect } from 'react';
 import {
   FolderOpen, Mic, Monitor,
-  RotateCcw,
-  FlipHorizontal, FlipVertical, Circle, Square,
+  RotateCcw, Circle, Square,
 } from 'lucide-react';
 import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
