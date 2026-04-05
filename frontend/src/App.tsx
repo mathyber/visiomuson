@@ -10,16 +10,16 @@ import type { AudioSourceType } from './audio/types.js';
 import { useT } from './i18n/index.js';
 import Sidebar from './components/Sidebar.js';
 import LayersSidebar from './components/LayersSidebar.js';
-import TopBar from './components/TopBar.js';
 import PlayerBar from './components/PlayerBar.js';
 import CanvasArea, { parseRatio, type AspectRatio, type PreviewWidth } from './components/CanvasArea.js';
 import VisualizerWorkerCtor from './visualizer/VisualizerWorker?worker';
 import { useAuth } from './auth/AuthContext.js';
 import { api, type Project, type RenderSettings, type Layer } from './api/client.js';
 import { startOfflineRender } from './offline/OfflineRenderer.js';
-import AuthModal from './components/AuthModal.js';
 import HotkeysModal from './components/HotkeysModal.js';
 import { useToast } from './components/Toast.js';
+import ProjectTopBarActions from './components/ProjectTopBarActions.js';
+import { TopBarSlot } from './components/TopBarSlotContext.js';
 
 export type ExportResolution = 'screen' | '720p' | '1080p' | '1440p' | '4k';
 export type RecordFps = 30 | 60;
@@ -128,8 +128,6 @@ export default function App() {
   // Project
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
   const [projectName, setProjectName] = useState<string>('');
-  const [showAuthModal, setShowAuthModal] = useState(false);
-  const [authResetToken, setAuthResetToken] = useState<string | null>(null);
   const [showHotkeysModal, setShowHotkeysModal] = useState(false);
   const [isDemoMode, setIsDemoMode] = useState(false);
   const isDemoModeRef = useRef(false);
@@ -150,8 +148,6 @@ export default function App() {
 
     if (resetToken) {
       window.history.replaceState({}, '', window.location.pathname);
-      setAuthResetToken(resetToken);
-      setShowAuthModal(true);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -563,7 +559,6 @@ export default function App() {
 
   const handleExport = useCallback(async (settings: RenderSettings) => {
     if (!user) {
-      setShowAuthModal(true);
       showToast(t('loginToSave'));
       return;
     }
@@ -872,10 +867,7 @@ export default function App() {
     }
 
     if (authLoading) return;
-    if (!user) {
-      setShowAuthModal(true);
-      return;
-    }
+    if (!user) return;
     urlProjectAttemptedRef.current = true;
     api.projects.get(pendingUrlProjectId)
       .then(project => handleProjectLoad(project))
@@ -916,7 +908,6 @@ export default function App() {
 
   const handleProjectSave = useCallback(async (name: string) => {
     if (!user) {
-      setShowAuthModal(true);
       showToast(t('loginToSave'));
       return;
     }
@@ -939,11 +930,6 @@ export default function App() {
     if (debounceTimerRef.current) return; // user is still actively changing
     await handleProjectSave(projectName || currentProject.name);
   }, [currentProject, user, projectName, handleProjectSave]);
-
-  // Opens the auth modal — only called when the user is a guest and wants to log in
-  const handleAuthRequest = useCallback(() => {
-    setShowAuthModal(true);
-  }, []);
 
   const handleUndo = useCallback(() => {
     const h = historyRef.current;
@@ -978,7 +964,7 @@ export default function App() {
   }, []);
 
   const handleGlobalSave = useCallback(async () => {
-    if (!user) { setShowAuthModal(true); return; }
+    if (!user) return;
     await handleProjectSave(projectName || t('untitledProject'));
   }, [user, projectName, handleProjectSave, t]);
 
@@ -1124,50 +1110,43 @@ export default function App() {
     height: renderH,
   };
 
+  const handleProjectClear = () => {
+    setCurrentProject(null);
+    setProjectName('');
+    setIsDemoMode(false);
+    setLayers([{ id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM }, visible: true }]);
+    setBackgroundColor('#0a0a0f');
+    setSensitivity(1);
+    setSmoothing(0.8);
+    setAspectRatio('16:9');
+    setTransform({ ...DEFAULT_TRANSFORM });
+    audioManagerRef.current?.setSensitivity(1);
+    audioManagerRef.current?.setSmoothing(0.8);
+    historyRef.current = [];
+    isDirtyRef.current = false;
+    isFirstDebounceRef.current = true;
+    window.history.replaceState(null, '', '/');
+  };
+
   return (
     <div id="app">
-      {showAuthModal && (
-        <AuthModal
-          onClose={() => { setShowAuthModal(false); setAuthResetToken(null); }}
-          resetToken={authResetToken ?? undefined}
-          onToast={showToast}
+      <TopBarSlot>
+        <ProjectTopBarActions
+          currentProject={currentProject}
+          projectName={projectName}
+          onProjectNameChange={setProjectName}
+          onProjectNavigate={handleProjectNavigate}
+          onProjectSave={handleProjectSave}
+          onProjectClear={handleProjectClear}
+          renderState={renderState}
+          isDemo={isDemoMode}
+          isRecording={isRecording}
+          recDurationMs={recDurationMs}
         />
-      )}
+      </TopBarSlot>
       {showHotkeysModal && (
         <HotkeysModal onClose={() => setShowHotkeysModal(false)} />
       )}
-
-      <TopBar
-        user={user}
-        authLoading={authLoading}
-        onAuthRequest={handleAuthRequest}
-        currentProject={currentProject}
-        projectName={projectName}
-        onProjectNameChange={setProjectName}
-        onProjectNavigate={handleProjectNavigate}
-        onProjectSave={handleProjectSave}
-        isDemo={isDemoMode}
-        onProjectClear={() => {
-          setCurrentProject(null);
-          setProjectName('');
-          setIsDemoMode(false);
-          setLayers([{ id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM }, visible: true }]);
-          setBackgroundColor('#0a0a0f');
-          setSensitivity(1);
-          setSmoothing(0.8);
-          setAspectRatio('16:9');
-          setTransform({ ...DEFAULT_TRANSFORM });
-          audioManagerRef.current?.setSensitivity(1);
-          audioManagerRef.current?.setSmoothing(0.8);
-          historyRef.current = [];
-          isDirtyRef.current = false;
-          isFirstDebounceRef.current = true;
-          window.history.replaceState(null, '', '/');
-        }}
-        renderState={renderState}
-        isRecording={isRecording}
-        recDurationMs={recDurationMs}
-      />
       <div id="main">
         <div className={`sidebar-wrapper sidebar-wrapper--left${leftSidebarOpen ? '' : ' closed'}`}>
           <Sidebar

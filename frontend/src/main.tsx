@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { LangProvider } from './i18n/index.js';
 import { AuthProvider } from './auth/AuthContext.js';
 import { ToastProvider } from './components/Toast.js';
-import App from './App.js';
+import Router from './router.js';
 import { initTheme } from './theme.js';
 import './styles.css';
 
@@ -17,7 +17,7 @@ createRoot(rootEl).render(
     <AuthProvider>
       <LangProvider>
         <ToastProvider>
-          <App />
+          <Router />
         </ToastProvider>
       </LangProvider>
     </AuthProvider>

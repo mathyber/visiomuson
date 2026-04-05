@@ -1,0 +1,37 @@
+import { createBrowserRouter, RouterProvider, Outlet, Navigate } from 'react-router-dom';
+import { useAuth } from './auth/AuthContext.js';
+import RootLayout from './components/RootLayout.js';
+import App from './App.js';
+import AppPage from './pages/AppPage.js';
+
+function AuthLayout() {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (!user) return <Navigate to="/" replace />;
+  return <Outlet />;
+}
+
+const router = createBrowserRouter([
+  {
+    element: <RootLayout />,
+    children: [
+      {
+        path: '/',
+        element: <App />,
+      },
+      {
+        element: <AuthLayout />,
+        children: [
+          {
+            path: '/app',
+            element: <AppPage />,
+          },
+        ],
+      },
+    ],
+  },
+]);
+
+export default function Router() {
+  return <RouterProvider router={router} />;
+}
