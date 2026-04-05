@@ -406,6 +406,52 @@ html, body, #root {
   scrollbar-color: var(--border) transparent;
 }
 
+#right-sidebar {
+  width: var(--sidebar-w);
+  flex-shrink: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+}
+
+.layers-panel {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+  min-height: 0;
+}
+
+.layers-panel--top {
+  flex-shrink: 0;
+}
+
+.layers-panel--bottom {
+  flex: 1 1 0;
+}
+
+.layers-divider {
+  flex-shrink: 0;
+  height: 5px;
+  background: var(--border);
+  cursor: row-resize;
+  transition: background 0.15s;
+}
+
+.layers-divider:hover {
+  background: var(--accent, #6c6cff);
+}
+
+.layers-empty-state {
+  padding: 16px 12px;
+  font-size: 11px;
+  color: var(--text-dim);
+  text-align: center;
+}
+
 .sb-section {
   padding: 10px 12px;
   border-bottom: 1px solid var(--border);

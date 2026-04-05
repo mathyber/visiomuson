@@ -8,6 +8,7 @@ import { VideoRecorder } from './recorder/VideoRecorder.js';
 import type { AudioSourceType } from './audio/types.js';
 import { useT } from './i18n/index.js';
 import Sidebar from './components/Sidebar.js';
+import LayersSidebar from './components/LayersSidebar.js';
 import TopBar from './components/TopBar.js';
 import PlayerBar from './components/PlayerBar.js';
 import CanvasArea, { parseRatio, type AspectRatio, type PreviewWidth } from './components/CanvasArea.js';
@@ -1169,7 +1170,6 @@ export default function App() {
           sourceType={sourceType}
           isMicActive={isMicActive}
           isRecording={isRecording}
-          layers={layers}
           sensitivity={sensitivity}
           smoothing={smoothing}
           aspectRatio={aspectRatio}
@@ -1180,14 +1180,6 @@ export default function App() {
           onSmoothingChange={handleSmoothingChange}
           backgroundColor={backgroundColor}
           onBackgroundColorChange={setBackgroundColor}
-          onLayerAdd={handleLayerAdd}
-          onLayerRemove={handleLayerRemove}
-          onLayerCopy={handleLayerCopy}
-          onLayerChange={handleLayerChange}
-          onLayerReorder={handleLayerReorder}
-          onImageUpload={handleImageUpload}
-          activeLayerId={activeLayerId}
-          onLayerSelect={setActiveLayerId}
           onAspectRatioChange={setAspectRatio}
           transform={transform}
           onTransformChange={(t) => setTransform(prev => ({ ...prev, ...t }))}
@@ -1236,6 +1228,17 @@ export default function App() {
             onShowHotkeys={() => setShowHotkeysModal(true)}
           />
         </div>
+        <LayersSidebar
+          layers={layers}
+          activeLayerId={activeLayerId}
+          onLayerSelect={setActiveLayerId}
+          onLayerAdd={handleLayerAdd}
+          onLayerRemove={handleLayerRemove}
+          onLayerCopy={handleLayerCopy}
+          onLayerChange={handleLayerChange}
+          onLayerReorder={handleLayerReorder}
+          onImageUpload={handleImageUpload}
+        />
       </div>
     </div>
   );
