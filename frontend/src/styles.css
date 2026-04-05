@@ -951,6 +951,7 @@ select:focus {
   display: flex;
   align-items: center;
   gap: 0;
+  margin-right: 10px;
 }
 
 .ar-input {
@@ -958,14 +959,15 @@ select:focus {
   min-width: 0;
   height: var(--control-h);
   padding: 0 6px;
-  border: 1px solid var(--border);
+  border: none;
   border-radius: 0;
-  background: var(--surface2);
+  background: none;
   color: var(--text);
   font-size: 12px;
   outline: none;
   text-align: center;
-  max-width: 50px;
+  max-width: 35px;
+  font-weight: bold;
 }
 
 .ar-input::-webkit-outer-spin-button,
@@ -974,13 +976,14 @@ select:focus {
 }
 
 .ar-input:focus {
-  border-color: var(--accent);
+  border: 1px solid var(--accent);
   z-index: 1;
   position: relative;
+  background: var(--surface2);
 }
 
 .ar-sep {
-  padding: 0 4px;
+  padding: 0 2px 3px;
   color: var(--text-dim);
   font-size: 14px;
   font-weight: 700;

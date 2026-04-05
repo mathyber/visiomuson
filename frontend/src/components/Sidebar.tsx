@@ -492,21 +492,46 @@ export default function Sidebar({
         <div className="sb-ctrl-row">
           <span className="sb-ctrl-label">{t('background')}</span>
           <div className="sb-row" style={{ gap: '8px', flex: 1 }}>
+            <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+              {backgroundColor.toUpperCase()}
+            </span>
             <input
               type="color"
               value={backgroundColor}
               onChange={(e) => onBackgroundColorChange(e.target.value)}
               title={backgroundColor}
             />
-            <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>
-              {backgroundColor.toUpperCase()}
-            </span>
           </div>
         </div>
 
         <SliderRow label={t('aspectRatio')}>
           <>
             <div className="btn-group">
+              <div className="ar-fields">
+                <input
+                  className="ar-input"
+                  type="number"
+                  min="1"
+                  value={arW}
+                  onChange={(e) => {
+                    const v = Math.max(1, parseInt(e.target.value) || 1);
+                    setArW(v);
+                    handleArField(v, arH);
+                  }}
+                />
+                <span className="ar-sep">:</span>
+                <input
+                  className="ar-input"
+                  type="number"
+                  min="1"
+                  value={arH}
+                  onChange={(e) => {
+                    const v = Math.max(1, parseInt(e.target.value) || 1);
+                    setArH(v);
+                    handleArField(arW, v);
+                  }}
+                />
+              </div>
               {ASPECT_RATIOS.map((ar) => (
                 <button
                   key={ar}
@@ -517,31 +542,6 @@ export default function Sidebar({
                   {ar}
                 </button>
               ))}
-            </div>
-            <div className="ar-fields">
-              <input
-                className="ar-input"
-                type="number"
-                min="1"
-                value={arW}
-                onChange={(e) => {
-                  const v = Math.max(1, parseInt(e.target.value) || 1);
-                  setArW(v);
-                  handleArField(v, arH);
-                }}
-              />
-              <span className="ar-sep">:</span>
-              <input
-                className="ar-input"
-                type="number"
-                min="1"
-                value={arH}
-                onChange={(e) => {
-                  const v = Math.max(1, parseInt(e.target.value) || 1);
-                  setArH(v);
-                  handleArField(arW, v);
-                }}
-              />
             </div>
           </>
         </SliderRow>
@@ -1323,7 +1323,7 @@ export default function Sidebar({
       </SidebarSection>
 
       {/* ── Output ── */}
-      <SidebarSection title={t('sectionOutput')}>
+      <SidebarSection title={t('sectionOutput')} defaultOpen={false}>
         <VideoSettingsControls
           resolution={exportResolution}
           resolutionOptions={EXPORT_RESOLUTIONS}
