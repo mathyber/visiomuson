@@ -38,8 +38,10 @@ export default function RootLayout() {
 
   return (
     <TopBarSlotProvider openAuthModal={openAuthModal}>
-      <TopBar onAuthRequest={openAuthModal} />
-      <Outlet />
+      <div id="root-layout">
+        <TopBar onAuthRequest={openAuthModal} />
+        <Outlet />
+      </div>
       {showAuthModal && (
         <AuthModal
           onClose={() => { setShowAuthModal(false); setAuthResetToken(null); }}
