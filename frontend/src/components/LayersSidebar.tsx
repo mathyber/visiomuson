@@ -1,6 +1,6 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
 import {
-  BarChart2, ImagePlus, Type, Copy, X, RotateCcw,
+  BarChart2, ImagePlus, Type, Copy, X,
   Eye, EyeOff,
   AlignLeft, AlignCenter, AlignRight,
 } from 'lucide-react';
@@ -16,9 +16,9 @@ import EffectPickerModal from './EffectPickerModal.js';
 import ToggleSwitch from './ToggleSwitch.js';
 import type { Layer } from '../api/client.js';
 import { EFFECT_REGISTRY, effectNames, getEffectDefaults, getEffectSchema, type EffectName } from '@shared/effects/registry.js';
-import { SliderRange, SliderSelect, SliderValueWithReset } from './Sidebar.js';
+import { SliderRange, SliderSelect } from './Sidebar.js';
 import type { Bias, EffectLayerPreviewData } from './Sidebar.js';
-import { Crop, CropSidebarSection, Transform, TransformSidebarSection } from './Transform.js';
+import { CropSidebarSection, TransformSidebarSection } from './Transform.js';
 import { AudioSidebarSection } from './AudioSettings.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
