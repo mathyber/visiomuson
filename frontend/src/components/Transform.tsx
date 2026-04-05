@@ -1,7 +1,8 @@
-import { FlipHorizontal, FlipVertical } from "lucide-react";
+import { FlipHorizontal, FlipVertical, RotateCcw } from "lucide-react";
 import { TranslationKey, useT } from "../i18n";
-import { DEFAULT_TRANSFORM, type EffectTransform } from "../visualizer/transform";
+import { CROP_DEFAULTS, DEFAULT_TRANSFORM, type EffectTransform } from "../visualizer/transform";
 import { SliderRange, SliderValueWithReset } from "./Sidebar";
+import SidebarSection from "./SidebarSection";
 
 type GetValueString = (value: number) => string;
 
@@ -184,4 +185,58 @@ export function Crop({
             ))}
         </>
     );
+}
+
+export function TransformSidebarSection({
+    onChange,
+    transform,
+    label
+} : {
+    onChange: TransformOnChange;
+    transform: EffectTransform;
+    label: TranslationKey;
+}) {
+    const { t } = useT();
+
+    return <SidebarSection title={t(label)} actions={
+        <button
+            className="sb-reset-btn btn-icon"
+            title={t('resetTransform')}
+            onClick={() => onChange({ ...DEFAULT_TRANSFORM })}
+        >
+            <RotateCcw size={12} />
+        </button>
+    }>
+        <Transform
+            form={transform}
+            onChange={onChange}
+        />
+    </SidebarSection>
+}
+
+export function CropSidebarSection({
+    crop,
+    onChange,
+    label
+} : {
+    crop: Partial<Record<CropKey, number>>;
+    onChange: CropOnChange;
+    label: TranslationKey;
+}) {
+    const { t } = useT();
+
+    return <SidebarSection title={t(label)} actions={
+        <button
+            className="sb-reset-btn btn-icon"
+            title={t('resetTransform')}
+            onClick={() => onChange({ ...CROP_DEFAULTS })}
+        >
+            <RotateCcw size={12} />
+        </button>
+    }>
+        <Crop
+            form={crop}
+            onChange={onChange}
+        />
+    </SidebarSection>
 }

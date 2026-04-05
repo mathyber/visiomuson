@@ -18,7 +18,7 @@ import type { Layer } from '../api/client.js';
 import { EFFECT_REGISTRY, effectNames, getEffectDefaults, getEffectSchema, type EffectName } from '@shared/effects/registry.js';
 import { SliderRange, SliderSelect, SliderValueWithReset } from './Sidebar.js';
 import type { Bias, EffectLayerPreviewData } from './Sidebar.js';
-import { Crop, Transform } from './Transform.js';
+import { Crop, CropSidebarSection, Transform, TransformSidebarSection } from './Transform.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 
@@ -557,23 +557,17 @@ export default function LayersSidebar({
               onChange={(value) => onLayerChange(activeLayer.id, { layerSmoothing: value })}
             />
 
-            <div className="layer-transform">
-              <div className="layer-transform-header">
-                <span className="layer-transform-title">{t('layerTransform')}</span>
-                <button className="sb-reset-btn btn-icon" title={t('resetTransform')}
-                  onClick={() => onLayerChange(activeLayer.id, { transform: { ...DEFAULT_TRANSFORM } })}>
-                  <RotateCcw size={12} />
-                </button>
-              </div>
-              <Transform
-                form={activeLayer.transform ?? DEFAULT_TRANSFORM}
-                onChange={(patch) => onLayerChange(activeLayer.id, { transform: { ...patch } })}
-              />
-              <Crop
-                form={activeLayer}
-                onChange={(patch) => onLayerChange(activeLayer.id, { ...patch })}
-              />
-            </div>
+            <TransformSidebarSection 
+              transform={activeLayer.transform ?? DEFAULT_TRANSFORM}
+              onChange={(patch) => onLayerChange(activeLayer.id, { transform: { ...patch } })}
+              label='layerTransform'
+            />
+
+            <CropSidebarSection
+              crop={activeLayer}
+              onChange={(patch) => onLayerChange(activeLayer.id, { ...patch })}
+              label='layerCrop'
+            />
           </div>
         ) : (
           <div className="layers-empty-state">{t('selectLayerToEdit')}</div>

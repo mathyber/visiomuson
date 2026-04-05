@@ -14,7 +14,7 @@ import VideoSettingsControls from './VideoSettingsControls.js';
 import SidebarSection from './SidebarSection.js';
 import type { RenderSettings } from '../api/client.js';
 import type { EffectName } from '@shared/effects/registry.js';
-import { Transform } from './Transform.js';
+import { Transform, TransformSidebarSection } from './Transform.js';
 
 const EXPORT_RESOLUTIONS: ExportResolution[] = ['screen', '720p', '1080p', '1440p', '4k'];
 const RECORD_FPS_OPTIONS: RecordFps[] = [30, 60];
@@ -355,21 +355,11 @@ export default function Sidebar({
 
 
       {/* ── Transform ── */}
-      <SidebarSection title={t('sectionTransform')} actions={
-        <button
-          className="sb-reset-btn btn-icon"
-          title={t('resetTransform')}
-          onClick={() => onTransformChange({ ...DEFAULT_TRANSFORM })}
-        >
-          <RotateCcw size={12} />
-        </button>
-      }>
-
-        <Transform
-          form={transform}
-          onChange={onTransformChange}
-        />
-      </SidebarSection>
+      <TransformSidebarSection 
+        onChange={onTransformChange}
+        transform={transform}
+        label='sectionTransform'
+      />
 
       {/* ── Output ── */}
       <SidebarSection title={t('sectionOutput')} defaultOpen={false}>

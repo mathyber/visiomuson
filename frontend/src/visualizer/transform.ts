@@ -26,3 +26,10 @@ export interface CropSettings {
   cropTop: number;
   cropBottom: number;
 }
+
+export const CROP_DEFAULTS: CropSettings = {
+  cropLeft: 0,
+  cropRight: 0,
+  cropTop: 0,
+  cropBottom: 0,
+};
