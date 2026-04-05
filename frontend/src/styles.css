@@ -2141,6 +2141,95 @@ select:focus {
   color: var(--text);
 }
 
+/* ── Font select dropdown ── */
+.font-select {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.font-select-trigger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: var(--control-h);
+  padding: 0 8px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 12px;
+  min-width: 0;
+  outline: none;
+}
+
+.font-select-trigger:focus {
+  border-color: var(--accent);
+}
+
+.font-select-trigger-label {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.font-select-chevron {
+  flex-shrink: 0;
+  font-size: 10px;
+  opacity: 0.6;
+  font-family: sans-serif;
+}
+
+.font-select-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  z-index: 200;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+}
+
+.font-select-group + .font-select-group {
+  border-top: 1px solid var(--border);
+}
+
+.font-select-group-label {
+  padding: 4px 8px 2px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.45;
+  font-family: sans-serif;
+}
+
+.font-select-option {
+  padding: 5px 10px;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.font-select-option:hover {
+  background: var(--surface);
+}
+
+.font-select-option.active {
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
 /* ── Layers section actions ── */
 .sb-section-actions {
   display: flex;

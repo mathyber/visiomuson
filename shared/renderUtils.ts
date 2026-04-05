@@ -228,8 +228,7 @@ export function drawText(
 
   const textDecoration = layer.textDecoration ?? 'none';
   if (textDecoration !== 'none') {
-    c.strokeStyle = layer.textColor ?? '#ffffff';
-    c.lineWidth = Math.max(1, fontSize * 0.05);
+    const decorLineWidth = Math.max(1, fontSize * 0.05);
     for (let i = 0; i < lines.length; i++) {
       const lineY = startY + i * lineHeight;
       const tw = c.measureText(lines[i]).width;
@@ -237,6 +236,18 @@ export function drawText(
       if (textAlign === 'center') lx = x - tw / 2;
       else if (textAlign === 'right') lx = x - tw;
       const decorY = textDecoration === 'underline' ? lineY + fontSize * 0.55 : lineY;
+      if (layer.textStrokeEnabled) {
+        c.strokeStyle = toRgba(layer.textStrokeColor ?? '#000000', layer.textStrokeOpacity ?? 1);
+        c.lineWidth = decorLineWidth + Math.max(1, (layer.textStrokeWidth ?? 3) * (h / 1080));
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(lx, decorY);
+        c.lineTo(lx + tw, decorY);
+        c.stroke();
+      }
+      c.strokeStyle = layer.textColor ?? '#ffffff';
+      c.lineWidth = decorLineWidth;
+      c.lineCap = 'butt';
       c.beginPath();
       c.moveTo(lx, decorY);
       c.lineTo(lx + tw, decorY);

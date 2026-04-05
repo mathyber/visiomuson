@@ -7,6 +7,7 @@ import {
 import { IconWithPlus } from './IconWithPlus.js';
 import imageCompression from 'browser-image-compression';
 import { FONTS } from '../visualizer/fonts.js';
+import { ensureFont } from '../visualizer/fontLoader.js';
 import { getPaletteNames, getPalette, DEFAULT_PALETTE } from '../visualizer/palettes.js';
 import { useT } from '../i18n/index.js';
 import { useToast } from './Toast.js';
@@ -75,15 +76,60 @@ async function compressImageToLimit(file: File): Promise<{ file: File; compresse
   throw new Error('image_too_large');
 }
 
-function FontItems({ label, typeName }: { label: string; typeName: string }) {
+function FontSelect({ value, onChange }: { value: string; onChange: (family: string) => void }) {
   const { t } = useT();
-  const fontsArray = FONTS.filter(f => f.source === typeName);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    for (const f of FONTS) ensureFont(f.family);
+  }, [open]);
+
+  const groups = [
+    { labelKey: 'fontGroupSystem' as const, fonts: FONTS.filter(f => f.source === 'system') },
+    { labelKey: 'fontGroupBuiltin' as const, fonts: FONTS.filter(f => f.source === 'builtin') },
+    { labelKey: 'fontGroupGoogle' as const, fonts: FONTS.filter(f => f.source === 'google') },
+  ].filter(g => g.fonts.length > 0);
+
+  const currentFont = FONTS.find(f => f.family === value);
+
   return (
-    !!fontsArray.length && <optgroup label={t(label as Parameters<typeof t>[0])}>
-      {fontsArray.map(f => (
-        <option key={f.family} value={f.family}>{f.label}</option>
-      ))}
-    </optgroup>
+    <div className="font-select" ref={ref}>
+      <button className="font-select-trigger" onClick={() => setOpen(o => !o)} style={{ fontFamily: value }}>
+        <span className="sb-font-preview" style={{ fontFamily: value }}>Aa</span>
+        <span className="font-select-trigger-label">{currentFont?.label ?? value}</span>
+        <span className="font-select-chevron">▾</span>
+      </button>
+      {open && (
+        <div className="font-select-dropdown">
+          {groups.map(g => (
+            <div key={g.labelKey} className="font-select-group">
+              <div className="font-select-group-label">{t(g.labelKey)}</div>
+              {g.fonts.map(f => (
+                <div
+                  key={f.family}
+                  className={`font-select-option${f.family === value ? ' active' : ''}`}
+                  style={{ fontFamily: f.family }}
+                  onMouseDown={() => { onChange(f.family); setOpen(false); }}
+                >
+                  {f.label}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -326,12 +372,7 @@ export default function LayersSidebar({
                 <SidebarSection title={t('textStyle')}>
                   <div className="sb-slider-row">
                     <span className="sb-slider-label"><span>{t('textFont')}</span></span>
-                    <span className="sb-font-preview" style={{ fontFamily: activeLayer.fontFamily ?? 'Arial' }}>Aa</span>
-                    <select value={activeLayer.fontFamily ?? 'Arial'} onChange={e => onLayerChange(activeLayer.id, { fontFamily: e.target.value })}>
-                      <FontItems label="fontGroupSystem" typeName="system" />
-                      <FontItems label="fontGroupBuiltin" typeName="builtin" />
-                      <FontItems label="fontGroupGoogle" typeName="google" />
-                    </select>
+                    <FontSelect value={activeLayer.fontFamily ?? 'Arial'} onChange={v => onLayerChange(activeLayer.id, { fontFamily: v })} />
                   </div>
                   <div className="sb-slider-row">
                     <span className="sb-slider-label">
