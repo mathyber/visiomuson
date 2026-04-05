@@ -28,15 +28,15 @@ const IMAGE_MAX_SIZES = [4096, 3072, 2560, 2048, 1536, 1024];
 const SPLIT_KEY = 'layers-split-percent';
 const BLEND_MODES = [
   { value: 'source-over', labelKey: 'blendNormal' },
-  { value: 'screen',      labelKey: 'blendScreen' },
-  { value: 'lighter',     labelKey: 'blendLighter' },
-  { value: 'multiply',    labelKey: 'blendMultiply' },
+  { value: 'screen', labelKey: 'blendScreen' },
+  { value: 'lighter', labelKey: 'blendLighter' },
+  { value: 'multiply', labelKey: 'blendMultiply' },
 ] as const;
 const IMAGE_FIT_OPTIONS = [
   { value: 'contain', labelKey: 'fitContain' },
-  { value: 'cover',   labelKey: 'fitCover' },
-  { value: 'fill',    labelKey: 'fitFill' },
-  { value: 'none',    labelKey: 'fitNone' },
+  { value: 'cover', labelKey: 'fitCover' },
+  { value: 'fill', labelKey: 'fitFill' },
+  { value: 'none', labelKey: 'fitNone' },
 ] as const;
 
 export type { Bias, EffectLayerPreviewData };
@@ -88,12 +88,13 @@ function FontItems({ label, typeName }: { label: string; typeName: string }) {
 }
 
 function EffectParamsPanel({
-  layer, lang, onChange,
+  layer,
+  onChange,
 }: {
   layer: Layer;
-  lang: 'en' | 'ru';
   onChange: (params: Record<string, unknown>) => void;
 }) {
+  const { t, lang } = useT();
   const effectName = (layer.effect ?? 'spectrum') as EffectName;
   const schema = getEffectSchema(effectName);
   if (!schema || Object.keys(schema).length === 0) return null;
@@ -102,7 +103,7 @@ function EffectParamsPanel({
   const set = (key: string, value: unknown) => onChange({ ...current, [key]: value });
 
   return (
-    <div className="effect-params-panel">
+    <SidebarSection title={t('effectParameters')}>
       {Object.entries(schema).map(([key, def]) => {
         const value = current[key];
         if (def.type === 'number') {
@@ -138,7 +139,7 @@ function EffectParamsPanel({
         }
         return null;
       })}
-    </div>
+    </SidebarSection>
   );
 }
 
@@ -525,9 +526,6 @@ export default function LayersSidebar({
                     </div>
                   </div>
                 )}
-                <EffectParamsPanel layer={activeLayer} lang={lang}
-                  onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })}
-                />
               </>
             )}
 
@@ -538,6 +536,11 @@ export default function LayersSidebar({
             <SliderSelect label={t('blendMode')} value={activeLayer.blendMode}
               onChange={(value) => onLayerChange(activeLayer.id, { blendMode: value })}
               options={BLEND_MODES.map(m => ({ value: m.value, label: t(m.labelKey) }))}
+            />
+
+            <EffectParamsPanel
+              layer={activeLayer}
+              onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })}
             />
 
             <AudioSidebarSection
