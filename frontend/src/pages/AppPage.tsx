@@ -54,7 +54,7 @@ export default function AppPage() {
   };
 
   return (
-    <div className="dashboard">
+    <div className="dashboard scroll-pane">
       <div className="dashboard-header">
         <h1 className="dashboard-title">{t('myProjects')}</h1>
       </div>

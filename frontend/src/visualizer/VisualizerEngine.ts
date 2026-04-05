@@ -353,42 +353,45 @@ export class VisualizerEngine {
     const thumb = new OffscreenCanvas(THUMB_W, THUMB_H);
     const tCtx = thumb.getContext('2d')!;
 
-    // Fresh frame available — just downscale, invisible to user
+    // Fresh frame available — downscale with global transform applied
     const msSinceFrame = performance.now() - this.lastFrameTime;
     if (this.workingCanvas && msSinceFrame < 2000) {
+      tCtx.save();
+      applyTransform(tCtx as unknown as Ctx2D, this.globalTransform, THUMB_W, THUMB_H);
       tCtx.drawImage(this.workingCanvas, 0, 0, THUMB_W, THUMB_H);
+      tCtx.restore();
       return thumb.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
     }
 
-    // No recent audio frame: render synthetic data into a separate offscreen
-    const lw = 1920;
-    const lh = 1080;
-    const offscreen = new OffscreenCanvas(lw, lh);
-    const oCtx = offscreen.getContext('2d')!;
-    oCtx.imageSmoothingQuality = 'high';
-
+    // No recent audio frame: render synthetic data into an intermediate canvas
+    // (layers go there without global transform), then blit with global transform.
+    const mid = new OffscreenCanvas(THUMB_W, THUMB_H);
+    const mCtx = mid.getContext('2d')!;
     const data = makeDemoAudioData();
-    oCtx.fillStyle = this.backgroundColor;
-    oCtx.fillRect(0, 0, lw, lh);
+    mCtx.fillStyle = this.backgroundColor;
+    mCtx.fillRect(0, 0, THUMB_W, THUMB_H);
 
     for (const layer of this.layers) {
       if (layer.visible === false || layer.opacity === 0) continue;
-      oCtx.save();
-      oCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-      oCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
-      applyTransform(oCtx as unknown as Ctx2D, layer.transform ?? DEFAULT_TRANSFORM, lw, lh);
+      mCtx.save();
+      mCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+      mCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+      applyTransform(mCtx as unknown as Ctx2D, layer.transform ?? DEFAULT_TRANSFORM, THUMB_W, THUMB_H);
       if (layer.layerType !== 'text' && layer.layerType !== 'image') {
         const palette = layer.palette === 'custom' && layer.customPalette?.length
           ? layer.customPalette
           : getPalette(layer.palette ?? 'neon');
         const effectName = layer.effect as EffectName;
         const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
-        EFFECTS[effectName]?.draw(oCtx as unknown as Ctx2D, data, lw, lh, palette, effectParams);
+        EFFECTS[effectName]?.draw(mCtx as unknown as Ctx2D, data, THUMB_W, THUMB_H, palette, effectParams);
       }
-      oCtx.restore();
+      mCtx.restore();
     }
 
-    tCtx.drawImage(offscreen, 0, 0, THUMB_W, THUMB_H);
+    tCtx.save();
+    applyTransform(tCtx as unknown as Ctx2D, this.globalTransform, THUMB_W, THUMB_H);
+    tCtx.drawImage(mid, 0, 0);
+    tCtx.restore();
     return thumb.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
   }
 
