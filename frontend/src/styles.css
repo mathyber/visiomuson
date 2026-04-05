@@ -507,6 +507,9 @@ html, body, #root {
   letter-spacing: 0.9px;
   color: var(--text-dim);
   margin-bottom: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sb-label--with-action {
