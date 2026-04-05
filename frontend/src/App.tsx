@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { triggerDownload } from './utils/download.js';
 import { AudioSourceManager } from './audio/AudioSourceManager.js';
@@ -63,6 +64,8 @@ const QUALITY_BITRATES: Record<ExportResolution, Record<Exclude<RecordQuality, '
 
 export default function App() {
   const { showToast } = useToast();
+  const { projectId } = useParams<{ projectId: string }>();
+  const navigate = useNavigate();
   // Imperative refs — audio engine lives outside React
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const loadedFileRef = useRef<File | null>(null);
@@ -152,10 +155,6 @@ export default function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const [pendingUrlProjectId] = useState<string | null>(() => {
-    const m = window.location.pathname.match(/^\/projects\/([^/]+)$/);
-    return m ? m[1] : null;
-  });
   const urlProjectAttemptedRef = useRef(false);
 
   // Undo history
@@ -830,14 +829,14 @@ export default function App() {
   }, []);
 
   const handleProjectNavigate = useCallback(async (id: string) => {
-    window.history.pushState(null, '', `/projects/${id}`);
+    navigate(`/projects/${id}`);
     try {
       const project = await api.projects.get(id);
       await handleProjectLoad(project);
     } catch {
-      window.history.replaceState(null, '', '/');
+      navigate('/', { replace: true });
     }
-  }, [handleProjectLoad]);
+  }, [handleProjectLoad, navigate]);
 
   // Keep projectName in sync when project loads/clears externally
   useEffect(() => {
@@ -849,30 +848,30 @@ export default function App() {
     if (!currentProject) return;
     const path = `/projects/${currentProject.id}`;
     if (window.location.pathname !== path) {
-      window.history.replaceState(null, '', path);
+      navigate(path, { replace: true });
     }
-  }, [currentProject]);
+  }, [currentProject, navigate]);
 
   // Auto-load project from URL after auth resolves
   useEffect(() => {
-    if (!pendingUrlProjectId || urlProjectAttemptedRef.current) return;
+    if (!projectId || urlProjectAttemptedRef.current) return;
 
     // Demo is public — load immediately, no auth needed
-    if (pendingUrlProjectId === 'demo') {
+    if (projectId === 'demo') {
       urlProjectAttemptedRef.current = true;
       api.projects.get('demo')
         .then(project => { handleProjectLoad(project); setIsDemoMode(true); })
-        .catch(() => window.history.replaceState(null, '', '/'));
+        .catch(() => navigate('/', { replace: true }));
       return;
     }
 
     if (authLoading) return;
     if (!user) return;
     urlProjectAttemptedRef.current = true;
-    api.projects.get(pendingUrlProjectId)
+    api.projects.get(projectId)
       .then(project => handleProjectLoad(project))
-      .catch(() => window.history.replaceState(null, '', '/'));
-  }, [authLoading, user, pendingUrlProjectId, handleProjectLoad]);
+      .catch(() => navigate('/', { replace: true }));
+  }, [authLoading, user, projectId, handleProjectLoad, navigate]);
 
   const dataUrlToFile = useCallback(async (dataUrl: string, name: string) => {
     const res = await fetch(dataUrl);
@@ -1125,7 +1124,7 @@ export default function App() {
     historyRef.current = [];
     isDirtyRef.current = false;
     isFirstDebounceRef.current = true;
-    window.history.replaceState(null, '', '/');
+    navigate('/');
   };
 
   return (

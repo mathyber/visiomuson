@@ -20,6 +20,10 @@ const router = createBrowserRouter([
         element: <App />,
       },
       {
+        path: '/projects/:projectId',
+        element: <App />,
+      },
+      {
         element: <AuthLayout />,
         children: [
           {
