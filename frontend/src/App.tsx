@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { triggerDownload } from './utils/download.js';
 import { AudioSourceManager } from './audio/AudioSourceManager.js';
 import { VisualizerEngine } from './visualizer/VisualizerEngine.js';
@@ -92,6 +93,8 @@ export default function App() {
   const [sourceType, setSourceType] = useState<AudioSourceType>('none');
   const [isDragOver, setIsDragOver] = useState(false);
   const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
+  const [leftSidebarOpen, setLeftSidebarOpen] = useState(() => localStorage.getItem('sidebar-left') !== 'false');
+  const [rightSidebarOpen, setRightSidebarOpen] = useState(() => localStorage.getItem('sidebar-right') !== 'false');
   // Visual settings
   const [layers, setLayers] = useState<Layer[]>([
     { id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM }, visible: true },
@@ -1166,40 +1169,49 @@ export default function App() {
         recDurationMs={recDurationMs}
       />
       <div id="main">
-        <Sidebar
-          sourceType={sourceType}
-          isMicActive={isMicActive}
-          isRecording={isRecording}
-          sensitivity={sensitivity}
-          smoothing={smoothing}
-          aspectRatio={aspectRatio}
-          onFileLoad={handleFileLoad}
-          onMicToggle={handleMicToggle}
-          onDisplayToggle={handleDisplayToggle}
-          onSensitivityChange={handleSensitivityChange}
-          onSmoothingChange={handleSmoothingChange}
-          backgroundColor={backgroundColor}
-          onBackgroundColorChange={setBackgroundColor}
-          onAspectRatioChange={setAspectRatio}
-          transform={transform}
-          onTransformChange={(t) => setTransform(prev => ({ ...prev, ...t }))}
-          exportResolution={exportResolution}
-          onExportResolutionChange={setExportResolution}
-          recordFps={recordFps}
-          onRecordFpsChange={setRecordFps}
-          serverExportFps={serverExportFps}
-          onServerExportFpsChange={setServerExportFps}
-          recordQuality={recordQuality}
-          onRecordQualityChange={setRecordQuality}
-          onRecordToggle={handleRecordToggle}
-          renderSettings={renderSettings}
-          renderState={renderState}
-          onExport={handleExport}
-          onRenderReset={handleRenderReset}
-          onCancelRender={handleCancelRender}
-          localRenderState={localRenderState}
-          onLocalExport={handleLocalExport}
-        />
+        <div className={`sidebar-wrapper sidebar-wrapper--left${leftSidebarOpen ? '' : ' closed'}`}>
+          <Sidebar
+            sourceType={sourceType}
+            isMicActive={isMicActive}
+            isRecording={isRecording}
+            sensitivity={sensitivity}
+            smoothing={smoothing}
+            aspectRatio={aspectRatio}
+            onFileLoad={handleFileLoad}
+            onMicToggle={handleMicToggle}
+            onDisplayToggle={handleDisplayToggle}
+            onSensitivityChange={handleSensitivityChange}
+            onSmoothingChange={handleSmoothingChange}
+            backgroundColor={backgroundColor}
+            onBackgroundColorChange={setBackgroundColor}
+            onAspectRatioChange={setAspectRatio}
+            transform={transform}
+            onTransformChange={(t) => setTransform(prev => ({ ...prev, ...t }))}
+            exportResolution={exportResolution}
+            onExportResolutionChange={setExportResolution}
+            recordFps={recordFps}
+            onRecordFpsChange={setRecordFps}
+            serverExportFps={serverExportFps}
+            onServerExportFpsChange={setServerExportFps}
+            recordQuality={recordQuality}
+            onRecordQualityChange={setRecordQuality}
+            onRecordToggle={handleRecordToggle}
+            renderSettings={renderSettings}
+            renderState={renderState}
+            onExport={handleExport}
+            onRenderReset={handleRenderReset}
+            onCancelRender={handleCancelRender}
+            localRenderState={localRenderState}
+            onLocalExport={handleLocalExport}
+          />
+        </div>
+        <button
+          className="sidebar-toggle sidebar-toggle--left"
+          onClick={() => setLeftSidebarOpen(o => { const n = !o; localStorage.setItem('sidebar-left', String(n)); return n; })}
+          title={leftSidebarOpen ? t('hideLeftPanel') : t('showLeftPanel')}
+        >
+          {leftSidebarOpen ? <ChevronLeft size={11} /> : <ChevronRight size={11} />}
+        </button>
         <div id="canvas-column">
           <CanvasArea
             canvasRef={canvasRef}
@@ -1228,17 +1240,26 @@ export default function App() {
             onShowHotkeys={() => setShowHotkeysModal(true)}
           />
         </div>
-        <LayersSidebar
-          layers={layers}
-          activeLayerId={activeLayerId}
-          onLayerSelect={setActiveLayerId}
-          onLayerAdd={handleLayerAdd}
-          onLayerRemove={handleLayerRemove}
-          onLayerCopy={handleLayerCopy}
-          onLayerChange={handleLayerChange}
-          onLayerReorder={handleLayerReorder}
-          onImageUpload={handleImageUpload}
-        />
+        <button
+          className="sidebar-toggle sidebar-toggle--right"
+          onClick={() => setRightSidebarOpen(o => { const n = !o; localStorage.setItem('sidebar-right', String(n)); return n; })}
+          title={rightSidebarOpen ? t('hideRightPanel') : t('showRightPanel')}
+        >
+          {rightSidebarOpen ? <ChevronRight size={11} /> : <ChevronLeft size={11} />}
+        </button>
+        <div className={`sidebar-wrapper sidebar-wrapper--right${rightSidebarOpen ? '' : ' closed'}`}>
+          <LayersSidebar
+            layers={layers}
+            activeLayerId={activeLayerId}
+            onLayerSelect={setActiveLayerId}
+            onLayerAdd={handleLayerAdd}
+            onLayerRemove={handleLayerRemove}
+            onLayerCopy={handleLayerCopy}
+            onLayerChange={handleLayerChange}
+            onLayerReorder={handleLayerReorder}
+            onImageUpload={handleImageUpload}
+          />
+        </div>
       </div>
     </div>
   );

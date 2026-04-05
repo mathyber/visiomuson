@@ -392,6 +392,47 @@ html, body, #root {
    SIDEBAR
    ============================================================ */
 
+.sidebar-wrapper {
+  flex-shrink: 0;
+  overflow: hidden;
+  transition: width 0.22s ease;
+  height: 100%;
+}
+.sidebar-wrapper--left {
+  width: var(--sidebar-w);
+}
+.sidebar-wrapper--right {
+  width: var(--sidebar-w);
+}
+.sidebar-wrapper.closed {
+  width: 0;
+}
+
+.sidebar-toggle {
+  flex-shrink: 0;
+  padding: 1px;
+  height: 100%;
+  background: var(--surface);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
+  transition: background 0.15s, color 0.15s;
+  position: relative;
+}
+.sidebar-toggle:hover {
+  background: var(--surface2);
+  color: var(--accent);
+}
+.sidebar-toggle--left {
+  border-right: 1px solid var(--border);
+}
+.sidebar-toggle--right {
+  border-left: 1px solid var(--border);
+}
+
 #sidebar {
   width: var(--sidebar-w);
   flex-shrink: 0;
@@ -399,7 +440,6 @@ html, body, #root {
   overflow-y: auto;
   overflow-x: hidden;
   background: var(--surface);
-  border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   scrollbar-width: thin;
@@ -412,7 +452,6 @@ html, body, #root {
   height: 100%;
   overflow: hidden;
   background: var(--surface);
-  border-left: 1px solid var(--border);
   display: flex;
   flex-direction: column;
 }
