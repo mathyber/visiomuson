@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback } from 'react';
+import { useRef, useState, useCallback, useEffect } from 'react';
 import {
   BarChart2, ImagePlus, Type, Copy, X, RotateCcw,
   FlipHorizontal, FlipVertical, Eye, EyeOff,
@@ -155,6 +155,7 @@ export default function LayersSidebar({
   const compressNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [compressNoticeLayerId, setCompressNoticeLayerId] = useState<string | null>(null);
   const [effectPickerLayerId, setEffectPickerLayerId] = useState<string | null>(null);
+  const addPendingRef = useRef(false);
   const [splitPercent, setSplitPercent] = useState<number>(() => {
     const stored = localStorage.getItem(SPLIT_KEY);
     return stored ? Math.max(15, Math.min(85, parseFloat(stored))) : 50;
@@ -184,23 +185,31 @@ export default function LayersSidebar({
     window.addEventListener('mouseup', onMouseUp);
   }, []);
 
+  useEffect(() => {
+    if (addPendingRef.current && layers.length > 0) {
+      onLayerSelect?.(layers[layers.length - 1].id);
+      addPendingRef.current = false;
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layers.length]);
+
   const reversedLayers = [...layers].reverse();
   const activeLayer = layers.find(l => l.id === activeLayerId) ?? null;
 
   return (
-    <div id="right-sidebar" ref={containerRef}>
+    <div id="right-sidebar" ref={containerRef} onMouseDown={e => e.stopPropagation()}>
 
       {/* ── Top panel: layer list ── */}
       <div className="layers-panel layers-panel--top" style={{ height: `${splitPercent}%` }}>
-        <SidebarSection title={t('layers')} actions={
+        <SidebarSection title={t('layers')} noCollapse actions={
           <div className="sb-section-actions">
-            <button className="sb-reset-btn btn-icon" title={t('addEffectLayer')} onClick={() => onLayerAdd('effect')}>
+            <button className="sb-reset-btn btn-icon" title={t('addEffectLayer')} onClick={() => { addPendingRef.current = true; onLayerAdd('effect'); }}>
               <IconWithPlus icon={<BarChart2 size={13} />} />
             </button>
-            <button className="sb-reset-btn btn-icon" title={t('addImageLayer')} onClick={() => onLayerAdd('image')}>
+            <button className="sb-reset-btn btn-icon" title={t('addImageLayer')} onClick={() => { addPendingRef.current = true; onLayerAdd('image'); }}>
               <ImagePlus size={13} />
             </button>
-            <button className="sb-reset-btn btn-icon" title={t('addTextLayer')} onClick={() => onLayerAdd('text')}>
+            <button className="sb-reset-btn btn-icon" title={t('addTextLayer')} onClick={() => { addPendingRef.current = true; onLayerAdd('text'); }}>
               <IconWithPlus icon={<Type size={13} />} />
             </button>
           </div>
@@ -277,6 +286,22 @@ export default function LayersSidebar({
 
       {/* ── Bottom panel: layer settings ── */}
       <div className="layers-panel layers-panel--bottom">
+        <div className="layers-bottom-header">
+          {activeLayer && (
+            <span className="layers-bottom-type">
+              {activeLayer.layerType === 'image' ? t('imageLayer') : activeLayer.layerType === 'text' ? t('textLayer') : t('effectLayer')}
+            </span>
+          )}
+          <span className="sb-label">
+            {activeLayer
+              ? activeLayer.layerType === 'image'
+                ? (activeLayer.imageName ?? t('imageLayer'))
+                : activeLayer.layerType === 'text'
+                ? (activeLayer.text?.split('\n')[0].slice(0, 24) || t('textLayer'))
+                : (!!activeLayer.effect && effectLayerPreviewData[activeLayer.effect]?.label[lang]) || t('effectLayer')
+              : '—'}
+          </span>
+        </div>
         {activeLayer ? (
           <div className="layer-body">
             {activeLayer.layerType === 'text' ? (
