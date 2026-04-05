@@ -7,15 +7,15 @@ import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
 import { useToast } from './Toast.js';
 import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
-import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
 import type { ExportResolution, RecordFps, ServerExportFps, RecordQuality, RenderJobState, LocalRenderState } from '../App.js';
 import ExportPanel from './ExportPanel.js';
 import VideoSettingsControls from './VideoSettingsControls.js';
 import SidebarSection from './SidebarSection.js';
 import type { RenderSettings } from '../api/client.js';
 import type { EffectName } from '@shared/effects/registry.js';
-import { Transform, TransformSidebarSection } from './Transform.js';
+import { TransformSidebarSection } from './Transform.js';
 import { AudioSidebarSection } from './AudioSettings.js';
+import { EffectTransform } from '../visualizer/transform.js';
 
 const EXPORT_RESOLUTIONS: ExportResolution[] = ['screen', '720p', '1080p', '1440p', '4k'];
 const RECORD_FPS_OPTIONS: RecordFps[] = [30, 60];
@@ -106,13 +106,15 @@ export function SliderSelect({
   value,
   onChange,
   disabled,
+  options,
   children,
 }: {
   label: React.ReactNode;
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
-  children: React.ReactNode;
+  options?: { value: string; label: React.ReactNode }[];
+  children?: React.ReactNode;
 }) {
   return (
     <SliderRow label={label}>
@@ -121,7 +123,9 @@ export function SliderSelect({
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
       >
-        {children}
+        {options
+          ? options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)
+          : children}
       </select>
     </SliderRow>
   );

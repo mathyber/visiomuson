@@ -26,6 +26,18 @@ type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<Effe
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMAGE_MAX_SIZES = [4096, 3072, 2560, 2048, 1536, 1024];
 const SPLIT_KEY = 'layers-split-percent';
+const BLEND_MODES = [
+  { value: 'source-over', labelKey: 'blendNormal' },
+  { value: 'screen',      labelKey: 'blendScreen' },
+  { value: 'lighter',     labelKey: 'blendLighter' },
+  { value: 'multiply',    labelKey: 'blendMultiply' },
+] as const;
+const IMAGE_FIT_OPTIONS = [
+  { value: 'contain', labelKey: 'fitContain' },
+  { value: 'cover',   labelKey: 'fitCover' },
+  { value: 'fill',    labelKey: 'fitFill' },
+  { value: 'none',    labelKey: 'fitNone' },
+] as const;
 
 export type { Bias, EffectLayerPreviewData };
 
@@ -119,11 +131,9 @@ function EffectParamsPanel({
         }
         if (def.type === 'select') {
           return (
-            <SliderSelect key={key} label={def.label[lang]} value={value as string} onChange={(v) => set(key, v)}>
-              {def.options.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label[lang]}</option>
-              ))}
-            </SliderSelect>
+            <SliderSelect key={key} label={def.label[lang]} value={value as string} onChange={(v) => set(key, v)}
+              options={def.options.map(opt => ({ value: opt.value, label: opt.label[lang] }))}
+            />
           );
         }
         return null;
@@ -446,12 +456,8 @@ export default function LayersSidebar({
                 )}
                 <SliderSelect label={t('imageFit')} value={activeLayer.fit ?? 'contain'}
                   onChange={(value) => onLayerChange(activeLayer.id, { fit: value as Layer['fit'] })}
-                >
-                  <option value="contain">{t('fitContain')}</option>
-                  <option value="cover">{t('fitCover')}</option>
-                  <option value="fill">{t('fitFill')}</option>
-                  <option value="none">{t('fitNone')}</option>
-                </SliderSelect>
+                  options={IMAGE_FIT_OPTIONS.map(o => ({ value: o.value, label: t(o.labelKey) }))}
+                />
                 <div className="sb-row">
                   <span className="sb-slider-label sb-slider-label--full"><span>{t('imagePulse')}</span></span>
                   <ToggleSwitch checked={!!activeLayer.pulse} onChange={v => onLayerChange(activeLayer.id, { pulse: v })} />
@@ -531,12 +537,8 @@ export default function LayersSidebar({
             />
             <SliderSelect label={t('blendMode')} value={activeLayer.blendMode}
               onChange={(value) => onLayerChange(activeLayer.id, { blendMode: value })}
-            >
-              <option value="source-over">{t('blendNormal')}</option>
-              <option value="screen">{t('blendScreen')}</option>
-              <option value="lighter">{t('blendLighter')}</option>
-              <option value="multiply">{t('blendMultiply')}</option>
-            </SliderSelect>
+              options={BLEND_MODES.map(m => ({ value: m.value, label: t(m.labelKey) }))}
+            />
 
             <AudioSidebarSection
               sensitivity={activeLayer.layerSensitivity ?? 1}
