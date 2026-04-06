@@ -11,3 +11,14 @@ backend/.env
 
 # Backend runtime data (user uploads, rendered videos, database)
 backend/data/
+
+# Claude Code local settings
+.claude/
+
+# Playwright MCP temp files (snapshots, logs, screenshots from sessions)
+.playwright-mcp/
+
+# QA agent reports and test screenshots (generated artifacts)
+tests/**/screenshots/
+tests/**/*-report.md
+tests/**/*-RESULTS.md
