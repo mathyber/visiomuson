@@ -2480,6 +2480,28 @@ select:focus {
 }
 
 /* ── LayerTimeline ─────────────────────────────────────────── */
+.lt-wrap {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.lt-wrap--collapsed .lt {
+  height: 20px !important; /* collapsed = axis bar only */
+}
+
+.lt__resize-handle {
+  flex-shrink: 0;
+  height: 5px;
+  background: var(--border);
+  cursor: row-resize;
+  transition: background 0.15s;
+}
+
+.lt__resize-handle:hover {
+  background: var(--accent, #6c6cff);
+}
+
 .lt {
   display: flex;
   border-top: 1px solid var(--border);
@@ -2495,6 +2517,24 @@ select:focus {
   border-right: 1px solid var(--border);
   background: var(--surface);
   z-index: 3;
+}
+
+.lt__collapse-btn {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-dim);
+  transition: color 0.15s, background 0.15s;
+}
+
+.lt__collapse-btn:hover {
+  color: var(--accent);
+  background: var(--surface2);
 }
 
 .lt__labels-body {

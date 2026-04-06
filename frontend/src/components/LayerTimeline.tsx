@@ -1,4 +1,5 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { Layer } from '../api/client.js';
 import { EFFECT_REGISTRY, type EffectName } from '@shared/effects/registry.js';
 import { useT, type TranslationKey } from '../i18n/index.js';
@@ -9,6 +10,11 @@ const MIN_DURATION = 0.1;
 const AXIS_HEIGHT = 20;
 const SCROLLBAR_H = 8;
 const MAX_VISIBLE_ROWS = 8;
+const RESIZE_HANDLE_H = 5;
+const MIN_PANEL_H = ROW_HEIGHT + AXIS_HEIGHT + SCROLLBAR_H + 2;
+
+const LS_COLLAPSED = 'timeline-collapsed';
+const LS_HEIGHT    = 'timeline-height';
 
 function formatTime(secs: number): string {
   const m = Math.floor(secs / 60);
@@ -47,8 +53,53 @@ export default function LayerTimeline({
   const { t, lang } = useT();
   const scrollRef = useRef<HTMLDivElement>(null);
   const labelsBodyRef = useRef<HTMLDivElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
   const effectiveDuration = duration > 0 ? duration : 60;
+
+  // Collapse state
+  const [collapsed, setCollapsed] = useState<boolean>(() => localStorage.getItem(LS_COLLAPSED) === 'true');
+
+  // User-controlled height (null = auto based on layer count)
+  const [userHeight, setUserHeight] = useState<number | null>(() => {
+    const stored = localStorage.getItem(LS_HEIGHT);
+    if (!stored) return null;
+    const v = parseInt(stored, 10);
+    return isNaN(v) ? null : v;
+  });
+
+  const toggleCollapsed = useCallback(() => {
+    setCollapsed(c => {
+      const next = !c;
+      localStorage.setItem(LS_COLLAPSED, String(next));
+      return next;
+    });
+  }, []);
+
+  // Resize handle drag
+  const handleResizeMouseDown = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    const startY = e.clientY;
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const startH = wrap.getBoundingClientRect().height - RESIZE_HANDLE_H;
+
+    const onMove = (ev: MouseEvent) => {
+      const delta = startY - ev.clientY; // dragging up = taller
+      const newH = Math.max(MIN_PANEL_H, startH + delta);
+      setUserHeight(newH);
+    };
+    const onUp = () => {
+      setUserHeight(h => {
+        if (h !== null) localStorage.setItem(LS_HEIGHT, String(h));
+        return h;
+      });
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  }, []);
 
   // Derived: total virtual width of the track area
   const trackAreaRef = useRef<HTMLDivElement>(null);
@@ -84,7 +135,6 @@ export default function LayerTimeline({
   }, [currentTime, timeToX]);
 
   // Zoom via wheel — must use native listener with passive:false so preventDefault works
-  // (React attaches onWheel as passive in modern browsers, blocking preventDefault on Ctrl+wheel)
   const zoomRef = useRef(zoom);
   useEffect(() => { zoomRef.current = zoom; }, [zoom]);
   const trackAreaWidthRef = useRef(trackAreaWidth);
@@ -97,10 +147,7 @@ export default function LayerTimeline({
     if (!container) return;
 
     const onWheel = (e: WheelEvent) => {
-      // Horizontal trackpad swipe (deltaX dominant) → native horizontal scroll
       if (!e.ctrlKey && !e.shiftKey && Math.abs(e.deltaX) > Math.abs(e.deltaY) * 0.5) return;
-
-      // Plain vertical wheel (no modifiers) → native vertical scroll
       if (!e.ctrlKey && !e.shiftKey) return;
 
       e.preventDefault();
@@ -108,13 +155,11 @@ export default function LayerTimeline({
       const dur = effectiveDurationRef.current;
       const tw = trackAreaWidthRef.current;
 
-      // Shift+wheel → horizontal scroll
       if (e.shiftKey) {
         container.scrollLeft += e.deltaY;
         return;
       }
 
-      // Ctrl+wheel (trackpad pinch) → zoom anchored to cursor
       const rect = container.getBoundingClientRect();
       const mouseX = e.clientX - rect.left + container.scrollLeft;
       const timePivot = (mouseX / (tw * zoomRef.current)) * dur;
@@ -211,16 +256,15 @@ export default function LayerTimeline({
     const ticks: { x: number; label: string }[] = [];
     const targetTickCount = Math.max(5, Math.floor(trackAreaWidth / 80));
     const rawStep = effectiveDuration / targetTickCount;
-    // Round to nice intervals
     const niceSteps = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
     const step = niceSteps.find(s => s >= rawStep) ?? rawStep;
-    for (let t = 0; t <= effectiveDuration + step * 0.5; t += step) {
-      ticks.push({ x: timeToX(t), label: formatTime(t) });
+    for (let tt = 0; tt <= effectiveDuration + step * 0.5; tt += step) {
+      ticks.push({ x: timeToX(tt), label: formatTime(tt) });
     }
     return ticks;
   };
 
-  // Sync vertical scroll: labels body mirrors the right panel's scrollTop
+  // Sync vertical scroll
   const handleRightScroll = useCallback(() => {
     if (labelsBodyRef.current && scrollRef.current) {
       labelsBodyRef.current.scrollTop = scrollRef.current.scrollTop;
@@ -230,76 +274,89 @@ export default function LayerTimeline({
   const playheadX = timeToX(currentTime);
   const displayLayers = [...layers].reverse();
 
+  // Auto height (when user hasn't resized)
   const contentH = ROW_HEIGHT * layers.length + SCROLLBAR_H + 2;
-  const maxH = ROW_HEIGHT * MAX_VISIBLE_ROWS + SCROLLBAR_H + 2;
-  const outerH = Math.min(contentH, maxH);
+  const maxAutoH = ROW_HEIGHT * MAX_VISIBLE_ROWS + SCROLLBAR_H + 2;
+  const autoH = Math.min(contentH, maxAutoH);
+  const panelH = userHeight !== null ? Math.max(MIN_PANEL_H, userHeight) : autoH;
   const innerMinH = ROW_HEIGHT * layers.length;
 
   return (
-    <div className="lt" style={{ height: outerH + AXIS_HEIGHT }}>
-      {/* Left: label column */}
-      <div className="lt__labels">
-        <div className="lt__labels-axis" />
-        <div ref={labelsBodyRef} className="lt__labels-body">
-          {displayLayers.map((layer) => (
-            <div
-              key={layer.id}
-              className={`lt__label-row${activeLayerId === layer.id ? ' lt__label-row--active' : ''}`}
-              onClick={() => onLayerSelect(layer.id)}
+    <div ref={wrapRef} className={`lt-wrap${collapsed ? ' lt-wrap--collapsed' : ''}`}>
+      {/* Resize handle — drag up/down to change height */}
+      <div className="lt__resize-handle" onMouseDown={handleResizeMouseDown} />
+
+      {/* Main panel */}
+      <div className="lt" style={collapsed ? undefined : { height: panelH + AXIS_HEIGHT }}>
+        {/* Left: label column */}
+        <div className="lt__labels">
+          <div className="lt__labels-axis">
+            <button
+              className="lt__collapse-btn"
+              onClick={toggleCollapsed}
+              title={collapsed ? t('showTimeline') : t('hideTimeline')}
             >
-              {getLayerName(layer, lang, t)}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Right: scrollable track area (both axes) */}
-      <div ref={scrollRef} className="lt__scroll" onScroll={handleRightScroll}>
-        <div ref={trackAreaRef} className="lt__measure" />
-
-        <div style={{ width: totalWidth, position: 'relative', minHeight: innerMinH + AXIS_HEIGHT }}>
-          {/* Axis — sticky at top while vertically scrolling */}
-          <div className="lt__axis" onClick={handleTrackClick}>
-            {axisTicks().map(({ x, label }) => (
-              <div key={label} className="lt__tick" style={{ left: x }}>
-                <div className="lt__tick-line" />
-                {label}
+              {collapsed ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+            </button>
+          </div>
+          <div ref={labelsBodyRef} className="lt__labels-body" style={collapsed ? { display: 'none' } : undefined}>
+            {displayLayers.map((layer) => (
+              <div
+                key={layer.id}
+                className={`lt__label-row${activeLayerId === layer.id ? ' lt__label-row--active' : ''}`}
+                onClick={() => onLayerSelect(layer.id)}
+              >
+                {getLayerName(layer, lang, t)}
               </div>
             ))}
           </div>
+        </div>
 
-          {/* Track rows */}
-          <div className="lt__tracks" onClick={handleTrackClick}>
-            {displayLayers.map((layer) => {
-              const blockStart = layer.startTime ?? 0;
-              const blockEnd = layer.endTime ?? effectiveDuration;
-              const x = timeToX(blockStart);
-              const w = Math.max(2, timeToX(blockEnd) - x);
-              const isActive = activeLayerId === layer.id;
+        {/* Right: scrollable track area */}
+        <div ref={scrollRef} className="lt__scroll" onScroll={handleRightScroll} style={collapsed ? { display: 'none' } : undefined}>
+          <div ref={trackAreaRef} className="lt__measure" />
 
-              return (
-                <div
-                  key={layer.id}
-                  className={`lt__track-row${isActive ? ' lt__track-row--active' : ''}`}
-                  onClick={(e) => { e.stopPropagation(); onLayerSelect(layer.id); }}
-                >
-                  <div
-                    className={`lt__block${isActive ? ' lt__block--active' : ''}`}
-                    style={{ left: x, width: w }}
-                    onMouseDown={(e) => startBlockDrag(e, layer, 'move')}
-                  >
-                    <div className="lt__block-handle lt__block-handle--left"  onMouseDown={(e) => startBlockDrag(e, layer, 'start')} />
-                    <div className="lt__block-handle lt__block-handle--right" onMouseDown={(e) => startBlockDrag(e, layer, 'end')} />
-                  </div>
+          <div style={{ width: totalWidth, position: 'relative', minHeight: innerMinH + AXIS_HEIGHT }}>
+            <div className="lt__axis" onClick={handleTrackClick}>
+              {axisTicks().map(({ x, label }) => (
+                <div key={label} className="lt__tick" style={{ left: x }}>
+                  <div className="lt__tick-line" />
+                  {label}
                 </div>
-              );
-            })}
-          </div>
+              ))}
+            </div>
 
-          {/* Playhead */}
-          <div className="lt__playhead" style={{ left: playheadX }}>
-            <div className="lt__playhead-handle" onMouseDown={handlePlayheadMouseDown}>
-              <div className="lt__playhead-handle-line" />
+            <div className="lt__tracks" onClick={handleTrackClick}>
+              {displayLayers.map((layer) => {
+                const blockStart = layer.startTime ?? 0;
+                const blockEnd = layer.endTime ?? effectiveDuration;
+                const x = timeToX(blockStart);
+                const w = Math.max(2, timeToX(blockEnd) - x);
+                const isActive = activeLayerId === layer.id;
+
+                return (
+                  <div
+                    key={layer.id}
+                    className={`lt__track-row${isActive ? ' lt__track-row--active' : ''}`}
+                    onClick={(e) => { e.stopPropagation(); onLayerSelect(layer.id); }}
+                  >
+                    <div
+                      className={`lt__block${isActive ? ' lt__block--active' : ''}`}
+                      style={{ left: x, width: w }}
+                      onMouseDown={(e) => startBlockDrag(e, layer, 'move')}
+                    >
+                      <div className="lt__block-handle lt__block-handle--left"  onMouseDown={(e) => startBlockDrag(e, layer, 'start')} />
+                      <div className="lt__block-handle lt__block-handle--right" onMouseDown={(e) => startBlockDrag(e, layer, 'end')} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="lt__playhead" style={{ left: playheadX }}>
+              <div className="lt__playhead-handle" onMouseDown={handlePlayheadMouseDown}>
+                <div className="lt__playhead-handle-line" />
+              </div>
             </div>
           </div>
         </div>
