@@ -185,15 +185,15 @@ export default function LayerTimeline({
       const dt = xToTime(dx);
 
       if (target === 'start') {
-        const newStart = Math.min(origStart + dt, origEnd - MIN_DURATION);
+        const newStart = Math.max(0, Math.min(origStart + dt, origEnd - MIN_DURATION));
         onLayerChange(layer.id, { startTime: newStart });
       } else if (target === 'end') {
         const newEnd = Math.max(origEnd + dt, origStart + MIN_DURATION);
         onLayerChange(layer.id, { endTime: newEnd });
       } else {
-        // move: shift both
-        const newStart = origStart + dt;
-        const newEnd = origEnd + dt;
+        // move: shift both, clamp left edge to 0, preserve duration
+        const newStart = Math.max(0, origStart + dt);
+        const newEnd = newStart + (origEnd - origStart);
         onLayerChange(layer.id, { startTime: newStart, endTime: newEnd });
       }
       void container; // suppress unused warning
