@@ -10,6 +10,7 @@ const AXIS_HEIGHT = 20;
 const SCROLLBAR_H = 8;
 const MAX_VISIBLE_ROWS = 8;
 const RESIZE_HANDLE_H = 5;
+const SNAP_PX = 8; // pixel threshold for snapping
 const MIN_PANEL_H = ROW_HEIGHT + AXIS_HEIGHT + SCROLLBAR_H + 2;
 
 const LS_COLLAPSED = 'timeline-collapsed';
@@ -238,24 +239,54 @@ export default function LayerTimeline({
     const origStart = layer.startTime ?? 0;
     const origEnd = layer.endTime ?? effectiveDuration;
 
+    // Snap threshold in time units (scales with zoom)
+    const snapThreshold = xToTime(SNAP_PX);
+
+    // Build snap targets: tick grid times + other layers' start/end
+    const snapTargets: number[] = [];
+    const targetTickCount = Math.max(5, Math.floor(trackAreaWidth / 80));
+    const rawStep = effectiveDuration / targetTickCount;
+    const niceSteps = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
+    const step = niceSteps.find(s => s >= rawStep) ?? rawStep;
+    for (let tt = 0; tt <= effectiveDuration + step * 0.5; tt += step) snapTargets.push(tt);
+    for (const l of layers) {
+      if (l.id === layer.id) continue;
+      snapTargets.push(l.startTime ?? 0);
+      snapTargets.push(l.endTime ?? effectiveDuration);
+    }
+
+    const snap = (time: number): number => {
+      let best = time;
+      let bestDist = snapThreshold;
+      for (const t of snapTargets) {
+        const dist = Math.abs(time - t);
+        if (dist < bestDist) { bestDist = dist; best = t; }
+      }
+      return best;
+    };
+
     const onMove = (ev: MouseEvent) => {
-      const container = scrollRef.current!;
       const dx = ev.clientX - startX;
       const dt = xToTime(dx);
 
       if (target === 'start') {
-        const newStart = Math.max(0, Math.min(origStart + dt, origEnd - MIN_DURATION));
-        onLayerChange(layer.id, { startTime: newStart });
+        const raw = Math.max(0, Math.min(origStart + dt, origEnd - MIN_DURATION));
+        onLayerChange(layer.id, { startTime: snap(raw) });
       } else if (target === 'end') {
-        const newEnd = Math.max(origEnd + dt, origStart + MIN_DURATION);
-        onLayerChange(layer.id, { endTime: newEnd });
+        const raw = Math.max(origEnd + dt, origStart + MIN_DURATION);
+        onLayerChange(layer.id, { endTime: snap(raw) });
       } else {
-        // move: shift both, clamp left edge to 0, preserve duration
-        const newStart = Math.max(0, origStart + dt);
-        const newEnd = newStart + (origEnd - origStart);
-        onLayerChange(layer.id, { startTime: newStart, endTime: newEnd });
+        // move: snap whichever edge is closer to a target, preserve duration
+        const rawStart = Math.max(0, origStart + dt);
+        const dur = origEnd - origStart;
+        const snappedStart = snap(rawStart);
+        const snappedEnd = snap(rawStart + dur);
+        // Use Infinity when there's no snap so "no snap" always loses the comparison
+        const dStart = snappedStart !== rawStart ? Math.abs(snappedStart - rawStart) : Infinity;
+        const dEnd = snappedEnd !== rawStart + dur ? Math.abs(snappedEnd - (rawStart + dur)) : Infinity;
+        const newStart = Math.max(0, dStart <= dEnd ? snappedStart : snappedEnd - dur);
+        onLayerChange(layer.id, { startTime: newStart, endTime: newStart + dur });
       }
-      void container; // suppress unused warning
     };
     const onUp = () => {
       window.removeEventListener('mousemove', onMove);
@@ -263,7 +294,7 @@ export default function LayerTimeline({
     };
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
-  }, [xToTime, effectiveDuration, onLayerSelect, onLayerChange]);
+  }, [xToTime, effectiveDuration, trackAreaWidth, layers, onLayerSelect, onLayerChange]);
 
   // Time axis tick marks
   const axisTicks = (): { x: number; label: string }[] => {
