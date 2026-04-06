@@ -1,5 +1,5 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, LocateFixed, LocateOff } from 'lucide-react';
 import type { Layer } from '../api/client.js';
 import { EFFECT_REGISTRY, type EffectName } from '@shared/effects/registry.js';
 import { useT, type TranslationKey } from '../i18n/index.js';
@@ -15,6 +15,7 @@ const MIN_PANEL_H = ROW_HEIGHT + AXIS_HEIGHT + SCROLLBAR_H + 2;
 
 const LS_COLLAPSED = 'timeline-collapsed';
 const LS_HEIGHT    = 'timeline-height';
+const LS_FOLLOW    = 'timeline-follow';
 
 function formatTime(secs: number): string {
   const m = Math.floor(secs / 60);
@@ -59,6 +60,17 @@ export default function LayerTimeline({
 
   // Collapse state
   const [collapsed, setCollapsed] = useState<boolean>(() => localStorage.getItem(LS_COLLAPSED) === 'true');
+
+  // Follow playhead (auto-scroll)
+  const [followPlayhead, setFollowPlayhead] = useState<boolean>(() => localStorage.getItem(LS_FOLLOW) !== 'false');
+
+  const toggleFollowPlayhead = useCallback(() => {
+    setFollowPlayhead(f => {
+      const next = !f;
+      localStorage.setItem(LS_FOLLOW, String(next));
+      return next;
+    });
+  }, []);
 
   // User-controlled height (null = auto based on layer count)
   const [userHeight, setUserHeight] = useState<number | null>(() => {
@@ -122,6 +134,7 @@ export default function LayerTimeline({
 
   // Auto-scroll playhead into view while playing
   useEffect(() => {
+    if (!followPlayhead) return;
     const container = scrollRef.current;
     if (!container) return;
     const x = timeToX(currentTime);
@@ -132,7 +145,7 @@ export default function LayerTimeline({
     } else if (x > scrollLeft + clientWidth - margin) {
       container.scrollLeft = x - clientWidth + margin;
     }
-  }, [currentTime, timeToX]);
+  }, [currentTime, timeToX, followPlayhead]);
 
   // Zoom via wheel — must use native listener with passive:false so preventDefault works
   const zoomRef = useRef(zoom);
@@ -297,6 +310,13 @@ export default function LayerTimeline({
               title={collapsed ? t('showTimeline') : t('hideTimeline')}
             >
               {collapsed ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+            </button>
+            <button
+              className={`lt__follow-btn${followPlayhead ? ' lt__follow-btn--active' : ''}`}
+              onClick={toggleFollowPlayhead}
+              title={t('followPlayhead')}
+            >
+              {followPlayhead ? <LocateFixed size={11} /> : <LocateOff size={11} />}
             </button>
           </div>
           <div ref={labelsBodyRef} className="lt__labels-body" style={collapsed ? { display: 'none' } : undefined}>

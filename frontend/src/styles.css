@@ -2519,8 +2519,13 @@ select:focus {
   z-index: 3;
 }
 
-.lt__collapse-btn {
-  width: 100%;
+.lt__labels-axis {
+  display: flex;
+}
+
+.lt__collapse-btn,
+.lt__follow-btn {
+  flex: 1;
   height: 100%;
   display: flex;
   align-items: center;
@@ -2532,9 +2537,14 @@ select:focus {
   transition: color 0.15s, background 0.15s;
 }
 
-.lt__collapse-btn:hover {
+.lt__collapse-btn:hover,
+.lt__follow-btn:hover {
   color: var(--accent);
   background: var(--surface2);
+}
+
+.lt__follow-btn--active {
+  color: var(--accent);
 }
 
 .lt__labels-body {
