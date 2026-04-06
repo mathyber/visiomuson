@@ -1399,63 +1399,127 @@ select:focus {
 }
 
 /* ============================================================
-   USER PROFILE MODAL
+   PROFILE TAB — cards
    ============================================================ */
 
-.profile-modal {
-  min-width: 280px;
+.profile-user-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  margin-bottom: 16px;
 }
 
-.profile-email-row {
+.profile-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--accent-dim);
+  border: 1px solid var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.profile-user-info {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  padding: 10px 0 6px;
+  min-width: 0;
 }
 
-.profile-email-value {
-  font-size: 13px;
+.profile-user-email {
+  font-size: 15px;
+  font-weight: 600;
   color: var(--text);
-  font-weight: 500;
   word-break: break-all;
 }
 
-.profile-section-title {
+.profile-user-label {
   font-size: 11px;
-  font-weight: 600;
   color: var(--text-dim);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  padding: 10px 0 4px;
-  border-top: 1px solid var(--border);
-  margin-top: 4px;
 }
 
-.profile-pw-form {
-  padding-top: 0 !important;
+.profile-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
 }
 
-.profile-danger-zone {
-  margin-top: 20px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-  text-align: right;
+.profile-section--danger {
+  border-color: color-mix(in srgb, var(--danger) 30%, var(--border));
 }
 
-.profile-delete-link {
-  background: none;
-  border: none;
-  font-size: 10px;
+.profile-section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   color: var(--text-dim);
-  cursor: pointer;
-  padding: 0;
-  opacity: 0.5;
-  transition: opacity 0.15s, color 0.15s;
 }
 
-.profile-delete-link:hover {
+.profile-section--danger .profile-section-header {
   color: var(--danger);
-  opacity: 1;
+  border-bottom-color: color-mix(in srgb, var(--danger) 30%, var(--border));
+}
+
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+}
+
+.profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.profile-danger-body {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 16px 20px;
+}
+
+.profile-danger-desc {
+  font-size: 12px;
+  color: var(--text-dim);
+  line-height: 1.5;
+  margin: 0;
+  flex: 1;
+}
+
+.profile-danger-btn {
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 16px;
+  font-size: 12px;
+  font-weight: 500;
+  background: none;
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+
+.profile-danger-btn:hover {
+  background: var(--danger);
+  color: #fff;
 }
 
 /* ============================================================
@@ -2384,10 +2448,9 @@ select:focus {
 
 .profile-tab {
   padding: 36px 40px;
-  max-width: 480px;
+  max-width: 560px;
   display: flex;
   flex-direction: column;
-  gap: 0;
 }
 
 .dashboard-header {

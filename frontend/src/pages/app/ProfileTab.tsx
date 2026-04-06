@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { UserRound, KeyRound, TriangleAlert } from 'lucide-react';
 import { useT } from '../../i18n/index.js';
 import { useAuth } from '../../auth/AuthContext.js';
 import { api } from '../../api/client.js';
@@ -56,68 +57,88 @@ export default function ProfileTab() {
 
   return (
     <div className="profile-tab">
-      <h1 className="dashboard-title">{t('tabProfile')}</h1>
 
-      {/* Email */}
-      <div className="profile-email-row">
-        <span className="auth-field-label">{t('yourEmail')}</span>
-        <span className="profile-email-value">{user.email}</span>
+      {/* User card */}
+      <div className="profile-user-card">
+        <div className="profile-avatar">
+          <UserRound size={30} strokeWidth={1.3} />
+        </div>
+        <div className="profile-user-info">
+          <div className="profile-user-email">{user.email}</div>
+          <div className="profile-user-label">{t('yourEmail')}</div>
+        </div>
       </div>
 
       {/* Change password */}
-      <div className="profile-section-title">{t('changePasswordSection')}</div>
-      <form className="auth-form profile-pw-form" onSubmit={handleChangePassword}>
-        <label className="auth-field-label">{t('currentPassword')}</label>
-        <input
-          className="auth-input"
-          type="password"
-          autoComplete="current-password"
-          required
-          value={currentPassword}
-          onChange={e => setCurrentPassword(e.target.value)}
-        />
-
-        <label className="auth-field-label">{t('newPassword')}</label>
-        <input
-          className="auth-input"
-          type="password"
-          autoComplete="new-password"
-          required
-          value={newPassword}
-          onChange={e => setNewPassword(e.target.value)}
-        />
-
-        <label className="auth-field-label">{t('confirmPassword')}</label>
-        <input
-          className="auth-input"
-          type="password"
-          autoComplete="new-password"
-          required
-          value={confirmPassword}
-          onChange={e => setConfirmPassword(e.target.value)}
-        />
-
-        {pwError && <div className="auth-error">{pwError}</div>}
-        {pwSuccess && (
-          <div className="auth-notice" style={{ color: 'var(--accent)' }}>
-            {t('changePasswordSuccess')}
+      <section className="profile-section">
+        <div className="profile-section-header">
+          <KeyRound size={13} strokeWidth={2} />
+          <span>{t('changePasswordSection')}</span>
+        </div>
+        <form className="profile-form" onSubmit={handleChangePassword}>
+          <div className="profile-field">
+            <label className="auth-field-label">{t('currentPassword')}</label>
+            <input
+              className="auth-input"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={currentPassword}
+              onChange={e => setCurrentPassword(e.target.value)}
+            />
           </div>
-        )}
+          <div className="profile-field">
+            <label className="auth-field-label">{t('newPassword')}</label>
+            <input
+              className="auth-input"
+              type="password"
+              autoComplete="new-password"
+              required
+              value={newPassword}
+              onChange={e => setNewPassword(e.target.value)}
+            />
+          </div>
+          <div className="profile-field">
+            <label className="auth-field-label">{t('confirmPassword')}</label>
+            <input
+              className="auth-input"
+              type="password"
+              autoComplete="new-password"
+              required
+              value={confirmPassword}
+              onChange={e => setConfirmPassword(e.target.value)}
+            />
+          </div>
 
-        <button className="btn-full" type="submit" disabled={pwSubmitting} style={{ marginTop: '4px' }}>
-          {pwSubmitting ? '…' : t('changePassword')}
-        </button>
-      </form>
+          {pwError && <div className="auth-error">{pwError}</div>}
+          {pwSuccess && (
+            <div className="auth-notice" style={{ color: 'var(--accent)' }}>
+              {t('changePasswordSuccess')}
+            </div>
+          )}
+
+          <button className="btn-full" type="submit" disabled={pwSubmitting}>
+            {pwSubmitting ? '…' : t('changePassword')}
+          </button>
+        </form>
+      </section>
 
       {/* Danger zone */}
-      <div className="profile-danger-zone">
-        <button
-          className="profile-delete-link"
-          onClick={() => setShowDeleteConfirm(true)}
-        >
-          {t('deleteAccount')}
-        </button>
-      </div>
+      <section className="profile-section profile-section--danger">
+        <div className="profile-section-header">
+          <TriangleAlert size={13} strokeWidth={2} />
+          <span>{t('dangerZone')}</span>
+        </div>
+        <div className="profile-danger-body">
+          <p className="profile-danger-desc">{t('deleteAccountWarning')}</p>
+          <button
+            className="profile-danger-btn"
+            onClick={() => setShowDeleteConfirm(true)}
+          >
+            {t('deleteAccount')}
+          </button>
+        </div>
+      </section>
 
       {showDeleteConfirm && (
         <DeleteAccountModal
