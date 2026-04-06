@@ -3,6 +3,7 @@ import { useAuth } from './auth/AuthContext.js';
 import RootLayout from './components/RootLayout.js';
 import App from './App.js';
 import AppPage from './pages/AppPage.js';
+import LandingPage from './pages/LandingPage.js';
 
 function AuthLayout() {
   const { user, loading } = useAuth();
@@ -24,7 +25,7 @@ const router = createBrowserRouter([
     children: [
       {
         path: '/',
-        element: <GuestOnlyRoute element={<App />} />,
+        element: <GuestOnlyRoute element={<LandingPage />} />,
       },
       {
         path: '/new',
