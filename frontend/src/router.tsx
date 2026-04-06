@@ -11,12 +11,23 @@ function AuthLayout() {
   return <Outlet />;
 }
 
+function GuestOnlyRoute({ element }: { element: React.ReactNode }) {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (user) return <Navigate to="/app" replace />;
+  return <>{element}</>;
+}
+
 const router = createBrowserRouter([
   {
     element: <RootLayout />,
     children: [
       {
         path: '/',
+        element: <GuestOnlyRoute element={<App />} />,
+      },
+      {
+        path: '/new',
         element: <App />,
       },
       {

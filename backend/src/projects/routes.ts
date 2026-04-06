@@ -35,6 +35,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       id: p.id,
       name: p.name,
       audioFileName: p.audioFileName,
+      thumbnailUrl: p.thumbnailPath ? `/api/projects/${p.id}/thumbnail` : undefined,
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
     }));
@@ -315,6 +316,55 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
         .send(stream);
     },
   );
+
+  // POST /:id/thumbnail — save a JPEG thumbnail for the project
+  app.post<{ Params: { id: string } }>('/:id/thumbnail', async (request, reply) => {
+    const userId = request.userId!;
+    const project = db
+      .select()
+      .from(projects)
+      .where(and(eq(projects.id, request.params.id), eq(projects.userId, userId)))
+      .get();
+
+    if (!project) return reply.status(404).send({ error: 'Project not found' });
+
+    const data = await request.file();
+    if (!data) return reply.status(400).send({ error: 'No file uploaded' });
+
+    const dir = projectUploadsDir(userId, request.params.id);
+    mkdirSync(dir, { recursive: true });
+
+    const thumbnailPath = join(dir, 'thumbnail.jpg');
+    await pipeline(data.file, createWriteStream(thumbnailPath));
+
+    db.update(projects)
+      .set({ thumbnailPath, updatedAt: Date.now() })
+      .where(eq(projects.id, request.params.id))
+      .run();
+
+    return reply.send({ ok: true });
+  });
+
+  // GET /:id/thumbnail — serve the thumbnail
+  app.get<{ Params: { id: string } }>('/:id/thumbnail', async (request, reply) => {
+    const userId = request.userId!;
+    const project = db
+      .select()
+      .from(projects)
+      .where(and(eq(projects.id, request.params.id), eq(projects.userId, userId)))
+      .get();
+
+    if (!project?.thumbnailPath || !existsSync(project.thumbnailPath)) {
+      return reply.status(404).send({ error: 'Thumbnail not found' });
+    }
+
+    const stream = createReadStream(project.thumbnailPath);
+    stream.on('error', () => {});
+    return reply
+      .header('Content-Type', 'image/jpeg')
+      .header('Cache-Control', 'private, max-age=60')
+      .send(stream);
+  });
 }
 
 function safeParseJson(value: string | null | undefined): unknown {
