@@ -2385,6 +2385,13 @@ select:focus {
   display: flex;
 }
 
+.landing-page {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .app-tab-nav {
   width: 180px;
   flex-shrink: 0;
