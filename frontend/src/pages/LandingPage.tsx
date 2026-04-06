@@ -9,11 +9,13 @@ export default function LandingPage() {
         aria-label="visiomuson"
       >
         <defs>
-          <linearGradient id="landing-logo-grad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="4137" y2="0">
-            <stop offset="40%" stopColor="var(--accent)" />
-            <stop stopColor="var(--gradient-secondary)">
-              <animate attributeName="offset" values="0;1;0" dur="3s" repeatCount="indefinite" calcMode="spline" keySplines="0.4 0 0.6 1; 0.4 0 0.6 1" />
-            </stop>
+          <linearGradient id="landing-logo-grad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="8274" y2="0">
+            <stop offset="0%"   stopColor="var(--accent)" />
+            <stop offset="25%"  stopColor="var(--gradient-secondary)" />
+            <stop offset="50%"  stopColor="var(--accent)" />
+            <stop offset="75%"  stopColor="var(--gradient-secondary)" />
+            <stop offset="100%" stopColor="var(--accent)" />
+            <animateTransform attributeName="gradientTransform" type="translate" from="-4137 0" to="0 0" dur="3.5s" repeatCount="indefinite" />
           </linearGradient>
         </defs>
         <path fill="url(#landing-logo-grad)" d="M228.472 451.389L0 13.8888H134.028L199.306 147.917C205.324 159.491 210.88 171.065 215.972 182.639C221.065 193.75 226.157 206.482 231.25 220.833C236.343 206.482 241.435 193.75 246.528 182.639C251.62 171.065 257.176 159.491 263.194 147.917L328.472 13.8888H456.944L228.472 451.389Z"/>
