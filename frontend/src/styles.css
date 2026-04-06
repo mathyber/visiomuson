@@ -2623,9 +2623,26 @@ select:focus {
   background: var(--border);
 }
 
+.lt__grid {
+  position: absolute;
+  inset: 0;
+  top: 20px; /* below axis */
+  pointer-events: none;
+  z-index: 0;
+}
+
+.lt__grid-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--border-subtle, rgba(255,255,255,0.04));
+}
+
 .lt__tracks {
   position: relative;
   cursor: crosshair;
+  z-index: 1;
 }
 
 .lt__track-row {

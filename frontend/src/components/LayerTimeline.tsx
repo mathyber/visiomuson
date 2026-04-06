@@ -346,6 +346,13 @@ export default function LayerTimeline({
               ))}
             </div>
 
+            {/* Vertical grid lines through the tracks area */}
+            <div className="lt__grid" aria-hidden>
+              {axisTicks().map(({ x }) => (
+                <div key={x} className="lt__grid-line" style={{ left: x }} />
+              ))}
+            </div>
+
             <div className="lt__tracks" onClick={handleTrackClick}>
               {displayLayers.map((layer) => {
                 const blockStart = layer.startTime ?? 0;
