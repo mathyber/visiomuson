@@ -86,6 +86,8 @@ function parseSettings(raw: unknown): RenderSettings {
         cropBottom: normCrop(l.cropBottom),
         layerSensitivity: typeof l.layerSensitivity === 'number' ? Math.max(0.2, Math.min(3, l.layerSensitivity)) : undefined,
         layerSmoothing: typeof l.layerSmoothing === 'number' ? Math.max(0, Math.min(0.99, l.layerSmoothing)) : undefined,
+        startTime: typeof l.startTime === 'number' ? l.startTime : null,
+        endTime: typeof l.endTime === 'number' ? l.endTime : null,
       };
       if (l.layerType === 'image') {
         return {
@@ -146,8 +148,9 @@ function parseSettings(raw: unknown): RenderSettings {
   }
 
   const removeWatermark = typeof s.removeWatermark === 'boolean' ? s.removeWatermark : false;
+  const timelineMode = typeof s.timelineMode === 'boolean' ? s.timelineMode : false;
 
-  return { layers, transform, backgroundColor, sensitivity, smoothing, width, height, fps, videoBitrate, quality, removeWatermark };
+  return { layers, transform, backgroundColor, sensitivity, smoothing, width, height, fps, videoBitrate, quality, removeWatermark, timelineMode };
 }
 
 async function resolveProjectImagePaths(settings: RenderSettings, userId: string | null): Promise<void> {

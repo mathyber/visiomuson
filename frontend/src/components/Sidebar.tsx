@@ -10,6 +10,7 @@ import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
 import type { ExportResolution, RecordFps, ServerExportFps, RecordQuality, RenderJobState, LocalRenderState } from '../App.js';
 import ExportPanel from './ExportPanel.js';
 import VideoSettingsControls from './VideoSettingsControls.js';
+import LabeledToggle from './LabeledToggle.js';
 import SidebarSection from './SidebarSection.js';
 import type { RenderSettings } from '../api/client.js';
 import type { EffectName } from '@shared/effects/registry.js';
@@ -167,6 +168,8 @@ interface Props {
   onCancelRender: () => void;
   localRenderState: LocalRenderState;
   onLocalExport: (fps: number, removeWatermark: boolean) => void;
+  timelineMode: boolean;
+  onTimelineModeChange: (v: boolean) => void;
 }
 
 export default function Sidebar({
@@ -184,6 +187,8 @@ export default function Sidebar({
   onCancelRender,
   localRenderState,
   onLocalExport,
+  timelineMode,
+  onTimelineModeChange,
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { t } = useT();
@@ -330,6 +335,14 @@ export default function Sidebar({
             </div>
           </>
         </SliderRow>
+
+        <LabeledToggle
+          label={t('timelineMode')}
+          checked={timelineMode}
+          onChange={onTimelineModeChange}
+          disabled={sourceType !== 'file'}
+          hint={sourceType !== 'file' ? t('timelineModeHint') : undefined}
+        />
       </SidebarSection>
 
 

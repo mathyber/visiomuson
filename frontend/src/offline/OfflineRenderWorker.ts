@@ -35,6 +35,7 @@ type InitMsg = {
   audioSampleRate: number; audioChannels: number;
   layers: Layer[]; transform: EffectTransform; backgroundColor: string;
   removeWatermark?: boolean;
+  timelineMode?: boolean;
 };
 type FrameMsg    = { type: 'frame'; frameIndex: number; audioData: AudioData };
 type AudioPCMMsg = { type: 'audioPCM'; left: Float32Array; right: Float32Array; sampleRate: number; numFrames: number };
@@ -60,6 +61,7 @@ let muxer: Muxer<ArrayBufferTarget> | null = null;
 let framesEncoded = 0;
 let audioReady = false;
 let videoReady = false;
+let timelineMode = false;
 
 const imageBitmapCache = new Map<string, ImageBitmap>();
 const loadedFonts = new Set<string>();
@@ -112,7 +114,7 @@ async function syncFonts(newLayers: Layer[]): Promise<void> {
   }
 }
 
-function renderScene(data: AudioData): void {
+function renderScene(data: AudioData, currentTimeSec = 0): void {
   if (!ctx) return;
   // Normalize to 1920 logical pixels — matches server renderer and VisualizerWorker
   const LW = 1920;
@@ -132,6 +134,10 @@ function renderScene(data: AudioData): void {
   wCtx.fillRect(0, 0, LW, lh);
   for (const layer of layers) {
     if (layer.visible === false || layer.opacity === 0) continue;
+    if (timelineMode) {
+      if (layer.startTime != null && currentTimeSec < layer.startTime) continue;
+      if (layer.endTime   != null && currentTimeSec >= layer.endTime)  continue;
+    }
 
     // Apply per-layer sensitivity and smoothing overrides
     let layerData = data;
@@ -292,6 +298,7 @@ self.onmessage = async (e: MessageEvent<WorkerInMsg>) => {
       if (ctx) ctx.imageSmoothingQuality = 'high';
       framesEncoded = 0; audioReady = false; videoReady = false;
       showWatermark = !msg.removeWatermark;
+      timelineMode = !!msg.timelineMode;
       pulseCropCache.clear();
 
       const target = new ArrayBufferTarget();
@@ -336,7 +343,7 @@ self.onmessage = async (e: MessageEvent<WorkerInMsg>) => {
 
     case 'frame': {
       if (!ctx || !videoEncoder || !canvas) break;
-      renderScene(msg.audioData);
+      renderScene(msg.audioData, msg.frameIndex / fps);
 
       const timestampUs = Math.round((msg.frameIndex / fps) * 1_000_000);
       const durationUs  = Math.round((1 / fps) * 1_000_000);

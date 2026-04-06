@@ -21,6 +21,7 @@ import HotkeysModal from './components/HotkeysModal.js';
 import { useToast } from './components/Toast.js';
 import ProjectTopBarActions from './components/ProjectTopBarActions.js';
 import { TopBarSlot } from './components/TopBarSlotContext.js';
+import LayerTimeline from './components/LayerTimeline.js';
 
 export type ExportResolution = 'screen' | '720p' | '1080p' | '1440p' | '4k';
 export type RecordFps = 30 | 60;
@@ -117,6 +118,10 @@ export default function App() {
   const [serverExportFps, setServerExportFps] = useState<ServerExportFps>(60);
   const [recordQuality, setRecordQuality] = useState<RecordQuality>('high');
   const [loop, setLoop] = useState(false);
+  const [timelineMode, setTimelineMode] = useState(false);
+  const timelineModeRef = useRef(false);
+  const currentTimeRef = useRef(0);
+  useEffect(() => { timelineModeRef.current = timelineMode; }, [timelineMode]);
   // keep ref in sync so the ended handler (created once) reads current value
   useEffect(() => { loopRef.current = loop; }, [loop]);
 
@@ -232,10 +237,20 @@ export default function App() {
     am.on('statechange', (state) => {
       setIsPlaying(state.isPlaying);
       setCurrentTime(state.currentTime);
+      currentTimeRef.current = state.currentTime;
       setDuration(state.duration);
-      setSourceType(state.sourceType);
+      setSourceType(prev => {
+        if (prev !== state.sourceType && state.sourceType !== 'file') {
+          setTimelineMode(false);
+        }
+        return state.sourceType;
+      });
     });
-    am.on('timeupdate', (state) => { setCurrentTime(state.currentTime); });
+    am.on('timeupdate', (state) => {
+      setCurrentTime(state.currentTime);
+      currentTimeRef.current = state.currentTime;
+      visualizerRef.current?.setCurrentTime(state.currentTime);
+    });
     am.on('ended', () => {
       if (loopRef.current) {
         am.seek(0);
@@ -281,6 +296,11 @@ export default function App() {
   useEffect(() => {
     visualizerRef.current?.setPreviewWidth(previewWidth);
   }, [previewWidth]);
+  useEffect(() => {
+    visualizerRef.current?.setTimelineMode(timelineMode);
+    previewWorkerRef.current?.postMessage({ type: 'setTimelineMode', timelineMode });
+    recWorkerRef.current?.postMessage({ type: 'setTimelineMode', timelineMode });
+  }, [timelineMode]);
 
   // ── Handlers ──────────────────────────────────────────────
 
@@ -453,8 +473,9 @@ export default function App() {
       sensitivity,
       smoothing,
       aspectRatio,
+      timelineMode,
     };
-  }, [backgroundColor, sensitivity, smoothing, aspectRatio]);
+  }, [backgroundColor, sensitivity, smoothing, aspectRatio, timelineMode]);
 
   const stripInlineImages = useCallback((layersInput: Layer[]) => {
     return layersInput.map((layer) => {
@@ -654,7 +675,7 @@ export default function App() {
     setLocalRenderState({ phase: 'rendering', framesEncoded: 0, totalFrames: 0 });
     startOfflineRender(
       file,
-      { layers: visibleLayers, transform, backgroundColor, sensitivity, smoothing, width: w, height: h, fps, videoBitrate: bitrate, removeWatermark },
+      { layers: visibleLayers, transform, backgroundColor, sensitivity, smoothing, width: w, height: h, fps, videoBitrate: bitrate, removeWatermark, timelineMode },
       {
         onProgress: (framesEncoded, totalFrames) => {
           setLocalRenderState({ phase: 'rendering', framesEncoded, totalFrames });
@@ -671,7 +692,7 @@ export default function App() {
         },
       },
     );
-  }, [resolveAudioFile, layers, transform, backgroundColor, sensitivity, smoothing, exportResolution, aspectRatio, recordQuality]);
+  }, [resolveAudioFile, layers, transform, backgroundColor, sensitivity, smoothing, exportResolution, aspectRatio, recordQuality, timelineMode]);
 
   const startRecording = useCallback(() => {
     const am = audioManagerRef.current;
@@ -699,7 +720,8 @@ export default function App() {
       const s = visualSettingsRef.current;
       worker.postMessage(
         { type: 'init', canvas: offscreen, width: targetW, height: targetH,
-          fps: recordFps, layers: s.layers, transform: s.transform, backgroundColor: s.backgroundColor },
+          fps: recordFps, layers: s.layers, transform: s.transform, backgroundColor: s.backgroundColor,
+          timelineMode: timelineModeRef.current },
         [offscreen],
       );
       recWorkerRef.current = worker;
@@ -707,7 +729,7 @@ export default function App() {
       // Forward audio data to worker at recording fps
       const interval = setInterval(() => {
         const data = audioManagerRef.current?.getAnalyser()?.getAudioData(recordFps);
-        if (data) recWorkerRef.current?.postMessage({ type: 'audioData', data });
+        if (data) recWorkerRef.current?.postMessage({ type: 'audioData', data, currentTime: currentTimeRef.current });
       }, Math.floor(1000 / recordFps));
       recAudioIntervalRef.current = interval;
 
@@ -795,6 +817,7 @@ export default function App() {
     // Merge transform fields safely — unknown keys are ignored
     setTransform(prev => ({ ...prev, ...(s.transform as Partial<EffectTransform>) }));
     setAspectRatio(typeof s.aspectRatio === 'string' ? s.aspectRatio : '16:9');
+    setTimelineMode(typeof s.timelineMode === 'boolean' ? s.timelineMode : false);
     audioManagerRef.current?.setSensitivity(s.sensitivity);
     audioManagerRef.current?.setSmoothing(s.smoothing);
     setCurrentProject(project);
@@ -1112,6 +1135,7 @@ export default function App() {
     videoBitrate: serverVideoBitrate,
     width: renderW,
     height: renderH,
+    timelineMode,
   };
 
   const handleProjectClear = () => {
@@ -1123,6 +1147,7 @@ export default function App() {
     setSensitivity(1);
     setSmoothing(0.8);
     setAspectRatio('16:9');
+    setTimelineMode(false);
     setTransform({ ...DEFAULT_TRANSFORM });
     audioManagerRef.current?.setSensitivity(1);
     audioManagerRef.current?.setSmoothing(0.8);
@@ -1186,6 +1211,8 @@ export default function App() {
             onCancelRender={handleCancelRender}
             localRenderState={localRenderState}
             onLocalExport={handleLocalExport}
+            timelineMode={timelineMode}
+            onTimelineModeChange={setTimelineMode}
           />
         </div>
         <button
@@ -1205,6 +1232,17 @@ export default function App() {
             onActiveLayerTransformChange={(patch) => activeLayerId && handleLayerChange(activeLayerId, { transform: patch })}
             onActiveLayerChange={(patch) => activeLayerId && handleLayerChange(activeLayerId, patch as Parameters<typeof handleLayerChange>[1])}
           />
+          {timelineMode && sourceType === 'file' && (
+            <LayerTimeline
+              layers={layers}
+              activeLayerId={activeLayerId}
+              onLayerSelect={setActiveLayerId}
+              onLayerChange={(id, patch) => handleLayerChange(id, patch)}
+              currentTime={currentTime}
+              duration={duration}
+              onSeek={handleSeek}
+            />
+          )}
           <PlayerBar
             isPlaying={isPlaying}
             isFileLoaded={sourceType === 'file' || sourceType === 'none'}
