@@ -5,7 +5,6 @@ import { EFFECT_REGISTRY, type EffectName } from '@shared/effects/registry.js';
 import { useT, type TranslationKey } from '../i18n/index.js';
 
 const ROW_HEIGHT = 28;
-const LABEL_WIDTH = 120;
 const MIN_DURATION = 0.1;
 const AXIS_HEIGHT = 20;
 const SCROLLBAR_H = 8;
@@ -195,13 +194,14 @@ export default function LayerTimeline({
   const playheadDragging = useRef(false);
 
   const handlePlayheadMouseDown = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
     e.stopPropagation();
     playheadDragging.current = true;
     const container = scrollRef.current!;
 
     const onMove = (ev: MouseEvent) => {
       const rect = container.getBoundingClientRect();
-      const x = ev.clientX - rect.left - LABEL_WIDTH + container.scrollLeft;
+      const x = ev.clientX - rect.left + container.scrollLeft;
       onSeek(Math.max(0, Math.min(effectiveDuration, xToTime(x))));
     };
     const onUp = () => {
@@ -230,6 +230,7 @@ export default function LayerTimeline({
     layer: Layer,
     target: DragTarget,
   ) => {
+    e.preventDefault();
     e.stopPropagation();
     onLayerSelect(layer.id);
 
@@ -370,6 +371,7 @@ export default function LayerTimeline({
                     <div
                       className={`lt__block${isActive ? ' lt__block--active' : ''}`}
                       style={{ left: x, width: w }}
+                      draggable={false}
                       onMouseDown={(e) => startBlockDrag(e, layer, 'move')}
                     >
                       <div className="lt__block-handle lt__block-handle--left"  onMouseDown={(e) => startBlockDrag(e, layer, 'start')} />
@@ -381,7 +383,7 @@ export default function LayerTimeline({
             </div>
 
             <div className="lt__playhead" style={{ left: playheadX }}>
-              <div className="lt__playhead-handle" onMouseDown={handlePlayheadMouseDown}>
+              <div className="lt__playhead-handle" draggable={false} onMouseDown={handlePlayheadMouseDown}>
                 <div className="lt__playhead-handle-line" />
               </div>
             </div>
