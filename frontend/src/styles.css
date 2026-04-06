@@ -2312,17 +2312,82 @@ select:focus {
 }
 
 /* ============================================================
-   DASHBOARD (AppPage)
+   APP PAGE LAYOUT — tabbed /app shell
    ============================================================ */
 
-.dashboard {
+.app-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.app-tab-nav {
+  width: 180px;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 20px 0;
+  gap: 2px;
+}
+
+.app-tab-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  height: 36px;
+  width: 100%;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-dim);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  transition: color 0.12s, background 0.12s;
+}
+
+.app-tab-nav-item:hover {
+  color: var(--text);
+  background: var(--bg-hover, rgba(255, 255, 255, 0.04));
+}
+
+.app-tab-nav-item--active {
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.app-tab-content {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+/* ============================================================
+   DASHBOARD (Projects tab content)
+   ============================================================ */
+
+.dashboard {
   padding: 36px 40px;
   display: flex;
   flex-direction: column;
   gap: 28px;
+}
+
+/* ============================================================
+   PROFILE TAB
+   ============================================================ */
+
+.profile-tab {
+  padding: 36px 40px;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
 }
 
 .dashboard-header {

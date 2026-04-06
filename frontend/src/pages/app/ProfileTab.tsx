@@ -1,17 +1,16 @@
 import { useState, type FormEvent } from 'react';
-import { useT } from '../i18n/index.js';
-import { api, type User } from '../api/client.js';
-import Modal from './Modal.js';
-import DeleteAccountModal from './DeleteAccountModal.js';
+import { useNavigate } from 'react-router-dom';
+import { useT } from '../../i18n/index.js';
+import { useAuth } from '../../auth/AuthContext.js';
+import { api } from '../../api/client.js';
+import { useToast } from '../../components/Toast.js';
+import DeleteAccountModal from '../../components/DeleteAccountModal.js';
 
-interface Props {
-  user: User;
-  onClose: () => void;
-  onAccountDeleted: () => void;
-}
-
-export default function UserProfileModal({ user, onClose, onAccountDeleted }: Props) {
+export default function ProfileTab() {
   const { t } = useT();
+  const { user, logout } = useAuth();
+  const { showToast } = useToast();
+  const navigate = useNavigate();
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -46,17 +45,19 @@ export default function UserProfileModal({ user, onClose, onAccountDeleted }: Pr
     }
   };
 
-  if (showDeleteConfirm) {
-    return (
-      <DeleteAccountModal
-        onClose={() => setShowDeleteConfirm(false)}
-        onDeleted={onAccountDeleted}
-      />
-    );
-  }
+  const handleAccountDeleted = async () => {
+    setShowDeleteConfirm(false);
+    await logout();
+    showToast(t('deleteAccountSuccess'));
+    navigate('/');
+  };
+
+  if (!user) return null;
 
   return (
-    <Modal title={t('accountSettings')} onClose={onClose} className="profile-modal">
+    <div className="profile-tab">
+      <h1 className="dashboard-title">{t('tabProfile')}</h1>
+
       {/* Email */}
       <div className="profile-email-row">
         <span className="auth-field-label">{t('yourEmail')}</span>
@@ -97,14 +98,18 @@ export default function UserProfileModal({ user, onClose, onAccountDeleted }: Pr
         />
 
         {pwError && <div className="auth-error">{pwError}</div>}
-        {pwSuccess && <div className="auth-notice" style={{ color: 'var(--accent)' }}>{t('changePasswordSuccess')}</div>}
+        {pwSuccess && (
+          <div className="auth-notice" style={{ color: 'var(--accent)' }}>
+            {t('changePasswordSuccess')}
+          </div>
+        )}
 
         <button className="btn-full" type="submit" disabled={pwSubmitting} style={{ marginTop: '4px' }}>
           {pwSubmitting ? '…' : t('changePassword')}
         </button>
       </form>
 
-      {/* Danger zone — intentionally small and unobtrusive */}
+      {/* Danger zone */}
       <div className="profile-danger-zone">
         <button
           className="profile-delete-link"
@@ -113,6 +118,13 @@ export default function UserProfileModal({ user, onClose, onAccountDeleted }: Pr
           {t('deleteAccount')}
         </button>
       </div>
-    </Modal>
+
+      {showDeleteConfirm && (
+        <DeleteAccountModal
+          onClose={() => setShowDeleteConfirm(false)}
+          onDeleted={handleAccountDeleted}
+        />
+      )}
+    </div>
   );
 }

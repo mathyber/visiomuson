@@ -1,11 +1,10 @@
 import { useState, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import { LogIn, LogOut, Settings, HelpCircle } from 'lucide-react';
 import { isLang, langObjects, useT } from '../i18n/index.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { THEMES, useTheme, type Theme } from '../theme.js';
-import { useToast } from './Toast.js';
-import UserProfileModal from './UserProfileModal.js';
 import { useTopBarSlot } from './TopBarSlotContext.js';
 
 interface TopBarProps {
@@ -16,8 +15,8 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
   const { lang, setLang, t } = useT();
   const { user, logout } = useAuth();
   const [theme, setTheme] = useTheme();
-  const { showToast } = useToast();
   const { slot } = useTopBarSlot();
+  const navigate = useNavigate();
 
   const themeLabels: Record<Theme, string> = {
     'standard': t('themeStandard'),
@@ -27,7 +26,6 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
   };
 
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [showProfile, setShowProfile] = useState(false);
 
   const settingsRef = useRef<HTMLDivElement>(null);
   useClickOutside(settingsRef, settingsOpen, () => setSettingsOpen(false));
@@ -66,7 +64,7 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
             <button
               className="topbar-user-email topbar-user-email-btn"
               title={user.email}
-              onClick={() => setShowProfile(true)}
+              onClick={() => navigate('/app?tab=profile')}
             >{user.email}</button>
             <button className="btn-icon" title={t('logout')} onClick={() => logout()}>
               <LogOut size={15} />
@@ -120,17 +118,6 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
         )}
       </div>
 
-      {showProfile && user && (
-        <UserProfileModal
-          user={user}
-          onClose={() => setShowProfile(false)}
-          onAccountDeleted={() => {
-            setShowProfile(false);
-            logout();
-            showToast(t('deleteAccountSuccess'));
-          }}
-        />
-      )}
     </div>
   );
 }

@@ -1,142 +1,27 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { FilePlus, Music, Clock, Trash2 } from 'lucide-react';
-import { api, type ProjectSummary } from '../api/client.js';
-import { useT } from '../i18n/index.js';
-import { useToast } from '../components/Toast.js';
-import Modal from '../components/Modal.js';
+import { useSearchParams } from 'react-router-dom';
+import { APP_TABS, DEFAULT_TAB_ID } from './app/tabs.js';
+import AppTabNav from '../components/AppTabNav.js';
 
-function formatDate(ts: number) {
-  return new Date(ts).toLocaleDateString(undefined, {
-    day: 'numeric', month: 'short', year: 'numeric',
-  });
-}
-
-function formatTime(ts: number) {
-  return new Date(ts).toLocaleTimeString(undefined, {
-    hour: '2-digit', minute: '2-digit',
-  });
-}
+const TAB_PARAM = 'tab';
 
 export default function AppPage() {
-  const { t } = useT();
-  const navigate = useNavigate();
-  const { showToast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  const [projects, setProjects] = useState<ProjectSummary[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [deleteTarget, setDeleteTarget] = useState<ProjectSummary | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const rawTab = searchParams.get(TAB_PARAM) ?? DEFAULT_TAB_ID;
+  const activeTab = APP_TABS.find(t => t.id === rawTab) ?? APP_TABS[0];
 
-  useEffect(() => {
-    api.projects.list()
-      .then(list => setProjects([...list].reverse()))
-      .catch(() => showToast(t('saveError'), 'error'))
-      .finally(() => setLoading(false));
-  }, []);
-
-  const handleOpen = (id: string) => navigate(`/projects/${id}`);
-
-  const handleNewProject = () => navigate('/new');
-
-  const handleDeleteConfirm = async () => {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    try {
-      await api.projects.delete(deleteTarget.id);
-      setProjects(prev => prev.filter(p => p.id !== deleteTarget.id));
-    } catch {
-      showToast(t('saveError'), 'error');
-    } finally {
-      setDeleting(false);
-      setDeleteTarget(null);
-    }
+  const handleSelect = (id: string) => {
+    setSearchParams({ [TAB_PARAM]: id }, { replace: true });
   };
 
+  const Content = activeTab.component;
+
   return (
-    <div className="dashboard scroll-pane">
-      <div className="dashboard-header">
-        <h1 className="dashboard-title">{t('myProjects')}</h1>
+    <div className="app-page">
+      <AppTabNav tabs={APP_TABS} activeId={activeTab.id} onSelect={handleSelect} />
+      <div className="app-tab-content">
+        <Content />
       </div>
-
-      {loading && (
-        <div className="dashboard-empty">{t('loading')}</div>
-      )}
-
-      {!loading && (
-        <div className="dashboard-grid">
-          <div
-            className="project-card project-card--new"
-            onClick={handleNewProject}
-            role="button"
-            tabIndex={0}
-            onKeyDown={e => e.key === 'Enter' && handleNewProject()}
-          >
-            <FilePlus size={24} strokeWidth={1.4} />
-            <span>{t('newProject')}</span>
-          </div>
-
-          {projects.map(p => (
-            <div
-              key={p.id}
-              className="project-card"
-              onClick={() => handleOpen(p.id)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={e => e.key === 'Enter' && handleOpen(p.id)}
-            >
-              {p.thumbnailUrl && (
-                <img
-                  className="project-card-thumb"
-                  src={p.thumbnailUrl}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                />
-              )}
-              <div className="project-card-body">
-                <div className="project-card-name">{p.name || t('untitledProject')}</div>
-                {p.audioFileName && (
-                  <div className="project-card-meta">
-                    <Music size={12} />
-                    <span>{p.audioFileName}</span>
-                  </div>
-                )}
-              </div>
-              <div className="project-card-footer">
-                <div className="project-card-meta">
-                  <Clock size={12} />
-                  <span>{formatDate(p.updatedAt)}, {formatTime(p.updatedAt)}</span>
-                </div>
-                <button
-                  className="project-card-delete btn-icon"
-                  title={t('deleteProjectTitle')}
-                  onClick={e => { e.stopPropagation(); setDeleteTarget(p); }}
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {deleteTarget && (
-        <Modal title={t('deleteProjectTitle')} onClose={() => setDeleteTarget(null)}>
-          <div className="auth-form">
-            <p className="auth-notice" style={{ color: 'var(--danger)', marginBottom: '12px' }}>
-              {t('deleteProjectWarning')}
-            </p>
-            <p style={{ marginBottom: '16px', opacity: 0.8 }}>«{deleteTarget.name}»</p>
-            <button className="btn-full btn-danger" disabled={deleting} onClick={handleDeleteConfirm}>
-              {t('deleteProjectConfirm')}
-            </button>
-            <button type="button" className="auth-link" onClick={() => setDeleteTarget(null)}>
-              ← {t('cancel')}
-            </button>
-          </div>
-        </Modal>
-      )}
     </div>
   );
 }
