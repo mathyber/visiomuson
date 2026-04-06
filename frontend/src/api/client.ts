@@ -180,6 +180,9 @@ export interface Layer {
   // Per-layer audio overrides (undefined = use global setting)
   layerSensitivity?: number;  // 0.2..3, default undefined (use global)
   layerSmoothing?: number;    // 0..0.99, default undefined (use global)
+  // Timeline
+  startTime?: number | null;  // seconds from audio start; null/undefined = from beginning
+  endTime?: number | null;    // seconds; null/undefined = until end
   // Common
   opacity: number;  // 0..1
   blendMode: string; // 'source-over' | 'screen' | 'lighter' | 'multiply'
@@ -212,6 +215,7 @@ export interface ProjectSettings {
   sensitivity: number;
   smoothing: number;
   aspectRatio?: string;
+  timelineMode?: boolean;
 }
 
 export interface RenderSettings extends ProjectSettings {

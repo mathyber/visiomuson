@@ -17,6 +17,7 @@ type InitMsg = {
   transform: Transform;
   backgroundColor: string;
   removeWatermark: boolean;
+  timelineMode?: boolean;
 };
 
 type ChunkMsg = {
@@ -87,8 +88,9 @@ parentPort!.on('message', async (msg: InitMsg | ChunkMsg) => {
   applyEffectStates(msg.warmupStartEffectStates ?? msg.initialEffectStates);
 
   // Warm-up frames: render but discard to build canvas trail state
-  for (const frameData of msg.warmupFrames) {
-    renderFrame(frameData, ssWidth, ssHeight, fps, layers, transform, backgroundColor, 0, ctx, images, workingCtx, workingCanvas, !cfg.removeWatermark);
+  for (let j = 0; j < msg.warmupFrames.length; j++) {
+    const warmupFrameIndex = msg.startIndex - msg.warmupFrames.length + j;
+    renderFrame(msg.warmupFrames[j], ssWidth, ssHeight, fps, layers, transform, backgroundColor, 0, ctx, images, workingCtx, workingCanvas, !cfg.removeWatermark, cfg.timelineMode, warmupFrameIndex / fps);
   }
 
   // After warmup the effect instances should naturally be at the chunk-start state
@@ -98,7 +100,7 @@ parentPort!.on('message', async (msg: InitMsg | ChunkMsg) => {
 
   // Real frames: render and stream back to main thread
   for (let i = 0; i < msg.frames.length; i++) {
-    renderFrame(msg.frames[i], ssWidth, ssHeight, fps, layers, transform, backgroundColor, 0, ctx, images, workingCtx, workingCanvas, !cfg.removeWatermark);
+    renderFrame(msg.frames[i], ssWidth, ssHeight, fps, layers, transform, backgroundColor, 0, ctx, images, workingCtx, workingCanvas, !cfg.removeWatermark, cfg.timelineMode, (msg.startIndex + i) / fps);
     const raw = canvas.data();
     const buf = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;
     parentPort!.postMessage(

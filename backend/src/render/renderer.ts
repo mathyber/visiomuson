@@ -24,6 +24,7 @@ export interface RenderSettings {
   videoBitrate: number;
   quality: string;
   removeWatermark?: boolean;
+  timelineMode?: boolean;
 }
 
 // Full logo paths (viewBox 0 0 4137 455) for watermark overlay
@@ -88,6 +89,8 @@ export function renderFrame(
   workingCtx?: SKRSContext2D,
   workingCanvas?: Canvas,
   showWatermark?: boolean,
+  timelineMode?: boolean,
+  currentTimeSec?: number,
 ): void {
   const alpha = bgAlpha > 0 ? bgAlpha : trailAlpha(fps);
   const scale = width / 1920;
@@ -110,6 +113,10 @@ export function renderFrame(
   // 2. Draw each layer (per-layer transforms; global transform deferred to step 3)
   for (const layer of layers) {
     if ((layer as { visible?: boolean }).visible === false || layer.opacity === 0) continue;
+    if (timelineMode && currentTimeSec !== undefined) {
+      if (layer.startTime != null && currentTimeSec < layer.startTime) continue;
+      if (layer.endTime   != null && currentTimeSec >= layer.endTime)  continue;
+    }
 
     // Apply per-layer sensitivity and smoothing overrides
     let layerFrameData = frameData;

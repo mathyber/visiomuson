@@ -30,6 +30,8 @@ export class VisualizerEngine {
   private preloadPromise: Promise<void> | null = null;
   // Per-layer previous AudioData for layer-specific smoothing
   private layerPrevAudio = new Map<string, AudioData>();
+  private timelineMode = false;
+  private currentTimeSec = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -44,6 +46,9 @@ export class VisualizerEngine {
     this.resizeObserver.observe(canvas.parentElement ?? canvas);
     this.handleResize();
   }
+
+  setTimelineMode(enabled: boolean): void { this.timelineMode = enabled; }
+  setCurrentTime(t: number): void { this.currentTimeSec = t; }
 
   setLayers(layers: Layer[]): void {
     this.layers = layers;
@@ -199,8 +204,14 @@ export class VisualizerEngine {
     wCtx.fillRect(0, 0, LW, lh);
 
     const data = this.getAudioData?.();
+    const tlMode = this.timelineMode;
+    const tlTime = this.currentTimeSec;
     for (const layer of this.layers) {
       if (layer.visible === false || layer.opacity === 0) continue;
+      if (tlMode) {
+        if (layer.startTime != null && tlTime < layer.startTime) continue;
+        if (layer.endTime   != null && tlTime >= layer.endTime)  continue;
+      }
 
       // Apply per-layer sensitivity and smoothing overrides
       let layerData = data;

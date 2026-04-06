@@ -15,6 +15,7 @@ export interface OfflineRenderSettings {
   fps: number;
   videoBitrate: number;
   removeWatermark?: boolean;
+  timelineMode?: boolean;
 }
 
 export interface OfflineRenderCallbacks {
@@ -149,6 +150,7 @@ export async function startOfflineRender(
         transform: settings.transform,
         backgroundColor: settings.backgroundColor,
         removeWatermark: settings.removeWatermark ?? false,
+        timelineMode: settings.timelineMode ?? false,
       },
       [offCanvas],
     );

@@ -20,6 +20,8 @@ let layers: Layer[] = [];
 let globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
 let backgroundColor = '#0a0a0f';
 let latestAudioData: AudioData | null = null;
+let latestCurrentTime = 0;
+let timelineMode = false;
 let timerId: ReturnType<typeof setTimeout> | null = null;
 let workingCanvas: OffscreenCanvas | null = null;
 let workingCtx: OffscreenCanvasRenderingContext2D | null = null;
@@ -126,6 +128,10 @@ function renderFrame(): void {
   wCtx.fillRect(0, 0, lw, lh);
   for (const layer of layers) {
     if (layer.visible === false || layer.opacity === 0) continue;
+    if (timelineMode) {
+      if (layer.startTime != null && latestCurrentTime < layer.startTime) continue;
+      if (layer.endTime   != null && latestCurrentTime >= layer.endTime)  continue;
+    }
 
     // Apply per-layer sensitivity and smoothing overrides
     let layerAudioData = latestAudioData;
@@ -272,11 +278,12 @@ function startLoop(): void {
 type WorkerMsg =
   // canvas present → recording mode: render directly into the transferred OffscreenCanvas
   // canvas absent  → preview mode:   render into an internal OffscreenCanvas and post ImageBitmaps back
-  | { type: 'init'; canvas?: OffscreenCanvas; width: number; height: number; fps: number; layers: Layer[]; transform: EffectTransform; backgroundColor: string }
-  | { type: 'audioData'; data: AudioData }
+  | { type: 'init'; canvas?: OffscreenCanvas; width: number; height: number; fps: number; layers: Layer[]; transform: EffectTransform; backgroundColor: string; timelineMode?: boolean }
+  | { type: 'audioData'; data: AudioData; currentTime?: number }
   | { type: 'setLayers'; layers: Layer[] }
   | { type: 'setTransform'; transform: EffectTransform }
   | { type: 'setBackground'; backgroundColor: string }
+  | { type: 'setTimelineMode'; timelineMode: boolean }
   | { type: 'resize'; width: number; height: number }
   | { type: 'stop' };
 
@@ -294,6 +301,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       layers = msg.layers;
       globalTransform = msg.transform;
       backgroundColor = msg.backgroundColor;
+      timelineMode = msg.timelineMode ?? false;
       syncImageBitmaps(msg.layers).catch(() => {});
       preloadTextCache(msg.layers).catch(() => {});
       startLoop();
@@ -301,6 +309,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
     case 'audioData':
       latestAudioData = msg.data;
       latestAudioData.deltaTime = frameMs / 1000;
+      if (msg.currentTime !== undefined) latestCurrentTime = msg.currentTime;
       break;
     case 'setLayers': {
       layers = msg.layers;
@@ -321,6 +330,9 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       break;
     case 'setBackground':
       backgroundColor = msg.backgroundColor;
+      break;
+    case 'setTimelineMode':
+      timelineMode = msg.timelineMode;
       break;
     case 'resize':
       width = msg.width;
