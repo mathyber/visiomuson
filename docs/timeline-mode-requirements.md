@@ -1,7 +1,7 @@
 # Требование: Timeline Mode (временны́е рамки слоёв)
 
-> Статус: анализ требований, код не написан
-> Дата: 2026-04-05
+> Статус: **реализовано**
+> Дата требований: 2026-04-05 · Дата завершения: 2026-04-06
 
 ---
 
@@ -57,7 +57,7 @@ timelineMode?: boolean;  // default false
 - При включении/выключении изменяет `projectSettings.timelineMode`.
 - Не трогает `startTime`/`endTime` у слоёв при выключении.
 
-**i18n ключи (добавить в EN + RU):**
+**i18n ключи:**
 - `timelineMode` — «Timeline mode» / «Режим таймлайна»
 - `timelineModeHint` — «Available with audio file only» / «Доступно только с аудиофайлом»
 
@@ -71,39 +71,42 @@ timelineMode?: boolean;  // default false
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│ [playhead — вертикальная линия с меткой времени]    │
-│ ┌──────── Имя слоя 1 ──────────────────────────┐   │
-│ │████████████████████████████████████          │   │
-│ └───────────────────────────────────────────────┘   │
-│ ┌──────── Имя слоя 2 ──────────────────────────┐   │
-│ │         ██████████████                        │   │
-│ └───────────────────────────────────────────────┘   │
-│  0:00      0:15      0:30      0:45      1:00       │
+│ [resize handle — тянуть вверх/вниз для изменения]   │
+│ [▼ collapse] [⊙ follow] │ 0:00  0:15  0:30  0:45   │  ← axis (sticky)
+│ Имя слоя 1              │ ██████████████████         │
+│ Имя слоя 2              │      ████████              │
+│ ...                     │                            │
 └─────────────────────────────────────────────────────┘
 ```
 
 ### 5.2 Поведение
 
-- **Порядок слоёв** в панели повторяет порядок слоёв в LayersSidebar (сверху вниз).
-- **Ось X** — время. Масштаб = ширина панели / `duration`. Если трек не загружен, ось показывает условное время (например, 0–60 с).
-- **Playhead** — вертикальная линия, отражает `currentTime`; при клике/перетаскивании — seekit (аналог текущего `TimelineBar`, но в рамках новой панели). Перетаскивание playhead — стандартный mousemove/touchmove по всей ширине.
-- **Блок слоя** — прямоугольник во всю ширину ряда, от `startTime` до `endTime` (или до края, если не задано).
-  - Левый край блока — маркер `startTime` (drag → изменяет startTime).
-  - Правый край блока — маркер `endTime` (drag → изменяет endTime).
-  - Перетаскивание середины блока — сдвигает оба значения.
-  - Блок можно вытащить за границы трека (значения > duration или < 0).
-- **Клик** на блоке слоя или на строке слоя → выделяет соответствующий слой в LayersSidebar (`setActiveLayerId`). Обратная связь: если слой выделен в LayersSidebar, его строка в таймлайне подсвечивается.
-- **Ресайз** минимальный — нельзя сделать endTime ≤ startTime (минимум 0.1 с).
-- Имя слоя в строке берётся из `layer.text` (для text-слоёв), `layer.imageName` (для image), или из названия эффекта (для effect-слоёв); fallback — «Layer N».
+- **Порядок слоёв** в панели — **обратный** относительно порядка слоёв в LayersSidebar: самый фоновый слой отображается снизу.
+- **Ось X** — время. Масштаб = ширина панели / `duration`. Если трек не загружен, ось показывает условное время (0–60 с).
+- **Зум** — Ctrl+колесо (или pinch трекпадом). Реализован через нативный `addEventListener('wheel', ..., { passive: false })` (React-обработчик не подходит — он пассивный и не позволяет вызвать `preventDefault`). Shift+колесо — горизонтальный скролл. Обычное колесо — вертикальный скролл.
+- **Вертикальная сетка** — пунктирные линии на всю высоту треков, совпадающие с метками оси.
+- **Playhead** — вертикальная линия, отражает `currentTime`; при клике/перетаскивании — seek. `e.preventDefault()` в mousedown предотвращает нативный drag браузера.
+- **Блок слоя:**
+  - Левый край (маркер `start`) → drag → изменяет `startTime`; нельзя уйти за 0.
+  - Правый край (маркер `end`) → drag → изменяет `endTime`.
+  - Перетаскивание середины → сдвигает оба значения; нельзя уйти левым краем за 0.
+  - Минимальная длина — 0.1 с.
+  - **Прилипание (snap):** при drag порог 8 px в пикселях экрана (масштабируется с зумом). Цели прилипания: метки временно́й сетки + `startTime`/`endTime` остальных слоёв. При движении блока целиком прилипает тот край (левый или правый), который ближе к цели; если ни один не попадает в зону — прилипания нет.
+- **Клик** на строке слоя → выделяет его в LayersSidebar. Обратная связь: выделенный слой подсвечивается.
+- **Вертикальный скролл** — при большом числе слоёв; правая панель скроллится нативно, левая (имена) синхронизируется программно через `scrollTop`.
+- **Ось времени** — `position: sticky; top: 0`, всегда видна при вертикальном скролле.
+- **Высота** — авто (до 8 строк), далее появляется скролл. Пользователь может изменить высоту, потянув за resize-handle сверху. Высота сохраняется в `localStorage('timeline-height')`.
+- **Сворачивание** — кнопка с шевроном (▼/▲) в левом верхнем углу. Состояние сохраняется в `localStorage('timeline-collapsed')`. При сворачивании DOM остаётся смонтированным (используется `display: none`), чтобы не сбрасывать refs и эффекты.
+- **Follow playhead** — кнопка-переключатель (LocateFixed / LocateOff) рядом с collapse. Когда активна — таймлайн автоскроллится, чтобы playhead оставался в поле зрения. Состояние в `localStorage('timeline-follow')`, по умолчанию включено.
 
 ### 5.3 Размещение в DOM
 
-Новый компонент `LayerTimeline` вставляется в `App.tsx` между `<CanvasArea>` и `<PlayerBar>`, только при `timelineMode && sourceType === 'file'`.
+Компонент `LayerTimeline` вставлен в `App.tsx` между `<CanvasArea>` и `<PlayerBar>`, только при `timelineMode && sourceType === 'file'`.
 
-### 5.4 Что НЕ меняется
+### 5.4 Что НЕ менялось
 
-- `TimelineBar` (существующий playback-seekbar в `PlayerBar`) остаётся без изменений.
-- Левый и правый сайдбары не меняются структурно.
+- `TimelineBar` (существующий playback-seekbar в `PlayerBar`) остался без изменений.
+- Левый и правый сайдбары не изменились структурно.
 - Слои не скрываются и не перемещаются в LayersSidebar.
 
 ---
@@ -122,42 +125,55 @@ isLayerVisible(layer, currentTimeSeconds):
 
 ### 6.2 Где применяется
 
-| Контекст | Файл | Что изменить |
+| Контекст | Файл | Статус |
 |---|---|---|
-| Live preview | `VisualizerEngine.ts` | В render loop перед `drawLayer()` проверять `isLayerVisible` |
-| Local recording worker | `VisualizerWorker.ts` | Аналогично |
-| Local WebCodecs export | `OfflineRenderWorker.ts` | Аналогично; `currentTime` = `frameIndex / fps` |
-| Server video export | `renderer.ts` | Аналогично; `currentTime` = `frameIndex / fps` |
+| Live preview | `VisualizerEngine.ts` | ✅ |
+| Local recording worker | `VisualizerWorker.ts` | ✅ |
+| Local WebCodecs export | `OfflineRenderWorker.ts` | ✅ |
+| Server video export | `renderer.ts` | ✅ |
 
-`timelineMode` и `startTime`/`endTime` нужно пробросить через все интерфейсы настроек.
+`timelineMode` и `startTime`/`endTime` проброшены через все интерфейсы настроек.
 
 ---
 
-## 7. Затрагиваемые файлы (чеклист)
+## 7. Чеклист затронутых файлов
 
 ### Данные / API
-- [ ] `frontend/src/api/client.ts` — `Layer` (+2 поля), `ProjectSettings` (+1 поле)
-- [ ] `backend/src/render/types.ts` — зеркалирует `Layer` и `ProjectSettings`
-- [ ] `backend/src/render/routes.ts` — `parseSettings()` text/image/effect-блок: `startTime`, `endTime`; верхний уровень: `timelineMode`
+- [x] `frontend/src/api/client.ts` — `Layer` (+2 поля), `ProjectSettings` (+1 поле)
+- [x] `backend/src/render/types.ts` — зеркалирует `Layer` и `ProjectSettings`
+- [x] `backend/src/render/routes.ts` — `parseSettings()`: `startTime`, `endTime`, `timelineMode`
+- [x] `backend/src/render/frameWorker.ts` — `timelineMode` в init-сообщении, `currentTimeSec` на каждый кадр
+- [x] `backend/src/render/worker.ts` — передаёт `timelineMode` в worker
 
 ### Рендер
-- [ ] `frontend/src/visualizer/VisualizerEngine.ts` — применить `isLayerVisible` в цикле
-- [ ] `frontend/src/visualizer/VisualizerWorker.ts` — то же
-- [ ] `frontend/src/offline/OfflineRenderWorker.ts` — то же, `currentTime` = `frameIndex / fps`
-- [ ] `backend/src/render/renderer.ts` — то же
+- [x] `frontend/src/visualizer/VisualizerEngine.ts` — `isLayerVisible` в цикле; `setTimelineMode()`, `setCurrentTime()`
+- [x] `frontend/src/visualizer/VisualizerWorker.ts` — то же; `currentTime` приходит с каждым audioData-сообщением
+- [x] `frontend/src/offline/OfflineRenderWorker.ts` — то же, `currentTimeSec = frameIndex / fps`
+- [x] `frontend/src/offline/OfflineRenderer.ts` — передаёт `timelineMode` в worker
+- [x] `backend/src/render/renderer.ts` — то же
 
 ### UI
-- [ ] `frontend/src/components/Sidebar.tsx` — переключатель в секции «Проект»
-- [ ] `frontend/src/components/LayerTimeline.tsx` — **новый** компонент (панель под превью)
-- [ ] `frontend/src/App.tsx` — состояние `timelineMode`, пробрасывание в рендер, вставка `<LayerTimeline>`
-- [ ] `frontend/src/i18n/index.tsx` — ключи `timelineMode`, `timelineModeHint`
+- [x] `frontend/src/components/Sidebar.tsx` — переключатель в секции «Проект»
+- [x] `frontend/src/components/LabeledToggle.tsx` — добавлен prop `hint` (тултип при disabled)
+- [x] `frontend/src/components/LayerTimeline.tsx` — новый компонент
+- [x] `frontend/src/App.tsx` — состояние `timelineMode`, sync в рендер, вставка `<LayerTimeline>`
+- [x] `frontend/src/i18n/index.tsx` — ключи `timelineMode`, `timelineModeHint`, `hideTimeline`, `showTimeline`, `followPlayhead`
+- [x] `frontend/src/styles.css` — стили `.lt__*`, `.lt-wrap`
 
 ---
 
 ## 8. Решения по спорным вопросам
 
-1. **Масштаб таймлайна** — зум нужен. Панель поддерживает горизонтальный зум (колесо мыши / pinch) и горизонтальный скролл. Базовый масштаб = весь трек в ширину панели; при зуме видимое окно сужается, появляется полоса прокрутки снизу. Playhead следует за `currentTime` и при необходимости автоматически прокручивает viewport.
-2. **Высота строки слоя** — фиксированная (28 px).
-3. **Touch-поддержка** — не реализуется в первой итерации (только mouse events).
-4. **Сохранение `timelineMode`** — да, сохраняется в `ProjectSettings`, синхронизируется с сервером вместе с остальными настройками проекта.
-5. **Минимальная ширина блока при рендере** — если `endTime - startTime < 1 frame`, слой не рисуется (считается вне интервала).
+1. **Масштаб таймлайна** — реализован. Ctrl+колесо / pinch = зум; Shift+колесо = горизонтальный скролл; обычное колесо = вертикальный скролл. Нативный `{ passive: false }` listener обходит ограничение пассивных React-обработчиков.
+2. **Высота строки слоя** — фиксированная 28 px.
+3. **Touch-поддержка** — не реализована (только mouse events).
+4. **Сохранение `timelineMode`** — сохраняется в `ProjectSettings`, синхронизируется с сервером.
+5. **Минимальная длина блока** — 0.1 с; блок нельзя перетащить левее 0.
+
+---
+
+## 9. За рамками первой итерации (не реализовано)
+
+- **Fade in / fade out** — плавное появление/исчезновение (требует `fadeIn`/`fadeOut` полей и интерполяции opacity через все 7 контекстов).
+- **Несколько сегментов на слой** — массив `segments: [{start, end}]` вместо одной пары.
+- **Touch / мобильный drag** — числовые инпуты «от / до» как fallback на маленьких экранах.
