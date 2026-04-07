@@ -128,7 +128,6 @@ export default function ProjectTopBarActions({
 
   return (
     <>
-      <div className="topbar-sep" />
       <div className="topbar-project-name-wrap">
         {isRecording && (
           <div className="badge rec-badge">
