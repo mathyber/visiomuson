@@ -40,6 +40,7 @@ sqlite.exec(`
     progress INTEGER NOT NULL DEFAULT 0,
     error TEXT,
     output_path TEXT,
+    thumbnail_path TEXT,
     settings TEXT NOT NULL DEFAULT '{}',
     created_at INTEGER NOT NULL,
     completed_at INTEGER
@@ -65,4 +66,10 @@ for (const [col, def] of newUserCols) {
   if (!userCols.includes(col)) {
     sqlite.exec(`ALTER TABLE users ADD COLUMN ${col} ${def}`);
   }
+}
+
+// Add new columns to render_jobs if they don't exist yet
+const renderJobCols = (sqlite.pragma('table_info(render_jobs)') as Array<{ name: string }>).map(c => c.name);
+if (!renderJobCols.includes('thumbnail_path')) {
+  sqlite.exec(`ALTER TABLE render_jobs ADD COLUMN thumbnail_path TEXT`);
 }

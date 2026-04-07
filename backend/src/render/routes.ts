@@ -206,7 +206,7 @@ function startCleanupJob(): void {
       const jobDir = join(config.outputsDir, job.id);
       try { rmSync(jobDir, { recursive: true, force: true }); } catch { /* ignore */ }
       db.update(renderJobs)
-        .set({ outputPath: null })
+        .set({ outputPath: null, thumbnailPath: null })
         .where(eq(renderJobs.id, job.id))
         .run();
     }
@@ -233,6 +233,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
     const parts = request.parts();
     let audioFilePath: string | null = null;
     let rawSettings: unknown = null;
+    let requestedProjectId: string | null = null;
 
     for await (const part of parts) {
       if (part.type === 'file' && part.fieldname === 'audio') {
@@ -248,6 +249,9 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
         } catch {
           return reply.status(400).send({ error: 'settings must be valid JSON' });
         }
+      } else if (part.type === 'field' && part.fieldname === 'projectId') {
+        const raw = String(part.value ?? '').trim();
+        requestedProjectId = raw || null;
       }
     }
 
@@ -264,12 +268,21 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
     }
 
     const now = Date.now();
+    let projectId: string | null = null;
+    if (requestedProjectId && request.userId) {
+      const project = db
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(eq(projects.id, requestedProjectId), eq(projects.userId, request.userId)))
+        .get();
+      if (project) projectId = project.id;
+    }
 
     // Persist job to DB
     db.insert(renderJobs)
       .values({
         id: jobId,
-        projectId: null,
+        projectId,
         userId: request.userId,
         status: 'queued',
         progress: 0,
@@ -288,22 +301,41 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
       const userId = request.userId ?? '';
       if (!userId) return reply.status(401).send({ error: 'Unauthorized' });
 
-      const jobs = db
+      const rawJobs = db
         .select()
         .from(renderJobs)
         .where(eq(renderJobs.userId, userId))
         .orderBy(desc(renderJobs.createdAt))
         .limit(50)
-        .all()
+        .all();
+
+      const projectNameById = new Map<string, string>();
+      const projectIds = [...new Set(rawJobs.map(job => job.projectId).filter((v): v is string => Boolean(v)))];
+      for (const projectId of projectIds) {
+        const project = db
+          .select({ id: projects.id, name: projects.name })
+          .from(projects)
+          .where(and(eq(projects.id, projectId), eq(projects.userId, userId)))
+          .get();
+        if (project) projectNameById.set(project.id, project.name);
+      }
+
+      const jobs = rawJobs
         .map((job) => ({
           outputExpiresAt: job.completedAt ? job.completedAt + OUTPUT_TTL_MS : null,
           id: job.id,
+          projectId: job.projectId,
+          projectName: job.projectId ? (projectNameById.get(job.projectId) ?? null) : null,
           status: job.status,
           progress: job.progress,
           error: job.error,
           createdAt: job.createdAt,
           completedAt: job.completedAt,
           hasOutput: !!job.outputPath && existsSync(job.outputPath),
+          hasThumbnail: !!job.thumbnailPath && existsSync(job.thumbnailPath),
+          thumbnailUrl: !!job.thumbnailPath && existsSync(job.thumbnailPath)
+            ? `/api/render/${job.id}/thumbnail`
+            : null,
         }));
 
       return reply.send(jobs);
@@ -336,9 +368,16 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
       } catch {
         // Ignore filesystem race conditions; DB is the source of truth.
       }
+      if (dbJob.thumbnailPath) {
+        try {
+          rmSync(dbJob.thumbnailPath, { force: true });
+        } catch {
+          // Ignore filesystem race conditions; DB is the source of truth.
+        }
+      }
 
       db.update(renderJobs)
-        .set({ outputPath: null })
+        .set({ outputPath: null, thumbnailPath: null })
         .where(and(eq(renderJobs.id, jobId), eq(renderJobs.userId, request.userId ?? '')))
         .run();
 
@@ -404,6 +443,36 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
       return reply
         .header('Content-Type', 'video/mp4')
         .header('Content-Disposition', `attachment; filename="render-${jobId}.mp4"`)
+        .header('Content-Length', buffer.length)
+        .send(buffer);
+    },
+  );
+
+  // GET /:jobId/thumbnail — render thumbnail image
+  app.get<{ Params: { jobId: string } }>(
+    '/:jobId/thumbnail',
+    { preHandler: [authenticate] },
+    async (request, reply) => {
+      const { jobId } = request.params;
+
+      const dbJob = db
+        .select()
+        .from(renderJobs)
+        .where(and(eq(renderJobs.id, jobId), eq(renderJobs.userId, request.userId ?? '')))
+        .get();
+
+      if (!dbJob) {
+        return reply.status(404).send({ error: 'Job not found' });
+      }
+
+      if (!dbJob.thumbnailPath || !existsSync(dbJob.thumbnailPath)) {
+        return reply.status(404).send({ error: 'Thumbnail not found' });
+      }
+
+      const buffer = readFileSync(dbJob.thumbnailPath);
+      return reply
+        .header('Content-Type', 'image/jpeg')
+        .header('Cache-Control', 'private, max-age=300')
         .header('Content-Length', buffer.length)
         .send(buffer);
     },

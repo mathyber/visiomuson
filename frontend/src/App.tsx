@@ -541,12 +541,12 @@ export default function App() {
     const file = await resolveAudioFile();
     if (!file) return;
     try {
-      const { jobId } = await api.render.start(file, settings);
+      const { jobId } = await api.render.start(file, settings, { projectId: currentProject?.id ?? null });
       notifyRenderStarted(jobId, projectName || t('untitledProject'));
     } catch (err) {
       notifyRenderFailed(err instanceof Error ? err.message : 'Export failed');
     }
-  }, [user, resolveAudioFile, notifyRenderStarted, notifyRenderFailed, projectName, showToast, t]);
+  }, [user, resolveAudioFile, notifyRenderStarted, notifyRenderFailed, projectName, showToast, t, currentProject?.id]);
 
   const handleLocalExport = useCallback(async (fps: number, removeWatermark: boolean) => {
     const file = await resolveAudioFile();

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Download, Trash2 } from 'lucide-react';
+import { Download, Trash2, Film } from 'lucide-react';
 import { api } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
@@ -27,20 +27,14 @@ function formatRemaining(ms: number) {
   return `${minutes}m`;
 }
 
-function statusLabel(item: RenderListItem, t: (k: 'renderStatusQueued' | 'renderStatusProcessing' | 'renderStatusDone' | 'renderStatusError' | 'renderStatusCancelled') => string) {
+function statusLabel(item: RenderListItem, t: (k: 'renderStatusQueued' | 'renderStatusProcessing') => string) {
   switch (item.status) {
     case 'queued':
       return t('renderStatusQueued');
     case 'processing':
       return t('renderStatusProcessing');
-    case 'done':
-      return t('renderStatusDone');
-    case 'error':
-      return t('renderStatusError');
-    case 'cancelled':
-      return t('renderStatusCancelled');
     default:
-      return item.status;
+      return null;
   }
 }
 
@@ -112,54 +106,77 @@ export default function RendersTab() {
             const isActive = item.status === 'queued' || item.status === 'processing';
             const isReady = item.status === 'done' && item.hasOutput;
             const expiresInMs = item.outputExpiresAt ? (item.outputExpiresAt - now) : null;
+            const activeLabel = statusLabel(item, t);
             return (
               <div key={item.id} className="renders-item">
-                <div className="renders-item-top">
-                  <div className={`renders-status ${isActive ? 'renders-status--active' : ''}`}>
-                    {statusLabel(item, t)}
-                  </div>
-                  <div className="renders-id" title={item.id}>{item.id}</div>
-                </div>
-
-                <div className="renders-meta">
-                  <span>{t('renderCreatedAt')}: {formatDateTime(item.createdAt)}</span>
-                  {item.completedAt && <span>{t('renderCompletedAt')}: {formatDateTime(item.completedAt)}</span>}
-                </div>
-
-                {isActive && (
-                  <div className="renders-progress">
-                    <div className="export-progress-bar">
-                      <div className="export-progress-fill" style={{ width: `${Math.max(0, Math.min(100, item.progress ?? 0))}%` }} />
+                <div className="renders-thumb-wrap">
+                  {item.thumbnailUrl ? (
+                    <img
+                      className="renders-thumb"
+                      src={item.thumbnailUrl}
+                      alt={t('renderThumbnailAlt')}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ) : (
+                    <div className="renders-thumb renders-thumb--empty" aria-label={t('renderThumbnailAlt')}>
+                      <Film size={22} />
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
 
-                {isReady && (
-                  <>
-                    {expiresInMs !== null && (
-                      <div className="renders-expires">
-                        {t('renderStoredFor')}: {formatRemaining(expiresInMs)}
+                <div className="renders-main">
+                  <div className="renders-item-top">
+                    <div className="renders-title">
+                      {item.projectName || t('untitledProject')}
+                    </div>
+                    {isActive && activeLabel && (
+                      <div className="renders-status renders-status--active">
+                        {activeLabel}
                       </div>
                     )}
-                    <div className="renders-actions">
-                      <a
-                        className="renders-download-btn"
-                        href={api.render.downloadUrl(item.id)}
-                      >
-                        <Download size={14} />
-                        {t('renderDownload')}
-                      </a>
-                      <button
-                        className="project-card-delete btn-icon"
-                        title={t('renderDeleteFile')}
-                        disabled={deletingId === item.id}
-                        onClick={() => void handleDeleteOutput(item.id)}
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                  </div>
+
+                  <div className="renders-meta">
+                    <span>{t('renderCreatedAt')}: {formatDateTime(item.createdAt)}</span>
+                    {item.completedAt && <span>{t('renderCompletedAt')}: {formatDateTime(item.completedAt)}</span>}
+                  </div>
+
+                  {isActive && (
+                    <div className="renders-progress">
+                      <div className="export-progress-bar">
+                        <div className="export-progress-fill" style={{ width: `${Math.max(0, Math.min(100, item.progress ?? 0))}%` }} />
+                      </div>
                     </div>
-                  </>
-                )}
+                  )}
+
+                  {isReady && (
+                    <>
+                      {expiresInMs !== null && (
+                        <div className="renders-expires">
+                          {t('renderStoredFor')}: {formatRemaining(expiresInMs)}
+                        </div>
+                      )}
+                      <div className="renders-actions">
+                        <a
+                          className="renders-download-btn"
+                          href={api.render.downloadUrl(item.id)}
+                        >
+                          <Download size={14} />
+                          {t('renderDownload')}
+                        </a>
+                        <button
+                          className="project-card-delete btn-icon"
+                          title={t('renderDeleteFile')}
+                          disabled={deletingId === item.id}
+                          onClick={() => void handleDeleteOutput(item.id)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             );
           })}
@@ -168,4 +185,3 @@ export default function RendersTab() {
     </div>
   );
 }
-

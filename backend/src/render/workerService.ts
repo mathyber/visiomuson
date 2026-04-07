@@ -6,6 +6,7 @@ import { renderJobs } from '../db/schema.js';
 import { config } from '../config.js';
 import { runRenderJobOutOfProcess } from './childProcess.js';
 import type { RenderSettings } from './worker.js';
+import { generateRenderThumbnail } from './thumbnail.js';
 
 type JobStatus = 'queued' | 'processing' | 'done' | 'error' | 'cancelled';
 
@@ -20,6 +21,7 @@ const PROGRESS_PERSIST_MS = 1000;
 
 const progressPersistTs = new Map<string, number>();
 const runningJobs = new Map<string, RunningJob>();
+const thumbnailJobsInProgress = new Set<string>();
 const maxConcurrent = Number(process.env.RENDER_WORKER_CONCURRENCY ?? DEFAULT_CONCURRENCY);
 
 function isTerminalStatus(status: unknown): status is JobStatus {
@@ -40,6 +42,24 @@ function findInputAudioPath(jobId: string): string | null {
   const fileName = readdirSync(jobDir).find(name => name.startsWith('input'));
   if (!fileName) return null;
   return join(jobDir, fileName);
+}
+
+function scheduleThumbnail(jobId: string, outputPath: string): void {
+  if (thumbnailJobsInProgress.has(jobId)) return;
+  thumbnailJobsInProgress.add(jobId);
+
+  const thumbnailPath = join(config.outputsDir, jobId, 'thumb.jpg');
+  void generateRenderThumbnail(config.ffmpegPath, outputPath, thumbnailPath)
+    .then((ok) => {
+      if (!ok) return;
+      db.update(renderJobs)
+        .set({ thumbnailPath })
+        .where(eq(renderJobs.id, jobId))
+        .run();
+    })
+    .finally(() => {
+      thumbnailJobsInProgress.delete(jobId);
+    });
 }
 
 function persistPatch(jobId: string, patch: Partial<{ status: JobStatus; progress: number; error?: string; outputPath?: string }>): void {
@@ -72,6 +92,10 @@ function persistPatch(jobId: string, patch: Partial<{ status: JobStatus; progres
   if (Object.keys(dbPatch).length > 0) {
     db.update(renderJobs).set(dbPatch).where(eq(renderJobs.id, jobId)).run();
     if (isTerminal) progressPersistTs.delete(jobId);
+  }
+
+  if (status === 'done' && patch.outputPath) {
+    scheduleThumbnail(jobId, patch.outputPath);
   }
 }
 

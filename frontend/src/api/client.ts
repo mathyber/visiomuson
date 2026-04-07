@@ -155,10 +155,11 @@ export const api = {
     },
   },
   render: {
-    start: (audioFile: File, settings: RenderSettings) => {
+    start: (audioFile: File, settings: RenderSettings, meta?: { projectId?: string | null }) => {
       const form = new FormData();
       form.append('audio', audioFile);
       form.append('settings', JSON.stringify(settings));
+      if (meta?.projectId) form.append('projectId', meta.projectId);
       return fetch(`${BASE}/api/render`, {
         method: 'POST',
         body: form,
@@ -170,6 +171,8 @@ export const api = {
     list: () =>
       request<Array<{
         id: string;
+        projectId?: string | null;
+        projectName?: string | null;
         status: 'queued' | 'processing' | 'done' | 'error' | 'cancelled';
         progress: number;
         error?: string | null;
@@ -177,6 +180,8 @@ export const api = {
         completedAt?: number | null;
         outputExpiresAt?: number | null;
         hasOutput: boolean;
+        hasThumbnail?: boolean;
+        thumbnailUrl?: string | null;
       }>>('/api/render'),
     deleteOutput: (jobId: string) =>
       request<{ ok: boolean }>(`/api/render/${jobId}/output`, { method: 'DELETE' }),

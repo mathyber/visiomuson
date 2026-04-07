@@ -2671,18 +2671,49 @@ select:focus {
 }
 
 .renders-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(520px, 1fr));
+  gap: 12px;
 }
 
 .renders-item {
   background: var(--surface);
   border: 1px solid var(--border);
-  padding: 10px 12px;
+  padding: 10px;
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  min-height: 112px;
+}
+
+.renders-thumb {
+  width: 172px;
+  min-width: 172px;
+  height: 96px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background: #000;
+}
+
+.renders-thumb-wrap {
+  flex-shrink: 0;
+}
+
+.renders-thumb--empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
+  background: linear-gradient(135deg, rgba(255,255,255,0.02), rgba(0,0,0,0.3));
+}
+
+.renders-main {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  flex: 1;
 }
 
 .renders-item-top {
@@ -2690,6 +2721,15 @@ select:focus {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.renders-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .renders-status {
@@ -2700,15 +2740,6 @@ select:focus {
 
 .renders-status--active {
   color: var(--accent);
-}
-
-.renders-id {
-  font-size: 11px;
-  color: var(--text-dim);
-  max-width: 50%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .renders-meta {
@@ -2751,6 +2782,24 @@ select:focus {
   background: var(--accent-dim);
   border-color: var(--accent);
   color: #fff;
+}
+
+@media (max-width: 1200px) {
+  .renders-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .renders-item {
+    flex-direction: column;
+  }
+
+  .renders-thumb {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+  }
 }
 
 /* ── LayerTimeline ─────────────────────────────────────────── */
