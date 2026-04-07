@@ -22,8 +22,10 @@ export default function AppTabNav({ tabs, activeId, onSelect }: Props) {
             onClick={() => onSelect(tab.id)}
             aria-current={isActive ? 'page' : undefined}
           >
-            <Icon size={16} strokeWidth={1.5} />
-            <span>{t(tab.labelKey)}</span>
+            <span className="app-tab-nav-item-icon" aria-hidden>
+              <Icon size={15} strokeWidth={1.7} />
+            </span>
+            <span className="app-tab-nav-item-label">{t(tab.labelKey)}</span>
           </button>
         );
       })}

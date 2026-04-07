@@ -52,7 +52,8 @@ musiclights/
 │       ├── routes.ts              # HTTP handlers + parseSettings() ← ЛОВУШКА
 │       ├── renderer.ts            # Skia рендеринг кадров
 │       ├── analyzer.ts            # FFT анализ аудио на сервере
-│       ├── worker.ts              # Очередь рендер-заданий
+│       ├── workerService.ts       # DB-очередь и оркестрация render jobs
+│       ├── worker.ts              # Выполнение рендера (Skia + FFmpeg)
 │       └── fonts.ts               # Регистрация шрифтов (GlobalFonts)
 │
 └── shared/
@@ -268,9 +269,13 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 ### Render (`/api/render/*`)
 
-`POST /` — создать задание (multipart: аудиофайл + JSON настроек)
-`GET /:jobId` — статус (`pending`/`processing`/`done`/`error`, прогресс 0–100%)
+`POST /` — создать задание (multipart: `audio`, `settings`, optional `projectId`)
+`GET /` — список render jobs пользователя (включая `projectName`, `thumbnailUrl`, `outputExpiresAt`)
+`GET /:jobId` — статус (`queued`/`processing`/`done`/`error`/`cancelled`, прогресс 0–100%)
 `GET /:jobId/download` — скачать MP4
+`GET /:jobId/thumbnail` — скачать миниатюру рендера (jpeg)
+`DELETE /:jobId/output` — удалить только output-файл (job остаётся в истории)
+`DELETE /:jobId` — отменить queued/processing job
 
 ### Прочее
 
@@ -366,6 +371,7 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 - 10 эффектов, 6 встроенных палитр + custom palette
 - 4 темы UI, 2 языка (EN/RU, 183 ключа)
 - Живой превью (RAF), локальный WebM-экспорт (WebCodecs), серверный MP4-экспорт
+- Страница `/app?tab=renders`: история рендеров, скачивание, удаление файла, срок хранения
 - Undo/Redo (50 шагов), autosave, drag-and-drop сортировка слоёв
 - Hotkeys: Space, F, R, Ctrl+Z, Ctrl+S
 
@@ -380,8 +386,7 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 - Обрезка аудио для экспорта (exportStartTime / exportDuration)
 - Миниатюры проектов в списке
 - MP4 в локальном экспорте (для Safari/iOS)
-- TTL + авто-удаление файлов
-- Лимит параллельных рендер-заданий (сейчас нет ограничений)
+- Лимит параллельных рендер-заданий на пользователя (сейчас worker-конкурентность глобальная)
 
 ### Отладочные эффекты в production
 
@@ -400,7 +405,7 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 **Чеклист:**
 
 1. SQLite-файл на персистентном томе
-2. `data/outputs/` очищается по TTL (пока не реализовано)
+2. `data/outputs/` очищается по TTL (24 часа после завершения рендера)
 3. Env vars: `JWT_SECRET`, `JWT_REFRESH_SECRET`, `ALLOWED_ORIGINS`, `SMTP_*`
 4. Nginx reverse proxy + SSL
 5. PM2 или systemd для перезапуска

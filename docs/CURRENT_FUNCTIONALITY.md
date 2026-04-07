@@ -29,6 +29,8 @@ Visiomuson — веб-приложение для создания аудиор�
 - Название проекта (редактируемое)
 - Кнопки: New, Save, Load
 - Список проектов (dropdown с удалением)
+- Индикатор активного рендера в шапке (server/local)
+- Popover по клику на индикатор: прогресс, очередь, cancel server job, предупреждение для local render
 - Кнопки auth: Login / Register / Logout
 - Выбор темы: `standard`, `light`, `blue`, `ultra-black`
 - Выбор языка: `EN` / `RU`
@@ -91,8 +93,8 @@ Visiomuson — веб-приложение для создания аудиор�
 - Переключатель режима: "On This Device" / "Via Server"
 - Настройки разрешения, FPS, качества
 - Чекбокс "Remove watermark"
-- Прогресс-бар (%)
-- Сообщения об ошибке с кнопкой действия
+- Блокировка кнопки экспорта, если уже есть незавершённый render job (server/local)
+- Подсказка о блокировке запуска нового экспорта
 
 ### 2.8 EffectPickerModal
 - Карточки всех 14 эффектов с анимированным превью
@@ -104,6 +106,21 @@ Visiomuson — веб-приложение для создания аудиор�
 - Handles для crop (left, right, top, bottom)
 - Drag-to-move
 - Визуальный фидбэк в реальном времени
+
+### 2.10 App `/app` tabs
+- `Мои проекты` (`projects`)
+- `Рендеры` (`renders`)
+- `Профиль` (`profile`)
+
+### 2.11 Renders page (`/app?tab=renders`)
+- Список активных (`queued`/`processing`) и готовых (`done + hasOutput`) рендеров пользователя
+- Компактные карточки: миниатюра слева, метаданные и действия справа
+- Плейсхолдер с иконкой для рендеров без миниатюры
+- Для активных: статус + progress bar
+- Для готовых: Download + Delete file (через confirm modal)
+- Показ оставшегося срока хранения файла
+- Инфо-блок над списком: срок хранения, автообновление, предупреждение про удаление
+- Автообновление списка (polling)
 
 ---
 
@@ -322,6 +339,9 @@ Visiomuson — веб-приложение для создания аудиор�
 - Чекбокс "Remove watermark" (требует auth)
 - Скачивание с `/api/render/{jobId}/download`
 - Отмена задания: `DELETE /api/render/{jobId}`
+- История и файлы доступны на странице `/app?tab=renders`
+- Для каждого готового рендера может быть thumbnail (small jpeg)
+- TTL хранения output-файлов: до 24 часов после завершения
 
 ### 8.4 Битрейты по умолчанию
 | Разрешение | high | ultra |
@@ -368,10 +388,12 @@ Visiomuson — веб-приложение для создания аудиор�
 ### Render (`/api/render/*`, все требуют auth)
 | Endpoint | Метод | Описание |
 |---|---|---|
-| `/` | POST | создать задание рендера |
-| `/` | GET | список последних render jobs пользователя |
+| `/` | POST | создать задание рендера (multipart: `audio`, `settings`, optional `projectId`) |
+| `/` | GET | список последних render jobs пользователя (`hasOutput`, `outputExpiresAt`, `thumbnailUrl`, `projectName`) |
 | `/:jobId` | GET | статус (queued/processing/done/error/cancelled, 0–100%, queuePosition) |
 | `/:jobId/download` | GET | скачать готовое видео |
+| `/:jobId/thumbnail` | GET | скачать миниатюру рендера (jpeg) |
+| `/:jobId/output` | DELETE | удалить output-файл рендера (без удаления job записи) |
 | `/:jobId` | DELETE | отменить задание |
 
 ### Прочее
@@ -466,7 +488,7 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 |---|---|
 | `users` | id, email, passwordHash, createdAt |
 | `projects` | id, userId, name, settings (JSON), audioPath, audioFileName, createdAt, updatedAt |
-| `renderJobs` | id, status, progress, error, outputPath, createdAt |
+| `renderJobs` | id, userId, projectId, status, progress, error, outputPath, thumbnailPath, createdAt, completedAt |
 
 ---
 

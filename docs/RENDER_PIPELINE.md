@@ -54,6 +54,8 @@ Render API endpoints:
 - `GET /api/render` -> latest jobs for current user
 - `GET /api/render/:jobId` -> status/progress
 - `GET /api/render/:jobId/download` -> download MP4 if `done`
+- `GET /api/render/:jobId/thumbnail` -> download generated jpeg thumbnail
+- `DELETE /api/render/:jobId/output` -> delete output file while keeping job history
 - `DELETE /api/render/:jobId` -> cancel queued/processing job
 
 Security/ownership:
@@ -101,13 +103,15 @@ Result:
 
 - reload/reopen does not lose active server-render job tracking
 - completed files remain downloadable until backend TTL cleanup removes output
+- dedicated history UI is available at `/app?tab=renders`
 
 ## 8. Cleanup and retention
 
 Current cleanup:
 
 - `startCleanupJob()` in `routes.ts`
-- TTL cleanup removes old outputs and clears `outputPath`
+- TTL cleanup removes old outputs and thumbnails, clears `outputPath`/`thumbnailPath`
+- default retention: 24h after `completedAt`
 
 Once output is removed, download endpoint returns not found for that file.
 
@@ -134,5 +138,5 @@ Recommended next steps:
 - DB lease/heartbeat fields for robust multi-worker coordination
 - explicit retry policy for transient failures
 - stage-level progress (`decode/analyze/render/mux`)
-- render history UI page with pagination and filtering
+- render history pagination and filtering (current UI is basic list)
 - metrics and alerts for job failure rates and queue latency
