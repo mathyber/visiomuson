@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import { LogIn, LogOut, Settings, HelpCircle } from 'lucide-react';
 import { isLang, langObjects, useT } from '../i18n/index.js';
@@ -33,7 +33,7 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
 
   return (
     <div id="topbar">
-      <a href="/" id="topbar-logo">
+      <Link to={user ? '/app' : '/'} id="topbar-logo">
         <svg viewBox="0 0 4137 455" height="12" width="109" xmlns="http://www.w3.org/2000/svg" aria-label="visiomuson">
           <defs>
             <linearGradient id="topbar-logo-grad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="4137" y2="0">
@@ -54,7 +54,7 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
           <path fill="url(#topbar-logo-grad)" d="M2019.5 429.557H2142.5L2081 311.753L2019.5 429.557Z" />
           <path fill="url(#topbar-logo-grad)" d="M4137 455L3876 190L3915 200V440.906H3805V4L4033 213.5V18.0938H4137V455Z" />
         </svg>
-      </a>
+      </Link>
 
       <div className="topbar-sep" />
       <RenderStatusBadge />

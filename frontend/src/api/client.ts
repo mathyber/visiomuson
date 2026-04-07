@@ -167,6 +167,16 @@ export const api = {
     },
     status: (jobId: string, init?: RequestInit) =>
       request<{ status: string; progress: number; error?: string; queuePosition?: number }>(`/api/render/${jobId}`, init),
+    list: () =>
+      request<Array<{
+        id: string;
+        status: 'queued' | 'processing' | 'done' | 'error' | 'cancelled';
+        progress: number;
+        error?: string | null;
+        createdAt: number;
+        completedAt?: number | null;
+        hasOutput: boolean;
+      }>>('/api/render'),
     cancel: (jobId: string) =>
       request<{ ok: boolean }>(`/api/render/${jobId}`, { method: 'DELETE' }),
     downloadUrl: (jobId: string) => `${BASE}/api/render/${jobId}/download`,

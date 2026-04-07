@@ -8,6 +8,8 @@ export interface RenderJob {
   outputPath?: string;
 }
 
+type UpdateHandler = (id: string, patch: Partial<RenderJob>) => void;
+
 interface PendingEntry {
   id: string;
   run: () => void;
@@ -18,6 +20,11 @@ export class RenderQueue {
   private active = 0;
   private pending: PendingEntry[] = [];
   private abortControllers = new Map<string, AbortController>();
+  private updateHandler: UpdateHandler | null = null;
+
+  setUpdateHandler(handler: UpdateHandler | null): void {
+    this.updateHandler = handler;
+  }
 
   add(id: string): void {
     this.jobs.set(id, { id, status: 'queued', progress: 0 });
@@ -31,6 +38,7 @@ export class RenderQueue {
     const job = this.jobs.get(id);
     if (!job) return;
     Object.assign(job, patch);
+    this.updateHandler?.(id, patch);
   }
 
   /** 1-based position in the waiting list; 0 if not waiting */

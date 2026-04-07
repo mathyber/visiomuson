@@ -1,11 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, readdirSync } from 'fs';
 import { join, extname } from 'path';
 import { nanoid } from 'nanoid';
 import { db } from '../db/client.js';
 import { renderJobs, projects } from '../db/schema.js';
-import { eq, and, lt, isNotNull, or } from 'drizzle-orm';
+import { eq, and, lt, isNotNull, desc, sql } from 'drizzle-orm';
 import { authenticate } from '../auth/middleware.js';
 import { queue } from './queue.js';
 import { runRenderJob } from './worker.js';
@@ -33,6 +33,14 @@ const DEFAULT_LAYER: Layer = {
   blendMode: 'source-over',
   transform: { ...DEFAULT_TRANSFORM },
 };
+
+type DbRenderStatus = 'queued' | 'processing' | 'done' | 'error' | 'cancelled';
+
+const progressPersistTs = new Map<string, number>();
+
+function isTerminalStatus(status: unknown): status is DbRenderStatus {
+  return status === 'done' || status === 'error' || status === 'cancelled';
+}
 
 function normalizeEffect(raw: unknown): EffectName {
   const v = typeof raw === 'string' ? raw : 'spectrum';
@@ -177,6 +185,106 @@ async function resolveProjectImagePath(url: string, userId: string | null): Prom
   return imagePath;
 }
 
+function findInputAudioPath(jobId: string): string | null {
+  const jobDir = join(config.outputsDir, jobId);
+  if (!existsSync(jobDir)) return null;
+  const fileName = readdirSync(jobDir).find(name => name.startsWith('input'));
+  if (!fileName) return null;
+  return join(jobDir, fileName);
+}
+
+function parseStoredSettings(raw: string): RenderSettings | null {
+  try {
+    const parsed = JSON.parse(raw);
+    return parseSettings(parsed);
+  } catch {
+    return null;
+  }
+}
+
+function queuePositionFromDb(jobId: string): number {
+  const job = db.select().from(renderJobs).where(eq(renderJobs.id, jobId)).get();
+  if (!job || job.status !== 'queued') return 0;
+  const before = db
+    .select({ count: sql<number>`count(*)` })
+    .from(renderJobs)
+    .where(and(eq(renderJobs.status, 'queued'), lt(renderJobs.createdAt, job.createdAt)))
+    .get();
+  return (before?.count ?? 0) + 1;
+}
+
+function persistQueuePatch(jobId: string, patch: Partial<{ status: DbRenderStatus; progress: number; error?: string; outputPath?: string }>): void {
+  const now = Date.now();
+  const status = patch.status;
+  const isTerminal = isTerminalStatus(status);
+  const shouldPersistProgress = typeof patch.progress === 'number' && (
+    isTerminal || now - (progressPersistTs.get(jobId) ?? 0) >= 1000
+  );
+
+  if (!status && !shouldPersistProgress && patch.error === undefined && patch.outputPath === undefined) return;
+
+  const dbPatch: Partial<{
+    status: DbRenderStatus;
+    progress: number;
+    error: string | null;
+    outputPath: string | null;
+    completedAt: number | null;
+  }> = {};
+
+  if (status) dbPatch.status = status;
+  if (shouldPersistProgress && typeof patch.progress === 'number') {
+    dbPatch.progress = patch.progress;
+    progressPersistTs.set(jobId, now);
+  }
+  if (patch.error !== undefined) dbPatch.error = patch.error ?? null;
+  if (patch.outputPath !== undefined) dbPatch.outputPath = patch.outputPath ?? null;
+  if (isTerminal) dbPatch.completedAt = now;
+
+  if (Object.keys(dbPatch).length > 0) {
+    db.update(renderJobs).set(dbPatch).where(eq(renderJobs.id, jobId)).run();
+    if (isTerminal) progressPersistTs.delete(jobId);
+  }
+}
+
+function submitPersistedJob(jobId: string, audioFilePath: string, settings: RenderSettings, outputPath: string): void {
+  queue.add(jobId);
+  queue.submit(jobId, (signal) => runRenderJob(jobId, audioFilePath, settings, outputPath, signal))
+    .catch((err: unknown) => {
+      const memJob = queue.get(jobId);
+      if (memJob?.status === 'cancelled') {
+        persistQueuePatch(jobId, { status: 'cancelled' });
+      } else {
+        persistQueuePatch(jobId, { status: 'error', error: String(err) });
+      }
+    });
+}
+
+function restoreJobsOnStartup(): void {
+  db.update(renderJobs)
+    .set({ status: 'queued' })
+    .where(eq(renderJobs.status, 'processing'))
+    .run();
+
+  const restorable = db
+    .select()
+    .from(renderJobs)
+    .where(eq(renderJobs.status, 'queued'))
+    .orderBy(renderJobs.createdAt)
+    .all();
+
+  for (const job of restorable) {
+    const settings = parseStoredSettings(job.settings);
+    const audioFilePath = findInputAudioPath(job.id);
+    const outputPath = join(config.outputsDir, job.id, 'output.mp4');
+
+    if (!settings || !audioFilePath) {
+      persistQueuePatch(job.id, { status: 'error', error: 'Failed to restore render job' });
+      continue;
+    }
+    submitPersistedJob(job.id, audioFilePath, settings, outputPath);
+  }
+}
+
 function startCleanupJob(): void {
   const TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
   const run = () => {
@@ -206,11 +314,15 @@ function startCleanupJob(): void {
 }
 
 export default async function renderRoutes(app: FastifyInstance): Promise<void> {
-  // Mark jobs that were queued/processing when the server last stopped as error
-  db.update(renderJobs)
-    .set({ status: 'error', error: 'Server restarted' })
-    .where(or(eq(renderJobs.status, 'queued'), eq(renderJobs.status, 'processing')))
-    .run();
+  queue.setUpdateHandler((id, patch) => {
+    persistQueuePatch(id, {
+      status: patch.status as DbRenderStatus | undefined,
+      progress: patch.progress,
+      error: patch.error,
+      outputPath: patch.outputPath,
+    });
+  });
+  restoreJobsOnStartup();
 
   await app.register(multipart, {
     limits: {
@@ -275,42 +387,38 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
       })
       .run();
 
-    // Register in in-memory queue
-    queue.add(jobId);
-
-    // Fire and forget — the queue controls concurrency (MAX_CONCURRENT jobs at a time)
-    queue.submit(jobId, (signal) => runRenderJob(jobId, audioFilePath, settings, outputPath, signal))
-      .then(() => {
-        const memJob = queue.get(jobId);
-        if (memJob?.status === 'cancelled') {
-          db.update(renderJobs)
-            .set({ status: 'cancelled', completedAt: Date.now() })
-            .where(eq(renderJobs.id, jobId))
-            .run();
-        } else {
-          db.update(renderJobs)
-            .set({ status: 'done', progress: 100, outputPath, completedAt: Date.now() })
-            .where(eq(renderJobs.id, jobId))
-            .run();
-        }
-      })
-      .catch((err: unknown) => {
-        const memJob = queue.get(jobId);
-        if (memJob?.status === 'cancelled') {
-          db.update(renderJobs)
-            .set({ status: 'cancelled', completedAt: Date.now() })
-            .where(eq(renderJobs.id, jobId))
-            .run();
-        } else {
-          db.update(renderJobs)
-            .set({ status: 'error', error: String(err), completedAt: Date.now() })
-            .where(eq(renderJobs.id, jobId))
-            .run();
-        }
-      });
+    submitPersistedJob(jobId, audioFilePath, settings, outputPath);
 
     return reply.status(202).send({ jobId });
   });
+
+  app.get(
+    '/',
+    { preHandler: [authenticate] },
+    async (request, reply) => {
+      const userId = request.userId ?? '';
+      if (!userId) return reply.status(401).send({ error: 'Unauthorized' });
+
+      const jobs = db
+        .select()
+        .from(renderJobs)
+        .where(eq(renderJobs.userId, userId))
+        .orderBy(desc(renderJobs.createdAt))
+        .limit(50)
+        .all()
+        .map((job) => ({
+          id: job.id,
+          status: job.status,
+          progress: job.progress,
+          error: job.error,
+          createdAt: job.createdAt,
+          completedAt: job.completedAt,
+          hasOutput: !!job.outputPath && existsSync(job.outputPath),
+        }));
+
+      return reply.send(jobs);
+    },
+  );
 
   // GET /:jobId — get job status
   app.get<{ Params: { jobId: string } }>(
@@ -319,32 +427,35 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
     async (request, reply) => {
       const { jobId } = request.params;
 
-      // Prefer in-memory state for live progress
-      const memJob = queue.get(jobId);
-      if (memJob) {
-        return reply.send({
-          status: memJob.status,
-          progress: memJob.progress,
-          error: memJob.error,
-          ...(memJob.status === 'queued' && { queuePosition: queue.queuePosition(jobId) }),
-        });
-      }
-
-      // Fall back to DB for completed/historical jobs
       const dbJob = db
         .select()
         .from(renderJobs)
-        .where(eq(renderJobs.id, jobId))
+        .where(and(eq(renderJobs.id, jobId), eq(renderJobs.userId, request.userId ?? '')))
         .get();
 
       if (!dbJob) {
         return reply.status(404).send({ error: 'Job not found' });
       }
 
+      // Prefer in-memory state for live progress
+      const memJob = queue.get(jobId);
+      if (memJob) {
+        const queuePosition = memJob.status === 'queued'
+          ? (queue.queuePosition(jobId) || queuePositionFromDb(jobId))
+          : undefined;
+        return reply.send({
+          status: memJob.status,
+          progress: memJob.progress,
+          error: memJob.error,
+          ...(memJob.status === 'queued' && { queuePosition }),
+        });
+      }
+
       return reply.send({
         status: dbJob.status,
         progress: dbJob.progress,
         error: dbJob.error,
+        ...(dbJob.status === 'queued' && { queuePosition: queuePositionFromDb(jobId) }),
       });
     },
   );
@@ -356,20 +467,21 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
     async (request, reply) => {
       const { jobId } = request.params;
 
-      // Check in-memory queue first
-      const memJob = queue.get(jobId);
       const dbJob = db
         .select()
         .from(renderJobs)
-        .where(eq(renderJobs.id, jobId))
+        .where(and(eq(renderJobs.id, jobId), eq(renderJobs.userId, request.userId ?? '')))
         .get();
+
+      if (!dbJob) {
+        return reply.status(404).send({ error: 'Job not found' });
+      }
+
+      // Check in-memory queue first
+      const memJob = queue.get(jobId);
 
       const status = memJob?.status ?? dbJob?.status;
       const outputPath = memJob?.outputPath ?? dbJob?.outputPath;
-
-      if (!status) {
-        return reply.status(404).send({ error: 'Job not found' });
-      }
 
       if (status !== 'done') {
         return reply.status(409).send({ error: `Job is not done (status: ${status})` });
@@ -412,6 +524,8 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
         const status = memJob?.status ?? dbJob.status;
         return reply.status(409).send({ error: `Cannot cancel job with status: ${status}` });
       }
+
+      persistQueuePatch(jobId, { status: 'cancelled' });
 
       return reply.send({ ok: true });
     },
