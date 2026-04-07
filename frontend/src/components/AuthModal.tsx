@@ -1,27 +1,24 @@
-import { useState, type FormEvent } from 'react';
+﻿import { useState, type FormEvent } from 'react';
 import { useAuth } from '../auth/AuthContext.js';
 import { useT } from '../i18n/index.js';
 import { api } from '../api/client.js';
 import Modal from './Modal.js';
 
-type Tab = 'login' | 'register' | 'forgot';
+type View = 'login' | 'register' | 'forgot';
 
 interface Props {
   onClose: () => void;
-  /** When present, the modal opens in "reset password" mode using this token. */
   resetToken?: string;
-  /** Called with a toast message after a successful action that closes the modal. */
   onToast?: (msg: string) => void;
-  /** Preferred tab when opening modal in regular auth mode. */
-  initialTab?: Extract<Tab, 'login' | 'register'>;
+  initialTab?: Extract<View, 'login' | 'register'>;
 }
 
 export default function AuthModal({ onClose, resetToken, onToast, initialTab = 'login' }: Props) {
   const { login, register } = useAuth();
   const { lang, t } = useT();
-  const legalLinksLabel = lang === 'ru' ? 'Ещё документы:' : 'More legal docs:';
+  const legalLinksLabel = lang === 'ru' ? 'Еще документы:' : 'More legal docs:';
 
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const [view, setView] = useState<View>(initialTab);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -33,11 +30,21 @@ export default function AuthModal({ onClose, resetToken, onToast, initialTab = '
   const [forgotDone, setForgotDone] = useState(false);
   const [resendDone, setResendDone] = useState(false);
 
-  // ── Reset password flow (token from URL) ────────────────────────────────
+  const switchView = (next: View) => {
+    setView(next);
+    setError('');
+    setRegisterDone(false);
+    setForgotDone(false);
+    setAgreedToPolicy(false);
+  };
+
   if (resetToken) {
     const handleReset = async (e: FormEvent) => {
       e.preventDefault();
-      if (newPassword !== confirmPassword) { setError(t('passwordMismatch')); return; }
+      if (newPassword !== confirmPassword) {
+        setError(t('passwordMismatch'));
+        return;
+      }
       setSubmitting(true);
       setError('');
       try {
@@ -55,46 +62,55 @@ export default function AuthModal({ onClose, resetToken, onToast, initialTab = '
       <Modal title={t('resetPasswordTitle')} onClose={onClose}>
         <form className="auth-form" onSubmit={handleReset}>
           <label className="auth-field-label">{t('newPassword')}</label>
-          <input className="auth-input" type="password" autoComplete="new-password" required
-            value={newPassword} onChange={e => setNewPassword(e.target.value)} />
+          <input
+            className="auth-input"
+            type="password"
+            autoComplete="new-password"
+            required
+            value={newPassword}
+            onChange={e => setNewPassword(e.target.value)}
+          />
           <label className="auth-field-label">{t('confirmPassword')}</label>
-          <input className="auth-input" type="password" autoComplete="new-password" required
-            value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
+          <input
+            className="auth-input"
+            type="password"
+            autoComplete="new-password"
+            required
+            value={confirmPassword}
+            onChange={e => setConfirmPassword(e.target.value)}
+          />
           {error && <div className="auth-error">{error}</div>}
-          <button className="btn-full" type="submit" disabled={submitting} style={{ marginTop: '4px' }}>
-            {submitting ? '…' : t('resetPassword')}
+          <button className="btn-full" type="submit" disabled={submitting}>
+            {submitting ? '...' : t('resetPassword')}
           </button>
         </form>
       </Modal>
     );
   }
 
-  // ── Normal auth flow ─────────────────────────────────────────────────────
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
 
-    if (tab === 'register' && password !== confirmPassword) {
+    if (view === 'register' && password !== confirmPassword) {
       setError(t('passwordMismatch'));
       return;
     }
-    if (tab === 'register' && !agreedToPolicy) {
+    if (view === 'register' && !agreedToPolicy) {
       setError(t('mustAgreeToPolicy'));
       return;
     }
 
     setSubmitting(true);
     try {
-      if (tab === 'login') {
+      if (view === 'login') {
         await login(email, password);
         onClose();
-      } else if (tab === 'register') {
+      } else if (view === 'register') {
         await register(email, password);
-        // Send verification email right away (best-effort)
         api.auth.sendVerification().catch(() => {});
         setRegisterDone(true);
       } else {
-        // forgot password
         await api.auth.forgotPassword(email);
         setForgotDone(true);
       }
@@ -110,91 +126,80 @@ export default function AuthModal({ onClose, resetToken, onToast, initialTab = '
       await api.auth.sendVerification();
       setResendDone(true);
     } catch {
-      // ignore
+      // no-op
     }
   };
 
-  const switchTab = (next: Tab) => { setTab(next); setError(''); setRegisterDone(false); setForgotDone(false); setAgreedToPolicy(false); };
+  const title = view === 'register'
+    ? t('register')
+    : view === 'forgot'
+      ? t('forgotPasswordTitle')
+      : t('login');
 
   return (
-    <Modal onClose={onClose}>
-      {tab !== 'forgot' && (
-        <div className="auth-tabs">
-          <button className={`auth-tab${tab === 'login' ? ' active' : ''}`} onClick={() => switchTab('login')}>
-            {t('login')}
-          </button>
-          <button className={`auth-tab${tab === 'register' ? ' active' : ''}`} onClick={() => switchTab('register')}>
-            {t('register')}
-          </button>
-        </div>
-      )}
-
-      {tab === 'forgot' && (
-        <div className="auth-tabs">
-          <button className="auth-tab active">{t('forgotPasswordTitle')}</button>
-        </div>
-      )}
-
-      {/* ── Post-register: verify email notice ── */}
+    <Modal title={title} onClose={onClose}>
       {registerDone && (
         <div className="auth-form">
           <div className="auth-notice">{t('verifyEmailNotice')}</div>
-          {!resendDone
-            ? <button className="btn-full" style={{ marginTop: '8px' }} onClick={handleResend}>
-                {t('resendVerification')}
-              </button>
-            : <div className="auth-notice" style={{ marginTop: '8px' }}>{t('verificationSent')}</div>
-          }
-          <button className="btn-full" style={{ marginTop: '8px' }} onClick={onClose}>
-            OK
-          </button>
+          {!resendDone ? (
+            <button className="btn-full" onClick={handleResend}>
+              {t('resendVerification')}
+            </button>
+          ) : (
+            <div className="auth-notice">{t('verificationSent')}</div>
+          )}
+          <button className="btn-full" onClick={onClose}>OK</button>
         </div>
       )}
 
-      {/* ── Post-forgot: check email notice ── */}
       {forgotDone && (
         <div className="auth-form">
           <div className="auth-notice">{t('resetLinkSent')}</div>
-          <button className="btn-full" style={{ marginTop: '8px' }} onClick={() => switchTab('login')}>
+          <button className="btn-full" onClick={() => switchView('login')}>
             {t('login')}
           </button>
         </div>
       )}
 
-      {/* ── Main form ── */}
       {!registerDone && !forgotDone && (
         <form className="auth-form" onSubmit={handleSubmit}>
-          {tab !== 'forgot' && (
-            <>
-              <label className="auth-field-label">{t('email')}</label>
-              <input className="auth-input" type="email" autoComplete="email" required
-                value={email} onChange={e => setEmail(e.target.value)} />
-            </>
-          )}
+          {view === 'forgot' && <p className="auth-notice">{t('forgotPasswordDesc')}</p>}
 
-          {tab === 'forgot' && (
-            <>
-              <p className="auth-notice" style={{ marginBottom: '8px' }}>{t('forgotPasswordDesc')}</p>
-              <label className="auth-field-label">{t('email')}</label>
-              <input className="auth-input" type="email" autoComplete="email" required
-                value={email} onChange={e => setEmail(e.target.value)} />
-            </>
-          )}
+          <label className="auth-field-label">{t('email')}</label>
+          <input
+            className="auth-input"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+          />
 
-          {tab !== 'forgot' && (
+          {view !== 'forgot' && (
             <>
               <label className="auth-field-label">{t('password')}</label>
-              <input className="auth-input" type="password"
-                autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
-                required value={password} onChange={e => setPassword(e.target.value)} />
+              <input
+                className="auth-input"
+                type="password"
+                autoComplete={view === 'login' ? 'current-password' : 'new-password'}
+                required
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+              />
             </>
           )}
 
-          {tab === 'register' && (
+          {view === 'register' && (
             <>
               <label className="auth-field-label">{t('confirmPassword')}</label>
-              <input className="auth-input" type="password" autoComplete="new-password" required
-                value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} />
+              <input
+                className="auth-input"
+                type="password"
+                autoComplete="new-password"
+                required
+                value={confirmPassword}
+                onChange={e => setConfirmPassword(e.target.value)}
+              />
               <label className="auth-policy-row">
                 <input
                   type="checkbox"
@@ -205,7 +210,7 @@ export default function AuthModal({ onClose, resetToken, onToast, initialTab = '
                 <span>
                   {t('agreeToPolicy')}{' '}
                   <a href="/terms" target="_blank" rel="noopener noreferrer" className="auth-policy-link">
-                    {lang === 'ru' ? 'Terms of Service' : 'Terms of Service'}
+                    Terms of Service
                   </a>{' '}&{' '}
                   <a href="/privacy" target="_blank" rel="noopener noreferrer" className="auth-policy-link">
                     {t('privacyPolicy')}
@@ -228,24 +233,39 @@ export default function AuthModal({ onClose, resetToken, onToast, initialTab = '
 
           {error && <div className="auth-error">{error}</div>}
 
-          <button className="btn-full" type="submit" disabled={submitting} style={{ marginTop: '4px' }}>
-            {submitting ? '…' : (
-              tab === 'login' ? t('login') :
-              tab === 'register' ? t('register') :
+          <button className="btn-full" type="submit" disabled={submitting}>
+            {submitting ? '...' : (
+              view === 'login' ? t('login') :
+              view === 'register' ? t('register') :
               t('sendResetLink')
             )}
           </button>
 
-          {tab === 'login' && (
-            <button type="button" className="auth-link" onClick={() => switchTab('forgot')}>
-              {t('forgotPassword')}
-            </button>
+          {view === 'login' && (
+            <div className="auth-switch-row">
+              <button type="button" className="auth-link" onClick={() => switchView('forgot')}>
+                {t('forgotPassword')}
+              </button>
+              <button type="button" className="auth-link" onClick={() => switchView('register')}>
+                {t('register')}
+              </button>
+            </div>
           )}
 
-          {tab === 'forgot' && (
-            <button type="button" className="auth-link" onClick={() => switchTab('login')}>
-              ← {t('login')}
-            </button>
+          {view === 'register' && (
+            <div className="auth-switch-row auth-switch-row--single">
+              <button type="button" className="auth-link" onClick={() => switchView('login')}>
+                {t('login')}
+              </button>
+            </div>
+          )}
+
+          {view === 'forgot' && (
+            <div className="auth-switch-row auth-switch-row--single">
+              <button type="button" className="auth-link" onClick={() => switchView('login')}>
+                {t('login')}
+              </button>
+            </div>
           )}
         </form>
       )}

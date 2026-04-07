@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FilePlus, Music, Clock, Trash2 } from 'lucide-react';
 import { api, type ProjectSummary } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
 import Modal from '../../components/Modal.js';
+import DangerConfirmContent from '../../components/DangerConfirmContent.js';
 
 function formatDate(ts: number) {
   return new Date(ts).toLocaleDateString(undefined, {
@@ -122,20 +123,18 @@ export default function ProjectsTab() {
 
       {deleteTarget && (
         <Modal title={t('deleteProjectTitle')} onClose={() => setDeleteTarget(null)}>
-          <div className="auth-form">
-            <p className="auth-notice" style={{ color: 'var(--danger)', marginBottom: '12px' }}>
-              {t('deleteProjectWarning')}
-            </p>
-            <p style={{ marginBottom: '16px', opacity: 0.8 }}>«{deleteTarget.name}»</p>
-            <button className="btn-full btn-danger" disabled={deleting} onClick={handleDeleteConfirm}>
-              {t('deleteProjectConfirm')}
-            </button>
-            <button type="button" className="auth-link" onClick={() => setDeleteTarget(null)}>
-              ← {t('cancel')}
-            </button>
-          </div>
+          <DangerConfirmContent
+            warning={t('deleteProjectWarning')}
+            context={deleteTarget.name || t('untitledProject')}
+            confirmLabel={t('deleteProjectConfirm')}
+            cancelLabel={t('cancel')}
+            confirmDisabled={deleting}
+            onCancel={() => setDeleteTarget(null)}
+            onConfirm={handleDeleteConfirm}
+          />
         </Modal>
       )}
     </div>
   );
 }
+

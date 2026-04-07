@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { Download, Trash2, Film } from 'lucide-react';
 import { api } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
 import Modal from '../../components/Modal.js';
+import DangerConfirmContent from '../../components/DangerConfirmContent.js';
 
 type RenderListItem = Awaited<ReturnType<typeof api.render.list>>[number];
 
@@ -194,26 +195,18 @@ export default function RendersTab() {
 
       {deleteTarget && (
         <Modal title={t('renderDeleteTitle')} onClose={() => setDeleteTarget(null)}>
-          <div className="auth-form">
-            <p className="auth-notice" style={{ color: 'var(--danger)', marginBottom: '12px' }}>
-              {t('renderDeleteWarning')}
-            </p>
-            <p style={{ marginBottom: '16px', opacity: 0.8 }}>
-              {deleteTarget.projectName || t('untitledProject')}
-            </p>
-            <button
-              className="btn-full btn-danger"
-              disabled={deletingId === deleteTarget.id}
-              onClick={() => void handleDeleteOutput(deleteTarget.id)}
-            >
-              {t('renderDeleteConfirm')}
-            </button>
-            <button type="button" className="auth-link" onClick={() => setDeleteTarget(null)}>
-              ← {t('cancel')}
-            </button>
-          </div>
+          <DangerConfirmContent
+            warning={t('renderDeleteWarning')}
+            context={deleteTarget.projectName || t('untitledProject')}
+            confirmLabel={t('renderDeleteConfirm')}
+            cancelLabel={t('cancel')}
+            confirmDisabled={deletingId === deleteTarget.id}
+            onCancel={() => setDeleteTarget(null)}
+            onConfirm={() => void handleDeleteOutput(deleteTarget.id)}
+          />
         </Modal>
       )}
     </div>
   );
 }
+

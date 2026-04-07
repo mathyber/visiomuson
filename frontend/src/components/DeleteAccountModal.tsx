@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+﻿import { useState, type FormEvent } from 'react';
 import { useT } from '../i18n/index.js';
 import { api } from '../api/client.js';
 import Modal from './Modal.js';
@@ -30,10 +30,8 @@ export default function DeleteAccountModal({ onClose, onDeleted }: Props) {
 
   return (
     <Modal title={t('deleteAccountTitle')} onClose={onClose}>
-      <form className="auth-form" onSubmit={handleSubmit}>
-        <p className="auth-notice" style={{ color: 'var(--danger)', marginBottom: '8px' }}>
-          {t('deleteAccountWarning')}
-        </p>
+      <form className="auth-form auth-form--danger" onSubmit={handleSubmit}>
+        <p className="auth-notice auth-notice--danger">{t('deleteAccountWarning')}</p>
         <label className="auth-field-label">{t('deleteAccountPasswordHint')}</label>
         <input
           className="auth-input"
@@ -44,17 +42,15 @@ export default function DeleteAccountModal({ onClose, onDeleted }: Props) {
           onChange={e => setPassword(e.target.value)}
         />
         {error && <div className="auth-error">{error}</div>}
-        <button
-          className="btn-full btn-danger"
-          type="submit"
-          disabled={submitting}
-          style={{ marginTop: '4px' }}
-        >
-          {submitting ? '…' : t('deleteAccountConfirm')}
-        </button>
-        <button type="button" className="auth-link" onClick={onClose}>
-          ← {t('cancel')}
-        </button>
+
+        <div className="auth-actions">
+          <button type="button" className="btn-full" onClick={onClose} disabled={submitting}>
+            {t('cancel')}
+          </button>
+          <button className="btn-full btn-danger" type="submit" disabled={submitting}>
+            {submitting ? '...' : t('deleteAccountConfirm')}
+          </button>
+        </div>
       </form>
     </Modal>
   );

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+﻿import { useState, useEffect, useRef } from 'react';
 import { FilePlus, FolderOpenDot, Save, X } from 'lucide-react';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import { api, type Project, type ProjectSummary } from '../api/client.js';
@@ -6,6 +6,7 @@ import { useT } from '../i18n/index.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { useToast } from './Toast.js';
 import Modal from './Modal.js';
+import DangerConfirmContent from './DangerConfirmContent.js';
 import { useTopBarSlot } from './TopBarSlotContext.js';
 interface Props {
   currentProject: Project | null;
@@ -142,7 +143,7 @@ export default function ProjectTopBarActions({
           </button>
           {projectsOpen && (
             <div className="topbar-dropdown scroll-pane">
-              {loadingList && <div className="topbar-dropdown-empty">…</div>}
+              {loadingList && <div className="topbar-dropdown-empty">вЂ¦</div>}
               {!loadingList && projects.length === 0 && (
                 <div className="topbar-dropdown-empty">{t('noProjects')}</div>
               )}
@@ -200,20 +201,18 @@ export default function ProjectTopBarActions({
 
       {deleteConfirmProject && (
         <Modal title={t('deleteProjectTitle')} onClose={() => setDeleteConfirmProject(null)}>
-          <div className="auth-form">
-            <p className="auth-notice" style={{ color: 'var(--danger)', marginBottom: '12px' }}>
-              {t('deleteProjectWarning')}
-            </p>
-            <p style={{ marginBottom: '16px', opacity: 0.8 }}>«{deleteConfirmProject.name}»</p>
-            <button className="btn-full btn-danger" onClick={handleDeleteConfirm}>
-              {t('deleteProjectConfirm')}
-            </button>
-            <button type="button" className="auth-link" onClick={() => setDeleteConfirmProject(null)}>
-              ← {t('cancel')}
-            </button>
-          </div>
+          <DangerConfirmContent
+            warning={t('deleteProjectWarning')}
+            context={deleteConfirmProject.name || t('untitledProject')}
+            confirmLabel={t('deleteProjectConfirm')}
+            cancelLabel={t('cancel')}
+            confirmDisabled={deletingId === deleteConfirmProject.id}
+            onCancel={() => setDeleteConfirmProject(null)}
+            onConfirm={handleDeleteConfirm}
+          />
         </Modal>
       )}
     </>
   );
 }
+
