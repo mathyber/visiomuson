@@ -1,6 +1,6 @@
 # Visiomuson — Полный список функционала (для тестирования)
 
-> Документ описывает **текущее состояние** приложения на дату 2026-03-28.
+> Документ описывает **текущее состояние** приложения на дату 2026-04-07.
 > Используется как основа для регрессионного тестирования перед внесением новых изменений.
 
 ---
@@ -90,12 +90,12 @@ Visiomuson — веб-приложение для создания аудиор�
 ### 2.7 ExportPanel
 - Переключатель режима: "On This Device" / "Via Server"
 - Настройки разрешения, FPS, качества
-- Чекбокс "Remove watermark" (требует auth, только server mode)
+- Чекбокс "Remove watermark"
 - Прогресс-бар (%)
 - Сообщения об ошибке с кнопкой действия
 
 ### 2.8 EffectPickerModal
-- Карточки всех 10 эффектов с анимированным превью
+- Карточки всех 14 эффектов с анимированным превью
 - Selector palette при создании
 - Описание каждого эффекта
 
@@ -113,26 +113,32 @@ Visiomuson — веб-приложение для создания аудиор�
 | Поле | Тип | Диапазон |
 |---|---|---|
 | `id` | string | — |
+| `layerType` | enum | `effect`, `image`, `text` |
 | `visible` | boolean | — |
 | `opacity` | number | 0–1 |
 | `blendMode` | enum | `source-over`, `screen`, `lighter`, `multiply` |
-| `transform` | EffectTransform | см. 3.4 |
+| `transform` | EffectTransform | см. 3.5 |
 | `cropLeft` | number | 0–1 |
 | `cropRight` | number | 0–1 |
 | `cropTop` | number | 0–1 |
 | `cropBottom` | number | 0–1 |
+| `layerSensitivity` | number? | 0.2–3 (если не задан — используется глобальный) |
+| `layerSmoothing` | number? | 0–0.99 (если не задан — используется глобальный) |
+| `startTime` | number? | секунды от начала аудио (null = без ограничения) |
+| `endTime` | number? | секунды (null = без ограничения) |
 
 ### 3.2 Effect layer (`layerType: 'effect'`)
 | Поле | Тип |
 |---|---|
-| `effect` | EffectName (10 вариантов) |
+| `effect` | EffectName (14 вариантов) |
 | `palette` | string |
 | `customPalette` | string[] (hex) |
+| `effectParams` | Record<string, unknown> (параметры конкретного эффекта) |
 
 ### 3.3 Image layer (`layerType: 'image'`)
 | Поле | Тип | Описание |
 |---|---|---|
-| `imageDataUrl` | string | base64 |
+| `imageDataUrl` | string | data URL (base64) или `/api/projects/:id/images/:file` |
 | `imageName` | string | имя файла |
 | `fit` | enum | `contain`, `cover`, `fill`, `none` |
 | `pulse` | boolean | пульсация с энергией |
@@ -175,20 +181,24 @@ Visiomuson — веб-приложение для создания аудиор�
 
 ---
 
-## 4. Эффекты (10 штук)
+## 4. Эффекты (14 штук)
 
-| ID | Название | Реагирует на |
-|---|---|---|
-| `spectrum` | Spectrum Bars | frequencies, bass/mid/treble |
-| `waveform` | Waveform | waveform array |
-| `circular` | Circular Spectrum | frequencies (radial) |
-| `neongrid` | Neon Grid | energy, beat |
-| `hypnovortex` | Hypno Vortex | spectralCentroid, beatStrength |
-| `colorsmoke` | Color Smoke | spectralFlux, energy |
-| `fire` | Fire | energy, bass |
-| `tunnelribbons` | Tunnel Ribbons | energy, presence |
-| `testeffect` | Test Effect | все поля |
-| `audiofields` | Audio Fields Demo | все поля (отладочный) |
+| ID | Название | Реагирует на | Stateful | Параметры |
+|---|---|---|---|---|
+| `spectrum` | Spectrum Bars | frequencies, bass/mid/treble | нет | barDensity, mirrorBars, cornerRadius |
+| `waveform` | Waveform | waveform array | нет | lineWidth |
+| `circular` | Circular Spectrum | frequencies (radial) | нет | — |
+| `neongrid` | Neon Grid | energy, beat | нет | — |
+| `hypnovortex` | Hypno Vortex | spectralCentroid, beatStrength | да | rotationSpeed |
+| `colorsmoke` | Color Smoke | spectralFlux, energy | да | — |
+| `fire` | Fire | energy, bass | да | — |
+| `tunnelribbons` | Tunnel Ribbons | energy, presence | да | — |
+| `aurorabloom` | Aurora Bloom | energy, spectral | да | — |
+| `neonorbital` | Neon Orbital | energy, beat | да | — |
+| `pulseprism` | Pulse Prism | energy, frequencies | нет | — |
+| `renderdiagnostics` | Render Diagnostics | все поля | нет | — |
+| `testeffect` | Test Effect | все поля | нет | — |
+| `audiofields` | Audio Fields Demo | все поля (отладочный) | нет | — |
 
 ---
 
@@ -205,6 +215,7 @@ Visiomuson — веб-приложение для создания аудиор�
 
 ## 6. Аудио данные (AudioData)
 
+### Частотный анализ
 | Поле | Описание |
 |---|---|
 | `frequencies` | 128 bin, 0–1 |
@@ -213,15 +224,63 @@ Visiomuson — веб-приложение для создания аудиор�
 | `subBass` | 20–60 Hz (kick drum) |
 | `presence` | 2–5 kHz (вокал/гитара) |
 | `air` | 10+ kHz (тарелки) |
+
+### Спектральные дескрипторы
+| Поле | Описание |
+|---|---|
 | `spectralCentroid` | центр тяжести спектра 0–1 |
 | `spectralFlux` | скорость изменения спектра 0–1 |
+| `spectralRolloff` | порог 85% энергии спектра 0–1 |
+| `spectralRolloffHz` | то же в Hz |
+| `spectralFlatness` | плоскость спектра 0–1 |
+| `spectralSpread` | ширина распределения 0–1 |
+| `spectralSkewness` | асимметрия спектра |
+| `spectralKurtosis` | эксцесс (остроконечность) спектра |
+
+### Динамика
+| Поле | Описание |
+|---|---|
 | `energy` | RMS 0–1 |
 | `energySmoothed` | медленный RMS ~200ms |
+| `energySlope` | дельта сглаженной энергии |
+| `crestFactor` | peak / RMS |
+| `loudnessDb` | RMS в dBFS |
+| `dynamicRangeDb` | crest factor в dB |
+
+### Ритм и биты
+| Поле | Описание |
+|---|---|
 | `isBeat` | boolean |
 | `bpm` | оценочный BPM |
 | `beatStrength` | 0–1 |
 | `timeSinceLastBeat` | ms |
 | `beatPhase` | 0–1 (фаза внутри удара) |
+| `beatConfidence` | уверенность детектора 0–1 |
+| `tempoStability` | стабильность темпа 0–1 |
+| `transientRate` | частота транзиентов 0–1 |
+
+### Высота тона
+| Поле | Описание |
+|---|---|
+| `pitchHz` | основная частота в Hz (0 = неизвестно) |
+| `pitchClass` | 0–11 (C..B), −1 = неизвестно |
+| `pitchConfidence` | 0–1 (пик автокорреляции) |
+| `tonalRatio` | тональность 0–1 |
+| `noiseRatio` | шумовая составляющая 0–1 |
+
+### Инструментальные полосы
+| Поле | Описание |
+|---|---|
+| `kick` | 40–120 Hz |
+| `snare` | ~180–2500 Hz |
+| `hat` | ~6–12 kHz |
+| `onsetStrength` | сила атаки 0–1 |
+
+### Прочее
+| Поле | Описание |
+|---|---|
+| `novelty` | 0–1 (признак смены секции) |
+| `deltaTime` | секунд на кадр (1/fps) |
 
 ---
 
@@ -250,7 +309,7 @@ Visiomuson — веб-приложение для создания аудиор�
 - Только Chrome 94+ / Edge
 - FPS: 30, 60, 120
 - Разрешения: screen, 720p, 1080p, 1440p, 4K
-- Quality: high, ultra
+- Quality: auto, high, ultra
 - Прогресс: frames encoded
 - Всё на устройстве, без сервера
 
@@ -258,9 +317,10 @@ Visiomuson — веб-приложение для создания аудиор�
 - Работает в любом браузере
 - Загружает аудио + настройки на сервер
 - Сервер рендерит и кодирует MP4
-- Прогресс: polling API
+- Прогресс: polling API (`queuePosition` если в очереди)
 - Чекбокс "Remove watermark" (требует auth)
 - Скачивание с `/api/render/{jobId}/download`
+- Отмена задания: `DELETE /api/render/{jobId}`
 
 ### 8.4 Битрейты по умолчанию
 | Разрешение | high | ultra |
@@ -282,24 +342,35 @@ Visiomuson — веб-приложение для создания аудиор�
 | `/logout` | POST | очищает refreshToken cookie |
 | `/refresh` | POST | refreshToken → новый accessToken |
 | `/me` | GET | текущий пользователь (требует auth) |
+| `/send-verification` | POST | отправить письмо верификации |
+| `/verify-email` | POST | верифицировать email по токену |
+| `/forgot-password` | POST | запросить сброс пароля |
+| `/reset-password` | POST | сбросить пароль по токену |
+| `/change-password` | POST | сменить пароль (требует auth) |
+| `/account` | DELETE | удалить аккаунт (требует auth) |
 
 ### Projects (`/api/projects/*`, все требуют auth)
 | Endpoint | Метод | Описание |
 |---|---|---|
 | `/` | GET | список проектов |
 | `/` | POST | создать проект |
+| `/demo` | GET | демо-проект (без auth) |
 | `/:id` | GET | получить проект |
 | `/:id` | PUT | обновить проект |
 | `/:id` | DELETE | удалить проект + аудиофайл |
 | `/:id/audio` | POST | загрузить аудио (multipart, max 500 MB) |
-| `/demo` | GET | демо-проект (без auth) |
+| `/:id/images` | POST | загрузить изображение → `{ imageUrl, imageName }` |
+| `/:id/images/:file` | GET | скачать загруженное изображение |
+| `/:id/thumbnail` | POST | загрузить миниатюру |
+| `/:id/thumbnail` | GET | скачать миниатюру |
 
-### Render (`/api/render/*`)
+### Render (`/api/render/*`, все требуют auth)
 | Endpoint | Метод | Описание |
 |---|---|---|
 | `/` | POST | создать задание рендера |
-| `/:jobId` | GET | статус задания (pending/processing/done/error, 0–100%) |
+| `/:jobId` | GET | статус (pending/processing/done/error, 0–100%, queuePosition) |
 | `/:jobId/download` | GET | скачать готовое видео |
+| `/:jobId` | DELETE | отменить задание |
 
 ### Прочее
 | Endpoint | Описание |
@@ -351,7 +422,7 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 
 ## 13. Локализация
 
-- Языки: **EN**, **RU** (по 183 ключа)
+- Языки: **EN**, **RU** (по 237 ключей)
 - Автодетект: `navigator.language.startsWith('ru')`
 - Хранится в `localStorage` (`ml_lang`)
 - Переключение в TopBar
@@ -382,6 +453,8 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 | Preview resolutions | 360p, 480p, 720p, 1080p, 4K |
 | Image auto-compress | при загрузке > 5 MB (WebP/PNG, несколько итераций) |
 | Crop через overlay | drag handles в LayerOverlay |
+| Per-layer audio | отдельные sensitivity/smoothing на слой |
+| Layer timeline | startTime/endTime для включения слоя в нужный момент |
 
 ---
 
@@ -395,4 +468,4 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 
 ---
 
-*Документ сгенерирован автоматически на основе анализа кода. При изменении функционала — обновлять здесь.*
+*Документ обновлён 2026-04-07 на основе анализа кода. При изменении функционала — обновлять здесь.*
