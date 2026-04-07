@@ -1,38 +1,97 @@
-import { useRenderStatus } from './RenderStatusContext.js';
+import { useRef, useState } from 'react';
 import { useT } from '../i18n/index.js';
+import { useClickOutside } from '../hooks/useClickOutside.js';
+import { useRenderStatus } from './RenderStatusContext.js';
 
-const RenderSpinner = ({ text, title }: { text: string; title?: string }) => (
-  <div className="badge topbar-render-badge" title={title}>
-    <span className="topbar-render-spinner" />
-    {text}
-  </div>
-);
+function ProgressBar({ progress }: { progress: number }) {
+  const clamped = Math.max(0, Math.min(100, progress));
+  return (
+    <div className="export-progress-bar topbar-render-progress-bar">
+      <div className="export-progress-fill" style={{ width: `${clamped}%` }} />
+    </div>
+  );
+}
 
 export default function RenderStatusBadge() {
-  const { renderState, renderProjectName } = useRenderStatus();
   const { t } = useT();
+  const { renderState, renderProjectName, localRenderState, cancelRender } = useRenderStatus();
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  useClickOutside(wrapRef, open, () => setOpen(false));
 
-  const tooltip = renderProjectName ? renderProjectName : undefined;
+  const serverActive = renderState.phase === 'queued' || renderState.phase === 'rendering';
+  const localActive = localRenderState.phase === 'rendering';
+  const hasActive = serverActive || localActive;
+  if (!hasActive) return null;
 
-  if (renderState.phase === 'queued') {
-    return <RenderSpinner text={`#${renderState.queuePosition}`} title={tooltip} />;
+  let triggerText = '';
+  if (serverActive) {
+    if (renderState.phase === 'queued') triggerText = `#${renderState.queuePosition}`;
+    else triggerText = `${Math.round(renderState.progress)}%`;
+  } else if (localActive) {
+    if (localRenderState.totalFrames > 0) {
+      triggerText = `${Math.round(localRenderState.framesEncoded / localRenderState.totalFrames * 100)}%`;
+    } else {
+      triggerText = t('localExportRendering');
+    }
   }
-  if (renderState.phase === 'rendering') {
-    return <RenderSpinner text={`${Math.round(renderState.progress)}%`} title={tooltip} />;
-  }
-  if (renderState.phase === 'done') {
-    return (
-      <div className="badge topbar-render-badge topbar-render-badge--done" title={tooltip}>
-        ✓ {t('exportDone')}
-      </div>
-    );
-  }
-  if (renderState.phase === 'error') {
-    return (
-      <div className="badge topbar-render-badge topbar-render-badge--error" title={tooltip}>
-        ✕ {t('exportError')}
-      </div>
-    );
-  }
-  return null;
+
+  const localProgress = localRenderState.phase === 'rendering' && localRenderState.totalFrames > 0
+    ? Math.round(localRenderState.framesEncoded / localRenderState.totalFrames * 100)
+    : 0;
+
+  return (
+    <div className="topbar-render-wrap" ref={wrapRef}>
+      <button
+        type="button"
+        className="badge topbar-render-badge topbar-render-badge--button"
+        title={renderProjectName || undefined}
+        onClick={() => setOpen(v => !v)}
+      >
+        <span className="topbar-render-spinner" />
+        {triggerText}
+      </button>
+
+      {open && (
+        <div className="topbar-render-popover">
+          {serverActive && (
+            <div className="topbar-render-block">
+              <div className="topbar-render-row">
+                <strong>{t('exportVideo')}</strong>
+                <span className="topbar-render-detail">
+                  {renderState.phase === 'queued'
+                    ? `${t('exportQueued')} #${renderState.queuePosition}`
+                    : `${Math.round(renderState.progress)}%`}
+                </span>
+              </div>
+              <ProgressBar progress={renderState.phase === 'rendering' ? renderState.progress : 0} />
+              {renderProjectName && (
+                <div className="topbar-render-meta" title={renderProjectName}>{renderProjectName}</div>
+              )}
+              <button className="btn-full topbar-render-cancel" onClick={cancelRender}>
+                {t('exportCancel')}
+              </button>
+            </div>
+          )}
+
+          {localActive && (
+            <div className="topbar-render-block">
+              <div className="topbar-render-row">
+                <strong>{t('localExportBtn')}</strong>
+                <span className="topbar-render-detail">
+                  {localRenderState.totalFrames > 0
+                    ? `${localRenderState.framesEncoded} / ${localRenderState.totalFrames}`
+                    : t('localExportRendering')}
+                </span>
+              </div>
+              <ProgressBar progress={localProgress} />
+              <div className="topbar-render-warning">
+                {t('localRenderKeepPageOpen')}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }

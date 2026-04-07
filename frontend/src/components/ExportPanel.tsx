@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { useT } from '../i18n/index.js';
 import RenderModePanel from './RenderModePanel.js';
 import type { RenderSettings } from '../api/client.js';
-import type { RenderJobState } from './RenderStatusContext.js';
-import type { LocalRenderState } from '../App.js';
+import { useRenderStatus } from './RenderStatusContext.js';
 
 const RESOLUTIONS = ['720p', '1080p', '1440p', '4k'] as const;
 type ExportResolution = typeof RESOLUTIONS[number];
@@ -31,11 +30,7 @@ interface Props {
   onResolutionChange: (value: ExportResolution) => void;
   onFpsChange: (value: ServerFps) => void;
   onQualityChange: (value: ExportQuality) => void;
-  renderState: RenderJobState;
   onExport: (settings: RenderSettings) => void;
-  onReset: () => void;
-  onCancel: () => void;
-  localRenderState: LocalRenderState;
   onLocalExport: (fps: number, removeWatermark: boolean) => void;
   disabled?: boolean;
 }
@@ -48,15 +43,12 @@ export default function ExportPanel({
   onResolutionChange,
   onFpsChange,
   onQualityChange,
-  renderState,
   onExport,
-  onReset,
-  onCancel,
-  localRenderState,
   onLocalExport,
   disabled,
 }: Props) {
   const { t } = useT();
+  const { renderState, localRenderState } = useRenderStatus();
   const [mode, setMode] = useState<'local' | 'server'>('server');
   const [localFps, setLocalFps] = useState<LocalFps>(60);
   const [removeWatermark, setRemoveWatermark] = useState(false);
@@ -66,10 +58,10 @@ export default function ExportPanel({
     : null;
 
   const webCodecsSupported = typeof VideoEncoder !== 'undefined';
-
-  const localProgress = localRenderState.phase === 'rendering' && localRenderState.totalFrames > 0
-    ? Math.round(localRenderState.framesEncoded / localRenderState.totalFrames * 100)
-    : 0;
+  const hasActiveServerRender = renderState.phase === 'queued' || renderState.phase === 'rendering';
+  const hasActiveLocalRender = localRenderState.phase === 'rendering';
+  const hasUnfinishedRender = hasActiveServerRender || hasActiveLocalRender;
+  const exportDisabled = Boolean(disabled) || hasUnfinishedRender;
 
   return (
     <div className="export-panel">
@@ -84,6 +76,11 @@ export default function ExportPanel({
       <p className="export-hint" style={{ margin: '4px 0 8px' }}>
         {mode === 'local' ? t('exportModeLocalDesc') : t('exportModeServerDesc')}
       </p>
+      {hasUnfinishedRender && (
+        <p className="export-hint export-hint--warning">
+          {t('exportBlockedByActiveRender')}
+        </p>
+      )}
 
       {mode === 'server' ? (
         <RenderModePanel
@@ -96,22 +93,17 @@ export default function ExportPanel({
           quality={quality}
           onQualityChange={onQualityChange}
           bitrateHint={bitrateHint}
-          disabled={disabled}
+          disabled={exportDisabled}
           exportLabel={t('exportVideo')}
           onExport={() => onExport({ ...currentSettings, resolution, fps, quality, removeWatermark })}
           removeWatermark={removeWatermark}
           onRemoveWatermarkChange={setRemoveWatermark}
-
-          phase={renderState.phase}
-          queuePosition={renderState.phase === 'queued' ? renderState.queuePosition : undefined}
-          renderingLabel={renderState.phase === 'queued' ? t('exportQueued') : t('exportProgress')}
-          progress={renderState.phase === 'rendering' ? renderState.progress : 0}
-          progressDetail={renderState.phase === 'rendering' ? `${Math.round(renderState.progress)}%` : ''}
+          phase='idle'
+          renderingLabel={t('exportProgress')}
+          progress={0}
+          progressDetail=''
           doneLabel={t('exportDone')}
-          errorMessage={renderState.phase === 'error' ? renderState.message : undefined}
-          onCancel={onCancel}
-          cancelLabel={t('exportCancel')}
-          onErrorAction={onReset}
+          onErrorAction={() => {}}
           errorActionLabel={t('exportClose')}
         />
       ) : !webCodecsSupported ? (
@@ -129,23 +121,17 @@ export default function ExportPanel({
           quality={quality}
           onQualityChange={onQualityChange}
           bitrateHint={bitrateHint}
-          disabled={disabled}
+          disabled={exportDisabled}
           exportLabel={t('localExportBtn')}
           onExport={() => onLocalExport(localFps, removeWatermark)}
           removeWatermark={removeWatermark}
           onRemoveWatermarkChange={setRemoveWatermark}
-
-          phase={localRenderState.phase}
+          phase='idle'
           renderingLabel={t('localExportRendering')}
-          progress={localProgress}
-          progressDetail={
-            localRenderState.phase === 'rendering' && localRenderState.totalFrames > 0
-              ? `${localRenderState.framesEncoded} / ${localRenderState.totalFrames}`
-              : `${localProgress}%`
-          }
+          progress={0}
+          progressDetail=''
           doneLabel={t('localExportDone')}
-          errorMessage={localRenderState.phase === 'error' ? localRenderState.message : undefined}
-          onErrorAction={() => onLocalExport(localFps, removeWatermark)}
+          onErrorAction={() => {}}
           errorActionLabel={t('localExportReset')}
         />
       )}

@@ -175,8 +175,11 @@ export const api = {
         error?: string | null;
         createdAt: number;
         completedAt?: number | null;
+        outputExpiresAt?: number | null;
         hasOutput: boolean;
       }>>('/api/render'),
+    deleteOutput: (jobId: string) =>
+      request<{ ok: boolean }>(`/api/render/${jobId}/output`, { method: 'DELETE' }),
     cancel: (jobId: string) =>
       request<{ ok: boolean }>(`/api/render/${jobId}`, { method: 'DELETE' }),
     downloadUrl: (jobId: string) => `${BASE}/api/render/${jobId}/download`,

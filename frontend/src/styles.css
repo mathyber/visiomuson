@@ -326,6 +326,60 @@ html, body, #root {
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
 }
+.topbar-render-wrap {
+  position: relative;
+}
+.topbar-render-badge--button {
+  cursor: pointer;
+}
+.topbar-render-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 280px;
+  max-width: 360px;
+  padding: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  z-index: 220;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.topbar-render-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.topbar-render-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+}
+.topbar-render-detail {
+  color: var(--text-dim);
+}
+.topbar-render-meta {
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.topbar-render-warning {
+  font-size: 11px;
+  color: #ffb24d;
+  line-height: 1.35;
+}
+.topbar-render-cancel {
+  margin-top: 2px;
+}
+.topbar-render-progress-bar {
+  margin: 0;
+}
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
@@ -2324,6 +2378,9 @@ select:focus {
   margin: 5px 0 6px;
   line-height: 1.4;
 }
+.export-hint--warning {
+  color: #ffb24d;
+}
 
 /* ── Timeline disabled state ── */
 .timeline--disabled {
@@ -2611,6 +2668,89 @@ select:focus {
   object-fit: cover;
   display: block;
   border-bottom: 1px solid var(--border);
+}
+
+.renders-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.renders-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.renders-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.renders-status {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.renders-status--active {
+  color: var(--accent);
+}
+
+.renders-id {
+  font-size: 11px;
+  color: var(--text-dim);
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.renders-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.renders-progress {
+  margin-top: 2px;
+}
+
+.renders-expires {
+  font-size: 11px;
+  color: #ffb24d;
+}
+
+.renders-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.renders-download-btn {
+  height: var(--control-h);
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text);
+  font-size: 12px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.renders-download-btn:hover {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: #fff;
 }
 
 /* ── LayerTimeline ─────────────────────────────────────────── */

@@ -12,6 +12,8 @@ import type { Transform, Layer } from './types.js';
 import { effectNames, type EffectName } from '@shared/effects/registry.js';
 import { config } from '../config.js';
 
+const OUTPUT_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+
 const DEFAULT_TRANSFORM: Transform = {
   rotation: 0,
   mirrorX: false,
@@ -187,9 +189,8 @@ function queuePositionFromDb(jobId: string): number {
 }
 
 function startCleanupJob(): void {
-  const TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
   const run = () => {
-    const cutoff = Date.now() - TTL_MS;
+    const cutoff = Date.now() - OUTPUT_TTL_MS;
     const expired = db
       .select()
       .from(renderJobs)
@@ -295,6 +296,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
         .limit(50)
         .all()
         .map((job) => ({
+          outputExpiresAt: job.completedAt ? job.completedAt + OUTPUT_TTL_MS : null,
           id: job.id,
           status: job.status,
           progress: job.progress,
@@ -305,6 +307,42 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
         }));
 
       return reply.send(jobs);
+    },
+  );
+
+  // DELETE /:jobId/output — delete rendered output file but keep the job record
+  app.delete<{ Params: { jobId: string } }>(
+    '/:jobId/output',
+    { preHandler: [authenticate] },
+    async (request, reply) => {
+      const { jobId } = request.params;
+
+      const dbJob = db
+        .select()
+        .from(renderJobs)
+        .where(and(eq(renderJobs.id, jobId), eq(renderJobs.userId, request.userId ?? '')))
+        .get();
+
+      if (!dbJob) {
+        return reply.status(404).send({ error: 'Job not found' });
+      }
+
+      if (!dbJob.outputPath) {
+        return reply.status(409).send({ error: 'Output file already deleted' });
+      }
+
+      try {
+        rmSync(dbJob.outputPath, { force: true });
+      } catch {
+        // Ignore filesystem race conditions; DB is the source of truth.
+      }
+
+      db.update(renderJobs)
+        .set({ outputPath: null })
+        .where(and(eq(renderJobs.id, jobId), eq(renderJobs.userId, request.userId ?? '')))
+        .run();
+
+      return reply.send({ ok: true });
     },
   );
 

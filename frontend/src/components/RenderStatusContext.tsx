@@ -9,11 +9,20 @@ export type RenderJobState =
   | { phase: 'done'; jobId: string }
   | { phase: 'error'; jobId: string; message: string };
 
+export type LocalRenderState =
+  | { phase: 'idle' }
+  | { phase: 'rendering'; framesEncoded: number; totalFrames: number }
+  | { phase: 'done' }
+  | { phase: 'error'; message: string };
+
 interface RenderStatusCtx {
   renderState: RenderJobState;
+  localRenderState: LocalRenderState;
   renderProjectName: string;
   notifyRenderStarted: (jobId: string, projectName: string) => void;
   notifyRenderFailed: (message: string) => void;
+  setLocalRenderState: (state: LocalRenderState) => void;
+  resetLocalRender: () => void;
   resetRender: () => void;
   cancelRender: () => void;
 }
@@ -22,9 +31,12 @@ type StatusResponse = { status: string; progress: number; error?: string; queueP
 
 const RenderStatusContext = createContext<RenderStatusCtx>({
   renderState: { phase: 'idle' },
+  localRenderState: { phase: 'idle' },
   renderProjectName: '',
   notifyRenderStarted: () => {},
   notifyRenderFailed: () => {},
+  setLocalRenderState: () => {},
+  resetLocalRender: () => {},
   resetRender: () => {},
   cancelRender: () => {},
 });
@@ -33,6 +45,7 @@ const JOB_NAME_KEY = 'ml_render_job_name';
 
 export function RenderStatusProvider({ children }: { children: ReactNode }) {
   const [renderState, setRenderState] = useState<RenderJobState>({ phase: 'idle' });
+  const [localRenderState, setLocalRenderState] = useState<LocalRenderState>({ phase: 'idle' });
   const [renderProjectName, setRenderProjectName] = useState('');
   const renderPollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeJobIdRef = useRef<string | null>(null);
@@ -151,6 +164,10 @@ export function RenderStatusProvider({ children }: { children: ReactNode }) {
     setRenderState({ phase: 'error', jobId: '', message });
   }, []);
 
+  const resetLocalRender = useCallback(() => {
+    setLocalRenderState({ phase: 'idle' });
+  }, []);
+
   const cancelRender = useCallback(() => {
     const current = renderState;
     if (current.phase !== 'queued' && current.phase !== 'rendering') return;
@@ -185,7 +202,17 @@ export function RenderStatusProvider({ children }: { children: ReactNode }) {
   }, [clearPoll, hydrateFromServer, startPolling]);
 
   return (
-    <RenderStatusContext.Provider value={{ renderState, renderProjectName, notifyRenderStarted, notifyRenderFailed, resetRender, cancelRender }}>
+    <RenderStatusContext.Provider value={{
+      renderState,
+      localRenderState,
+      renderProjectName,
+      notifyRenderStarted,
+      notifyRenderFailed,
+      setLocalRenderState,
+      resetLocalRender,
+      resetRender,
+      cancelRender,
+    }}>
       {children}
     </RenderStatusContext.Provider>
   );

@@ -7,8 +7,7 @@ import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
 import { useToast } from './Toast.js';
 import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
-import type { ExportResolution, RecordFps, ServerExportFps, RecordQuality, LocalRenderState } from '../App.js';
-import type { RenderJobState } from './RenderStatusContext.js';
+import type { ExportResolution, RecordFps, ServerExportFps, RecordQuality } from '../App.js';
 import ExportPanel from './ExportPanel.js';
 import VideoSettingsControls from './VideoSettingsControls.js';
 import LabeledToggle from './LabeledToggle.js';
@@ -163,11 +162,7 @@ interface Props {
   onRecordToggle: () => void;
   // Export / render
   renderSettings: RenderSettings;
-  renderState: RenderJobState;
   onExport: (settings: RenderSettings) => void;
-  onRenderReset: () => void;
-  onCancelRender: () => void;
-  localRenderState: LocalRenderState;
   onLocalExport: (fps: number, removeWatermark: boolean) => void;
   timelineMode: boolean;
   onTimelineModeChange: (v: boolean) => void;
@@ -182,11 +177,7 @@ export default function Sidebar({
   onBackgroundColorChange, onAspectRatioChange, onTransformChange,
   onRecordToggle,
   renderSettings,
-  renderState,
   onExport,
-  onRenderReset,
-  onCancelRender,
-  localRenderState,
   onLocalExport,
   timelineMode,
   onTimelineModeChange,
@@ -391,11 +382,7 @@ export default function Sidebar({
           onResolutionChange={(value) => onExportResolutionChange(value)}
           onFpsChange={onServerExportFpsChange}
           onQualityChange={(value) => onRecordQualityChange(value)}
-          renderState={renderState}
           onExport={onExport}
-          onReset={onRenderReset}
-          onCancel={onCancelRender}
-          localRenderState={localRenderState}
           onLocalExport={onLocalExport}
           disabled={!isFileLoaded}
         />

@@ -39,11 +39,6 @@ type VisualSnapshot = {
 };
 
 const HISTORY_MAX = 50;
-export type LocalRenderState =
-  | { phase: 'idle' }
-  | { phase: 'rendering'; framesEncoded: number; totalFrames: number }
-  | { phase: 'done' }
-  | { phase: 'error'; message: string };
 
 const RESOLUTION_HEIGHTS: Partial<Record<ExportResolution, number>> = {
   '720p': 720, '1080p': 1080, '1440p': 1440, '4k': 2160,
@@ -165,8 +160,11 @@ export default function App() {
   const isFirstDebounceRef = useRef(true);
 
   // Server-side render job — state lives in RenderStatusContext
-  const { renderState, notifyRenderStarted, notifyRenderFailed, resetRender: handleRenderReset, cancelRender: handleCancelRender } = useRenderStatus();
-  const [localRenderState, setLocalRenderState] = useState<LocalRenderState>({ phase: 'idle' });
+  const {
+    notifyRenderStarted,
+    notifyRenderFailed,
+    setLocalRenderState,
+  } = useRenderStatus();
 
   const { user, loading: authLoading } = useAuth();
 
@@ -1094,11 +1092,7 @@ export default function App() {
             onRecordQualityChange={setRecordQuality}
             onRecordToggle={handleRecordToggle}
             renderSettings={renderSettings}
-            renderState={renderState}
             onExport={handleExport}
-            onRenderReset={handleRenderReset}
-            onCancelRender={handleCancelRender}
-            localRenderState={localRenderState}
             onLocalExport={handleLocalExport}
             timelineMode={timelineMode}
             onTimelineModeChange={setTimelineMode}
