@@ -316,7 +316,8 @@ Visiomuson — веб-приложение для создания аудиор�
 ### 8.3 Server Export
 - Работает в любом браузере
 - Загружает аудио + настройки на сервер
-- Сервер рендерит и кодирует MP4
+- Web API ставит job в БД (`queued`)
+- Отдельный render worker обрабатывает очередь из БД и рендерит MP4
 - Прогресс: polling API (`queuePosition` если в очереди)
 - Чекбокс "Remove watermark" (требует auth)
 - Скачивание с `/api/render/{jobId}/download`
@@ -368,7 +369,8 @@ Visiomuson — веб-приложение для создания аудиор�
 | Endpoint | Метод | Описание |
 |---|---|---|
 | `/` | POST | создать задание рендера |
-| `/:jobId` | GET | статус (pending/processing/done/error, 0–100%, queuePosition) |
+| `/` | GET | список последних render jobs пользователя |
+| `/:jobId` | GET | статус (queued/processing/done/error/cancelled, 0–100%, queuePosition) |
 | `/:jobId/download` | GET | скачать готовое видео |
 | `/:jobId` | DELETE | отменить задание |
 

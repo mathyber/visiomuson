@@ -1,0 +1,175 @@
+import { existsSync, readdirSync } from 'fs';
+import { join } from 'path';
+import { and, eq } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { renderJobs } from '../db/schema.js';
+import { config } from '../config.js';
+import { runRenderJobOutOfProcess } from './childProcess.js';
+import type { RenderSettings } from './worker.js';
+
+type JobStatus = 'queued' | 'processing' | 'done' | 'error' | 'cancelled';
+
+type RunningJob = {
+  controller: AbortController;
+};
+
+const DEFAULT_CONCURRENCY = 2;
+const WORKER_TICK_MS = 400;
+const CANCEL_CHECK_MS = 1000;
+const PROGRESS_PERSIST_MS = 1000;
+
+const progressPersistTs = new Map<string, number>();
+const runningJobs = new Map<string, RunningJob>();
+const maxConcurrent = Number(process.env.RENDER_WORKER_CONCURRENCY ?? DEFAULT_CONCURRENCY);
+
+function isTerminalStatus(status: unknown): status is JobStatus {
+  return status === 'done' || status === 'error' || status === 'cancelled';
+}
+
+function parseStoredSettings(raw: string): RenderSettings | null {
+  try {
+    return JSON.parse(raw) as RenderSettings;
+  } catch {
+    return null;
+  }
+}
+
+function findInputAudioPath(jobId: string): string | null {
+  const jobDir = join(config.outputsDir, jobId);
+  if (!existsSync(jobDir)) return null;
+  const fileName = readdirSync(jobDir).find(name => name.startsWith('input'));
+  if (!fileName) return null;
+  return join(jobDir, fileName);
+}
+
+function persistPatch(jobId: string, patch: Partial<{ status: JobStatus; progress: number; error?: string; outputPath?: string }>): void {
+  const now = Date.now();
+  const status = patch.status;
+  const isTerminal = isTerminalStatus(status);
+  const shouldPersistProgress = typeof patch.progress === 'number' && (
+    isTerminal || now - (progressPersistTs.get(jobId) ?? 0) >= PROGRESS_PERSIST_MS
+  );
+
+  if (!status && !shouldPersistProgress && patch.error === undefined && patch.outputPath === undefined) return;
+
+  const dbPatch: Partial<{
+    status: JobStatus;
+    progress: number;
+    error: string | null;
+    outputPath: string | null;
+    completedAt: number | null;
+  }> = {};
+
+  if (status) dbPatch.status = status;
+  if (shouldPersistProgress && typeof patch.progress === 'number') {
+    dbPatch.progress = patch.progress;
+    progressPersistTs.set(jobId, now);
+  }
+  if (patch.error !== undefined) dbPatch.error = patch.error ?? null;
+  if (patch.outputPath !== undefined) dbPatch.outputPath = patch.outputPath ?? null;
+  if (isTerminal) dbPatch.completedAt = now;
+
+  if (Object.keys(dbPatch).length > 0) {
+    db.update(renderJobs).set(dbPatch).where(eq(renderJobs.id, jobId)).run();
+    if (isTerminal) progressPersistTs.delete(jobId);
+  }
+}
+
+function claimNextQueuedJob(): { id: string; settings: string } | null {
+  const next = db
+    .select({ id: renderJobs.id, settings: renderJobs.settings })
+    .from(renderJobs)
+    .where(eq(renderJobs.status, 'queued'))
+    .orderBy(renderJobs.createdAt)
+    .limit(1)
+    .get();
+
+  if (!next) return null;
+
+  db.update(renderJobs)
+    .set({ status: 'processing', progress: 0, error: null, completedAt: null })
+    .where(and(eq(renderJobs.id, next.id), eq(renderJobs.status, 'queued')))
+    .run();
+
+  const claimed = db
+    .select({ id: renderJobs.id, settings: renderJobs.settings })
+    .from(renderJobs)
+    .where(and(eq(renderJobs.id, next.id), eq(renderJobs.status, 'processing')))
+    .get();
+
+  return claimed ?? null;
+}
+
+function startJob(jobId: string, rawSettings: string): void {
+  const settings = parseStoredSettings(rawSettings);
+  const audioFilePath = findInputAudioPath(jobId);
+  const outputPath = join(config.outputsDir, jobId, 'output.mp4');
+
+  if (!settings || !audioFilePath) {
+    persistPatch(jobId, { status: 'error', error: 'Failed to restore render job' });
+    return;
+  }
+
+  const controller = new AbortController();
+  runningJobs.set(jobId, { controller });
+
+  runRenderJobOutOfProcess(
+    jobId,
+    audioFilePath,
+    settings,
+    outputPath,
+    controller.signal,
+    {
+      onUpdate: (patch) => persistPatch(jobId, patch),
+    },
+  ).catch((err: unknown) => {
+    if (controller.signal.aborted) {
+      persistPatch(jobId, { status: 'cancelled' });
+    } else {
+      persistPatch(jobId, { status: 'error', error: String(err) });
+    }
+  }).finally(() => {
+    runningJobs.delete(jobId);
+  });
+}
+
+function abortCancelledJobs(): void {
+  if (runningJobs.size === 0) return;
+  const cancelled = db
+    .select({ id: renderJobs.id })
+    .from(renderJobs)
+    .where(eq(renderJobs.status, 'cancelled'))
+    .all();
+  for (const job of cancelled) {
+    const running = runningJobs.get(job.id);
+    if (running && !running.controller.signal.aborted) running.controller.abort();
+  }
+}
+
+function workerTick(): void {
+  while (runningJobs.size < maxConcurrent) {
+    const claimed = claimNextQueuedJob();
+    if (!claimed) break;
+    startJob(claimed.id, claimed.settings);
+  }
+}
+
+function recoverStuckJobs(): void {
+  db.update(renderJobs)
+    .set({ status: 'queued' })
+    .where(eq(renderJobs.status, 'processing'))
+    .run();
+}
+
+async function main(): Promise<void> {
+  recoverStuckJobs();
+  setInterval(workerTick, WORKER_TICK_MS);
+  setInterval(abortCancelledJobs, CANCEL_CHECK_MS);
+  workerTick();
+}
+
+void main().catch((err) => {
+  // eslint-disable-next-line no-console
+  console.error('[render-worker] fatal error', err);
+  process.exit(1);
+});

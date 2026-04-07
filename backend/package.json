@@ -4,8 +4,12 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
+    "dev:web": "tsx watch src/index.ts",
+    "dev:worker": "tsx watch src/render/workerService.ts",
     "build": "tsc",
-    "start": "node dist/backend/src/index.js"
+    "start": "node dist/backend/src/index.js",
+    "start:web": "node dist/backend/src/index.js",
+    "start:worker": "node dist/backend/src/render/workerService.js"
   },
   "dependencies": {
     "@fastify/cors": "^9.0.1",

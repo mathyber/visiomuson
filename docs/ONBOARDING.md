@@ -74,19 +74,38 @@ npm install
 npm --prefix frontend install
 npm --prefix backend install
 
-# Dev-режим (два процесса)
+# Dev-режим (три процесса)
 npm run dev:all           # фронт :3000, бэк :3001
 
 # Или по отдельности:
 npm run dev               # frontend
-npm run dev:backend       # backend
+npm run dev:backend       # backend web (API + static)
+npm run dev:backend:worker # backend render worker
 
 # Production
 npm run build:all
-npm run start             # backend раздаёт и API и фронт с :3001
+npm run start             # backend web + backend render worker
 ```
 
 Frontend проксирует `/api/*` на `:3001` через Vite proxy.
+
+---
+
+## Render Runtime Architecture (2026-04-07)
+
+Server export now runs as **split services**:
+
+- `backend web`:
+  - принимает `POST /api/render` и пишет job в `render_jobs` со статусом `queued`
+  - отдаёт статус/список jobs/скачивание
+  - не выполняет тяжёлый рендер
+- `backend render worker` (`backend/src/render/workerService.ts`):
+  - читает очередь из БД
+  - берёт `queued` jobs, переводит в `processing`
+  - запускает рендер в child-process
+  - пишет `progress/status/error/outputPath` в БД
+
+Это убирает зависимость от in-memory queue в web-процессе и делает jobs восстанавливаемыми после перезапуска.
 
 ---
 
