@@ -12,14 +12,16 @@ interface Props {
   resetToken?: string;
   /** Called with a toast message after a successful action that closes the modal. */
   onToast?: (msg: string) => void;
+  /** Preferred tab when opening modal in regular auth mode. */
+  initialTab?: Extract<Tab, 'login' | 'register'>;
 }
 
-export default function AuthModal({ onClose, resetToken, onToast }: Props) {
+export default function AuthModal({ onClose, resetToken, onToast, initialTab = 'login' }: Props) {
   const { login, register } = useAuth();
   const { lang, t } = useT();
   const legalLinksLabel = lang === 'ru' ? 'Ещё документы:' : 'More legal docs:';
 
-  const [tab, setTab] = useState<Tab>('login');
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
