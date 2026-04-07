@@ -6,6 +6,11 @@ import AppPage from './pages/AppPage.js';
 import LandingPage from './pages/LandingPage.js';
 import GuidePage from './pages/GuidePage.js';
 import PrivacyPage from './pages/PrivacyPage.js';
+import TermsPage from './pages/TermsPage.js';
+import CookiesPage from './pages/CookiesPage.js';
+import CopyrightPage from './pages/CopyrightPage.js';
+import DataRightsPage from './pages/DataRightsPage.js';
+import SecurityPage from './pages/SecurityPage.js';
 
 function AuthLayout() {
   const { user, loading } = useAuth();
@@ -40,6 +45,26 @@ const router = createBrowserRouter([
       {
         path: '/privacy',
         element: <PrivacyPage />,
+      },
+      {
+        path: '/terms',
+        element: <TermsPage />,
+      },
+      {
+        path: '/cookies',
+        element: <CookiesPage />,
+      },
+      {
+        path: '/copyright',
+        element: <CopyrightPage />,
+      },
+      {
+        path: '/data-rights',
+        element: <DataRightsPage />,
+      },
+      {
+        path: '/security',
+        element: <SecurityPage />,
       },
       {
         path: '/projects/:projectId',

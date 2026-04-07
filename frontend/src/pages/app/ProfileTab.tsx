@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { UserRound, KeyRound, TriangleAlert } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { UserRound, KeyRound, TriangleAlert, ShieldCheck } from 'lucide-react';
 import { useT } from '../../i18n/index.js';
 import { useAuth } from '../../auth/AuthContext.js';
 import { api } from '../../api/client.js';
@@ -8,7 +8,7 @@ import { useToast } from '../../components/Toast.js';
 import DeleteAccountModal from '../../components/DeleteAccountModal.js';
 
 export default function ProfileTab() {
-  const { t } = useT();
+  const { lang, t } = useT();
   const { user, logout } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -54,6 +54,16 @@ export default function ProfileTab() {
   };
 
   if (!user) return null;
+
+  const legalSectionTitle = lang === 'ru' ? 'Legal & Privacy' : 'Legal & Privacy';
+  const legalLinks = [
+    { to: '/privacy', label: 'Privacy Policy' },
+    { to: '/terms', label: 'Terms of Service' },
+    { to: '/cookies', label: 'Cookie Policy' },
+    { to: '/data-rights', label: lang === 'ru' ? 'Права субъекта данных' : 'Data Subject Rights' },
+    { to: '/security', label: 'Security' },
+    { to: '/copyright', label: lang === 'ru' ? 'Авторские права' : 'Copyright' },
+  ];
 
   return (
     <div className="profile-tab">
@@ -137,6 +147,18 @@ export default function ProfileTab() {
           >
             {t('deleteAccount')}
           </button>
+        </div>
+      </section>
+
+      <section className="profile-section">
+        <div className="profile-section-header">
+          <ShieldCheck size={13} strokeWidth={2} />
+          <span>{legalSectionTitle}</span>
+        </div>
+        <div className="profile-legal-links">
+          {legalLinks.map((item) => (
+            <Link key={item.to} to={item.to} className="profile-legal-link">{item.label}</Link>
+          ))}
         </div>
       </section>
 

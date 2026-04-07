@@ -72,6 +72,15 @@ const copy = {
       },
     ],
     screenshotTitle: 'Interface reference',
+    legalTitle: 'Legal',
+    legalLinks: {
+      privacy: 'Privacy Policy',
+      terms: 'Terms of Service',
+      cookies: 'Cookie Policy',
+      rights: 'Data Rights',
+      security: 'Security',
+      copyright: 'Copyright',
+    },
   },
   ru: {
     badge: 'Официальный гайд',
@@ -141,6 +150,15 @@ const copy = {
       },
     ],
     screenshotTitle: 'Ориентир по интерфейсу',
+    legalTitle: 'Юридическая информация',
+    legalLinks: {
+      privacy: 'Privacy Policy',
+      terms: 'Terms of Service',
+      cookies: 'Cookie Policy',
+      rights: 'Права данных',
+      security: 'Security',
+      copyright: 'Авторские права',
+    },
   },
 } as const;
 
@@ -242,6 +260,18 @@ export default function GuidePage() {
                 <p>{item.a}</p>
               </details>
             ))}
+          </div>
+        </section>
+
+        <section className="guide-block">
+          <h2>{text.legalTitle}</h2>
+          <div className="guide-legal-links">
+            <Link to="/privacy" className="guide-legal-link">{text.legalLinks.privacy}</Link>
+            <Link to="/terms" className="guide-legal-link">{text.legalLinks.terms}</Link>
+            <Link to="/cookies" className="guide-legal-link">{text.legalLinks.cookies}</Link>
+            <Link to="/data-rights" className="guide-legal-link">{text.legalLinks.rights}</Link>
+            <Link to="/security" className="guide-legal-link">{text.legalLinks.security}</Link>
+            <Link to="/copyright" className="guide-legal-link">{text.legalLinks.copyright}</Link>
           </div>
         </section>
       </div>

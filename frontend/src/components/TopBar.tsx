@@ -28,6 +28,15 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const legalTitle = lang === 'ru' ? 'Юридическое' : 'Legal';
+  const legalLinks = [
+    { to: '/privacy', label: lang === 'ru' ? 'Privacy Policy' : 'Privacy Policy' },
+    { to: '/terms', label: lang === 'ru' ? 'Terms of Service' : 'Terms of Service' },
+    { to: '/cookies', label: lang === 'ru' ? 'Cookie Policy' : 'Cookie Policy' },
+    { to: '/data-rights', label: lang === 'ru' ? 'Права субъекта данных' : 'Data Subject Rights' },
+    { to: '/security', label: lang === 'ru' ? 'Security' : 'Security' },
+    { to: '/copyright', label: lang === 'ru' ? 'Авторские права' : 'Copyright' },
+  ];
 
   const settingsRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -108,6 +117,21 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
                     <option key={th} value={th}>{themeLabels[th]}</option>
                   ))}
                 </select>
+              </div>
+              <div className="topbar-settings-legal">
+                <div className="topbar-settings-legal-title">{legalTitle}</div>
+                <div className="topbar-settings-legal-links">
+                  {legalLinks.map((item) => (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      className="topbar-settings-legal-link"
+                      onClick={() => setSettingsOpen(false)}
+                    >
+                      {item.label}
+                    </Link>
+                  ))}
+                </div>
               </div>
             </div>
           )}

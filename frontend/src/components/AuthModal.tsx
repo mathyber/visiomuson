@@ -16,7 +16,8 @@ interface Props {
 
 export default function AuthModal({ onClose, resetToken, onToast }: Props) {
   const { login, register } = useAuth();
-  const { t } = useT();
+  const { lang, t } = useT();
+  const legalLinksLabel = lang === 'ru' ? 'Ещё документы:' : 'More legal docs:';
 
   const [tab, setTab] = useState<Tab>('login');
   const [email, setEmail] = useState('');
@@ -201,11 +202,25 @@ export default function AuthModal({ onClose, resetToken, onToast }: Props) {
                 />
                 <span>
                   {t('agreeToPolicy')}{' '}
+                  <a href="/terms" target="_blank" rel="noopener noreferrer" className="auth-policy-link">
+                    {lang === 'ru' ? 'Terms of Service' : 'Terms of Service'}
+                  </a>{' '}&{' '}
                   <a href="/privacy" target="_blank" rel="noopener noreferrer" className="auth-policy-link">
                     {t('privacyPolicy')}
                   </a>
                 </span>
               </label>
+              <div className="auth-legal-links">
+                <span>{legalLinksLabel}</span>
+                <a href="/cookies" target="_blank" rel="noopener noreferrer" className="auth-policy-link">Cookies</a>
+                <a href="/data-rights" target="_blank" rel="noopener noreferrer" className="auth-policy-link">
+                  {lang === 'ru' ? 'Права данных' : 'Data Rights'}
+                </a>
+                <a href="/security" target="_blank" rel="noopener noreferrer" className="auth-policy-link">Security</a>
+                <a href="/copyright" target="_blank" rel="noopener noreferrer" className="auth-policy-link">
+                  {lang === 'ru' ? 'Авторские права' : 'Copyright'}
+                </a>
+              </div>
             </>
           )}
 
