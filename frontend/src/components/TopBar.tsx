@@ -80,7 +80,7 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
         )}
       </div>
 
-      <button className="btn-icon" title="User Guide" onClick={() => window.open('/guide.html', '_blank', 'noreferrer')}>
+      <button className="btn-icon" title="User Guide" onClick={() => navigate('/guide')}>
         <HelpCircle size={15} />
       </button>
 

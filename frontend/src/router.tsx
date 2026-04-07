@@ -4,6 +4,7 @@ import RootLayout from './components/RootLayout.js';
 import App from './App.js';
 import AppPage from './pages/AppPage.js';
 import LandingPage from './pages/LandingPage.js';
+import GuidePage from './pages/GuidePage.js';
 
 function AuthLayout() {
   const { user, loading } = useAuth();
@@ -30,6 +31,10 @@ const router = createBrowserRouter([
       {
         path: '/new',
         element: <App />,
+      },
+      {
+        path: '/guide',
+        element: <GuidePage />,
       },
       {
         path: '/projects/:projectId',
