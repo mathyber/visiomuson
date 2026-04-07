@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
-import { createReadStream, existsSync, mkdirSync, rmSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'fs';
 import { join, extname } from 'path';
 import { nanoid } from 'nanoid';
 import { db } from '../db/client.js';
@@ -373,12 +373,12 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
         return reply.status(404).send({ error: 'Output file not found' });
       }
 
-      const stream = createReadStream(outputPath);
-      stream.on('error', () => { /* client disconnected — ignore */ });
+      const buffer = readFileSync(outputPath);
       return reply
         .header('Content-Type', 'video/mp4')
         .header('Content-Disposition', `attachment; filename="render-${jobId}.mp4"`)
-        .send(stream);
+        .header('Content-Length', buffer.length)
+        .send(buffer);
     },
   );
 

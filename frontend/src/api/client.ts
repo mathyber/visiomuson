@@ -8,7 +8,26 @@ let _authToken: string | null = null;
 export const setAuthToken = (token: string | null) => { _authToken = token; };
 export const getAuthToken = () => _authToken;
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+// Deduplicates concurrent refresh attempts into a single request.
+let _refreshPromise: Promise<string> | null = null;
+
+async function refreshAccessToken(): Promise<string> {
+  if (_refreshPromise) return _refreshPromise;
+  _refreshPromise = fetch(BASE + '/api/auth/refresh', {
+    method: 'POST',
+    credentials: 'include',
+  })
+    .then(async r => {
+      if (!r.ok) throw new Error('refresh failed');
+      const data = await r.json() as { accessToken: string };
+      setAuthToken(data.accessToken);
+      return data.accessToken;
+    })
+    .finally(() => { _refreshPromise = null; });
+  return _refreshPromise;
+}
+
+async function request<T>(path: string, init?: RequestInit, _skipRefresh = false): Promise<T> {
   const headers: Record<string, string> = {
     ...(init?.headers as Record<string, string> | undefined),
   };
@@ -22,6 +41,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     credentials: 'include',
     headers,
   });
+
+  if (res.status === 401 && !_skipRefresh) {
+    try {
+      await refreshAccessToken();
+      return request<T>(path, init, true);
+    } catch {
+      setAuthToken(null);
+      throw new Error('Session expired. Please log in again.');
+    }
+  }
+
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(

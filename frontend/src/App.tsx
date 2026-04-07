@@ -526,6 +526,13 @@ export default function App() {
 
   const resolveAudioFile = useCallback(async (): Promise<File | null> => {
     if (loadedFileRef.current) return loadedFileRef.current;
+    if (loadedUrlRef.current) {
+      const resp = await fetch(loadedUrlRef.current, { credentials: 'include' });
+      if (!resp.ok) return null;
+      const blob = await resp.blob();
+      const name = loadedUrlTrackNameRef.current || 'audio';
+      return new File([blob], `${name}.mp3`, { type: blob.type || 'audio/mpeg' });
+    }
     if (demoAudioUrl.current) {
       const resp = await fetch(demoAudioUrl.current);
       if (!resp.ok) return null;
