@@ -2676,6 +2676,26 @@ select:focus {
   gap: 12px;
 }
 
+.renders-info {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  padding: 10px 12px;
+  margin-top: -12px;
+  margin-bottom: 8px;
+  font-size: 11px;
+  color: var(--text-dim);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.renders-info-title {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
 .renders-item {
   background: var(--surface);
   border: 1px solid var(--border);
