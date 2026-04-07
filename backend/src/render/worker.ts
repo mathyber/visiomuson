@@ -6,7 +6,6 @@ import { Worker as ThreadWorker } from 'worker_threads';
 import { EventEmitter } from 'events';
 import { decodeAudioFile, analyzeAudio } from './analyzer.js';
 import type { RenderSettings } from './renderer.js';
-import { queue } from './queue.js';
 import { config } from '../config.js';
 import { createEffectInstance, STATEFUL_EFFECT_NAMES, type EffectName } from '@shared/effects/registry.js';
 import type { EffectState } from '@shared/effects/BaseEffect.js';
@@ -14,6 +13,18 @@ import { getPalette } from './palettes.js';
 import type { PaletteName } from './palettes.js';
 
 export type { RenderSettings };
+
+export type RenderWorkerStatus = 'processing' | 'done' | 'error' | 'cancelled';
+export type RenderWorkerPatch = {
+  status?: RenderWorkerStatus;
+  progress?: number;
+  error?: string;
+  outputPath?: string;
+};
+
+export interface RunRenderJobOptions {
+  onUpdate?: (patch: RenderWorkerPatch) => void;
+}
 
 /**
  * How many frames to render (and discard) before a worker's real chunk
@@ -54,7 +65,10 @@ export async function runRenderJob(
   settings: RenderSettings,
   outputPath: string,
   signal?: AbortSignal,
+  options?: RunRenderJobOptions,
 ): Promise<void> {
+  void jobId;
+  const emitUpdate = (patch: RenderWorkerPatch) => options?.onUpdate?.(patch);
   const checkCancelled = () => {
     if (signal?.aborted) throw new Error('cancelled');
   };
@@ -63,7 +77,7 @@ export async function runRenderJob(
   let threadWorkers: ThreadWorker[] = [];
 
   try {
-    queue.update(jobId, { status: 'processing', progress: 0 });
+    emitUpdate({ status: 'processing', progress: 0 });
 
     // Step 1: Decode audio
     const { pcm, sampleRate } = await decodeAudioFile(audioFilePath);
@@ -79,7 +93,7 @@ export async function runRenderJob(
     );
     checkCancelled();
 
-    queue.update(jobId, { progress: 5 });
+    emitUpdate({ progress: 5 });
 
     const { width, height, fps, layers, transform, backgroundColor, videoBitrate, quality, removeWatermark, timelineMode } = settings;
     const total = frameDataList.length;
@@ -360,7 +374,7 @@ export async function runRenderJob(
       }
 
       const progress = Math.round(5 + 90 * nextToWrite / total);
-      queue.update(jobId, { progress });
+      emitUpdate({ progress });
     }
 
     // Step 6: Cleanup workers, close stdin, wait for FFmpeg
@@ -369,7 +383,7 @@ export async function runRenderJob(
     ffmpeg.stdin!.end();
     await ffmpegDone;
 
-    queue.update(jobId, { status: 'done', progress: 100, outputPath });
+    emitUpdate({ status: 'done', progress: 100, outputPath });
   } catch (err) {
     // Kill FFmpeg and worker threads on any error/cancellation
     if (ffmpeg && !ffmpeg.killed) {
@@ -379,9 +393,9 @@ export async function runRenderJob(
     await Promise.allSettled(threadWorkers.map(w => w.terminate()));
 
     if (signal?.aborted) {
-      queue.update(jobId, { status: 'cancelled' });
+      emitUpdate({ status: 'cancelled' });
     } else {
-      queue.update(jobId, { status: 'error', error: String(err) });
+      emitUpdate({ status: 'error', error: String(err) });
     }
     throw err;
   }

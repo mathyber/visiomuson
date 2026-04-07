@@ -8,8 +8,8 @@ import { renderJobs, projects } from '../db/schema.js';
 import { eq, and, lt, isNotNull, desc, sql } from 'drizzle-orm';
 import { authenticate } from '../auth/middleware.js';
 import { queue } from './queue.js';
-import { runRenderJob } from './worker.js';
 import type { RenderSettings } from './worker.js';
+import { runRenderJobOutOfProcess } from './childProcess.js';
 import type { Transform, Layer } from './types.js';
 import { effectNames, type EffectName } from '@shared/effects/registry.js';
 import { config } from '../config.js';
@@ -248,7 +248,16 @@ function persistQueuePatch(jobId: string, patch: Partial<{ status: DbRenderStatu
 
 function submitPersistedJob(jobId: string, audioFilePath: string, settings: RenderSettings, outputPath: string): void {
   queue.add(jobId);
-  queue.submit(jobId, (signal) => runRenderJob(jobId, audioFilePath, settings, outputPath, signal))
+  queue.submit(jobId, (signal) => runRenderJobOutOfProcess(
+    jobId,
+    audioFilePath,
+    settings,
+    outputPath,
+    signal,
+    {
+      onUpdate: (patch) => queue.update(jobId, patch),
+    },
+  ))
     .catch((err: unknown) => {
       const memJob = queue.get(jobId);
       if (memJob?.status === 'cancelled') {
