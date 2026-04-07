@@ -6,6 +6,7 @@ import { useToast } from './Toast.js';
 import TopBar from './TopBar.js';
 import AuthModal from './AuthModal.js';
 import { TopBarSlotProvider } from './TopBarSlotContext.js';
+import { RenderStatusProvider } from './RenderStatusContext.js';
 
 export default function RootLayout() {
   const { t } = useT();
@@ -37,6 +38,7 @@ export default function RootLayout() {
   const openAuthModal = () => setShowAuthModal(true);
 
   return (
+    <RenderStatusProvider>
     <TopBarSlotProvider openAuthModal={openAuthModal}>
       <div id="root-layout">
         <TopBar onAuthRequest={openAuthModal} />
@@ -50,5 +52,6 @@ export default function RootLayout() {
         />
       )}
     </TopBarSlotProvider>
+    </RenderStatusProvider>
   );
 }

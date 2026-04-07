@@ -21,6 +21,7 @@ import HotkeysModal from './components/HotkeysModal.js';
 import { useToast } from './components/Toast.js';
 import ProjectTopBarActions from './components/ProjectTopBarActions.js';
 import { TopBarSlot } from './components/TopBarSlotContext.js';
+import { useRenderStatus } from './components/RenderStatusContext.js';
 import LayerTimeline from './components/LayerTimeline.js';
 
 export type ExportResolution = 'screen' | '720p' | '1080p' | '1440p' | '4k';
@@ -38,13 +39,6 @@ type VisualSnapshot = {
 };
 
 const HISTORY_MAX = 50;
-export type RenderJobState =
-  | { phase: 'idle' }
-  | { phase: 'queued'; jobId: string; queuePosition: number }
-  | { phase: 'rendering'; jobId: string; progress: number }
-  | { phase: 'done'; jobId: string }
-  | { phase: 'error'; jobId: string; message: string };
-
 export type LocalRenderState =
   | { phase: 'idle' }
   | { phase: 'rendering'; framesEncoded: number; totalFrames: number }
@@ -83,7 +77,6 @@ export default function App() {
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recWorkerRef = useRef<Worker | null>(null);
   const recAudioIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const renderPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const loopRef = useRef(false);
 
   // Playback state
@@ -171,8 +164,8 @@ export default function App() {
   const isDirtyRef = useRef(false);
   const isFirstDebounceRef = useRef(true);
 
-  // Server-side render job (survives mode switches)
-  const [renderState, setRenderState] = useState<RenderJobState>({ phase: 'idle' });
+  // Server-side render job — state lives in RenderStatusContext
+  const { renderState, notifyRenderStarted, notifyRenderFailed, resetRender: handleRenderReset, cancelRender: handleCancelRender } = useRenderStatus();
   const [localRenderState, setLocalRenderState] = useState<LocalRenderState>({ phase: 'idle' });
 
   const { user, loading: authLoading } = useAuth();
@@ -542,48 +535,6 @@ export default function App() {
     return null;
   }, []);
 
-  const startRenderPolling = useCallback((jobId: string) => {
-    const poll = async () => {
-      if (renderPollRef.current === null) return;
-      try {
-        const result = await api.render.status(jobId);
-        if (renderPollRef.current === null) return;
-        if (result.status === 'done') {
-          renderPollRef.current = null;
-          localStorage.setItem('ml_render_job', `done:${jobId}`);
-          triggerDownload(api.render.downloadUrl(jobId), `visiomuson-export-${Date.now()}.mp4`);
-          setRenderState({ phase: 'done', jobId });
-          setTimeout(() => {
-            localStorage.removeItem('ml_render_job');
-            setRenderState(prev => prev.phase === 'done' ? { phase: 'idle' } : prev);
-          }, 10_000);
-        } else if (result.status === 'error') {
-          renderPollRef.current = null;
-          localStorage.removeItem('ml_render_job');
-          setRenderState({ phase: 'error', jobId, message: result.error ?? 'Export failed' });
-        } else if (result.status === 'queued') {
-          setRenderState({ phase: 'queued', jobId, queuePosition: result.queuePosition ?? 1 });
-          renderPollRef.current = setTimeout(poll, 2000) as unknown as ReturnType<typeof setInterval>;
-        } else {
-          setRenderState({ phase: 'rendering', jobId, progress: result.progress ?? 0 });
-          renderPollRef.current = setTimeout(poll, 1000) as unknown as ReturnType<typeof setInterval>;
-        }
-      } catch (err) {
-        if (renderPollRef.current === null) return;
-        // Job not found on server → terminal, clear state
-        if (err instanceof Error && err.message === 'Job not found') {
-          renderPollRef.current = null;
-          localStorage.removeItem('ml_render_job');
-          setRenderState({ phase: 'error', jobId, message: 'Export failed' });
-        } else {
-          // Transient network error → retry in 3s, keep localStorage
-          renderPollRef.current = setTimeout(poll, 3000) as unknown as ReturnType<typeof setInterval>;
-        }
-      }
-    };
-    renderPollRef.current = setTimeout(poll, 1000) as unknown as ReturnType<typeof setInterval>;
-  }, []);
-
   const handleExport = useCallback(async (settings: RenderSettings) => {
     if (!user) {
       showToast(t('loginToSave'));
@@ -591,81 +542,13 @@ export default function App() {
     }
     const file = await resolveAudioFile();
     if (!file) return;
-    if (renderPollRef.current !== null) clearTimeout(renderPollRef.current);
-    setRenderState({ phase: 'rendering', jobId: '', progress: 0 });
     try {
       const { jobId } = await api.render.start(file, settings);
-      localStorage.setItem('ml_render_job', jobId);
-      setRenderState({ phase: 'rendering', jobId, progress: 0 });
-      startRenderPolling(jobId);
+      notifyRenderStarted(jobId, projectName || t('untitledProject'));
     } catch (err) {
-      setRenderState({ phase: 'error', jobId: '', message: err instanceof Error ? err.message : 'Export failed' });
+      notifyRenderFailed(err instanceof Error ? err.message : 'Export failed');
     }
-  }, [user, resolveAudioFile, startRenderPolling, showToast, t]);
-
-  const handleRenderReset = useCallback(() => {
-    if (renderPollRef.current !== null) { clearTimeout(renderPollRef.current); renderPollRef.current = null; }
-    localStorage.removeItem('ml_render_job');
-    setRenderState({ phase: 'idle' });
-  }, []);
-
-  const handleCancelRender = useCallback(() => {
-    const state = renderState;
-    if (state.phase !== 'queued' && state.phase !== 'rendering') return;
-    if (renderPollRef.current !== null) { clearTimeout(renderPollRef.current); renderPollRef.current = null; }
-    localStorage.removeItem('ml_render_job');
-    setRenderState({ phase: 'idle' });
-    api.render.cancel(state.jobId).catch(() => {});
-  }, [renderState]);
-
-  // Restore in-progress render job after page refresh
-  useEffect(() => {
-    const saved = localStorage.getItem('ml_render_job');
-    if (!saved) return;
-
-    // Already downloaded — show done banner without re-downloading
-    if (saved.startsWith('done:')) {
-      const jobId = saved.slice(5);
-      setRenderState({ phase: 'done', jobId });
-      setTimeout(() => {
-        localStorage.removeItem('ml_render_job');
-        setRenderState(prev => prev.phase === 'done' ? { phase: 'idle' } : prev);
-      }, 10_000);
-      return;
-    }
-
-    // Cancellation token: Strict Mode runs this effect twice; the first run is
-    // cancelled by its cleanup, only the second (real) run proceeds.
-    let cancelled = false;
-    const savedJobId = saved;
-    api.render.status(savedJobId).then(result => {
-      if (cancelled) return;
-      if (result.status === 'done') {
-        localStorage.setItem('ml_render_job', `done:${savedJobId}`);
-        triggerDownload(api.render.downloadUrl(savedJobId), `visiomuson-export-${Date.now()}.mp4`);
-        setRenderState({ phase: 'done', jobId: savedJobId });
-        setTimeout(() => {
-          localStorage.removeItem('ml_render_job');
-          setRenderState(prev => prev.phase === 'done' ? { phase: 'idle' } : prev);
-        }, 10_000);
-      } else if (result.status === 'error') {
-        localStorage.removeItem('ml_render_job');
-      } else if (result.status === 'queued') {
-        setRenderState({ phase: 'queued', jobId: savedJobId, queuePosition: result.queuePosition ?? 1 });
-        startRenderPolling(savedJobId);
-      } else {
-        setRenderState({ phase: 'rendering', jobId: savedJobId, progress: result.progress ?? 0 });
-        startRenderPolling(savedJobId);
-      }
-    }).catch((err) => {
-      if (cancelled) return;
-      if (err instanceof Error && err.message === 'Job not found') {
-        localStorage.removeItem('ml_render_job');
-      }
-    });
-    return () => { cancelled = true; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [user, resolveAudioFile, notifyRenderStarted, notifyRenderFailed, projectName, showToast, t]);
 
   const handleLocalExport = useCallback(async (fps: number, removeWatermark: boolean) => {
     const file = await resolveAudioFile();
@@ -1174,7 +1057,6 @@ export default function App() {
           onProjectNavigate={handleProjectNavigate}
           onProjectSave={handleProjectSave}
           onProjectClear={handleProjectClear}
-          renderState={renderState}
           isDemo={isDemoMode}
           isRecording={isRecording}
           recDurationMs={recDurationMs}

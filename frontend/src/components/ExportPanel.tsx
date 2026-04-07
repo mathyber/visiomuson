@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useT } from '../i18n/index.js';
 import RenderModePanel from './RenderModePanel.js';
 import type { RenderSettings } from '../api/client.js';
-import type { RenderJobState, LocalRenderState } from '../App.js';
+import type { RenderJobState } from './RenderStatusContext.js';
+import type { LocalRenderState } from '../App.js';
 
 const RESOLUTIONS = ['720p', '1080p', '1440p', '4k'] as const;
 type ExportResolution = typeof RESOLUTIONS[number];

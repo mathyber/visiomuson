@@ -6,6 +6,7 @@ import { isLang, langObjects, useT } from '../i18n/index.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { THEMES, useTheme, type Theme } from '../theme.js';
 import { useTopBarSlot } from './TopBarSlotContext.js';
+import RenderStatusBadge from './RenderStatusBadge.js';
 
 interface TopBarProps {
   onAuthRequest: () => void;
@@ -57,6 +58,7 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
 
       {/* Page-specific slot (e.g. project controls from the editor) */}
       {slot}
+      <RenderStatusBadge />
 
       <div className="topbar-right">
         {user ? (

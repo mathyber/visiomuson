@@ -165,8 +165,8 @@ export const api = {
         credentials: 'include',
       }).then(r => r.json()) as Promise<{ jobId: string }>;
     },
-    status: (jobId: string) =>
-      request<{ status: string; progress: number; error?: string; queuePosition?: number }>(`/api/render/${jobId}`),
+    status: (jobId: string, init?: RequestInit) =>
+      request<{ status: string; progress: number; error?: string; queuePosition?: number }>(`/api/render/${jobId}`, init),
     cancel: (jobId: string) =>
       request<{ ok: boolean }>(`/api/render/${jobId}`, { method: 'DELETE' }),
     downloadUrl: (jobId: string) => `${BASE}/api/render/${jobId}/download`,

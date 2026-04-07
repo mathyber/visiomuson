@@ -7,8 +7,6 @@ import { useAuth } from '../auth/AuthContext.js';
 import { useToast } from './Toast.js';
 import Modal from './Modal.js';
 import { useTopBarSlot } from './TopBarSlotContext.js';
-import type { RenderJobState } from '../App.js';
-
 interface Props {
   currentProject: Project | null;
   projectName: string;
@@ -16,7 +14,6 @@ interface Props {
   onProjectNavigate: (id: string) => void;
   onProjectSave: (name: string) => Promise<void>;
   onProjectClear: () => void;
-  renderState: RenderJobState;
   isDemo?: boolean;
   isRecording: boolean;
   recDurationMs: number;
@@ -29,13 +26,6 @@ function formatRecDuration(ms: number): string {
   return `${m}:${(s % 60).toString().padStart(2, '0')}`;
 }
 
-const RenderSpinner = ({ text }: { text: string }) => (
-  <div className="badge topbar-render-badge">
-    <span className="topbar-render-spinner" />
-    {text}
-  </div>
-);
-
 export default function ProjectTopBarActions({
   currentProject,
   projectName,
@@ -43,7 +33,6 @@ export default function ProjectTopBarActions({
   onProjectNavigate,
   onProjectSave,
   onProjectClear,
-  renderState,
   isDemo,
   isRecording,
   recDurationMs,
@@ -146,22 +135,6 @@ export default function ProjectTopBarActions({
             <span className="rec-indicator" />
             <span>REC</span>
             {recDurationMs > 0 && <span>{formatRecDuration(recDurationMs)}</span>}
-          </div>
-        )}
-        {renderState.phase === 'queued' && (
-          <RenderSpinner text={`#${renderState.queuePosition}`} />
-        )}
-        {renderState.phase === 'rendering' && (
-          <RenderSpinner text={`${Math.round(renderState.progress)}%`} />
-        )}
-        {renderState.phase === 'done' && (
-          <div className="badge topbar-render-badge topbar-render-badge--done">
-            ✓ {t('exportDone')}
-          </div>
-        )}
-        {renderState.phase === 'error' && (
-          <div className="badge topbar-render-badge topbar-render-badge--error">
-            ✕ {t('exportError')}
           </div>
         )}
         <div className="topbar-projects-wrap" ref={dropdownRef}>

@@ -5,7 +5,7 @@ import { join, extname } from 'path';
 import { nanoid } from 'nanoid';
 import { db } from '../db/client.js';
 import { renderJobs, projects } from '../db/schema.js';
-import { eq, and, lt, isNotNull } from 'drizzle-orm';
+import { eq, and, lt, isNotNull, or } from 'drizzle-orm';
 import { authenticate } from '../auth/middleware.js';
 import { queue } from './queue.js';
 import { runRenderJob } from './worker.js';
@@ -206,6 +206,12 @@ function startCleanupJob(): void {
 }
 
 export default async function renderRoutes(app: FastifyInstance): Promise<void> {
+  // Mark jobs that were queued/processing when the server last stopped as error
+  db.update(renderJobs)
+    .set({ status: 'error', error: 'Server restarted' })
+    .where(or(eq(renderJobs.status, 'queued'), eq(renderJobs.status, 'processing')))
+    .run();
+
   await app.register(multipart, {
     limits: {
       fileSize: 500 * 1024 * 1024,  // 500MB for audio files
