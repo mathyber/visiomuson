@@ -5,6 +5,7 @@ import App from './App.js';
 import AppPage from './pages/AppPage.js';
 import LandingPage from './pages/LandingPage.js';
 import GuidePage from './pages/GuidePage.js';
+import PrivacyPage from './pages/PrivacyPage.js';
 
 function AuthLayout() {
   const { user, loading } = useAuth();
@@ -35,6 +36,10 @@ const router = createBrowserRouter([
       {
         path: '/guide',
         element: <GuidePage />,
+      },
+      {
+        path: '/privacy',
+        element: <PrivacyPage />,
       },
       {
         path: '/projects/:projectId',

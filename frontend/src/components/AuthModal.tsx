@@ -201,7 +201,7 @@ export default function AuthModal({ onClose, resetToken, onToast }: Props) {
                 />
                 <span>
                   {t('agreeToPolicy')}{' '}
-                  <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className="auth-policy-link">
+                  <a href="/privacy" target="_blank" rel="noopener noreferrer" className="auth-policy-link">
                     {t('privacyPolicy')}
                   </a>
                 </span>
