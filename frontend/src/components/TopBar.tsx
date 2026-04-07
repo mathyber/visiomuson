@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useClickOutside } from '../hooks/useClickOutside.js';
-import { LogIn, LogOut, Settings, HelpCircle } from 'lucide-react';
+import { LogIn, LogOut, Settings, HelpCircle, ChevronDown, User } from 'lucide-react';
 import { isLang, langObjects, useT } from '../i18n/index.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { THEMES, useTheme, type Theme } from '../theme.js';
@@ -27,9 +27,12 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
   };
 
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   const settingsRef = useRef<HTMLDivElement>(null);
+  const userMenuRef = useRef<HTMLDivElement>(null);
   useClickOutside(settingsRef, settingsOpen, () => setSettingsOpen(false));
+  useClickOutside(userMenuRef, userMenuOpen, () => setUserMenuOpen(false));
 
   return (
     <div id="topbar">
@@ -62,62 +65,96 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
       {slot}
 
       <div className="topbar-right">
+        <button className="btn-icon" title="User Guide" onClick={() => navigate('/guide')}>
+          <HelpCircle size={15} />
+        </button>
+
+        <div className="topbar-settings-wrap" ref={settingsRef}>
+          <button
+            className="btn-icon"
+            title="Settings"
+            onClick={() => {
+              setSettingsOpen(o => !o);
+              setUserMenuOpen(false);
+            }}
+          >
+            <Settings size={15} />
+          </button>
+          {settingsOpen && (
+            <div className="topbar-settings-dropdown">
+              <div className="topbar-settings-row">
+                <span className="topbar-settings-label">{t('language')}</span>
+                <select
+                  className="topbar-theme-select"
+                  value={lang}
+                  onChange={(e) => {
+                    const value = e.currentTarget.value;
+                    if (isLang(value)) setLang(value);
+                  }}
+                >
+                  {langObjects.map(({ value, label }) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="topbar-settings-row">
+                <span className="topbar-settings-label">{t('theme')}</span>
+                <select
+                  className="topbar-theme-select"
+                  value={theme}
+                  onChange={(e) => setTheme(e.currentTarget.value as Theme)}
+                >
+                  {THEMES.map((th) => (
+                    <option key={th} value={th}>{themeLabels[th]}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+        </div>
+
         {user ? (
-          <>
+          <div className="topbar-user-wrap" ref={userMenuRef}>
             <button
-              className="topbar-user-email topbar-user-email-btn"
+              className="topbar-user-trigger"
               title={user.email}
-              onClick={() => navigate('/app?tab=profile')}
-            >{user.email}</button>
-            <button className="btn-icon" title={t('logout')} onClick={() => logout()}>
-              <LogOut size={15} />
+              onClick={() => {
+                setUserMenuOpen(o => !o);
+                setSettingsOpen(false);
+              }}
+            >
+              <span className="topbar-user-email">{user.email}</span>
+              <ChevronDown size={13} />
             </button>
-          </>
+            {userMenuOpen && (
+              <div className="topbar-user-dropdown">
+                <button
+                  className="topbar-user-dropdown-item"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    navigate('/app?tab=profile');
+                  }}
+                >
+                  <User size={14} className="topbar-user-dropdown-item-icon" />
+                  <span>{t('accountSettings')}</span>
+                </button>
+                <button
+                  className="topbar-user-dropdown-item topbar-user-dropdown-item--danger"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    logout();
+                  }}
+                >
+                  <LogOut size={14} className="topbar-user-dropdown-item-icon" />
+                  <span>{t('logout')}</span>
+                </button>
+              </div>
+            )}
+          </div>
         ) : (
           <button className="btn-icon" title={t('login')} onClick={onAuthRequest}>
             <LogIn size={15} />
           </button>
-        )}
-      </div>
-
-      <button className="btn-icon" title="User Guide" onClick={() => navigate('/guide')}>
-        <HelpCircle size={15} />
-      </button>
-
-      <div className="topbar-settings-wrap" ref={settingsRef}>
-        <button className="btn-icon" title="Settings" onClick={() => setSettingsOpen(o => !o)}>
-          <Settings size={15} />
-        </button>
-        {settingsOpen && (
-          <div className="topbar-settings-dropdown">
-            <div className="topbar-settings-row">
-              <span className="topbar-settings-label">{t('language')}</span>
-              <select
-                className="topbar-theme-select"
-                value={lang}
-                onChange={(e) => {
-                  const value = e.currentTarget.value;
-                  if (isLang(value)) setLang(value);
-                }}
-              >
-                {langObjects.map(({ value, label }) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
-              </select>
-            </div>
-            <div className="topbar-settings-row">
-              <span className="topbar-settings-label">{t('theme')}</span>
-              <select
-                className="topbar-theme-select"
-                value={theme}
-                onChange={(e) => setTheme(e.currentTarget.value as Theme)}
-              >
-                {THEMES.map((th) => (
-                  <option key={th} value={th}>{themeLabels[th]}</option>
-                ))}
-              </select>
-            </div>
-          </div>
         )}
       </div>
 
