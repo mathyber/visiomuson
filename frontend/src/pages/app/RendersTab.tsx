@@ -3,6 +3,7 @@ import { Download, Trash2, Film } from 'lucide-react';
 import { api } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
+import Modal from '../../components/Modal.js';
 
 type RenderListItem = Awaited<ReturnType<typeof api.render.list>>[number];
 
@@ -44,6 +45,7 @@ export default function RendersTab() {
   const [items, setItems] = useState<RenderListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<RenderListItem | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -85,6 +87,7 @@ export default function RendersTab() {
       showToast(t('renderDeleteFailed'), 'error');
     } finally {
       setDeletingId(null);
+      setDeleteTarget(null);
     }
   };
 
@@ -169,7 +172,7 @@ export default function RendersTab() {
                           className="project-card-delete btn-icon"
                           title={t('renderDeleteFile')}
                           disabled={deletingId === item.id}
-                          onClick={() => void handleDeleteOutput(item.id)}
+                          onClick={() => setDeleteTarget(item)}
                         >
                           <Trash2 size={14} />
                         </button>
@@ -181,6 +184,29 @@ export default function RendersTab() {
             );
           })}
         </div>
+      )}
+
+      {deleteTarget && (
+        <Modal title={t('renderDeleteTitle')} onClose={() => setDeleteTarget(null)}>
+          <div className="auth-form">
+            <p className="auth-notice" style={{ color: 'var(--danger)', marginBottom: '12px' }}>
+              {t('renderDeleteWarning')}
+            </p>
+            <p style={{ marginBottom: '16px', opacity: 0.8 }}>
+              {deleteTarget.projectName || t('untitledProject')}
+            </p>
+            <button
+              className="btn-full btn-danger"
+              disabled={deletingId === deleteTarget.id}
+              onClick={() => void handleDeleteOutput(deleteTarget.id)}
+            >
+              {t('renderDeleteConfirm')}
+            </button>
+            <button type="button" className="auth-link" onClick={() => setDeleteTarget(null)}>
+              ← {t('cancel')}
+            </button>
+          </div>
+        </Modal>
       )}
     </div>
   );
