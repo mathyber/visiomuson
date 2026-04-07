@@ -1,0 +1,407 @@
+# Visiomuson — Developer Onboarding
+
+> Актуально на: **апрель 2026**. Основано на анализе исходного кода + документов в `docs/`.
+
+---
+
+## Что это за проект
+
+**Visiomuson** — веб-приложение для создания аудиореактивной визуализации и экспорта видеороликов. Пользователь загружает аудиофайл (или использует микрофон/экранный звук), добавляет слои (эффекты, изображения, текст), настраивает внешний вид и экспортирует результат как видео.
+
+Технически это — **SPA + Fastify API**, с тремя независимыми контекстами рендеринга, которые должны давать идентичный визуальный результат.
+
+---
+
+## Стек
+
+| Слой | Технологии |
+|---|---|
+| Frontend | React 19 + TypeScript, Vite |
+| Backend | Node.js, Fastify, SQLite (Drizzle ORM) |
+| Рендеринг | `@napi-rs/canvas` (Skia) + FFmpeg на сервере; WebCodecs + `webm-muxer` локально |
+| Shared | Эффекты и аудиоанализ — общий код для frontend и backend |
+
+---
+
+## Структура проекта
+
+```
+musiclights/
+├── frontend/src/
+│   ├── App.tsx                    # Всё состояние приложения (~2300 строк)
+│   ├── api/client.ts              # Типы и fetch-обёртки для API
+│   ├── audio/                     # Web Audio API, AudioSourceManager
+│   ├── auth/                      # AuthContext, login/register потоки
+│   ├── components/                # Sidebar, CanvasArea, ExportPanel, модалки
+│   ├── i18n/index.tsx             # 183 ключа, EN + RU
+│   ├── offline/OfflineRenderWorker.ts  # WebCodecs экспорт
+│   ├── pages/                     # Страницы роутера
+│   ├── visualizer/
+│   │   ├── VisualizerEngine.ts    # RAF рендеринг (main thread)
+│   │   ├── VisualizerWorker.ts    # Web Worker рендеринг (запись)
+│   │   └── fontLoader.ts          # Ленивая загрузка шрифтов
+│   └── public/fonts/              # Встроенные .woff2 файлы
+│
+├── backend/src/
+│   ├── index.ts                   # Fastify, регистрация роутов
+│   ├── auth/                      # JWT, хэши паролей, верификация email
+│   ├── db/schema.ts               # Drizzle ORM схема (users, projects, renderJobs)
+│   ├── projects/                  # CRUD проектов
+│   └── render/
+│       ├── types.ts               # Серверный Layer интерфейс
+│       ├── routes.ts              # HTTP handlers + parseSettings() ← ЛОВУШКА
+│       ├── renderer.ts            # Skia рендеринг кадров
+│       ├── analyzer.ts            # FFT анализ аудио на сервере
+│       ├── worker.ts              # Очередь рендер-заданий
+│       └── fonts.ts               # Регистрация шрифтов (GlobalFonts)
+│
+└── shared/
+    ├── effects/
+    │   ├── registry.ts            # Единый реестр всех эффектов
+    │   ├── BaseEffect.ts          # Базовый класс эффекта
+    │   └── *.ts                   # 10 конкретных эффектов
+    ├── audioAnalysis.ts           # FFT, beat detection (используется и фронтом и сервером)
+    └── audioData.ts               # Интерфейс AudioData (40+ полей)
+```
+
+---
+
+## Запуск локально
+
+```bash
+# Установка зависимостей
+npm install
+npm --prefix frontend install
+npm --prefix backend install
+
+# Dev-режим (два процесса)
+npm run dev:all           # фронт :3000, бэк :3001
+
+# Или по отдельности:
+npm run dev               # frontend
+npm run dev:backend       # backend
+
+# Production
+npm run build:all
+npm run start             # backend раздаёт и API и фронт с :3001
+```
+
+Frontend проксирует `/api/*` на `:3001` через Vite proxy.
+
+---
+
+## Три контекста рендеринга
+
+Это главный архитектурный факт проекта. Один и тот же кадр рендерится тремя разными способами — все три должны давать одинаковый результат:
+
+| Контекст | Файл | Canvas API | Где запускается |
+|---|---|---|---|
+| **Live preview** | `frontend/src/visualizer/VisualizerEngine.ts` | `CanvasRenderingContext2D` | RAF на main thread |
+| **Локальная запись** | `frontend/src/visualizer/VisualizerWorker.ts` | `OffscreenCanvasRenderingContext2D` | Web Worker |
+| **Серверный экспорт** | `backend/src/render/renderer.ts` | `SKRSContext2D` (@napi-rs/canvas) | Node.js процесс |
+
+Есть ещё четвёртый — **`frontend/src/offline/OfflineRenderWorker.ts`** — WebCodecs экспорт (Chrome 94+, без сервера).
+
+**Ключевое следствие:** если что-то работает в превью, но ломается в экспорте — искать нужно в `routes.ts` или `renderer.ts`. Если работает в браузере, но не на сервере — скорее всего шрифт не зарегистрирован.
+
+---
+
+## Критически важно: правило «7 мест» при добавлении поля в Layer
+
+Это задокументировано в `CLAUDE.md` (корень проекта), здесь — суть.
+
+Когда добавляешь новое поле в интерфейс `Layer`, его нужно прописать в **7 местах**. Пропуск любого из них — **молчаливая поломка**: поле теряется, ошибок нет.
+
+```
+[ ] frontend/src/api/client.ts              — Layer интерфейс (frontend source of truth)
+[ ] backend/src/render/types.ts             — зеркальный Layer интерфейс
+[ ] backend/src/render/routes.ts            — parseSettings() ← ГЛАВНАЯ ЛОВУШКА
+[ ] frontend/src/visualizer/VisualizerEngine.ts    — использование в drawText/render
+[ ] frontend/src/visualizer/VisualizerWorker.ts    — то же для Worker
+[ ] backend/src/render/renderer.ts                 — то же для сервера
+[ ] frontend/src/offline/OfflineRenderWorker.ts    — то же для WebCodecs
+[ ] frontend/src/components/Sidebar.tsx     — UI (если поле пользовательское)
+[ ] frontend/src/i18n/index.tsx             — переводы (если пользовательское)
+```
+
+### Почему `routes.ts` — главная ловушка
+
+`parseSettings()` в `backend/src/render/routes.ts` **не делает spread** входящего JSON. Она реконструирует каждый объект слоя поле за полем вручную:
+
+```typescript
+// Пример из routes.ts:
+if (l.layerType === 'text') {
+  return {
+    ...base,
+    text: typeof l.text === 'string' ? l.text : '',
+    fontFamily: typeof l.fontFamily === 'string' ? l.fontFamily : 'Arial',
+    // ... каждое поле ЯВНО
+  };
+}
+```
+
+Это намеренная защитная санитизация входных данных (валидация типов без cast). Но цена — любое поле, не упомянутое здесь явно, **исчезает бесследно** до того, как попадёт в рендерер. Никакого предупреждения нет.
+
+---
+
+## Система эффектов
+
+**Единственный источник правды:** `shared/effects/registry.ts`
+
+Чтобы добавить новый эффект, достаточно:
+1. Создать `shared/effects/MyEffect.ts` (наследник `BaseEffect`)
+2. Добавить одну запись в `EFFECT_REGISTRY` в `registry.ts`
+
+Всё остальное (типы, UI, backend-валидация, список в `/api/config`) вытекает автоматически.
+
+**Типы эффектов:**
+
+- **Stateless** — только метод `draw()`. Чистая функция `(AudioData, ctx) → void`.
+- **Stateful** — плюс методы `tick()`, `getState()`, `setState()`. Нужны для частиц и персистентных анимаций. Сервер использует их для предварительной симуляции, чтобы не было "швов" между чанками рендера.
+
+**Параметры эффекта:** если в записи реестра есть поле `params` со схемой — UI автоматически генерирует слайдеры/переключатели/колорпикеры. Ничего руками не надо.
+
+---
+
+## AudioData — что приходит в эффект
+
+Общий интерфейс из `shared/audioData.ts`. ~40 полей, ключевые:
+
+```
+frequencies[128]   — 128 FFT бинов, 0–1
+waveform[256]      — осциллограмма, -1…1
+bass, mid, treble  — частотные полосы 0–1
+subBass            — 20–60 Hz (удар бочки)
+presence           — 2–5 kHz (вокал, гитара)
+spectralCentroid   — центр тяжести спектра
+spectralFlux       — скорость изменения спектра
+energy             — RMS громкость
+energySmoothed     — медленный RMS (~200 ms)
+isBeat             — boolean (обнаружен удар)
+bpm                — BPM (приблизительный)
+beatStrength       — сила удара 0–1
+beatPhase          — фаза внутри удара 0–1
+timeSinceLastBeat  — ms с последнего удара
+```
+
+---
+
+## Шрифты — тонкости
+
+### Frontend (main thread + Worker)
+
+Загружаются через `FontFace` API:
+```typescript
+const font = new FontFace(familyName, `url(${url})`);
+await font.load();
+document.fonts.add(font);   // main thread
+self.fonts.add(font);       // worker
+```
+
+**Google Fonts:** CSS возвращает несколько `@font-face` блоков (кириллица, латиница и т.д.). Нужно всегда брать блок `/* latin */` через `parseWoff2Url()` — иначе неправильные глифы.
+
+### Сервер
+
+```typescript
+// ПРАВИЛЬНО:
+GlobalFonts.register(buffer, familyName);
+
+// НЕПРАВИЛЬНО (метод не существует в установленной версии):
+GlobalFonts.registerFromData(buffer, { family: familyName });
+```
+
+Регистрация — в `backend/src/render/fonts.ts` → `preloadFonts()`.
+
+---
+
+## Слои — поля и типы
+
+### Общие для всех слоёв
+
+`id`, `visible`, `opacity` (0–1), `blendMode` (`source-over`/`screen`/`lighter`/`multiply`), `transform` (rotation, mirrorX/Y, offsetX/Y, scale, scaleX, scaleY), `cropLeft/Right/Top/Bottom` (0–1).
+
+### Effect layer (`layerType: 'effect'`)
+
+`effect` (EffectName), `palette` (имя), `customPalette` (hex[]).
+
+### Image layer (`layerType: 'image'`)
+
+`imageDataUrl` — либо base64, либо `/api/projects/:id/images/:file` (сервер резолвит сам).
+`imageName`, `fit` (`contain`/`cover`/`fill`/`none`), `pulse` (boolean), `pulseIntensity`.
+
+### Text layer (`layerType: 'text'`)
+
+`text`, `fontFamily`, `fontSize` (в «1080p-единицах»), `fontWeight`, `fontStyle`, `textColor`, `textDecoration`, `textStrokeEnabled`, `textStrokeColor`, `textStrokeOpacity`, `textStrokeWidth`, `textAlign`, `pulse`, `pulseIntensity`.
+
+---
+
+## API
+
+### Auth (`/api/auth/*`)
+
+`POST /register`, `POST /login`, `POST /logout`, `POST /refresh`, `GET /me`
+
+Cookie-based (httpOnly refresh token + short-lived access token в теле ответа).
+
+### Projects (`/api/projects/*`, требуют auth)
+
+`GET /`, `POST /`, `GET /:id`, `PUT /:id`, `DELETE /:id`, `POST /:id/audio`, `GET /demo` (без auth)
+
+### Render (`/api/render/*`)
+
+`POST /` — создать задание (multipart: аудиофайл + JSON настроек)
+`GET /:jobId` — статус (`pending`/`processing`/`done`/`error`, прогресс 0–100%)
+`GET /:jobId/download` — скачать MP4
+
+### Прочее
+
+`GET /api/config` — список палитр и эффектов
+`GET /api/health` — `{ ok: true }`
+
+---
+
+## Сомнительные решения — разбор
+
+Ниже перечислены места, которые при беглом прочтении кода кажутся странными, но имеют причину.
+
+### 1. `parseSettings()` реконструирует каждое поле вручную
+
+**Где:** `backend/src/render/routes.ts`
+
+**Выглядит как:** излишняя многословность — можно было сделать `{ ...l }`.
+
+**Причина:** это намеренная защита от инъекции мусора из пользовательского JSON. `typeof l.field === 'string' ? l.field : 'default'` — реальная валидация с fallback без exceptions. Если убрать и сделать spread, сломанный или злонамеренный payload может передать на рендеринг что угодно.
+
+**Побочный эффект:** новые поля нужно добавлять сюда явно. Это ловушка для разработчика — см. раздел «7 мест» выше.
+
+---
+
+### 2. Три (четыре) независимые копии рендер-логики
+
+**Где:** `VisualizerEngine`, `VisualizerWorker`, `OfflineRenderWorker`, `renderer.ts`
+
+**Выглядит как:** нарушение DRY, потенциальный рассинхрон.
+
+**Причина:** Canvas API в этих контекстах принципиально разные (`CanvasRenderingContext2D` / `OffscreenCanvasRenderingContext2D` / `SKRSContext2D`). Полная абстракция над всеми тремя привела бы к сложной фабрике или огромному количеству conditional code. Текущее решение — явный код в каждом контексте с минимальным shared кодом в `shared/renderUtils.ts`.
+
+**Риск:** при изменении логики рендеринга нужно синхронизировать вручную. Если в одном контексте появился фикс, в остальных его тоже надо применить.
+
+---
+
+### 3. Pulse + crop: отдельный pre-baked canvas
+
+**Где:** логика пульсации с crop во всех рендер-контекстах
+
+**Выглядит как:** оверинжиниринг — рисуем слой дважды?
+
+**Причина:** CSS-трансформации (scale при pulse) и clip-path (crop) плохо компонуются в Canvas 2D API. При совместном применении появляются визуальные артефакты (обрезка выходит за пределы). Решение — предварительно рендерить элемент на OffscreenCanvas без масштаба, а потом применять scale уже к готовому битмапу.
+
+---
+
+### 4. Per-layer кэш предыдущего AudioData для сглаживания
+
+**Где:** рендер-контексты, логика `layerSmoothing` / `layerSensitivity`
+
+**Выглядит как:** глобальный state в render loop — тяжело тестировать.
+
+**Причина:** `layerSmoothing` позволяет каждому слою сглаживать аудиосигнал независимо. Для сглаживания нужно помнить предыдущее значение. Альтернатива (глобальное сглаживание для всех слоёв) была бы менее гибкой.
+
+---
+
+### 5. `imageDataUrl` — и base64 и URL одновременно
+
+**Где:** `Layer.imageDataUrl` в типах, обработка в `renderer.ts`
+
+**Выглядит как:** поле должно содержать одно — либо data URL, либо путь к файлу, но не оба.
+
+**Причина:** исторически изображения сохранялись как base64 inline в настройках проекта. Потом появился серверный Upload API. Чтобы не ломать старые проекты, поле осталось одним, а `routes.ts` → `resolveProjectImagePath()` в runtime определяет, что это такое, и конвертирует.
+
+---
+
+### 6. `App.tsx` — 2300+ строк со всем состоянием
+
+**Где:** `frontend/src/App.tsx`
+
+**Выглядит как:** нарушение SRP, "God component".
+
+**Причина:** приложение плотно связано: аудиосостояние влияет на рендеринг, рендеринг влияет на UI, UI меняет аудиосостояние — всё в одном цикле. Разбивка на несколько контекстов без тщательной декомпозиции может привести к stale closures и проблемам с синхронизацией. Это технический долг, который осознанно не трогали.
+
+---
+
+### 7. `GlobalFonts.register` вместо `registerFromData`
+
+**Где:** `backend/src/render/fonts.ts`
+
+**Выглядит как:** нестандартный API.
+
+**Причина:** `registerFromData` не существует в установленной версии `@napi-rs/canvas`. Это не ошибка — это единственный рабочий метод.
+
+---
+
+## Текущий статус (апрель 2026)
+
+### Готово
+
+- Регистрация / вход / верификация email / сброс пароля / удаление аккаунта
+- 3 типа слоёв: effect, image, text — с трансформами, crop, blend mode
+- 10 эффектов, 6 встроенных палитр + custom palette
+- 4 темы UI, 2 языка (EN/RU, 183 ключа)
+- Живой превью (RAF), локальный WebM-экспорт (WebCodecs), серверный MP4-экспорт
+- Undo/Redo (50 шагов), autosave, drag-and-drop сортировка слоёв
+- Hotkeys: Space, F, R, Ctrl+Z, Ctrl+S
+
+### Не реализовано (приоритетное)
+
+- Rate limiting на `/login`, `/register` (Блок 1)
+- Валидация типа/размера аудио на сервере
+- Terms of Service
+- Лимит хранилища на пользователя
+- Empty state + онбординг туториал
+- Параметры конкретных эффектов (сейчас зашиты в код)
+- Обрезка аудио для экспорта (exportStartTime / exportDuration)
+- Миниатюры проектов в списке
+- MP4 в локальном экспорте (для Safari/iOS)
+- TTL + авто-удаление файлов
+- Лимит параллельных рендер-заданий (сейчас нет ограничений)
+
+### Отладочные эффекты в production
+
+`testeffect` и `audiofields` видны в пикере эффектов. Их стоит скрыть за флагом `DEV_MODE` до релиза.
+
+---
+
+## Деплой
+
+**Нагрузка:** CPU-bound (Skia + FFmpeg). GPU не помогает.
+
+- Минимум: 4 vCPU, 8 GB RAM
+- Комфортно: 8 vCPU, 16 GB RAM (3–4 параллельных рендера)
+- Рекомендация: Hetzner CPX41 (~€29/мес)
+
+**Чеклист:**
+
+1. SQLite-файл на персистентном томе
+2. `data/outputs/` очищается по TTL (пока не реализовано)
+3. Env vars: `JWT_SECRET`, `JWT_REFRESH_SECRET`, `ALLOWED_ORIGINS`, `SMTP_*`
+4. Nginx reverse proxy + SSL
+5. PM2 или systemd для перезапуска
+6. Бэкап SQLite файла (cron)
+
+---
+
+## Частые вопросы
+
+**Видео из сервера выглядит иначе, чем превью в браузере?**
+→ Поле слоя, скорее всего, не добавлено в `parseSettings()` (`routes.ts`) — оно теряется до рендерера.
+
+**Текст рендерится нормально в браузере, но на сервере — квадратики?**
+→ Шрифт не зарегистрирован. Проверить `backend/src/render/fonts.ts` → `preloadFonts()`.
+
+**Эффект со швами на стыке чанков при серверном рендере?**
+→ Реализовать `tick()`, `getState()`, `setState()` и пометить `stateful: true` в реестре.
+
+**Слой теряется при серверном экспорте, но виден в превью?**
+→ Скорее всего не добавлено поле в `parseSettings()`. Реже — не используется в `renderer.ts`.
+
+**`GlobalFonts.registerFromData` не работает?**
+→ Метода нет в установленной версии. Использовать `GlobalFonts.register(Buffer, familyName)`.
