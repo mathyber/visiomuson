@@ -12,6 +12,7 @@ import { sendVerificationEmail, sendPasswordResetEmail } from './email.js';
 import { config } from '../config.js';
 
 const TOKEN_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
+const ONE_MINUTE_MS = 60 * 1000;
 
 interface RegisterBody {
   email: string;
@@ -23,6 +24,22 @@ interface LoginBody {
   password: string;
 }
 
+interface RateLimitBucket {
+  count: number;
+  resetAt: number;
+}
+
+interface RateLimitOptions {
+  keyPrefix: string;
+  max: number;
+  windowMs: number;
+  keyFn: (request: {
+    ip: string;
+    body?: unknown;
+    cookies: Record<string, string | undefined>;
+  }) => string[];
+}
+
 const COOKIE_OPTS = {
   httpOnly: true,
   sameSite: 'lax' as const,
@@ -31,9 +48,112 @@ const COOKIE_OPTS = {
   secure: process.env.NODE_ENV === 'production',
 };
 
+const rateLimitBuckets = new Map<string, RateLimitBucket>();
+
+function normalizeEmail(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().toLowerCase();
+  return normalized || null;
+}
+
+function cleanupRateLimitBucket(key: string, now: number): RateLimitBucket {
+  const existing = rateLimitBuckets.get(key);
+  if (!existing || existing.resetAt <= now) {
+    const fresh = { count: 0, resetAt: now };
+    rateLimitBuckets.set(key, fresh);
+    return fresh;
+  }
+  return existing;
+}
+
+function createRateLimitPreHandler({ keyPrefix, max, windowMs, keyFn }: RateLimitOptions) {
+  return async (
+    request: {
+      ip: string;
+      body?: unknown;
+      cookies: Record<string, string | undefined>;
+    },
+    reply: {
+      header: (name: string, value: string | number) => unknown;
+      status: (code: number) => { send: (payload: unknown) => unknown };
+    },
+  ) => {
+    const now = Date.now();
+    const rawKeys = keyFn(request);
+    const uniqueKeys = [...new Set(rawKeys.filter(Boolean).map((key) => `${keyPrefix}:${key}`))];
+
+    if (uniqueKeys.length === 0) return;
+
+    let retryAfterSeconds = 0;
+    for (const key of uniqueKeys) {
+      const bucket = cleanupRateLimitBucket(key, now);
+      if (bucket.resetAt === now) {
+        bucket.resetAt = now + windowMs;
+      }
+
+      if (bucket.count >= max) {
+        retryAfterSeconds = Math.max(retryAfterSeconds, Math.ceil((bucket.resetAt - now) / 1000));
+      }
+    }
+
+    if (retryAfterSeconds > 0) {
+      reply.header('Retry-After', retryAfterSeconds);
+      return reply.status(429).send({ error: 'Too many requests. Try again later.' });
+    }
+
+    for (const key of uniqueKeys) {
+      const bucket = cleanupRateLimitBucket(key, now);
+      if (bucket.resetAt === now) {
+        bucket.resetAt = now + windowMs;
+      }
+      bucket.count += 1;
+    }
+
+    if (rateLimitBuckets.size > 10_000) {
+      for (const [key, bucket] of rateLimitBuckets) {
+        if (bucket.resetAt <= now) {
+          rateLimitBuckets.delete(key);
+        }
+      }
+    }
+  };
+}
+
+const registerRateLimit = createRateLimitPreHandler({
+  keyPrefix: 'auth-register',
+  max: 5,
+  windowMs: 15 * ONE_MINUTE_MS,
+  keyFn: (request) => {
+    const body = request.body as RegisterBody | undefined;
+    const email = normalizeEmail(body?.email);
+    return email ? [`ip:${request.ip}`, `email:${email}`] : [`ip:${request.ip}`];
+  },
+});
+
+const loginRateLimit = createRateLimitPreHandler({
+  keyPrefix: 'auth-login',
+  max: 10,
+  windowMs: 15 * ONE_MINUTE_MS,
+  keyFn: (request) => {
+    const body = request.body as LoginBody | undefined;
+    const email = normalizeEmail(body?.email);
+    return email ? [`ip:${request.ip}`, `email:${email}`] : [`ip:${request.ip}`];
+  },
+});
+
+const refreshRateLimit = createRateLimitPreHandler({
+  keyPrefix: 'auth-refresh',
+  max: 30,
+  windowMs: ONE_MINUTE_MS,
+  keyFn: (request) => {
+    const token = request.cookies.refreshToken;
+    return token ? [`ip:${request.ip}`, `token:${token}`] : [`ip:${request.ip}`];
+  },
+});
+
 export default async function authRoutes(app: FastifyInstance): Promise<void> {
   // POST /register
-  app.post<{ Body: RegisterBody }>('/register', async (request, reply) => {
+  app.post<{ Body: RegisterBody }>('/register', { preHandler: [registerRateLimit] }, async (request, reply) => {
     const { email, password } = request.body ?? {};
 
     if (!email || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -62,7 +182,7 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // POST /login
-  app.post<{ Body: LoginBody }>('/login', async (request, reply) => {
+  app.post<{ Body: LoginBody }>('/login', { preHandler: [loginRateLimit] }, async (request, reply) => {
     const { email, password } = request.body ?? {};
 
     if (!email || !password) {
@@ -93,7 +213,7 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // POST /refresh
-  app.post('/refresh', async (request, reply) => {
+  app.post('/refresh', { preHandler: [refreshRateLimit] }, async (request, reply) => {
     const token = request.cookies.refreshToken;
     if (!token) {
       return reply.status(401).send({ error: 'No refresh token' });

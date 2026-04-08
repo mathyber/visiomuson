@@ -11,6 +11,10 @@ import type { RenderSettings } from './worker.js';
 import type { Transform, Layer } from './types.js';
 import { effectNames, type EffectName } from '@shared/effects/registry.js';
 import { config } from '../config.js';
+import {
+  MAX_AUDIO_FILE_SIZE_BYTES,
+  validateAudioUploadMeta,
+} from '../uploads/audioValidation.js';
 
 const OUTPUT_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
@@ -218,7 +222,7 @@ function startCleanupJob(): void {
 export default async function renderRoutes(app: FastifyInstance): Promise<void> {
   await app.register(multipart, {
     limits: {
-      fileSize: 500 * 1024 * 1024,  // 500MB for audio files
+      fileSize: MAX_AUDIO_FILE_SIZE_BYTES,
       fieldSize: 50 * 1024 * 1024,  // 50MB for settings JSON (covers 3×5MB images as base64)
     },
   });
@@ -237,12 +241,30 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
 
     for await (const part of parts) {
       if (part.type === 'file' && part.fieldname === 'audio') {
-        const ext = extname(part.filename) || '.bin';
+        const audioMeta = validateAudioUploadMeta({
+          filename: part.filename,
+          mimetype: part.mimetype,
+        });
+        if (!audioMeta.ok) {
+          return reply.status(400).send({ error: audioMeta.error });
+        }
+
+        const ext = audioMeta.ext;
         audioFilePath = join(jobOutputDir, `input${ext}`);
 
         const { createWriteStream } = await import('fs');
         const { pipeline } = await import('stream/promises');
-        await pipeline(part.file, createWriteStream(audioFilePath));
+        try {
+          await pipeline(part.file, createWriteStream(audioFilePath));
+        } catch {
+          try { rmSync(audioFilePath, { force: true }); } catch { /* ignore */ }
+          return reply.status(400).send({ error: `Audio file exceeds ${Math.floor(MAX_AUDIO_FILE_SIZE_BYTES / (1024 * 1024))}MB limit` });
+        }
+
+        if (part.file.truncated) {
+          try { rmSync(audioFilePath, { force: true }); } catch { /* ignore */ }
+          return reply.status(400).send({ error: `Audio file exceeds ${Math.floor(MAX_AUDIO_FILE_SIZE_BYTES / (1024 * 1024))}MB limit` });
+        }
       } else if (part.type === 'field' && part.fieldname === 'settings') {
         try {
           rawSettings = JSON.parse(part.value as string);

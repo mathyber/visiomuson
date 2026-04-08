@@ -10,6 +10,11 @@ import { db } from '../db/client.js';
 import { projects } from '../db/schema.js';
 import { authenticate } from '../auth/middleware.js';
 import { config } from '../config.js';
+import {
+  MAX_AUDIO_FILE_SIZE_BYTES,
+  audioContentTypeForExt,
+  validateAudioUploadMeta,
+} from '../uploads/audioValidation.js';
 
 interface ProjectBody {
   name?: string;
@@ -17,7 +22,7 @@ interface ProjectBody {
 }
 
 export default async function projectRoutes(app: FastifyInstance): Promise<void> {
-  await app.register(multipart, { limits: { fileSize: 500 * 1024 * 1024 } });
+  await app.register(multipart, { limits: { fileSize: MAX_AUDIO_FILE_SIZE_BYTES } });
 
   // All routes require auth
   app.addHook('preHandler', authenticate);
@@ -224,7 +229,15 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       return reply.status(400).send({ error: 'No file uploaded' });
     }
 
-    const ext = extname(data.filename) || '.bin';
+    const audioMeta = validateAudioUploadMeta({
+      filename: data.filename,
+      mimetype: data.mimetype,
+    });
+    if (!audioMeta.ok) {
+      return reply.status(400).send({ error: audioMeta.error });
+    }
+
+    const ext = audioMeta.ext;
     const dir = projectUploadsDir(userId, request.params.id);
     mkdirSync(dir, { recursive: true });
 
@@ -240,7 +253,17 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       }
     }
 
-    await pipeline(data.file, createWriteStream(audioPath));
+    try {
+      await pipeline(data.file, createWriteStream(audioPath));
+    } catch {
+      try { rmSync(audioPath, { force: true }); } catch { /* ignore */ }
+      return reply.status(400).send({ error: `Audio file exceeds ${Math.floor(MAX_AUDIO_FILE_SIZE_BYTES / (1024 * 1024))}MB limit` });
+    }
+
+    if (data.file.truncated) {
+      try { rmSync(audioPath, { force: true }); } catch { /* ignore */ }
+      return reply.status(400).send({ error: `Audio file exceeds ${Math.floor(MAX_AUDIO_FILE_SIZE_BYTES / (1024 * 1024))}MB limit` });
+    }
 
     db.update(projects)
       .set({
@@ -407,18 +430,6 @@ function collectProjectImageFiles(settings: unknown, projectId: string): Set<str
     }
   }
   return out;
-}
-
-function audioContentTypeForExt(ext: string): string {
-  switch (ext.toLowerCase()) {
-    case '.mp3': return 'audio/mpeg';
-    case '.wav': return 'audio/wav';
-    case '.ogg': return 'audio/ogg';
-    case '.flac': return 'audio/flac';
-    case '.aac': return 'audio/aac';
-    case '.m4a': return 'audio/mp4';
-    default: return 'application/octet-stream';
-  }
 }
 
 function contentTypeForExt(ext: string): string {
