@@ -68,8 +68,8 @@
 ### 2.3 Требования к окружению
 
 ```
-Frontend: http://localhost:5173
-Backend:  http://localhost:3001
+Frontend: http://localhost:43117
+Backend:  http://localhost:43119
 DB: SQLite (./data/db.sqlite)
 Node.js: 18+
 ffmpeg: в PATH
@@ -2325,7 +2325,7 @@ ffmpeg: в PATH
 **Тип**: Functional
 
 ### Окружение
-- URL: http://localhost:3001/api/render
+- URL: http://localhost:43119/api/render
 - Браузер: Chrome 120 (для запуска export)
 - OS: Windows 11
 - Дата: 2026-03-28

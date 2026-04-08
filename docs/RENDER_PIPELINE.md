@@ -123,6 +123,10 @@ Development:
   - frontend dev server
   - backend web
   - backend render worker
+- default local URLs:
+  - frontend: `http://localhost:43117`
+  - backend API: `http://localhost:43119`
+- in local dev, `render.start` is sent directly to backend (`http://localhost:43119/api/render`) to avoid flaky Vite proxy resets on multipart upload
 
 Production:
 

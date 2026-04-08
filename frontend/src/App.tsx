@@ -57,6 +57,16 @@ const QUALITY_BITRATES: Record<ExportResolution, Record<Exclude<RecordQuality, '
   '4k':     { high: 40_000_000, ultra: 80_000_000 },
 };
 
+function audioExtensionFromMime(mimeType: string): string {
+  const mime = mimeType.toLowerCase();
+  if (mime.includes('wav')) return 'wav';
+  if (mime.includes('flac')) return 'flac';
+  if (mime.includes('ogg')) return 'ogg';
+  if (mime.includes('aac')) return 'aac';
+  if (mime.includes('mp4') || mime.includes('m4a')) return 'm4a';
+  return 'mp3';
+}
+
 function createDefaultEffectLayer(id = 'default'): Layer {
   return {
     id,
@@ -578,7 +588,9 @@ export default function App() {
       if (!resp.ok) return null;
       const blob = await resp.blob();
       const name = loadedUrlTrackNameRef.current || 'audio';
-      return new File([blob], `${name}.mp3`, { type: blob.type || 'audio/mpeg' });
+      const mimeType = blob.type || resp.headers.get('content-type') || 'audio/mpeg';
+      const ext = audioExtensionFromMime(mimeType);
+      return new File([blob], `${name}.${ext}`, { type: mimeType });
     }
     if (demoAudioUrl.current) {
       const resp = await fetch(demoAudioUrl.current);

@@ -8,10 +8,10 @@ export default defineConfig({
     alias: { '@shared': path.resolve(__dirname, '../shared') },
   },
   server: {
-    port: 3000,
+    port: 43117,
     proxy: {
       '/api': {
-        target: 'http://localhost:3001',
+        target: 'http://localhost:43119',
         changeOrigin: true,
       },
     },

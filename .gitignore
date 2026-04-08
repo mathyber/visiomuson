@@ -1,6 +1,7 @@
 node_modules/
 .DS_Store
 *.local
+tmp/
 
 # Build outputs
 frontend/dist/

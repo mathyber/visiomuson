@@ -337,6 +337,7 @@ Visiomuson — веб-приложение для создания аудиор�
 - Отдельный render worker обрабатывает очередь из БД и рендерит MP4
 - Прогресс: polling API (`queuePosition` если в очереди)
 - Чекбокс "Remove watermark" (требует auth)
+- При server export для аудио, загруженного из проекта, клиент сохраняет корректную пару `filename extension + MIME` (например, WAV не переименовывается в MP3), чтобы не ломать backend-валидацию multipart
 - Скачивание с `/api/render/{jobId}/download`
 - Отмена задания: `DELETE /api/render/{jobId}`
 - История и файлы доступны на странице `/app?tab=renders`

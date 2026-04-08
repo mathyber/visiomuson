@@ -2,6 +2,7 @@ import type { EffectTransform } from '../visualizer/transform.js';
 import type { EffectName } from '@shared/effects/registry.js';
 
 const BASE = '';
+const DEV_BACKEND_DIRECT_URL = 'http://localhost:43119';
 
 // Cookie-based auth is primary; this token is a placeholder for future Bearer flows.
 let _authToken: string | null = null;
@@ -160,19 +161,61 @@ export const api = {
       form.append('audio', audioFile);
       form.append('settings', JSON.stringify(settings));
       if (meta?.projectId) form.append('projectId', meta.projectId);
-      return fetch(`${BASE}/api/render`, {
-        method: 'POST',
-        body: form,
-        credentials: 'include',
-      }).then(async (r) => {
+      const postRender = async (apiBase: string): Promise<{ jobId: string }> => {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 25000);
+        let r: Response;
+        try {
+          r = await fetch(`${apiBase}/api/render`, {
+            method: 'POST',
+            body: form,
+            credentials: 'include',
+            signal: controller.signal,
+          });
+        } finally {
+          clearTimeout(timeout);
+        }
         if (!r.ok) {
           const err = await r.json().catch(() => ({})) as { error?: string; message?: string };
           throw new Error(err.error ?? err.message ?? `HTTP ${r.status}`);
         }
         return r.json() as Promise<{ jobId: string }>;
-      }).catch((err: unknown) => {
+      };
+
+      const canFallbackToDirectLocal =
+        typeof window !== 'undefined' &&
+        BASE === '' &&
+        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+      // Avoid flaky Vite proxy resets for multipart render uploads in local dev.
+      const startBase = canFallbackToDirectLocal ? DEV_BACKEND_DIRECT_URL : BASE;
+
+      return postRender(startBase).catch(async (err: unknown) => {
+        // Transient local dev resets happen occasionally while backend restarts.
+        if (err instanceof Error && err.name === 'AbortError') {
+          throw new Error('Timeout while starting render');
+        }
         if (err instanceof Error && err.name === 'TypeError') {
-          throw new Error('Network error while starting render');
+          await new Promise((resolve) => setTimeout(resolve, 700));
+          try {
+            return await postRender(startBase);
+          } catch (retryErr: unknown) {
+            // If Vite proxy keeps resetting, try backend directly in localhost dev.
+            if (
+              canFallbackToDirectLocal &&
+              retryErr instanceof Error &&
+              retryErr.name === 'TypeError'
+            ) {
+              return postRender(DEV_BACKEND_DIRECT_URL);
+            }
+            if (retryErr instanceof Error && retryErr.name === 'AbortError') {
+              throw new Error('Timeout while starting render');
+            }
+            if (retryErr instanceof Error && retryErr.name === 'TypeError') {
+              throw new Error('Network error while starting render');
+            }
+            throw retryErr;
+          }
         }
         throw err;
       });

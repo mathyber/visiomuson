@@ -14,7 +14,9 @@
 4. В третьем терминале запустить render worker:
    - `npm run dev:backend:worker`
 
-Фронт будет на `http://localhost:3000`, API на `http://localhost:3001` (через прокси `/api`).
+Фронт будет на `http://localhost:43117`, API на `http://localhost:43119`.
+
+Для server export в dev `POST /api/render` отправляется напрямую в backend (`http://localhost:43119/api/render`), чтобы избежать нестабильных `ECONNRESET` на multipart через Vite proxy.
 
 Можно одной командой (frontend + backend web + backend worker):
 - `npm run dev:all`
@@ -25,7 +27,7 @@
 2. Запустить сервисы:
    - `npm run start`
 
-Открыть `http://localhost:3001`. Фронт и API будут на одном origin, refresh-cookie работает корректно.
+Открыть `http://localhost:43119`. Фронт и API будут на одном origin, refresh-cookie работает корректно.
 
 `npm run start` запускает два backend-процесса:
 - web API/server

@@ -76,7 +76,7 @@ npm --prefix frontend install
 npm --prefix backend install
 
 # Dev-режим (три процесса)
-npm run dev:all           # фронт :3000, бэк :3001
+npm run dev:all           # фронт :43117, бэк :43119
 
 # Или по отдельности:
 npm run dev               # frontend
