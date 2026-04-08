@@ -230,3 +230,71 @@
 - наблюдаемость
 
 Именно это отделяет "проект можно запустить" от "проект можно безопасно держать в проде".
+
+## Практический план до появления production-сервера
+
+### Фаза A — делаем сейчас (без прод-сервера)
+
+1. CI + quality gate
+   - Добавить `.github/workflows`: `frontend build`, `backend build`, smoke auth/api.
+   - Запретить merge в `main` без зеленого CI.
+
+2. Тестовый контур
+   - Добавить команды `test`, `test:e2e`, `test:smoke`.
+   - Покрыть минимум: auth, projects, render API, queue recovery, TTL cleanup.
+
+3. Миграции БД
+   - Убрать inline SQL-миграции из рантайма.
+   - Перейти на управляемые migrations и добавить команду `migrate`.
+   - Описать rollback-процедуру.
+
+4. Readiness и защитные ограничения
+   - Добавить readiness endpoint: DB, writable directories, ffmpeg, worker loop.
+   - Добавить валидацию image upload (MIME/extension/size + политика SVG).
+   - Ввести базовые квоты и лимиты на тяжелые рендеры.
+
+5. Надежность рендер-очереди
+   - Ввести retry policy.
+   - Добавить dead-letter/quarantine для регулярно падающих jobs.
+   - Вернуть клиенту операционные коды ошибок и явные причины фейла.
+
+6. Инженерная гигиена релизов
+   - Добавить `lint`, `typecheck` (и при необходимости `format`) как обязательные проверки CI.
+   - Собрать единый release checklist: pre-deploy, deploy, post-deploy, rollback.
+
+7. Документация эксплуатации
+   - Добавить production runbook.
+   - Зафиксировать deploy sequence: `build -> migrate -> restart web -> restart worker -> smoke`.
+   - Добавить Docker/compose или четко описать поддерживаемый self-hosted путь.
+
+### Фаза B — в день появления production-сервера
+
+1. Реальная email-доставка
+   - Подключить SMTP/провайдера и секреты.
+   - Проверить SPF/DKIM/DMARC и фактическую доставляемость писем.
+   - Проверить end-to-end сценарии подтверждения email и сброса пароля.
+
+2. Backup/restore в реальной среде
+   - Настроить nightly backup SQLite и policy для uploads/outputs.
+   - Зафиксировать retention policy.
+   - Провести реальный restore drill.
+
+3. Наблюдаемость и алерты
+   - Подключить метрики (jobs, queue, auth/email errors) и дашборды.
+   - Включить алерты на деградацию и частые ошибки.
+   - Проверить срабатывание алертов на тестовых инцидентах.
+
+4. Проверка deployment contract на проде
+   - Прогнать полный сценарий: `build -> migrate -> restart web -> restart worker -> smoke`.
+   - Проверить rollback в условиях реального окружения.
+
+5. Staging, близкий к production
+   - Поднять staging-окружение максимально похожее на прод.
+   - Прогонять релизы через staging перед продом.
+
+### Рекомендуемая последовательность
+
+1. Неделя 1: CI, тестовые команды, базовые smoke.
+2. Неделя 2: migrations, readiness, image validation.
+3. Неделя 3: quotas, render reliability, runbook/checklists.
+4. После появления сервера: email, backup/restore, observability, staging, боевой deploy/rollback rehearsal.
