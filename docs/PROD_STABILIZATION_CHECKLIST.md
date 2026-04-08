@@ -243,6 +243,15 @@
 - Что еще не закрыто внутри Недели 1:
   - PR protection rule на уровне GitHub-репозитория (запрет merge в `main` без зеленого CI)
   - CI-friendly e2e для auth (текущий `tests/auth/auth.spec.mjs` остается ad-hoc и требует отдельной стабилизации)
+- Неделя 2 (выполнено):
+  - Inline-миграции убраны из `backend/src/db/client.ts`
+  - Добавлен SQL-migrations раннер и отдельная команда `npm --prefix backend run migrate`
+  - Добавлен readiness endpoint: `GET /api/readiness` (DB, writable dirs, ffmpeg, worker heartbeat)
+  - Добавлена валидация image uploads (MIME/extension/size, ограничение 10MB, политика SVG)
+  - Добавлен heartbeat render worker для readiness-проверки
+- Важная заметка по совместимости SQLite:
+  - В миграторе добавлен fallback для `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, т.к. в некоторых сборках SQLite этот синтаксис не поддерживается.
+  - Из-за этого backend больше не падает на `0002_auth_and_thumbnail_columns.sql` в таких окружениях.
 
 ### Фаза A — делаем сейчас (без прод-сервера)
 

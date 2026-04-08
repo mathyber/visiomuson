@@ -89,6 +89,7 @@ npm run dev:backend:worker # backend render worker
 
 # Production
 npm run build:all
+npm --prefix backend run migrate
 npm run start             # backend web + backend render worker
 
 # Проверки (базовый контур на 2026-04-08)
@@ -304,6 +305,7 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 `GET /api/config` — список палитр и эффектов
 `GET /api/health` — `{ ok: true }`
+`GET /api/readiness` — readiness-проверки (DB, writable dirs, ffmpeg, worker heartbeat)
 
 ---
 
