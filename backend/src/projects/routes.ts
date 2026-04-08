@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
 import { eq, and } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { mkdirSync, unlinkSync, existsSync, rmSync, createReadStream, readdirSync } from 'fs';
+import { mkdirSync, unlinkSync, existsSync, rmSync, createReadStream, readdirSync, statSync } from 'fs';
 import { join, extname, basename } from 'path';
 import { pipeline } from 'stream/promises';
 import { createWriteStream } from 'fs';
@@ -15,6 +15,10 @@ import {
   audioContentTypeForExt,
   validateAudioUploadMeta,
 } from '../uploads/audioValidation.js';
+import {
+  MAX_IMAGE_FILE_SIZE_BYTES,
+  validateImageUploadMeta,
+} from '../uploads/imageValidation.js';
 
 interface ProjectBody {
   name?: string;
@@ -295,7 +299,15 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       return reply.status(400).send({ error: 'No file uploaded' });
     }
 
-    const ext = extname(data.filename) || '.bin';
+    const imageMeta = validateImageUploadMeta({
+      filename: data.filename,
+      mimetype: data.mimetype,
+    });
+    if (!imageMeta.ok) {
+      return reply.status(400).send({ error: imageMeta.error });
+    }
+
+    const ext = imageMeta.ext;
     const imagesDir = projectImagesDir(userId, request.params.id);
     mkdirSync(imagesDir, { recursive: true });
 
@@ -303,7 +315,18 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     const imageFileName = `${imageId}${ext}`;
     const imagePath = join(imagesDir, imageFileName);
 
-    await pipeline(data.file, createWriteStream(imagePath));
+    try {
+      await pipeline(data.file, createWriteStream(imagePath));
+    } catch {
+      try { rmSync(imagePath, { force: true }); } catch { /* ignore */ }
+      return reply.status(400).send({ error: `Image file exceeds ${Math.floor(MAX_IMAGE_FILE_SIZE_BYTES / (1024 * 1024))}MB limit` });
+    }
+
+    const fileSize = statSync(imagePath).size;
+    if (fileSize > MAX_IMAGE_FILE_SIZE_BYTES) {
+      try { rmSync(imagePath, { force: true }); } catch { /* ignore */ }
+      return reply.status(400).send({ error: `Image file exceeds ${Math.floor(MAX_IMAGE_FILE_SIZE_BYTES / (1024 * 1024))}MB limit` });
+    }
 
     const imageUrl = `/api/projects/${request.params.id}/images/${imageFileName}`;
     return reply.send({ imageUrl, imageName: data.filename });

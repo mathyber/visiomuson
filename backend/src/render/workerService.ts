@@ -7,6 +7,7 @@ import { config } from '../config.js';
 import { runRenderJobOutOfProcess } from './childProcess.js';
 import type { RenderSettings } from './worker.js';
 import { generateRenderThumbnail } from './thumbnail.js';
+import { writeWorkerHeartbeat } from './workerHeartbeat.js';
 
 type JobStatus = 'queued' | 'processing' | 'done' | 'error' | 'cancelled';
 
@@ -18,6 +19,7 @@ const DEFAULT_CONCURRENCY = 2;
 const WORKER_TICK_MS = 400;
 const CANCEL_CHECK_MS = 1000;
 const PROGRESS_PERSIST_MS = 1000;
+const HEARTBEAT_TICK_MS = 2000;
 
 const progressPersistTs = new Map<string, number>();
 const runningJobs = new Map<string, RunningJob>();
@@ -189,6 +191,8 @@ async function main(): Promise<void> {
   recoverStuckJobs();
   setInterval(workerTick, WORKER_TICK_MS);
   setInterval(abortCancelledJobs, CANCEL_CHECK_MS);
+  setInterval(writeWorkerHeartbeat, HEARTBEAT_TICK_MS);
+  writeWorkerHeartbeat();
   workerTick();
 }
 
