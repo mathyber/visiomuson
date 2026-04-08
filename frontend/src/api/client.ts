@@ -64,6 +64,16 @@ async function request<T>(path: string, init?: RequestInit, _skipRefresh = false
   return res.json() as Promise<T>;
 }
 
+function withQuery(path: string, params: Record<string, string | number | null | undefined>): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === null || value === undefined || value === '') continue;
+    query.set(key, String(value));
+  }
+  const suffix = query.toString();
+  return suffix ? `${path}?${suffix}` : path;
+}
+
 export const api = {
   config: {
     get: () => request<{ palettes: Record<string, string[]>; effects: string[] }>('/api/config'),
@@ -111,7 +121,12 @@ export const api = {
       }),
   },
   projects: {
-    list: () => request<ProjectSummary[]>('/api/projects'),
+    list: () => request<ProjectListResponse>(withQuery('/api/projects', { limit: 500 })).then(data => data.items),
+    listPage: (params?: PaginationParams) =>
+      request<ProjectListResponse>(withQuery('/api/projects', {
+        cursor: params?.cursor,
+        limit: params?.limit,
+      })),
     get: (id: string) => request<Project>(`/api/projects/${id}`),
     create: (data: Partial<Project>) =>
       request<Project>('/api/projects', { method: 'POST', body: JSON.stringify(data) }),
@@ -222,21 +237,12 @@ export const api = {
     },
     status: (jobId: string, init?: RequestInit) =>
       request<{ status: string; progress: number; error?: string; queuePosition?: number }>(`/api/render/${jobId}`, init),
-    list: () =>
-      request<Array<{
-        id: string;
-        projectId?: string | null;
-        projectName?: string | null;
-        status: 'queued' | 'processing' | 'done' | 'error' | 'cancelled';
-        progress: number;
-        error?: string | null;
-        createdAt: number;
-        completedAt?: number | null;
-        outputExpiresAt?: number | null;
-        hasOutput: boolean;
-        hasThumbnail?: boolean;
-        thumbnailUrl?: string | null;
-      }>>('/api/render'),
+    list: () => request<RenderListResponse>(withQuery('/api/render', { limit: 500 })).then(data => data.items),
+    listPage: (params?: PaginationParams) =>
+      request<RenderListResponse>(withQuery('/api/render', {
+        cursor: params?.cursor,
+        limit: params?.limit,
+      })),
     deleteOutput: (jobId: string) =>
       request<{ ok: boolean }>(`/api/render/${jobId}/output`, { method: 'DELETE' }),
     cancel: (jobId: string) =>
@@ -305,6 +311,34 @@ export interface ProjectSummary {
   createdAt: number;
   updatedAt: number;
 }
+
+export interface PaginationParams {
+  cursor?: string | null;
+  limit?: number;
+}
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+export type RenderListItem = {
+  id: string;
+  projectId?: string | null;
+  projectName?: string | null;
+  status: 'queued' | 'processing' | 'done' | 'error' | 'cancelled';
+  progress: number;
+  error?: string | null;
+  createdAt: number;
+  completedAt?: number | null;
+  outputExpiresAt?: number | null;
+  hasOutput: boolean;
+  hasThumbnail?: boolean;
+  thumbnailUrl?: string | null;
+};
+
+export type ProjectListResponse = PaginatedResponse<ProjectSummary>;
+export type RenderListResponse = PaginatedResponse<RenderListItem>;
 
 export interface Project extends ProjectSummary {
   settings: ProjectSettings;

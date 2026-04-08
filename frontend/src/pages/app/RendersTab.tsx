@@ -1,14 +1,13 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Download, Trash2, Film } from 'lucide-react';
-import { api } from '../../api/client.js';
+import { api, type RenderListItem } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
 import Loader from '../../components/Loader.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
 const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
-
-type RenderListItem = Awaited<ReturnType<typeof api.render.list>>[number];
+const PAGE_SIZE = 24;
 
 function formatDateTime(ts: number) {
   return new Date(ts).toLocaleString(undefined, {
@@ -47,38 +46,74 @@ export default function RendersTab() {
   const { showToast } = useToast();
   const [items, setItems] = useState<RenderListItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<RenderListItem | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const itemsRef = useRef<RenderListItem[]>([]);
+  const loadInFlightRef = useRef(false);
+
+  const keepVisibleItems = useCallback((list: RenderListItem[]) => (
+    list.filter((item) => item.status === 'queued' || item.status === 'processing' || (item.status === 'done' && item.hasOutput))
+  ), []);
+
+  const loadRenders = useCallback(async (options?: { cursor?: string | null; silent?: boolean; limit?: number }) => {
+    const cursor = options?.cursor ?? null;
+    const silent = options?.silent ?? false;
+    const limit = options?.limit ?? PAGE_SIZE;
+    if (loadInFlightRef.current) return;
+    loadInFlightRef.current = true;
+
+    if (cursor) setLoadingMore(true);
+    else if (!silent) setLoading(true);
+
+    try {
+      const page = await api.render.listPage({ cursor, limit });
+      const visibleItems = keepVisibleItems(page.items);
+      setItems(prev => {
+        const nextItems = cursor ? [...prev, ...visibleItems] : visibleItems;
+        itemsRef.current = nextItems;
+        return nextItems;
+      });
+      setNextCursor(page.nextCursor);
+    } catch {
+      if (!silent) showToast(t('renderLoadFailed'), 'error');
+    } finally {
+      loadInFlightRef.current = false;
+      if (!silent) setLoading(false);
+      setLoadingMore(false);
+    }
+  }, [keepVisibleItems, showToast, t]);
 
   useEffect(() => {
-    let mounted = true;
-    const load = async (silent = false) => {
-      if (!silent) setLoading(true);
-      try {
-        const list = await api.render.list();
-        if (!mounted) return;
-        const filtered = list.filter((item) => item.status === 'queued' || item.status === 'processing' || (item.status === 'done' && item.hasOutput));
-        setItems(filtered);
-      } catch {
-        if (!silent) showToast(t('renderLoadFailed'), 'error');
-      } finally {
-        if (!silent && mounted) setLoading(false);
-      }
-    };
-
-    void load();
-    const interval = setInterval(() => { void load(true); }, 10_000);
+    void loadRenders();
+    const interval = setInterval(() => {
+      const visibleCount = Math.max(itemsRef.current.length, PAGE_SIZE);
+      void loadRenders({ silent: true, limit: visibleCount });
+    }, 10_000);
     return () => {
-      mounted = false;
       clearInterval(interval);
     };
-  }, [showToast, t]);
+  }, [loadRenders]);
+
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+
+  useEffect(() => {
+    const node = sentinelRef.current;
+    if (!node || !nextCursor || loading || loadingMore) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0]?.isIntersecting) {
+        void loadRenders({ cursor: nextCursor });
+      }
+    }, { rootMargin: '320px 0px' });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loadRenders, loading, loadingMore, nextCursor]);
 
   const now = Date.now();
-  const sortedItems = useMemo(
-    () => [...items].sort((a, b) => b.createdAt - a.createdAt),
-    [items],
-  );
 
   const handleDeleteOutput = async (jobId: string) => {
     setDeletingId(jobId);
@@ -112,91 +147,99 @@ export default function RendersTab() {
         </div>
       )}
 
-      {!loading && sortedItems.length === 0 && (
+      {!loading && items.length === 0 && (
         <div className="dashboard-empty">{t('noRenders')}</div>
       )}
 
-      {!loading && sortedItems.length > 0 && (
-        <div className="renders-list">
-          {sortedItems.map((item) => {
-            const isActive = item.status === 'queued' || item.status === 'processing';
-            const isReady = item.status === 'done' && item.hasOutput;
-            const expiresInMs = item.outputExpiresAt ? (item.outputExpiresAt - now) : null;
-            const activeLabel = statusLabel(item, t);
-            return (
-              <div key={item.id} className="renders-item">
-                <div className="renders-thumb-wrap">
-                  {item.thumbnailUrl ? (
-                    <img
-                      className="renders-thumb"
-                      src={item.thumbnailUrl}
-                      alt={t('renderThumbnailAlt')}
-                      loading="lazy"
-                      decoding="async"
-                    />
-                  ) : (
-                    <div className="renders-thumb renders-thumb--empty" aria-label={t('renderThumbnailAlt')}>
-                      <Film size={22} />
-                    </div>
-                  )}
-                </div>
-
-                <div className="renders-main">
-                  <div className="renders-item-top">
-                    <div className="renders-title">
-                      {item.projectName || t('untitledProject')}
-                    </div>
-                    {isActive && activeLabel && (
-                      <div className="renders-status renders-status--active">
-                        {activeLabel}
+      {!loading && items.length > 0 && (
+        <>
+          <div className="renders-list">
+            {items.map((item) => {
+              const isActive = item.status === 'queued' || item.status === 'processing';
+              const isReady = item.status === 'done' && item.hasOutput;
+              const expiresInMs = item.outputExpiresAt ? (item.outputExpiresAt - now) : null;
+              const activeLabel = statusLabel(item, t);
+              return (
+                <div key={item.id} className="renders-item">
+                  <div className="renders-thumb-wrap">
+                    {item.thumbnailUrl ? (
+                      <img
+                        className="renders-thumb"
+                        src={item.thumbnailUrl}
+                        alt={t('renderThumbnailAlt')}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    ) : (
+                      <div className="renders-thumb renders-thumb--empty" aria-label={t('renderThumbnailAlt')}>
+                        <Film size={22} />
                       </div>
                     )}
                   </div>
 
-                  <div className="renders-meta">
-                    <span>{t('renderCreatedAt')}: {formatDateTime(item.createdAt)}</span>
-                    {item.completedAt && <span>{t('renderCompletedAt')}: {formatDateTime(item.completedAt)}</span>}
-                  </div>
-
-                  {isActive && (
-                    <div className="renders-progress">
-                      <div className="export-progress-bar">
-                        <div className="export-progress-fill" style={{ width: `${Math.max(0, Math.min(100, item.progress ?? 0))}%` }} />
+                  <div className="renders-main">
+                    <div className="renders-item-top">
+                      <div className="renders-title">
+                        {item.projectName || t('untitledProject')}
                       </div>
-                    </div>
-                  )}
-
-                  {isReady && (
-                    <>
-                      {expiresInMs !== null && (
-                        <div className="renders-expires">
-                          {t('renderStoredFor')}: {formatRemaining(expiresInMs)}
+                      {isActive && activeLabel && (
+                        <div className="renders-status renders-status--active">
+                          {activeLabel}
                         </div>
                       )}
-                      <div className="renders-actions">
-                        <a
-                          className="renders-download-btn"
-                          href={api.render.downloadUrl(item.id)}
-                        >
-                          <Download size={14} />
-                          {t('renderDownload')}
-                        </a>
-                        <button
-                          className="project-card-delete btn-icon"
-                          title={t('renderDeleteFile')}
-                          disabled={deletingId === item.id}
-                          onClick={() => setDeleteTarget(item)}
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                    </div>
+
+                    <div className="renders-meta">
+                      <span>{t('renderCreatedAt')}: {formatDateTime(item.createdAt)}</span>
+                      {item.completedAt && <span>{t('renderCompletedAt')}: {formatDateTime(item.completedAt)}</span>}
+                    </div>
+
+                    {isActive && (
+                      <div className="renders-progress">
+                        <div className="export-progress-bar">
+                          <div className="export-progress-fill" style={{ width: `${Math.max(0, Math.min(100, item.progress ?? 0))}%` }} />
+                        </div>
                       </div>
-                    </>
-                  )}
+                    )}
+
+                    {isReady && (
+                      <>
+                        {expiresInMs !== null && (
+                          <div className="renders-expires">
+                            {t('renderStoredFor')}: {formatRemaining(expiresInMs)}
+                          </div>
+                        )}
+                        <div className="renders-actions">
+                          <a
+                            className="renders-download-btn"
+                            href={api.render.downloadUrl(item.id)}
+                          >
+                            <Download size={14} />
+                            {t('renderDownload')}
+                          </a>
+                          <button
+                            className="project-card-delete btn-icon"
+                            title={t('renderDeleteFile')}
+                            disabled={deletingId === item.id}
+                            onClick={() => setDeleteTarget(item)}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+          {(loadingMore || nextCursor) && (
+            <div className="dashboard-load-more">
+              {loadingMore && <Loader label={t('loading')} compact />}
+              <div ref={sentinelRef} className="dashboard-sentinel" aria-hidden="true" />
+            </div>
+          )}
+        </>
       )}
 
       {deleteTarget && (

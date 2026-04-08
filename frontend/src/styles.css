@@ -3069,6 +3069,21 @@ select:focus {
   gap: 16px;
 }
 
+.dashboard-load-more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  color: var(--text-dim);
+}
+
+.dashboard-sentinel {
+  width: 100%;
+  height: 1px;
+}
+
 .project-card {
   background: var(--surface);
   border: 1px solid var(--border);

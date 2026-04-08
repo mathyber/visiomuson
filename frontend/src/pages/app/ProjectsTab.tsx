@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FilePlus, Music, Clock, Trash2 } from 'lucide-react';
 import { api, type ProjectSummary } from '../../api/client.js';
@@ -8,6 +8,7 @@ import Loader from '../../components/Loader.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
 const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
+const PAGE_SIZE = 24;
 
 function formatDate(ts: number) {
   return new Date(ts).toLocaleDateString(undefined, {
@@ -28,15 +29,47 @@ export default function ProjectsTab() {
 
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ProjectSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const loadInFlightRef = useRef(false);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  const loadProjects = useCallback(async (cursor?: string | null) => {
+    if (loadInFlightRef.current) return;
+    loadInFlightRef.current = true;
+    if (cursor) setLoadingMore(true);
+    else setLoading(true);
+
+    try {
+      const page = await api.projects.listPage({ cursor, limit: PAGE_SIZE });
+      setProjects(prev => cursor ? [...prev, ...page.items] : page.items);
+      setNextCursor(page.nextCursor);
+    } catch {
+      showToast(t('saveError'), 'error');
+    } finally {
+      loadInFlightRef.current = false;
+      setLoading(false);
+      setLoadingMore(false);
+    }
+  }, [showToast, t]);
 
   useEffect(() => {
-    api.projects.list()
-      .then(list => setProjects([...list].reverse()))
-      .catch(() => showToast(t('saveError'), 'error'))
-      .finally(() => setLoading(false));
-  }, []);
+    void loadProjects(null);
+  }, [loadProjects]);
+
+  useEffect(() => {
+    const node = sentinelRef.current;
+    if (!node || !nextCursor || loading || loadingMore) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0]?.isIntersecting) {
+        void loadProjects(nextCursor);
+      }
+    }, { rootMargin: '320px 0px' });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loadProjects, loading, loadingMore, nextCursor]);
 
   const handleOpen = (id: string) => navigate(`/projects/${id}`);
   const handleNewProject = () => navigate('/new');
@@ -68,61 +101,70 @@ export default function ProjectsTab() {
       )}
 
       {!loading && (
-        <div className="dashboard-grid">
-          <div
-            className="project-card project-card--new"
-            onClick={handleNewProject}
-            role="button"
-            tabIndex={0}
-            onKeyDown={e => e.key === 'Enter' && handleNewProject()}
-          >
-            <FilePlus size={24} strokeWidth={1.4} />
-            <span>{t('newProject')}</span>
-          </div>
-
-          {projects.map(p => (
+        <>
+          <div className="dashboard-grid">
             <div
-              key={p.id}
-              className="project-card"
-              onClick={() => handleOpen(p.id)}
+              className="project-card project-card--new"
+              onClick={handleNewProject}
               role="button"
               tabIndex={0}
-              onKeyDown={e => e.key === 'Enter' && handleOpen(p.id)}
+              onKeyDown={e => e.key === 'Enter' && handleNewProject()}
             >
-              {p.thumbnailUrl && (
-                <img
-                  className="project-card-thumb"
-                  src={p.thumbnailUrl}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                />
-              )}
-              <div className="project-card-body">
-                <div className="project-card-name">{p.name || t('untitledProject')}</div>
-                {p.audioFileName && (
-                  <div className="project-card-meta">
-                    <Music size={12} />
-                    <span>{p.audioFileName}</span>
-                  </div>
-                )}
-              </div>
-              <div className="project-card-footer">
-                <div className="project-card-meta">
-                  <Clock size={12} />
-                  <span>{formatDate(p.updatedAt)}, {formatTime(p.updatedAt)}</span>
-                </div>
-                <button
-                  className="project-card-delete btn-icon"
-                  title={t('deleteProjectTitle')}
-                  onClick={e => { e.stopPropagation(); setDeleteTarget(p); }}
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
+              <FilePlus size={24} strokeWidth={1.4} />
+              <span>{t('newProject')}</span>
             </div>
-          ))}
-        </div>
+
+            {projects.map(p => (
+              <div
+                key={p.id}
+                className="project-card"
+                onClick={() => handleOpen(p.id)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={e => e.key === 'Enter' && handleOpen(p.id)}
+              >
+                {p.thumbnailUrl && (
+                  <img
+                    className="project-card-thumb"
+                    src={p.thumbnailUrl}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                  />
+                )}
+                <div className="project-card-body">
+                  <div className="project-card-name">{p.name || t('untitledProject')}</div>
+                  {p.audioFileName && (
+                    <div className="project-card-meta">
+                      <Music size={12} />
+                      <span>{p.audioFileName}</span>
+                    </div>
+                  )}
+                </div>
+                <div className="project-card-footer">
+                  <div className="project-card-meta">
+                    <Clock size={12} />
+                    <span>{formatDate(p.updatedAt)}, {formatTime(p.updatedAt)}</span>
+                  </div>
+                  <button
+                    className="project-card-delete btn-icon"
+                    title={t('deleteProjectTitle')}
+                    onClick={e => { e.stopPropagation(); setDeleteTarget(p); }}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {(loadingMore || nextCursor) && (
+            <div className="dashboard-load-more">
+              {loadingMore && <Loader label={t('loading')} compact />}
+              <div ref={sentinelRef} className="dashboard-sentinel" aria-hidden="true" />
+            </div>
+          )}
+        </>
       )}
 
       {deleteTarget && (

@@ -5,7 +5,7 @@ import { join, extname } from 'path';
 import { nanoid } from 'nanoid';
 import { db } from '../db/client.js';
 import { renderJobs, projects } from '../db/schema.js';
-import { eq, and, lt, isNotNull, desc, sql } from 'drizzle-orm';
+import { eq, and, lt, isNotNull, desc, sql, or } from 'drizzle-orm';
 import { authenticate } from '../auth/middleware.js';
 import type { RenderSettings } from './worker.js';
 import type { Transform, Layer } from './types.js';
@@ -38,6 +38,11 @@ const DEFAULT_LAYER: Layer = {
   blendMode: 'source-over',
   transform: { ...DEFAULT_TRANSFORM },
 };
+
+interface RenderListQuery {
+  cursor?: string;
+  limit?: string;
+}
 
 function normalizeEffect(raw: unknown): EffectName {
   const v = typeof raw === 'string' ? raw : 'spectrum';
@@ -271,6 +276,27 @@ function startCleanupJob(): void {
   setInterval(run, 60 * 60 * 1000); // then every hour
 }
 
+function normalizePageLimit(raw: string | undefined, fallback: number, max: number): number {
+  const parsed = Number.parseInt(String(raw ?? ''), 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) return fallback;
+  return Math.min(parsed, max);
+}
+
+function parseCursor(raw: string | undefined): { ts: number; id: string } | null {
+  if (!raw) return null;
+  const separator = raw.indexOf(':');
+  if (separator <= 0) return null;
+  const ts = Number.parseInt(raw.slice(0, separator), 10);
+  const id = raw.slice(separator + 1);
+  if (!Number.isFinite(ts) || !id) return null;
+  return { ts, id };
+}
+
+function encodeCursor(ts: number | null, id: string | null): string | null {
+  if (!ts || !id) return null;
+  return `${ts}:${id}`;
+}
+
 export default async function renderRoutes(app: FastifyInstance): Promise<void> {
   await app.register(multipart, {
     limits: {
@@ -396,23 +422,42 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
     return reply.status(202).send({ jobId });
   });
 
-  app.get(
+  app.get<{ Querystring: RenderListQuery }>(
     '/',
     { preHandler: [authenticate] },
     async (request, reply) => {
       const userId = request.userId ?? '';
       if (!userId) return reply.status(401).send({ error: 'Unauthorized' });
+      const limit = normalizePageLimit(request.query.limit, 24, 500);
+      const cursor = parseCursor(request.query.cursor);
+      const visibleStatuses = or(
+        eq(renderJobs.status, 'queued'),
+        eq(renderJobs.status, 'processing'),
+        eq(renderJobs.status, 'done'),
+      );
+      const where = cursor
+        ? and(
+          eq(renderJobs.userId, userId),
+          visibleStatuses,
+          or(
+            lt(renderJobs.createdAt, cursor.ts),
+            and(eq(renderJobs.createdAt, cursor.ts), lt(renderJobs.id, cursor.id)),
+          ),
+        )
+        : and(eq(renderJobs.userId, userId), visibleStatuses);
 
       const rawJobs = db
         .select()
         .from(renderJobs)
-        .where(eq(renderJobs.userId, userId))
-        .orderBy(desc(renderJobs.createdAt))
-        .limit(50)
+        .where(where)
+        .orderBy(desc(renderJobs.createdAt), desc(renderJobs.id))
+        .limit(limit + 1)
         .all();
 
+      const pageJobs = rawJobs.slice(0, limit);
+
       const projectNameById = new Map<string, string>();
-      const projectIds = [...new Set(rawJobs.map(job => job.projectId).filter((v): v is string => Boolean(v)))];
+      const projectIds = [...new Set(pageJobs.map(job => job.projectId).filter((v): v is string => Boolean(v)))];
       for (const projectId of projectIds) {
         const project = db
           .select({ id: projects.id, name: projects.name })
@@ -422,7 +467,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
         if (project) projectNameById.set(project.id, project.name);
       }
 
-      const jobs = rawJobs
+      const jobs = pageJobs
         .map((job) => ({
           outputExpiresAt: job.completedAt ? job.completedAt + OUTPUT_TTL_MS : null,
           id: job.id,
@@ -442,7 +487,12 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
             : null,
         }));
 
-      return reply.send(jobs);
+      return reply.send({
+        items: jobs,
+        nextCursor: rawJobs.length > limit
+          ? encodeCursor(pageJobs[pageJobs.length - 1]?.createdAt ?? null, pageJobs[pageJobs.length - 1]?.id ?? null)
+          : null,
+      });
     },
   );
 

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
-import { eq, and, sql } from 'drizzle-orm';
+import { eq, and, sql, desc, lt, or } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { mkdirSync, unlinkSync, existsSync, rmSync, createReadStream, readdirSync, statSync } from 'fs';
 import { join, extname, basename } from 'path';
@@ -25,6 +25,11 @@ interface ProjectBody {
   settings?: Record<string, unknown>;
 }
 
+interface ProjectListQuery {
+  cursor?: string;
+  limit?: string;
+}
+
 export default async function projectRoutes(app: FastifyInstance): Promise<void> {
   await app.register(multipart, { limits: { fileSize: MAX_AUDIO_FILE_SIZE_BYTES } });
 
@@ -32,15 +37,29 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
   app.addHook('preHandler', authenticate);
 
   // GET / — list user's projects
-  app.get('/', async (request, reply) => {
+  app.get<{ Querystring: ProjectListQuery }>('/', async (request, reply) => {
     const userId = request.userId!;
+    const limit = normalizePageLimit(request.query.limit, 24, 500);
+    const cursor = parseCursor(request.query.cursor);
+    const where = cursor
+      ? and(
+        eq(projects.userId, userId),
+        or(
+          lt(projects.updatedAt, cursor.ts),
+          and(eq(projects.updatedAt, cursor.ts), lt(projects.id, cursor.id)),
+        ),
+      )
+      : eq(projects.userId, userId);
     const rows = db
       .select()
       .from(projects)
-      .where(eq(projects.userId, userId))
+      .where(where)
+      .orderBy(desc(projects.updatedAt), desc(projects.id))
+      .limit(limit + 1)
       .all();
 
-    const result = rows.map((p) => ({
+    const pageRows = rows.slice(0, limit);
+    const result = pageRows.map((p) => ({
       id: p.id,
       name: p.name,
       audioFileName: p.audioFileName,
@@ -49,7 +68,12 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       updatedAt: p.updatedAt,
     }));
 
-    return reply.send(result);
+    return reply.send({
+      items: result,
+      nextCursor: rows.length > limit
+        ? encodeCursor(pageRows[pageRows.length - 1]?.updatedAt ?? null, pageRows[pageRows.length - 1]?.id ?? null)
+        : null,
+    });
   });
 
   // POST / — create project
@@ -478,5 +502,26 @@ function contentTypeForExt(ext: string): string {
     case '.svg': return 'image/svg+xml';
     default: return 'application/octet-stream';
   }
+}
+
+function normalizePageLimit(raw: string | undefined, fallback: number, max: number): number {
+  const parsed = Number.parseInt(String(raw ?? ''), 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) return fallback;
+  return Math.min(parsed, max);
+}
+
+function parseCursor(raw: string | undefined): { ts: number; id: string } | null {
+  if (!raw) return null;
+  const separator = raw.indexOf(':');
+  if (separator <= 0) return null;
+  const ts = Number.parseInt(raw.slice(0, separator), 10);
+  const id = raw.slice(separator + 1);
+  if (!Number.isFinite(ts) || !id) return null;
+  return { ts, id };
+}
+
+function encodeCursor(ts: number | null, id: string | null): string | null {
+  if (!ts || !id) return null;
+  return `${ts}:${id}`;
 }
 
