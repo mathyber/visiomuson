@@ -249,6 +249,19 @@ function deriveRequestUrlLike(request: { headers: Record<string, string | string
   return firstHeaderValue(request.headers.host);
 }
 
+function buildSafeContentDisposition(filename: string): string {
+  // RFC 5987: UTF-8 filename for modern clients + ASCII fallback for strict parsers.
+  const asciiFallback = filename
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .replace(/["\\]/g, '')
+    .replace(/[^\x20-\x7E]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim() || 'download.mp4';
+
+  const encodedUtf8 = encodeURIComponent(filename);
+  return `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodedUtf8}`;
+}
+
 function startCleanupJob(): void {
   const run = () => {
     const cutoff = Date.now() - OUTPUT_TTL_MS;
@@ -616,7 +629,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
       const buffer = readFileSync(outputPath);
       return reply
         .header('Content-Type', 'video/mp4')
-        .header('Content-Disposition', `attachment; filename="${filename}"`)
+        .header('Content-Disposition', buildSafeContentDisposition(filename))
         .header('Content-Length', buffer.length)
         .send(buffer);
     },
