@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { APP_TABS, DEFAULT_TAB_ID } from './app/tabs.js';
 import AppTabNav from '../components/AppTabNav.js';
@@ -20,7 +21,9 @@ export default function AppPage() {
     <div className="app-page">
       <AppTabNav tabs={APP_TABS} activeId={activeTab.id} onSelect={handleSelect} />
       <div className="app-tab-content">
-        <Content />
+        <Suspense fallback={<div className="dashboard-empty">Loading...</div>}>
+          <Content />
+        </Suspense>
       </div>
     </div>
   );

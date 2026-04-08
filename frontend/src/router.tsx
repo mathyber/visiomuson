@@ -1,16 +1,26 @@
+import { lazy, Suspense } from 'react';
 import { createBrowserRouter, RouterProvider, Outlet, Navigate } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext.js';
 import RootLayout from './components/RootLayout.js';
-import App from './App.js';
-import AppPage from './pages/AppPage.js';
-import LandingPage from './pages/LandingPage.js';
-import GuidePage from './pages/GuidePage.js';
-import PrivacyPage from './pages/PrivacyPage.js';
-import TermsPage from './pages/TermsPage.js';
-import CookiesPage from './pages/CookiesPage.js';
-import CopyrightPage from './pages/CopyrightPage.js';
-import DataRightsPage from './pages/DataRightsPage.js';
-import SecurityPage from './pages/SecurityPage.js';
+
+const App = lazy(() => import('./App.js'));
+const AppPage = lazy(() => import('./pages/AppPage.js'));
+const LandingPage = lazy(() => import('./pages/LandingPage.js'));
+const GuidePage = lazy(() => import('./pages/GuidePage.js'));
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage.js'));
+const TermsPage = lazy(() => import('./pages/TermsPage.js'));
+const CookiesPage = lazy(() => import('./pages/CookiesPage.js'));
+const CopyrightPage = lazy(() => import('./pages/CopyrightPage.js'));
+const DataRightsPage = lazy(() => import('./pages/DataRightsPage.js'));
+const SecurityPage = lazy(() => import('./pages/SecurityPage.js'));
+
+function withSuspense(element: React.ReactNode) {
+  return (
+    <Suspense fallback={<div className="dashboard-empty">Loading...</div>}>
+      {element}
+    </Suspense>
+  );
+}
 
 function AuthLayout() {
   const { user, loading } = useAuth();
@@ -32,50 +42,50 @@ const router = createBrowserRouter([
     children: [
       {
         path: '/',
-        element: <GuestOnlyRoute element={<LandingPage />} />,
+        element: <GuestOnlyRoute element={withSuspense(<LandingPage />)} />,
       },
       {
         path: '/new',
-        element: <App />,
+        element: withSuspense(<App />),
       },
       {
         path: '/guide',
-        element: <GuidePage />,
+        element: withSuspense(<GuidePage />),
       },
       {
         path: '/privacy',
-        element: <PrivacyPage />,
+        element: withSuspense(<PrivacyPage />),
       },
       {
         path: '/terms',
-        element: <TermsPage />,
+        element: withSuspense(<TermsPage />),
       },
       {
         path: '/cookies',
-        element: <CookiesPage />,
+        element: withSuspense(<CookiesPage />),
       },
       {
         path: '/copyright',
-        element: <CopyrightPage />,
+        element: withSuspense(<CopyrightPage />),
       },
       {
         path: '/data-rights',
-        element: <DataRightsPage />,
+        element: withSuspense(<DataRightsPage />),
       },
       {
         path: '/security',
-        element: <SecurityPage />,
+        element: withSuspense(<SecurityPage />),
       },
       {
         path: '/projects/:projectId',
-        element: <App />,
+        element: withSuspense(<App />),
       },
       {
         element: <AuthLayout />,
         children: [
           {
             path: '/app',
-            element: <AppPage />,
+            element: withSuspense(<AppPage />),
           },
         ],
       },

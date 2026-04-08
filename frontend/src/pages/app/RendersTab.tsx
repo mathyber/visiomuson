@@ -1,10 +1,11 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Download, Trash2, Film } from 'lucide-react';
 import { api } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
-import Modal from '../../components/Modal.js';
-import DangerConfirmContent from '../../components/DangerConfirmContent.js';
+
+const Modal = lazy(() => import('../../components/Modal.js'));
+const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
 
 type RenderListItem = Awaited<ReturnType<typeof api.render.list>>[number];
 
@@ -194,19 +195,20 @@ export default function RendersTab() {
       )}
 
       {deleteTarget && (
-        <Modal title={t('renderDeleteTitle')} onClose={() => setDeleteTarget(null)}>
-          <DangerConfirmContent
-            warning={t('renderDeleteWarning')}
-            context={deleteTarget.projectName || t('untitledProject')}
-            confirmLabel={t('renderDeleteConfirm')}
-            cancelLabel={t('cancel')}
-            confirmDisabled={deletingId === deleteTarget.id}
-            onCancel={() => setDeleteTarget(null)}
-            onConfirm={() => void handleDeleteOutput(deleteTarget.id)}
-          />
-        </Modal>
+        <Suspense fallback={null}>
+          <Modal title={t('renderDeleteTitle')} onClose={() => setDeleteTarget(null)}>
+            <DangerConfirmContent
+              warning={t('renderDeleteWarning')}
+              context={deleteTarget.projectName || t('untitledProject')}
+              confirmLabel={t('renderDeleteConfirm')}
+              cancelLabel={t('cancel')}
+              confirmDisabled={deletingId === deleteTarget.id}
+              onCancel={() => setDeleteTarget(null)}
+              onConfirm={() => void handleDeleteOutput(deleteTarget.id)}
+            />
+          </Modal>
+        </Suspense>
       )}
     </div>
   );
 }
-

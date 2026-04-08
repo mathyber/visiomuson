@@ -1,11 +1,12 @@
-import { useState, type FormEvent } from 'react';
+import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { UserRound, KeyRound, TriangleAlert, ShieldCheck } from 'lucide-react';
 import { useT } from '../../i18n/index.js';
 import { useAuth } from '../../auth/AuthContext.js';
 import { api } from '../../api/client.js';
 import { useToast } from '../../components/Toast.js';
-import DeleteAccountModal from '../../components/DeleteAccountModal.js';
+
+const DeleteAccountModal = lazy(() => import('../../components/DeleteAccountModal.js'));
 
 export default function ProfileTab() {
   const { lang, t } = useT();
@@ -60,9 +61,9 @@ export default function ProfileTab() {
     { to: '/privacy', label: 'Privacy Policy' },
     { to: '/terms', label: 'Terms of Service' },
     { to: '/cookies', label: 'Cookie Policy' },
-    { to: '/data-rights', label: lang === 'ru' ? 'РџСЂР°РІР° СЃСѓР±СЉРµРєС‚Р° РґР°РЅРЅС‹С…' : 'Data Subject Rights' },
+    { to: '/data-rights', label: lang === 'ru' ? 'Права субъекта данных' : 'Data Subject Rights' },
     { to: '/security', label: 'Security' },
-    { to: '/copyright', label: lang === 'ru' ? 'РђРІС‚РѕСЂСЃРєРёРµ РїСЂР°РІР°' : 'Copyright' },
+    { to: '/copyright', label: lang === 'ru' ? 'Авторские права' : 'Copyright' },
   ];
 
   return (
@@ -128,7 +129,7 @@ export default function ProfileTab() {
           )}
 
           <button className="btn-full" type="submit" disabled={pwSubmitting}>
-            {pwSubmitting ? 'вЂ¦' : t('changePassword')}
+            {pwSubmitting ? '…' : t('changePassword')}
           </button>
         </form>
       </section>
@@ -163,10 +164,12 @@ export default function ProfileTab() {
       </section>
 
       {showDeleteConfirm && (
-        <DeleteAccountModal
-          onClose={() => setShowDeleteConfirm(false)}
-          onDeleted={handleAccountDeleted}
-        />
+        <Suspense fallback={null}>
+          <DeleteAccountModal
+            onClose={() => setShowDeleteConfirm(false)}
+            onDeleted={handleAccountDeleted}
+          />
+        </Suspense>
       )}
     </div>
   );

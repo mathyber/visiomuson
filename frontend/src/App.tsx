@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { AudioSourceManager } from './audio/AudioSourceManager.js';
 import { VisualizerEngine } from './visualizer/VisualizerEngine.js';
@@ -13,7 +13,6 @@ import PlayerBar from './components/PlayerBar.js';
 import CanvasArea, { type AspectRatio, type PreviewWidth } from './components/CanvasArea.js';
 import { useAuth } from './auth/AuthContext.js';
 import { api, type Project, type Layer } from './api/client.js';
-import HotkeysModal from './components/HotkeysModal.js';
 import { useToast } from './components/Toast.js';
 import ProjectTopBarActions from './components/ProjectTopBarActions.js';
 import { TopBarSlot } from './components/TopBarSlotContext.js';
@@ -34,6 +33,8 @@ import {
   type RecordQuality,
 } from './render/exportOptions.js';
 import { createDefaultEffectLayer, createLayerByType, type LayerKind } from './layers/layerFactories.js';
+
+const HotkeysModal = lazy(() => import('./components/HotkeysModal.js'));
 
 const HISTORY_MAX = 50;
 
@@ -739,7 +740,9 @@ export default function App() {
         />
       </TopBarSlot>
       {showHotkeysModal && (
-        <HotkeysModal onClose={() => setShowHotkeysModal(false)} />
+        <Suspense fallback={null}>
+          <HotkeysModal onClose={() => setShowHotkeysModal(false)} />
+        </Suspense>
       )}
       <div id="main">
         <div className={`sidebar-wrapper sidebar-wrapper--left${leftSidebarOpen ? '' : ' closed'}`}>

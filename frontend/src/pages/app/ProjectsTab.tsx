@@ -1,11 +1,12 @@
-﻿import { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FilePlus, Music, Clock, Trash2 } from 'lucide-react';
 import { api, type ProjectSummary } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
-import Modal from '../../components/Modal.js';
-import DangerConfirmContent from '../../components/DangerConfirmContent.js';
+
+const Modal = lazy(() => import('../../components/Modal.js'));
+const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
 
 function formatDate(ts: number) {
   return new Date(ts).toLocaleDateString(undefined, {
@@ -122,19 +123,20 @@ export default function ProjectsTab() {
       )}
 
       {deleteTarget && (
-        <Modal title={t('deleteProjectTitle')} onClose={() => setDeleteTarget(null)}>
-          <DangerConfirmContent
-            warning={t('deleteProjectWarning')}
-            context={deleteTarget.name || t('untitledProject')}
-            confirmLabel={t('deleteProjectConfirm')}
-            cancelLabel={t('cancel')}
-            confirmDisabled={deleting}
-            onCancel={() => setDeleteTarget(null)}
-            onConfirm={handleDeleteConfirm}
-          />
-        </Modal>
+        <Suspense fallback={null}>
+          <Modal title={t('deleteProjectTitle')} onClose={() => setDeleteTarget(null)}>
+            <DangerConfirmContent
+              warning={t('deleteProjectWarning')}
+              context={deleteTarget.name || t('untitledProject')}
+              confirmLabel={t('deleteProjectConfirm')}
+              cancelLabel={t('cancel')}
+              confirmDisabled={deleting}
+              onCancel={() => setDeleteTarget(null)}
+              onConfirm={handleDeleteConfirm}
+            />
+          </Modal>
+        </Suspense>
       )}
     </div>
   );
 }
-
