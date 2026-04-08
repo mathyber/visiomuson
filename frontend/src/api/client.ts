@@ -164,7 +164,18 @@ export const api = {
         method: 'POST',
         body: form,
         credentials: 'include',
-      }).then(r => r.json()) as Promise<{ jobId: string }>;
+      }).then(async (r) => {
+        if (!r.ok) {
+          const err = await r.json().catch(() => ({})) as { error?: string; message?: string };
+          throw new Error(err.error ?? err.message ?? `HTTP ${r.status}`);
+        }
+        return r.json() as Promise<{ jobId: string }>;
+      }).catch((err: unknown) => {
+        if (err instanceof Error && err.name === 'TypeError') {
+          throw new Error('Network error while starting render');
+        }
+        throw err;
+      });
     },
     status: (jobId: string, init?: RequestInit) =>
       request<{ status: string; progress: number; error?: string; queuePosition?: number }>(`/api/render/${jobId}`, init),

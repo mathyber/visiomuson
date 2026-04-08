@@ -600,7 +600,9 @@ export default function App() {
       const { jobId } = await api.render.start(file, settings, { projectId: currentProject?.id ?? null });
       notifyRenderStarted(jobId, projectName || t('untitledProject'));
     } catch (err) {
-      notifyRenderFailed(err instanceof Error ? err.message : 'Export failed');
+      const message = err instanceof Error ? err.message : 'Export failed';
+      notifyRenderFailed(message);
+      showToast(message);
     }
   }, [user, resolveAudioFile, notifyRenderStarted, notifyRenderFailed, projectName, showToast, t, currentProject?.id]);
 
