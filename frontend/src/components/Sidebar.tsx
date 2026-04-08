@@ -7,7 +7,7 @@ import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
 import { useToast } from './Toast.js';
 import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
-import type { ExportResolution, RecordFps, ServerExportFps, RecordQuality } from '../App.js';
+import type { ExportResolution, RecordFps, ServerExportFps, RecordQuality } from '../render/exportOptions.js';
 import ExportPanel from './ExportPanel.js';
 import VideoSettingsControls from './VideoSettingsControls.js';
 import LabeledToggle from './LabeledToggle.js';

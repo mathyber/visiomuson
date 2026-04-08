@@ -32,3 +32,12 @@
 `npm run start` запускает два backend-процесса:
 - web API/server
 - render worker (обрабатывает очередь рендера из БД)
+
+## Frontend декомпозиция (актуально)
+
+Крупная логика экспорта/записи вынесена из `App.tsx` в отдельные модули:
+- `frontend/src/hooks/useRenderAndRecording.ts` — server export, local export, recording toggle, `renderSettings`
+- `frontend/src/render/exportOptions.ts` — типы и таблицы resolution/bitrate/fps
+- `frontend/src/layers/layerFactories.ts` — фабрики слоёв (`effect`/`image`/`text`)
+
+Это упрощает дальнейшую декомпозицию `App` без изменения поведения UI.

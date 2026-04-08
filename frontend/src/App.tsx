@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { triggerDownload } from './utils/download.js';
 import { AudioSourceManager } from './audio/AudioSourceManager.js';
 import { VisualizerEngine } from './visualizer/VisualizerEngine.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './visualizer/transform.js';
@@ -11,11 +10,9 @@ import { useT } from './i18n/index.js';
 import Sidebar from './components/Sidebar.js';
 import LayersSidebar from './components/LayersSidebar.js';
 import PlayerBar from './components/PlayerBar.js';
-import CanvasArea, { parseRatio, type AspectRatio, type PreviewWidth } from './components/CanvasArea.js';
-import VisualizerWorkerCtor from './visualizer/VisualizerWorker?worker';
+import CanvasArea, { type AspectRatio, type PreviewWidth } from './components/CanvasArea.js';
 import { useAuth } from './auth/AuthContext.js';
-import { api, type Project, type RenderSettings, type Layer } from './api/client.js';
-import { startOfflineRender } from './offline/OfflineRenderer.js';
+import { api, type Project, type Layer } from './api/client.js';
 import HotkeysModal from './components/HotkeysModal.js';
 import { useToast } from './components/Toast.js';
 import ProjectTopBarActions from './components/ProjectTopBarActions.js';
@@ -28,11 +25,14 @@ import { useEditorHotkeys } from './hooks/useEditorHotkeys.js';
 import { useAudioFileDrop } from './hooks/useAudioFileDrop.js';
 import { useProjectRouting } from './hooks/useProjectRouting.js';
 import { useInlineImageUpload } from './hooks/useInlineImageUpload.js';
-
-export type ExportResolution = 'screen' | '720p' | '1080p' | '1440p' | '4k';
-export type RecordFps = 30 | 60;
-export type ServerExportFps = 30 | 60 | 120;
-export type RecordQuality = 'auto' | 'high' | 'ultra';
+import { useRenderAndRecording } from './hooks/useRenderAndRecording.js';
+import {
+  type ExportResolution,
+  type RecordFps,
+  type ServerExportFps,
+  type RecordQuality,
+} from './render/exportOptions.js';
+import { createDefaultEffectLayer, createLayerByType, type LayerKind } from './layers/layerFactories.js';
 
 type VisualSnapshot = {
   layers: Layer[];
@@ -45,17 +45,7 @@ type VisualSnapshot = {
 
 const HISTORY_MAX = 50;
 
-const RESOLUTION_HEIGHTS: Partial<Record<ExportResolution, number>> = {
-  '720p': 720, '1080p': 1080, '1440p': 1440, '4k': 2160,
-};
 // Bitrates in bps per resolution × quality
-const QUALITY_BITRATES: Record<ExportResolution, Record<Exclude<RecordQuality, 'auto'>, number>> = {
-  'screen': { high: 8_000_000,  ultra: 16_000_000 },
-  '720p':   { high: 8_000_000,  ultra: 16_000_000 },
-  '1080p':  { high: 16_000_000, ultra: 32_000_000 },
-  '1440p':  { high: 24_000_000, ultra: 48_000_000 },
-  '4k':     { high: 40_000_000, ultra: 80_000_000 },
-};
 
 function audioExtensionFromMime(mimeType: string): string {
   const mime = mimeType.toLowerCase();
@@ -65,55 +55,6 @@ function audioExtensionFromMime(mimeType: string): string {
   if (mime.includes('aac')) return 'aac';
   if (mime.includes('mp4') || mime.includes('m4a')) return 'm4a';
   return 'mp3';
-}
-
-function createDefaultEffectLayer(id = 'default'): Layer {
-  return {
-    id,
-    layerType: 'effect',
-    effect: 'spectrum',
-    palette: 'neon',
-    opacity: 1,
-    blendMode: 'source-over',
-    transform: { ...DEFAULT_TRANSFORM },
-    visible: true,
-  };
-}
-
-function createLayerByType(type: 'effect' | 'image' | 'text'): Layer {
-  const base = { id: crypto.randomUUID(), opacity: 1, transform: { ...DEFAULT_TRANSFORM }, visible: true };
-  if (type === 'image') {
-    return {
-      ...base,
-      layerType: 'image',
-      blendMode: 'source-over',
-      fit: 'contain',
-      pulse: false,
-      pulseIntensity: 0.3,
-    };
-  }
-  if (type === 'text') {
-    return {
-      ...base,
-      layerType: 'text',
-      blendMode: 'source-over',
-      text: 'Text',
-      fontFamily: 'Arial',
-      fontSize: 64,
-      fontWeight: 'normal',
-      textColor: '#ffffff',
-      textAlign: 'center',
-      pulse: false,
-      pulseIntensity: 0.3,
-    };
-  }
-  return {
-    ...base,
-    layerType: 'effect',
-    blendMode: 'source-over',
-    effect: 'spectrum',
-    palette: 'neon',
-  };
 }
 
 export default function App() {
@@ -130,19 +71,13 @@ export default function App() {
   const audioManagerRef = useRef<AudioSourceManager | null>(null);
   const visualizerRef = useRef<VisualizerEngine | null>(null);  // fallback (Safari)
   const previewWorkerRef = useRef<Worker | null>(null);
-  const recorderRef = useRef<VideoRecorder | null>(null);         // display canvas recorder (screen mode)
-  const activeRecorderRef = useRef<VideoRecorder | null>(null);   // whichever recorder is active
-  const recordAudioDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
-  const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recWorkerRef = useRef<Worker | null>(null);
-  const recAudioIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const recorderRef = useRef<VideoRecorder | null>(null);         // display canvas recorder (screen mode)
   const loopRef = useRef(false);
 
   // Playback state
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMicActive, setIsMicActive] = useState(false);
-  const [isRecording, setIsRecording] = useState(false);
-  const [recDurationMs, setRecDurationMs] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [trackName, setTrackName] = useState('');
@@ -488,7 +423,7 @@ export default function App() {
     audioManagerRef.current?.seek(time);
   }, []);
 
-  const handleLayerAdd = useCallback((type: 'effect' | 'image' | 'text' = 'effect') => {
+  const handleLayerAdd = useCallback((type: LayerKind = 'effect') => {
     setLayers(prev => [...prev, createLayerByType(type)]);
   }, []);
 
@@ -601,153 +536,42 @@ export default function App() {
     return null;
   }, []);
 
-  const handleExport = useCallback(async (settings: RenderSettings) => {
-    if (!user) {
-      showToast(t('loginToSave'));
-      return;
-    }
-    const file = await resolveAudioFile();
-    if (!file) return;
-    try {
-      const { jobId } = await api.render.start(file, settings, { projectId: currentProject?.id ?? null });
-      notifyRenderStarted(jobId, projectName || t('untitledProject'));
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Export failed';
-      notifyRenderFailed(message);
-      showToast(message);
-    }
-  }, [user, resolveAudioFile, notifyRenderStarted, notifyRenderFailed, projectName, showToast, t, currentProject?.id]);
-
-  const handleLocalExport = useCallback(async (fps: number, removeWatermark: boolean) => {
-    const file = await resolveAudioFile();
-    if (!file) return;
-    const bitrate = recordQuality === 'ultra'
-      ? (QUALITY_BITRATES[exportResolution]?.ultra ?? 16_000_000)
-      : (QUALITY_BITRATES[exportResolution]?.high ?? 8_000_000);
-    const resH = RESOLUTION_HEIGHTS[exportResolution] ?? 1080;
-    const ar = parseRatio(aspectRatio) ?? [16, 9];
-    const resW = Math.round(resH * ar[0] / ar[1]);
-    const w = resW % 2 === 0 ? resW : resW - 1;
-    const h = resH % 2 === 0 ? resH : resH - 1;
-    const visibleLayers = layers.filter(l => l.visible !== false);
-    setLocalRenderState({ phase: 'rendering', framesEncoded: 0, totalFrames: 0 });
-    startOfflineRender(
-      file,
-      { layers: visibleLayers, transform, backgroundColor, sensitivity, smoothing, width: w, height: h, fps, videoBitrate: bitrate, removeWatermark, timelineMode },
-      {
-        onProgress: (framesEncoded, totalFrames) => {
-          setLocalRenderState({ phase: 'rendering', framesEncoded, totalFrames });
-        },
-        onComplete: (blob) => {
-          const url = URL.createObjectURL(blob);
-          triggerDownload(url, `visiomuson-${Date.now()}.webm`);
-          setTimeout(() => URL.revokeObjectURL(url), 2000);
-          setLocalRenderState({ phase: 'done' });
-          setTimeout(() => setLocalRenderState({ phase: 'idle' }), 8000);
-        },
-        onError: (message) => {
-          setLocalRenderState({ phase: 'error', message });
-        },
-      },
-    );
-  }, [resolveAudioFile, layers, transform, backgroundColor, sensitivity, smoothing, exportResolution, aspectRatio, recordQuality, timelineMode]);
-
-  const startRecording = useCallback(() => {
-    const am = audioManagerRef.current;
-    const targetH = RESOLUTION_HEIGHTS[exportResolution];
-    const bitrate = recordQuality !== 'auto'
-      ? QUALITY_BITRATES[exportResolution][recordQuality]
-      : undefined;
-
-    let recorder: VideoRecorder;
-    let videoStream: MediaStream | undefined;
-
-    if (targetH) {
-      // High-res: render in Web Worker with OffscreenCanvas — display canvas untouched
-      const ar = parseRatio(aspectRatio) ?? [16, 9];
-      const targetW = Math.round(targetH * ar[0] / ar[1]);
-      const offCanvas = document.createElement('canvas');
-      offCanvas.width = targetW;
-      offCanvas.height = targetH;
-
-      // Must capture stream BEFORE transferring canvas control to worker
-      videoStream = offCanvas.captureStream(recordFps);
-
-      const offscreen = offCanvas.transferControlToOffscreen();
-      const worker = new VisualizerWorkerCtor();
-      const s = visualSettingsRef.current;
-      worker.postMessage(
-        { type: 'init', canvas: offscreen, width: targetW, height: targetH,
-          fps: recordFps, layers: s.layers, transform: s.transform, backgroundColor: s.backgroundColor,
-          timelineMode: timelineModeRef.current },
-        [offscreen],
-      );
-      recWorkerRef.current = worker;
-
-      // Forward audio data to worker at recording fps
-      const interval = setInterval(() => {
-        const data = audioManagerRef.current?.getAnalyser()?.getAudioData(recordFps);
-        if (data) recWorkerRef.current?.postMessage({ type: 'audioData', data, currentTime: currentTimeRef.current });
-      }, Math.floor(1000 / recordFps));
-      recAudioIntervalRef.current = interval;
-
-      recorder = new VideoRecorder(offCanvas);
-    } else {
-      // Screen resolution: capture from display canvas
-      if (!recorderRef.current) return;
-      recorder = recorderRef.current;
-    }
-    activeRecorderRef.current = recorder;
-
-    const ctx = am?.getContext();
-    const analyser = am?.getAnalyser();
-    if (ctx && analyser) {
-      const dest = recorder.createAudioDestination(ctx);
-      recordAudioDestRef.current = dest;
-      analyser.analyser.connect(dest);
-    } else {
-      recordAudioDestRef.current = null;
-    }
-
-    recorder.start(recordAudioDestRef.current, videoStream, bitrate, recordFps);
-    setIsRecording(true);
-    recTimerRef.current = setInterval(() => {
-      setRecDurationMs(recorder.getDurationMs());
-    }, 500);
-  }, [exportResolution, aspectRatio, recordFps, recordQuality]);
-
-  const stopRecording = useCallback(async () => {
-    const recorder = activeRecorderRef.current ?? recorderRef.current;
-    if (!recorder) return;
-    if (recTimerRef.current !== null) { clearInterval(recTimerRef.current); recTimerRef.current = null; }
-    try {
-      const result = await recorder.stop();
-      setIsRecording(false);
-      setRecDurationMs(0);
-      if (recordAudioDestRef.current) {
-        audioManagerRef.current?.getAnalyser()?.analyser.disconnect(recordAudioDestRef.current);
-        recordAudioDestRef.current = null;
-      }
-      // Clean up worker and audio forwarding interval
-      if (recAudioIntervalRef.current !== null) {
-        clearInterval(recAudioIntervalRef.current);
-        recAudioIntervalRef.current = null;
-      }
-      recWorkerRef.current?.postMessage({ type: 'stop' });
-      recWorkerRef.current?.terminate();
-      recWorkerRef.current = null;
-      activeRecorderRef.current = null;
-      const ext = result.mimeType.includes('mp4') ? 'mp4' : 'webm';
-      const url = URL.createObjectURL(result.blob);
-      triggerDownload(url, `visiomuson-${Date.now()}.${ext}`);
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    } catch (err) { console.error('Recording failed:', err); }
-  }, []);
-
-  const handleRecordToggle = useCallback(() => {
-    const active = activeRecorderRef.current ?? recorderRef.current;
-    if (active?.getState() === 'recording') { stopRecording(); } else { startRecording(); }
-  }, [startRecording, stopRecording]);
+  const {
+    isRecording,
+    recDurationMs,
+    handleExport,
+    handleLocalExport,
+    handleRecordToggle,
+    renderSettings,
+  } = useRenderAndRecording({
+    user,
+    projectId: currentProject?.id ?? null,
+    projectName,
+    untitledProjectName: t('untitledProject'),
+    loginRequiredMessage: t('loginToSave'),
+    showToast,
+    notifyRenderStarted,
+    notifyRenderFailed,
+    setLocalRenderState,
+    resolveAudioFile,
+    layers,
+    transform,
+    backgroundColor,
+    sensitivity,
+    smoothing,
+    timelineMode,
+    aspectRatio,
+    exportResolution,
+    recordQuality,
+    recordFps,
+    serverExportFps,
+    audioManagerRef,
+    visualSettingsRef,
+    timelineModeRef,
+    currentTimeRef,
+    recorderRef,
+    recordingWorkerRef: recWorkerRef,
+  });
 
   const handleFullscreen = useCallback(() => {
     const wrapper = canvasRef.current?.parentElement;
@@ -927,32 +751,6 @@ export default function App() {
     isDirtyRef,
   });
 
-  const renderResH = RESOLUTION_HEIGHTS[exportResolution] ?? 1080;
-  const renderAr = parseRatio(aspectRatio) ?? [16, 9];
-  const renderResW = Math.round(renderResH * renderAr[0] / renderAr[1]);
-  const renderW = renderResW % 2 === 0 ? renderResW : renderResW - 1;
-  const renderH = renderResH % 2 === 0 ? renderResH : renderResH - 1;
-  const renderLayers = layers.filter(layer => layer.visible !== false);
-
-  const serverVideoBitrate = recordQuality !== 'auto'
-    ? (QUALITY_BITRATES[exportResolution]?.[recordQuality] ?? 8_000_000)
-    : 8_000_000;
-
-  const renderSettings: RenderSettings = {
-    layers: renderLayers,
-    transform: transform as unknown as Record<string, unknown>,
-    backgroundColor,
-    sensitivity,
-    smoothing,
-    resolution: exportResolution,
-    fps: serverExportFps,
-    quality: recordQuality,
-    videoBitrate: serverVideoBitrate,
-    width: renderW,
-    height: renderH,
-    timelineMode,
-  };
-
   const handleProjectClear = () => {
     setCurrentProject(null);
     setProjectName('');
@@ -1095,5 +893,7 @@ export default function App() {
     </div>
   );
 }
+
+
 
 

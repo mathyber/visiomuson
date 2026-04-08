@@ -28,14 +28,17 @@
 ```
 musiclights/
 ├── frontend/src/
-│   ├── App.tsx                    # Всё состояние приложения (~2300 строк)
+│   ├── App.tsx                    # Редакторный orchestrator (state + wiring, ~900 строк)
 │   ├── api/client.ts              # Типы и fetch-обёртки для API
 │   ├── audio/                     # Web Audio API, AudioSourceManager
 │   ├── auth/                      # AuthContext, login/register потоки
 │   ├── components/                # Sidebar, CanvasArea, ExportPanel, модалки
+│   ├── hooks/useRenderAndRecording.ts # Экспорт/запись + render settings
 │   ├── i18n/index.tsx             # 183 ключа, EN + RU
+│   ├── layers/layerFactories.ts   # Фабрики слоёв (effect/image/text)
 │   ├── offline/OfflineRenderWorker.ts  # WebCodecs экспорт
 │   ├── pages/                     # Страницы роутера
+│   ├── render/exportOptions.ts    # Типы и битрейты export/record
 │   ├── visualizer/
 │   │   ├── VisualizerEngine.ts    # RAF рендеринг (main thread)
 │   │   ├── VisualizerWorker.ts    # Web Worker рендеринг (запись)
@@ -342,13 +345,18 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 ---
 
-### 6. `App.tsx` — 2300+ строк со всем состоянием
+### 6. `App.tsx` — всё ещё крупный orchestrator (~900 строк)
 
 **Где:** `frontend/src/App.tsx`
 
-**Выглядит как:** нарушение SRP, "God component".
+**Выглядит как:** всё ещё высокий уровень связности, но уже не "всё в одном".
 
-**Причина:** приложение плотно связано: аудиосостояние влияет на рендеринг, рендеринг влияет на UI, UI меняет аудиосостояние — всё в одном цикле. Разбивка на несколько контекстов без тщательной декомпозиции может привести к stale closures и проблемам с синхронизацией. Это технический долг, который осознанно не трогали.
+**Статус на апрель 2026:** из `App.tsx` уже вынесены:
+- `useRenderAndRecording` — серверный экспорт, локальный export, recording toggle и сборка `renderSettings`
+- `render/exportOptions.ts` — типы `ExportResolution`/`RecordFps` и таблицы битрейтов/разрешений
+- `layers/layerFactories.ts` — фабрики `createDefaultEffectLayer` и `createLayerByType`
+
+**Причина остаточной сложности:** аудио/рендер/UI по-прежнему сильно связаны по времени и side effects. Следующий безопасный шаг — выделять группами (routing/project loading, autosave/history, layer mutations), не ломая синхронизацию с worker и audio engine.
 
 ---
 
