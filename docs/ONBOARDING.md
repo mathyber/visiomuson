@@ -34,6 +34,7 @@ musiclights/
 │   ├── auth/                      # AuthContext, login/register потоки
 │   ├── components/                # Sidebar, CanvasArea, ExportPanel, модалки
 │   ├── hooks/useRenderAndRecording.ts # Экспорт/запись + render settings
+│   ├── hooks/useVisualHistory.ts  # Undo/Redo, dirty-state, debounced history
 │   ├── i18n/index.tsx             # 183 ключа, EN + RU
 │   ├── layers/layerFactories.ts   # Фабрики слоёв (effect/image/text)
 │   ├── offline/OfflineRenderWorker.ts  # WebCodecs экспорт
@@ -353,6 +354,7 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 **Статус на апрель 2026:** из `App.tsx` уже вынесены:
 - `useRenderAndRecording` — серверный экспорт, локальный export, recording toggle и сборка `renderSettings`
+- `useVisualHistory` — debounced snapshots, `isDirty`, `undo/redo`, reset после внешней загрузки состояния
 - `render/exportOptions.ts` — типы `ExportResolution`/`RecordFps` и таблицы битрейтов/разрешений
 - `layers/layerFactories.ts` — фабрики `createDefaultEffectLayer` и `createLayerByType`
 

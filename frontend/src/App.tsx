@@ -26,6 +26,7 @@ import { useAudioFileDrop } from './hooks/useAudioFileDrop.js';
 import { useProjectRouting } from './hooks/useProjectRouting.js';
 import { useInlineImageUpload } from './hooks/useInlineImageUpload.js';
 import { useRenderAndRecording } from './hooks/useRenderAndRecording.js';
+import { useVisualHistory, type VisualSnapshot } from './hooks/useVisualHistory.js';
 import {
   type ExportResolution,
   type RecordFps,
@@ -33,15 +34,6 @@ import {
   type RecordQuality,
 } from './render/exportOptions.js';
 import { createDefaultEffectLayer, createLayerByType, type LayerKind } from './layers/layerFactories.js';
-
-type VisualSnapshot = {
-  layers: Layer[];
-  backgroundColor: string;
-  sensitivity: number;
-  smoothing: number;
-  aspectRatio: AspectRatio;
-  transform: EffectTransform;
-};
 
 const HISTORY_MAX = 50;
 
@@ -144,14 +136,18 @@ export default function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Undo history
-  const historyRef = useRef<VisualSnapshot[]>([
-    { layers, backgroundColor, sensitivity, smoothing, aspectRatio, transform },
-  ]);
-  const historyIdxRef = useRef(0);
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const isDirtyRef = useRef(false);
-  const isFirstDebounceRef = useRef(true);
+  const {
+    debounceTimerRef,
+    isDirtyRef,
+    markDirty,
+    markPristine,
+    resetForExternalState,
+    undo,
+    redo,
+  } = useVisualHistory({
+    snapshot: { layers, backgroundColor, sensitivity, smoothing, aspectRatio, transform },
+    historyMax: HISTORY_MAX,
+  });
 
   // Server-side render job — state lives in RenderStatusContext
   const {
@@ -171,36 +167,6 @@ export default function App() {
   useEffect(() => {
     visualSettingsRef.current = { layers, transform, backgroundColor };
   }, [layers, transform, backgroundColor]);
-
-  // Push a debounced snapshot to undo history on every visual change
-  useEffect(() => {
-    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
-    debounceTimerRef.current = setTimeout(() => {
-      debounceTimerRef.current = null;
-      const snapshot: VisualSnapshot = { layers, backgroundColor, sensitivity, smoothing, aspectRatio, transform };
-      const h = historyRef.current;
-      const idx = historyIdxRef.current;
-      const last = h[idx];
-      if (!(last &&
-        last.layers === snapshot.layers &&
-        last.backgroundColor === snapshot.backgroundColor &&
-        last.sensitivity === snapshot.sensitivity &&
-        last.smoothing === snapshot.smoothing &&
-        last.aspectRatio === snapshot.aspectRatio &&
-        last.transform === snapshot.transform
-      )) {
-        h.splice(idx + 1);
-        h.push(snapshot);
-        if (h.length > HISTORY_MAX) h.splice(0, h.length - HISTORY_MAX);
-        historyIdxRef.current = h.length - 1;
-      }
-      if (!isFirstDebounceRef.current) {
-        isDirtyRef.current = true;
-      } else {
-        isFirstDebounceRef.current = false;
-      }
-    }, 400);
-  }, [layers, backgroundColor, sensitivity, smoothing, aspectRatio, transform]);
 
   const { t } = useT();
 
@@ -299,14 +265,14 @@ export default function App() {
       loadedUrlRef.current = null;
       loadedUrlTrackNameRef.current = '';
       pendingAudioUploadRef.current = file;
-      isDirtyRef.current = true;
+      markDirty();
       demoAudioUrl.current = null;
       setTrackName(file.name.replace(/\.[^/.]+$/, ''));
       setIsPlaying(false);
     } catch {
       showToast(t('failedToLoadAudio'));
     }
-  }, [t, showToast]);
+  }, [t, showToast, markDirty]);
 
   const restorePrimaryAudioSource = useCallback(async (
     am: AudioSourceManager,
@@ -621,10 +587,7 @@ export default function App() {
     }
     setTimelineMode(typeof s.timelineMode === 'boolean' ? s.timelineMode : false);
     setCurrentProject(project);
-    historyRef.current = [];
-    historyIdxRef.current = 0;
-    isDirtyRef.current = false;
-    isFirstDebounceRef.current = true;
+    resetForExternalState();
     // Restore audio from server if available
     pendingAudioUploadRef.current = null;
     loadedFileRef.current = null;
@@ -649,7 +612,7 @@ export default function App() {
       demoAudioUrl.current = null;
       setTrackName('');
     }
-  }, [applyVisualSnapshot]);
+  }, [applyVisualSnapshot, resetForExternalState]);
 
   const handleProjectNavigate = useCallback(async (id: string) => {
     navigate(`/projects/${id}`);
@@ -690,13 +653,13 @@ export default function App() {
     const settings = buildProjectSettings(uploadedLayers);
     const updated = await api.projects.update(project.id, { name, settings });
     setCurrentProject(updated);
-    isDirtyRef.current = false;
+    markPristine();
 
     // Fire-and-forget thumbnail upload — non-blocking
     visualizerRef.current?.snapshotAsync()
       .then(blob => api.projects.uploadThumbnail(project.id, blob))
       .catch(() => {});
-  }, [user, buildProjectSettings, ensureProjectForSave, uploadInlineImages, showToast, t]);
+  }, [user, buildProjectSettings, ensureProjectForSave, uploadInlineImages, showToast, t, markPristine]);
 
   const handleAutoSave = useCallback(async () => {
     if (!isDirtyRef.current || !currentProject || !user || isDemoModeRef.current) return;
@@ -705,20 +668,12 @@ export default function App() {
   }, [currentProject, user, projectName, handleProjectSave]);
 
   const handleUndo = useCallback(() => {
-    const h = historyRef.current;
-    const idx = historyIdxRef.current;
-    if (idx < 1) return;
-    historyIdxRef.current = idx - 1;
-    applyVisualSnapshot(h[idx - 1]);
-  }, [applyVisualSnapshot]);
+    undo(applyVisualSnapshot);
+  }, [undo, applyVisualSnapshot]);
 
   const handleRedo = useCallback(() => {
-    const h = historyRef.current;
-    const idx = historyIdxRef.current;
-    if (idx >= h.length - 1) return;
-    historyIdxRef.current = idx + 1;
-    applyVisualSnapshot(h[idx + 1]);
-  }, [applyVisualSnapshot]);
+    redo(applyVisualSnapshot);
+  }, [redo, applyVisualSnapshot]);
 
   const handleGlobalSave = useCallback(async () => {
     if (!user) return;
@@ -764,9 +719,7 @@ export default function App() {
     setTransform({ ...DEFAULT_TRANSFORM });
     audioManagerRef.current?.setSensitivity(1);
     audioManagerRef.current?.setSmoothing(0.8);
-    historyRef.current = [];
-    isDirtyRef.current = false;
-    isFirstDebounceRef.current = true;
+    resetForExternalState();
     navigate('/new');
   };
 
