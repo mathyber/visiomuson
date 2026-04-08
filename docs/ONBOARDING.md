@@ -90,9 +90,28 @@ npm run dev:backend:worker # backend render worker
 # Production
 npm run build:all
 npm run start             # backend web + backend render worker
+
+# Проверки (базовый контур на 2026-04-08)
+npm run test              # сейчас алиас на test:smoke
+npm run test:smoke        # API smoke: health/config/unauthorized auth
+npm run test:e2e          # текущий ad-hoc auth e2e (не CI-friendly)
 ```
 
-Frontend проксирует `/api/*` на `:3001` через Vite proxy.
+Frontend проксирует `/api/*` на `:43119` через Vite proxy.
+
+## CI (актуально)
+
+В репозитории добавлен workflow: `.github/workflows/ci.yml`.
+
+Текущий pipeline:
+- install зависимостей (root + frontend + backend)
+- `npm --prefix frontend run build`
+- `npm --prefix backend run build`
+- запуск backend и `npm run test:smoke`
+
+Ограничение на текущий момент:
+- обязательный merge gate (branch protection rule) на GitHub нужно включать отдельно в настройках репозитория.
+- подробности по настройке и troubleshooting: `docs/CI.md`.
 
 ---
 

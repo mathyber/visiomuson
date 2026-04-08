@@ -233,6 +233,17 @@
 
 ## Практический план до появления production-сервера
 
+### Статус реализации (обновлено: 2026-04-08)
+
+- Неделя 1 (частично выполнено):
+  - Добавлен CI workflow: `.github/workflows/ci.yml`
+  - В CI добавлены шаги: install root/frontend/backend, `frontend build`, `backend build`, API smoke
+  - Добавлены test scripts в корневой `package.json`: `test`, `test:e2e`, `test:smoke`
+  - Добавлен базовый smoke-тест API: `tests/smoke/api-smoke.mjs` (проверки `/api/health`, `/api/config`, `401` для `/api/auth/me`)
+- Что еще не закрыто внутри Недели 1:
+  - PR protection rule на уровне GitHub-репозитория (запрет merge в `main` без зеленого CI)
+  - CI-friendly e2e для auth (текущий `tests/auth/auth.spec.mjs` остается ad-hoc и требует отдельной стабилизации)
+
 ### Фаза A — делаем сейчас (без прод-сервера)
 
 1. CI + quality gate
