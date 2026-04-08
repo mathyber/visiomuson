@@ -61,9 +61,9 @@ export default function ProfileTab() {
     { to: '/privacy', label: 'Privacy Policy' },
     { to: '/terms', label: 'Terms of Service' },
     { to: '/cookies', label: 'Cookie Policy' },
-    { to: '/data-rights', label: lang === 'ru' ? 'Права субъекта данных' : 'Data Subject Rights' },
+    { to: '/data-rights', label: lang === 'ru' ? 'РџСЂР°РІР° СЃСѓР±СЉРµРєС‚Р° РґР°РЅРЅС‹С…' : 'Data Subject Rights' },
     { to: '/security', label: 'Security' },
-    { to: '/copyright', label: lang === 'ru' ? 'Авторские права' : 'Copyright' },
+    { to: '/copyright', label: lang === 'ru' ? 'РђРІС‚РѕСЂСЃРєРёРµ РїСЂР°РІР°' : 'Copyright' },
   ];
 
   return (
@@ -129,7 +129,7 @@ export default function ProfileTab() {
           )}
 
           <button className="btn-full" type="submit" disabled={pwSubmitting}>
-            {pwSubmitting ? '…' : t('changePassword')}
+            {pwSubmitting ? 'вЂ¦' : t('changePassword')}
           </button>
         </form>
       </section>
@@ -174,3 +174,4 @@ export default function ProfileTab() {
     </div>
   );
 }
+
