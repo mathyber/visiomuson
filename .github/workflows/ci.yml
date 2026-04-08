@@ -41,4 +41,19 @@ jobs:
           npm --prefix backend exec tsx src/index.ts > backend-smoke.log 2>&1 &
           BACKEND_PID=$!
           trap "kill $BACKEND_PID" EXIT
+
+          # Wait for backend to accept connections (max 60s).
+          for i in {1..60}; do
+            if curl -fsS http://127.0.0.1:43119/api/health >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          # Fail fast with a clear error if backend did not start.
+          curl -fsS http://127.0.0.1:43119/api/health >/dev/null
           npm run test:smoke
+
+      - name: Print backend smoke log on failure
+        if: failure()
+        run: cat backend-smoke.log || true
