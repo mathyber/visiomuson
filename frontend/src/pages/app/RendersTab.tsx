@@ -3,6 +3,7 @@ import { Download, Trash2, Film } from 'lucide-react';
 import { api } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
+import Loader from '../../components/Loader.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
 const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
@@ -105,7 +106,11 @@ export default function RendersTab() {
         <p>{t('rendersInfoDelete')}</p>
       </div>
 
-      {loading && <div className="dashboard-empty">{t('loading')}</div>}
+      {loading && (
+        <div className="dashboard-empty">
+          <Loader label={t('loading')} />
+        </div>
+      )}
 
       {!loading && sortedItems.length === 0 && (
         <div className="dashboard-empty">{t('noRenders')}</div>

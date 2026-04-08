@@ -8,6 +8,7 @@ import { useToast } from './Toast.js';
 import Modal from './Modal.js';
 import DangerConfirmContent from './DangerConfirmContent.js';
 import { useTopBarSlot } from './TopBarSlotContext.js';
+import Loader from './Loader.js';
 interface Props {
   currentProject: Project | null;
   projectName: string;
@@ -143,7 +144,11 @@ export default function ProjectTopBarActions({
           </button>
           {projectsOpen && (
             <div className="topbar-dropdown scroll-pane">
-              {loadingList && <div className="topbar-dropdown-empty">вЂ¦</div>}
+              {loadingList && (
+                <div className="topbar-dropdown-empty">
+                  <Loader compact label={t('loading')} />
+                </div>
+              )}
               {!loadingList && projects.length === 0 && (
                 <div className="topbar-dropdown-empty">{t('noProjects')}</div>
               )}

@@ -108,28 +108,44 @@ html, body, #root {
   position: relative;
 }
 
-.project-loading-overlay {
+.loader {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.loader--compact {
+  gap: 8px;
+  font-size: 12px;
+}
+
+.loader--overlay {
   position: absolute;
   inset: 0;
   z-index: 300;
   background: color-mix(in srgb, var(--bg) 78%, transparent);
   backdrop-filter: blur(2px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
+  color: var(--text);
   font-size: 14px;
   font-weight: 600;
-  color: var(--text);
 }
 
-.project-loading-spinner {
+.loader-spinner {
   width: 14px;
   height: 14px;
   border: 2px solid var(--accent);
   border-top-color: transparent;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
+}
+
+.loader--compact .loader-spinner {
+  width: 12px;
+  height: 12px;
+  border-width: 1.5px;
 }
 
 /* ============================================================

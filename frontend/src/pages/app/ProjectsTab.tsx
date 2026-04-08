@@ -4,6 +4,7 @@ import { FilePlus, Music, Clock, Trash2 } from 'lucide-react';
 import { api, type ProjectSummary } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
+import Loader from '../../components/Loader.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
 const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
@@ -61,7 +62,9 @@ export default function ProjectsTab() {
       </div>
 
       {loading && (
-        <div className="dashboard-empty">{t('loading')}</div>
+        <div className="dashboard-empty">
+          <Loader label={t('loading')} />
+        </div>
       )}
 
       {!loading && (

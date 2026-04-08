@@ -19,6 +19,7 @@ import { TopBarSlot } from './components/TopBarSlotContext.js';
 import { useRenderStatus } from './components/RenderStatusContext.js';
 import LayerTimeline from './components/LayerTimeline.js';
 import SidebarToggle from './components/SidebarToggle.js';
+import Loader from './components/Loader.js';
 import { usePersistentSidebarState } from './hooks/usePersistentSidebarState.js';
 import { useEditorHotkeys } from './hooks/useEditorHotkeys.js';
 import { useAudioFileDrop } from './hooks/useAudioFileDrop.js';
@@ -851,10 +852,7 @@ export default function App() {
           />
         </div>
         {isProjectLoading && (
-          <div className="project-loading-overlay" role="status" aria-live="polite">
-            <span className="project-loading-spinner" aria-hidden="true" />
-            <span>{t('loading')}</span>
-          </div>
+          <Loader variant="overlay" label={t('loading')} />
         )}
       </div>
     </div>

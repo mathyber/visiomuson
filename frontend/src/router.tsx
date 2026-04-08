@@ -2,6 +2,8 @@ import { lazy, Suspense } from 'react';
 import { createBrowserRouter, RouterProvider, Outlet, Navigate } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext.js';
 import RootLayout from './components/RootLayout.js';
+import Loader from './components/Loader.js';
+import { useT } from './i18n/index.js';
 
 const App = lazy(() => import('./App.js'));
 const AppPage = lazy(() => import('./pages/AppPage.js'));
@@ -16,9 +18,18 @@ const SecurityPage = lazy(() => import('./pages/SecurityPage.js'));
 
 function withSuspense(element: React.ReactNode) {
   return (
-    <Suspense fallback={<div className="dashboard-empty">Loading...</div>}>
+    <Suspense fallback={<SuspenseFallback />}>
       {element}
     </Suspense>
+  );
+}
+
+function SuspenseFallback() {
+  const { t } = useT();
+  return (
+    <div className="dashboard-empty">
+      <Loader label={t('loading')} />
+    </div>
   );
 }
 
