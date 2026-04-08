@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { triggerDownload } from './utils/download.js';
 import { AudioSourceManager } from './audio/AudioSourceManager.js';
 import { VisualizerEngine } from './visualizer/VisualizerEngine.js';
@@ -23,6 +22,10 @@ import ProjectTopBarActions from './components/ProjectTopBarActions.js';
 import { TopBarSlot } from './components/TopBarSlotContext.js';
 import { useRenderStatus } from './components/RenderStatusContext.js';
 import LayerTimeline from './components/LayerTimeline.js';
+import SidebarToggle from './components/SidebarToggle.js';
+import { usePersistentSidebarState } from './hooks/usePersistentSidebarState.js';
+import { useEditorHotkeys } from './hooks/useEditorHotkeys.js';
+import { useAudioFileDrop } from './hooks/useAudioFileDrop.js';
 
 export type ExportResolution = 'screen' | '720p' | '1080p' | '1440p' | '4k';
 export type RecordFps = 30 | 60;
@@ -51,6 +54,55 @@ const QUALITY_BITRATES: Record<ExportResolution, Record<Exclude<RecordQuality, '
   '1440p':  { high: 24_000_000, ultra: 48_000_000 },
   '4k':     { high: 40_000_000, ultra: 80_000_000 },
 };
+
+function createDefaultEffectLayer(id = 'default'): Layer {
+  return {
+    id,
+    layerType: 'effect',
+    effect: 'spectrum',
+    palette: 'neon',
+    opacity: 1,
+    blendMode: 'source-over',
+    transform: { ...DEFAULT_TRANSFORM },
+    visible: true,
+  };
+}
+
+function createLayerByType(type: 'effect' | 'image' | 'text'): Layer {
+  const base = { id: crypto.randomUUID(), opacity: 1, transform: { ...DEFAULT_TRANSFORM }, visible: true };
+  if (type === 'image') {
+    return {
+      ...base,
+      layerType: 'image',
+      blendMode: 'source-over',
+      fit: 'contain',
+      pulse: false,
+      pulseIntensity: 0.3,
+    };
+  }
+  if (type === 'text') {
+    return {
+      ...base,
+      layerType: 'text',
+      blendMode: 'source-over',
+      text: 'Text',
+      fontFamily: 'Arial',
+      fontSize: 64,
+      fontWeight: 'normal',
+      textColor: '#ffffff',
+      textAlign: 'center',
+      pulse: false,
+      pulseIntensity: 0.3,
+    };
+  }
+  return {
+    ...base,
+    layerType: 'effect',
+    blendMode: 'source-over',
+    effect: 'spectrum',
+    palette: 'neon',
+  };
+}
 
 export default function App() {
   const { showToast } = useToast();
@@ -83,14 +135,11 @@ export default function App() {
   const [duration, setDuration] = useState(0);
   const [trackName, setTrackName] = useState('');
   const [sourceType, setSourceType] = useState<AudioSourceType>('none');
-  const [isDragOver, setIsDragOver] = useState(false);
   const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
-  const [leftSidebarOpen, setLeftSidebarOpen] = useState(() => localStorage.getItem('sidebar-left') !== 'false');
-  const [rightSidebarOpen, setRightSidebarOpen] = useState(() => localStorage.getItem('sidebar-right') !== 'false');
+  const { isOpen: leftSidebarOpen, toggle: toggleLeftSidebar } = usePersistentSidebarState('sidebar-left');
+  const { isOpen: rightSidebarOpen, toggle: toggleRightSidebar } = usePersistentSidebarState('sidebar-right');
   // Visual settings
-  const [layers, setLayers] = useState<Layer[]>([
-    { id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM }, visible: true },
-  ]);
+  const [layers, setLayers] = useState<Layer[]>([createDefaultEffectLayer()]);
   const [volume, setVolume] = useState(() => {
     const saved = localStorage.getItem('ml_volume');
     return saved !== null ? parseFloat(saved) : 1;
@@ -314,22 +363,49 @@ export default function App() {
     }
   }, [t, showToast]);
 
+  const restorePrimaryAudioSource = useCallback(async (
+    am: AudioSourceManager,
+    options?: { setTrackNameFromFile?: boolean; clearTrackNameIfNone?: boolean },
+  ) => {
+    const setTrackFromFile = options?.setTrackNameFromFile ?? false;
+    const clearTrackNameIfNone = options?.clearTrackNameIfNone ?? false;
+    if (loadedFileRef.current) {
+      await am.loadFile(loadedFileRef.current);
+      if (setTrackFromFile) {
+        setTrackName(loadedFileRef.current.name.replace(/\.[^/.]+$/, ''));
+      }
+      return;
+    }
+    if (loadedUrlRef.current) {
+      await am.loadUrl(loadedUrlRef.current);
+      setTrackName(loadedUrlTrackNameRef.current);
+      return;
+    }
+    const demoUrl = demoAudioUrl.current;
+    if (demoUrl) {
+      await am.loadUrl(demoUrl);
+      setTrackName(t('demoTrackName'));
+      return;
+    }
+    if (clearTrackNameIfNone) {
+      setTrackName('');
+    }
+  }, [t]);
+
   const handleDisplayToggle = useCallback(async () => {
     const am = audioManagerRef.current;
     if (!am) return;
     if (sourceType === 'display') {
       await am.stopAll();
-      if (loadedFileRef.current) {
-        await am.loadFile(loadedFileRef.current);
-      } else if (loadedUrlRef.current) {
-        await am.loadUrl(loadedUrlRef.current);
-        setTrackName(loadedUrlTrackNameRef.current);
-      } else {
-        const demoUrl = demoAudioUrl.current ?? '/demo.mp3';
+      const hadSourceBefore = Boolean(loadedFileRef.current || loadedUrlRef.current || demoAudioUrl.current);
+      if (!hadSourceBefore) {
+        const demoUrl = '/demo.mp3';
         demoAudioUrl.current = demoUrl;
         await am.loadUrl(demoUrl);
         if (!trackName) setTrackName(t('demoTrackName'));
+        return;
       }
+      await restorePrimaryAudioSource(am);
     } else {
       try {
         await am.startDisplayAudio();
@@ -344,7 +420,7 @@ export default function App() {
         }
       }
     }
-  }, [sourceType, t, trackName]);
+  }, [sourceType, t, trackName, showToast, restorePrimaryAudioSource]);
 
   const handleMicToggle = useCallback(async () => {
     const am = audioManagerRef.current;
@@ -352,18 +428,7 @@ export default function App() {
     if (isMicActive) {
       await am.stopAll();
       setIsMicActive(false);
-      if (loadedFileRef.current) {
-        await am.loadFile(loadedFileRef.current);
-        setTrackName(loadedFileRef.current.name.replace(/\.[^/.]+$/, ''));
-      } else if (loadedUrlRef.current) {
-        await am.loadUrl(loadedUrlRef.current);
-        setTrackName(loadedUrlTrackNameRef.current);
-      } else if (demoAudioUrl.current) {
-        await am.loadUrl(demoAudioUrl.current);
-        setTrackName(t('demoTrackName'));
-      } else {
-        setTrackName('');
-      }
+      await restorePrimaryAudioSource(am, { setTrackNameFromFile: true, clearTrackNameIfNone: true });
     } else {
       try {
         await am.startMicrophone();
@@ -372,7 +437,7 @@ export default function App() {
         showToast(t('micDenied'));
       }
     }
-  }, [isMicActive, t, showToast]);
+  }, [isMicActive, t, showToast, restorePrimaryAudioSource]);
 
   const handlePlayPause = useCallback(async () => {
     const am = audioManagerRef.current;
@@ -414,16 +479,7 @@ export default function App() {
   }, []);
 
   const handleLayerAdd = useCallback((type: 'effect' | 'image' | 'text' = 'effect') => {
-    setLayers(prev => {
-            const base = { id: crypto.randomUUID(), opacity: 1, transform: { ...DEFAULT_TRANSFORM }, visible: true };
-      if (type === 'image') {
-        return [...prev, { ...base, layerType: 'image' as const, blendMode: 'source-over', fit: 'contain' as const, pulse: false, pulseIntensity: 0.3 }];
-      }
-      if (type === 'text') {
-        return [...prev, { ...base, layerType: 'text' as const, blendMode: 'source-over', text: 'Text', fontFamily: 'Arial', fontSize: 64, fontWeight: 'normal' as const, textColor: '#ffffff', textAlign: 'center' as const, pulse: false, pulseIntensity: 0.3 }];
-      }
-      return [...prev, { ...base, layerType: 'effect' as const, blendMode: 'source-over', effect: 'spectrum', palette: 'neon' }];
-    });
+    setLayers(prev => [...prev, createLayerByType(type)]);
   }, []);
 
   const handleLayerRemove = useCallback((id: string) => {
@@ -883,122 +939,31 @@ export default function App() {
     await handleProjectSave(projectName || t('untitledProject'));
   }, [user, projectName, handleProjectSave, t]);
 
-  // Stable ref trick for keyboard handler (avoids stale closures)
-  const handlersRef = useRef({ handlePlayPause, handleFullscreen, handleRecordToggle, handleUndo, handleRedo, handleGlobalSave, handleAutoSave, handleLayerCopy, handleLayerRemove });
-  const activeLayerRef = useRef<{ layers: Layer[]; activeLayerId: string | null }>({ layers, activeLayerId });
-  useEffect(() => {
-    handlersRef.current = { handlePlayPause, handleFullscreen, handleRecordToggle, handleUndo, handleRedo, handleGlobalSave, handleAutoSave, handleLayerCopy, handleLayerRemove };
+  const handleInvalidDrop = useCallback(() => {
+    showToast(t('pleaseDropAudio'));
+  }, [showToast, t]);
+
+  const { isDragOver } = useAudioFileDrop({
+    onAudioFileDrop: handleFileLoad,
+    onInvalidFileDrop: handleInvalidDrop,
   });
-  useEffect(() => {
-    activeLayerRef.current = { layers, activeLayerId };
-  }, [layers, activeLayerId]);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const isInputFocused = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement;
-      const h = handlersRef.current;
-
-      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
-        e.preventDefault();
-        h.handleGlobalSave();
-        return;
-      }
-
-      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
-        e.preventDefault();
-        h.handleUndo();
-        return;
-      }
-
-      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') {
-        e.preventDefault();
-        h.handleRedo();
-        return;
-      }
-
-      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyD') {
-        e.preventDefault();
-        const { layers: ls, activeLayerId: aid } = activeLayerRef.current;
-        const layer = ls.find(l => l.id === aid);
-        if (layer) h.handleLayerCopy(layer);
-        return;
-      }
-
-      if (isInputFocused) return;
-
-      switch (e.code) {
-        case 'Space': e.preventDefault(); h.handlePlayPause(); break;
-        case 'KeyF': h.handleFullscreen(); break;
-        case 'KeyR': h.handleRecordToggle(); break;
-        case 'Delete': {
-          const { layers: ls, activeLayerId: aid } = activeLayerRef.current;
-          if (aid && ls.length > 1) h.handleLayerRemove(aid);
-          break;
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  // Auto-save every 3s if dirty and project exists
-  useEffect(() => {
-    const interval = setInterval(() => {
-      handlersRef.current.handleAutoSave();
-    }, 3000);
-    return () => clearInterval(interval);
-  }, []);
-
-  // Block page unload if there are unsaved changes
-  useEffect(() => {
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (!isDirtyRef.current) return;
-      e.preventDefault();
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, []);
-
-  // Drag and drop
-  useEffect(() => {
-    let dragCounter = 0;
-    const isFileDrag = (e: DragEvent) => {
-      const types = Array.from(e.dataTransfer?.types ?? []);
-      return types.includes('Files');
-    };
-    const onDragEnter = (e: DragEvent) => {
-      if (!isFileDrag(e)) return;
-      e.preventDefault();
-      dragCounter++;
-      setIsDragOver(true);
-    };
-    const onDragLeave = () => {
-      if (dragCounter <= 0) return;
-      dragCounter--;
-      if (dragCounter <= 0) { dragCounter = 0; setIsDragOver(false); }
-    };
-    const onDragOver = (e: DragEvent) => {
-      if (!isFileDrag(e)) return;
-      e.preventDefault();
-    };
-    const onDrop = (e: DragEvent) => {
-      if (!isFileDrag(e)) return;
-      e.preventDefault(); dragCounter = 0; setIsDragOver(false);
-      const file = e.dataTransfer?.files[0];
-      if (file?.type.startsWith('audio/')) { handleFileLoad(file); }
-      else if (file) { showToast(t('pleaseDropAudio')); }
-    };
-    document.addEventListener('dragenter', onDragEnter);
-    document.addEventListener('dragleave', onDragLeave);
-    document.addEventListener('dragover', onDragOver);
-    document.addEventListener('drop', onDrop);
-    return () => {
-      document.removeEventListener('dragenter', onDragEnter);
-      document.removeEventListener('dragleave', onDragLeave);
-      document.removeEventListener('dragover', onDragOver);
-      document.removeEventListener('drop', onDrop);
-    };
-  }, [handleFileLoad, t]);
+  useEditorHotkeys({
+    handlers: {
+      handlePlayPause,
+      handleFullscreen,
+      handleRecordToggle,
+      handleUndo,
+      handleRedo,
+      handleGlobalSave,
+      handleAutoSave,
+      handleLayerCopy,
+      handleLayerRemove,
+    },
+    layers,
+    activeLayerId,
+    isDirtyRef,
+  });
 
   const renderResH = RESOLUTION_HEIGHTS[exportResolution] ?? 1080;
   const renderAr = parseRatio(aspectRatio) ?? [16, 9];
@@ -1030,7 +995,7 @@ export default function App() {
     setCurrentProject(null);
     setProjectName('');
     setIsDemoMode(false);
-    setLayers([{ id: 'default', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 1, blendMode: 'source-over', transform: { ...DEFAULT_TRANSFORM }, visible: true }]);
+    setLayers([createDefaultEffectLayer()]);
     setBackgroundColor('#0a0a0f');
     setSensitivity(1);
     setSmoothing(0.8);
@@ -1098,13 +1063,13 @@ export default function App() {
             onTimelineModeChange={setTimelineMode}
           />
         </div>
-        <button
-          className="sidebar-toggle sidebar-toggle--left"
-          onClick={() => setLeftSidebarOpen(o => { const n = !o; localStorage.setItem('sidebar-left', String(n)); return n; })}
-          title={leftSidebarOpen ? t('hideLeftPanel') : t('showLeftPanel')}
-        >
-          {leftSidebarOpen ? <ChevronLeft size={11} /> : <ChevronRight size={11} />}
-        </button>
+        <SidebarToggle
+          side="left"
+          isOpen={leftSidebarOpen}
+          onToggle={toggleLeftSidebar}
+          titleWhenOpen={t('hideLeftPanel')}
+          titleWhenClosed={t('showLeftPanel')}
+        />
         <div id="canvas-column">
           <CanvasArea
             canvasRef={canvasRef}
@@ -1144,13 +1109,13 @@ export default function App() {
             onShowHotkeys={() => setShowHotkeysModal(true)}
           />
         </div>
-        <button
-          className="sidebar-toggle sidebar-toggle--right"
-          onClick={() => setRightSidebarOpen(o => { const n = !o; localStorage.setItem('sidebar-right', String(n)); return n; })}
-          title={rightSidebarOpen ? t('hideRightPanel') : t('showRightPanel')}
-        >
-          {rightSidebarOpen ? <ChevronRight size={11} /> : <ChevronLeft size={11} />}
-        </button>
+        <SidebarToggle
+          side="right"
+          isOpen={rightSidebarOpen}
+          onToggle={toggleRightSidebar}
+          titleWhenOpen={t('hideRightPanel')}
+          titleWhenClosed={t('showRightPanel')}
+        />
         <div className={`sidebar-wrapper sidebar-wrapper--right${rightSidebarOpen ? '' : ' closed'}`}>
           <LayersSidebar
             layers={layers}
