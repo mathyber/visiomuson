@@ -1,0 +1,232 @@
+# Visiomuson: что еще нужно сделать для стабилизации и readiness к production
+
+Дата аудита: 2026-04-08
+
+## Короткий вывод
+
+Проект уже можно собрать в production (`npm run build:all` проходит), и у него сильное функциональное ядро: редактор, auth, проекты, render worker, серверный экспорт, локальный экспорт, документация по фичам и ручной тест-план.
+
+Но до реально устойчивого production-состояния не хватает не столько новых фич, сколько инженерных гарантий: автоматических проверок, наблюдаемости, эксплуатационных процедур, прод-конфигурации и защиты от деградации данных/очередей/файлов.
+
+## Что блокирует production прямо сейчас
+
+### 1. Настроить реальную email-доставку
+
+- Сейчас production-ветка для писем не реализована: [backend/src/auth/email.ts](d:\my-projects\claude-code\musiclights\backend\src\auth\email.ts) в проде бросает ошибку `Email sending is not configured for production`.
+- Без этого в проде будут ломаться:
+  - подтверждение email
+  - сброс пароля
+- Что сделать:
+  - подключить SMTP/транзакционный провайдер
+  - вынести конфиг в env
+  - добавить retry/timeout и логирование неуспешной отправки
+
+### 2. Ввести CI с обязательными проверками на каждый merge
+
+- В репозитории нет `.github/workflows`, то есть нет автоматического quality gate.
+- Сейчас сборка и проверки зависят от ручного запуска.
+- Что сделать:
+  - добавить CI pipeline
+  - минимум: `frontend build`, `backend build`, smoke-тесты auth/api
+  - запретить merge в main без зеленого CI
+
+### 3. Добавить нормальный тестовый контур, а не только ручные сценарии
+
+- Есть подробный ручной тест-план в [docs/TEST_PLAN.md](d:\my-projects\claude-code\musiclights\docs\TEST_PLAN.md) и несколько Playwright-скриптов в [tests/auth/auth.spec.mjs](d:\my-projects\claude-code\musiclights\tests\auth\auth.spec.mjs), но:
+  - нет test scripts в `package.json`
+  - нет unit/integration тестов backend
+  - нет обязательного smoke/regression прогона перед релизом
+- Что сделать:
+  - добавить `test`, `test:e2e`, `test:smoke`
+  - покрыть auth, projects, render routes, queue recovery, TTL cleanup
+  - вынести auth e2e из ad-hoc скрипта в воспроизводимый CI-friendly сценарий
+
+### 4. Убрать inline-миграции БД и оформить управляемые migrations
+
+- Сейчас схема создается и дополняется прямо в рантайме в [backend/src/db/client.ts](d:\my-projects\claude-code\musiclights\backend\src\db\client.ts).
+- Для production это риск:
+  - нет версии схемы
+  - нет rollback strategy
+  - нет отдельного шага миграции при деплое
+- Что сделать:
+  - перейти на нормальные drizzle migrations
+  - добавить команду `migrate`
+  - описать процедуру deploy/rollback
+
+### 5. Настроить backups и recovery для SQLite и файлового хранилища
+
+- База и файлы лежат локально (`DB_PATH`, `UPLOADS_DIR`, `OUTPUTS_DIR`), но нет зафиксированной процедуры:
+  - резервного копирования
+  - проверки восстановления
+  - retention policy
+- Что сделать:
+  - nightly backup для SQLite
+  - backup uploads/output metadata или четкая политика, что именно восстанавливается
+  - документированный restore runbook
+
+## Что нужно сделать в ближайший спринт для стабилизации
+
+### 6. Ввести health/readiness checks уровня сервиса, а не только `ok: true`
+
+- Сейчас есть только простой health endpoint в [backend/src/index.ts](d:\my-projects\claude-code\musiclights\backend\src\index.ts).
+- Он не проверяет:
+  - доступность БД
+  - writable directories
+  - готовность render worker
+  - наличие ffmpeg
+- Что сделать:
+  - `/api/health` оставить как liveness
+  - добавить readiness endpoint
+  - включить проверку БД, директорий, ffmpeg и состояния worker loop
+
+### 7. Добавить наблюдаемость: structured logs, metrics, alerts
+
+- Логирование есть только на уровне Fastify logger и отдельных `console.error`.
+- Нет метрик и оповещений по:
+  - падениям render jobs
+  - stuck jobs
+  - росту очереди
+  - ошибкам auth/email
+- Что сделать:
+  - унифицировать structured logging
+  - считать job success/error/cancel ratios
+  - считать queue latency и worker throughput
+  - подключить алерты на частые ошибки и рост очереди
+
+### 8. Ограничить и валидировать не только аудио, но и image uploads
+
+- Для аудио есть server-side validation.
+- Для project images в [backend/src/projects/routes.ts](d:\my-projects\claude-code\musiclights\backend\src\projects\routes.ts) нет сопоставимой защиты по типу/размеру/безопасной обработке.
+- Что сделать:
+  - whitelist MIME/extensions
+  - лимит размера
+  - отказ от опасных или слишком тяжелых файлов
+  - отдельно решить политику по SVG
+
+### 9. Ввести quotas и lifecycle management для пользовательских файлов
+
+- Для render outputs есть TTL cleanup в [backend/src/render/routes.ts](d:\my-projects\claude-code\musiclights\backend\src\render\routes.ts), но этого недостаточно.
+- Нет общих ограничений на:
+  - объем файлов на пользователя
+  - количество проектов/jobs
+  - общий рост `uploads` и `outputs`
+- Что сделать:
+  - per-user quota
+  - cleanup abandoned uploads
+  - лимиты на параллельные job creation
+
+### 10. Защитить прод от залипания и перегруза render worker
+
+- Worker умеет recover stuck jobs при старте, это хорошо.
+- Но для production не хватает:
+  - явной retry policy
+  - dead-letter / quarantine для repeatedly failing jobs
+  - ограничений на тяжелые рендеры
+- Что сделать:
+  - лимитировать resolution/fps/bitrate по тарифу или профилю сервера
+  - ввести max render duration / max input length
+  - добавить причину фейла и операционные коды ошибок
+
+### 11. Зафиксировать production deployment contract
+
+- Есть [backend/.env.example](d:\my-projects\claude-code\musiclights\backend\.env.example), но этого мало для стабильной эксплуатации.
+- Нужны:
+  - полный список env
+  - пример prod-конфига
+  - инструкции по запуску web + worker
+  - процесс ротации секретов
+- Что сделать:
+  - добавить production runbook
+  - описать supervisor/process manager
+  - описать deploy sequence: build -> migrate -> restart web -> restart worker -> smoke
+
+## Что нужно сделать для качества кода и предсказуемости релизов
+
+### 12. Добавить lint/format/typecheck как отдельные обязательные команды
+
+- В проекте нет оформленного eslint/prettier контура, хотя в коде уже есть `eslint-disable` комментарии.
+- Что сделать:
+  - добавить `lint`, `lint:fix`, `typecheck`
+  - сделать их обязательными в CI
+
+### 13. Нормализовать release checklist
+
+- Сейчас знания размазаны по [docs/RELEASE_READINESS.md](d:\my-projects\claude-code\musiclights\docs\RELEASE_READINESS.md), [docs/ACTION_PLAN.md](d:\my-projects\claude-code\musiclights\docs\ACTION_PLAN.md) и [docs/TEST_PLAN.md](d:\my-projects\claude-code\musiclights\docs\TEST_PLAN.md).
+- Что сделать:
+  - собрать единый release checklist
+  - разделить: pre-deploy, deploy, post-deploy verification, rollback
+
+### 14. Упростить воспроизводимость локального и staging запуска
+
+- Нет Docker/compose-контура и нет staging-профиля.
+- Что сделать:
+  - либо добавить Docker для стандартного запуска
+  - либо четко зафиксировать поддерживаемый self-hosted путь
+  - завести staging окружение, максимально похожее на prod
+
+## Что полезно сделать после выхода в первый production
+
+### 15. Добавить защитные HTTP headers и security hardening
+
+- Стоит проверить и усилить:
+  - CSP
+  - `X-Frame-Options`
+  - `Referrer-Policy`
+  - `Permissions-Policy`
+- Это не единственный блокер, но для публичного продукта желательно закрыть до масштабирования трафика.
+
+### 16. Улучшить UX ошибок и операционные сообщения
+
+- Для production нужно, чтобы пользователь видел:
+  - понятные причины падения render job
+  - оставшееся время/состояние очереди
+  - различие между временной ошибкой и постоянной
+
+### 17. Снизить размер frontend bundle
+
+- Production build проходит, но Vite предупреждает о крупном чанке: `assets/index-*.js` около 626 kB.
+- Это не стоп-фактор, но это:
+  - замедляет cold start
+  - ухудшает UX на слабых устройствах
+- Что сделать:
+  - code splitting
+  - lazy loading тяжелых частей editor/export
+
+## Приоритетный порядок работ
+
+### P0 — перед реальным production
+
+- Настроить email delivery
+- Поднять CI
+- Ввести автотесты и smoke-пайплайн
+- Перевести БД на управляемые migrations
+- Настроить backup/restore
+
+### P1 — в ближайший спринт после этого
+
+- Readiness/health checks
+- Logs/metrics/alerts
+- Валидация image uploads
+- Quotas и cleanup policies
+- Deployment runbook
+- Lint/typecheck/formal release checklist
+
+### P2 — после первого стабильного запуска
+
+- Hardening security headers
+- Улучшение UX ошибок
+- Оптимизация bundle size
+- Staging/Docker, если нужен повторяемый self-hosted/deploy path
+
+## Итоговая оценка
+
+Сейчас проект выглядит как сильный pre-production продукт с хорошим feature coverage, но еще не как полноценно стабилизированный production service.
+
+Если делать прагматично, то основной фокус должен быть не на новых фичах, а на четырех вещах:
+
+- эксплуатация
+- автоматические проверки
+- надежность данных
+- наблюдаемость
+
+Именно это отделяет "проект можно запустить" от "проект можно безопасно держать в проде".
