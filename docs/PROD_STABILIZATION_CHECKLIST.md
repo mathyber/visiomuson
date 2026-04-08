@@ -249,6 +249,17 @@
   - Добавлен readiness endpoint: `GET /api/readiness` (DB, writable dirs, ffmpeg, worker heartbeat)
   - Добавлена валидация image uploads (MIME/extension/size, ограничение 10MB, политика SVG)
   - Добавлен heartbeat render worker для readiness-проверки
+- Неделя 3 (частично выполнено):
+  - Добавлены per-user quotas:
+    - лимит проектов на пользователя (`MAX_PROJECTS_PER_USER`)
+    - лимиты queued/processing render jobs (`MAX_QUEUED_RENDER_JOBS_PER_USER`, `MAX_PROCESSING_RENDER_JOBS_PER_USER`)
+  - Добавлены ограничения на тяжелые рендеры:
+    - `MAX_RENDER_WIDTH`, `MAX_RENDER_HEIGHT`, `MAX_RENDER_FPS`, `MAX_RENDER_VIDEO_BITRATE`
+  - Добавлена retry policy для render jobs:
+    - автоматический retry до `MAX_RENDER_RETRIES`
+    - quarantine при исчерпании попыток (`errorCode: QUARANTINED_MAX_RETRIES`)
+  - В API статусов рендера добавлены `errorCode` и `retryCount`
+  - Обновлен `backend/.env.example` новыми лимитами и параметрами retry
 - Важная заметка по совместимости SQLite:
   - В миграторе добавлен fallback для `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`, т.к. в некоторых сборках SQLite этот синтаксис не поддерживается.
   - Из-за этого backend больше не падает на `0002_auth_and_thumbnail_columns.sql` в таких окружениях.

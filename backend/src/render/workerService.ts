@@ -20,6 +20,7 @@ const WORKER_TICK_MS = 400;
 const CANCEL_CHECK_MS = 1000;
 const PROGRESS_PERSIST_MS = 1000;
 const HEARTBEAT_TICK_MS = 2000;
+const maxRetries = config.maxRenderRetries;
 
 const progressPersistTs = new Map<string, number>();
 const runningJobs = new Map<string, RunningJob>();
@@ -64,7 +65,17 @@ function scheduleThumbnail(jobId: string, outputPath: string): void {
     });
 }
 
-function persistPatch(jobId: string, patch: Partial<{ status: JobStatus; progress: number; error?: string; outputPath?: string }>): void {
+function classifyErrorCode(errorText: string): string {
+  const t = errorText.toLowerCase();
+  if (t.includes('ffmpeg')) return 'RENDER_FFMPEG_FAILED';
+  if (t.includes('cancelled')) return 'RENDER_CANCELLED';
+  if (t.includes('image not found')) return 'RENDER_IMAGE_NOT_FOUND';
+  if (t.includes('audio')) return 'RENDER_AUDIO_FAILED';
+  if (t.includes('out of memory') || t.includes('heap')) return 'RENDER_OOM';
+  return 'RENDER_FAILED';
+}
+
+function persistPatch(jobId: string, patch: Partial<{ status: JobStatus; progress: number; error?: string; errorCode?: string; outputPath?: string; retryCount?: number }>): void {
   const now = Date.now();
   const status = patch.status;
   const isTerminal = isTerminalStatus(status);
@@ -72,12 +83,14 @@ function persistPatch(jobId: string, patch: Partial<{ status: JobStatus; progres
     isTerminal || now - (progressPersistTs.get(jobId) ?? 0) >= PROGRESS_PERSIST_MS
   );
 
-  if (!status && !shouldPersistProgress && patch.error === undefined && patch.outputPath === undefined) return;
+  if (!status && !shouldPersistProgress && patch.error === undefined && patch.errorCode === undefined && patch.outputPath === undefined && patch.retryCount === undefined) return;
 
   const dbPatch: Partial<{
     status: JobStatus;
     progress: number;
     error: string | null;
+    errorCode: string | null;
+    retryCount: number;
     outputPath: string | null;
     completedAt: number | null;
   }> = {};
@@ -88,6 +101,8 @@ function persistPatch(jobId: string, patch: Partial<{ status: JobStatus; progres
     progressPersistTs.set(jobId, now);
   }
   if (patch.error !== undefined) dbPatch.error = patch.error ?? null;
+  if (patch.errorCode !== undefined) dbPatch.errorCode = patch.errorCode ?? null;
+  if (patch.retryCount !== undefined) dbPatch.retryCount = patch.retryCount;
   if (patch.outputPath !== undefined) dbPatch.outputPath = patch.outputPath ?? null;
   if (isTerminal) dbPatch.completedAt = now;
 
@@ -99,6 +114,37 @@ function persistPatch(jobId: string, patch: Partial<{ status: JobStatus; progres
   if (status === 'done' && patch.outputPath) {
     scheduleThumbnail(jobId, patch.outputPath);
   }
+}
+
+function handleJobFailure(jobId: string, err: unknown): void {
+  const reason = String(err);
+  const errorCode = classifyErrorCode(reason);
+
+  const row = db
+    .select({ id: renderJobs.id, retryCount: renderJobs.retryCount })
+    .from(renderJobs)
+    .where(eq(renderJobs.id, jobId))
+    .get();
+  if (!row) return;
+
+  const nextRetryCount = (row.retryCount ?? 0) + 1;
+  if (nextRetryCount <= maxRetries) {
+    persistPatch(jobId, {
+      status: 'queued',
+      progress: 0,
+      error: `Retry ${nextRetryCount}/${maxRetries}: ${reason}`,
+      errorCode,
+      retryCount: nextRetryCount,
+    });
+    return;
+  }
+
+  persistPatch(jobId, {
+    status: 'error',
+    error: `Quarantined after ${maxRetries} retries. Last error: ${reason}`,
+    errorCode: 'QUARANTINED_MAX_RETRIES',
+    retryCount: nextRetryCount,
+  });
 }
 
 function claimNextQueuedJob(): { id: string; settings: string } | null {
@@ -113,7 +159,7 @@ function claimNextQueuedJob(): { id: string; settings: string } | null {
   if (!next) return null;
 
   db.update(renderJobs)
-    .set({ status: 'processing', progress: 0, error: null, completedAt: null })
+    .set({ status: 'processing', progress: 0, error: null, errorCode: null, completedAt: null })
     .where(and(eq(renderJobs.id, next.id), eq(renderJobs.status, 'queued')))
     .run();
 
@@ -146,13 +192,16 @@ function startJob(jobId: string, rawSettings: string): void {
     outputPath,
     controller.signal,
     {
-      onUpdate: (patch) => persistPatch(jobId, patch),
+      onUpdate: (patch) => {
+        if (patch.status === 'error') return;
+        persistPatch(jobId, patch);
+      },
     },
   ).catch((err: unknown) => {
     if (controller.signal.aborted) {
-      persistPatch(jobId, { status: 'cancelled' });
+      persistPatch(jobId, { status: 'cancelled', errorCode: 'USER_CANCELLED' });
     } else {
-      persistPatch(jobId, { status: 'error', error: String(err) });
+      handleJobFailure(jobId, err);
     }
   }).finally(() => {
     runningJobs.delete(jobId);

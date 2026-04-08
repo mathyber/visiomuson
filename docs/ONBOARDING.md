@@ -291,15 +291,27 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 `GET /`, `POST /`, `GET /:id`, `PUT /:id`, `DELETE /:id`, `POST /:id/audio`, `GET /demo` (без auth)
 
+Ограничения:
+- `POST /api/projects` возвращает `429` + `errorCode: PROJECT_QUOTA_EXCEEDED`, если достигнут лимит `MAX_PROJECTS_PER_USER`.
+
 ### Render (`/api/render/*`)
 
 `POST /` — создать задание (multipart: `audio`, `settings`, optional `projectId`)
-`GET /` — список render jobs пользователя (включая `projectName`, `thumbnailUrl`, `outputExpiresAt`)
-`GET /:jobId` — статус (`queued`/`processing`/`done`/`error`/`cancelled`, прогресс 0–100%)
+`GET /` — список render jobs пользователя (включая `projectName`, `thumbnailUrl`, `outputExpiresAt`, `errorCode`, `retryCount`)
+`GET /:jobId` — статус (`queued`/`processing`/`done`/`error`/`cancelled`, прогресс 0–100%, `errorCode`, `retryCount`)
 `GET /:jobId/download` — скачать MP4
 `GET /:jobId/thumbnail` — скачать миниатюру рендера (jpeg)
 `DELETE /:jobId/output` — удалить только output-файл (job остаётся в истории)
 `DELETE /:jobId` — отменить queued/processing job
+
+Ограничения и надежность:
+- `POST /api/render` возвращает `429` с:
+  - `errorCode: RENDER_QUEUE_LIMIT_EXCEEDED` при превышении queued-лимита
+  - `errorCode: RENDER_ACTIVE_LIMIT_EXCEEDED` при превышении active-лимита
+- На уровне воркера включены retry + quarantine:
+  - число повторов: `MAX_RENDER_RETRIES`
+  - после исчерпания попыток job переводится в `error` с `errorCode: QUARANTINED_MAX_RETRIES`
+- Для клиента теперь доступны операционные коды ошибок (например, `RENDER_FFMPEG_FAILED`, `RENDER_OOM`, `USER_CANCELLED`).
 
 ### Прочее
 

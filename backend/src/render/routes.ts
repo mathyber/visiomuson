@@ -75,6 +75,19 @@ function parseSettings(raw: unknown): RenderSettings {
 
   const transform = normalizeTransform(s.transform);
 
+  if (!Number.isFinite(width) || width <= 0 || width > config.maxRenderWidth) {
+    throw new Error(`width must be in range 1..${config.maxRenderWidth}`);
+  }
+  if (!Number.isFinite(height) || height <= 0 || height > config.maxRenderHeight) {
+    throw new Error(`height must be in range 1..${config.maxRenderHeight}`);
+  }
+  if (!Number.isFinite(fps) || fps <= 0 || fps > config.maxRenderFps) {
+    throw new Error(`fps must be in range 1..${config.maxRenderFps}`);
+  }
+  if (!Number.isFinite(videoBitrate) || videoBitrate <= 0 || videoBitrate > config.maxRenderVideoBitrate) {
+    throw new Error(`videoBitrate must be in range 1..${config.maxRenderVideoBitrate}`);
+  }
+
   let layers: Layer[];
   if (Array.isArray(s.layers) && s.layers.length > 0) {
     layers = (s.layers as Layer[]).map((l) => {
@@ -229,6 +242,33 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
 
   // POST / — create a render job
   app.post('/', { preHandler: [authenticate] }, async (request, reply) => {
+    const userId = request.userId ?? '';
+    if (!userId) return reply.status(401).send({ error: 'Unauthorized' });
+
+    const queuedCount = db
+      .select({ count: sql<number>`count(*)` })
+      .from(renderJobs)
+      .where(and(eq(renderJobs.userId, userId), eq(renderJobs.status, 'queued')))
+      .get()?.count ?? 0;
+    if (queuedCount >= config.maxQueuedRenderJobsPerUser) {
+      return reply.status(429).send({
+        error: `Too many queued render jobs (max ${config.maxQueuedRenderJobsPerUser})`,
+        errorCode: 'RENDER_QUEUE_LIMIT_EXCEEDED',
+      });
+    }
+
+    const processingCount = db
+      .select({ count: sql<number>`count(*)` })
+      .from(renderJobs)
+      .where(and(eq(renderJobs.userId, userId), eq(renderJobs.status, 'processing')))
+      .get()?.count ?? 0;
+    if (processingCount >= config.maxProcessingRenderJobsPerUser) {
+      return reply.status(429).send({
+        error: `Too many active render jobs (max ${config.maxProcessingRenderJobsPerUser})`,
+        errorCode: 'RENDER_ACTIVE_LIMIT_EXCEEDED',
+      });
+    }
+
     const jobId = nanoid();
     const jobOutputDir = join(config.outputsDir, jobId);
     mkdirSync(jobOutputDir, { recursive: true });
@@ -305,9 +345,10 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
       .values({
         id: jobId,
         projectId,
-        userId: request.userId,
+        userId,
         status: 'queued',
         progress: 0,
+        retryCount: 0,
         settings: JSON.stringify(settings),
         createdAt: now,
       })
@@ -351,6 +392,8 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
           status: job.status,
           progress: job.progress,
           error: job.error,
+          errorCode: job.errorCode,
+          retryCount: job.retryCount,
           createdAt: job.createdAt,
           completedAt: job.completedAt,
           hasOutput: !!job.outputPath && existsSync(job.outputPath),
@@ -428,6 +471,8 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
         status: dbJob.status,
         progress: dbJob.progress,
         error: dbJob.error,
+        errorCode: dbJob.errorCode,
+        retryCount: dbJob.retryCount,
         ...(dbJob.status === 'queued' && { queuePosition: queuePositionFromDb(jobId) }),
       });
     },
@@ -522,7 +567,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
       }
 
       db.update(renderJobs)
-        .set({ status: 'cancelled', completedAt: Date.now() })
+        .set({ status: 'cancelled', completedAt: Date.now(), errorCode: 'USER_CANCELLED' })
         .where(and(eq(renderJobs.id, jobId), eq(renderJobs.userId, request.userId ?? '')))
         .run();
 

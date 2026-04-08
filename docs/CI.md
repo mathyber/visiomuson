@@ -19,6 +19,7 @@
 ```bash
 npm --prefix frontend run build
 npm --prefix backend run build
+npm --prefix backend run migrate
 ```
 
 Smoke (в отдельном терминале сначала поднять backend):
