@@ -105,6 +105,31 @@ html, body, #root {
   flex-direction: row;
   flex: 1;
   min-height: 0;
+  position: relative;
+}
+
+.project-loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 300;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.project-loading-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--accent);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
 }
 
 /* ============================================================

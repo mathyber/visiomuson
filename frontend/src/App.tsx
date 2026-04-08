@@ -113,6 +113,7 @@ export default function App() {
   // Project
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
   const [projectName, setProjectName] = useState<string>('');
+  const [isProjectLoading, setIsProjectLoading] = useState(false);
   const [showHotkeysModal, setShowHotkeysModal] = useState(false);
   const [isDemoMode, setIsDemoMode] = useState(false);
   const isDemoModeRef = useRef(false);
@@ -617,11 +618,14 @@ export default function App() {
 
   const handleProjectNavigate = useCallback(async (id: string) => {
     navigate(`/projects/${id}`);
+    setIsProjectLoading(true);
     try {
       const project = await api.projects.get(id);
       await handleProjectLoad(project);
     } catch {
       navigate('/new', { replace: true });
+    } finally {
+      setIsProjectLoading(false);
     }
   }, [handleProjectLoad, navigate]);
 
@@ -631,6 +635,7 @@ export default function App() {
     user,
     currentProject,
     onProjectLoad: handleProjectLoad,
+    onProjectLoadingChange: setIsProjectLoading,
     onDemoModeChange: setIsDemoMode,
     onProjectNameChange: setProjectName,
     navigate,
@@ -845,6 +850,12 @@ export default function App() {
             onImageUpload={handleImageUpload}
           />
         </div>
+        {isProjectLoading && (
+          <div className="project-loading-overlay" role="status" aria-live="polite">
+            <span className="project-loading-spinner" aria-hidden="true" />
+            <span>{t('loading')}</span>
+          </div>
+        )}
       </div>
     </div>
   );

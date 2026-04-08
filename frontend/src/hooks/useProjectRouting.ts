@@ -8,6 +8,7 @@ interface Params {
   user: User | null;
   currentProject: Project | null;
   onProjectLoad: (project: Project) => Promise<void>;
+  onProjectLoadingChange?: (loading: boolean) => void;
   onDemoModeChange: (isDemo: boolean) => void;
   onProjectNameChange: (name: string) => void;
   navigate: NavigateFunction;
@@ -19,6 +20,7 @@ export function useProjectRouting({
   user,
   currentProject,
   onProjectLoad,
+  onProjectLoadingChange,
   onDemoModeChange,
   onProjectNameChange,
   navigate,
@@ -42,12 +44,14 @@ export function useProjectRouting({
 
     if (projectId === 'demo') {
       urlProjectAttemptedRef.current = true;
+      onProjectLoadingChange?.(true);
       api.projects.get('demo')
-        .then((project) => {
-          onProjectLoad(project);
+        .then(async (project) => {
+          await onProjectLoad(project);
           onDemoModeChange(true);
         })
-        .catch(() => navigate('/new', { replace: true }));
+        .catch(() => navigate('/new', { replace: true }))
+        .finally(() => onProjectLoadingChange?.(false));
       return;
     }
 
@@ -55,8 +59,10 @@ export function useProjectRouting({
     if (!user) return;
 
     urlProjectAttemptedRef.current = true;
+    onProjectLoadingChange?.(true);
     api.projects.get(projectId)
       .then((project) => onProjectLoad(project))
-      .catch(() => navigate('/new', { replace: true }));
-  }, [authLoading, user, projectId, onProjectLoad, onDemoModeChange, navigate]);
+      .catch(() => navigate('/new', { replace: true }))
+      .finally(() => onProjectLoadingChange?.(false));
+  }, [authLoading, user, projectId, onProjectLoad, onProjectLoadingChange, onDemoModeChange, navigate]);
 }
