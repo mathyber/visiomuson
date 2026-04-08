@@ -186,16 +186,7 @@ export function RenderStatusProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    const refreshInterval = setInterval(() => {
-      if (!activeJobIdRef.current) {
-        void hydrateFromServer().then(() => {
-          if (activeJobIdRef.current) startPolling(activeJobIdRef.current);
-        });
-      }
-    }, 15_000);
-
     return () => {
-      clearInterval(refreshInterval);
       clearPoll();
       activeJobIdRef.current = null;
     };
