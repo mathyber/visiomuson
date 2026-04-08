@@ -26,6 +26,8 @@ import SidebarToggle from './components/SidebarToggle.js';
 import { usePersistentSidebarState } from './hooks/usePersistentSidebarState.js';
 import { useEditorHotkeys } from './hooks/useEditorHotkeys.js';
 import { useAudioFileDrop } from './hooks/useAudioFileDrop.js';
+import { useProjectRouting } from './hooks/useProjectRouting.js';
+import { useInlineImageUpload } from './hooks/useInlineImageUpload.js';
 
 export type ExportResolution = 'screen' | '720p' | '1080p' | '1440p' | '4k';
 export type RecordFps = 30 | 60;
@@ -196,8 +198,6 @@ export default function App() {
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const urlProjectAttemptedRef = useRef(false);
 
   // Undo history
   const historyRef = useRef<VisualSnapshot[]>([
@@ -744,6 +744,17 @@ export default function App() {
     }
   }, []);
 
+  const applyVisualSnapshot = useCallback((snapshot: VisualSnapshot) => {
+    setLayers(snapshot.layers);
+    setBackgroundColor(snapshot.backgroundColor);
+    setSensitivity(snapshot.sensitivity);
+    setSmoothing(snapshot.smoothing);
+    setAspectRatio(snapshot.aspectRatio);
+    setTransform(snapshot.transform);
+    audioManagerRef.current?.setSensitivity(snapshot.sensitivity);
+    audioManagerRef.current?.setSmoothing(snapshot.smoothing);
+  }, []);
+
   // Apply all settings from a loaded project to the visualizer
   const handleProjectLoad = useCallback(async (project: Project) => {
     const s = project.settings;
@@ -753,17 +764,24 @@ export default function App() {
         transform: layer.transform ?? { ...DEFAULT_TRANSFORM },
         visible: layer.visible ?? true,
       }));
-      setLayers(normalized);
+      applyVisualSnapshot({
+        layers: normalized,
+        backgroundColor: typeof s.backgroundColor === 'string' ? s.backgroundColor : '#0a0a0f',
+        sensitivity: s.sensitivity,
+        smoothing: s.smoothing,
+        aspectRatio: typeof s.aspectRatio === 'string' ? s.aspectRatio : '16:9',
+        transform: { ...DEFAULT_TRANSFORM, ...(s.transform as Partial<EffectTransform>) },
+      });
+    } else {
+      setBackgroundColor(typeof s.backgroundColor === 'string' ? s.backgroundColor : '#0a0a0f');
+      setSensitivity(s.sensitivity);
+      setSmoothing(s.smoothing);
+      setAspectRatio(typeof s.aspectRatio === 'string' ? s.aspectRatio : '16:9');
+      setTransform(prev => ({ ...prev, ...(s.transform as Partial<EffectTransform>) }));
+      audioManagerRef.current?.setSensitivity(s.sensitivity);
+      audioManagerRef.current?.setSmoothing(s.smoothing);
     }
-    setBackgroundColor(typeof s.backgroundColor === 'string' ? s.backgroundColor : '#0a0a0f');
-    setSensitivity(s.sensitivity);
-    setSmoothing(s.smoothing);
-    // Merge transform fields safely — unknown keys are ignored
-    setTransform(prev => ({ ...prev, ...(s.transform as Partial<EffectTransform>) }));
-    setAspectRatio(typeof s.aspectRatio === 'string' ? s.aspectRatio : '16:9');
     setTimelineMode(typeof s.timelineMode === 'boolean' ? s.timelineMode : false);
-    audioManagerRef.current?.setSensitivity(s.sensitivity);
-    audioManagerRef.current?.setSmoothing(s.smoothing);
     setCurrentProject(project);
     historyRef.current = [];
     historyIdxRef.current = 0;
@@ -793,7 +811,7 @@ export default function App() {
       demoAudioUrl.current = null;
       setTrackName('');
     }
-  }, []);
+  }, [applyVisualSnapshot]);
 
   const handleProjectNavigate = useCallback(async (id: string) => {
     navigate(`/projects/${id}`);
@@ -805,72 +823,18 @@ export default function App() {
     }
   }, [handleProjectLoad, navigate]);
 
-  // Keep projectName in sync when project loads/clears externally
-  useEffect(() => {
-    setProjectName(currentProject?.name ?? '');
-  }, [currentProject]);
+  useProjectRouting({
+    projectId,
+    authLoading,
+    user,
+    currentProject,
+    onProjectLoad: handleProjectLoad,
+    onDemoModeChange: setIsDemoMode,
+    onProjectNameChange: setProjectName,
+    navigate,
+  });
 
-  // Keep browser URL in sync with the currently open project
-  useEffect(() => {
-    if (!currentProject) return;
-    const path = `/projects/${currentProject.id}`;
-    if (window.location.pathname !== path) {
-      navigate(path, { replace: true });
-    }
-  }, [currentProject, navigate]);
-
-  // Auto-load project from URL after auth resolves
-  useEffect(() => {
-    if (!projectId || urlProjectAttemptedRef.current) return;
-
-    // Demo is public — load immediately, no auth needed
-    if (projectId === 'demo') {
-      urlProjectAttemptedRef.current = true;
-      api.projects.get('demo')
-        .then(project => { handleProjectLoad(project); setIsDemoMode(true); })
-        .catch(() => navigate('/new', { replace: true }));
-      return;
-    }
-
-    if (authLoading) return;
-    if (!user) return;
-    urlProjectAttemptedRef.current = true;
-    api.projects.get(projectId)
-      .then(project => handleProjectLoad(project))
-      .catch(() => navigate('/new', { replace: true }));
-  }, [authLoading, user, projectId, handleProjectLoad, navigate]);
-
-  const dataUrlToFile = useCallback(async (dataUrl: string, name: string) => {
-    const res = await fetch(dataUrl);
-    const blob = await res.blob();
-    return new File([blob], name, { type: blob.type || 'application/octet-stream' });
-  }, []);
-
-  const uploadInlineImages = useCallback(async (projectId: string, layersInput: Layer[]) => {
-    let changed = false;
-    const next: Layer[] = [];
-    for (const layer of layersInput) {
-      if (layer.layerType !== 'image' || !layer.imageDataUrl) {
-        next.push(layer);
-        continue;
-      }
-      const url = layer.imageDataUrl;
-      if (!url.startsWith('data:') && !url.startsWith('blob:')) {
-        next.push(layer);
-        continue;
-      }
-      const fileName = layer.imageName ?? `image-${layer.id}.png`;
-      const file = await dataUrlToFile(url, fileName);
-      const uploaded = await api.projects.uploadImage(projectId, file);
-      next.push({
-        ...layer,
-        imageDataUrl: uploaded.imageUrl,
-        imageName: uploaded.imageName ?? layer.imageName,
-      });
-      changed = true;
-    }
-    return { layers: next, changed };
-  }, [dataUrlToFile]);
+  const uploadInlineImages = useInlineImageUpload(api.projects.uploadImage);
 
   const handleProjectSave = useCallback(async (name: string) => {
     if (!user) {
@@ -907,32 +871,16 @@ export default function App() {
     const idx = historyIdxRef.current;
     if (idx < 1) return;
     historyIdxRef.current = idx - 1;
-    const prev = h[idx - 1];
-    setLayers(prev.layers);
-    setBackgroundColor(prev.backgroundColor);
-    setSensitivity(prev.sensitivity);
-    setSmoothing(prev.smoothing);
-    setAspectRatio(prev.aspectRatio);
-    setTransform(prev.transform);
-    audioManagerRef.current?.setSensitivity(prev.sensitivity);
-    audioManagerRef.current?.setSmoothing(prev.smoothing);
-  }, []);
+    applyVisualSnapshot(h[idx - 1]);
+  }, [applyVisualSnapshot]);
 
   const handleRedo = useCallback(() => {
     const h = historyRef.current;
     const idx = historyIdxRef.current;
     if (idx >= h.length - 1) return;
     historyIdxRef.current = idx + 1;
-    const next = h[idx + 1];
-    setLayers(next.layers);
-    setBackgroundColor(next.backgroundColor);
-    setSensitivity(next.sensitivity);
-    setSmoothing(next.smoothing);
-    setAspectRatio(next.aspectRatio);
-    setTransform(next.transform);
-    audioManagerRef.current?.setSensitivity(next.sensitivity);
-    audioManagerRef.current?.setSmoothing(next.smoothing);
-  }, []);
+    applyVisualSnapshot(h[idx + 1]);
+  }, [applyVisualSnapshot]);
 
   const handleGlobalSave = useCallback(async () => {
     if (!user) return;
