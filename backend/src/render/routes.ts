@@ -10,6 +10,7 @@ import { authenticate } from '../auth/middleware.js';
 import type { RenderSettings } from './worker.js';
 import type { Transform, Layer } from './types.js';
 import { effectNames, type EffectName } from '@shared/effects/registry.js';
+import { buildBrandSuffixFromUrl, buildExportFilename } from '@shared/exportFilename.js';
 import { config } from '../config.js';
 import {
   MAX_AUDIO_FILE_SIZE_BYTES,
@@ -203,6 +204,44 @@ function queuePositionFromDb(jobId: string): number {
     .where(and(eq(renderJobs.status, 'queued'), lt(renderJobs.createdAt, job.createdAt)))
     .get();
   return (before?.count ?? 0) + 1;
+}
+
+function safeParseJson(value: string): unknown {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return {};
+  }
+}
+
+function extractServerTechnical(settingsRaw: string): string[] {
+  const parsed = safeParseJson(settingsRaw);
+  if (!parsed || typeof parsed !== 'object') return [];
+  const data = parsed as Record<string, unknown>;
+
+  const width = typeof data.width === 'number' ? Math.round(data.width) : null;
+  const height = typeof data.height === 'number' ? Math.round(data.height) : null;
+  const fps = typeof data.fps === 'number' ? Math.round(data.fps) : null;
+  const quality = typeof data.quality === 'string' ? data.quality : null;
+
+  const size = width && height ? `${width}x${height}` : null;
+  const fpsTag = fps ? `${fps}fps` : null;
+  return [size, fpsTag, quality].filter((v): v is string => Boolean(v));
+}
+
+function firstHeaderValue(value: string | string[] | undefined): string | null {
+  if (Array.isArray(value)) return value[0] ?? null;
+  return value ?? null;
+}
+
+function deriveRequestUrlLike(request: { headers: Record<string, string | string[] | undefined> }): string | null {
+  const origin = firstHeaderValue(request.headers.origin);
+  if (origin) return origin;
+
+  const forwardedHost = firstHeaderValue(request.headers['x-forwarded-host']);
+  if (forwardedHost) return forwardedHost.split(',')[0]?.trim() ?? null;
+
+  return firstHeaderValue(request.headers.host);
 }
 
 function startCleanupJob(): void {
@@ -506,10 +545,28 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
         return reply.status(404).send({ error: 'Output file not found' });
       }
 
+      const projectName = dbJob.projectId
+        ? db
+          .select({ name: projects.name })
+          .from(projects)
+          .where(and(eq(projects.id, dbJob.projectId), eq(projects.userId, request.userId ?? '')))
+          .get()?.name
+        : null;
+      const filename = buildExportFilename(
+        projectName ?? 'project',
+        dbJob.completedAt ?? dbJob.createdAt ?? Date.now(),
+        'server',
+        'mp4',
+        {
+          technical: extractServerTechnical(dbJob.settings),
+          brandSuffix: buildBrandSuffixFromUrl(deriveRequestUrlLike(request)),
+        },
+      );
+
       const buffer = readFileSync(outputPath);
       return reply
         .header('Content-Type', 'video/mp4')
-        .header('Content-Disposition', `attachment; filename="render-${jobId}.mp4"`)
+        .header('Content-Disposition', `attachment; filename="${filename}"`)
         .header('Content-Length', buffer.length)
         .send(buffer);
     },

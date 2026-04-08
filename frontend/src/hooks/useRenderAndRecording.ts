@@ -5,6 +5,7 @@ import type { AudioSourceManager } from '../audio/AudioSourceManager.js';
 import { parseRatio } from '../components/CanvasArea.js';
 import { startOfflineRender } from '../offline/OfflineRenderer.js';
 import { triggerDownload } from '../utils/download.js';
+import { buildBrandSuffixFromUrl, buildExportFilename } from '@shared/exportFilename.js';
 import { api } from '../api/client.js';
 import { VideoRecorder } from '../recorder/VideoRecorder.js';
 import VisualizerWorkerCtor from '../visualizer/VisualizerWorker?worker';
@@ -95,6 +96,7 @@ export function useRenderAndRecording(params: Params) {
   const recordAudioDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recAudioIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const brandSuffix = buildBrandSuffixFromUrl(window.location.host);
 
   const handleExport = useCallback(async (settings: RenderSettings) => {
     if (!user) {
@@ -143,7 +145,13 @@ export function useRenderAndRecording(params: Params) {
         },
         onComplete: (blob) => {
           const url = URL.createObjectURL(blob);
-          triggerDownload(url, `visiomuson-${Date.now()}.webm`);
+          triggerDownload(
+            url,
+            buildExportFilename(projectName || untitledProjectName, Date.now(), 'local', 'webm', {
+              technical: [`${width}x${height}`, `${fps}fps`, recordQuality],
+              brandSuffix,
+            }),
+          );
           setTimeout(() => URL.revokeObjectURL(url), 2000);
           setLocalRenderState({ phase: 'done' });
           setTimeout(() => setLocalRenderState({ phase: 'idle' }), 8000);
@@ -165,6 +173,7 @@ export function useRenderAndRecording(params: Params) {
     smoothing,
     timelineMode,
     setLocalRenderState,
+    brandSuffix,
   ]);
 
   const startRecording = useCallback(() => {
@@ -271,12 +280,19 @@ export function useRenderAndRecording(params: Params) {
       activeRecorderRef.current = null;
       const ext = result.mimeType.includes('mp4') ? 'mp4' : 'webm';
       const url = URL.createObjectURL(result.blob);
-      triggerDownload(url, `visiomuson-${Date.now()}.${ext}`);
+      const recSize = buildRenderSize(aspectRatio, exportResolution);
+      triggerDownload(
+        url,
+        buildExportFilename(projectName || untitledProjectName, Date.now(), 'recording', ext, {
+          technical: [`${recSize.width}x${recSize.height}`, `${recordFps}fps`, recordQuality],
+          brandSuffix,
+        }),
+      );
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (err) {
       console.error('Recording failed:', err);
     }
-  }, [recorderRef, audioManagerRef]);
+  }, [recorderRef, audioManagerRef, projectName, untitledProjectName, aspectRatio, exportResolution, recordFps, recordQuality, brandSuffix]);
 
   const handleRecordToggle = useCallback(() => {
     const active = activeRecorderRef.current ?? recorderRef.current;

@@ -64,7 +64,7 @@ export function RenderStatusProvider({ children }: { children: ReactNode }) {
       clearPoll();
       if (!downloadedDoneJobsRef.current.has(jobId)) {
         downloadedDoneJobsRef.current.add(jobId);
-        triggerDownload(api.render.downloadUrl(jobId), `visiomuson-export-${Date.now()}.mp4`);
+        triggerDownload(api.render.downloadUrl(jobId));
       }
       setRenderState({ phase: 'done', jobId });
       setTimeout(() => {
