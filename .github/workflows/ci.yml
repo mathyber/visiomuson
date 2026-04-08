@@ -38,9 +38,9 @@ jobs:
       - name: Run smoke tests
         shell: bash
         run: |
-          npm --prefix backend exec tsx src/index.ts > backend-smoke.log 2>&1 &
+          (cd backend && npm exec tsx src/index.ts > ../backend-smoke.log 2>&1) &
           BACKEND_PID=$!
-          trap "kill $BACKEND_PID" EXIT
+          trap "kill $BACKEND_PID 2>/dev/null || true" EXIT
 
           # Wait for backend to accept connections (max 60s).
           for i in {1..60}; do
