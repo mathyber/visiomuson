@@ -23,6 +23,7 @@ export default function RenderStatusBadge() {
   const localActive = localRenderState.phase === 'rendering';
   const serverError = renderState.phase === 'error';
   const localError = localRenderState.phase === 'error';
+  const hasError = serverError || localError;
   const hasVisibleState = serverActive || localActive || serverError || localError;
   if (!hasVisibleState) return null;
 
@@ -50,11 +51,11 @@ export default function RenderStatusBadge() {
     <div className="topbar-render-wrap" ref={wrapRef}>
       <button
         type="button"
-        className="badge topbar-render-badge topbar-render-badge--button"
+        className={`badge topbar-render-badge topbar-render-badge--button${hasError ? ' topbar-render-badge--error' : ''}`}
         title={renderProjectName || undefined}
         onClick={() => setOpen(v => !v)}
       >
-        <span className="topbar-render-spinner" />
+        <span className={`topbar-render-indicator${hasError ? ' topbar-render-indicator--error' : ''}`} />
         {triggerText}
       </button>
 

@@ -431,13 +431,18 @@ html, body, #root {
   border-color: var(--danger);
   background: rgba(255, 68, 102, 0.15);
 }
-.topbar-render-spinner {
+.topbar-render-indicator {
   width: 8px;
   height: 8px;
   border: 1.5px solid var(--accent);
   border-top-color: transparent;
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
+}
+.topbar-render-indicator--error {
+  border: none;
+  background: var(--danger);
+  animation: none;
 }
 .topbar-render-wrap {
   position: relative;
