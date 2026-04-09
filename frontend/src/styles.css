@@ -3408,15 +3408,17 @@ select:focus {
 .renders-thumb {
   width: 172px;
   min-width: 172px;
-  height: 96px;
-  aspect-ratio: 16 / 9;
+  height: 100%;
   object-fit: cover;
   border: 1px solid var(--border);
   background: #000;
+  display: block;
 }
 
 .renders-thumb-wrap {
   flex-shrink: 0;
+  display: flex;
+  align-self: stretch;
 }
 
 .renders-thumb--empty {
@@ -3467,6 +3469,31 @@ select:focus {
   gap: 10px;
   font-size: 11px;
   color: var(--text-dim);
+}
+
+.renders-technical {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.renders-technical-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.renders-technical-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
 .renders-progress {

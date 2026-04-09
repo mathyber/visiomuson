@@ -402,6 +402,7 @@ export type RenderListItem = {
   id: string;
   projectId?: string | null;
   projectName?: string | null;
+  technical?: string[];
   status: 'queued' | 'processing' | 'done' | 'error' | 'cancelled';
   progress: number;
   error?: string | null;

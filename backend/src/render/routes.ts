@@ -13,6 +13,7 @@ import { effectNames, type EffectName } from '@shared/effects/registry.js';
 import { buildBrandSuffixFromUrl, buildExportFilename } from '@shared/exportFilename.js';
 import { config } from '../config.js';
 import { probeAudioDurationSeconds } from './probeAudioDuration.js';
+import { probeVideoDurationSeconds } from './probeVideoDuration.js';
 import { getRenderPreflightCapabilities } from './preflightCapabilities.js';
 import { getRenderPolicySnapshot } from './policy.js';
 import {
@@ -262,6 +263,40 @@ function extractServerTechnical(settingsRaw: string): string[] {
   return [size, fpsTag, quality].filter((v): v is string => Boolean(v));
 }
 
+function extractRenderTechnical(settingsRaw: string, durationSecOverride?: number | null): string[] {
+  const parsed = safeParseJson(settingsRaw);
+  if (!parsed || typeof parsed !== 'object') return [];
+  const data = parsed as Record<string, unknown>;
+
+  const width = typeof data.width === 'number' ? Math.round(data.width) : null;
+  const height = typeof data.height === 'number' ? Math.round(data.height) : null;
+  const fps = typeof data.fps === 'number' ? Math.round(data.fps) : null;
+  const quality = typeof data.quality === 'string' ? data.quality : null;
+  const videoBitrate = typeof data.videoBitrate === 'number' ? Math.round(data.videoBitrate) : null;
+  const durationSec = typeof durationSecOverride === 'number'
+    ? durationSecOverride
+    : (typeof data.durationSec === 'number' ? data.durationSec : null);
+
+  const size = width && height ? `${width}x${height}` : null;
+  const fpsTag = fps ? `${fps}fps` : null;
+  const bitrateTag = videoBitrate ? `${Math.round(videoBitrate / 1_000_000)} Mbps` : null;
+  const durationTag = typeof durationSec === 'number' && Number.isFinite(durationSec) && durationSec > 0
+    ? formatDurationTag(durationSec)
+    : null;
+  return [durationTag, size, fpsTag, quality, bitrateTag].filter((v): v is string => Boolean(v));
+}
+
+function formatDurationTag(durationSec: number): string {
+  const totalSeconds = Math.max(0, Math.round(durationSec));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  }
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
 function firstHeaderValue(value: string | string[] | undefined): string | null {
   if (Array.isArray(value)) return value[0] ?? null;
   return value ?? null;
@@ -498,6 +533,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
 
     const storedSettings = {
       ...settings,
+      durationSec,
       _policyVersion: policySnapshot.version,
     };
 
@@ -563,12 +599,17 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
         if (project) projectNameById.set(project.id, project.name);
       }
 
-      const jobs = pageJobs
-        .map((job) => ({
+      const jobs = await Promise.all(pageJobs.map(async (job) => {
+        const hasOutput = !!job.outputPath && existsSync(job.outputPath);
+        const durationSec = hasOutput && job.status === 'done' && job.outputPath
+          ? await probeVideoDurationSeconds(config.ffmpegPath, job.outputPath).catch(() => null)
+          : null;
+        return {
           outputExpiresAt: job.completedAt ? job.completedAt + OUTPUT_TTL_MS : null,
           id: job.id,
           projectId: job.projectId,
           projectName: job.projectId ? (projectNameById.get(job.projectId) ?? null) : null,
+          technical: extractRenderTechnical(job.settings, durationSec),
           status: job.status,
           progress: job.progress,
           error: job.error,
@@ -576,12 +617,13 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
           retryCount: job.retryCount,
           createdAt: job.createdAt,
           completedAt: job.completedAt,
-          hasOutput: !!job.outputPath && existsSync(job.outputPath),
+          hasOutput,
           hasThumbnail: !!job.thumbnailPath && existsSync(job.thumbnailPath),
           thumbnailUrl: !!job.thumbnailPath && existsSync(job.thumbnailPath)
             ? `/api/render/${job.id}/thumbnail`
             : null,
-        }));
+        };
+      }));
 
       return reply.send({
         items: jobs,

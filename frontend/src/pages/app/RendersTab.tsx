@@ -30,6 +30,10 @@ function formatRemaining(ms: number) {
   return `${minutes}m`;
 }
 
+function formatTechnicalParts(parts: string[]) {
+  return parts.filter(Boolean);
+}
+
 function statusLabel(item: RenderListItem, t: (k: 'renderStatusQueued' | 'renderStatusProcessing') => string) {
   switch (item.status) {
     case 'queued':
@@ -159,6 +163,7 @@ export default function RendersTab() {
               const isReady = item.status === 'done' && item.hasOutput;
               const expiresInMs = item.outputExpiresAt ? (item.outputExpiresAt - now) : null;
               const activeLabel = statusLabel(item, t);
+              const technical = formatTechnicalParts(item.technical ?? []);
               return (
                 <div key={item.id} className="renders-item">
                   <div className="renders-thumb-wrap">
@@ -193,6 +198,16 @@ export default function RendersTab() {
                       <span>{t('renderCreatedAt')}: {formatDateTime(item.createdAt)}</span>
                       {item.completedAt && <span>{t('renderCompletedAt')}: {formatDateTime(item.completedAt)}</span>}
                     </div>
+
+                    {technical.length > 0 && (
+                      <div className="renders-technical">
+                        <div className="renders-technical-pills">
+                          {technical.map((part) => (
+                            <span key={part} className="renders-technical-pill">{part}</span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                     {isActive && (
                       <div className="renders-progress">
