@@ -112,7 +112,8 @@ maxRenderVideoBitrate: Number(process.env.MAX_RENDER_VIDEO_BITRATE ?? 6_000_000)
 ```
 
 **Критерии приёмки:**
-- Сервер отклоняет запросы на 1080p, 4K, 60fps, ultra без явной переменной окружения
+- Сервер отклоняет запросы на 1080p, 4K, 60fps без явной переменной окружения (через config-лимиты в routes.ts)
+- Блокировка ultra — отдельно, в задаче 1.2 через preflight
 - `.env.example` обновлён с документацией новых переменных
 
 ---
@@ -555,7 +556,6 @@ async function cleanupSegments(tmpDir: string): Promise<void>
 - Швы между сегментами визуально незаметны (stateful effects плавно переходят)
 - Временные файлы удаляются при cancel и при ошибке
 - `ffmpeg -f concat` не перекодирует видео (`-c:v copy`)
-- Критерий по пиковому RAM (<600 MB) достигается только совместно с задачей 3.2 (ленивый анализ аудио)
 
 ---
 
@@ -599,6 +599,7 @@ function createStreamingAudioAnalyzer(
 **Критерии приёмки:**
 - Пиковое потребление RAM по AudioData = размер одного сегмента × sizeof(AudioData)
 - Поведение рендера не меняется (те же частоты, тот же результат)
+- Совместно с этапами 2 и 3.1: пиковое RAM worker-процесса < 600 MB при 720p, 5 мин (PCM ~55 MB + сегментное окно AudioData + reorderBuffer с backpressure)
 
 ---
 
