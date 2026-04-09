@@ -550,11 +550,12 @@ async function cleanupSegments(tmpDir: string): Promise<void>
 - в `finally`/`catch` блоке при ошибке или отмене
 
 **Критерии приёмки:**
-- Рендер 720p 5 мин проходит с пиковым RAM < 600 MB (AudioData + 1 сегмент в работе)
+- Рендер 720p 5 мин завершается без OOM (при наличии backpressure из этапа 2)
 - Итоговое видео идентично по длине и контенту
 - Швы между сегментами визуально незаметны (stateful effects плавно переходят)
 - Временные файлы удаляются при cancel и при ошибке
 - `ffmpeg -f concat` не перекодирует видео (`-c:v copy`)
+- Критерий по пиковому RAM (<600 MB) достигается только совместно с задачей 3.2 (ленивый анализ аудио)
 
 ---
 
@@ -691,7 +692,7 @@ if (input.width > capabilities.maxWidth || input.height > capabilities.maxHeight
 ## ЭТАП 5: UI и пользовательский опыт
 
 **Цель этапа:** пользователь понимает ограничения до попытки рендера.  
-**Файлы:** `frontend/src/components/Sidebar.tsx`, `frontend/src/i18n/index.tsx`
+**Файлы:** `frontend/src/components/ExportPanel.tsx`, `frontend/src/i18n/index.tsx`
 
 ---
 
@@ -807,7 +808,7 @@ MAX_RENDER_RETRIES=1            # только одна повторная по�
 
 - [ ] Рендер 720p30, 4 мин, stateful effect не вызывает OOM
 - [ ] Пиковое RAM worker-процесса < 800 MB при любой длине трека до 5 мин
-- [ ] API (`GET /api/render/jobs`) отвечает < 200 ms во время активного рендера
+- [ ] API (`GET /api/render`) отвечает < 200 ms во время активного рендера
 - [ ] Попытка запустить 1080p → HTTP 422 без создания job
 - [ ] Два одновременных запроса → второй в очереди, не параллельно
 - [ ] OOM не приводит к retry
