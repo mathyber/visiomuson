@@ -3074,12 +3074,12 @@ select:focus {
 }
 
 .app-tab-nav {
-  width: 180px;
+  width: 250px;
   flex-shrink: 0;
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  padding: 16px 10px;
+  padding: 35px 10px;
   gap: 6px;
 }
 
