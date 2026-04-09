@@ -6,6 +6,7 @@ import { PREVIEW_WIDTHS, PREVIEW_LABELS, type PreviewWidth } from './CanvasArea.
 interface Props {
   isPlaying: boolean;
   isFileLoaded: boolean;
+  isAudioLoading: boolean;
   currentTime: number;
   duration: number;
   volume: number;
@@ -22,7 +23,7 @@ interface Props {
 }
 
 export default function PlayerBar({
-  isPlaying, isFileLoaded, currentTime, duration,
+  isPlaying, isFileLoaded, isAudioLoading, currentTime, duration,
   volume, loop, trackName, previewWidth,
   onPlayPause, onSeek, onVolumeChange, onLoopToggle, onFullscreen, onPreviewWidthChange, onShowHotkeys,
 }: Props) {
@@ -32,14 +33,18 @@ export default function PlayerBar({
     <div id="player-bar">
       <button
         className={`player-btn${isPlaying ? ' active' : ''}`}
-        disabled={!isFileLoaded}
+        disabled={!isFileLoaded || isAudioLoading}
         onClick={onPlayPause}
-        title={isPlaying ? t('pause') : t('play')}
+        title={isAudioLoading ? t('loading') : (isPlaying ? t('pause') : t('play'))}
       >
-        {isPlaying ? <Pause size={16} /> : <Play size={16} />}
+        {isAudioLoading ? <span className="player-btn-spinner" aria-hidden="true" /> : (isPlaying ? <Pause size={16} /> : <Play size={16} />)}
       </button>
 
-      {trackName && (
+      {isAudioLoading && (
+        <span className="player-track-name" title={t('loading')}>{t('loading')}</span>
+      )}
+
+      {!isAudioLoading && trackName && (
         <span className="player-track-name" title={trackName}>{trackName}</span>
       )}
 

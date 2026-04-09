@@ -2697,6 +2697,15 @@ select:focus {
   justify-content: center;
 }
 
+.player-btn-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+
 .landing-main {
   flex: 1;
   width: 100%;

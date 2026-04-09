@@ -117,6 +117,7 @@ export default function App() {
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
   const [projectName, setProjectName] = useState<string>('');
   const [isProjectLoading, setIsProjectLoading] = useState(false);
+  const [isProjectAudioLoading, setIsProjectAudioLoading] = useState(false);
   const [showHotkeysModal, setShowHotkeysModal] = useState(false);
   const [isDemoMode, setIsDemoMode] = useState(false);
   const isDemoModeRef = useRef(false);
@@ -607,24 +608,32 @@ export default function App() {
     loadedFileRef.current = null;
     loadedUrlRef.current = null;
     loadedUrlTrackNameRef.current = '';
+    setIsProjectAudioLoading(false);
     if (project.audioFileName) {
-      try {
-        const am = audioManagerRef.current;
-        if (am) {
-          const url = `/api/projects/${project.id}/audio`;
-          const name = project.audioFileName.replace(/\.[^/.]+$/, '');
-          await am.loadUrl(url);
-          loadedUrlRef.current = url;
-          loadedUrlTrackNameRef.current = name;
-          setTrackName(name);
-          setIsPlaying(false);
-        }
-      } catch {
-        // Audio file unavailable — non-fatal
+      const am = audioManagerRef.current;
+      if (am) {
+        const url = `/api/projects/${project.id}/audio`;
+        const name = project.audioFileName.replace(/\.[^/.]+$/, '');
+        loadedUrlRef.current = url;
+        loadedUrlTrackNameRef.current = name;
+        setTrackName('');
+        setIsProjectAudioLoading(true);
+        void am.loadUrl(url)
+          .then(() => {
+            setTrackName(name);
+            setIsPlaying(false);
+          })
+          .catch(() => {
+            // Audio file unavailable - non-fatal
+          })
+          .finally(() => {
+            setIsProjectAudioLoading(false);
+          });
       }
     } else {
       demoAudioUrl.current = null;
       setTrackName('');
+      setIsProjectAudioLoading(false);
     }
   }, [applyVisualSnapshot, resetForExternalState]);
 
@@ -829,6 +838,7 @@ export default function App() {
           <PlayerBar
             isPlaying={isPlaying}
             isFileLoaded={sourceType === 'file' || sourceType === 'none'}
+            isAudioLoading={isProjectAudioLoading}
             currentTime={currentTime}
             duration={duration}
             volume={volume}
@@ -871,7 +881,4 @@ export default function App() {
     </div>
   );
 }
-
-
-
 
