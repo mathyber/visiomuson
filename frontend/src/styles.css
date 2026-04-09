@@ -2917,6 +2917,72 @@ select:focus {
   }
 }
 
+.admin-users-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-users-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.admin-users-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.admin-users-meta {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.admin-users-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.admin-users-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.admin-users-table th,
+.admin-users-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.admin-users-table th {
+  color: var(--text-dim);
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.admin-users-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.admin-users-minutes {
+  width: 80px;
+  height: 30px;
+}
+
+.admin-users-disabled {
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
 .app-tab-nav {
   width: 180px;
   flex-shrink: 0;

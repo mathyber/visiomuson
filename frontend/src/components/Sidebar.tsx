@@ -165,6 +165,7 @@ interface Props {
   renderSettings: RenderSettings;
   duration: number;
   renderPreflightCapabilities?: RenderPreflightCapabilities | null;
+  ignoreServerPreflightBlock?: boolean;
   onExport: (settings: RenderSettings) => void;
   onLocalExport: (fps: number, removeWatermark: boolean) => void;
   timelineMode: boolean;
@@ -182,6 +183,7 @@ export default function Sidebar({
   renderSettings,
   duration,
   renderPreflightCapabilities,
+  ignoreServerPreflightBlock,
   onExport,
   onLocalExport,
   timelineMode,
@@ -383,6 +385,7 @@ export default function Sidebar({
           currentSettings={renderSettings}
           durationSec={duration}
           renderPreflightCapabilities={renderPreflightCapabilities}
+          ignoreServerPreflightBlock={ignoreServerPreflightBlock}
           resolution={projectResolution}
           fps={serverExportFps}
           quality={recordQuality}

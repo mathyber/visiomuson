@@ -121,6 +121,18 @@ export const api = {
         body: JSON.stringify({ password }),
       }),
   },
+  admin: {
+    listUsers: () => request<{ users: AdminUser[] }>('/api/admin/users'),
+    banUser: (userId: string, payload: { durationMinutes?: number; permanent?: boolean; clear?: boolean }) =>
+      request<{ ok: boolean }>(`/api/admin/users/${userId}/ban`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
+    deleteUser: (userId: string) =>
+      request<{ ok: boolean }>(`/api/admin/users/${userId}`, {
+        method: 'DELETE',
+      }),
+  },
   projects: {
     list: () => request<ProjectListResponse>(withQuery('/api/projects', { limit: 500 })).then(data => data.items),
     listPage: (params?: PaginationParams) =>
@@ -302,6 +314,19 @@ export interface User {
   id: string;
   email: string;
   emailVerified?: boolean;
+  role: 'user' | 'admin';
+  bannedUntil?: number | null;
+  banPermanent?: boolean;
+}
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  role: 'user' | 'admin';
+  emailVerified: boolean;
+  createdAt: number;
+  bannedUntil: number | null;
+  banPermanent: boolean;
 }
 
 export interface ProjectSummary {

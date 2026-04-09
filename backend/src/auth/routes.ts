@@ -1,15 +1,14 @@
 import type { FastifyInstance } from 'fastify';
 import bcrypt from 'bcryptjs';
 import { nanoid } from 'nanoid';
-import { eq } from 'drizzle-orm';
-import { existsSync, rmSync } from 'fs';
-import { join } from 'path';
+import { eq, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { users, projects, renderJobs } from '../db/schema.js';
+import { users } from '../db/schema.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from './jwt.js';
 import { authenticate } from './middleware.js';
 import { sendVerificationEmail, sendPasswordResetEmail } from './email.js';
-import { config } from '../config.js';
+import { deleteUserAccountData } from './userDeletion.js';
+import { formatBanErrorMessage, isUserBlockedNow, normalizeBanState } from './userAccess.js';
 
 const TOKEN_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
 const ONE_MINUTE_MS = 60 * 1000;
@@ -172,13 +171,20 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
     const id = nanoid();
     const now = Date.now();
 
-    db.insert(users).values({ id, email, passwordHash, createdAt: now }).run();
+    const adminCount = db
+      .select({ count: sql<number>`count(*)` })
+      .from(users)
+      .where(eq(users.role, 'admin'))
+      .get()?.count ?? 0;
+    const role = adminCount === 0 ? 'admin' : 'user';
+
+    db.insert(users).values({ id, email, passwordHash, role, createdAt: now }).run();
 
     const accessToken = await signAccessToken(id);
     const refreshToken = await signRefreshToken(id);
 
     reply.setCookie('refreshToken', refreshToken, COOKIE_OPTS);
-    return reply.status(201).send({ user: { id, email }, accessToken });
+    return reply.status(201).send({ user: { id, email, role }, accessToken });
   });
 
   // POST /login
@@ -194,6 +200,18 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
       return reply.status(401).send({ error: 'Invalid credentials' });
     }
 
+    const normalizedBanState = normalizeBanState({
+      id: user.id,
+      banPermanent: user.banPermanent,
+      bannedUntil: user.bannedUntil,
+    });
+    if (isUserBlockedNow(normalizedBanState)) {
+      return reply.status(403).send({
+        error: formatBanErrorMessage(normalizedBanState),
+        errorCode: 'USER_BANNED',
+      });
+    }
+
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
       return reply.status(401).send({ error: 'Invalid credentials' });
@@ -203,7 +221,10 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
     const refreshToken = await signRefreshToken(user.id);
 
     reply.setCookie('refreshToken', refreshToken, COOKIE_OPTS);
-    return reply.send({ user: { id: user.id, email: user.email }, accessToken });
+    return reply.send({
+      user: { id: user.id, email: user.email, role: user.role, bannedUntil: user.bannedUntil },
+      accessToken,
+    });
   });
 
   // POST /logout
@@ -232,6 +253,19 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
       return reply.status(401).send({ error: 'User not found' });
     }
 
+    const normalizedBanState = normalizeBanState({
+      id: user.id,
+      banPermanent: user.banPermanent,
+      bannedUntil: user.bannedUntil,
+    });
+    if (isUserBlockedNow(normalizedBanState)) {
+      reply.clearCookie('refreshToken', { path: '/' });
+      return reply.status(403).send({
+        error: formatBanErrorMessage(normalizedBanState),
+        errorCode: 'USER_BANNED',
+      });
+    }
+
     const accessToken = await signAccessToken(userId);
     const newRefreshToken = await signRefreshToken(userId);
 
@@ -246,7 +280,15 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
     if (!user) {
       return reply.status(404).send({ error: 'User not found' });
     }
-    return reply.send({ user: { id: user.id, email: user.email, emailVerified: user.emailVerified } });
+    return reply.send({
+      user: {
+        id: user.id,
+        email: user.email,
+        emailVerified: user.emailVerified,
+        role: user.role,
+        bannedUntil: user.bannedUntil,
+      },
+    });
   });
 
   // POST /send-verification — (re)send verification email for the current user
@@ -379,31 +421,9 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
       const valid = await bcrypt.compare(password, user.passwordHash);
       if (!valid) return reply.status(401).send({ error: 'Incorrect password' });
 
-      // 1. Delete render job output files
-      const jobs = db.select().from(renderJobs).where(eq(renderJobs.userId, userId)).all();
-      for (const job of jobs) {
-        const jobDir = join(config.outputsDir, job.id);
-        if (existsSync(jobDir)) {
-          try { rmSync(jobDir, { recursive: true, force: true }); } catch { /* ignore */ }
-        }
-      }
+      deleteUserAccountData(userId);
 
-      // 2. Delete all project upload files (audio + images) in one shot
-      const userUploadsDir = join(config.uploadsDir, userId);
-      if (existsSync(userUploadsDir)) {
-        try { rmSync(userUploadsDir, { recursive: true, force: true }); } catch { /* ignore */ }
-      }
-
-      // 3. Delete render_jobs records
-      db.delete(renderJobs).where(eq(renderJobs.userId, userId)).run();
-
-      // 4. Delete projects (would cascade on user delete, but explicit is safer)
-      db.delete(projects).where(eq(projects.userId, userId)).run();
-
-      // 5. Delete user record
-      db.delete(users).where(eq(users.id, userId)).run();
-
-      // 6. Clear auth cookie
+      // Clear auth cookie
       reply.clearCookie('refreshToken', { path: '/' });
       return reply.send({ ok: true });
     }

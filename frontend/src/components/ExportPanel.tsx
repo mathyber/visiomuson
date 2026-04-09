@@ -32,6 +32,7 @@ interface Props {
   currentSettings: RenderSettings;
   durationSec: number;
   renderPreflightCapabilities?: RenderPreflightCapabilities | null;
+  ignoreServerPreflightBlock?: boolean;
   resolution: ExportResolution;
   fps: ServerFps;
   quality: ExportQuality;
@@ -47,6 +48,7 @@ export default function ExportPanel({
   currentSettings,
   durationSec,
   renderPreflightCapabilities,
+  ignoreServerPreflightBlock,
   resolution,
   fps,
   quality,
@@ -82,6 +84,7 @@ export default function ExportPanel({
     durationSec,
     layers: currentSettings.layers,
   }, effectiveCapabilities);
+  const serverPreflightBlocked = serverPreflight.level === 'blocked' && !ignoreServerPreflightBlock;
   const serverPreflightText = (() => {
     switch (serverPreflight.reason) {
       case 'fps120Disabled':
@@ -143,7 +146,7 @@ export default function ExportPanel({
           {t('exportBlockedByActiveRender')}
         </p>
       )}
-      {mode === 'server' && serverPreflight.reason && (
+      {mode === 'server' && serverPreflight.reason && !ignoreServerPreflightBlock && (
         <p className={`export-hint ${serverPreflight.level === 'blocked' ? 'export-hint--danger' : 'export-hint--warning'}`}>
           {serverPreflightText}
         </p>
@@ -160,7 +163,7 @@ export default function ExportPanel({
           quality={quality}
           onQualityChange={onQualityChange}
           bitrateHint={bitrateHint}
-          disabled={exportDisabled || serverPreflight.level === 'blocked'}
+          disabled={exportDisabled || serverPreflightBlocked}
           exportLabel={t('exportVideo')}
           onExport={() => onExport({ ...currentSettings, resolution, fps, quality, removeWatermark })}
           removeWatermark={removeWatermark}

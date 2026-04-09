@@ -22,7 +22,17 @@ const STORAGE_KEY = 'ml_user';
 function loadCachedUser(): User | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as User) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<User>;
+    if (!parsed.id || !parsed.email) return null;
+    return {
+      id: parsed.id,
+      email: parsed.email,
+      emailVerified: parsed.emailVerified,
+      role: parsed.role === 'admin' ? 'admin' : 'user',
+      bannedUntil: parsed.bannedUntil ?? null,
+      banPermanent: parsed.banPermanent ?? false,
+    };
   } catch {
     return null;
   }
