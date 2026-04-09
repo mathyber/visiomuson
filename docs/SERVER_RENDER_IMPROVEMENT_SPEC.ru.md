@@ -621,25 +621,45 @@ maxDurationSec: number;       // максимально допустимая д�
 warnDurationSec: number;      // длина, при которой выдаётся предупреждение
 ```
 
-Значения для `baseline`:
+Значения для всех tier'ов (дополнить все три объекта в `RENDER_PREFLIGHT_CAPABILITIES`):
 
 ```typescript
 baseline: {
   ...
   maxDurationSec: 300,    // 5 минут — hard block
   warnDurationSec: 120,   // 2 минуты — предупреждение
-}
+},
+standard: {
+  ...
+  maxDurationSec: 600,    // 10 минут
+  warnDurationSec: 300,   // 5 минут
+},
+high: {
+  ...
+  maxDurationSec: 1800,   // 30 минут
+  warnDurationSec: 600,   // 10 минут
+},
 ```
 
-Добавить проверку в `evaluateServerRenderPreflight`:
+Добавить в `RenderPreflightReason`:
+```typescript
+| 'durationWarning'   // длительность выше warnDurationSec, но ниже maxDurationSec
+```
+
+Добавить проверку в `evaluateServerRenderPreflight` (до проверки complexityScore):
 
 ```typescript
 if (input.durationSec > capabilities.maxDurationSec) {
   return { level: 'blocked', reason: 'durationTooLong', complexityScore };
 }
+// warning по длительности накапливается, но не перекрывает уже найденный blocked
+let durationWarning: RenderPreflightResult | null = null;
 if (input.durationSec > capabilities.warnDurationSec) {
-  // downgrade to warning if not already blocked
+  durationWarning = { level: 'warning', reason: 'durationWarning', complexityScore };
 }
+// ...в конце, вместо return { level: 'ok' }:
+if (durationWarning) return durationWarning;
+return { level: 'ok', reason: null, complexityScore };
 ```
 
 ---
@@ -653,13 +673,21 @@ maxWidth: number;
 maxHeight: number;
 ```
 
-Значения для `baseline`:
+Значения для всех tier'ов (дополнить все три объекта в `RENDER_PREFLIGHT_CAPABILITIES`):
 
 ```typescript
 baseline: {
   maxWidth: 1280,
   maxHeight: 720,
-}
+},
+standard: {
+  maxWidth: 1920,
+  maxHeight: 1080,
+},
+high: {
+  maxWidth: 3840,
+  maxHeight: 2160,
+},
 ```
 
 Добавить в `evaluateServerRenderPreflight`:
@@ -669,6 +697,24 @@ if (input.width > capabilities.maxWidth || input.height > capabilities.maxHeight
   return { level: 'blocked', reason: 'resolutionTooHigh', complexityScore };
 }
 ```
+
+Синхронизировать с runtime config в `backend/src/render/preflightCapabilities.ts` — по аналогии с тем, как уже clamp'ится `maxRecommendedFps`:
+
+```typescript
+export function getRenderPreflightCapabilities(): RenderPreflightCapabilities {
+  const base = RENDER_PREFLIGHT_CAPABILITIES[detectTier()];
+  return {
+    ...base,
+    allow120Fps:        base.allow120Fps && config.maxRenderFps >= 120,
+    maxRecommendedFps:  Math.min(base.maxRecommendedFps, config.maxRenderFps),
+    allowUltraQuality:  base.allowUltraQuality && (process.env.ALLOW_ULTRA_QUALITY === 'true'),
+    maxWidth:           Math.min(base.maxWidth,  config.maxRenderWidth),   // ← добавить
+    maxHeight:          Math.min(base.maxHeight, config.maxRenderHeight),  // ← добавить
+  };
+}
+```
+
+Это гарантирует, что preflight и route-валидация из config всегда согласованы при env override.
 
 ---
 
@@ -682,6 +728,21 @@ if (input.width > capabilities.maxWidth || input.height > capabilities.maxHeight
 - Новые причины блокировки (`ultraDisabled`, `durationTooLong`, `resolutionTooHigh`) автоматически обрабатываются существующим `if (preflight.level === 'blocked')` — отдельного кода для них не требуется
 - Проверить, что `buildPreflightErrorMessage` в `routes.ts` покрывает новые `RenderPreflightReason` или выдаёт вменяемый fallback
 - Добавить новые i18n-ключи для клиентского отображения
+
+**Fail-closed для durationSec:** Сейчас `routes.ts:461` передаёт `durationSec ?? 0` в preflight — если `probeAudioDurationSeconds` вернул `null`, проверка по `maxDurationSec` молча отключается.
+
+Изменить поведение на fail-closed:
+
+```typescript
+const durationSec = await probeAudioDurationSeconds(config.ffmpegPath, audioFilePath);
+if (durationSec === null) {
+  return reply.status(422).send({
+    error: 'Cannot determine audio duration',
+    errorCode: 'RENDER_AUDIO_DURATION_UNKNOWN',
+  });
+}
+// дальше передавать durationSec без ?? 0
+```
 
 **Критерии приёмки:**
 - 1080p проект не создаёт запись в DB, сразу получает 422 (уже работает — не регрессировать)
@@ -721,6 +782,7 @@ if (input.width > capabilities.maxWidth || input.height > capabilities.maxHeight
 Добавить EN + RU переводы для новых `RenderPreflightReason`:
 - `ultraDisabled`
 - `durationTooLong`
+- `durationWarning`
 - `resolutionTooHigh`
 
 ---
