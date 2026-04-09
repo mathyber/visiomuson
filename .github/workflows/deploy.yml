@@ -54,7 +54,16 @@ jobs:
             npm --prefix backend run build
             npm --prefix backend run migrate
 
-            sudo systemctl restart "$WEB_SERVICE" "$WORKER_SERVICE"
+            if ! sudo -n /bin/systemctl restart "$WEB_SERVICE"; then
+              echo "ERROR: deploy user has no passwordless sudo for systemctl restart."
+              echo "Configure /etc/sudoers.d/visiomuson-deploy for /bin/systemctl or /usr/bin/systemctl."
+              exit 1
+            fi
+            if ! sudo -n /bin/systemctl restart "$WORKER_SERVICE"; then
+              echo "ERROR: deploy user has no passwordless sudo for systemctl restart."
+              echo "Configure /etc/sudoers.d/visiomuson-deploy for /bin/systemctl or /usr/bin/systemctl."
+              exit 1
+            fi
 
             for i in $(seq 1 60); do
               if curl -fsS "http://127.0.0.1:${WEB_PORT}/api/health" >/dev/null; then
