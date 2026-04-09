@@ -1,6 +1,6 @@
 import { existsSync, readdirSync } from 'fs';
 import { join } from 'path';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { renderJobs } from '../db/schema.js';
 import { config } from '../config.js';
@@ -148,28 +148,28 @@ function handleJobFailure(jobId: string, err: unknown): void {
 }
 
 function claimNextQueuedJob(): { id: string; settings: string } | null {
-  const next = db
-    .select({ id: renderJobs.id, settings: renderJobs.settings })
-    .from(renderJobs)
-    .where(eq(renderJobs.status, 'queued'))
-    .orderBy(renderJobs.createdAt)
-    .limit(1)
-    .get();
+  while (true) {
+    const next = db
+      .select({ id: renderJobs.id, settings: renderJobs.settings })
+      .from(renderJobs)
+      .where(eq(renderJobs.status, 'queued'))
+      .orderBy(asc(renderJobs.createdAt), asc(renderJobs.id))
+      .limit(1)
+      .get();
 
-  if (!next) return null;
+    if (!next) return null;
 
-  db.update(renderJobs)
-    .set({ status: 'processing', progress: 0, error: null, errorCode: null, completedAt: null })
-    .where(and(eq(renderJobs.id, next.id), eq(renderJobs.status, 'queued')))
-    .run();
+    const result = db.update(renderJobs)
+      .set({ status: 'processing', progress: 0, error: null, errorCode: null, completedAt: null })
+      .where(and(eq(renderJobs.id, next.id), eq(renderJobs.status, 'queued')))
+      .run() as { changes?: number };
 
-  const claimed = db
-    .select({ id: renderJobs.id, settings: renderJobs.settings })
-    .from(renderJobs)
-    .where(and(eq(renderJobs.id, next.id), eq(renderJobs.status, 'processing')))
-    .get();
+    // Another worker/process claimed this job between SELECT and UPDATE.
+    // Keep scanning until we either claim one ourselves or the queue is empty.
+    if ((result.changes ?? 0) === 0) continue;
 
-  return claimed ?? null;
+    return next;
+  }
 }
 
 function startJob(jobId: string, rawSettings: string): void {
@@ -230,10 +230,34 @@ function workerTick(): void {
 }
 
 function recoverStuckJobs(): void {
-  db.update(renderJobs)
-    .set({ status: 'queued' })
+  const stuckJobs = db
+    .select({ id: renderJobs.id, retryCount: renderJobs.retryCount })
+    .from(renderJobs)
     .where(eq(renderJobs.status, 'processing'))
-    .run();
+    .all();
+
+  for (const job of stuckJobs) {
+    const nextRetryCount = (job.retryCount ?? 0) + 1;
+
+    if (nextRetryCount <= maxRetries) {
+      persistPatch(job.id, {
+        status: 'queued',
+        progress: 0,
+        error: `Retry ${nextRetryCount}/${maxRetries}: worker restarted while rendering`,
+        errorCode: 'RENDER_WORKER_RESTARTED',
+        retryCount: nextRetryCount,
+      });
+      continue;
+    }
+
+    persistPatch(job.id, {
+      status: 'error',
+      progress: 0,
+      error: `Quarantined after ${maxRetries} retries. Last error: worker restarted while rendering`,
+      errorCode: 'QUARANTINED_MAX_RETRIES',
+      retryCount: nextRetryCount,
+    });
+  }
 }
 
 async function main(): Promise<void> {
