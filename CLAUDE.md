@@ -65,6 +65,59 @@ All three rendering paths must stay in sync. If a feature works in live preview 
 the exported video, the culprit is almost always either `routes.ts` (field stripped) or
 `renderer.ts` (field not used).
 
+## Server render pipeline: key architecture facts
+
+**Full pipeline doc:** `docs/RENDER_PIPELINE.md`
+
+### Segmented render (worker.ts)
+
+The server render splits the track into 30-second segments, renders each to a temp MP4
+(no audio) via a dedicated ffmpeg process, then concatenates with `ffmpeg -f concat -c:v copy`
+and muxes audio in one final pass. Temp files live in `os.tmpdir()/render_<jobId>/` and
+are always cleaned up in the `finally` block.
+
+`worker_threads` (frameWorkers) are created **once** per job and **reused** across segments.
+Between segments, `clearCanvas` is sent to each worker to flush canvas trail state.
+`clearCanvas` recreates canvas objects — it does NOT reload fonts or images.
+
+### Backpressure semaphore
+
+`MAX_INFLIGHT_FRAMES` (default 60) tokens cap the reorder buffer. `frameWorker.ts` sends
+`requestToken` before rendering each real frame; `worker.ts` replies `tokenGranted` after
+`acquireToken()` resolves; `releaseToken()` is called after each frame is written to ffmpeg stdin.
+This prevents the reorder buffer from growing beyond `60 × frameSize` regardless of track length.
+
+**If you add new message types to frameWorker.ts**, update the union in the outer
+`parentPort!.on('message', ...)` handler, and add an early-return guard like the existing
+`if (msg.type === 'tokenGranted') return` and `if (msg.type === 'clearCanvas') { ... return }` checks.
+
+### Non-retriable error codes
+
+`workerService.ts` skips the retry queue for deterministic failures:
+```
+RENDER_OOM | RENDER_KILLED | RENDER_IMAGE_NOT_FOUND
+```
+Any new error that is always-reproducible (not a transient network/IO glitch) should
+be added to `NON_RETRIABLE_CODES` in `workerService.ts`.
+
+### Preflight system
+
+`shared/renderPreflight.ts` — shared interface evaluated both server-side (in `routes.ts`
+before DB insert) and client-side (in `ExportPanel.tsx` for instant UI feedback).
+
+When adding a new preflight reason:
+1. Add to `RenderPreflightReason` union in `shared/renderPreflight.ts`
+2. Add the check to `evaluateServerRenderPreflight()`
+3. Add i18n keys (EN + RU) in `frontend/src/i18n/index.tsx`
+4. Add a `case` in `serverPreflightText` switch in `frontend/src/components/ExportPanel.tsx`
+
+### Dev mode — no render restrictions
+
+`backend/src/render/preflightCapabilities.ts` returns `DEV_CAPABILITIES` when
+`NODE_ENV !== 'production'`: no resolution, fps, duration, quality, or complexity limits.
+`backend/src/config.ts` also uses permissive defaults in dev (7680×4320, 240 fps, 100 Mbps).
+If you need to test production limits locally, set `NODE_ENV=production` in your `.env`.
+
 ## Font loading
 
 - Frontend fonts: `FontFace` API → `document.fonts.add()` (main thread) / `self.fonts.add()` (worker).
