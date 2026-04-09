@@ -527,6 +527,12 @@ export default function App() {
   } = useRenderAndRecording({
     user,
     projectId: currentProject?.id ?? null,
+    canUseProjectAudioForRender: Boolean(
+      currentProject?.id &&
+      currentProject.audioFileName &&
+      !pendingAudioUploadRef.current &&
+      !demoAudioUrl.current
+    ),
     projectName,
     untitledProjectName: t('untitledProject'),
     loginRequiredMessage: t('loginToSave'),

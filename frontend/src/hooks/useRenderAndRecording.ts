@@ -22,6 +22,7 @@ import {
 interface Params {
   user: User | null;
   projectId: string | null;
+  canUseProjectAudioForRender: boolean;
   projectName: string;
   untitledProjectName: string;
   loginRequiredMessage: string;
@@ -62,6 +63,7 @@ export function useRenderAndRecording(params: Params) {
   const {
     user,
     projectId,
+    canUseProjectAudioForRender,
     projectName,
     untitledProjectName,
     loginRequiredMessage,
@@ -103,8 +105,9 @@ export function useRenderAndRecording(params: Params) {
       showToast(loginRequiredMessage);
       return;
     }
-    const file = await resolveAudioFile();
-    if (!file) return;
+    const canRenderByProjectAudio = !!projectId && canUseProjectAudioForRender;
+    const file = canRenderByProjectAudio ? null : await resolveAudioFile();
+    if (!file && !canRenderByProjectAudio) return;
     try {
       const { jobId } = await api.render.start(file, settings, { projectId });
       notifyRenderStarted(jobId, projectName || untitledProjectName);
@@ -113,7 +116,7 @@ export function useRenderAndRecording(params: Params) {
       notifyRenderFailed(message);
       showToast(message);
     }
-  }, [user, loginRequiredMessage, resolveAudioFile, projectId, notifyRenderStarted, projectName, untitledProjectName, notifyRenderFailed, showToast]);
+  }, [user, loginRequiredMessage, resolveAudioFile, projectId, canUseProjectAudioForRender, notifyRenderStarted, projectName, untitledProjectName, notifyRenderFailed, showToast]);
 
   const handleLocalExport = useCallback(async (fps: number, removeWatermark: boolean) => {
     const file = await resolveAudioFile();

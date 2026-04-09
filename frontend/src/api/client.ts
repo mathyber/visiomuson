@@ -172,9 +172,9 @@ export const api = {
     },
   },
   render: {
-    start: (audioFile: File, settings: RenderSettings, meta?: { projectId?: string | null }) => {
+    start: (audioFile: File | null, settings: RenderSettings, meta?: { projectId?: string | null }) => {
       const form = new FormData();
-      form.append('audio', audioFile);
+      if (audioFile) form.append('audio', audioFile);
       form.append('settings', JSON.stringify(settings));
       if (meta?.projectId) form.append('projectId', meta.projectId);
       const postRender = async (apiBase: string): Promise<{ jobId: string }> => {

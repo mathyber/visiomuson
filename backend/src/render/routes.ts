@@ -416,7 +416,19 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
     }
 
     if (!audioFilePath) {
-      return reply.status(400).send({ error: 'audio file is required' });
+      if (requestedProjectId && userId) {
+        const projectWithAudio = db
+          .select({ audioPath: projects.audioPath })
+          .from(projects)
+          .where(and(eq(projects.id, requestedProjectId), eq(projects.userId, userId)))
+          .get();
+        if (projectWithAudio?.audioPath && existsSync(projectWithAudio.audioPath)) {
+          audioFilePath = projectWithAudio.audioPath;
+        }
+      }
+      if (!audioFilePath) {
+        return reply.status(400).send({ error: 'audio file is required' });
+      }
     }
 
     let settings: RenderSettings;
