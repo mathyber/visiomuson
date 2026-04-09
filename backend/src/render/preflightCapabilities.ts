@@ -6,6 +6,22 @@ import {
   type RenderPreflightTier,
 } from '@shared/renderPreflight.js';
 
+const isDev = process.env.NODE_ENV !== 'production';
+
+/** In dev, return fully permissive capabilities so local testing is never blocked. */
+const DEV_CAPABILITIES: RenderPreflightCapabilities = {
+  ...RENDER_PREFLIGHT_CAPABILITIES.high,
+  allow120Fps:           true,
+  allowUltraQuality:     true,
+  maxRecommendedFps:     240,
+  blockComplexityScore:  1e9,
+  warnComplexityScore:   1e9,
+  maxDurationSec:        86400,  // 24 hours
+  warnDurationSec:       86400,
+  maxWidth:              7680,
+  maxHeight:             4320,
+};
+
 function detectTier(): RenderPreflightTier {
   const override = config.renderPreflightTier;
   if (override === 'baseline' || override === 'standard' || override === 'high') {
@@ -23,6 +39,8 @@ function detectTier(): RenderPreflightTier {
 }
 
 export function getRenderPreflightCapabilities(): RenderPreflightCapabilities {
+  if (isDev) return DEV_CAPABILITIES;
+
   const base = RENDER_PREFLIGHT_CAPABILITIES[detectTier()];
   return {
     ...base,

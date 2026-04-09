@@ -1,10 +1,11 @@
 import { spawn } from 'child_process';
-import { mkdirSync } from 'fs';
-import { dirname } from 'path';
+import { mkdirSync, writeFileSync, rmSync } from 'fs';
+import { join, dirname } from 'path';
 import os from 'os';
 import { Worker as ThreadWorker } from 'worker_threads';
 import { EventEmitter } from 'events';
 import { decodeAudioFile, analyzeAudio } from './analyzer.js';
+import type { AudioData } from './analyzer.js';
 import type { RenderSettings } from './renderer.js';
 import { config } from '../config.js';
 import { createEffectInstance, STATEFUL_EFFECT_NAMES, type EffectName } from '@shared/effects/registry.js';
@@ -40,7 +41,6 @@ const WARMUP_FRAMES = 10;
  */
 const WARMUP_FRAMES_STATEFUL = 100;
 
-
 /**
  * Convert a numeric FPS to an FFmpeg-compatible rate string.
  * Integer values pass through as-is; common NTSC fractional rates are
@@ -59,6 +59,355 @@ function toFfmpegRate(fps: number): string {
   return String(fps);
 }
 
+// ---------------------------------------------------------------------------
+// Segmented render helpers
+// ---------------------------------------------------------------------------
+
+interface RenderSegment {
+  index: number;
+  /** First real frame to render (global frame index, inclusive). */
+  startFrame: number;
+  /** One past the last real frame (global frame index, exclusive). */
+  endFrame: number;
+  /** Where warmup begins for this segment (global frame index). */
+  warmupStartFrame: number;
+  /** Absolute path of the temp segment MP4 (no audio). */
+  outputPath: string;
+}
+
+/**
+ * Divide a track into fixed-duration segments.  Warmup window for each
+ * segment starts warmupSize frames before startFrame (clamped to 0).
+ */
+function buildSegments(
+  totalFrames: number,
+  framesPerSegment: number,
+  warmupSize: number,
+  tmpDir: string,
+): RenderSegment[] {
+  const segments: RenderSegment[] = [];
+  let start = 0;
+  let idx = 0;
+  while (start < totalFrames) {
+    const end = Math.min(start + framesPerSegment, totalFrames);
+    segments.push({
+      index: idx,
+      startFrame: start,
+      endFrame: end,
+      warmupStartFrame: Math.max(0, start - warmupSize),
+      outputPath: join(tmpDir, `seg_${String(idx).padStart(3, '0')}.mp4`),
+    });
+    start = end;
+    idx++;
+  }
+  return segments;
+}
+
+/**
+ * Pre-simulate stateful effects across the entire track, capturing per-segment
+ * (and per-sub-chunk) effect states so workers can reproduce the exact same
+ * particle trajectories in parallel without visible seams.
+ *
+ * Returns two arrays indexed by [segmentIndex][subChunkIndex]:
+ *  - boundaryStates:    effect states at the first real frame of each sub-chunk
+ *  - warmupStartStates: effect states at the start of each sub-chunk's warmup window
+ */
+function runPreSimulation(
+  segments: RenderSegment[],
+  numWorkers: number,
+  frameDataList: AudioData[],
+  layers: RenderSettings['layers'],
+  ssWidth: number,
+  ssHeight: number,
+): {
+  boundaryStates: Array<Array<Record<string, EffectState>>>;
+  warmupStartStates: Array<Array<Record<string, EffectState>>>;
+} {
+  const total = frameDataList.length;
+  const lw = 1920;
+  const lh = Math.round(ssHeight / (ssWidth / lw));
+
+  // Build per-segment sub-chunk layout (mirrors dispatch logic in renderSegmentToFile)
+  const segChunks: Array<Array<{ startFrame: number; endFrame: number; warmupStartFrame: number }>> = segments.map((seg) => {
+    const segFrames = seg.endFrame - seg.startFrame;
+    const subChunkSize = Math.ceil(segFrames / numWorkers);
+    const chunks = [];
+    for (let k = 0; k < numWorkers; k++) {
+      const start = seg.startFrame + k * subChunkSize;
+      if (start >= seg.endFrame) break;
+      const end = Math.min(start + subChunkSize, seg.endFrame);
+      chunks.push({
+        startFrame: start,
+        endFrame: end,
+        warmupStartFrame: Math.max(0, start - seg.warmupStartFrame <= 0 ? 0 : start - (seg.startFrame - seg.warmupStartFrame)),
+      });
+    }
+    // Propagate warmupStartFrame from segment into sub-chunks:
+    // worker 0 gets the segment's warmupStart; subsequent workers start from their own start minus warmup
+    // (but use segment warmup size as the reference).
+    const segWarmupSize = seg.startFrame - seg.warmupStartFrame;
+    return chunks.map((c, k) => ({
+      ...c,
+      warmupStartFrame: k === 0 ? seg.warmupStartFrame : Math.max(seg.startFrame, c.startFrame - segWarmupSize),
+    }));
+  });
+
+  // Build per-boundary capture targets: { atFrame, segIdx, chunkIdx, kind }
+  type Capture = { frame: number; segIdx: number; chunkIdx: number; kind: 'boundary' | 'warmupStart' };
+  const captures: Capture[] = [];
+  for (let s = 0; s < segments.length; s++) {
+    for (let k = 0; k < segChunks[s].length; k++) {
+      const c = segChunks[s][k];
+      captures.push({ frame: c.startFrame,      segIdx: s, chunkIdx: k, kind: 'boundary' });
+      captures.push({ frame: c.warmupStartFrame, segIdx: s, chunkIdx: k, kind: 'warmupStart' });
+    }
+  }
+
+  // Allocate result arrays
+  const boundaryStates: Array<Array<Record<string, EffectState>>> = segChunks.map((chunks) =>
+    Array.from({ length: chunks.length }, (): Record<string, EffectState> => ({}))
+  );
+  const warmupStartStates: Array<Array<Record<string, EffectState>>> = segChunks.map((chunks) =>
+    Array.from({ length: chunks.length }, (): Record<string, EffectState> => ({}))
+  );
+
+  // Build sim instances
+  const simInstances = new Map<EffectName, ReturnType<typeof createEffectInstance>>();
+  for (const layer of layers) {
+    const eName = (layer.effect ?? '') as EffectName;
+    if (STATEFUL_EFFECT_NAMES.has(eName) && !simInstances.has(eName)) {
+      simInstances.set(eName, createEffectInstance(eName));
+    }
+  }
+
+  const captureStates = (targets: Capture[], kind: 'boundary' | 'warmupStart', frame: number): void => {
+    for (const t of targets) {
+      if (t.kind !== kind || t.frame !== frame) continue;
+      const dst = kind === 'boundary' ? boundaryStates[t.segIdx][t.chunkIdx] : warmupStartStates[t.segIdx][t.chunkIdx];
+      for (const [eName, inst] of simInstances) {
+        const state = inst.getState();
+        if (state) dst[eName] = state;
+      }
+    }
+  };
+
+  for (let frame = 0; frame < total; frame++) {
+    // Capture BEFORE tick (non-zero warmup starts + all boundaries)
+    captureStates(captures.filter(c => c.frame > 0 && c.kind === 'warmupStart'), 'warmupStart', frame);
+    captureStates(captures, 'boundary', frame);
+
+    // Tick all stateful effects
+    const frameData = frameDataList[frame];
+    for (const layer of layers) {
+      const eName = (layer.effect ?? '') as EffectName;
+      const inst = simInstances.get(eName);
+      if (inst) {
+        const colors = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
+          ? layer.customPalette
+          : getPalette(layer.palette as PaletteName);
+        inst.tick(frameData, lw, lh, colors);
+      }
+    }
+
+    // After frame 0 tick: particles are initialized — capture warmup-starts that begin at 0
+    if (frame === 0) {
+      captureStates(captures.filter(c => c.frame === 0 && c.kind === 'warmupStart'), 'warmupStart', 0);
+    }
+  }
+
+  return { boundaryStates, warmupStartStates };
+}
+
+/**
+ * Send `clearCanvas` to all workers and wait for all acknowledgements.
+ * Called before rendering each segment (except the first) to flush old trail state.
+ */
+async function clearWorkerCanvases(workers: ThreadWorker[]): Promise<void> {
+  await Promise.all(workers.map((w) =>
+    new Promise<void>((resolve) => {
+      const onMsg = (m: { type: string }) => {
+        if (m.type === 'canvasCleared') {
+          w.off('message', onMsg);
+          resolve();
+        }
+      };
+      w.on('message', onMsg);
+      w.postMessage({ type: 'clearCanvas' });
+    }),
+  ));
+}
+
+/**
+ * Render one segment's frames to a temp MP4 file (no audio).
+ * Reuses the already-initialized worker pool.
+ */
+async function renderSegmentToFile(
+  segment: RenderSegment,
+  frameDataList: AudioData[],
+  threadWorkers: ThreadWorker[],
+  numWorkers: number,
+  boundaryStates: Array<Record<string, EffectState>>,
+  warmupStartStates: Array<Record<string, EffectState>>,
+  reorderBuffer: Map<number, Uint8Array>,
+  frameEmitter: EventEmitter,
+  acquireToken: () => Promise<void>,
+  releaseToken: () => void,
+  settings: {
+    ssWidth: number; ssHeight: number; fps: number;
+    videoBitrate: number; quality: string;
+    width: number; height: number;
+  },
+  ffmpegPath: string,
+  checkCancelled: () => void,
+): Promise<void> {
+  const { ssWidth, ssHeight, fps, videoBitrate, quality, width, height } = settings;
+  const segFrames = segment.endFrame - segment.startFrame;
+  const subChunkSize = Math.ceil(segFrames / numWorkers);
+
+  // Spawn ffmpeg for this segment — NO audio, output to temp file
+  const ssScale = quality === 'ultra' ? 2 : 1;
+  const segFfmpegArgs = [
+    '-y',
+    '-f', 'rawvideo',
+    '-pix_fmt', 'rgba',
+    '-s', `${ssWidth}x${ssHeight}`,
+    '-r', toFfmpegRate(fps),
+    '-i', 'pipe:0',
+    '-c:v', 'libx264',
+    '-b:v', `${videoBitrate}`,
+    '-preset', quality === 'ultra' ? 'slow' : 'fast',
+    ...(ssScale > 1 ? ['-vf', `scale=${width}:${height}:flags=lanczos`] : []),
+    '-pix_fmt', 'yuv420p',
+    // No audio inputs or flags
+    segment.outputPath,
+  ];
+
+  mkdirSync(dirname(segment.outputPath), { recursive: true });
+
+  const segFfmpeg = spawn(ffmpegPath, segFfmpegArgs, {
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  segFfmpeg.stdout!.pipe(process.stdout);
+  segFfmpeg.stderr!.pipe(process.stderr);
+  segFfmpeg.stdin!.on('error', () => {});
+
+  let segFfmpegExited = false;
+  const segFfmpegDone = new Promise<void>((resolve, reject) => {
+    segFfmpeg.on('error', (err) => reject(new Error(`FFmpeg error: ${err.message}`)));
+    segFfmpeg.on('close', (code) => {
+      segFfmpegExited = true;
+      if (code === 0) resolve();
+      else reject(new Error(`FFmpeg exited with code ${code} (segment ${segment.index})`));
+    });
+  });
+  segFfmpegDone.catch(() => {});
+
+  // Dispatch sub-chunks to workers
+  for (let k = 0; k < numWorkers; k++) {
+    const subStart = segment.startFrame + k * subChunkSize;
+    if (subStart >= segment.endFrame) break;
+    const subEnd = Math.min(subStart + subChunkSize, segment.endFrame);
+    const segWarmupSize = segment.startFrame - segment.warmupStartFrame;
+    const warmupStart = k === 0
+      ? segment.warmupStartFrame
+      : Math.max(segment.startFrame, subStart - segWarmupSize);
+
+    const initialEffectStates = boundaryStates[k] ?? {};
+    const warmupStartStatesChunk = warmupStartStates[k] ?? {};
+
+    threadWorkers[k].postMessage({
+      type: 'renderChunk',
+      warmupFrames: frameDataList.slice(warmupStart, subStart),
+      frames: frameDataList.slice(subStart, subEnd),
+      startIndex: subStart,
+      initialEffectStates: Object.keys(initialEffectStates).length > 0 ? initialEffectStates : undefined,
+      warmupStartEffectStates: Object.keys(warmupStartStatesChunk).length > 0 ? warmupStartStatesChunk : undefined,
+    });
+  }
+
+  // Drain reorderBuffer → segment ffmpeg in frame order
+  let nextToWrite = segment.startFrame;
+  while (nextToWrite < segment.endFrame && !segFfmpegExited) {
+    checkCancelled();
+
+    if (!reorderBuffer.has(nextToWrite)) {
+      await new Promise<void>((res, rej) => {
+        const onFrame = () => { frameEmitter.off('workerError', onErr); res(); };
+        const onErr  = (e: Error) => { frameEmitter.off('frame', onFrame); rej(e); };
+        frameEmitter.once('frame', onFrame);
+        frameEmitter.once('workerError', onErr);
+      });
+      continue;
+    }
+
+    const frame = reorderBuffer.get(nextToWrite)!;
+    reorderBuffer.delete(nextToWrite);
+    nextToWrite++;
+    releaseToken();
+
+    const canContinue = segFfmpeg.stdin!.write(frame);
+    if (!canContinue && !segFfmpegExited) {
+      await new Promise<void>((resolve) => {
+        const onDrain = () => { segFfmpeg.removeListener('close', onClose); resolve(); };
+        const onClose = () => { segFfmpeg.stdin!.removeListener('drain', onDrain); resolve(); };
+        segFfmpeg.stdin!.once('drain', onDrain);
+        segFfmpeg.once('close', onClose);
+      });
+    }
+  }
+
+  segFfmpeg.stdin!.end();
+  await segFfmpegDone;
+}
+
+/**
+ * Concat all segment MP4 files and mux with audio into the final output.
+ * Uses -c:v copy so no re-encoding happens.
+ */
+async function concatSegmentsWithAudio(
+  segments: RenderSegment[],
+  audioFilePath: string,
+  outputPath: string,
+  videoBitrate: number,
+  ffmpegPath: string,
+): Promise<void> {
+  const tmpDir = dirname(segments[0].outputPath);
+  const concatListPath = join(tmpDir, 'concat.txt');
+  const lines = segments.map((s) => `file '${s.outputPath.replace(/\\/g, '/')}'`).join('\n');
+  writeFileSync(concatListPath, lines + '\n', 'utf8');
+
+  await new Promise<void>((resolve, reject) => {
+    const proc = spawn(ffmpegPath, [
+      '-y',
+      '-f', 'concat',
+      '-safe', '0',
+      '-i', concatListPath,
+      '-i', audioFilePath,
+      '-c:v', 'copy',
+      '-c:a', 'aac',
+      '-b:a', '192k',
+      '-b:v', `${videoBitrate}`,
+      '-shortest',
+      outputPath,
+    ], { stdio: ['ignore', 'pipe', 'pipe'] });
+    proc.stdout!.pipe(process.stdout);
+    proc.stderr!.pipe(process.stderr);
+    proc.on('error', (err) => reject(new Error(`FFmpeg concat error: ${err.message}`)));
+    proc.on('close', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`FFmpeg concat exited with code ${code}`));
+    });
+  });
+}
+
+function cleanupDir(dir: string): void {
+  try { rmSync(dir, { recursive: true, force: true }); } catch { /* best-effort */ }
+}
+
+// ---------------------------------------------------------------------------
+// Main render job
+// ---------------------------------------------------------------------------
+
 export async function runRenderJob(
   jobId: string,
   audioFilePath: string,
@@ -73,8 +422,8 @@ export async function runRenderJob(
     if (signal?.aborted) throw new Error('cancelled');
   };
 
-  let ffmpeg: ReturnType<typeof spawn> | null = null;
   let threadWorkers: ThreadWorker[] = [];
+  let tmpDir: string | null = null;
 
   // Backpressure semaphore — declared at function scope so catch block can release tokens
   const MAX_INFLIGHT_FRAMES = Number(process.env.MAX_INFLIGHT_FRAMES ?? 60);
@@ -121,7 +470,7 @@ export async function runRenderJob(
     );
     checkCancelled();
 
-    emitUpdate({ progress: 5 });
+    emitUpdate({ progress: 3 });
 
     const { width, height, fps, layers, transform, backgroundColor, videoBitrate, quality, removeWatermark, timelineMode } = settings;
     const total = frameDataList.length;
@@ -134,77 +483,36 @@ export async function runRenderJob(
     // Ensure output directory exists
     mkdirSync(dirname(outputPath), { recursive: true });
 
-    // Step 4: Spawn FFmpeg
-    const ffmpegArgs = [
-      '-y',
-      '-f', 'rawvideo',
-      '-pix_fmt', 'rgba',
-      '-s', `${ssWidth}x${ssHeight}`,
-      '-r', toFfmpegRate(fps),
-      '-i', 'pipe:0',
-      '-i', audioFilePath,
-      '-c:v', 'libx264',
-      '-b:v', `${videoBitrate}`,
-      '-preset', quality === 'ultra' ? 'slow' : 'fast',
-      ...(ssScale > 1 ? ['-vf', `scale=${width}:${height}:flags=lanczos`] : []),
-      '-pix_fmt', 'yuv420p',
-      '-c:a', 'aac',
-      '-b:a', '192k',
-      '-shortest',
-      outputPath,
-    ];
-
-    ffmpeg = spawn(config.ffmpegPath, ffmpegArgs, {
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
-
-    ffmpeg.stdout!.pipe(process.stdout);
-    ffmpeg.stderr!.pipe(process.stderr);
-    ffmpeg.stdin!.on('error', () => {});
-
-    let ffmpegExited = false;
-    const ffmpegDone = new Promise<void>((resolve, reject) => {
-      ffmpeg!.on('error', (err) => reject(new Error(`FFmpeg error: ${err.message}`)));
-      ffmpeg!.on('close', (code) => {
-        ffmpegExited = true;
-        if (code === 0) resolve();
-        else reject(new Error(`FFmpeg exited with code ${code}`));
-      });
-    });
-    ffmpegDone.catch(() => {});
-
-    // Step 5: Parallel frame rendering via worker_threads
-    //
-    // Strategy: divide frames into N contiguous chunks, one per worker.
-    // Each worker renders its chunk sequentially (preserving canvas trail state),
-    // preceded by WARMUP_FRAMES to reach steady state from a blank canvas.
-    // The main thread collects frames via a reorder buffer and pipes them to
-    // FFmpeg in order.
-
+    // Step 4: Build segments
     const numWorkers = Math.max(1, Math.min(os.cpus().length - 1, config.renderFrameWorkers));
 
-    // Resolve the worker script path for both dev (tsx .ts) and prod (node .js).
-    // In dev, a plain-JS bootstrap registers tsx/esm via Node's register() API,
-    // then imports frameWorker.ts. The bootstrap runs without any tsx loader so
-    // it can register tsx cleanly.
+    const hasStatefulEffects = layers.some(l =>
+      STATEFUL_EFFECT_NAMES.has((l.effect ?? '') as EffectName)
+    );
+    const warmupSize = hasStatefulEffects
+      ? Math.min(Math.ceil(WARMUP_FRAMES_STATEFUL * fps / 30), Math.ceil(config.renderSegmentDurationSec * fps))
+      : WARMUP_FRAMES;
+
+    const framesPerSegment = Math.ceil(config.renderSegmentDurationSec * fps);
+    tmpDir = join(os.tmpdir(), `render_${jobId}`);
+    mkdirSync(tmpDir, { recursive: true });
+
+    const segments = buildSegments(total, framesPerSegment, warmupSize, tmpDir);
+
+    emitUpdate({ progress: 4 });
+
+    // Step 5: Initialize worker pool (once, reused across all segments)
     const isTsx = import.meta.url.endsWith('.ts');
     const workerUrl = new URL(
       isTsx ? './frameWorkerBootstrap.js' : './frameWorker.js',
       import.meta.url,
     );
-    // Workers inherit process.execArgv which may contain tsx's --loader or
-    // --import flags. Passing them into a fresh worker causes tsx to throw
-    // "must be loaded with --import instead of --loader". Clear execArgv
-    // entirely; the dev bootstrap re-registers tsx via Node's register() API.
     const workerExecArgv: string[] = [];
 
-    // Reorder buffer — frames arrive out of order, must pipe in order
     const reorderBuffer = new Map<number, Uint8Array>();
-    let nextToWrite = 0;
     const frameEmitter = new EventEmitter();
     frameEmitter.setMaxListeners(0);
 
-    // Step 5a: Initialize worker pool
     await Promise.all(
       Array.from({ length: numWorkers }, () => {
         const w = new ThreadWorker(workerUrl, { execArgv: workerExecArgv });
@@ -222,6 +530,7 @@ export async function runRenderJob(
               reorderBuffer.set(m.frameIndex!, new Uint8Array(m.buffer!));
               frameEmitter.emit('frame');
             }
+            // 'canvasCleared' is handled in clearWorkerCanvases via a one-shot listener
           });
           w.on('error', (err) => {
             reject(err);
@@ -238,195 +547,73 @@ export async function runRenderJob(
       }),
     );
 
-    // Step 5b: Pre-simulate stateful effects to capture states at chunk boundaries.
-    //
-    // Stateful effects (fire, smoke, etc.) maintain internal state across frames.
-    // Each parallel worker starts with fresh instances, creating visible seams at
-    // chunk boundaries. We fix this by:
-    //   1. Simulating the effect state through all frames in the main thread (fast,
-    //      no canvas — just the math inside each effect's tick() method).
-    //   2. Capturing the state at each chunk's start frame.
-    //   3. Passing those states to workers, which apply them before warmup AND
-    //      restore them after warmup (warmup advances state; we reset it so real
-    //      frames start from exactly the right point in time).
+    // Step 6: Pre-simulate stateful effects to capture states at all segment/chunk boundaries
+    // Only needed when effects carry state across frames (fire, smoke, etc.)
+    const emptyStateGrid = (): Array<Record<string, EffectState>> =>
+      Array.from({ length: numWorkers }, (): Record<string, EffectState> => ({}));
+    let presimBoundaryStates = segments.map(emptyStateGrid);
+    let presimWarmupStartStates = segments.map(emptyStateGrid);
 
-    const chunkSize = Math.ceil(total / numWorkers);
-
-    const lw = 1920;
-    const lh = Math.round(ssHeight / (ssWidth / lw));
-
-    const hasStatefulEffects = layers.some(l =>
-      STATEFUL_EFFECT_NAMES.has((l.effect ?? '') as EffectName)
-    );
-
-    // chunkBoundaryStates[k] = effect states at the first frame of chunk k (post-warmup restore target)
-    const chunkBoundaryStates: Array<Record<string, EffectState>> = Array.from(
-      { length: numWorkers }, () => ({})
-    );
-    // chunkWarmupStartStates[k] = effect states at the start of worker k's warmup window.
-    // Using the correct warmup-origin state ensures warmup follows the exact same particle
-    // trajectory as the pre-simulation, so the canvas glow is in the right positions.
-    const chunkWarmupStartStates: Array<Record<string, EffectState>> = Array.from(
-      { length: numWorkers }, () => ({})
-    );
-
-    if (hasStatefulEffects && numWorkers > 1) {
-      // Build per-effect-type sim instances (matching the singleton pattern in effectInstances)
-      const simInstances = new Map<EffectName, ReturnType<typeof createEffectInstance>>();
-      for (const layer of layers) {
-        const eName = (layer.effect ?? '') as EffectName;
-        if (STATEFUL_EFFECT_NAMES.has(eName) && !simInstances.has(eName)) {
-          simInstances.set(eName, createEffectInstance(eName));
-        }
-      }
-
-      // Pre-compute the warmup-start frame index for each worker.
-      // warmupSize is not yet computed here; derive it inline (same formula used below).
-      const warmupSizeForSim = Math.min(
-        Math.ceil(WARMUP_FRAMES_STATEFUL * fps / 30),
-        chunkSize,
-      );
-      const warmupStartFrameForWorker = (k: number): number =>
-        Math.max(0, k * chunkSize - warmupSizeForSim);
-
-      for (let frame = 0; frame < total; frame++) {
-        const chunkIdx = Math.min(Math.floor(frame / chunkSize), numWorkers - 1);
-
-        // Capture chunk-boundary state (before ticking frame `chunkStart`).
-        // This is the post-warmup restore target for worker chunkIdx.
-        if (frame === chunkIdx * chunkSize) {
-          for (const [eName, inst] of simInstances) {
-            const state = inst.getState();
-            if (state) chunkBoundaryStates[chunkIdx][eName] = state;
-          }
-        }
-
-        // Capture warmup-start states for workers whose warmup begins at this frame
-        // (warmupStart > 0 only; frame-0 case is handled after tick below).
-        for (let k = 1; k < numWorkers; k++) {
-          const ws = warmupStartFrameForWorker(k);
-          if (ws > 0 && frame === ws) {
-            for (const [eName, inst] of simInstances) {
-              const state = inst.getState();
-              if (state) chunkWarmupStartStates[k][eName] = state;
-            }
-          }
-        }
-
-        // Tick all stateful effects (no canvas needed)
-        const frameData = frameDataList[frame];
-        for (const layer of layers) {
-          const eName = (layer.effect ?? '') as EffectName;
-          const inst = simInstances.get(eName);
-          if (inst) {
-            const colors = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
-              ? layer.customPalette
-              : getPalette(layer.palette as PaletteName);
-            inst.tick(frameData, lw, lh, colors);
-          }
-        }
-
-        // After the very first tick, particle arrays are populated (initParticles ran).
-        // Capture this as the warmup-start state for any worker whose warmup begins at
-        // frame 0. This ensures worker 0 and those workers use the same random seed as
-        // the pre-simulation, so their trajectories — and the canvas glow — match.
-        if (frame === 0) {
-          for (let k = 0; k < numWorkers; k++) {
-            if (warmupStartFrameForWorker(k) === 0) {
-              for (const [eName, inst] of simInstances) {
-                const state = inst.getState();
-                if (state) chunkWarmupStartStates[k][eName] = state;
-              }
-            }
-          }
-        }
-      }
+    if (hasStatefulEffects) {
+      const result = runPreSimulation(segments, numWorkers, frameDataList, layers, ssWidth, ssHeight);
+      presimBoundaryStates = result.boundaryStates;
+      presimWarmupStartStates = result.warmupStartStates;
     }
 
-    // Determine warmup size: stateful effects need more frames to rebuild the canvas trail.
-    // WARMUP_FRAMES_STATEFUL is calibrated at 30 fps; scale linearly with fps so the
-    // trail reaches the same visual steady state regardless of render frame rate.
-    // Cap at chunkSize: all workers then do the same amount of warmup renders, so they
-    // all start producing real frames at roughly the same time — keeping the reorder
-    // buffer bounded and preventing memory pressure at high frame rates.
-    const warmupSize = hasStatefulEffects
-      ? Math.min(Math.ceil(WARMUP_FRAMES_STATEFUL * fps / 30), chunkSize)
-      : WARMUP_FRAMES;
+    emitUpdate({ progress: 5 });
 
-    let dispatchedWorkers = 0;
-
-    for (let k = 0; k < numWorkers; k++) {
-      const start = k * chunkSize;
-      if (start >= total) break;
-
-      const end = Math.min(start + chunkSize, total);
-      const warmupStart = Math.max(0, start - warmupSize);
-      const initialEffectStates = chunkBoundaryStates[k];
-      const warmupStartStates = chunkWarmupStartStates[k];
-
-      threadWorkers[k].postMessage({
-        type: 'renderChunk',
-        warmupFrames: frameDataList.slice(warmupStart, start),
-        frames: frameDataList.slice(start, end),
-        startIndex: start,
-        initialEffectStates: Object.keys(initialEffectStates).length > 0 ? initialEffectStates : undefined,
-        warmupStartEffectStates: Object.keys(warmupStartStates).length > 0 ? warmupStartStates : undefined,
-      });
-      dispatchedWorkers++;
-    }
-
-    // Step 5c: Drain reorder buffer → FFmpeg stdin in frame order
-    while (nextToWrite < total && !ffmpegExited) {
+    // Step 7: Render each segment to a temp file
+    for (let s = 0; s < segments.length; s++) {
       checkCancelled();
 
-      if (!reorderBuffer.has(nextToWrite)) {
-        // Wait for the next frame (or a worker error)
-        await new Promise<void>((res, rej) => {
-          const onFrame = () => { frameEmitter.off('workerError', onErr); res(); };
-          const onErr  = (e: Error) => { frameEmitter.off('frame', onFrame); rej(e); };
-          frameEmitter.once('frame', onFrame);
-          frameEmitter.once('workerError', onErr);
-        });
-        continue;
+      // Clear canvas trail from previous segment (workers are reused)
+      if (s > 0) {
+        await clearWorkerCanvases(threadWorkers);
       }
 
-      const frame = reorderBuffer.get(nextToWrite)!;
-      reorderBuffer.delete(nextToWrite);
-      nextToWrite++;
-      releaseToken();
+      await renderSegmentToFile(
+        segments[s],
+        frameDataList,
+        threadWorkers,
+        numWorkers,
+        presimBoundaryStates[s],
+        presimWarmupStartStates[s],
+        reorderBuffer,
+        frameEmitter,
+        acquireToken,
+        releaseToken,
+        { ssWidth, ssHeight, fps, videoBitrate, quality, width, height },
+        config.ffmpegPath,
+        checkCancelled,
+      );
 
-      // Write to FFmpeg stdin, respecting backpressure
-      const canContinue = ffmpeg.stdin!.write(frame);
-      if (!canContinue && !ffmpegExited) {
-        await new Promise<void>((resolve) => {
-          const onDrain = () => { ffmpeg!.removeListener('close', onClose); resolve(); };
-          const onClose = () => { ffmpeg!.stdin!.removeListener('drain', onDrain); resolve(); };
-          ffmpeg!.stdin!.once('drain', onDrain);
-          ffmpeg!.once('close', onClose);
-        });
-      }
-
-      const progress = Math.round(5 + 90 * nextToWrite / total);
+      // Progress: 5–90 spread across segments
+      const progress = Math.round(5 + 85 * (s + 1) / segments.length);
       emitUpdate({ progress });
     }
 
-    // Step 6: Cleanup workers, close stdin, wait for FFmpeg
+    // Step 8: Terminate workers, concat segments with audio
     await Promise.all(threadWorkers.map(w => w.terminate()));
+    threadWorkers = [];
 
-    ffmpeg.stdin!.end();
-    await ffmpegDone;
+    await concatSegmentsWithAudio(segments, audioFilePath, outputPath, videoBitrate, config.ffmpegPath);
+
+    // Step 9: Cleanup temp files
+    cleanupDir(tmpDir);
+    tmpDir = null;
 
     emitUpdate({ status: 'done', progress: 100, outputPath });
   } catch (err) {
-    // Kill FFmpeg and worker threads on any error/cancellation
-    if (ffmpeg && !ffmpeg.killed) {
-      ffmpeg.stdin?.destroy();
-      ffmpeg.kill();
-    }
+    // Terminate workers
     await Promise.allSettled(threadWorkers.map(w => w.terminate()));
+    threadWorkers = [];
+
     // Unblock any workers waiting for a token so they don't hang
     inflightTokens = MAX_INFLIGHT_FRAMES;
     tokenEmitter.emit('release');
+
+    // Cleanup temp segment files
+    if (tmpDir) cleanupDir(tmpDir);
 
     if (signal?.aborted) {
       emitUpdate({ status: 'cancelled' });

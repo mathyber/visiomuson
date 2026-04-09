@@ -20,6 +20,8 @@ type InitMsg = {
   timelineMode?: boolean;
 };
 
+type ClearCanvasMsg = { type: 'clearCanvas' };
+
 type ChunkMsg = {
   type: 'renderChunk';
   warmupFrames: AudioData[];
@@ -57,9 +59,23 @@ function waitForToken(frameIndex: number): Promise<void> {
   });
 }
 
-parentPort!.on('message', async (msg: InitMsg | ChunkMsg | { type: 'tokenGranted' }) => {
+parentPort!.on('message', async (msg: InitMsg | ChunkMsg | ClearCanvasMsg | { type: 'tokenGranted' }) => {
   // tokenGranted is handled inline inside waitForToken — ignore here
   if (msg.type === 'tokenGranted') return;
+
+  if (msg.type === 'clearCanvas') {
+    // Recreate canvases to flush accumulated trail state between segments
+    const lw = 1920;
+    const lh = Math.round(cfg.ssHeight / (cfg.ssWidth / lw));
+    canvas = createCanvas(cfg.ssWidth, cfg.ssHeight);
+    ctx = canvas.getContext('2d');
+    (ctx as unknown as { imageSmoothingQuality: string }).imageSmoothingQuality = 'high';
+    workingCanvas = createCanvas(lw, lh);
+    workingCtx = workingCanvas.getContext('2d');
+    (workingCtx as unknown as { imageSmoothingQuality: string }).imageSmoothingQuality = 'high';
+    parentPort!.postMessage({ type: 'canvasCleared' });
+    return;
+  }
 
   if (msg.type === 'init') {
     cfg = msg;
