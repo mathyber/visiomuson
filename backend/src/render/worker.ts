@@ -76,6 +76,34 @@ export async function runRenderJob(
   let ffmpeg: ReturnType<typeof spawn> | null = null;
   let threadWorkers: ThreadWorker[] = [];
 
+  // Backpressure semaphore — declared at function scope so catch block can release tokens
+  const MAX_INFLIGHT_FRAMES = Number(process.env.MAX_INFLIGHT_FRAMES ?? 60);
+  let inflightTokens = MAX_INFLIGHT_FRAMES;
+  const tokenEmitter = new EventEmitter();
+  tokenEmitter.setMaxListeners(0);
+
+  function acquireToken(): Promise<void> {
+    if (inflightTokens > 0) {
+      inflightTokens--;
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      tokenEmitter.once('release', function retry() {
+        if (inflightTokens > 0) {
+          inflightTokens--;
+          resolve();
+        } else {
+          tokenEmitter.once('release', retry);
+        }
+      });
+    });
+  }
+
+  function releaseToken(): void {
+    inflightTokens++;
+    tokenEmitter.emit('release');
+  }
+
   try {
     emitUpdate({ status: 'processing', progress: 0 });
 
@@ -153,7 +181,7 @@ export async function runRenderJob(
     // The main thread collects frames via a reorder buffer and pipes them to
     // FFmpeg in order.
 
-    const numWorkers = Math.max(1, Math.min(os.cpus().length - 1, 6));
+    const numWorkers = Math.max(1, Math.min(os.cpus().length - 1, config.renderFrameWorkers));
 
     // Resolve the worker script path for both dev (tsx .ts) and prod (node .js).
     // In dev, a plain-JS bootstrap registers tsx/esm via Node's register() API,
@@ -186,6 +214,10 @@ export async function runRenderJob(
           w.on('message', (m: { type: string; frameIndex?: number; buffer?: ArrayBuffer }) => {
             if (m.type === 'ready') {
               resolve();
+            } else if (m.type === 'requestToken') {
+              void acquireToken().then(() => {
+                w.postMessage({ type: 'tokenGranted' });
+              });
             } else if (m.type === 'frame') {
               reorderBuffer.set(m.frameIndex!, new Uint8Array(m.buffer!));
               frameEmitter.emit('frame');
@@ -361,6 +393,7 @@ export async function runRenderJob(
       const frame = reorderBuffer.get(nextToWrite)!;
       reorderBuffer.delete(nextToWrite);
       nextToWrite++;
+      releaseToken();
 
       // Write to FFmpeg stdin, respecting backpressure
       const canContinue = ffmpeg.stdin!.write(frame);
@@ -391,6 +424,9 @@ export async function runRenderJob(
       ffmpeg.kill();
     }
     await Promise.allSettled(threadWorkers.map(w => w.terminate()));
+    // Unblock any workers waiting for a token so they don't hang
+    inflightTokens = MAX_INFLIGHT_FRAMES;
+    tokenEmitter.emit('release');
 
     if (signal?.aborted) {
       emitUpdate({ status: 'cancelled' });

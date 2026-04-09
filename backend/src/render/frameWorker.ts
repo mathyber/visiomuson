@@ -44,7 +44,23 @@ let workingCtx: SKRSContext2D;
 let cfg: Omit<InitMsg, 'type'>;
 const images = new Map<string, Image>();
 
-parentPort!.on('message', async (msg: InitMsg | ChunkMsg) => {
+function waitForToken(frameIndex: number): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const onMsg = (m: { type: string }) => {
+      if (m.type === 'tokenGranted') {
+        parentPort!.off('message', onMsg);
+        resolve();
+      }
+    };
+    parentPort!.on('message', onMsg);
+    parentPort!.postMessage({ type: 'requestToken', frameIndex });
+  });
+}
+
+parentPort!.on('message', async (msg: InitMsg | ChunkMsg | { type: string }) => {
+  // tokenGranted is handled inline inside waitForToken — ignore here
+  if (msg.type === 'tokenGranted') return;
+
   if (msg.type === 'init') {
     cfg = msg;
     canvas = createCanvas(msg.ssWidth, msg.ssHeight);
@@ -98,8 +114,10 @@ parentPort!.on('message', async (msg: InitMsg | ChunkMsg) => {
   // of any floating-point drift between the sim and render paths.
   applyEffectStates(msg.initialEffectStates);
 
-  // Real frames: render and stream back to main thread
+  // Real frames: acquire backpressure token, render, then stream back to main thread.
+  // The token ensures the main thread's reorderBuffer never grows beyond MAX_INFLIGHT_FRAMES.
   for (let i = 0; i < msg.frames.length; i++) {
+    await waitForToken(msg.startIndex + i);
     renderFrame(msg.frames[i], ssWidth, ssHeight, fps, layers, transform, backgroundColor, 0, ctx, images, workingCtx, workingCanvas, !cfg.removeWatermark, cfg.timelineMode, (msg.startIndex + i) / fps);
     const raw = canvas.data();
     const buf = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;

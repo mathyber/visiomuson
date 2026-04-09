@@ -94,6 +94,14 @@ export default function ExportPanel({
         return t('exportServerPreflightHighComplexity');
       case 'veryHighComplexity':
         return t('exportServerPreflightVeryHighComplexity');
+      case 'ultraDisabled':
+        return t('exportServerPreflightUltraDisabled');
+      case 'durationTooLong':
+        return t('exportServerPreflightDurationTooLong');
+      case 'durationWarning':
+        return t('exportServerPreflightDurationWarning');
+      case 'resolutionTooHigh':
+        return t('exportServerPreflightResolutionTooHigh');
       default:
         return '';
     }

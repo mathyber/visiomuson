@@ -453,12 +453,18 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
     }
 
     const durationSec = await probeAudioDurationSeconds(config.ffmpegPath, audioFilePath);
+    if (durationSec === null) {
+      return reply.status(422).send({
+        error: 'Cannot determine audio duration',
+        errorCode: 'RENDER_AUDIO_DURATION_UNKNOWN',
+      });
+    }
     const preflight = evaluateServerRenderPreflight({
       width: settings.width,
       height: settings.height,
       fps: settings.fps,
       quality: settings.quality,
-      durationSec: durationSec ?? 0,
+      durationSec,
       layers: settings.layers,
     }, getRenderPreflightCapabilities());
 

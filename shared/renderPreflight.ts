@@ -14,6 +14,11 @@ export interface RenderPreflightCapabilities {
   maxLayersBeforePenalty: number;
   layerPenaltyPerLayer: number;
   statefulEffectPenaltyMultiplier: number;
+  allowUltraQuality: boolean;
+  maxDurationSec: number;
+  warnDurationSec: number;
+  maxWidth: number;
+  maxHeight: number;
 }
 
 export interface RenderPreflightLayerLike {
@@ -36,7 +41,11 @@ export type RenderPreflightReason =
   | 'fps120Complex'
   | 'fpsAboveRecommended'
   | 'veryHighComplexity'
-  | 'highComplexity';
+  | 'highComplexity'
+  | 'ultraDisabled'
+  | 'durationTooLong'
+  | 'durationWarning'
+  | 'resolutionTooHigh';
 
 export interface RenderPreflightResult {
   level: RenderPreflightLevel;
@@ -48,15 +57,20 @@ export const RENDER_PREFLIGHT_CAPABILITIES: Record<RenderPreflightTier, RenderPr
   baseline: {
     tier: 'baseline',
     allow120Fps: false,
-    maxRecommendedFps: 60,
-    warnComplexityScore: 12,
-    blockComplexityScore: 20,
+    maxRecommendedFps: 30,
+    warnComplexityScore: 6,
+    blockComplexityScore: 10,
     max120fpsHeight: 720,
     max120fpsDurationSec: 90,
     allow120fpsUltra: false,
     maxLayersBeforePenalty: 4,
     layerPenaltyPerLayer: 0.08,
     statefulEffectPenaltyMultiplier: 1.35,
+    allowUltraQuality: false,
+    maxDurationSec: 300,
+    warnDurationSec: 120,
+    maxWidth: 1280,
+    maxHeight: 720,
   },
   standard: {
     tier: 'standard',
@@ -70,6 +84,11 @@ export const RENDER_PREFLIGHT_CAPABILITIES: Record<RenderPreflightTier, RenderPr
     maxLayersBeforePenalty: 4,
     layerPenaltyPerLayer: 0.08,
     statefulEffectPenaltyMultiplier: 1.35,
+    allowUltraQuality: false,
+    maxDurationSec: 600,
+    warnDurationSec: 300,
+    maxWidth: 1920,
+    maxHeight: 1080,
   },
   high: {
     tier: 'high',
@@ -83,6 +102,11 @@ export const RENDER_PREFLIGHT_CAPABILITIES: Record<RenderPreflightTier, RenderPr
     maxLayersBeforePenalty: 5,
     layerPenaltyPerLayer: 0.07,
     statefulEffectPenaltyMultiplier: 1.3,
+    allowUltraQuality: true,
+    maxDurationSec: 1800,
+    warnDurationSec: 600,
+    maxWidth: 3840,
+    maxHeight: 2160,
   },
 };
 
@@ -102,6 +126,27 @@ export function evaluateServerRenderPreflight(
   const safeDuration = Number.isFinite(input.durationSec) && input.durationSec > 0 ? input.durationSec : 0;
   const complexityScore =
     (safeDuration * input.fps * input.width * input.height * qualityMultiplier * layerMultiplier * statefulMultiplier) / 1_000_000_000;
+
+  // Ultra quality check
+  if (input.quality === 'ultra' && !capabilities.allowUltraQuality) {
+    return { level: 'blocked', reason: 'ultraDisabled', complexityScore };
+  }
+
+  // Resolution check
+  if (input.width > capabilities.maxWidth || input.height > capabilities.maxHeight) {
+    return { level: 'blocked', reason: 'resolutionTooHigh', complexityScore };
+  }
+
+  // Duration hard block
+  if (input.durationSec > capabilities.maxDurationSec) {
+    return { level: 'blocked', reason: 'durationTooLong', complexityScore };
+  }
+
+  // Duration warning — accumulate, apply at the end if nothing else blocks
+  let durationWarning: RenderPreflightResult | null = null;
+  if (input.durationSec > capabilities.warnDurationSec) {
+    durationWarning = { level: 'warning', reason: 'durationWarning', complexityScore };
+  }
 
   if (input.fps >= 120 && !capabilities.allow120Fps) {
     return { level: 'blocked', reason: 'fps120Disabled', complexityScore };
@@ -133,5 +178,6 @@ export function evaluateServerRenderPreflight(
     return { level: 'warning', reason: 'highComplexity', complexityScore };
   }
 
+  if (durationWarning) return durationWarning;
   return { level: 'ok', reason: null, complexityScore };
 }

@@ -26,7 +26,10 @@ export function getRenderPreflightCapabilities(): RenderPreflightCapabilities {
   const base = RENDER_PREFLIGHT_CAPABILITIES[detectTier()];
   return {
     ...base,
-    allow120Fps: base.allow120Fps && config.maxRenderFps >= 120,
+    allow120Fps:       base.allow120Fps && config.maxRenderFps >= 120,
     maxRecommendedFps: Math.min(base.maxRecommendedFps, config.maxRenderFps),
+    allowUltraQuality: base.allowUltraQuality && process.env.ALLOW_ULTRA_QUALITY === 'true',
+    maxWidth:          Math.min(base.maxWidth,  config.maxRenderWidth),
+    maxHeight:         Math.min(base.maxHeight, config.maxRenderHeight),
   };
 }

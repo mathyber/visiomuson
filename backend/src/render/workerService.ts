@@ -15,7 +15,7 @@ type RunningJob = {
   controller: AbortController;
 };
 
-const DEFAULT_CONCURRENCY = 2;
+const DEFAULT_CONCURRENCY = 1;
 const WORKER_TICK_MS = 400;
 const CANCEL_CHECK_MS = 1000;
 const PROGRESS_PERSIST_MS = 1000;
@@ -65,8 +65,16 @@ function scheduleThumbnail(jobId: string, outputPath: string): void {
     });
 }
 
+// Error codes that are deterministic — retrying will always produce the same result
+const NON_RETRIABLE_CODES = new Set([
+  'RENDER_OOM',
+  'RENDER_IMAGE_NOT_FOUND',
+  'RENDER_KILLED',
+]);
+
 function classifyErrorCode(errorText: string): string {
   const t = errorText.toLowerCase();
+  if (t.includes('sigkill') || t.includes('killed')) return 'RENDER_KILLED';
   if (t.includes('ffmpeg')) return 'RENDER_FFMPEG_FAILED';
   if (t.includes('cancelled')) return 'RENDER_CANCELLED';
   if (t.includes('image not found')) return 'RENDER_IMAGE_NOT_FOUND';
@@ -119,6 +127,12 @@ function persistPatch(jobId: string, patch: Partial<{ status: JobStatus; progres
 function handleJobFailure(jobId: string, err: unknown): void {
   const reason = String(err);
   const errorCode = classifyErrorCode(reason);
+
+  // Deterministic errors — result is the same on every retry, go straight to terminal
+  if (NON_RETRIABLE_CODES.has(errorCode)) {
+    persistPatch(jobId, { status: 'error', error: reason, errorCode });
+    return;
+  }
 
   const row = db
     .select({ id: renderJobs.id, retryCount: renderJobs.retryCount })
