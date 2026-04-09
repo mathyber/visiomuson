@@ -87,6 +87,7 @@ export default function App() {
     const saved = localStorage.getItem('ml_volume');
     return saved !== null ? parseFloat(saved) : 1;
   });
+  const [isMuted, setIsMuted] = useState(false);
   const [sensitivity, setSensitivity] = useState(1);
   const [smoothing, setSmoothing] = useState(0.8);
   const [backgroundColor, setBackgroundColor] = useState('#0a0a0f');
@@ -389,10 +390,19 @@ export default function App() {
   }, [t]);
 
   const handleVolumeChange = useCallback((v: number) => {
+    setIsMuted(false);
     audioManagerRef.current?.setVolume(v);
     setVolume(v);
     localStorage.setItem('ml_volume', String(v));
   }, []);
+
+  const handleMuteToggle = useCallback(() => {
+    setIsMuted(prev => {
+      const nowMuted = !prev;
+      audioManagerRef.current?.setVolume(nowMuted ? 0 : volume);
+      return nowMuted;
+    });
+  }, [volume]);
 
   const handleSensitivityChange = useCallback((v: number) => {
     audioManagerRef.current?.setSensitivity(v);
@@ -852,12 +862,14 @@ export default function App() {
             currentTime={currentTime}
             duration={duration}
             volume={volume}
+            isMuted={isMuted}
             loop={loop}
             trackName={trackName}
             previewWidth={previewWidth}
             onPlayPause={handlePlayPause}
             onSeek={handleSeek}
             onVolumeChange={handleVolumeChange}
+            onMuteToggle={handleMuteToggle}
             onLoopToggle={() => setLoop(l => !l)}
             onFullscreen={handleFullscreen}
             onPreviewWidthChange={setPreviewWidth}

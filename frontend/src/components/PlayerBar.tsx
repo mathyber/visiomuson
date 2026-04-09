@@ -1,4 +1,4 @@
-import { Play, Pause, Repeat, Volume2, Maximize } from 'lucide-react';
+import { Play, Pause, Repeat, Volume2, VolumeX, Maximize } from 'lucide-react';
 import TimelineBar from './TimelineBar.js';
 import { useT } from '../i18n/index.js';
 import { PREVIEW_WIDTHS, PREVIEW_LABELS, type PreviewWidth } from './CanvasArea.js';
@@ -10,12 +10,14 @@ interface Props {
   currentTime: number;
   duration: number;
   volume: number;
+  isMuted: boolean;
   loop: boolean;
   trackName: string;
   previewWidth: PreviewWidth;
   onPlayPause: () => void;
   onSeek: (time: number) => void;
   onVolumeChange: (v: number) => void;
+  onMuteToggle: () => void;
   onLoopToggle: () => void;
   onFullscreen: () => void;
   onPreviewWidthChange: (w: PreviewWidth) => void;
@@ -24,8 +26,8 @@ interface Props {
 
 export default function PlayerBar({
   isPlaying, isFileLoaded, isAudioLoading, currentTime, duration,
-  volume, loop, trackName, previewWidth,
-  onPlayPause, onSeek, onVolumeChange, onLoopToggle, onFullscreen, onPreviewWidthChange, onShowHotkeys,
+  volume, isMuted, loop, trackName, previewWidth,
+  onPlayPause, onSeek, onVolumeChange, onMuteToggle, onLoopToggle, onFullscreen, onPreviewWidthChange, onShowHotkeys,
 }: Props) {
   const { t } = useT();
 
@@ -66,7 +68,9 @@ export default function PlayerBar({
       </button>
 
       <div className="player-volume">
-        <Volume2 size={14} style={{ flexShrink: 0, color: 'var(--text-dim)' }} />
+        <button className="player-btn player-mute-btn" onClick={onMuteToggle} title={isMuted ? t('unmute') : t('mute')}>
+          {isMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+        </button>
         <input
           type="range"
           min="0"
