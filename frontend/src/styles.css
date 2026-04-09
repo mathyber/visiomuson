@@ -2613,6 +2613,9 @@ select:focus {
 .export-hint--warning {
   color: #ffb24d;
 }
+.export-hint--danger {
+  color: #ff7b72;
+}
 
 /* ── Timeline disabled state ── */
 .timeline--disabled {

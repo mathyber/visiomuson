@@ -29,4 +29,5 @@ export const config = {
   maxRenderHeight: Number(process.env.MAX_RENDER_HEIGHT ?? 2160),
   maxRenderFps: Number(process.env.MAX_RENDER_FPS ?? 60),
   maxRenderVideoBitrate: Number(process.env.MAX_RENDER_VIDEO_BITRATE ?? 20000000),
+  renderPreflightTier: process.env.RENDER_PREFLIGHT_TIER ?? '',
 };

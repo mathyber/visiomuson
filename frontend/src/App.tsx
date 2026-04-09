@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { AudioSourceManager } from './audio/AudioSourceManager.js';
+import type { RenderPreflightCapabilities } from '@shared/renderPreflight.js';
 import { VisualizerEngine } from './visualizer/VisualizerEngine.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './visualizer/transform.js';
 import { initPalettes } from './visualizer/palettes.js';
@@ -74,6 +75,7 @@ export default function App() {
   const [isMicActive, setIsMicActive] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [renderPreflightCapabilities, setRenderPreflightCapabilities] = useState<RenderPreflightCapabilities | null>(null);
   const [trackName, setTrackName] = useState('');
   const [sourceType, setSourceType] = useState<AudioSourceType>('none');
   const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
@@ -176,9 +178,18 @@ export default function App() {
   // Fetch server config once on mount to hydrate palette definitions
   useEffect(() => {
     api.config.get()
-      .then(cfg => initPalettes(cfg.palettes))
+      .then(cfg => {
+        initPalettes(cfg.palettes);
+        setRenderPreflightCapabilities(cfg.renderPreflight);
+      })
       .catch(() => {}); // silently use fallback
   }, []);
+
+  useEffect(() => {
+    if (!renderPreflightCapabilities?.allow120Fps && serverExportFps === 120) {
+      setServerExportFps(60);
+    }
+  }, [renderPreflightCapabilities, serverExportFps]);
 
   // Init audio manager
   useEffect(() => {
@@ -779,6 +790,8 @@ export default function App() {
             onRecordQualityChange={setRecordQuality}
             onRecordToggle={handleRecordToggle}
             renderSettings={renderSettings}
+            duration={duration}
+            renderPreflightCapabilities={renderPreflightCapabilities}
             onExport={handleExport}
             onLocalExport={handleLocalExport}
             timelineMode={timelineMode}

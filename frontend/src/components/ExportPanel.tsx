@@ -3,6 +3,11 @@ import { useT } from '../i18n/index.js';
 import RenderModePanel from './RenderModePanel.js';
 import type { RenderSettings } from '../api/client.js';
 import { useRenderStatus } from './RenderStatusContext.js';
+import {
+  evaluateServerRenderPreflight,
+  RENDER_PREFLIGHT_CAPABILITIES,
+  type RenderPreflightCapabilities,
+} from '@shared/renderPreflight.js';
 
 const RESOLUTIONS = ['720p', '1080p', '1440p', '4k'] as const;
 type ExportResolution = typeof RESOLUTIONS[number];
@@ -15,6 +20,7 @@ const QUALITY_BITRATES: Record<ExportResolution, Record<'high' | 'ultra', number
 };
 
 const SERVER_FPS_OPTIONS = [30, 60, 120] as const;
+const SERVER_FPS_OPTIONS_SAFE = [30, 60] as const;
 type ServerFps = typeof SERVER_FPS_OPTIONS[number];
 
 const LOCAL_FPS_OPTIONS = [30, 60, 120] as const;
@@ -24,6 +30,8 @@ type ExportQuality = 'auto' | 'high' | 'ultra';
 
 interface Props {
   currentSettings: RenderSettings;
+  durationSec: number;
+  renderPreflightCapabilities?: RenderPreflightCapabilities | null;
   resolution: ExportResolution;
   fps: ServerFps;
   quality: ExportQuality;
@@ -37,6 +45,8 @@ interface Props {
 
 export default function ExportPanel({
   currentSettings,
+  durationSec,
+  renderPreflightCapabilities,
   resolution,
   fps,
   quality,
@@ -62,6 +72,32 @@ export default function ExportPanel({
   const hasActiveLocalRender = localRenderState.phase === 'rendering';
   const hasUnfinishedRender = hasActiveServerRender || hasActiveLocalRender;
   const exportDisabled = Boolean(disabled) || hasUnfinishedRender;
+  const effectiveCapabilities = renderPreflightCapabilities ?? RENDER_PREFLIGHT_CAPABILITIES.baseline;
+  const serverFpsOptions = effectiveCapabilities.allow120Fps ? SERVER_FPS_OPTIONS : SERVER_FPS_OPTIONS_SAFE;
+  const serverPreflight = evaluateServerRenderPreflight({
+    width: currentSettings.width,
+    height: currentSettings.height,
+    fps,
+    quality,
+    durationSec,
+    layers: currentSettings.layers,
+  }, effectiveCapabilities);
+  const serverPreflightText = (() => {
+    switch (serverPreflight.reason) {
+      case 'fps120Disabled':
+        return t('exportServerPreflightFps120Disabled');
+      case 'fps120Complex':
+        return t('exportServerPreflightFps120');
+      case 'fpsAboveRecommended':
+        return t('exportServerPreflightFpsAboveRecommended');
+      case 'highComplexity':
+        return t('exportServerPreflightHighComplexity');
+      case 'veryHighComplexity':
+        return t('exportServerPreflightVeryHighComplexity');
+      default:
+        return '';
+    }
+  })();
 
   return (
     <div className="export-panel">
@@ -81,6 +117,11 @@ export default function ExportPanel({
           {t('exportBlockedByActiveRender')}
         </p>
       )}
+      {mode === 'server' && serverPreflight.reason && (
+        <p className={`export-hint ${serverPreflight.level === 'blocked' ? 'export-hint--danger' : 'export-hint--warning'}`}>
+          {serverPreflightText}
+        </p>
+      )}
 
       {mode === 'server' ? (
         <RenderModePanel
@@ -88,12 +129,12 @@ export default function ExportPanel({
           resolutionOptions={RESOLUTIONS}
           onResolutionChange={onResolutionChange}
           fps={fps}
-          fpsOptions={SERVER_FPS_OPTIONS}
+          fpsOptions={serverFpsOptions}
           onFpsChange={onFpsChange}
           quality={quality}
           onQualityChange={onQualityChange}
           bitrateHint={bitrateHint}
-          disabled={exportDisabled}
+          disabled={exportDisabled || serverPreflight.level === 'blocked'}
           exportLabel={t('exportVideo')}
           onExport={() => onExport({ ...currentSettings, resolution, fps, quality, removeWatermark })}
           removeWatermark={removeWatermark}

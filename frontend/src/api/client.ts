@@ -1,5 +1,6 @@
 import type { EffectTransform } from '../visualizer/transform.js';
 import type { EffectName } from '@shared/effects/registry.js';
+import type { RenderPreflightCapabilities } from '@shared/renderPreflight.js';
 
 const BASE = '';
 const DEV_BACKEND_DIRECT_URL = 'http://localhost:43119';
@@ -76,7 +77,7 @@ function withQuery(path: string, params: Record<string, string | number | null |
 
 export const api = {
   config: {
-    get: () => request<{ palettes: Record<string, string[]>; effects: string[] }>('/api/config'),
+    get: () => request<{ palettes: Record<string, string[]>; effects: string[]; renderPreflight: RenderPreflightCapabilities }>('/api/config'),
   },
   auth: {
     register: (email: string, password: string) =>

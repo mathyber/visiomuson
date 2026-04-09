@@ -12,10 +12,13 @@ import type { Transform, Layer } from './types.js';
 import { effectNames, type EffectName } from '@shared/effects/registry.js';
 import { buildBrandSuffixFromUrl, buildExportFilename } from '@shared/exportFilename.js';
 import { config } from '../config.js';
+import { probeAudioDurationSeconds } from './probeAudioDuration.js';
+import { getRenderPreflightCapabilities } from './preflightCapabilities.js';
 import {
   MAX_AUDIO_FILE_SIZE_BYTES,
   validateAudioUploadMeta,
 } from '../uploads/audioValidation.js';
+import { evaluateServerRenderPreflight } from '@shared/renderPreflight.js';
 
 const OUTPUT_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
@@ -174,6 +177,23 @@ function parseSettings(raw: unknown): RenderSettings {
   const timelineMode = typeof s.timelineMode === 'boolean' ? s.timelineMode : false;
 
   return { layers, transform, backgroundColor, sensitivity, smoothing, width, height, fps, videoBitrate, quality, removeWatermark, timelineMode };
+}
+
+function buildPreflightErrorMessage(reason: string): string {
+  switch (reason) {
+    case 'fps120Disabled':
+      return '120 fps server render is disabled on this server tier';
+    case 'fps120Complex':
+      return 'Current 120 fps server export is too heavy for this server tier';
+    case 'fpsAboveRecommended':
+      return 'Current server export exceeds recommended FPS for this server tier';
+    case 'highComplexity':
+      return 'Current server export is heavy and may fail on this server tier';
+    case 'veryHighComplexity':
+      return 'Current server export is too heavy for this server tier';
+    default:
+      return 'Current server export is not allowed on this server tier';
+  }
 }
 
 async function resolveProjectImagePaths(settings: RenderSettings, userId: string | null): Promise<void> {
@@ -405,6 +425,24 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
       await resolveProjectImagePaths(settings, request.userId ?? null);
     } catch (err) {
       return reply.status(400).send({ error: String(err) });
+    }
+
+    const durationSec = await probeAudioDurationSeconds(config.ffmpegPath, audioFilePath);
+    const preflight = evaluateServerRenderPreflight({
+      width: settings.width,
+      height: settings.height,
+      fps: settings.fps,
+      quality: settings.quality,
+      durationSec: durationSec ?? 0,
+      layers: settings.layers,
+    }, getRenderPreflightCapabilities());
+
+    if (preflight.level === 'blocked') {
+      return reply.status(422).send({
+        error: buildPreflightErrorMessage(preflight.reason ?? ''),
+        errorCode: 'RENDER_PREFLIGHT_BLOCKED',
+        preflight,
+      });
     }
 
     const now = Date.now();

@@ -17,6 +17,7 @@ import type { EffectName } from '@shared/effects/registry.js';
 import { TransformSidebarSection } from './Transform.js';
 import { AudioSidebarSection } from './AudioSettings.js';
 import { EffectTransform } from '../visualizer/transform.js';
+import type { RenderPreflightCapabilities } from '@shared/renderPreflight.js';
 
 const EXPORT_RESOLUTIONS: ExportResolution[] = ['screen', '720p', '1080p', '1440p', '4k'];
 const RECORD_FPS_OPTIONS: RecordFps[] = [30, 60];
@@ -162,6 +163,8 @@ interface Props {
   onRecordToggle: () => void;
   // Export / render
   renderSettings: RenderSettings;
+  duration: number;
+  renderPreflightCapabilities?: RenderPreflightCapabilities | null;
   onExport: (settings: RenderSettings) => void;
   onLocalExport: (fps: number, removeWatermark: boolean) => void;
   timelineMode: boolean;
@@ -177,6 +180,8 @@ export default function Sidebar({
   onBackgroundColorChange, onAspectRatioChange, onTransformChange,
   onRecordToggle,
   renderSettings,
+  duration,
+  renderPreflightCapabilities,
   onExport,
   onLocalExport,
   timelineMode,
@@ -376,6 +381,8 @@ export default function Sidebar({
       <SidebarSection title={t('exportVideo')}>
         <ExportPanel
           currentSettings={renderSettings}
+          durationSec={duration}
+          renderPreflightCapabilities={renderPreflightCapabilities}
           resolution={projectResolution}
           fps={serverExportFps}
           quality={recordQuality}
