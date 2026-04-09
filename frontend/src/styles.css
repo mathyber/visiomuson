@@ -2918,20 +2918,11 @@ select:focus {
 }
 
 .admin-users-tab {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 
 .admin-users-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.admin-users-header h2 {
-  margin: 0;
-  font-size: 18px;
+  margin-bottom: 4px;
 }
 
 .admin-users-meta {
@@ -2944,6 +2935,7 @@ select:focus {
   overflow-x: auto;
   border: 1px solid var(--border);
   background: var(--surface);
+  max-width: 100%;
 }
 
 .admin-users-table {
@@ -2958,6 +2950,10 @@ select:focus {
   padding: 8px;
   text-align: left;
   vertical-align: top;
+}
+
+.admin-users-table td:last-child {
+  min-width: 310px;
 }
 
 .admin-users-table th {

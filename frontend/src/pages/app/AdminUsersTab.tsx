@@ -1,5 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { api, type AdminUser } from '../../api/client.js';
+
+const Modal = lazy(() => import('../../components/Modal.js'));
+const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
 
 function formatBan(user: AdminUser): string {
   if (user.banPermanent) return 'Навсегда';
@@ -12,6 +15,8 @@ function formatBan(user: AdminUser): string {
 export default function AdminUsersTab() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
   const [error, setError] = useState('');
   const [minutesByUser, setMinutesByUser] = useState<Record<string, string>>({});
 
@@ -76,24 +81,27 @@ export default function AdminUsersTab() {
     }
   };
 
-  const handleDelete = async (user: AdminUser) => {
-    const confirmed = window.confirm(`Удалить пользователя ${user.email}? Это необратимо.`);
-    if (!confirmed) return;
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     setError('');
     try {
-      await api.admin.deleteUser(user.id);
+      await api.admin.deleteUser(deleteTarget.id);
       await loadUsers();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось удалить пользователя');
+    } finally {
+      setDeleting(false);
+      setDeleteTarget(null);
     }
   };
 
   if (loading) return <div className="dashboard-empty">Loading users...</div>;
 
   return (
-    <div className="admin-users-tab">
-      <div className="admin-users-header">
-        <h2>Пользователи</h2>
+    <div className="dashboard admin-users-tab">
+      <div className="dashboard-header admin-users-header">
+        <h1 className="dashboard-title">Пользователи</h1>
         <button className="btn" onClick={() => void loadUsers()}>Обновить</button>
       </div>
       <p className="admin-users-meta">Обычных пользователей: {regularUsersCount}</p>
@@ -140,7 +148,7 @@ export default function AdminUsersTab() {
                         <button className="btn" onClick={() => void handleBanForMinutes(user.id)}>Бан</button>
                         <button className="btn" onClick={() => void handlePermanentBan(user.id)}>Навсегда</button>
                         <button className="btn" onClick={() => void handleUnban(user.id)}>Снять</button>
-                        <button className="profile-danger-btn" onClick={() => void handleDelete(user)}>Удалить</button>
+                        <button className="profile-danger-btn" onClick={() => setDeleteTarget(user)}>Удалить</button>
                       </div>
                     )}
                   </td>
@@ -150,7 +158,21 @@ export default function AdminUsersTab() {
           </tbody>
         </table>
       </div>
+      {deleteTarget && (
+        <Suspense fallback={null}>
+          <Modal title="Удаление пользователя" onClose={() => setDeleteTarget(null)}>
+            <DangerConfirmContent
+              warning="Это действие удалит пользователя и все его данные без возможности восстановления."
+              context={deleteTarget.email}
+              confirmLabel="Удалить"
+              cancelLabel="Отмена"
+              confirmDisabled={deleting}
+              onCancel={() => setDeleteTarget(null)}
+              onConfirm={() => void handleDelete()}
+            />
+          </Modal>
+        </Suspense>
+      )}
     </div>
   );
 }
-
