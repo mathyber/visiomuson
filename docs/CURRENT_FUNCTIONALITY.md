@@ -501,3 +501,16 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 ---
 
 *Документ обновлён 2026-04-07 на основе анализа кода. При изменении функционала — обновлять здесь.*
+
+---
+
+## 17. Roles, Bans, Admin Panel (2026-04-09)
+
+Кратко:
+- Добавлены роли `user` и `admin`.
+- Добавлены временные и вечные баны пользователя.
+- Для admin добавлена вкладка `/app?tab=admin` со списком пользователей, баном (время/навсегда), разбаном и удалением пользователя.
+- Для admin сняты блокировки server render preflight и user-лимиты на server export.
+
+Подробно:
+- см. `docs/ADMIN_ROLES_AND_BANS.md`.

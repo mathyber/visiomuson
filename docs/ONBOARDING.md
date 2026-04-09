@@ -588,3 +588,14 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 **`GlobalFonts.registerFromData` не работает?**
 → Метода нет в установленной версии. Использовать `GlobalFonts.register(Buffer, familyName)`.
+
+---
+
+## Дополнение: роли и админ-панель
+
+В проекте добавлены базовые роли (`user`, `admin`), система банов (временный/навсегда) и admin API/UI для управления пользователями.
+
+Быстрый вход:
+- Документация: `docs/ADMIN_ROLES_AND_BANS.md`
+- Backend: `backend/src/admin/routes.ts`, `backend/src/auth/middleware.ts`, `backend/src/auth/routes.ts`
+- Frontend: `frontend/src/pages/app/AdminUsersTab.tsx`
