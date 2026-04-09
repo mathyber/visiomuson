@@ -78,6 +78,52 @@ openssl rand -hex 48
 openssl rand -hex 48
 ```
 
+### Как менять `.env` значения на сервере (пошагово)
+
+Файл:
+
+```text
+/opt/visiomuson/app/backend/.env
+```
+
+1. Сделать бэкап перед изменением:
+
+```bash
+cp /opt/visiomuson/app/backend/.env /opt/visiomuson/app/backend/.env.bak.$(date +%F_%H-%M-%S)
+```
+
+2. Открыть редактор и поменять нужные переменные:
+
+```bash
+nano /opt/visiomuson/app/backend/.env
+```
+
+3. Быстрый просмотр ключевых переменных после правки:
+
+```bash
+grep -E '^(NODE_ENV|PORT|FRONTEND_URL|FFMPEG_PATH|RENDER_WORKER_CONCURRENCY|MAX_RENDER_WIDTH|MAX_RENDER_HEIGHT|MAX_RENDER_FPS|MAX_RENDER_VIDEO_BITRATE|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET)=' /opt/visiomuson/app/backend/.env
+```
+
+4. Применить изменения:
+
+```bash
+sudo systemctl restart visiomuson-web@deploy visiomuson-worker@deploy
+```
+
+5. Проверить, что сервис жив после правки:
+
+```bash
+curl -sS http://127.0.0.1:43119/api/readiness
+curl -sS https://visiomuson.com/api/readiness
+```
+
+6. Если после правки что-то сломалось, откатиться:
+
+```bash
+cp /opt/visiomuson/app/backend/.env.bak.<TIMESTAMP> /opt/visiomuson/app/backend/.env
+sudo systemctl restart visiomuson-web@deploy visiomuson-worker@deploy
+```
+
 ---
 
 ## 4. Критичный фикс сборки (alias `@shared/*`)
@@ -339,4 +385,3 @@ sudo journalctl -u visiomuson-worker@deploy -n 200 --no-pager
 curl -sS https://visiomuson.com/api/readiness
 curl -sS http://127.0.0.1:43119/api/readiness
 ```
-
