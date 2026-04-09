@@ -83,7 +83,7 @@ function classifyErrorCode(errorText: string): string {
   return 'RENDER_FAILED';
 }
 
-function persistPatch(jobId: string, patch: Partial<{ status: JobStatus; progress: number; error?: string; errorCode?: string; outputPath?: string; retryCount?: number }>): void {
+function persistPatch(jobId: string, patch: Partial<{ status: JobStatus; progress: number; error?: string; errorCode?: string; outputPath?: string; retryCount?: number; startedAt?: number | null }>): void {
   const now = Date.now();
   const status = patch.status;
   const isTerminal = isTerminalStatus(status);
@@ -100,6 +100,7 @@ function persistPatch(jobId: string, patch: Partial<{ status: JobStatus; progres
     errorCode: string | null;
     retryCount: number;
     outputPath: string | null;
+    startedAt: number | null;
     completedAt: number | null;
   }> = {};
 
@@ -112,6 +113,7 @@ function persistPatch(jobId: string, patch: Partial<{ status: JobStatus; progres
   if (patch.errorCode !== undefined) dbPatch.errorCode = patch.errorCode ?? null;
   if (patch.retryCount !== undefined) dbPatch.retryCount = patch.retryCount;
   if (patch.outputPath !== undefined) dbPatch.outputPath = patch.outputPath ?? null;
+  if (patch.startedAt !== undefined) dbPatch.startedAt = patch.startedAt ?? null;
   if (isTerminal) dbPatch.completedAt = now;
 
   if (Object.keys(dbPatch).length > 0) {
@@ -149,6 +151,7 @@ function handleJobFailure(jobId: string, err: unknown): void {
       error: `Retry ${nextRetryCount}/${maxRetries}: ${reason}`,
       errorCode,
       retryCount: nextRetryCount,
+      startedAt: null,
     });
     return;
   }
@@ -174,7 +177,7 @@ function claimNextQueuedJob(): { id: string; settings: string } | null {
     if (!next) return null;
 
     const result = db.update(renderJobs)
-      .set({ status: 'processing', progress: 0, error: null, errorCode: null, completedAt: null })
+      .set({ status: 'processing', progress: 0, error: null, errorCode: null, completedAt: null, startedAt: Date.now() })
       .where(and(eq(renderJobs.id, next.id), eq(renderJobs.status, 'queued')))
       .run() as { changes?: number };
 
@@ -260,6 +263,7 @@ function recoverStuckJobs(): void {
         error: `Retry ${nextRetryCount}/${maxRetries}: worker restarted while rendering`,
         errorCode: 'RENDER_WORKER_RESTARTED',
         retryCount: nextRetryCount,
+        startedAt: null,
       });
       continue;
     }

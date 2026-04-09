@@ -38,6 +38,7 @@ export const renderJobs = sqliteTable('render_jobs', {
     .default('queued'),
   progress: integer('progress').notNull().default(0),
   retryCount: integer('retry_count').notNull().default(0),
+  startedAt: integer('started_at'),
   error: text('error'),
   errorCode: text('error_code'),
   outputPath: text('output_path'),

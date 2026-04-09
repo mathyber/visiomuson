@@ -1,0 +1,1 @@
+ALTER TABLE render_jobs ADD COLUMN IF NOT EXISTS started_at INTEGER;

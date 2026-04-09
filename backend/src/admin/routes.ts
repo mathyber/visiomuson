@@ -1,10 +1,11 @@
 import type { FastifyInstance } from 'fastify';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, lt, or } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { users } from '../db/schema.js';
+import { projects, renderJobs, users } from '../db/schema.js';
 import { authenticate, requireAdmin } from '../auth/middleware.js';
 import { deleteUserAccountData } from '../auth/userDeletion.js';
 import { rollbackRenderPolicy, updateRenderPolicy, getRenderPolicySnapshot, type RenderPolicyConfig } from '../render/policy.js';
+import { extractRenderTechnical } from '../render/jobSummary.js';
 
 interface BanBody {
   durationMinutes?: number;
@@ -18,6 +19,32 @@ interface UpdateRenderPolicyBody {
 
 interface RollbackRenderPolicyBody {
   historyId?: string;
+}
+
+interface AdminRenderListQuery {
+  cursor?: string;
+  limit?: string;
+}
+
+function normalizePageLimit(raw: string | undefined, fallback: number, max: number): number {
+  const parsed = Number.parseInt(String(raw ?? ''), 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) return fallback;
+  return Math.min(parsed, max);
+}
+
+function parseCursor(raw: string | undefined): { ts: number; id: string } | null {
+  if (!raw) return null;
+  const separator = raw.indexOf(':');
+  if (separator <= 0) return null;
+  const ts = Number.parseInt(raw.slice(0, separator), 10);
+  const id = raw.slice(separator + 1);
+  if (!Number.isFinite(ts) || !id) return null;
+  return { ts, id };
+}
+
+function encodeCursor(ts: number | null, id: string | null): string | null {
+  if (!ts || !id) return null;
+  return `${ts}:${id}`;
 }
 
 export default async function adminRoutes(app: FastifyInstance): Promise<void> {
@@ -105,6 +132,95 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
       if (target.role === 'admin') return reply.status(409).send({ error: 'Admin users cannot be deleted' });
 
       deleteUserAccountData(userId);
+      return reply.send({ ok: true });
+    },
+  );
+
+  app.get<{ Querystring: AdminRenderListQuery }>(
+    '/renders',
+    { preHandler: [authenticate, requireAdmin] },
+    async (request, reply) => {
+      const limit = normalizePageLimit(request.query.limit, 50, 500);
+      const cursor = parseCursor(request.query.cursor);
+      const where = cursor
+        ? or(
+          lt(renderJobs.createdAt, cursor.ts),
+          and(eq(renderJobs.createdAt, cursor.ts), lt(renderJobs.id, cursor.id)),
+        )
+        : undefined;
+
+      const baseQuery = db
+        .select({
+          id: renderJobs.id,
+          userId: renderJobs.userId,
+          userEmail: users.email,
+          projectId: renderJobs.projectId,
+          projectName: projects.name,
+          status: renderJobs.status,
+          progress: renderJobs.progress,
+          retryCount: renderJobs.retryCount,
+          startedAt: renderJobs.startedAt,
+          createdAt: renderJobs.createdAt,
+          completedAt: renderJobs.completedAt,
+          settings: renderJobs.settings,
+        })
+        .from(renderJobs)
+        .leftJoin(users, eq(renderJobs.userId, users.id))
+        .leftJoin(projects, eq(renderJobs.projectId, projects.id))
+        .orderBy(desc(renderJobs.createdAt), desc(renderJobs.id));
+
+      const rawJobs = where
+        ? baseQuery.where(where).limit(limit + 1).all()
+        : baseQuery.limit(limit + 1).all();
+
+      const pageJobs = rawJobs.slice(0, limit);
+      const items = pageJobs.map((job) => ({
+        id: job.id,
+        userId: job.userId,
+        userEmail: job.userEmail,
+        projectId: job.projectId,
+        projectName: job.projectName ?? null,
+        technical: extractRenderTechnical(job.settings),
+        status: job.status,
+        progress: job.progress,
+        retryCount: job.retryCount,
+        startedAt: job.startedAt,
+        createdAt: job.createdAt,
+        completedAt: job.completedAt,
+        canCancel: job.status === 'queued' || job.status === 'processing',
+      }));
+
+      return reply.send({
+        items,
+        nextCursor: rawJobs.length > limit
+          ? encodeCursor(pageJobs[pageJobs.length - 1]?.createdAt ?? null, pageJobs[pageJobs.length - 1]?.id ?? null)
+          : null,
+      });
+    },
+  );
+
+  app.delete<{ Params: { jobId: string } }>(
+    '/renders/:jobId',
+    { preHandler: [authenticate, requireAdmin] },
+    async (request, reply) => {
+      const { jobId } = request.params;
+
+      const job = db
+        .select({ id: renderJobs.id, status: renderJobs.status })
+        .from(renderJobs)
+        .where(eq(renderJobs.id, jobId))
+        .get();
+
+      if (!job) return reply.status(404).send({ error: 'Render job not found' });
+      if (job.status !== 'queued' && job.status !== 'processing') {
+        return reply.status(409).send({ error: `Cannot cancel job with status: ${job.status}` });
+      }
+
+      db.update(renderJobs)
+        .set({ status: 'cancelled', completedAt: Date.now(), errorCode: 'USER_CANCELLED' })
+        .where(eq(renderJobs.id, jobId))
+        .run();
+
       return reply.send({ ok: true });
     },
   );

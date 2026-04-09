@@ -1,7 +1,8 @@
-﻿import { useSearchParams } from 'react-router-dom';
-import { Settings, Users } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Film, Settings, Users } from 'lucide-react';
 import AppTabNav from '../components/AppTabNav.js';
 import AdminUsersTab from './app/AdminUsersTab.js';
+import AdminRendersTab from './app/AdminRendersTab.js';
 import AdminRenderPolicyTab from './app/AdminRenderPolicyTab.js';
 import type { TabDef } from './app/tabs.js';
 
@@ -10,6 +11,7 @@ const DEFAULT_TAB_ID = 'users';
 
 const ADMIN_PAGE_TABS: readonly TabDef[] = [
   { id: 'users', labelKey: 'adminPageUsersTab', icon: Users, component: AdminUsersTab },
+  { id: 'renders', labelKey: 'adminPageRendersTab', icon: Film, component: AdminRendersTab },
   { id: 'render-policy', labelKey: 'adminPageRenderPolicyTab', icon: Settings, component: AdminRenderPolicyTab },
 ];
 

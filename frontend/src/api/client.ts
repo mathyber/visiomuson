@@ -123,6 +123,11 @@ export const api = {
   },
   admin: {
     listUsers: () => request<{ users: AdminUser[] }>('/api/admin/users'),
+    listRenders: (params?: PaginationParams) =>
+      request<AdminRenderListResponse>(withQuery('/api/admin/renders', {
+        cursor: params?.cursor,
+        limit: params?.limit,
+      })),
     banUser: (userId: string, payload: { durationMinutes?: number; permanent?: boolean; clear?: boolean }) =>
       request<{ ok: boolean }>(`/api/admin/users/${userId}/ban`, {
         method: 'PATCH',
@@ -130,6 +135,10 @@ export const api = {
       }),
     deleteUser: (userId: string) =>
       request<{ ok: boolean }>(`/api/admin/users/${userId}`, {
+        method: 'DELETE',
+      }),
+    cancelRender: (jobId: string) =>
+      request<{ ok: boolean }>(`/api/admin/renders/${jobId}`, {
         method: 'DELETE',
       }),
     getRenderPolicy: () =>
@@ -406,6 +415,7 @@ export type RenderListItem = {
   status: 'queued' | 'processing' | 'done' | 'error' | 'cancelled';
   progress: number;
   error?: string | null;
+  startedAt?: number | null;
   createdAt: number;
   completedAt?: number | null;
   outputExpiresAt?: number | null;
@@ -414,8 +424,25 @@ export type RenderListItem = {
   thumbnailUrl?: string | null;
 };
 
+export type AdminRenderListItem = {
+  id: string;
+  userId: string | null;
+  userEmail: string | null;
+  projectId: string | null;
+  projectName: string | null;
+  technical: string[];
+  status: 'queued' | 'processing' | 'done' | 'error' | 'cancelled';
+  progress: number;
+  retryCount: number;
+  startedAt: number | null;
+  createdAt: number;
+  completedAt: number | null;
+  canCancel: boolean;
+};
+
 export type ProjectListResponse = PaginatedResponse<ProjectSummary>;
 export type RenderListResponse = PaginatedResponse<RenderListItem>;
+export type AdminRenderListResponse = PaginatedResponse<AdminRenderListItem>;
 
 export interface Project extends ProjectSummary {
   settings: ProjectSettings;
