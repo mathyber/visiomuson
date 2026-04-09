@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'fs';
 import { join, extname } from 'path';
 import { nanoid } from 'nanoid';
 import { db } from '../db/client.js';
@@ -428,6 +428,19 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
       }
       if (!audioFilePath) {
         return reply.status(400).send({ error: 'audio file is required' });
+      }
+    }
+
+    // Worker restores audio by scanning "input*" inside the job output directory.
+    // If we reused a project-level audio path, mirror it into the job dir.
+    const audioExt = extname(audioFilePath) || '.bin';
+    const jobAudioPath = join(jobOutputDir, `input${audioExt}`);
+    if (audioFilePath !== jobAudioPath) {
+      try {
+        copyFileSync(audioFilePath, jobAudioPath);
+        audioFilePath = jobAudioPath;
+      } catch {
+        return reply.status(500).send({ error: 'Failed to prepare audio input for render' });
       }
     }
 
