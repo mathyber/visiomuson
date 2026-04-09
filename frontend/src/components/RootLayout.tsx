@@ -7,6 +7,7 @@ import TopBar from './TopBar.js';
 import AuthModal from './AuthModal.js';
 import { TopBarSlotProvider } from './TopBarSlotContext.js';
 import { RenderStatusProvider } from './RenderStatusContext.js';
+import { SITE_VERSION } from '../config/siteMeta.js';
 
 export default function RootLayout() {
   const { t } = useT();
@@ -56,6 +57,9 @@ export default function RootLayout() {
       <div id="root-layout">
         {!hideTopBar && <TopBar onAuthRequest={() => openAuthModal('login')} />}
         <Outlet />
+        <span className="site-version-badge" aria-label={`Site version ${SITE_VERSION}`}>
+          {SITE_VERSION}
+        </span>
       </div>
       {showAuthModal && (
         <AuthModal
