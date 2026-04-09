@@ -73,7 +73,7 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
             {bitrateHint}
           </p>
         )}
-        {phase === 'idle' && (
+        {phase !== 'rendering' && phase !== 'queued' && (
            <button className="btn-right" onClick={onExport} disabled={disabled}>
             {exportLabel}
            </button>

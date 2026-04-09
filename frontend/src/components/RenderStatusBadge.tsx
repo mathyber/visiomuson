@@ -14,7 +14,7 @@ function ProgressBar({ progress }: { progress: number }) {
 
 export default function RenderStatusBadge() {
   const { t } = useT();
-  const { renderState, renderProjectName, localRenderState, cancelRender, resetRender, resetLocalRender } = useRenderStatus();
+  const { renderState, renderProjectName, localRenderState, cancelRender } = useRenderStatus();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   useClickOutside(wrapRef, open, () => setOpen(false));
@@ -105,9 +105,6 @@ export default function RenderStatusBadge() {
                 <span className="topbar-render-detail">{t('renderStatusError')}</span>
               </div>
               <div className="topbar-render-warning">{renderState.message || t('exportError')}</div>
-              <button className="btn-full topbar-render-cancel" onClick={resetRender}>
-                {t('exportClose')}
-              </button>
             </div>
           )}
 
@@ -118,9 +115,6 @@ export default function RenderStatusBadge() {
                 <span className="topbar-render-detail">{t('renderStatusError')}</span>
               </div>
               <div className="topbar-render-warning">{localRenderState.message || t('localExportError')}</div>
-              <button className="btn-full topbar-render-cancel" onClick={resetLocalRender}>
-                {t('localExportReset')}
-              </button>
             </div>
           )}
         </div>
