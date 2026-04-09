@@ -72,7 +72,8 @@ reorderBuffer в пике:
 
 Целевые свойства после всех изменений:
 - Рендер 720p30 длиной до 5 минут не падает по OOM
-- Потребление RAM job-ом ограничено сверху (константа, не зависит от длины трека)
+- Потребление RAM job-ом ограничено: **PCM (~55 MB) + окно активного сегмента** вместо PCM + AudioData[] всего трека + безлимитный reorderBuffer
+- PCM остаётся в памяти целиком (mono 48kHz, 4 bytes/sample) — это ~11 MB/мин, устранимо только через streaming decode, что выходит за рамки данного ТЗ
 - API остаётся отзывчивым во время рендера
 - Тяжёлые проекты режутся preflight-ом до постановки в очередь
 - Retry происходит только для реально временных ошибок
@@ -110,23 +111,19 @@ maxRenderFps:          Number(process.env.MAX_RENDER_FPS    ?? 30),
 maxRenderVideoBitrate: Number(process.env.MAX_RENDER_VIDEO_BITRATE ?? 6_000_000),
 ```
 
-Добавить новый параметр:
-
-```typescript
-allowUltraQuality: process.env.ALLOW_ULTRA_QUALITY === 'true',  // default false
-```
-
 **Критерии приёмки:**
 - Сервер отклоняет запросы на 1080p, 4K, 60fps, ultra без явной переменной окружения
 - `.env.example` обновлён с документацией новых переменных
 
 ---
 
-### Задача 1.2. Ужесточить preflight-лимиты для baseline-tier
+### Задача 1.2. Ужесточить preflight-лимиты для baseline-tier и добавить блок ultra
+
+**Файлы:** `shared/renderPreflight.ts`, `backend/src/render/preflightCapabilities.ts`
+
+#### 1.2.1. Ужесточить числовые лимиты baseline
 
 **Файл:** `shared/renderPreflight.ts`
-
-Текущий `baseline` tier слишком мягкий для 8 GB VPS. Изменить значения:
 
 ```typescript
 // БЫЛО:
@@ -146,10 +143,31 @@ baseline: {
 }
 ```
 
-Добавить проверку `ultra` качества в `evaluateServerRenderPreflight`:
+#### 1.2.2. Добавить поле allowUltraQuality в shared capabilities
+
+**Файл:** `shared/renderPreflight.ts` — расширить интерфейс `RenderPreflightCapabilities`:
 
 ```typescript
-// До проверки fps
+export interface RenderPreflightCapabilities {
+  // ... существующие поля ...
+  allowUltraQuality: boolean;  // ← добавить
+}
+```
+
+Обновить все три объекта в `RENDER_PREFLIGHT_CAPABILITIES`:
+
+```typescript
+baseline:  { ..., allowUltraQuality: false },
+standard:  { ..., allowUltraQuality: false },
+high:      { ..., allowUltraQuality: true  },
+```
+
+#### 1.2.3. Добавить проверку ultra в evaluateServerRenderPreflight
+
+**Файл:** `shared/renderPreflight.ts`
+
+```typescript
+// До проверки fps:
 if (input.quality === 'ultra' && !capabilities.allowUltraQuality) {
   return { level: 'blocked', reason: 'ultraDisabled', complexityScore };
 }
@@ -157,10 +175,27 @@ if (input.quality === 'ultra' && !capabilities.allowUltraQuality) {
 
 Добавить `'ultraDisabled'` в `RenderPreflightReason`.
 
+#### 1.2.4. Пробросить allowUltraQuality из env через backend capabilities
+
+**Файл:** `backend/src/render/preflightCapabilities.ts`
+
+```typescript
+export function getRenderPreflightCapabilities(): RenderPreflightCapabilities {
+  const base = RENDER_PREFLIGHT_CAPABILITIES[detectTier()];
+  return {
+    ...base,
+    allow120Fps: base.allow120Fps && config.maxRenderFps >= 120,
+    maxRecommendedFps: Math.min(base.maxRecommendedFps, config.maxRenderFps),
+    allowUltraQuality: base.allowUltraQuality && (process.env.ALLOW_ULTRA_QUALITY === 'true'),
+  };
+}
+```
+
 **Критерии приёмки:**
 - Средний проект (2 мин, 720p30, 3 слоя) проходит preflight со статусом `ok`
 - Проект 1080p30, 2 мин блокируется на baseline tier
-- Ultra качество блокируется без `ALLOW_ULTRA_QUALITY=true`
+- Ultra качество блокируется без `ALLOW_ULTRA_QUALITY=true` в env
+- `ALLOW_ULTRA_QUALITY=true` на high tier разблокирует ultra
 
 ---
 
@@ -231,27 +266,29 @@ if (t.includes('sigkill') || t.includes('killed')) return 'RENDER_KILLED';
 
 ### Задача 1.5. Ограничить число render workers внутри job
 
-**Файл:** `backend/src/render/worker.ts`
+**Файлы:** `backend/src/config.ts`, `backend/src/render/worker.ts`
 
+Единственный источник правды — `config.ts`. Worker.ts читает только через `config`.
+
+**Шаг 1** — добавить в `config.ts`:
+```typescript
+renderFrameWorkers: Number(process.env.RENDER_FRAME_WORKERS ?? 1),
+```
+
+**Шаг 2** — изменить в `worker.ts:156`:
 ```typescript
 // БЫЛО:
 const numWorkers = Math.max(1, Math.min(os.cpus().length - 1, 6));
 
 // СТАЛО:
-const maxWorkersFromEnv = Number(process.env.RENDER_FRAME_WORKERS ?? 1);
-const numWorkers = Math.max(1, Math.min(os.cpus().length - 1, maxWorkersFromEnv));
+const numWorkers = Math.max(1, Math.min(os.cpus().length - 1, config.renderFrameWorkers));
 ```
 
-Дефолт `1` означает однопоточный рендер.
-
-Добавить `RENDER_FRAME_WORKERS` в `config.ts`:
-```typescript
-renderFrameWorkers: Number(process.env.RENDER_FRAME_WORKERS ?? 1),
-```
+Дефолт `1` означает однопоточный рендер. `process.env.RENDER_FRAME_WORKERS` в `worker.ts` напрямую не читать.
 
 **Критерии приёмки:**
 - По умолчанию рендерится один frame worker
-- Переменная `RENDER_FRAME_WORKERS=3` возвращает старое поведение
+- `RENDER_FRAME_WORKERS=3` в env возвращает старое поведение
 - `.env.example` документирует переменную
 
 ---
@@ -448,19 +485,34 @@ Warmup-кадры рендерятся, но в ffmpeg **не отправляю
 
 #### 3.1.4. Передача состояния эффектов между сегментами
 
-Существующий механизм `chunkBoundaryStates` переиспользовать на уровне сегментов:
+**Важно:** нельзя захватывать state во время рендера и передавать его «на лету» следующему сегменту — это не обеспечивает корректного continuity. Следует использовать тот же подход, что уже реализован в `worker.ts:209-340` для chunk-ов: **предварительная симуляция всего трека без canvas, до начала рендера**.
+
+Алгоритм:
+
+**Шаг 1 — pre-simulation pass (до запуска любого ffmpeg)**
 
 ```typescript
-// После рендера warmup-кадров сегмента — захватить состояние:
-const segmentStartState: Record<string, EffectState> = {};
-for (const [eName, inst] of effectInstances) {
-  const state = inst.getState();
-  if (state) segmentStartState[eName] = state;
-}
-// Передать в следующий сегмент как initialEffectStates
+// Аналог chunkBoundaryStates / chunkWarmupStartStates из worker.ts
+const segmentBoundaryStates: Array<Record<string, EffectState>> = [];
+const segmentWarmupStartStates: Array<Record<string, EffectState>> = [];
+
+// Прогнать все totalFrames через inst.tick() без canvas (только математика)
+// Захватить состояния на:
+//   - warmupStartFrame каждого сегмента → segmentWarmupStartStates[k]
+//   - первом реальном кадре каждого сегмента → segmentBoundaryStates[k]
 ```
 
-Это обеспечит плавный переход на стыках без перезапуска частиц.
+Это строго повторяет паттерн из существующего `worker.ts`. Переиспользовать функцию `createEffectInstance` и `inst.tick(frameData, ...)`.
+
+**Шаг 2 — рендер сегмента**
+
+Для каждого сегмента:
+1. Восстановить `segmentWarmupStartStates[k]` → запустить warmup-кадры (в ffmpeg не пишем)
+2. Восстановить `segmentBoundaryStates[k]` → запустить полезные кадры → пишем в ffmpeg
+
+Это гарантирует, что частицы на стыке сегмента находятся в той же позиции, что и в сплошном рендере.
+
+**Примечание:** если `hasStatefulEffects = false` — pre-simulation pass пропускается целиком, достаточно стандартного `WARMUP_FRAMES`.
 
 #### 3.1.5. Финальная склейка через ffmpeg concat
 
@@ -517,9 +569,9 @@ const { pcm, sampleRate } = await decodeAudioFile(audioFilePath);
 const frameDataList = analyzeAudio(pcm, sampleRate, fps, ...);
 ```
 
-Проблема: для 5-минутного трека при 44100 Hz:
-- PCM: 5 × 60 × 44100 × 2 (stereo) × 4 bytes = ~105 MB
-- AudioData[]: 9000 кадров × (Float32Array frequencies + Float32Array waveform) → сотни MB
+Проблема: для 5-минутного трека (decode: mono 48 kHz, f32le — см. `analyzer.ts:43-48`):
+- PCM: 5 × 60 × 48000 × 4 bytes = **~55 MB** — остаётся в памяти, это неизбежно без streaming decode
+- AudioData[]: 9000 кадров × (Float32Array frequencies + Float32Array waveform) → **сотни MB** — это и есть основная цель задачи
 
 Решение: **ленивый анализ по сегментам**.
 
@@ -618,28 +670,21 @@ if (input.width > capabilities.maxWidth || input.height > capabilities.maxHeight
 
 ---
 
-### Задача 4.3. Preflight вызывать в routes.ts до постановки в очередь
+### Задача 4.3. Расширить существующий preflight в routes.ts под новые проверки
 
 **Файл:** `backend/src/render/routes.ts`
 
-Убедиться, что `evaluateServerRenderPreflight` вызывается до `INSERT` в DB.  
-Если `level === 'blocked'` — возвращать `HTTP 422` с причиной, без создания job-а.
+> **Контекст:** `routes.ts:456-471` уже вызывает `evaluateServerRenderPreflight` и возвращает HTTP 422 при `level === 'blocked'`. Реализация присутствует. Задача — расширение, а не новая реализация.
 
-```typescript
-const preflightResult = evaluateServerRenderPreflight(input, getRenderPreflightCapabilities());
-if (preflightResult.level === 'blocked') {
-  return reply.status(422).send({
-    error: 'render_blocked',
-    reason: preflightResult.reason,
-    complexityScore: preflightResult.complexityScore,
-  });
-}
-```
+Что расширить:
+- Новые причины блокировки (`ultraDisabled`, `durationTooLong`, `resolutionTooHigh`) автоматически обрабатываются существующим `if (preflight.level === 'blocked')` — отдельного кода для них не требуется
+- Проверить, что `buildPreflightErrorMessage` в `routes.ts` покрывает новые `RenderPreflightReason` или выдаёт вменяемый fallback
+- Добавить новые i18n-ключи для клиентского отображения
 
 **Критерии приёмки:**
-- 1080p проект не создаёт запись в DB, сразу получает 422
-- 6-минутный трек на baseline tier не попадает в очередь
-- В UI отображается причина блокировки (локализованная строка)
+- 1080p проект не создаёт запись в DB, сразу получает 422 (уже работает — не регрессировать)
+- Новые причины блокировки возвращают понятное сообщение в теле ответа
+- 6-минутный трек на baseline tier не попадает в очередь после добавления `maxDurationSec`
 
 ---
 
@@ -650,14 +695,20 @@ if (preflightResult.level === 'blocked') {
 
 ---
 
-### Задача 5.1. Отображать preflight-результат перед запуском экспорта
+### Задача 5.1. Расширить preflight в ExportPanel под новые причины блокировки
 
-Перед тем как пользователь нажимает «Export», вызывать preflight-логику на клиенте  
-(функция `evaluateServerRenderPreflight` уже экспортируется из `shared/`).
+**Файл:** `frontend/src/components/ExportPanel.tsx`
 
+> **Контекст:** `ExportPanel.tsx` уже импортирует `evaluateServerRenderPreflight` и `RENDER_PREFLIGHT_CAPABILITIES` и вычисляет `serverPreflight`. Задача — расширение существующей логики под новые `RenderPreflightReason`.
+
+Что добавить:
+- Убедиться, что `serverPreflight.reason` `'ultraDisabled'`, `'durationTooLong'`, `'resolutionTooHigh'` отображаются в UI (блокируют кнопку Export и показывают понятное сообщение)
+- Не трогать Sidebar.tsx — preflight-логика экспорта там отсутствует
+
+Поведение:
 - Статус `ok` → кнопка активна
 - Статус `warning` → кнопка активна, показывать предупреждение
-- Статус `blocked` → кнопка неактивна, показывать причину на понятном языке
+- Статус `blocked` → кнопка неактивна, показывать причину на понятном языке (через i18n)
 
 ---
 
@@ -676,15 +727,15 @@ if (preflightResult.level === 'blocked') {
 
 | Файл | Затронут задачами |
 |---|---|
-| `backend/src/config.ts` | 1.1, 3.1 |
+| `backend/src/config.ts` | 1.1, 1.5, 3.1 |
 | `backend/src/render/worker.ts` | 1.5, 2.1, 3.1, 3.2 |
 | `backend/src/render/frameWorker.ts` | 2.1 |
 | `backend/src/render/workerService.ts` | 1.3, 1.4 |
-| `backend/src/render/routes.ts` | 4.3 |
-| `backend/src/render/preflightCapabilities.ts` | 1.2, 4.1, 4.2 |
-| `shared/renderPreflight.ts` | 1.2, 4.1, 4.2 |
+| `backend/src/render/routes.ts` | 4.3 (расширение) |
+| `backend/src/render/preflightCapabilities.ts` | 1.2.4, 4.1, 4.2 |
+| `shared/renderPreflight.ts` | 1.2.1–1.2.3, 4.1, 4.2 |
 | `backend/src/render/analyzer.ts` | 3.2 |
-| `frontend/src/components/Sidebar.tsx` | 5.1 |
+| `frontend/src/components/ExportPanel.tsx` | 5.1 (расширение) |
 | `frontend/src/i18n/index.tsx` | 5.2 |
 
 ---
