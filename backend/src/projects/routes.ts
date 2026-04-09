@@ -245,9 +245,10 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     const contentType = audioContentTypeForExt(ext);
     const stream = createReadStream(audioPath);
     stream.on('error', () => { /* client disconnected */ });
+    const fileName = project.audioFileName ?? `audio${ext}`;
     return reply
       .header('Content-Type', contentType)
-      .header('Content-Disposition', `inline; filename="${project.audioFileName ?? 'audio' + ext}"`)
+      .header('Content-Disposition', buildSafeInlineContentDisposition(fileName))
       .header('Cache-Control', 'private, max-age=3600')
       .send(stream);
   });
@@ -523,5 +524,18 @@ function parseCursor(raw: string | undefined): { ts: number; id: string } | null
 function encodeCursor(ts: number | null, id: string | null): string | null {
   if (!ts || !id) return null;
   return `${ts}:${id}`;
+}
+
+function buildSafeInlineContentDisposition(filename: string): string {
+  // RFC 5987: UTF-8 filename for modern clients + ASCII fallback for strict parsers.
+  const asciiFallback = filename
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .replace(/["\\]/g, '')
+    .replace(/[^\x20-\x7E]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim() || 'audio.bin';
+
+  const encodedUtf8 = encodeURIComponent(filename);
+  return `inline; filename="${asciiFallback}"; filename*=UTF-8''${encodedUtf8}`;
 }
 
