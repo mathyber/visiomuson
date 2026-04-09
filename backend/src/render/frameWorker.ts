@@ -57,7 +57,7 @@ function waitForToken(frameIndex: number): Promise<void> {
   });
 }
 
-parentPort!.on('message', async (msg: InitMsg | ChunkMsg | { type: string }) => {
+parentPort!.on('message', async (msg: InitMsg | ChunkMsg | { type: 'tokenGranted' }) => {
   // tokenGranted is handled inline inside waitForToken — ignore here
   if (msg.type === 'tokenGranted') return;
 
