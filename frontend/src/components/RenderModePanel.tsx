@@ -26,24 +26,12 @@ interface Props<R extends string, F extends number, Q extends string> {
   exportLabel: string;
   onExport: () => void;
 
-  // Cancel action (server render only)
-  onCancel?: () => void;
-  cancelLabel?: string;
-
   // Watermark
   removeWatermark: boolean;
   onRemoveWatermarkChange: (v: boolean) => void;
 
   // State
   phase: RenderPhase;
-  queuePosition?: number;
-  renderingLabel: string;
-  progress: number;
-  progressDetail: string;
-  doneLabel: string;
-  errorMessage?: string;
-  onErrorAction: () => void;
-  errorActionLabel: string;
 }
 
 export default function RenderModePanel<R extends string, F extends number, Q extends string>({
@@ -52,10 +40,8 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
   quality, qualityOptions, onQualityChange,
   bitrateHint, disabled,
   exportLabel, onExport,
-  onCancel, cancelLabel,
   removeWatermark, onRemoveWatermarkChange,
-  phase, queuePosition, renderingLabel, progress, progressDetail,
-  doneLabel, errorMessage, onErrorAction, errorActionLabel,
+  phase,
 }: Props<R, F, Q>) {
   const { t } = useT();
 
@@ -94,39 +80,6 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
         )}
       </div>
 
-      {(phase === 'rendering' || phase === 'queued') && (
-        <div className="export-progress">
-          <div className="export-status">
-            <div>{renderingLabel}{phase === 'queued' && queuePosition ? ` · #${queuePosition}` : ''}</div>
-            <div>
-              {progressDetail}
-            </div>
-          </div>
-          <div className="export-progress-bar">
-            <div className="export-progress-fill" style={{ width: `${progress}%` }} />
-          </div>
-          {onCancel && (
-            <button className="btn-full" onClick={onCancel} style={{ marginTop: '4px' }}>
-              {cancelLabel ?? 'Cancel'}
-            </button>
-          )}
-        </div>
-      )}
-
-      {phase === 'done' && (
-        <div className="export-progress">
-          <div className="export-status export-status--done">{doneLabel}</div>
-        </div>
-      )}
-
-      {phase === 'error' && (
-        <div className="export-progress">
-          <div className="export-status export-status--error">{errorMessage}</div>
-          <button className="btn-full" onClick={onErrorAction} style={{ marginTop: '4px' }}>
-            {errorActionLabel}
-          </button>
-        </div>
-      )}
     </>
   );
 }
