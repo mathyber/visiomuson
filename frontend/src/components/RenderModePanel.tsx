@@ -3,6 +3,10 @@ import LabeledToggle from './LabeledToggle.js';
 import { useT } from '../i18n/index.js';
 
 export type RenderPhase = 'idle' | 'queued' | 'rendering' | 'done' | 'error';
+type QualityOption<Q extends string> = {
+  value: Q;
+  label: string;
+};
 
 interface Props<R extends string, F extends number, Q extends string> {
   // VideoSettings
@@ -13,6 +17,7 @@ interface Props<R extends string, F extends number, Q extends string> {
   fpsOptions: readonly F[];
   onFpsChange: (v: F) => void;
   quality: Q;
+  qualityOptions?: readonly QualityOption<Q>[];
   onQualityChange: (v: Q) => void;
   bitrateHint: string | null;
   disabled?: boolean;
@@ -44,7 +49,7 @@ interface Props<R extends string, F extends number, Q extends string> {
 export default function RenderModePanel<R extends string, F extends number, Q extends string>({
   resolution, resolutionOptions, onResolutionChange,
   fps, fpsOptions, onFpsChange,
-  quality, onQualityChange,
+  quality, qualityOptions, onQualityChange,
   bitrateHint, disabled,
   exportLabel, onExport,
   onCancel, cancelLabel,
@@ -64,6 +69,7 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
         fpsOptions={fpsOptions}
         onFpsChange={onFpsChange}
         quality={quality}
+        qualityOptions={qualityOptions}
         onQualityChange={onQualityChange}
         disabled={phase === 'rendering' || phase === 'queued'}
       />

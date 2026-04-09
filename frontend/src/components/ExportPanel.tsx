@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useT } from '../i18n/index.js';
 import RenderModePanel from './RenderModePanel.js';
 import type { RenderSettings } from '../api/client.js';
@@ -11,6 +11,12 @@ import {
 
 const RESOLUTIONS = ['720p', '1080p', '1440p', '4k'] as const;
 type ExportResolution = typeof RESOLUTIONS[number];
+const RESOLUTION_DIMENSIONS: Record<ExportResolution, { width: number; height: number }> = {
+  '720p': { width: 1280, height: 720 },
+  '1080p': { width: 1920, height: 1080 },
+  '1440p': { width: 2560, height: 1440 },
+  '4k': { width: 3840, height: 2160 },
+};
 
 const QUALITY_BITRATES: Record<ExportResolution, Record<'high' | 'ultra', number>> = {
   '720p':  { high: 8_000_000,  ultra: 16_000_000 },
@@ -20,7 +26,6 @@ const QUALITY_BITRATES: Record<ExportResolution, Record<'high' | 'ultra', number
 };
 
 const SERVER_FPS_OPTIONS = [30, 60, 120] as const;
-const SERVER_FPS_OPTIONS_SAFE = [30, 60] as const;
 type ServerFps = typeof SERVER_FPS_OPTIONS[number];
 
 const LOCAL_FPS_OPTIONS = [30, 60, 120] as const;
@@ -32,7 +37,6 @@ interface Props {
   currentSettings: RenderSettings;
   durationSec: number;
   renderPreflightCapabilities?: RenderPreflightCapabilities | null;
-  ignoreServerPreflightBlock?: boolean;
   resolution: ExportResolution;
   fps: ServerFps;
   quality: ExportQuality;
@@ -48,7 +52,6 @@ export default function ExportPanel({
   currentSettings,
   durationSec,
   renderPreflightCapabilities,
-  ignoreServerPreflightBlock,
   resolution,
   fps,
   quality,
@@ -75,7 +78,50 @@ export default function ExportPanel({
   const hasUnfinishedRender = hasActiveServerRender || hasActiveLocalRender;
   const exportDisabled = Boolean(disabled) || hasUnfinishedRender;
   const effectiveCapabilities = renderPreflightCapabilities ?? RENDER_PREFLIGHT_CAPABILITIES.baseline;
-  const serverFpsOptions = effectiveCapabilities.allow120Fps ? SERVER_FPS_OPTIONS : SERVER_FPS_OPTIONS_SAFE;
+  const serverResolutionOptions = useMemo(() => {
+    const filtered = RESOLUTIONS.filter((res) => {
+      const dims = RESOLUTION_DIMENSIONS[res];
+      return dims.width <= effectiveCapabilities.maxWidth && dims.height <= effectiveCapabilities.maxHeight;
+    });
+    return (filtered.length > 0 ? filtered : ['720p']) as ExportResolution[];
+  }, [effectiveCapabilities.maxHeight, effectiveCapabilities.maxWidth]);
+  const serverFpsOptions = useMemo(() => {
+    const fpsCap = Math.max(1, Math.round(effectiveCapabilities.maxFps));
+    const filtered = SERVER_FPS_OPTIONS.filter((value) => {
+      return value <= fpsCap;
+    });
+    return (filtered.length > 0 ? filtered : [30]) as ServerFps[];
+  }, [effectiveCapabilities.maxFps]);
+  const serverQualityOptions = useMemo(() => {
+    const options: Array<{ value: ExportQuality; label: string }> = [
+      { value: 'auto', label: t('qualityAuto') },
+      { value: 'high', label: t('qualityHigh') },
+    ];
+    if (effectiveCapabilities.allowUltraQuality) {
+      options.push({ value: 'ultra', label: t('qualityUltra') });
+    }
+    return options;
+  }, [effectiveCapabilities.allowUltraQuality, t]);
+
+  useEffect(() => {
+    if (!serverResolutionOptions.includes(resolution)) {
+      onResolutionChange(serverResolutionOptions[serverResolutionOptions.length - 1] ?? '720p');
+    }
+  }, [onResolutionChange, resolution, serverResolutionOptions]);
+
+  useEffect(() => {
+    if (!serverFpsOptions.includes(fps)) {
+      onFpsChange(serverFpsOptions[serverFpsOptions.length - 1] ?? 30);
+    }
+  }, [fps, onFpsChange, serverFpsOptions]);
+
+  useEffect(() => {
+    const allowed = serverQualityOptions.map((opt) => opt.value);
+    if (!allowed.includes(quality)) {
+      onQualityChange(allowed.includes('high') ? 'high' : allowed[0] ?? 'auto');
+    }
+  }, [onQualityChange, quality, serverQualityOptions]);
+
   const serverPreflight = evaluateServerRenderPreflight({
     width: currentSettings.width,
     height: currentSettings.height,
@@ -84,7 +130,6 @@ export default function ExportPanel({
     durationSec,
     layers: currentSettings.layers,
   }, effectiveCapabilities);
-  const serverPreflightBlocked = serverPreflight.level === 'blocked' && !ignoreServerPreflightBlock;
   const serverPreflightText = (() => {
     switch (serverPreflight.reason) {
       case 'fps120Disabled':
@@ -146,7 +191,7 @@ export default function ExportPanel({
           {t('exportBlockedByActiveRender')}
         </p>
       )}
-      {mode === 'server' && serverPreflight.reason && !ignoreServerPreflightBlock && (
+      {mode === 'server' && serverPreflight.reason && (
         <p className={`export-hint ${serverPreflight.level === 'blocked' ? 'export-hint--danger' : 'export-hint--warning'}`}>
           {serverPreflightText}
         </p>
@@ -155,15 +200,16 @@ export default function ExportPanel({
       {mode === 'server' ? (
         <RenderModePanel
           resolution={resolution}
-          resolutionOptions={RESOLUTIONS}
+          resolutionOptions={serverResolutionOptions}
           onResolutionChange={onResolutionChange}
           fps={fps}
           fpsOptions={serverFpsOptions}
           onFpsChange={onFpsChange}
           quality={quality}
+          qualityOptions={serverQualityOptions}
           onQualityChange={onQualityChange}
           bitrateHint={bitrateHint}
-          disabled={exportDisabled || serverPreflightBlocked}
+          disabled={exportDisabled}
           exportLabel={t('exportVideo')}
           onExport={() => onExport({ ...currentSettings, resolution, fps, quality, removeWatermark })}
           removeWatermark={removeWatermark}

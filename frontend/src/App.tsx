@@ -39,24 +39,6 @@ import { createDefaultEffectLayer, createLayerByType, type LayerKind } from './l
 const HotkeysModal = lazy(() => import('./components/HotkeysModal.js'));
 
 const HISTORY_MAX = 50;
-const ADMIN_RENDER_PREFLIGHT_CAPABILITIES: RenderPreflightCapabilities = {
-  tier: 'high',
-  allow120Fps: true,
-  maxRecommendedFps: 240,
-  warnComplexityScore: 1_000_000_000,
-  blockComplexityScore: 1_000_000_000,
-  max120fpsHeight: 4320,
-  max120fpsDurationSec: 86400,
-  allow120fpsUltra: true,
-  maxLayersBeforePenalty: 999,
-  layerPenaltyPerLayer: 0,
-  statefulEffectPenaltyMultiplier: 1,
-  allowUltraQuality: true,
-  maxDurationSec: 86400,
-  warnDurationSec: 86400,
-  maxWidth: 7680,
-  maxHeight: 4320,
-};
 
 // Bitrates in bps per resolution × quality
 
@@ -205,11 +187,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (user?.role === 'admin') return;
-    if (!renderPreflightCapabilities?.allow120Fps && serverExportFps === 120) {
-      setServerExportFps(60);
+    if (!renderPreflightCapabilities) return;
+    const maxFps = Math.max(1, Math.round(renderPreflightCapabilities.maxFps));
+    if (serverExportFps > maxFps) {
+      if (maxFps >= 120) setServerExportFps(120);
+      else if (maxFps >= 60) setServerExportFps(60);
+      else setServerExportFps(30);
     }
-  }, [renderPreflightCapabilities, serverExportFps, user?.role]);
+  }, [renderPreflightCapabilities, serverExportFps]);
 
   // Init audio manager
   useEffect(() => {
@@ -825,8 +810,7 @@ export default function App() {
             onRecordToggle={handleRecordToggle}
             renderSettings={renderSettings}
             duration={duration}
-            renderPreflightCapabilities={user?.role === 'admin' ? ADMIN_RENDER_PREFLIGHT_CAPABILITIES : renderPreflightCapabilities}
-            ignoreServerPreflightBlock={user?.role === 'admin'}
+            renderPreflightCapabilities={renderPreflightCapabilities}
             onExport={handleExport}
             onLocalExport={handleLocalExport}
             timelineMode={timelineMode}

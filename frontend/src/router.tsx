@@ -7,6 +7,7 @@ import { useT } from './i18n/index.js';
 
 const App = lazy(() => import('./App.js'));
 const AppPage = lazy(() => import('./pages/AppPage.js'));
+const AdminPage = lazy(() => import('./pages/AdminPage.js'));
 const LandingPage = lazy(() => import('./pages/LandingPage.js'));
 const GuidePage = lazy(() => import('./pages/GuidePage.js'));
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage.js'));
@@ -37,6 +38,14 @@ function AuthLayout() {
   const { user, loading } = useAuth();
   if (loading) return null;
   if (!user) return <Navigate to="/" replace />;
+  return <Outlet />;
+}
+
+function AdminLayout() {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (!user) return <Navigate to="/" replace />;
+  if (user.role !== 'admin') return <Navigate to="/app" replace />;
   return <Outlet />;
 }
 
@@ -97,6 +106,15 @@ const router = createBrowserRouter([
           {
             path: '/app',
             element: withSuspense(<AppPage />),
+          },
+        ],
+      },
+      {
+        element: <AdminLayout />,
+        children: [
+          {
+            path: '/admin',
+            element: withSuspense(<AdminPage />),
           },
         ],
       },

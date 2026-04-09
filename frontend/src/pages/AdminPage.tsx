@@ -1,0 +1,35 @@
+﻿import { useSearchParams } from 'react-router-dom';
+import { Settings, Users } from 'lucide-react';
+import AppTabNav from '../components/AppTabNav.js';
+import AdminUsersTab from './app/AdminUsersTab.js';
+import AdminRenderPolicyTab from './app/AdminRenderPolicyTab.js';
+import type { TabDef } from './app/tabs.js';
+
+const TAB_PARAM = 'tab';
+const DEFAULT_TAB_ID = 'users';
+
+const ADMIN_PAGE_TABS: readonly TabDef[] = [
+  { id: 'users', labelKey: 'adminPageUsersTab', icon: Users, component: AdminUsersTab },
+  { id: 'render-policy', labelKey: 'adminPageRenderPolicyTab', icon: Settings, component: AdminRenderPolicyTab },
+];
+
+export default function AdminPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get(TAB_PARAM) ?? DEFAULT_TAB_ID;
+  const activeTab = ADMIN_PAGE_TABS.find(t => t.id === rawTab) ?? ADMIN_PAGE_TABS[0];
+
+  const handleSelect = (id: string) => {
+    setSearchParams({ [TAB_PARAM]: id }, { replace: true });
+  };
+
+  const Content = activeTab.component;
+
+  return (
+    <div className="app-page">
+      <AppTabNav tabs={ADMIN_PAGE_TABS} activeId={activeTab.id} onSelect={handleSelect} />
+      <div className="app-tab-content">
+        <Content />
+      </div>
+    </div>
+  );
+}

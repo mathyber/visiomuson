@@ -96,8 +96,8 @@ Visiomuson — веб-приложение для создания аудиор�
 - Блокировка кнопки экспорта, если уже есть незавершённый render job (server/local)
 - Подсказка о блокировке запуска нового экспорта
 - Для server export отображается preflight-warning до клика по кнопке
-- Если серверный tier не разрешает `120 fps`, эта опция не предлагается в UI server export
-- Если конфигурация проекта/экспорта превышает безопасный budget, серверная кнопка экспорта блокируется ещё до старта
+- Опции FPS в server export фиксированные (`30/60/120`), а фактическая проверка идёт на backend по render policy
+- Preflight в UI носит предупредительный характер и не блокирует кнопку старта сам по себе
 
 ### 2.8 EffectPickerModal
 - Карточки всех 14 эффектов с анимированным превью
@@ -339,7 +339,8 @@ Visiomuson — веб-приложение для создания аудиор�
 - Перед постановкой в очередь проходит server render preflight:
   - frontend получает coarse capabilities через `GET /api/config`
   - backend сам считает финальный preflight по длительности трека + настройкам рендера
-  - заведомо тяжёлые конфигурации отклоняются с `422` и `errorCode: RENDER_PREFLIGHT_BLOCKED`
+  - preflight используется как advisory-сигнал (warning), а не как отдельная блокировка постановки job в очередь
+- Жёсткие лимиты берутся из render policy (с учётом ENV caps) и валидируются в `POST /api/render`
 - Web API ставит job в БД (`queued`)
 - Отдельный render worker обрабатывает очередь из БД и рендерит MP4
 - Прогресс: polling API (`queuePosition` если в очереди)
@@ -510,7 +511,8 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 - Добавлены роли `user` и `admin`.
 - Добавлены временные и вечные баны пользователя.
 - Для admin добавлена вкладка `/app?tab=admin` со списком пользователей, баном (время/навсегда), разбаном и удалением пользователя.
-- Для admin сняты блокировки server render preflight и user-лимиты на server export.
+- Для admin добавлена секция управления render policy: сохранение, откат к одной из 5 последних версий, отображение ENV caps.
+- Для admin нет bypass-режима рендера: действуют те же ограничения policy, что и для остальных пользователей.
 
 Подробно:
 - см. `docs/ADMIN_ROLES_AND_BANS.md`.

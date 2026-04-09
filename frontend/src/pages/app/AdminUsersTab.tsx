@@ -1,18 +1,22 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+﻿import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { api, type AdminUser } from '../../api/client.js';
+import { useT } from '../../i18n/index.js';
+import Loader from '../../components/Loader.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
 const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
 
-function formatBan(user: AdminUser): string {
-  if (user.banPermanent) return 'Навсегда';
+function formatBan(user: AdminUser, labels: { forever: string; none: string }): string {
+  if (user.banPermanent) return labels.forever;
   if (typeof user.bannedUntil === 'number' && user.bannedUntil > Date.now()) {
     return new Date(user.bannedUntil).toLocaleString();
   }
-  return 'Нет';
+  return labels.none;
 }
 
 export default function AdminUsersTab() {
+  const { t } = useT();
+
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
@@ -27,7 +31,7 @@ export default function AdminUsersTab() {
       const response = await api.admin.listUsers();
       setUsers(response.users);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось загрузить пользователей');
+      setError(err instanceof Error ? err.message : t('adminUsersLoadFailed'));
     } finally {
       setLoading(false);
     }
@@ -49,7 +53,7 @@ export default function AdminUsersTab() {
   const handleBanForMinutes = async (userId: string) => {
     const value = Number(minutesByUser[userId] ?? 60);
     if (!Number.isFinite(value) || value <= 0) {
-      setError('Введите корректное количество минут');
+      setError(t('adminUsersInvalidMinutes'));
       return;
     }
     setError('');
@@ -57,7 +61,7 @@ export default function AdminUsersTab() {
       await api.admin.banUser(userId, { durationMinutes: value });
       await loadUsers();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось выдать бан');
+      setError(err instanceof Error ? err.message : t('adminUsersBanFailed'));
     }
   };
 
@@ -67,7 +71,7 @@ export default function AdminUsersTab() {
       await api.admin.banUser(userId, { permanent: true });
       await loadUsers();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось выдать бан');
+      setError(err instanceof Error ? err.message : t('adminUsersBanFailed'));
     }
   };
 
@@ -77,7 +81,7 @@ export default function AdminUsersTab() {
       await api.admin.banUser(userId, { clear: true });
       await loadUsers();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось снять бан');
+      setError(err instanceof Error ? err.message : t('adminUsersUnbanFailed'));
     }
   };
 
@@ -89,33 +93,39 @@ export default function AdminUsersTab() {
       await api.admin.deleteUser(deleteTarget.id);
       await loadUsers();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось удалить пользователя');
+      setError(err instanceof Error ? err.message : t('adminUsersDeleteFailed'));
     } finally {
       setDeleting(false);
       setDeleteTarget(null);
     }
   };
 
-  if (loading) return <div className="dashboard-empty">Loading users...</div>;
+  if (loading) {
+    return (
+      <div className="dashboard-empty">
+        <Loader label={t('loading')} />
+      </div>
+    );
+  }
 
   return (
     <div className="dashboard admin-users-tab">
       <div className="dashboard-header admin-users-header">
-        <h1 className="dashboard-title">Пользователи</h1>
-        <button className="btn" onClick={() => void loadUsers()}>Обновить</button>
+        <h1 className="dashboard-title">{t('adminUsersTitle')}</h1>
+        <button className="btn" onClick={() => void loadUsers()}>{t('adminUsersRefresh')}</button>
       </div>
-      <p className="admin-users-meta">Обычных пользователей: {regularUsersCount}</p>
+      <p className="admin-users-meta">{t('adminUsersRegularCount')}: {regularUsersCount}</p>
       {error && <div className="auth-error">{error}</div>}
       <div className="admin-users-table-wrap">
         <table className="admin-users-table">
           <thead>
             <tr>
               <th>Email</th>
-              <th>Роль</th>
-              <th>Вериф.</th>
-              <th>Бан</th>
-              <th>Создан</th>
-              <th>Действия</th>
+              <th>{t('adminUsersRole')}</th>
+              <th>{t('adminUsersVerified')}</th>
+              <th>{t('adminUsersBan')}</th>
+              <th>{t('adminUsersCreated')}</th>
+              <th>{t('adminUsersActions')}</th>
             </tr>
           </thead>
           <tbody>
@@ -124,13 +134,13 @@ export default function AdminUsersTab() {
               return (
                 <tr key={user.id}>
                   <td>{user.email}</td>
-                  <td>{isAdmin ? 'Админ' : 'Пользователь'}</td>
-                  <td>{user.emailVerified ? 'Да' : 'Нет'}</td>
-                  <td>{formatBan(user)}</td>
+                  <td>{isAdmin ? t('adminUsersRoleAdmin') : t('adminUsersRoleUser')}</td>
+                  <td>{user.emailVerified ? t('adminUsersYes') : t('adminUsersNo')}</td>
+                  <td>{formatBan(user, { forever: t('adminUsersBanForever'), none: t('adminUsersNo') })}</td>
                   <td>{new Date(user.createdAt).toLocaleString()}</td>
                   <td>
                     {isAdmin ? (
-                      <span className="admin-users-disabled">Защищено</span>
+                      <span className="admin-users-disabled">{t('adminUsersProtected')}</span>
                     ) : (
                       <div className="admin-users-actions">
                         <input
@@ -138,17 +148,17 @@ export default function AdminUsersTab() {
                           min={1}
                           className="auth-input admin-users-minutes"
                           value={minutesByUser[user.id] ?? ''}
-                          placeholder="мин."
+                          placeholder={t('adminUsersMinutes')}
                           onFocus={() => setDefaultMinutes(user.id)}
                           onChange={(event) => {
                             const value = event.target.value;
                             setMinutesByUser((prev) => ({ ...prev, [user.id]: value }));
                           }}
                         />
-                        <button className="btn" onClick={() => void handleBanForMinutes(user.id)}>Бан</button>
-                        <button className="btn" onClick={() => void handlePermanentBan(user.id)}>Навсегда</button>
-                        <button className="btn" onClick={() => void handleUnban(user.id)}>Снять</button>
-                        <button className="profile-danger-btn" onClick={() => setDeleteTarget(user)}>Удалить</button>
+                        <button className="btn" onClick={() => void handleBanForMinutes(user.id)}>{t('adminUsersBanBtn')}</button>
+                        <button className="btn" onClick={() => void handlePermanentBan(user.id)}>{t('adminUsersBanForeverBtn')}</button>
+                        <button className="btn" onClick={() => void handleUnban(user.id)}>{t('adminUsersUnbanBtn')}</button>
+                        <button className="profile-danger-btn" onClick={() => setDeleteTarget(user)}>{t('adminUsersDeleteBtn')}</button>
                       </div>
                     )}
                   </td>
@@ -158,14 +168,15 @@ export default function AdminUsersTab() {
           </tbody>
         </table>
       </div>
+
       {deleteTarget && (
         <Suspense fallback={null}>
-          <Modal title="Удаление пользователя" onClose={() => setDeleteTarget(null)}>
+          <Modal title={t('adminUsersDeleteModalTitle')} onClose={() => setDeleteTarget(null)}>
             <DangerConfirmContent
-              warning="Это действие удалит пользователя и все его данные без возможности восстановления."
+              warning={t('adminUsersDeleteModalWarning')}
               context={deleteTarget.email}
-              confirmLabel="Удалить"
-              cancelLabel="Отмена"
+              confirmLabel={t('adminUsersDeleteModalConfirm')}
+              cancelLabel={t('cancel')}
               confirmDisabled={deleting}
               onCancel={() => setDeleteTarget(null)}
               onConfirm={() => void handleDelete()}

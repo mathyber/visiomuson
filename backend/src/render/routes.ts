@@ -14,6 +14,7 @@ import { buildBrandSuffixFromUrl, buildExportFilename } from '@shared/exportFile
 import { config } from '../config.js';
 import { probeAudioDurationSeconds } from './probeAudioDuration.js';
 import { getRenderPreflightCapabilities } from './preflightCapabilities.js';
+import { getRenderPolicySnapshot } from './policy.js';
 import {
   MAX_AUDIO_FILE_SIZE_BYTES,
   validateAudioUploadMeta,
@@ -52,7 +53,14 @@ function normalizeEffect(raw: unknown): EffectName {
   return (effectNames as string[]).includes(v) ? (v as EffectName) : 'spectrum';
 }
 
-function parseSettings(raw: unknown, options?: { isAdmin?: boolean }): RenderSettings {
+interface RenderValidationLimits {
+  maxRenderWidth: number;
+  maxRenderHeight: number;
+  maxRenderFps: number;
+  maxRenderVideoBitrate: number;
+}
+
+function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSettings {
   if (!raw || typeof raw !== 'object') {
     throw new Error('settings must be a JSON object');
   }
@@ -84,19 +92,17 @@ function parseSettings(raw: unknown, options?: { isAdmin?: boolean }): RenderSet
 
   const transform = normalizeTransform(s.transform);
 
-  const isAdmin = options?.isAdmin === true;
-
-  if (!Number.isFinite(width) || width <= 0 || (!isAdmin && width > config.maxRenderWidth)) {
-    throw new Error(`width must be in range 1..${config.maxRenderWidth}`);
+  if (!Number.isFinite(width) || width <= 0 || width > limits.maxRenderWidth) {
+    throw new Error(`width must be in range 1..${limits.maxRenderWidth}`);
   }
-  if (!Number.isFinite(height) || height <= 0 || (!isAdmin && height > config.maxRenderHeight)) {
-    throw new Error(`height must be in range 1..${config.maxRenderHeight}`);
+  if (!Number.isFinite(height) || height <= 0 || height > limits.maxRenderHeight) {
+    throw new Error(`height must be in range 1..${limits.maxRenderHeight}`);
   }
-  if (!Number.isFinite(fps) || fps <= 0 || (!isAdmin && fps > config.maxRenderFps)) {
-    throw new Error(`fps must be in range 1..${config.maxRenderFps}`);
+  if (!Number.isFinite(fps) || fps <= 0 || fps > limits.maxRenderFps) {
+    throw new Error(`fps must be in range 1..${limits.maxRenderFps}`);
   }
-  if (!Number.isFinite(videoBitrate) || videoBitrate <= 0 || (!isAdmin && videoBitrate > config.maxRenderVideoBitrate)) {
-    throw new Error(`videoBitrate must be in range 1..${config.maxRenderVideoBitrate}`);
+  if (!Number.isFinite(videoBitrate) || videoBitrate <= 0 || videoBitrate > limits.maxRenderVideoBitrate) {
+    throw new Error(`videoBitrate must be in range 1..${limits.maxRenderVideoBitrate}`);
   }
 
   let layers: Layer[];
@@ -343,33 +349,32 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
   // POST / — create a render job
   app.post('/', { preHandler: [authenticate] }, async (request, reply) => {
     const userId = request.userId ?? '';
-    const isAdmin = request.userRole === 'admin';
     if (!userId) return reply.status(401).send({ error: 'Unauthorized' });
+    const policySnapshot = getRenderPolicySnapshot();
+    const policy = policySnapshot.effective;
 
-    if (!isAdmin) {
-      const queuedCount = db
-        .select({ count: sql<number>`count(*)` })
-        .from(renderJobs)
-        .where(and(eq(renderJobs.userId, userId), eq(renderJobs.status, 'queued')))
-        .get()?.count ?? 0;
-      if (queuedCount >= config.maxQueuedRenderJobsPerUser) {
-        return reply.status(429).send({
-          error: `Too many queued render jobs (max ${config.maxQueuedRenderJobsPerUser})`,
-          errorCode: 'RENDER_QUEUE_LIMIT_EXCEEDED',
-        });
-      }
+    const queuedCount = db
+      .select({ count: sql<number>`count(*)` })
+      .from(renderJobs)
+      .where(and(eq(renderJobs.userId, userId), eq(renderJobs.status, 'queued')))
+      .get()?.count ?? 0;
+    if (queuedCount >= policy.maxQueuedRenderJobsPerUser) {
+      return reply.status(429).send({
+        error: `Too many queued render jobs (max ${policy.maxQueuedRenderJobsPerUser})`,
+        errorCode: 'RENDER_QUEUE_LIMIT_EXCEEDED',
+      });
+    }
 
-      const processingCount = db
-        .select({ count: sql<number>`count(*)` })
-        .from(renderJobs)
-        .where(and(eq(renderJobs.userId, userId), eq(renderJobs.status, 'processing')))
-        .get()?.count ?? 0;
-      if (processingCount >= config.maxProcessingRenderJobsPerUser) {
-        return reply.status(429).send({
-          error: `Too many active render jobs (max ${config.maxProcessingRenderJobsPerUser})`,
-          errorCode: 'RENDER_ACTIVE_LIMIT_EXCEEDED',
-        });
-      }
+    const processingCount = db
+      .select({ count: sql<number>`count(*)` })
+      .from(renderJobs)
+      .where(and(eq(renderJobs.userId, userId), eq(renderJobs.status, 'processing')))
+      .get()?.count ?? 0;
+    if (processingCount >= policy.maxProcessingRenderJobsPerUser) {
+      return reply.status(429).send({
+        error: `Too many active render jobs (max ${policy.maxProcessingRenderJobsPerUser})`,
+        errorCode: 'RENDER_ACTIVE_LIMIT_EXCEEDED',
+      });
     }
 
     const jobId = nanoid();
@@ -451,7 +456,12 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
 
     let settings: RenderSettings;
     try {
-      settings = parseSettings(rawSettings ?? {}, { isAdmin });
+      settings = parseSettings(rawSettings ?? {}, {
+        maxRenderWidth: policy.maxRenderWidth,
+        maxRenderHeight: policy.maxRenderHeight,
+        maxRenderFps: policy.maxRenderFps,
+        maxRenderVideoBitrate: policy.maxRenderVideoBitrate,
+      });
       await resolveProjectImagePaths(settings, request.userId ?? null);
     } catch (err) {
       return reply.status(400).send({ error: String(err) });
@@ -473,13 +483,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
       layers: settings.layers,
     }, getRenderPreflightCapabilities());
 
-    if (!isAdmin && preflight.level === 'blocked') {
-      return reply.status(422).send({
-        error: buildPreflightErrorMessage(preflight.reason ?? ''),
-        errorCode: 'RENDER_PREFLIGHT_BLOCKED',
-        preflight,
-      });
-    }
+    // Preflight is advisory only in current policy mode.
 
     const now = Date.now();
     let projectId: string | null = null;
@@ -492,6 +496,11 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
       if (project) projectId = project.id;
     }
 
+    const storedSettings = {
+      ...settings,
+      _policyVersion: policySnapshot.version,
+    };
+
     // Persist job to DB
     db.insert(renderJobs)
       .values({
@@ -501,7 +510,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
         status: 'queued',
         progress: 0,
         retryCount: 0,
-        settings: JSON.stringify(settings),
+        settings: JSON.stringify(storedSettings),
         createdAt: now,
       })
       .run();

@@ -66,25 +66,30 @@
   - `{ permanent: true }` — вечный бан
   - `{ clear: true }` — снять бан
 - `DELETE /api/admin/users/:userId` — удалить пользователя
+- `GET /api/admin/render-policy` — получить текущую render policy + env caps + историю
+- `PUT /api/admin/render-policy` — сохранить изменённую render policy (явно по кнопке Save)
+- `POST /api/admin/render-policy/rollback` — откат к одной из последних конфигураций (`historyId`)
 
-## 5. Особое поведение рендера для admin
+## 5. Render Policy и ограничения
 
-Для `admin` сняты серверные ограничения рендера:
+Актуальная модель:
 
-- bypass лимитов очереди/активных рендеров на пользователя
-- bypass блокирующего server preflight на backend
-- bypass UI-блокировки preflight на frontend
-- bypass limit-check по `maxRenderWidth/maxRenderHeight/maxRenderFps/maxRenderVideoBitrate` при разборе настроек server export
-
-Практически это режим «как в dev» для server export.
+- `admin` **не** обходит ограничения рендера.
+- ENV-переменные задают верхний потолок (caps).
+- Админ через панель может задать рабочие значения ниже ENV caps.
+- Изменения применяются только к **новым** jobs (проверка идёт в `POST /api/render`).
+- Сохраняется история последних 5 версий policy, доступен быстрый rollback.
+- Preflight для server export работает как подсказка (warning), а не как блокировка старта по `RENDER_PREFLIGHT_BLOCKED`.
 
 ## 6. Где в коде
 
 - БД: `backend/src/db/schema.ts`
 - Миграция: `backend/migrations/0004_user_roles_and_bans.sql`
+- Миграция render policy: `backend/migrations/0005_render_policy.sql`
 - Проверка доступа/банов: `backend/src/auth/middleware.ts`, `backend/src/auth/userAccess.ts`
 - Auth-роуты (login/refresh/me): `backend/src/auth/routes.ts`
 - Admin API: `backend/src/admin/routes.ts`
 - Админ-таб в UI: `frontend/src/pages/app/AdminUsersTab.tsx`
-- Рендер-bypass: `backend/src/render/routes.ts`, `frontend/src/components/ExportPanel.tsx`, `frontend/src/App.tsx`
-
+- Render policy сервис: `backend/src/render/policy.ts`
+- Применение policy при старте job: `backend/src/render/routes.ts`
+- Advisory preflight capabilities: `backend/src/render/preflightCapabilities.ts`

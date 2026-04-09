@@ -4,11 +4,20 @@ import { db } from '../db/client.js';
 import { users } from '../db/schema.js';
 import { authenticate, requireAdmin } from '../auth/middleware.js';
 import { deleteUserAccountData } from '../auth/userDeletion.js';
+import { rollbackRenderPolicy, updateRenderPolicy, getRenderPolicySnapshot, type RenderPolicyConfig } from '../render/policy.js';
 
 interface BanBody {
   durationMinutes?: number;
   permanent?: boolean;
   clear?: boolean;
+}
+
+interface UpdateRenderPolicyBody {
+  policy?: Partial<RenderPolicyConfig>;
+}
+
+interface RollbackRenderPolicyBody {
+  historyId?: string;
 }
 
 export default async function adminRoutes(app: FastifyInstance): Promise<void> {
@@ -97,6 +106,40 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
 
       deleteUserAccountData(userId);
       return reply.send({ ok: true });
+    },
+  );
+
+  app.get('/render-policy', { preHandler: [authenticate, requireAdmin] }, async (_request, reply) => {
+    return reply.send(getRenderPolicySnapshot());
+  });
+
+  app.put<{ Body: UpdateRenderPolicyBody }>(
+    '/render-policy',
+    { preHandler: [authenticate, requireAdmin] },
+    async (request, reply) => {
+      const patch = request.body?.policy;
+      if (!patch || typeof patch !== 'object') {
+        return reply.status(400).send({ error: 'policy object is required' });
+      }
+      const updated = updateRenderPolicy(patch, request.userId ?? null);
+      return reply.send(updated);
+    },
+  );
+
+  app.post<{ Body: RollbackRenderPolicyBody }>(
+    '/render-policy/rollback',
+    { preHandler: [authenticate, requireAdmin] },
+    async (request, reply) => {
+      const historyId = request.body?.historyId;
+      if (!historyId || typeof historyId !== 'string') {
+        return reply.status(400).send({ error: 'historyId is required' });
+      }
+      try {
+        const rolled = rollbackRenderPolicy(historyId, request.userId ?? null);
+        return reply.send(rolled);
+      } catch (err) {
+        return reply.status(404).send({ error: err instanceof Error ? err.message : 'History entry not found' });
+      }
     },
   );
 }

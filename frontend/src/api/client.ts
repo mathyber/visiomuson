@@ -132,6 +132,18 @@ export const api = {
       request<{ ok: boolean }>(`/api/admin/users/${userId}`, {
         method: 'DELETE',
       }),
+    getRenderPolicy: () =>
+      request<RenderPolicySnapshot>('/api/admin/render-policy'),
+    updateRenderPolicy: (policy: Partial<RenderPolicyConfig>) =>
+      request<RenderPolicySnapshot>('/api/admin/render-policy', {
+        method: 'PUT',
+        body: JSON.stringify({ policy }),
+      }),
+    rollbackRenderPolicy: (historyId: string) =>
+      request<RenderPolicySnapshot>('/api/admin/render-policy/rollback', {
+        method: 'POST',
+        body: JSON.stringify({ historyId }),
+      }),
   },
   projects: {
     list: () => request<ProjectListResponse>(withQuery('/api/projects', { limit: 500 })).then(data => data.items),
@@ -327,6 +339,44 @@ export interface AdminUser {
   createdAt: number;
   bannedUntil: number | null;
   banPermanent: boolean;
+}
+
+export interface RenderPolicyConfig {
+  maxQueuedRenderJobsPerUser: number;
+  maxProcessingRenderJobsPerUser: number;
+  maxRenderWidth: number;
+  maxRenderHeight: number;
+  maxRenderFps: number;
+  maxRenderVideoBitrate: number;
+  maxRecommendedFps: number;
+  allow120FpsHint: boolean;
+  allowUltraQualityHint: boolean;
+  warnComplexityScore: number;
+  warnDurationSec: number;
+  maxDurationSec: number;
+}
+
+export interface RenderPolicyCaps {
+  maxQueuedRenderJobsPerUser: number;
+  maxProcessingRenderJobsPerUser: number;
+  maxRenderWidth: number;
+  maxRenderHeight: number;
+  maxRenderFps: number;
+  maxRenderVideoBitrate: number;
+}
+
+export interface RenderPolicySnapshot {
+  version: number;
+  policy: RenderPolicyConfig;
+  envCaps: RenderPolicyCaps;
+  effective: RenderPolicyConfig;
+  history: Array<{
+    id: string;
+    version: number;
+    policy: RenderPolicyConfig;
+    createdAt: number;
+    createdByUserId: string | null;
+  }>;
 }
 
 export interface ProjectSummary {

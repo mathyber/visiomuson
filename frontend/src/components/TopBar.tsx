@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useClickOutside } from '../hooks/useClickOutside.js';
-import { LogIn, LogOut, Settings, HelpCircle, ChevronDown, User } from 'lucide-react';
+import { LogIn, LogOut, Settings, HelpCircle, ChevronDown, User, Shield } from 'lucide-react';
 import { isLang, langObjects, useT } from '../i18n/index.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { THEMES, useTheme, type Theme } from '../theme.js';
@@ -77,6 +77,16 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
         <button className="btn-icon" title="User Guide" onClick={() => navigate('/guide')}>
           <HelpCircle size={15} />
         </button>
+        {user?.role === 'admin' && (
+          <button
+            className="btn"
+            title={t('adminOpenPanel')}
+            onClick={() => navigate('/admin')}
+          >
+            <Shield size={14} />
+            {t('tabAdmin')}
+          </button>
+        )}
 
         <div className="topbar-settings-wrap" ref={settingsRef}>
           <button
