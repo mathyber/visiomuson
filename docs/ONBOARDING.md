@@ -134,6 +134,122 @@ Server export now runs as **split services**:
 
 ---
 
+## Server Render Preflight (2026-04-09)
+
+Перед постановкой server export в очередь теперь выполняется **preflight-проверка**. Её цель — не допускать конфигурации, которые с высокой вероятностью уронят render child по памяти/нагрузке и закончатся retry/quarantine.
+
+### Что делает preflight
+
+1. **Frontend**
+   - получает публичные `renderPreflight` capabilities через `GET /api/config`
+   - показывает warning в блоке экспорта ещё до клика
+   - скрывает/отключает заведомо недопустимые опции (например, `120 fps`, если текущий tier сервера это не разрешает)
+
+2. **Backend**
+   - после загрузки multipart-а сам определяет длительность аудио через `ffmpeg -i`
+   - считает тот же preflight на сервере
+   - если конфигурация слишком тяжёлая, возвращает `422` + `errorCode: RENDER_PREFLIGHT_BLOCKED` и **не** ставит job в БД/очередь
+
+### Где лежит логика
+
+- Общая формула и типы: `shared/renderPreflight.ts`
+- Выбор server tier по ресурсам/override: `backend/src/render/preflightCapabilities.ts`
+- Публичная отдача capabilities: `backend/src/index.ts` → `GET /api/config`
+- Финальная проверка перед `db.insert(renderJobs)`: `backend/src/render/routes.ts`
+- UI warning/блокировка кнопки: `frontend/src/components/ExportPanel.tsx`
+
+### Как считается "тяжесть" экспорта
+
+Preflight **не пытается точно предсказать usage RAM/CPU**. Вместо этого он считает консервативный `complexityScore`:
+
+```ts
+complexityScore =
+  durationSec *
+  fps *
+  width *
+  height *
+  qualityMultiplier *
+  layerMultiplier *
+  statefulEffectPenalty
+  / 1_000_000_000
+```
+
+Где:
+
+- `durationSec` — длительность аудио
+- `fps` — выбранный FPS
+- `width * height` — целевое разрешение
+- `qualityMultiplier`:
+  - `high` / `auto` → `1`
+  - `ultra` → `4`
+  Причина: server renderer в `ultra` включает supersampling `x2` по ширине и высоте, то есть фактически в `4` раза больше пикселей.
+- `layerMultiplier` — штраф за большое число видимых слоёв сверх базового порога
+- `statefulEffectPenalty` — дополнительный множитель, если есть stateful effects (`fire`, `colorsmoke`, `tunnelribbons`, и т.п.), потому что они дороже по warmup/state handling
+
+Отдельно есть жёсткие правила для `120 fps`:
+
+- tier может вообще не разрешать `120 fps`
+- даже если `120 fps` разрешён, он блокируется для слишком тяжёлых комбинаций:
+  - слишком большое разрешение
+  - слишком длинный трек
+  - `ultra`
+  - stateful effects
+  - слишком много видимых слоёв
+
+### Что такое server tier
+
+Preflight не раскрывает наружу реальные параметры машины. Вместо этого backend переводит реальный сервер в один из **укрупнённых tier**:
+
+- `baseline`
+- `standard`
+- `high`
+
+Каждому tier соответствует набор безопасных лимитов:
+
+- разрешён ли `120 fps`
+- какой `maxRecommendedFps`
+- при каком `complexityScore` начинать warning
+- при каком `complexityScore` блокировать job
+- какие ограничения действуют для `120 fps`
+
+По умолчанию tier определяется из ресурсов машины (`os.totalmem()`, `availableParallelism()`), но в production его можно зафиксировать через env:
+
+```bash
+RENDER_PREFLIGHT_TIER=baseline|standard|high
+```
+
+Это нужно, чтобы:
+
+- не светить наружу реальный объём RAM/CPU
+- не привязывать публичный контракт к конкретному железу
+- при необходимости держать политику консервативнее реальных ресурсов
+
+### Почему capabilities можно отдавать клиенту
+
+Клиент получает только **policy-level limits**, а не hardware telemetry. Из `GET /api/config` нельзя узнать:
+
+- сколько у сервера RAM
+- сколько CPU/ядер
+- текущую загрузку
+- лимиты контейнера/cgroup
+
+Можно узнать только то, какие render-конфигурации приложение **разрешает** или **не рекомендует**. Это безопасный контракт уровня продукта, а не уровня инфраструктуры.
+
+### Важное ограничение
+
+Preflight — это **эвристика admission control**, а не математическая гарантия. Он нужен, чтобы отсечь большую часть заведомо опасных job ещё до старта. Даже после прохождения preflight render всё равно может упасть из-за:
+
+- общего давления по памяти от нескольких параллельных job
+- рестарта worker-процесса
+- внешних лимитов хостинга
+- багов в FFmpeg / child-process / renderer
+
+Но после введения preflight система должна гораздо реже доходить до сценария:
+
+`retry -> retry -> SIGKILL -> QUARANTINED_MAX_RETRIES`
+
+---
+
 ## Три контекста рендеринга
 
 Это главный архитектурный факт проекта. Один и тот же кадр рендерится тремя разными способами — все три должны давать одинаковый результат:
