@@ -259,6 +259,8 @@ async function renderSegmentToFile(
   },
   ffmpegPath: string,
   checkCancelled: () => void,
+  /** Called after each frame is written to ffmpeg with the number of frames written globally so far. */
+  onFrameWritten: (globalFramesWritten: number) => void,
 ): Promise<void> {
   const { ssWidth, ssHeight, fps, videoBitrate, quality, width, height } = settings;
   const segFrames = segment.endFrame - segment.startFrame;
@@ -327,6 +329,8 @@ async function renderSegmentToFile(
 
   // Drain reorderBuffer → segment ffmpeg in frame order
   let nextToWrite = segment.startFrame;
+  // Track how many frames were written before this segment for global progress calculation
+  let globalWritten = segment.startFrame;
   while (nextToWrite < segment.endFrame && !segFfmpegExited) {
     checkCancelled();
 
@@ -343,7 +347,9 @@ async function renderSegmentToFile(
     const frame = reorderBuffer.get(nextToWrite)!;
     reorderBuffer.delete(nextToWrite);
     nextToWrite++;
+    globalWritten++;
     releaseToken();
+    onFrameWritten(globalWritten);
 
     const canContinue = segFfmpeg.stdin!.write(frame);
     if (!canContinue && !segFfmpegExited) {
@@ -585,11 +591,10 @@ export async function runRenderJob(
         { ssWidth, ssHeight, fps, videoBitrate, quality, width, height },
         config.ffmpegPath,
         checkCancelled,
+        (globalFramesWritten) => {
+          emitUpdate({ progress: Math.round(5 + 85 * globalFramesWritten / total) });
+        },
       );
-
-      // Progress: 5–90 spread across segments
-      const progress = Math.round(5 + 85 * (s + 1) / segments.length);
-      emitUpdate({ progress });
     }
 
     // Step 8: Terminate workers, concat segments with audio
