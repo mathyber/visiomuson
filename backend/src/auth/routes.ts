@@ -305,7 +305,13 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
       .where(eq(users.id, userId))
       .run();
 
-    await sendVerificationEmail(user.email, token);
+    try {
+      await sendVerificationEmail(user.email, token);
+    } catch (error) {
+      request.log.error({ err: error, userId, email: user.email }, 'Failed to send verification email');
+      return reply.status(502).send({ error: 'Failed to send verification email' });
+    }
+
     return reply.send({ ok: true });
   });
 
@@ -346,7 +352,11 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
         .set({ resetToken: token, resetTokenExpiry: expiry })
         .where(eq(users.id, user.id))
         .run();
-      await sendPasswordResetEmail(user.email, token);
+      try {
+        await sendPasswordResetEmail(user.email, token);
+      } catch (error) {
+        request.log.error({ err: error, email: user.email }, 'Failed to send password reset email');
+      }
     }
 
     return reply.send({ ok: true });

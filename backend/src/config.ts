@@ -12,6 +12,30 @@ function requireSecret(name: string, devFallback: string): string {
   );
 }
 
+function optionalString(name: string): string | undefined {
+  const value = process.env[name]?.trim();
+  return value ? value : undefined;
+}
+
+function optionalNumber(name: string): number | undefined {
+  const raw = optionalString(name);
+  if (!raw) return undefined;
+  const value = Number(raw);
+  if (Number.isFinite(value)) return value;
+  throw new Error(`[config] Invalid numeric environment variable: ${name}`);
+}
+
+function optionalBoolean(name: string): boolean | undefined {
+  const raw = optionalString(name);
+  if (!raw) return undefined;
+  if (/^(1|true|yes|on)$/i.test(raw)) return true;
+  if (/^(0|false|no|off)$/i.test(raw)) return false;
+  throw new Error(`[config] Invalid boolean environment variable: ${name}. Use true/false.`);
+}
+
+const smtpHost = optionalString('SMTP_HOST');
+const smtpPort = optionalNumber('SMTP_PORT') ?? (smtpHost ? 587 : undefined);
+
 export const config = {
   port: Number(process.env.PORT ?? 43119),
   jwtAccessSecret: requireSecret('JWT_ACCESS_SECRET', 'dev-access-secret'),
@@ -32,4 +56,16 @@ export const config = {
   renderFrameWorkers: Number(process.env.RENDER_FRAME_WORKERS ?? 1),
   renderSegmentDurationSec: Number(process.env.RENDER_SEGMENT_DURATION_SEC ?? 30),
   renderPreflightTier: process.env.RENDER_PREFLIGHT_TIER ?? '',
+  smtpHost,
+  smtpPort,
+  smtpSecure: optionalBoolean('SMTP_SECURE') ?? (smtpPort === 465),
+  smtpUser: optionalString('SMTP_USER'),
+  smtpPass: optionalString('SMTP_PASS'),
+  smtpFrom: optionalString('SMTP_FROM'),
+  smtpReplyTo: optionalString('SMTP_REPLY_TO'),
+  smtpRequireTls: optionalBoolean('SMTP_REQUIRE_TLS') ?? false,
+  smtpTlsRejectUnauthorized: optionalBoolean('SMTP_TLS_REJECT_UNAUTHORIZED') ?? true,
+  smtpConnectionTimeoutMs: optionalNumber('SMTP_CONNECTION_TIMEOUT_MS') ?? 10_000,
+  smtpGreetingTimeoutMs: optionalNumber('SMTP_GREETING_TIMEOUT_MS') ?? 10_000,
+  smtpSocketTimeoutMs: optionalNumber('SMTP_SOCKET_TIMEOUT_MS') ?? 20_000,
 };

@@ -1,27 +1,146 @@
 import { config } from '../config.js';
 
 const isDev = process.env.NODE_ENV !== 'production';
+const APP_NAME = 'Visiomuson';
+
+interface MailMessage {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+}
+
+interface MailTransport {
+  sendMail(options: {
+    from: string;
+    to: string;
+    subject: string;
+    text: string;
+    html: string;
+    replyTo?: string;
+  }): Promise<unknown>;
+}
+
+let transporterPromise: Promise<MailTransport> | null = null;
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function isSmtpConfigured(): boolean {
+  return Boolean(config.smtpHost && config.smtpPort && config.smtpFrom);
+}
+
+function missingSmtpConfigError(): Error {
+  return new Error(
+    'Email sending is not configured. Set SMTP_HOST, SMTP_PORT, SMTP_FROM, and optional SMTP_USER/SMTP_PASS.'
+  );
+}
+
+async function getTransporter(): Promise<MailTransport> {
+  if (!isSmtpConfigured()) {
+    throw missingSmtpConfigError();
+  }
+
+  transporterPromise ??= (async () => {
+    if (config.smtpUser && !config.smtpPass) {
+      throw new Error('SMTP_USER is set but SMTP_PASS is missing.');
+    }
+
+    const nodemailerModule = (await import('nodemailer')) as typeof import('nodemailer') & {
+      default?: {
+        createTransport: typeof import('nodemailer').createTransport;
+      };
+    };
+    const createTransport = nodemailerModule.createTransport ?? nodemailerModule.default?.createTransport;
+    if (!createTransport) {
+      throw new Error('Failed to load nodemailer transport factory.');
+    }
+
+    return createTransport({
+      host: config.smtpHost!,
+      port: config.smtpPort!,
+      secure: config.smtpSecure,
+      auth: config.smtpUser
+        ? {
+            user: config.smtpUser,
+            pass: config.smtpPass ?? '',
+          }
+        : undefined,
+      requireTLS: config.smtpRequireTls,
+      connectionTimeout: config.smtpConnectionTimeoutMs,
+      greetingTimeout: config.smtpGreetingTimeoutMs,
+      socketTimeout: config.smtpSocketTimeoutMs,
+      tls: {
+        rejectUnauthorized: config.smtpTlsRejectUnauthorized,
+      },
+    });
+  })();
+
+  return transporterPromise;
+}
+
+async function sendMail(message: MailMessage): Promise<void> {
+  if (!isSmtpConfigured()) {
+    if (isDev) {
+      console.log(`\n[DEV] ${message.subject} -> ${message.to}`);
+      console.log(message.text);
+      console.log('');
+      return;
+    }
+    throw missingSmtpConfigError();
+  }
+
+  const transporter = await getTransporter();
+  await transporter.sendMail({
+    from: config.smtpFrom!,
+    to: message.to,
+    subject: message.subject,
+    text: message.text,
+    html: message.html,
+    replyTo: config.smtpReplyTo,
+  });
+}
 
 export async function sendVerificationEmail(to: string, token: string): Promise<void> {
   const link = `${config.frontendUrl}/?verifyToken=${token}`;
+  const escapedLink = escapeHtml(link);
 
-  if (isDev) {
-    console.log(`\n[DEV] Verification email → ${to}`);
-    console.log(`  Open this link: ${link}\n`);
-    return;
-  }
-
-  throw new Error('Email sending is not configured for production. Set up SMTP in config.');
+  await sendMail({
+    to,
+    subject: `Confirm your email for ${APP_NAME}`,
+    text: `Confirm your email for ${APP_NAME}\n\nOpen this link:\n${link}\n\nIf you did not create an account, you can ignore this email.`,
+    html: `
+      <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #111827;">
+        <h2 style="margin-bottom: 12px;">Confirm your email</h2>
+        <p>Open the link below to confirm your email for ${APP_NAME}.</p>
+        <p><a href="${escapedLink}">${escapedLink}</a></p>
+        <p>If you did not create an account, you can ignore this email.</p>
+      </div>
+    `,
+  });
 }
 
 export async function sendPasswordResetEmail(to: string, token: string): Promise<void> {
   const link = `${config.frontendUrl}/?resetToken=${token}`;
+  const escapedLink = escapeHtml(link);
 
-  if (isDev) {
-    console.log(`\n[DEV] Password reset email → ${to}`);
-    console.log(`  Open this link: ${link}\n`);
-    return;
-  }
-
-  throw new Error('Email sending is not configured for production. Set up SMTP in config.');
+  await sendMail({
+    to,
+    subject: `Reset your ${APP_NAME} password`,
+    text: `Reset your ${APP_NAME} password\n\nOpen this link:\n${link}\n\nIf you did not request a password reset, you can ignore this email.`,
+    html: `
+      <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #111827;">
+        <h2 style="margin-bottom: 12px;">Reset your password</h2>
+        <p>Open the link below to set a new password for ${APP_NAME}.</p>
+        <p><a href="${escapedLink}">${escapedLink}</a></p>
+        <p>If you did not request a password reset, you can ignore this email.</p>
+      </div>
+    `,
+  });
 }
