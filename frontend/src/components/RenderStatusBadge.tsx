@@ -14,26 +14,32 @@ function ProgressBar({ progress }: { progress: number }) {
 
 export default function RenderStatusBadge() {
   const { t } = useT();
-  const { renderState, renderProjectName, localRenderState, cancelRender } = useRenderStatus();
+  const { renderState, renderProjectName, localRenderState, cancelRender, resetRender, resetLocalRender } = useRenderStatus();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   useClickOutside(wrapRef, open, () => setOpen(false));
 
   const serverActive = renderState.phase === 'queued' || renderState.phase === 'rendering';
   const localActive = localRenderState.phase === 'rendering';
-  const hasActive = serverActive || localActive;
-  if (!hasActive) return null;
+  const serverError = renderState.phase === 'error';
+  const localError = localRenderState.phase === 'error';
+  const hasVisibleState = serverActive || localActive || serverError || localError;
+  if (!hasVisibleState) return null;
 
   let triggerText = '';
   if (serverActive) {
     if (renderState.phase === 'queued') triggerText = `#${renderState.queuePosition}`;
     else triggerText = `${Math.round(renderState.progress)}%`;
+  } else if (serverError) {
+    triggerText = t('renderStatusError');
   } else if (localActive) {
     if (localRenderState.totalFrames > 0) {
       triggerText = `${Math.round(localRenderState.framesEncoded / localRenderState.totalFrames * 100)}%`;
     } else {
       triggerText = t('localExportRendering');
     }
+  } else if (localError) {
+    triggerText = t('renderStatusError');
   }
 
   const localProgress = localRenderState.phase === 'rendering' && localRenderState.totalFrames > 0
@@ -88,6 +94,32 @@ export default function RenderStatusBadge() {
               <div className="topbar-render-warning">
                 {t('localRenderKeepPageOpen')}
               </div>
+            </div>
+          )}
+
+          {serverError && (
+            <div className="topbar-render-block">
+              <div className="topbar-render-row">
+                <strong>{t('exportVideo')}</strong>
+                <span className="topbar-render-detail">{t('renderStatusError')}</span>
+              </div>
+              <div className="topbar-render-warning">{renderState.message || t('exportError')}</div>
+              <button className="btn-full topbar-render-cancel" onClick={resetRender}>
+                {t('exportClose')}
+              </button>
+            </div>
+          )}
+
+          {localError && (
+            <div className="topbar-render-block">
+              <div className="topbar-render-row">
+                <strong>{t('localExportBtn')}</strong>
+                <span className="topbar-render-detail">{t('renderStatusError')}</span>
+              </div>
+              <div className="topbar-render-warning">{localRenderState.message || t('localExportError')}</div>
+              <button className="btn-full topbar-render-cancel" onClick={resetLocalRender}>
+                {t('localExportReset')}
+              </button>
             </div>
           )}
         </div>

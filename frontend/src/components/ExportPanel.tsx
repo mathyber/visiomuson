@@ -58,7 +58,7 @@ export default function ExportPanel({
   disabled,
 }: Props) {
   const { t } = useT();
-  const { renderState, localRenderState } = useRenderStatus();
+  const { renderState, localRenderState, resetRender, resetLocalRender, cancelRender } = useRenderStatus();
   const [mode, setMode] = useState<'local' | 'server'>('server');
   const [localFps, setLocalFps] = useState<LocalFps>(60);
   const [removeWatermark, setRemoveWatermark] = useState(false);
@@ -98,6 +98,24 @@ export default function ExportPanel({
         return '';
     }
   })();
+
+  const serverPhase = renderState.phase === 'rendering' || renderState.phase === 'queued' || renderState.phase === 'done' || renderState.phase === 'error'
+    ? renderState.phase
+    : 'idle';
+  const serverProgress = renderState.phase === 'rendering' ? renderState.progress : 0;
+  const serverQueuePosition = renderState.phase === 'queued' ? renderState.queuePosition : undefined;
+  const serverErrorMessage = renderState.phase === 'error' ? (renderState.message || t('exportError')) : undefined;
+
+  const localPhase = localRenderState.phase;
+  const localProgress = localRenderState.phase === 'rendering' && localRenderState.totalFrames > 0
+    ? Math.round((localRenderState.framesEncoded / localRenderState.totalFrames) * 100)
+    : 0;
+  const localProgressDetail = localRenderState.phase === 'rendering' && localRenderState.totalFrames > 0
+    ? `${localRenderState.framesEncoded} / ${localRenderState.totalFrames}`
+    : '';
+  const localErrorMessage = localRenderState.phase === 'error'
+    ? localRenderState.message || t('localExportError')
+    : undefined;
 
   return (
     <div className="export-panel">
@@ -139,12 +157,16 @@ export default function ExportPanel({
           onExport={() => onExport({ ...currentSettings, resolution, fps, quality, removeWatermark })}
           removeWatermark={removeWatermark}
           onRemoveWatermarkChange={setRemoveWatermark}
-          phase='idle'
+          phase={serverPhase}
+          queuePosition={serverQueuePosition}
           renderingLabel={t('exportProgress')}
-          progress={0}
-          progressDetail=''
+          progress={serverProgress}
+          progressDetail={serverPhase === 'rendering' ? `${Math.round(serverProgress)}%` : ''}
           doneLabel={t('exportDone')}
-          onErrorAction={() => {}}
+          onCancel={cancelRender}
+          cancelLabel={t('exportCancel')}
+          errorMessage={serverErrorMessage}
+          onErrorAction={resetRender}
           errorActionLabel={t('exportClose')}
         />
       ) : !webCodecsSupported ? (
@@ -167,12 +189,13 @@ export default function ExportPanel({
           onExport={() => onLocalExport(localFps, removeWatermark)}
           removeWatermark={removeWatermark}
           onRemoveWatermarkChange={setRemoveWatermark}
-          phase='idle'
+          phase={localPhase}
           renderingLabel={t('localExportRendering')}
-          progress={0}
-          progressDetail=''
+          progress={localProgress}
+          progressDetail={localProgressDetail}
           doneLabel={t('localExportDone')}
-          onErrorAction={() => {}}
+          errorMessage={localErrorMessage}
+          onErrorAction={resetLocalRender}
           errorActionLabel={t('localExportReset')}
         />
       )}
