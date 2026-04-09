@@ -1,7 +1,8 @@
 import { spawn } from 'child_process';
-import { mkdirSync, writeFileSync, rmSync } from 'fs';
-import { join, dirname } from 'path';
+import { mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'fs';
+import { join, dirname, resolve } from 'path';
 import os from 'os';
+import { createHash } from 'node:crypto';
 import { Worker as ThreadWorker } from 'worker_threads';
 import { EventEmitter } from 'events';
 import { decodeAudioFile, analyzeAudio } from './analyzer.js';
@@ -14,6 +15,38 @@ import { getPalette } from './palettes.js';
 import type { PaletteName } from './palettes.js';
 
 export type { RenderSettings };
+
+// ---------------------------------------------------------------------------
+// Resume manifest
+// ---------------------------------------------------------------------------
+
+interface RenderManifest {
+  schemaVersion: 1;
+  jobId: string;
+  settingsHash: string;
+  fps: number;
+  width: number;
+  height: number;
+  quality: string;
+  segmentDurationSec: number;
+  segmentCount: number;
+  completedSegments: number[];
+  presimDone: boolean;
+}
+
+function readManifest(workDir: string): RenderManifest | null {
+  const p = join(workDir, 'manifest.json');
+  if (!existsSync(p)) return null;
+  try {
+    return JSON.parse(readFileSync(p, 'utf8')) as RenderManifest;
+  } catch {
+    return null;
+  }
+}
+
+function writeManifest(workDir: string, manifest: RenderManifest): void {
+  writeFileSync(join(workDir, 'manifest.json'), JSON.stringify(manifest), 'utf8');
+}
 
 export type RenderWorkerStatus = 'processing' | 'done' | 'error' | 'cancelled';
 export type RenderWorkerPatch = {
@@ -422,7 +455,6 @@ export async function runRenderJob(
   signal?: AbortSignal,
   options?: RunRenderJobOptions,
 ): Promise<void> {
-  void jobId;
   const emitUpdate = (patch: RenderWorkerPatch) => options?.onUpdate?.(patch);
   const checkCancelled = () => {
     if (signal?.aborted) throw new Error('cancelled');
@@ -500,10 +532,40 @@ export async function runRenderJob(
       : WARMUP_FRAMES;
 
     const framesPerSegment = Math.ceil(config.renderSegmentDurationSec * fps);
-    tmpDir = join(os.tmpdir(), `render_${jobId}`);
+    tmpDir = resolve(config.outputsDir, jobId, 'work');
+
+    const settingsHash = createHash('sha256').update(JSON.stringify(settings)).digest('hex');
+
+    let existingManifest = readManifest(tmpDir);
+    const completedSegments = new Set<number>();
+
+    if (existingManifest && existingManifest.settingsHash === settingsHash) {
+      for (const idx of existingManifest.completedSegments) {
+        completedSegments.add(idx);
+      }
+    } else {
+      cleanupDir(tmpDir);
+      existingManifest = null;
+    }
+
     mkdirSync(tmpDir, { recursive: true });
 
     const segments = buildSegments(total, framesPerSegment, warmupSize, tmpDir);
+
+    const currentManifest: RenderManifest = existingManifest ?? {
+      schemaVersion: 1,
+      jobId,
+      settingsHash,
+      fps,
+      width,
+      height,
+      quality,
+      segmentDurationSec: config.renderSegmentDurationSec,
+      segmentCount: segments.length,
+      completedSegments: [],
+      presimDone: false,
+    };
+    writeManifest(tmpDir, currentManifest);
 
     emitUpdate({ progress: 4 });
 
@@ -561,21 +623,46 @@ export async function runRenderJob(
     let presimWarmupStartStates = segments.map(emptyStateGrid);
 
     if (hasStatefulEffects) {
-      const result = runPreSimulation(segments, numWorkers, frameDataList, layers, ssWidth, ssHeight);
-      presimBoundaryStates = result.boundaryStates;
-      presimWarmupStartStates = result.warmupStartStates;
+      const presimPath = join(tmpDir, 'checkpoints', 'presim.json');
+      if (currentManifest.presimDone && existsSync(presimPath)) {
+        const saved = JSON.parse(readFileSync(presimPath, 'utf8')) as {
+          boundaryStates: Array<Array<Record<string, EffectState>>>;
+          warmupStartStates: Array<Array<Record<string, EffectState>>>;
+        };
+        presimBoundaryStates = saved.boundaryStates;
+        presimWarmupStartStates = saved.warmupStartStates;
+      } else {
+        const result = runPreSimulation(segments, numWorkers, frameDataList, layers, ssWidth, ssHeight);
+        presimBoundaryStates = result.boundaryStates;
+        presimWarmupStartStates = result.warmupStartStates;
+        mkdirSync(dirname(presimPath), { recursive: true });
+        writeFileSync(presimPath, JSON.stringify({
+          boundaryStates: presimBoundaryStates,
+          warmupStartStates: presimWarmupStartStates,
+        }), 'utf8');
+        currentManifest.presimDone = true;
+        writeManifest(tmpDir, currentManifest);
+      }
     }
 
     emitUpdate({ progress: 5 });
 
     // Step 7: Render each segment to a temp file
+    let lastRenderedSegIdx = -1;
     for (let s = 0; s < segments.length; s++) {
       checkCancelled();
 
-      // Clear canvas trail from previous segment (workers are reused)
-      if (s > 0) {
+      if (completedSegments.has(s)) {
+        emitUpdate({ progress: Math.round(5 + 85 * segments[s].endFrame / total) });
+        continue;
+      }
+
+      // Clear canvas trail from previous segment (workers are reused).
+      // Only clear if this isn't the very first segment we're actually rendering.
+      if (lastRenderedSegIdx >= 0) {
         await clearWorkerCanvases(threadWorkers);
       }
+      lastRenderedSegIdx = s;
 
       await renderSegmentToFile(
         segments[s],
@@ -595,6 +682,10 @@ export async function runRenderJob(
           emitUpdate({ progress: Math.round(5 + 85 * globalFramesWritten / total) });
         },
       );
+
+      completedSegments.add(s);
+      currentManifest.completedSegments = Array.from(completedSegments);
+      writeManifest(tmpDir, currentManifest);
     }
 
     // Step 8: Terminate workers, concat segments with audio
@@ -616,9 +707,6 @@ export async function runRenderJob(
     // Unblock any workers waiting for a token so they don't hang
     inflightTokens = MAX_INFLIGHT_FRAMES;
     tokenEmitter.emit('release');
-
-    // Cleanup temp segment files
-    if (tmpDir) cleanupDir(tmpDir);
 
     if (signal?.aborted) {
       emitUpdate({ status: 'cancelled' });
