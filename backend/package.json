@@ -6,7 +6,7 @@
     "dev": "tsx watch src/index.ts",
     "dev:web": "tsx watch src/index.ts",
     "dev:worker": "tsx watch src/render/workerService.ts",
-    "build": "tsc",
+    "build": "tsc && tsc-alias",
     "migrate": "tsx src/db/migrate.ts",
     "start": "node dist/backend/src/index.js",
     "start:web": "node dist/backend/src/index.js",
