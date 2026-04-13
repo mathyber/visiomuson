@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { UserRound, KeyRound, TriangleAlert, ShieldCheck } from 'lucide-react';
+import { UserRound, KeyRound, TriangleAlert, ShieldCheck, Mail } from 'lucide-react';
 import { useT } from '../../i18n/index.js';
 import { useAuth } from '../../auth/AuthContext.js';
 import { api } from '../../api/client.js';
@@ -10,10 +10,16 @@ const DeleteAccountModal = lazy(() => import('../../components/DeleteAccountModa
 
 export default function ProfileTab() {
   const { lang, t } = useT();
-  const { user, logout } = useAuth();
+  const { user, logout, refreshUser } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const [resendingVerification, setResendingVerification] = useState(false);
+
+  const [newEmail, setNewEmail] = useState('');
+  const [emailPassword, setEmailPassword] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const [emailSuccess, setEmailSuccess] = useState(false);
+  const [emailSubmitting, setEmailSubmitting] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -55,6 +61,25 @@ export default function ProfileTab() {
     navigate('/');
   };
 
+  const handleChangeEmail = async (e: FormEvent) => {
+    e.preventDefault();
+    setEmailError('');
+    setEmailSuccess(false);
+
+    setEmailSubmitting(true);
+    try {
+      await api.auth.requestEmailChange(newEmail, emailPassword);
+      await refreshUser();
+      setEmailSuccess(true);
+      setNewEmail('');
+      setEmailPassword('');
+    } catch (err) {
+      setEmailError(err instanceof Error ? err.message : t('authError'));
+    } finally {
+      setEmailSubmitting(false);
+    }
+  };
+
   const handleResendVerification = async () => {
     setResendingVerification(true);
     try {
@@ -76,6 +101,11 @@ export default function ProfileTab() {
   if (!user) return null;
 
   const legalSectionTitle = lang === 'ru' ? 'Legal & Privacy' : 'Legal & Privacy';
+  const pendingEmailNotice = user.pendingEmail
+    ? lang === 'ru'
+      ? `Новый email ожидает подтверждения: ${user.pendingEmail}. Текущий адрес останется активным, пока вы не откроете ссылку из письма.`
+      : `Pending email change: ${user.pendingEmail}. Your current address stays active until you open the confirmation link from that email.`
+    : null;
   const legalLinks = [
     { to: '/privacy', label: 'Privacy Policy' },
     { to: '/terms', label: 'Terms of Service' },
@@ -113,6 +143,54 @@ export default function ProfileTab() {
           </button>
         </section>
       )}
+
+      <section className="profile-section">
+        <div className="profile-section-header">
+          <Mail size={13} strokeWidth={2} />
+          <span>{t('changeEmailSection')}</span>
+        </div>
+        <form className="profile-form" onSubmit={handleChangeEmail}>
+          <div className="auth-notice">
+            {lang === 'ru'
+              ? 'Новый адрес станет основным только после подтверждения по ссылке из письма.'
+              : 'The new address becomes your primary email only after you confirm it from the email link.'}
+          </div>
+          {pendingEmailNotice && <div className="auth-notice">{pendingEmailNotice}</div>}
+          <div className="profile-field">
+            <label className="auth-field-label">{t('newEmail')}</label>
+            <input
+              className="auth-input"
+              type="email"
+              autoComplete="email"
+              required
+              value={newEmail}
+              onChange={e => setNewEmail(e.target.value)}
+            />
+          </div>
+          <div className="profile-field">
+            <label className="auth-field-label">{t('currentPassword')}</label>
+            <input
+              className="auth-input"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={emailPassword}
+              onChange={e => setEmailPassword(e.target.value)}
+            />
+          </div>
+
+          {emailError && <div className="auth-error">{emailError}</div>}
+          {emailSuccess && (
+            <div className="auth-notice" style={{ color: 'var(--accent)' }}>
+              {t('changeEmailSuccess')}
+            </div>
+          )}
+
+          <button className="btn-full" type="submit" disabled={emailSubmitting}>
+            {emailSubmitting ? '...' : t('changeEmail')}
+          </button>
+        </form>
+      </section>
 
       {/* Change password */}
       <section className="profile-section">

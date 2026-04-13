@@ -100,9 +100,14 @@ export const api = {
     sendVerification: () =>
       request<{ ok: boolean }>('/api/auth/send-verification', { method: 'POST' }),
     verifyEmail: (token: string) =>
-      request<{ ok: boolean }>('/api/auth/verify-email', {
+      request<{ ok: boolean; action: 'verified' | 'email_changed' }>('/api/auth/verify-email', {
         method: 'POST',
         body: JSON.stringify({ token }),
+      }),
+    requestEmailChange: (newEmail: string, password: string) =>
+      request<{ ok: boolean; pendingEmail: string }>('/api/auth/change-email/request', {
+        method: 'POST',
+        body: JSON.stringify({ newEmail, password }),
       }),
     forgotPassword: (email: string) =>
       request<{ ok: boolean }>('/api/auth/forgot-password', {
@@ -357,6 +362,7 @@ export interface User {
   id: string;
   email: string;
   emailVerified?: boolean;
+  pendingEmail?: string | null;
   role: 'user' | 'admin';
   bannedUntil?: number | null;
   banPermanent?: boolean;

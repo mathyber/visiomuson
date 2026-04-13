@@ -31,6 +31,7 @@ function loadCachedUser(): User | null {
       id: parsed.id,
       email: parsed.email,
       emailVerified: parsed.emailVerified,
+      pendingEmail: parsed.pendingEmail ?? null,
       role: parsed.role === 'admin' ? 'admin' : 'user',
       bannedUntil: parsed.bannedUntil ?? null,
       banPermanent: parsed.banPermanent ?? false,

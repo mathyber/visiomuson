@@ -11,6 +11,9 @@ export const users = sqliteTable('users', {
   emailVerified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
   verificationToken: text('verification_token'),
   verificationTokenExpiry: integer('verification_token_expiry'),
+  pendingEmail: text('pending_email'),
+  pendingEmailVerificationToken: text('pending_email_verification_token'),
+  pendingEmailVerificationTokenExpiry: integer('pending_email_verification_token_expiry'),
   resetToken: text('reset_token'),
   resetTokenExpiry: integer('reset_token_expiry'),
 });

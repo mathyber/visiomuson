@@ -6,7 +6,7 @@ import { db } from '../db/client.js';
 import { users } from '../db/schema.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from './jwt.js';
 import { authenticate } from './middleware.js';
-import { sendVerificationEmail, sendPasswordResetEmail } from './email.js';
+import { sendEmailChangeVerificationEmail, sendVerificationEmail, sendPasswordResetEmail } from './email.js';
 import { deleteUserAccountData } from './userDeletion.js';
 import { formatBanErrorMessage, isUserBlockedNow, normalizeBanState } from './userAccess.js';
 
@@ -20,6 +20,11 @@ interface RegisterBody {
 
 interface LoginBody {
   email: string;
+  password: string;
+}
+
+interface ChangeEmailBody {
+  newEmail: string;
   password: string;
 }
 
@@ -184,7 +189,10 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
     const refreshToken = await signRefreshToken(id);
 
     reply.setCookie('refreshToken', refreshToken, COOKIE_OPTS);
-    return reply.status(201).send({ user: { id, email, emailVerified: false, role }, accessToken });
+    return reply.status(201).send({
+      user: { id, email, emailVerified: false, pendingEmail: null, role },
+      accessToken,
+    });
   });
 
   // POST /login
@@ -226,6 +234,7 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
         id: user.id,
         email: user.email,
         emailVerified: user.emailVerified,
+        pendingEmail: user.pendingEmail,
         role: user.role,
         bannedUntil: user.bannedUntil,
       },
@@ -291,6 +300,7 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
         id: user.id,
         email: user.email,
         emailVerified: user.emailVerified,
+        pendingEmail: user.pendingEmail,
         role: user.role,
         bannedUntil: user.bannedUntil,
       },
@@ -321,6 +331,67 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
     return reply.send({ ok: true });
   });
 
+  // POST /change-email/request — send confirmation link to a new email address
+  app.post<{ Body: ChangeEmailBody }>(
+    '/change-email/request',
+    { preHandler: [authenticate] },
+    async (request, reply) => {
+      const { newEmail, password } = request.body ?? {};
+      const trimmedEmail = typeof newEmail === 'string' ? newEmail.trim() : '';
+
+      if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+        return reply.status(400).send({ error: 'Valid newEmail is required' });
+      }
+      if (!password || typeof password !== 'string') {
+        return reply.status(400).send({ error: 'Password is required' });
+      }
+
+      const userId = request.userId!;
+      const user = db.select().from(users).where(eq(users.id, userId)).get();
+      if (!user) return reply.status(404).send({ error: 'User not found' });
+
+      if (user.email.trim().toLowerCase() === trimmedEmail.toLowerCase()) {
+        return reply.status(400).send({ error: 'New email must be different from your current email' });
+      }
+
+      const conflict = db.select({ id: users.id }).from(users).where(eq(users.email, trimmedEmail)).get();
+      if (conflict && conflict.id !== userId) {
+        return reply.status(409).send({ error: 'Email already registered' });
+      }
+
+      const valid = await bcrypt.compare(password, user.passwordHash);
+      if (!valid) return reply.status(401).send({ error: 'Current password is incorrect' });
+
+      const token = nanoid(32);
+      const expiry = Date.now() + TOKEN_TTL_MS;
+      db.update(users)
+        .set({
+          pendingEmail: trimmedEmail,
+          pendingEmailVerificationToken: token,
+          pendingEmailVerificationTokenExpiry: expiry,
+        })
+        .where(eq(users.id, userId))
+        .run();
+
+      try {
+        await sendEmailChangeVerificationEmail(trimmedEmail, token);
+      } catch (error) {
+        db.update(users)
+          .set({
+            pendingEmail: null,
+            pendingEmailVerificationToken: null,
+            pendingEmailVerificationTokenExpiry: null,
+          })
+          .where(eq(users.id, userId))
+          .run();
+        request.log.error({ err: error, userId, email: trimmedEmail }, 'Failed to send email change verification');
+        return reply.status(502).send({ error: 'Failed to send email change verification' });
+      }
+
+      return reply.send({ ok: true, pendingEmail: trimmedEmail });
+    }
+  );
+
   // POST /verify-email — validate token and mark email as verified
   app.post<{ Body: { token: string } }>('/verify-email', async (request, reply) => {
     const { token } = request.body ?? {};
@@ -328,18 +399,62 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
       return reply.status(400).send({ error: 'Token is required' });
     }
 
-    const user = db.select().from(users).where(eq(users.verificationToken, token)).get();
-    if (!user) return reply.status(400).send({ error: 'Invalid token' });
-    if (!user.verificationTokenExpiry || Date.now() > user.verificationTokenExpiry) {
+    const verificationUser = db.select().from(users).where(eq(users.verificationToken, token)).get();
+    if (verificationUser) {
+      if (!verificationUser.verificationTokenExpiry || Date.now() > verificationUser.verificationTokenExpiry) {
+        return reply.status(400).send({ error: 'Token expired' });
+      }
+
+      db.update(users)
+        .set({ emailVerified: true, verificationToken: null, verificationTokenExpiry: null })
+        .where(eq(users.id, verificationUser.id))
+        .run();
+
+      return reply.send({ ok: true, action: 'verified' as const });
+    }
+
+    const pendingEmailUser = db
+      .select()
+      .from(users)
+      .where(eq(users.pendingEmailVerificationToken, token))
+      .get();
+    if (!pendingEmailUser || !pendingEmailUser.pendingEmail) {
+      return reply.status(400).send({ error: 'Invalid token' });
+    }
+    if (
+      !pendingEmailUser.pendingEmailVerificationTokenExpiry ||
+      Date.now() > pendingEmailUser.pendingEmailVerificationTokenExpiry
+    ) {
       return reply.status(400).send({ error: 'Token expired' });
     }
 
-    db.update(users)
-      .set({ emailVerified: true, verificationToken: null, verificationTokenExpiry: null })
-      .where(eq(users.id, user.id))
-      .run();
+    const conflict = db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, pendingEmailUser.pendingEmail))
+      .get();
+    if (conflict && conflict.id !== pendingEmailUser.id) {
+      return reply.status(409).send({ error: 'Email already registered' });
+    }
 
-    return reply.send({ ok: true });
+    try {
+      db.update(users)
+        .set({
+          email: pendingEmailUser.pendingEmail,
+          emailVerified: true,
+          verificationToken: null,
+          verificationTokenExpiry: null,
+          pendingEmail: null,
+          pendingEmailVerificationToken: null,
+          pendingEmailVerificationTokenExpiry: null,
+        })
+        .where(eq(users.id, pendingEmailUser.id))
+        .run();
+    } catch {
+      return reply.status(409).send({ error: 'Email already registered' });
+    }
+
+    return reply.send({ ok: true, action: 'email_changed' as const });
   });
 
   // POST /forgot-password — send password reset link

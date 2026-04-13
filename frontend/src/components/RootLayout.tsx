@@ -29,9 +29,9 @@ export default function RootLayout() {
     if (verifyToken) {
       setSearchParams(p => { p.delete('verifyToken'); return p; }, { replace: true });
       api.auth.verifyEmail(verifyToken)
-        .then(async () => {
+        .then(async (result) => {
           await refreshUser().catch(() => {});
-          showToast(t('emailVerifiedSuccess'), 'success');
+          showToast(t(result.action === 'email_changed' ? 'emailChangeConfirmed' : 'emailVerifiedSuccess'), 'success');
         })
         .catch(() => showToast(t('emailVerifyFailed')));
     }

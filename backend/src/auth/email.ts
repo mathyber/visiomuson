@@ -126,6 +126,26 @@ export async function sendVerificationEmail(to: string, token: string): Promise<
   });
 }
 
+export async function sendEmailChangeVerificationEmail(to: string, token: string): Promise<void> {
+  const link = `${config.frontendUrl}/?verifyToken=${token}`;
+  const escapedLink = escapeHtml(link);
+
+  await sendMail({
+    to,
+    subject: `Confirm your new ${APP_NAME} email`,
+    text: `Confirm your new ${APP_NAME} email\n\nOpen this link:\n${link}\n\nYour current email stays active until you confirm this new address. If you did not request this change, you can ignore this email.`,
+    html: `
+      <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #111827;">
+        <h2 style="margin-bottom: 12px;">Confirm your new email</h2>
+        <p>Open the link below to confirm your new email for ${APP_NAME}.</p>
+        <p><a href="${escapedLink}">${escapedLink}</a></p>
+        <p>Your current email stays active until you confirm this new address.</p>
+        <p>If you did not request this change, you can ignore this email.</p>
+      </div>
+    `,
+  });
+}
+
 export async function sendPasswordResetEmail(to: string, token: string): Promise<void> {
   const link = `${config.frontendUrl}/?resetToken=${token}`;
   const escapedLink = escapeHtml(link);
