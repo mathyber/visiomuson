@@ -6,7 +6,7 @@ import { nanoid } from 'nanoid';
 import { db } from '../db/client.js';
 import { renderJobs, projects } from '../db/schema.js';
 import { eq, and, lt, isNotNull, desc, sql, or } from 'drizzle-orm';
-import { authenticate } from '../auth/middleware.js';
+import { authenticate, requireVerifiedEmail } from '../auth/middleware.js';
 import type { RenderSettings } from './worker.js';
 import type { Transform, Layer } from './types.js';
 import { effectNames, type EffectName } from '@shared/effects/registry.js';
@@ -326,7 +326,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
   });
 
   // POST / — create a render job
-  app.post('/', { preHandler: [authenticate] }, async (request, reply) => {
+  app.post('/', { preHandler: [authenticate, requireVerifiedEmail] }, async (request, reply) => {
     const userId = request.userId ?? '';
     if (!userId) return reply.status(401).send({ error: 'Unauthorized' });
     const policySnapshot = getRenderPolicySnapshot();
@@ -501,7 +501,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
 
   app.get<{ Querystring: RenderListQuery }>(
     '/',
-    { preHandler: [authenticate] },
+    { preHandler: [authenticate, requireVerifiedEmail] },
     async (request, reply) => {
       const userId = request.userId ?? '';
       if (!userId) return reply.status(401).send({ error: 'Unauthorized' });
@@ -583,7 +583,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
   // DELETE /:jobId/output — delete rendered output file but keep the job record
   app.delete<{ Params: { jobId: string } }>(
     '/:jobId/output',
-    { preHandler: [authenticate] },
+    { preHandler: [authenticate, requireVerifiedEmail] },
     async (request, reply) => {
       const { jobId } = request.params;
 
@@ -626,7 +626,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
   // GET /:jobId — get job status
   app.get<{ Params: { jobId: string } }>(
     '/:jobId',
-    { preHandler: [authenticate] },
+    { preHandler: [authenticate, requireVerifiedEmail] },
     async (request, reply) => {
       const { jobId } = request.params;
 
@@ -654,7 +654,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
   // GET /:jobId/download — download rendered video
   app.get<{ Params: { jobId: string } }>(
     '/:jobId/download',
-    { preHandler: [authenticate] },
+    { preHandler: [authenticate, requireVerifiedEmail] },
     async (request, reply) => {
       const { jobId } = request.params;
 
@@ -709,7 +709,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
   // GET /:jobId/thumbnail — render thumbnail image
   app.get<{ Params: { jobId: string } }>(
     '/:jobId/thumbnail',
-    { preHandler: [authenticate] },
+    { preHandler: [authenticate, requireVerifiedEmail] },
     async (request, reply) => {
       const { jobId } = request.params;
 
@@ -739,7 +739,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
   // DELETE /:jobId — cancel a queued or in-progress render job
   app.delete<{ Params: { jobId: string } }>(
     '/:jobId',
-    { preHandler: [authenticate] },
+    { preHandler: [authenticate, requireVerifiedEmail] },
     async (request, reply) => {
       const { jobId } = request.params;
 

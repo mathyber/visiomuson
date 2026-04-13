@@ -1,19 +1,29 @@
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { DEFAULT_TAB_ID, getAppTabs } from './app/tabs.js';
 import AppTabNav from '../components/AppTabNav.js';
 import Loader from '../components/Loader.js';
 import { useT } from '../i18n/index.js';
+import { useAuth } from '../auth/AuthContext.js';
 
 const TAB_PARAM = 'tab';
 
 export default function AppPage() {
   const { t } = useT();
+  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tabs = getAppTabs();
+  const tabs = user?.emailVerified === false
+    ? getAppTabs().filter((tab) => tab.id === 'profile')
+    : getAppTabs();
 
   const rawTab = searchParams.get(TAB_PARAM) ?? DEFAULT_TAB_ID;
   const activeTab = tabs.find(t => t.id === rawTab) ?? tabs[0];
+
+  useEffect(() => {
+    if (user?.emailVerified === false && rawTab !== 'profile') {
+      setSearchParams({ [TAB_PARAM]: 'profile' }, { replace: true });
+    }
+  }, [rawTab, setSearchParams, user]);
 
   const handleSelect = (id: string) => {
     setSearchParams({ [TAB_PARAM]: id }, { replace: true });

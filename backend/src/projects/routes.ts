@@ -8,7 +8,7 @@ import { pipeline } from 'stream/promises';
 import { createWriteStream } from 'fs';
 import { db } from '../db/client.js';
 import { projects } from '../db/schema.js';
-import { authenticate } from '../auth/middleware.js';
+import { authenticate, requireVerifiedEmail } from '../auth/middleware.js';
 import { config } from '../config.js';
 import {
   MAX_AUDIO_FILE_SIZE_BYTES,
@@ -35,6 +35,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
 
   // All routes require auth
   app.addHook('preHandler', authenticate);
+  app.addHook('preHandler', requireVerifiedEmail);
 
   // GET / — list user's projects
   app.get<{ Querystring: ProjectListQuery }>('/', async (request, reply) => {

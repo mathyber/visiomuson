@@ -165,6 +165,13 @@ export default function App() {
 
   const { user, loading: authLoading } = useAuth();
 
+  useEffect(() => {
+    if (authLoading) return;
+    if (user?.emailVerified === false) {
+      navigate('/app?tab=profile', { replace: true });
+    }
+  }, [authLoading, navigate, user]);
+
   // Snapshot of current visual settings for offscreen engine initialization
   const visualSettingsRef = useRef({
     layers: [...layers],
@@ -903,4 +910,3 @@ export default function App() {
     </div>
   );
 }
-

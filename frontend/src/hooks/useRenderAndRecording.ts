@@ -18,6 +18,7 @@ import {
   type RecordQuality,
   type ServerExportFps,
 } from '../render/exportOptions.js';
+import { useT } from '../i18n/index.js';
 
 interface Params {
   user: User | null;
@@ -60,6 +61,7 @@ function buildRenderSize(aspectRatio: string, exportResolution: ExportResolution
 }
 
 export function useRenderAndRecording(params: Params) {
+  const { t } = useT();
   const {
     user,
     projectId,
@@ -113,10 +115,11 @@ export function useRenderAndRecording(params: Params) {
       notifyRenderStarted(jobId, projectName || untitledProjectName);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Export failed';
-      notifyRenderFailed(message);
-      showToast(message);
+      const uiMessage = message === 'emailVerificationRequired' ? t('emailVerificationRequired') : message;
+      notifyRenderFailed(uiMessage);
+      showToast(uiMessage);
     }
-  }, [user, loginRequiredMessage, resolveAudioFile, projectId, canUseProjectAudioForRender, notifyRenderStarted, projectName, untitledProjectName, notifyRenderFailed, showToast]);
+  }, [user, loginRequiredMessage, resolveAudioFile, projectId, canUseProjectAudioForRender, notifyRenderStarted, projectName, untitledProjectName, notifyRenderFailed, showToast, t]);
 
   const handleLocalExport = useCallback(async (fps: number, removeWatermark: boolean) => {
     const file = await resolveAudioFile();

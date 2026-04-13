@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client.js';
+import { useAuth } from '../auth/AuthContext.js';
 import { useT } from '../i18n/index.js';
 import { useToast } from './Toast.js';
 import TopBar from './TopBar.js';
@@ -12,6 +13,7 @@ import { SITE_VERSION } from '../config/siteMeta.js';
 export default function RootLayout() {
   const { t } = useT();
   const { showToast } = useToast();
+  const { refreshUser } = useAuth();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -27,7 +29,10 @@ export default function RootLayout() {
     if (verifyToken) {
       setSearchParams(p => { p.delete('verifyToken'); return p; }, { replace: true });
       api.auth.verifyEmail(verifyToken)
-        .then(() => showToast(t('emailVerifiedSuccess'), 'success'))
+        .then(async () => {
+          await refreshUser().catch(() => {});
+          showToast(t('emailVerifiedSuccess'), 'success');
+        })
         .catch(() => showToast(t('emailVerifyFailed')));
     }
 

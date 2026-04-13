@@ -29,6 +29,14 @@ async function refreshAccessToken(): Promise<string> {
   return _refreshPromise;
 }
 
+function errorMessageFromPayload(
+  payload: { error?: string; message?: string; errorCode?: string },
+  status: number,
+): string {
+  if (payload.errorCode === 'EMAIL_NOT_VERIFIED') return 'emailVerificationRequired';
+  return payload.error ?? payload.message ?? `HTTP ${status}`;
+}
+
 async function request<T>(path: string, init?: RequestInit, _skipRefresh = false): Promise<T> {
   const headers: Record<string, string> = {
     ...(init?.headers as Record<string, string> | undefined),
@@ -55,12 +63,8 @@ async function request<T>(path: string, init?: RequestInit, _skipRefresh = false
   }
 
   if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(
-      (err as { error?: string; message?: string }).error ??
-      (err as { message?: string }).message ??
-      `HTTP ${res.status}`
-    );
+    const err = await res.json().catch(() => ({})) as { error?: string; message?: string; errorCode?: string };
+    throw new Error(errorMessageFromPayload(err, res.status));
   }
   return res.json() as Promise<T>;
 }
@@ -177,7 +181,11 @@ export const api = {
         body: form,
         credentials: 'include',
         headers,
-      }).then(r => r.json()) as Promise<unknown>;
+      }).then(async r => {
+        const body = await r.json().catch(() => ({})) as { error?: string; message?: string; errorCode?: string };
+        if (!r.ok) throw new Error(errorMessageFromPayload(body, r.status));
+        return body;
+      }) as Promise<unknown>;
     },
     uploadImage: (id: string, file: File) => {
       const form = new FormData();
@@ -189,7 +197,17 @@ export const api = {
         body: form,
         credentials: 'include',
         headers,
-      }).then(r => r.json()) as Promise<{ imageUrl: string; imageName: string }>;
+      }).then(async r => {
+        const body = await r.json().catch(() => ({})) as {
+          imageUrl?: string;
+          imageName?: string;
+          error?: string;
+          message?: string;
+          errorCode?: string;
+        };
+        if (!r.ok) throw new Error(errorMessageFromPayload(body, r.status));
+        return body as { imageUrl: string; imageName: string };
+      });
     },
     uploadThumbnail: (id: string, blob: Blob) => {
       const form = new FormData();
@@ -201,7 +219,11 @@ export const api = {
         body: form,
         credentials: 'include',
         headers,
-      }).then(r => r.json()) as Promise<{ ok: boolean }>;
+      }).then(async r => {
+        const body = await r.json().catch(() => ({})) as { ok?: boolean; error?: string; message?: string; errorCode?: string };
+        if (!r.ok) throw new Error(errorMessageFromPayload(body, r.status));
+        return body as { ok: boolean };
+      });
     },
   },
   render: {
@@ -225,8 +247,8 @@ export const api = {
           clearTimeout(timeout);
         }
         if (!r.ok) {
-          const err = await r.json().catch(() => ({})) as { error?: string; message?: string };
-          throw new Error(err.error ?? err.message ?? `HTTP ${r.status}`);
+          const err = await r.json().catch(() => ({})) as { error?: string; message?: string; errorCode?: string };
+          throw new Error(errorMessageFromPayload(err, r.status));
         }
         return r.json() as Promise<{ jobId: string }>;
       };

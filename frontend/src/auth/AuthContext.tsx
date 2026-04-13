@@ -7,6 +7,7 @@ interface AuthCtx {
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  refreshUser: () => Promise<void>;
 }
 
 const Ctx = createContext<AuthCtx>({
@@ -15,6 +16,7 @@ const Ctx = createContext<AuthCtx>({
   login: async () => {},
   register: async () => {},
   logout: async () => {},
+  refreshUser: async () => {},
 });
 
 const STORAGE_KEY = 'ml_user';
@@ -48,15 +50,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     else localStorage.removeItem(STORAGE_KEY);
   };
 
+  const refreshUser = async () => {
+    const r = await api.auth.me();
+    persistUser(r.user);
+  };
+
   useEffect(() => {
     api.auth.refresh()
       .then(r => {
         setAuthToken(r.accessToken);
-        return api.auth.me();
+        return refreshUser();
       })
-      .then(r => persistUser(r.user))
       .catch(() => persistUser(null))
       .finally(() => setLoading(false));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const login = async (email: string, password: string) => {
@@ -78,7 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <Ctx.Provider value={{ user, loading, login, register, logout }}>
+    <Ctx.Provider value={{ user, loading, login, register, logout, refreshUser }}>
       {children}
     </Ctx.Provider>
   );

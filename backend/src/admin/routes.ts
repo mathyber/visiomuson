@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { and, desc, eq, lt, or } from 'drizzle-orm';
 import { db } from '../db/client.js';
 import { projects, renderJobs, users } from '../db/schema.js';
-import { authenticate, requireAdmin } from '../auth/middleware.js';
+import { authenticate, requireAdmin, requireVerifiedEmail } from '../auth/middleware.js';
 import { deleteUserAccountData } from '../auth/userDeletion.js';
 import { rollbackRenderPolicy, updateRenderPolicy, getRenderPolicySnapshot, type RenderPolicyConfig } from '../render/policy.js';
 import { extractRenderTechnical } from '../render/jobSummary.js';
@@ -48,7 +48,7 @@ function encodeCursor(ts: number | null, id: string | null): string | null {
 }
 
 export default async function adminRoutes(app: FastifyInstance): Promise<void> {
-  app.get('/users', { preHandler: [authenticate, requireAdmin] }, async (_request, reply) => {
+  app.get('/users', { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] }, async (_request, reply) => {
     const allUsers = db
       .select({
         id: users.id,
@@ -73,7 +73,7 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
 
   app.patch<{ Params: { userId: string }; Body: BanBody }>(
     '/users/:userId/ban',
-    { preHandler: [authenticate, requireAdmin] },
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
     async (request, reply) => {
       const { userId } = request.params;
       const { durationMinutes, permanent, clear } = request.body ?? {};
@@ -120,7 +120,7 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
 
   app.delete<{ Params: { userId: string } }>(
     '/users/:userId',
-    { preHandler: [authenticate, requireAdmin] },
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
     async (request, reply) => {
       const { userId } = request.params;
       if (userId === request.userId) {
@@ -138,7 +138,7 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
 
   app.get<{ Querystring: AdminRenderListQuery }>(
     '/renders',
-    { preHandler: [authenticate, requireAdmin] },
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
     async (request, reply) => {
       const limit = normalizePageLimit(request.query.limit, 50, 500);
       const cursor = parseCursor(request.query.cursor);
@@ -201,7 +201,7 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
 
   app.delete<{ Params: { jobId: string } }>(
     '/renders/:jobId',
-    { preHandler: [authenticate, requireAdmin] },
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
     async (request, reply) => {
       const { jobId } = request.params;
 
@@ -225,13 +225,13 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
     },
   );
 
-  app.get('/render-policy', { preHandler: [authenticate, requireAdmin] }, async (_request, reply) => {
+  app.get('/render-policy', { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] }, async (_request, reply) => {
     return reply.send(getRenderPolicySnapshot());
   });
 
   app.put<{ Body: UpdateRenderPolicyBody }>(
     '/render-policy',
-    { preHandler: [authenticate, requireAdmin] },
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
     async (request, reply) => {
       const patch = request.body?.policy;
       if (!patch || typeof patch !== 'object') {
@@ -244,7 +244,7 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
 
   app.post<{ Body: RollbackRenderPolicyBody }>(
     '/render-policy/rollback',
-    { preHandler: [authenticate, requireAdmin] },
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
     async (request, reply) => {
       const historyId = request.body?.historyId;
       if (!historyId || typeof historyId !== 'string') {

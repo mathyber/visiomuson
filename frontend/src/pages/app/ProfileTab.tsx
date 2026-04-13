@@ -13,6 +13,7 @@ export default function ProfileTab() {
   const { user, logout } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const [resendingVerification, setResendingVerification] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -54,6 +55,24 @@ export default function ProfileTab() {
     navigate('/');
   };
 
+  const handleResendVerification = async () => {
+    setResendingVerification(true);
+    try {
+      await api.auth.sendVerification();
+      showToast(t('verificationSent'), 'success');
+    } catch (err) {
+      if (err instanceof Error && err.message === 'emailVerificationRequired') {
+        showToast(t('emailVerificationRequired'), 'error');
+      } else if (err instanceof Error && err.message) {
+        showToast(err.message, 'error');
+      } else {
+        showToast(t('authError'), 'error');
+      }
+    } finally {
+      setResendingVerification(false);
+    }
+  };
+
   if (!user) return null;
 
   const legalSectionTitle = lang === 'ru' ? 'Legal & Privacy' : 'Legal & Privacy';
@@ -76,9 +95,24 @@ export default function ProfileTab() {
         </div>
         <div className="profile-user-info">
           <div className="profile-user-email">{user.email}</div>
-          <div className="profile-user-label">{t('yourEmail')}</div>
+          <div className="profile-user-label">
+            {t('yourEmail')} · {user.emailVerified ? t('emailStatusVerified') : t('emailStatusUnverified')}
+          </div>
         </div>
       </div>
+
+      {!user.emailVerified && (
+        <section className="profile-section">
+          <div className="profile-section-header">
+            <ShieldCheck size={13} strokeWidth={2} />
+            <span>{t('emailVerificationRequiredTitle')}</span>
+          </div>
+          <div className="auth-notice">{t('emailVerificationRequiredBody')}</div>
+          <button className="btn-full" onClick={handleResendVerification} disabled={resendingVerification}>
+            {resendingVerification ? '...' : t('resendVerification')}
+          </button>
+        </section>
+      )}
 
       {/* Change password */}
       <section className="profile-section">

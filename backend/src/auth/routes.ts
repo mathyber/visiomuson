@@ -184,7 +184,7 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
     const refreshToken = await signRefreshToken(id);
 
     reply.setCookie('refreshToken', refreshToken, COOKIE_OPTS);
-    return reply.status(201).send({ user: { id, email, role }, accessToken });
+    return reply.status(201).send({ user: { id, email, emailVerified: false, role }, accessToken });
   });
 
   // POST /login
@@ -222,7 +222,13 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
 
     reply.setCookie('refreshToken', refreshToken, COOKIE_OPTS);
     return reply.send({
-      user: { id: user.id, email: user.email, role: user.role, bannedUntil: user.bannedUntil },
+      user: {
+        id: user.id,
+        email: user.email,
+        emailVerified: user.emailVerified,
+        role: user.role,
+        bannedUntil: user.bannedUntil,
+      },
       accessToken,
     });
   });

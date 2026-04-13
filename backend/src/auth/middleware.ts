@@ -9,6 +9,7 @@ declare module 'fastify' {
   interface FastifyRequest {
     userId: string | null;
     userRole: UserRole | null;
+    userEmailVerified: boolean | null;
   }
 }
 
@@ -18,12 +19,14 @@ export async function authenticate(
 ): Promise<void> {
   request.userId = null;
   request.userRole = null;
+  request.userEmailVerified = null;
 
   const hydrateUserContext = (userId: string): boolean => {
     const user = db
       .select({
         id: users.id,
         role: users.role,
+        emailVerified: users.emailVerified,
         banPermanent: users.banPermanent,
         bannedUntil: users.bannedUntil,
       })
@@ -51,6 +54,7 @@ export async function authenticate(
 
     request.userId = user.id;
     request.userRole = parseUserRole(user.role);
+    request.userEmailVerified = user.emailVerified;
     return true;
   };
 
@@ -86,12 +90,14 @@ export async function optionalAuth(
 ): Promise<void> {
   request.userId = null;
   request.userRole = null;
+  request.userEmailVerified = null;
 
   const hydrateUserContext = (userId: string) => {
     const user = db
       .select({
         id: users.id,
         role: users.role,
+        emailVerified: users.emailVerified,
         banPermanent: users.banPermanent,
         bannedUntil: users.bannedUntil,
       })
@@ -109,6 +115,7 @@ export async function optionalAuth(
 
     request.userId = user.id;
     request.userRole = parseUserRole(user.role);
+    request.userEmailVerified = user.emailVerified;
   };
 
   const authHeader = request.headers.authorization;
@@ -143,5 +150,21 @@ export async function requireAdmin(
   }
   if (request.userRole !== 'admin') {
     await reply.status(403).send({ error: 'Admin access required' });
+  }
+}
+
+export async function requireVerifiedEmail(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<void> {
+  if (!request.userId) {
+    await reply.status(401).send({ error: 'Unauthorized' });
+    return;
+  }
+  if (!request.userEmailVerified) {
+    await reply.status(403).send({
+      error: 'Please verify your email before using app features.',
+      errorCode: 'EMAIL_NOT_VERIFIED',
+    });
   }
 }
