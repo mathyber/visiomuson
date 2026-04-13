@@ -57,40 +57,52 @@ export default function AdminBackupTab() {
       description={t('adminBackupSubtitle')}
       loading={false}
       error={error}
-      buttonLabel="adminBackupSendCode"
-      buttonDisabled={loading || creating}
-      onClickButton={() => void handleRequestCode()}
     >
       <div className="admin-backup-panel">
         <p className="admin-backup-note">{t('adminBackupScope')}</p>
+
+        <div className="admin-backup-actions">
+          <button
+            className="btn"
+            onClick={() => void handleRequestCode()}
+            disabled={loading || creating}
+          >
+            {t('adminBackupSendCode')}
+          </button>
+        </div>
+
         {expiresAt && (
           <p className="admin-backup-note admin-backup-note--ok">
             {t('adminBackupCodeSent')} {formatDateTime(expiresAt)}
           </p>
         )}
 
-        <label className="admin-backup-label" htmlFor="admin-backup-code">
-          {t('adminBackupCodeLabel')}
-        </label>
-        <div className="admin-backup-actions">
-          <input
-            id="admin-backup-code"
-            className="auth-input admin-backup-code-input"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            value={code}
-            onChange={(event) => setCode(event.target.value.replace(/[^\d]/g, '').slice(0, 6))}
-            placeholder="000000"
-          />
-          <button
-            className="btn"
-            onClick={() => void handleCreateBackup()}
-            disabled={creating || loading}
-          >
-            {creating ? t('adminBackupCreating') : t('adminBackupCreateNow')}
-          </button>
-        </div>
+        {expiresAt && (
+          <>
+            <label className="admin-backup-label" htmlFor="admin-backup-code">
+              {t('adminBackupCodeLabel')}
+            </label>
+            <div className="admin-backup-actions">
+              <input
+                id="admin-backup-code"
+                className="auth-input admin-backup-code-input"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                onChange={(event) => setCode(event.target.value.replace(/[^\d]/g, '').slice(0, 6))}
+                placeholder="000000"
+              />
+              <button
+                className="btn"
+                onClick={() => void handleCreateBackup()}
+                disabled={creating || loading}
+              >
+                {creating ? t('adminBackupCreating') : t('adminBackupCreateNow')}
+              </button>
+            </div>
+          </>
+        )}
 
         {result && (
           <div className="admin-backup-result">
