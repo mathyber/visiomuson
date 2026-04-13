@@ -81,8 +81,8 @@ export default function ExportPanel({
   const webCodecsSupported = typeof VideoEncoder !== 'undefined';
   const hasActiveServerRender = renderState.phase === 'queued' || renderState.phase === 'rendering';
   const hasActiveLocalRender = localRenderState.phase === 'rendering';
-  const hasUnfinishedRender = hasActiveServerRender || hasActiveLocalRender;
-  const exportDisabled = Boolean(disabled) || hasUnfinishedRender;
+  const serverExportDisabled = Boolean(disabled) || hasActiveServerRender;
+  const localExportDisabled = Boolean(disabled) || hasActiveLocalRender;
   const effectiveCapabilities = renderPreflightCapabilities ?? RENDER_PREFLIGHT_CAPABILITIES.baseline;
   const serverResolutionOptions = useMemo(() => {
     const filtered = RESOLUTIONS.filter((res) => {
@@ -201,11 +201,6 @@ export default function ExportPanel({
       <p className="export-hint" style={{ margin: '4px 0 8px' }}>
         {mode === 'local' ? t('exportModeLocalDesc') : t('exportModeServerDesc')}
       </p>
-      {hasUnfinishedRender && (
-        <p className="export-hint export-hint--warning">
-          {t('exportBlockedByActiveRender')}
-        </p>
-      )}
       {mode === 'server' && serverPreflight.reason && (
         <p className={`export-hint ${serverPreflight.level === 'blocked' ? 'export-hint--danger' : 'export-hint--warning'}`}>
           {serverPreflightText}
@@ -224,7 +219,7 @@ export default function ExportPanel({
           qualityOptions={serverQualityOptions}
           onQualityChange={onQualityChange}
           bitrateHint={serverBitrateHint}
-          disabled={exportDisabled}
+          disabled={serverExportDisabled}
           exportLabel={t('exportVideo')}
           onExport={() => onExport({
             ...currentSettings,
@@ -253,7 +248,7 @@ export default function ExportPanel({
           quality={quality}
           onQualityChange={onQualityChange}
           bitrateHint={localBitrateHint}
-          disabled={exportDisabled}
+          disabled={localExportDisabled}
           exportLabel={t('localExportBtn')}
           onExport={() => onLocalExport(localFps, removeWatermark)}
           removeWatermark={removeWatermark}
