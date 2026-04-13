@@ -162,6 +162,21 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ historyId }),
       }),
+    getStoragePolicy: () =>
+      request<StoragePolicySnapshot>('/api/admin/storage-policy'),
+    updateStoragePolicy: (policy: Partial<StoragePolicyConfig>) =>
+      request<StoragePolicySnapshot>('/api/admin/storage-policy', {
+        method: 'PUT',
+        body: JSON.stringify({ policy }),
+      }),
+    rollbackStoragePolicy: (historyId: string) =>
+      request<StoragePolicySnapshot>('/api/admin/storage-policy/rollback', {
+        method: 'POST',
+        body: JSON.stringify({ historyId }),
+      }),
+  },
+  storage: {
+    me: () => request<{ usage: StorageUsage }>('/api/storage/me').then(data => data.usage),
   },
   projects: {
     list: () => request<ProjectListResponse>(withQuery('/api/projects', { limit: 500 })).then(data => data.items),
@@ -414,6 +429,43 @@ export interface RenderPolicySnapshot {
     createdAt: number;
     createdByUserId: string | null;
   }>;
+}
+
+export interface StoragePolicyConfig {
+  maxStorageBytesPerUser: number;
+  warnAtPercent: number;
+}
+
+export interface StoragePolicyCaps {
+  maxStorageBytesPerUser: number;
+}
+
+export interface StoragePolicySnapshot {
+  version: number;
+  policy: StoragePolicyConfig;
+  envCaps: StoragePolicyCaps;
+  effective: StoragePolicyConfig;
+  history: Array<{
+    id: string;
+    version: number;
+    policy: StoragePolicyConfig;
+    createdAt: number;
+    createdByUserId: string | null;
+  }>;
+}
+
+export interface StorageUsage {
+  userId: string;
+  projectMediaBytes: number;
+  renderOutputsBytes: number;
+  totalBytes: number;
+  maxStorageBytesPerUser: number;
+  warnAtPercent: number;
+  usagePercent: number;
+  reservedRenderBytes: number;
+  availableBytes: number;
+  nearLimit: boolean;
+  exceeded: boolean;
 }
 
 export interface ProjectSummary {

@@ -22,6 +22,7 @@ import {
   validateAudioUploadMeta,
 } from '../uploads/audioValidation.js';
 import { evaluateServerRenderPreflight } from '@shared/renderPreflight.js';
+import { applyStorageDelta, checkStorageQuota, estimateRenderOutputBytes, getFileSizeBytes } from '../storage/stats.js';
 
 const OUTPUT_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
@@ -284,12 +285,16 @@ function startCleanupJob(): void {
       .all();
 
     for (const job of expired) {
+      const releasedBytes = getFileSizeBytes(job.outputPath) + getFileSizeBytes(job.thumbnailPath);
       const jobDir = join(config.outputsDir, job.id);
       try { rmSync(jobDir, { recursive: true, force: true }); } catch { /* ignore */ }
       db.update(renderJobs)
         .set({ outputPath: null, thumbnailPath: null })
         .where(eq(renderJobs.id, job.id))
         .run();
+      if (job.userId && releasedBytes > 0) {
+        applyStorageDelta(job.userId, { renderOutputsBytes: -releasedBytes });
+      }
     }
   };
   run(); // clean up leftovers on startup
@@ -461,6 +466,19 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
       durationSec,
       layers: settings.layers,
     }, getRenderPreflightCapabilities());
+    const estimatedOutputBytes = estimateRenderOutputBytes(durationSec, settings.videoBitrate);
+    const storageQuota = checkStorageQuota(userId, estimatedOutputBytes);
+    if (!storageQuota.ok) {
+      return reply.status(429).send({
+        error: 'Storage limit exceeded. Remove some media files or rendered outputs.',
+        errorCode: 'STORAGE_QUOTA_EXCEEDED',
+        maxStorageBytesPerUser: storageQuota.maxStorageBytesPerUser,
+        usedBytes: storageQuota.usedBytes,
+        reservedRenderBytes: storageQuota.reservedRenderBytes,
+        requestedBytes: storageQuota.requestedBytes,
+        availableBytes: storageQuota.availableBytes,
+      });
+    }
 
     // Preflight is advisory only in current policy mode.
 
@@ -491,6 +509,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
         progress: 0,
         retryCount: 0,
         startedAt: null,
+        estimatedOutputBytes,
         settings: JSON.stringify(storedSettings),
         createdAt: now,
       })
@@ -601,6 +620,7 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
         return reply.status(409).send({ error: 'Output file already deleted' });
       }
 
+      const releasedBytes = getFileSizeBytes(dbJob.outputPath) + getFileSizeBytes(dbJob.thumbnailPath);
       try {
         rmSync(dbJob.outputPath, { force: true });
       } catch {
@@ -618,6 +638,9 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
         .set({ outputPath: null, thumbnailPath: null })
         .where(and(eq(renderJobs.id, jobId), eq(renderJobs.userId, request.userId ?? '')))
         .run();
+      if (request.userId && releasedBytes > 0) {
+        applyStorageDelta(request.userId, { renderOutputsBytes: -releasedBytes });
+      }
 
       return reply.send({ ok: true });
     },

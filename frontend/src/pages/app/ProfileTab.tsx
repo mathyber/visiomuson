@@ -1,11 +1,12 @@
-import { lazy, Suspense, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { UserRound, KeyRound, TriangleAlert, ShieldCheck, Mail } from 'lucide-react';
 import { useT } from '../../i18n/index.js';
 import { useAuth } from '../../auth/AuthContext.js';
-import { api } from '../../api/client.js';
+import { api, type StorageUsage } from '../../api/client.js';
 import { useToast } from '../../components/Toast.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
+import { formatBytes } from '../../utils/formatBytes.js';
 
 const DeleteAccountModal = lazy(() => import('../../components/DeleteAccountModal.js'));
 
@@ -30,6 +31,33 @@ export default function ProfileTab() {
   const [pwSubmitting, setPwSubmitting] = useState(false);
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [storageUsage, setStorageUsage] = useState<StorageUsage | null>(null);
+  const [storageLoading, setStorageLoading] = useState(true);
+  const [storageError, setStorageError] = useState('');
+
+  useEffect(() => {
+    let mounted = true;
+    const loadStorageUsage = async () => {
+      setStorageLoading(true);
+      setStorageError('');
+      try {
+        const usage = await api.storage.me();
+        if (!mounted) return;
+        setStorageUsage(usage);
+      } catch (err) {
+        if (!mounted) return;
+        setStorageError(err instanceof Error ? err.message : t('authError'));
+      } finally {
+        if (mounted) setStorageLoading(false);
+      }
+    };
+    void loadStorageUsage();
+    const timer = setInterval(() => { void loadStorageUsage(); }, 20_000);
+    return () => {
+      mounted = false;
+      clearInterval(timer);
+    };
+  }, [t]);
 
   const handleChangePassword = async (e: FormEvent) => {
     e.preventDefault();
@@ -102,6 +130,8 @@ export default function ProfileTab() {
   if (!user) return null;
 
   const legalSectionTitle = lang === 'ru' ? 'Legal & Privacy' : 'Legal & Privacy';
+  const usagePercent = storageUsage?.usagePercent ?? 0;
+  const usageFill = Math.max(0, Math.min(100, usagePercent));
   const pendingEmailNotice = user.pendingEmail
     ? lang === 'ru'
       ? `Новый email ожидает подтверждения: ${user.pendingEmail}. Текущий адрес останется активным, пока вы не откроете ссылку из письма.`
@@ -132,6 +162,38 @@ export default function ProfileTab() {
             </div>
           </div>
         </div>
+
+        <section className="profile-section">
+          <div className="profile-section-header">
+            <span>{t('storageSectionTitle')}</span>
+          </div>
+          <div className="profile-form">
+            {storageLoading && <div className="auth-notice">{t('loading')}</div>}
+            {!storageLoading && storageError && <div className="auth-error">{storageError}</div>}
+            {!storageLoading && storageUsage && (
+              <div className="profile-storage">
+                <div className="profile-storage-head">
+                  <strong>{t('storageUsed')}: {usageFill}%</strong>
+                  <span>{formatBytes(storageUsage.totalBytes)} / {formatBytes(storageUsage.maxStorageBytesPerUser)}</span>
+                </div>
+                <div className="export-progress-bar">
+                  <div className="export-progress-fill" style={{ width: `${usageFill}%` }} />
+                </div>
+                <div className="profile-storage-meta">
+                  <span>{t('storageProjectMedia')}: {formatBytes(storageUsage.projectMediaBytes)}</span>
+                  <span>{t('storageRenderOutputs')}: {formatBytes(storageUsage.renderOutputsBytes)}</span>
+                  {storageUsage.reservedRenderBytes > 0 && (
+                    <span>{t('storageReservedRenders')}: {formatBytes(storageUsage.reservedRenderBytes)}</span>
+                  )}
+                </div>
+                {storageUsage.exceeded && <div className="auth-error">{t('storageExceededWarning')}</div>}
+                {!storageUsage.exceeded && storageUsage.nearLimit && (
+                  <div className="auth-notice auth-notice--warning">{t('storageNearLimitWarning')}</div>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
 
         {!user.emailVerified && (
           <section className="profile-section profile-section--warning">
@@ -291,4 +353,3 @@ export default function ProfileTab() {
     </TabContentBlock>
   )
 }
-

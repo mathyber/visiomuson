@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
 import { eq, and, sql, desc, lt, or } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { mkdirSync, unlinkSync, existsSync, rmSync, createReadStream, readdirSync, statSync } from 'fs';
+import { mkdirSync, unlinkSync, existsSync, rmSync, createReadStream, readdirSync, statSync, renameSync } from 'fs';
 import { join, extname, basename } from 'path';
 import { pipeline } from 'stream/promises';
 import { createWriteStream } from 'fs';
@@ -19,6 +19,7 @@ import {
   MAX_IMAGE_FILE_SIZE_BYTES,
   validateImageUploadMeta,
 } from '../uploads/imageValidation.js';
+import { applyStorageDelta, checkStorageQuota, getFileSizeBytes } from '../storage/stats.js';
 
 interface ProjectBody {
   name?: string;
@@ -177,12 +178,18 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     if (settings !== undefined) {
       const nextImages = collectProjectImageFiles(settings, request.params.id);
       const imagesDir = projectImagesDir(userId, request.params.id);
+      let removedImagesBytes = 0;
       if (existsSync(imagesDir)) {
         for (const file of readdirSync(imagesDir)) {
           if (!nextImages.has(file)) {
-            try { rmSync(join(imagesDir, file), { force: true }); } catch { /* ignore */ }
+            const fullPath = join(imagesDir, file);
+            removedImagesBytes += getFileSizeBytes(fullPath);
+            try { rmSync(fullPath, { force: true }); } catch { /* ignore */ }
           }
         }
+      }
+      if (removedImagesBytes > 0) {
+        applyStorageDelta(userId, { projectMediaBytes: -removedImagesBytes });
       }
     }
 
@@ -211,6 +218,13 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       return reply.status(404).send({ error: 'Project not found' });
     }
 
+    const projectBytesToRemove = estimateProjectMediaBytes(
+      userId,
+      request.params.id,
+      project.audioPath,
+      project.thumbnailPath,
+    );
+
     const projectDir = projectUploadsDir(userId, request.params.id);
     if (existsSync(projectDir)) {
       try { rmSync(projectDir, { recursive: true, force: true }); } catch { /* ignore */ }
@@ -220,6 +234,9 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     }
 
     db.delete(projects).where(eq(projects.id, request.params.id)).run();
+    if (projectBytesToRemove > 0) {
+      applyStorageDelta(userId, { projectMediaBytes: -projectBytesToRemove });
+    }
 
     return reply.send({ ok: true });
   });
@@ -284,28 +301,43 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     const dir = projectUploadsDir(userId, request.params.id);
     mkdirSync(dir, { recursive: true });
 
-    const audioFileName = `audio${ext}`;
-    const audioPath = join(dir, audioFileName);
-
-    // Delete old audio file if present
-    if (project.audioPath && existsSync(project.audioPath)) {
-      try {
-        unlinkSync(project.audioPath);
-      } catch {
-        // Non-fatal
-      }
-    }
+    const audioPath = join(dir, `audio${ext}`);
+    const tempAudioPath = join(dir, `audio-upload-${nanoid()}${ext}`);
+    const oldAudioSize = getFileSizeBytes(project.audioPath);
 
     try {
-      await pipeline(data.file, createWriteStream(audioPath));
+      await pipeline(data.file, createWriteStream(tempAudioPath));
     } catch {
-      try { rmSync(audioPath, { force: true }); } catch { /* ignore */ }
+      try { rmSync(tempAudioPath, { force: true }); } catch { /* ignore */ }
       return reply.status(400).send({ error: `Audio file exceeds ${Math.floor(MAX_AUDIO_FILE_SIZE_BYTES / (1024 * 1024))}MB limit` });
     }
 
     if (data.file.truncated) {
-      try { rmSync(audioPath, { force: true }); } catch { /* ignore */ }
+      try { rmSync(tempAudioPath, { force: true }); } catch { /* ignore */ }
       return reply.status(400).send({ error: `Audio file exceeds ${Math.floor(MAX_AUDIO_FILE_SIZE_BYTES / (1024 * 1024))}MB limit` });
+    }
+
+    const newAudioSize = getFileSizeBytes(tempAudioPath);
+    const storageDelta = newAudioSize - oldAudioSize;
+    if (storageDelta > 0) {
+      const quota = checkStorageQuota(userId, storageDelta);
+      if (!quota.ok) {
+        try { rmSync(tempAudioPath, { force: true }); } catch { /* ignore */ }
+        return sendStorageQuotaExceeded(reply, quota);
+      }
+    }
+
+    try {
+      if (existsSync(audioPath)) {
+        rmSync(audioPath, { force: true });
+      }
+      renameSync(tempAudioPath, audioPath);
+      if (project.audioPath && project.audioPath !== audioPath && existsSync(project.audioPath)) {
+        unlinkSync(project.audioPath);
+      }
+    } catch {
+      try { rmSync(tempAudioPath, { force: true }); } catch { /* ignore */ }
+      return reply.status(500).send({ error: 'Failed to store audio file' });
     }
 
     db.update(projects)
@@ -316,6 +348,9 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       })
       .where(eq(projects.id, request.params.id))
       .run();
+    if (storageDelta !== 0) {
+      applyStorageDelta(userId, { projectMediaBytes: storageDelta });
+    }
 
     return reply.send({ ok: true, audioFileName: data.filename });
   });
@@ -366,6 +401,14 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       try { rmSync(imagePath, { force: true }); } catch { /* ignore */ }
       return reply.status(400).send({ error: `Image file exceeds ${Math.floor(MAX_IMAGE_FILE_SIZE_BYTES / (1024 * 1024))}MB limit` });
     }
+
+    const quota = checkStorageQuota(userId, fileSize);
+    if (!quota.ok) {
+      try { rmSync(imagePath, { force: true }); } catch { /* ignore */ }
+      return sendStorageQuotaExceeded(reply, quota);
+    }
+
+    applyStorageDelta(userId, { projectMediaBytes: fileSize });
 
     const imageUrl = `/api/projects/${request.params.id}/images/${imageFileName}`;
     return reply.send({ imageUrl, imageName: data.filename });
@@ -420,12 +463,42 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     mkdirSync(dir, { recursive: true });
 
     const thumbnailPath = join(dir, 'thumbnail.jpg');
-    await pipeline(data.file, createWriteStream(thumbnailPath));
+    const tempThumbnailPath = join(dir, `thumbnail-upload-${nanoid()}.jpg`);
+    const oldThumbnailSize = getFileSizeBytes(project.thumbnailPath);
+    try {
+      await pipeline(data.file, createWriteStream(tempThumbnailPath));
+    } catch {
+      try { rmSync(tempThumbnailPath, { force: true }); } catch { /* ignore */ }
+      return reply.status(400).send({ error: `Image file exceeds ${Math.floor(MAX_IMAGE_FILE_SIZE_BYTES / (1024 * 1024))}MB limit` });
+    }
+
+    const newThumbnailSize = getFileSizeBytes(tempThumbnailPath);
+    const storageDelta = newThumbnailSize - oldThumbnailSize;
+    if (storageDelta > 0) {
+      const quota = checkStorageQuota(userId, storageDelta);
+      if (!quota.ok) {
+        try { rmSync(tempThumbnailPath, { force: true }); } catch { /* ignore */ }
+        return sendStorageQuotaExceeded(reply, quota);
+      }
+    }
+
+    try {
+      if (existsSync(thumbnailPath)) {
+        rmSync(thumbnailPath, { force: true });
+      }
+      renameSync(tempThumbnailPath, thumbnailPath);
+    } catch {
+      try { rmSync(tempThumbnailPath, { force: true }); } catch { /* ignore */ }
+      return reply.status(500).send({ error: 'Failed to store thumbnail file' });
+    }
 
     db.update(projects)
       .set({ thumbnailPath, updatedAt: Date.now() })
       .where(eq(projects.id, request.params.id))
       .run();
+    if (storageDelta !== 0) {
+      applyStorageDelta(userId, { projectMediaBytes: storageDelta });
+    }
 
     return reply.send({ ok: true });
   });
@@ -467,6 +540,42 @@ function projectUploadsDir(userId: string, projectId: string): string {
 
 function projectImagesDir(userId: string, projectId: string): string {
   return join(projectUploadsDir(userId, projectId), 'images');
+}
+
+function estimateProjectMediaBytes(
+  userId: string,
+  projectId: string,
+  audioPath: string | null,
+  thumbnailPath: string | null,
+): number {
+  let total = 0;
+  total += getFileSizeBytes(audioPath);
+  total += getFileSizeBytes(thumbnailPath);
+  const imagesDir = projectImagesDir(userId, projectId);
+  if (existsSync(imagesDir)) {
+    for (const file of readdirSync(imagesDir)) {
+      total += getFileSizeBytes(join(imagesDir, file));
+    }
+  }
+  return total;
+}
+
+function sendStorageQuotaExceeded(reply: { status: (code: number) => { send: (payload: unknown) => unknown } }, quota: {
+  maxStorageBytesPerUser: number;
+  usedBytes: number;
+  reservedRenderBytes: number;
+  requestedBytes: number;
+  availableBytes: number;
+}) {
+  return reply.status(429).send({
+    error: 'Storage limit exceeded. Remove some media files or rendered outputs.',
+    errorCode: 'STORAGE_QUOTA_EXCEEDED',
+    maxStorageBytesPerUser: quota.maxStorageBytesPerUser,
+    usedBytes: quota.usedBytes,
+    reservedRenderBytes: quota.reservedRenderBytes,
+    requestedBytes: quota.requestedBytes,
+    availableBytes: quota.availableBytes,
+  });
 }
 
 function collectProjectImageFiles(settings: unknown, projectId: string): Set<string> {

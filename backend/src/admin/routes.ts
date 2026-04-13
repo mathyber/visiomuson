@@ -6,6 +6,8 @@ import { authenticate, requireAdmin, requireVerifiedEmail } from '../auth/middle
 import { deleteUserAccountData } from '../auth/userDeletion.js';
 import { rollbackRenderPolicy, updateRenderPolicy, getRenderPolicySnapshot, type RenderPolicyConfig } from '../render/policy.js';
 import { extractRenderTechnical } from '../render/jobSummary.js';
+import { getStoragePolicySnapshot, rollbackStoragePolicy, updateStoragePolicy, type StoragePolicyConfig } from '../storage/policy.js';
+import { getUserStorageUsage, recalculateUserStorageStats } from '../storage/stats.js';
 
 interface BanBody {
   durationMinutes?: number;
@@ -18,6 +20,14 @@ interface UpdateRenderPolicyBody {
 }
 
 interface RollbackRenderPolicyBody {
+  historyId?: string;
+}
+
+interface UpdateStoragePolicyBody {
+  policy?: Partial<StoragePolicyConfig>;
+}
+
+interface RollbackStoragePolicyBody {
   historyId?: string;
 }
 
@@ -256,6 +266,52 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
       } catch (err) {
         return reply.status(404).send({ error: err instanceof Error ? err.message : 'History entry not found' });
       }
+    },
+  );
+
+  app.get('/storage-policy', { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] }, async (_request, reply) => {
+    return reply.send(getStoragePolicySnapshot());
+  });
+
+  app.put<{ Body: UpdateStoragePolicyBody }>(
+    '/storage-policy',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const patch = request.body?.policy;
+      if (!patch || typeof patch !== 'object') {
+        return reply.status(400).send({ error: 'policy object is required' });
+      }
+      const updated = updateStoragePolicy(patch, request.userId ?? null);
+      return reply.send(updated);
+    },
+  );
+
+  app.post<{ Body: RollbackStoragePolicyBody }>(
+    '/storage-policy/rollback',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const historyId = request.body?.historyId;
+      if (!historyId || typeof historyId !== 'string') {
+        return reply.status(400).send({ error: 'historyId is required' });
+      }
+      try {
+        const rolled = rollbackStoragePolicy(historyId, request.userId ?? null);
+        return reply.send(rolled);
+      } catch (err) {
+        return reply.status(404).send({ error: err instanceof Error ? err.message : 'History entry not found' });
+      }
+    },
+  );
+
+  app.post<{ Params: { userId: string } }>(
+    '/users/:userId/storage/recalculate',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const userId = request.params.userId;
+      const target = db.select({ id: users.id }).from(users).where(eq(users.id, userId)).get();
+      if (!target) return reply.status(404).send({ error: 'User not found' });
+      recalculateUserStorageStats(userId);
+      return reply.send({ usage: getUserStorageUsage(userId) });
     },
   );
 }

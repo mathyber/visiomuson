@@ -8,6 +8,7 @@ import { runRenderJobOutOfProcess } from './childProcess.js';
 import type { RenderSettings } from './worker.js';
 import { generateRenderThumbnail } from './thumbnail.js';
 import { writeWorkerHeartbeat } from './workerHeartbeat.js';
+import { recalculateUserStorageStats } from '../storage/stats.js';
 
 type JobStatus = 'queued' | 'processing' | 'done' | 'error' | 'cancelled';
 
@@ -59,6 +60,10 @@ function scheduleThumbnail(jobId: string, outputPath: string): void {
         .set({ thumbnailPath })
         .where(eq(renderJobs.id, jobId))
         .run();
+      const row = db.select({ userId: renderJobs.userId }).from(renderJobs).where(eq(renderJobs.id, jobId)).get();
+      if (row?.userId) {
+        recalculateUserStorageStats(row.userId);
+      }
     })
     .finally(() => {
       thumbnailJobsInProgress.delete(jobId);
@@ -122,6 +127,10 @@ function persistPatch(jobId: string, patch: Partial<{ status: JobStatus; progres
   }
 
   if (status === 'done' && patch.outputPath) {
+    const row = db.select({ userId: renderJobs.userId }).from(renderJobs).where(eq(renderJobs.id, jobId)).get();
+    if (row?.userId) {
+      recalculateUserStorageStats(row.userId);
+    }
     scheduleThumbnail(jobId, patch.outputPath);
   }
 }

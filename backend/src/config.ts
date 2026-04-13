@@ -53,6 +53,7 @@ export const config = {
   maxRenderHeight: Number(process.env.MAX_RENDER_HEIGHT ?? (isDev ? 4320 : 720)),
   maxRenderFps: Number(process.env.MAX_RENDER_FPS ?? (isDev ? 240 : 30)),
   maxRenderVideoBitrate: Number(process.env.MAX_RENDER_VIDEO_BITRATE ?? (isDev ? 100_000_000 : 6_000_000)),
+  maxStorageBytesPerUser: Number(process.env.MAX_STORAGE_BYTES_PER_USER ?? 20 * 1024 * 1024 * 1024),
   renderFrameWorkers: Number(process.env.RENDER_FRAME_WORKERS ?? 1),
   renderSegmentDurationSec: Number(process.env.RENDER_SEGMENT_DURATION_SEC ?? 30),
   renderPreflightTier: process.env.RENDER_PREFLIGHT_TIER ?? '',

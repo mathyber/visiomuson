@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useSearchParams } from 'react-router-dom';
-import { api } from '../api/client.js';
+import { api, type StorageUsage } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { useT } from '../i18n/index.js';
 import { useToast } from './Toast.js';
@@ -9,17 +9,19 @@ import AuthModal from './AuthModal.js';
 import { TopBarSlotProvider } from './TopBarSlotContext.js';
 import { RenderStatusProvider } from './RenderStatusContext.js';
 import { SITE_VERSION } from '../config/siteMeta.js';
+import { formatBytes } from '../utils/formatBytes.js';
 
 export default function RootLayout() {
   const { t } = useT();
   const { showToast } = useToast();
-  const { refreshUser } = useAuth();
+  const { refreshUser, user } = useAuth();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authResetToken, setAuthResetToken] = useState<string | null>(null);
   const [authInitialTab, setAuthInitialTab] = useState<'login' | 'register'>('login');
+  const [storageUsage, setStorageUsage] = useState<StorageUsage | null>(null);
 
   useEffect(() => {
     const verifyToken = searchParams.get('verifyToken');
@@ -50,17 +52,56 @@ export default function RootLayout() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!user) {
+      setStorageUsage(null);
+      return;
+    }
+    let mounted = true;
+    const loadStorageUsage = async () => {
+      try {
+        const usage = await api.storage.me();
+        if (!mounted) return;
+        setStorageUsage(usage);
+      } catch {
+        if (!mounted) return;
+        setStorageUsage(null);
+      }
+    };
+    void loadStorageUsage();
+    const timer = setInterval(() => { void loadStorageUsage(); }, 20_000);
+    return () => {
+      mounted = false;
+      clearInterval(timer);
+    };
+  }, [user?.id]);
+
   const openAuthModal = (tab: 'login' | 'register' = 'login') => {
     setAuthInitialTab(tab);
     setShowAuthModal(true);
   };
   const hideTopBar = location.pathname === '/';
+  const showStorageWarning = Boolean(
+    user &&
+    storageUsage &&
+    (storageUsage.nearLimit || storageUsage.exceeded),
+  );
 
   return (
     <RenderStatusProvider>
     <TopBarSlotProvider openAuthModal={openAuthModal}>
       <div id="root-layout">
         {!hideTopBar && <TopBar onAuthRequest={() => openAuthModal('login')} />}
+        {!hideTopBar && showStorageWarning && storageUsage && (
+          <div className={`topbar-storage-warning ${storageUsage.exceeded ? 'topbar-storage-warning--danger' : ''}`}>
+            <span>
+              {storageUsage.exceeded ? t('storageTopbarExceeded') : t('storageTopbarNearLimit')}
+            </span>
+            <strong>
+              {storageUsage.usagePercent}% · {formatBytes(storageUsage.totalBytes)} / {formatBytes(storageUsage.maxStorageBytesPerUser)}
+            </strong>
+          </div>
+        )}
         <Outlet />
         <span className="site-version-badge" aria-label={`Site version ${SITE_VERSION}`}>
           {SITE_VERSION}

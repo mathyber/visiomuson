@@ -2,7 +2,7 @@ import { existsSync, rmSync } from 'fs';
 import { join } from 'path';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { projects, renderJobs, users } from '../db/schema.js';
+import { projects, renderJobs, userStorageStats, users } from '../db/schema.js';
 import { config } from '../config.js';
 
 export function deleteUserAccountData(userId: string): void {
@@ -21,6 +21,6 @@ export function deleteUserAccountData(userId: string): void {
 
   db.delete(renderJobs).where(eq(renderJobs.userId, userId)).run();
   db.delete(projects).where(eq(projects.userId, userId)).run();
+  db.delete(userStorageStats).where(eq(userStorageStats.userId, userId)).run();
   db.delete(users).where(eq(users.id, userId)).run();
 }
-
