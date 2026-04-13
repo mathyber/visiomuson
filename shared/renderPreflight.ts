@@ -5,6 +5,7 @@ export type RenderPreflightTier = 'baseline' | 'standard' | 'high';
 export interface RenderPreflightCapabilities {
   tier: RenderPreflightTier;
   maxFps: number;
+  maxVideoBitrate: number;
   allow120Fps: boolean;
   maxRecommendedFps: number;
   warnComplexityScore: number;
@@ -58,6 +59,7 @@ export const RENDER_PREFLIGHT_CAPABILITIES: Record<RenderPreflightTier, RenderPr
   baseline: {
     tier: 'baseline',
     maxFps: 30,
+    maxVideoBitrate: 8_000_000,
     allow120Fps: false,
     maxRecommendedFps: 30,
     warnComplexityScore: 6,
@@ -77,6 +79,7 @@ export const RENDER_PREFLIGHT_CAPABILITIES: Record<RenderPreflightTier, RenderPr
   standard: {
     tier: 'standard',
     maxFps: 60,
+    maxVideoBitrate: 16_000_000,
     allow120Fps: false,
     maxRecommendedFps: 60,
     warnComplexityScore: 20,
@@ -96,6 +99,7 @@ export const RENDER_PREFLIGHT_CAPABILITIES: Record<RenderPreflightTier, RenderPr
   high: {
     tier: 'high',
     maxFps: 120,
+    maxVideoBitrate: 80_000_000,
     allow120Fps: true,
     maxRecommendedFps: 120,
     warnComplexityScore: 36,

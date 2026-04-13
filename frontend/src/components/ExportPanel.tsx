@@ -3,6 +3,7 @@ import { useT } from '../i18n/index.js';
 import RenderModePanel from './RenderModePanel.js';
 import type { RenderSettings } from '../api/client.js';
 import { useRenderStatus } from './RenderStatusContext.js';
+import { QUALITY_BITRATES } from '../render/exportOptions.js';
 import {
   evaluateServerRenderPreflight,
   RENDER_PREFLIGHT_CAPABILITIES,
@@ -16,13 +17,6 @@ const RESOLUTION_DIMENSIONS: Record<ExportResolution, { width: number; height: n
   '1080p': { width: 1920, height: 1080 },
   '1440p': { width: 2560, height: 1440 },
   '4k': { width: 3840, height: 2160 },
-};
-
-const QUALITY_BITRATES: Record<ExportResolution, Record<'high' | 'ultra', number>> = {
-  '720p':  { high: 8_000_000,  ultra: 16_000_000 },
-  '1080p': { high: 16_000_000, ultra: 32_000_000 },
-  '1440p': { high: 24_000_000, ultra: 48_000_000 },
-  '4k':    { high: 40_000_000, ultra: 80_000_000 },
 };
 
 const SERVER_FPS_OPTIONS = [30, 60, 120] as const;
@@ -48,6 +42,22 @@ interface Props {
   disabled?: boolean;
 }
 
+function getBitrateHint(resolution: ExportResolution, quality: Exclude<ExportQuality, 'auto'>): string {
+  return `~${QUALITY_BITRATES[resolution][quality] / 1_000_000} Mbps`;
+}
+
+function getSafeServerBitrate(
+  resolution: ExportResolution,
+  quality: ExportQuality,
+  maxVideoBitrate: number,
+): number {
+  const safeCap = Math.max(1, Math.round(maxVideoBitrate));
+  const highBitrate = QUALITY_BITRATES[resolution].high;
+  if (quality === 'ultra') return Math.min(QUALITY_BITRATES[resolution].ultra, safeCap);
+  if (quality === 'high') return Math.min(highBitrate, safeCap);
+  return Math.min(highBitrate, safeCap);
+}
+
 export default function ExportPanel({
   currentSettings,
   durationSec,
@@ -67,10 +77,6 @@ export default function ExportPanel({
   const [mode, setMode] = useState<'local' | 'server'>('server');
   const [localFps, setLocalFps] = useState<LocalFps>(60);
   const [removeWatermark, setRemoveWatermark] = useState(false);
-
-  const bitrateHint = quality !== 'auto' && RESOLUTIONS.includes(resolution as ExportResolution)
-    ? `~${QUALITY_BITRATES[resolution as ExportResolution][quality as 'high' | 'ultra'] / 1_000_000} Mbps`
-    : null;
 
   const webCodecsSupported = typeof VideoEncoder !== 'undefined';
   const hasActiveServerRender = renderState.phase === 'queued' || renderState.phase === 'rendering';
@@ -95,13 +101,35 @@ export default function ExportPanel({
   const serverQualityOptions = useMemo(() => {
     const options: Array<{ value: ExportQuality; label: string }> = [
       { value: 'auto', label: t('qualityAuto') },
-      { value: 'high', label: t('qualityHigh') },
     ];
-    if (effectiveCapabilities.allowUltraQuality) {
+    if (QUALITY_BITRATES[resolution].high <= effectiveCapabilities.maxVideoBitrate) {
+      options.push({ value: 'high', label: t('qualityHigh') });
+    }
+    if (
+      effectiveCapabilities.allowUltraQuality &&
+      QUALITY_BITRATES[resolution].ultra <= effectiveCapabilities.maxVideoBitrate
+    ) {
       options.push({ value: 'ultra', label: t('qualityUltra') });
     }
     return options;
-  }, [effectiveCapabilities.allowUltraQuality, t]);
+  }, [effectiveCapabilities.allowUltraQuality, effectiveCapabilities.maxVideoBitrate, resolution, t]);
+
+  const serverSelectedQuality = useMemo(() => {
+    const allowed = serverQualityOptions.map((opt) => opt.value);
+    if (allowed.includes(quality)) return quality;
+    if (allowed.includes('high')) return 'high';
+    return allowed[0] ?? 'auto';
+  }, [quality, serverQualityOptions]);
+
+  const serverBitrateHint = serverSelectedQuality !== 'auto'
+    ? getBitrateHint(resolution, serverSelectedQuality as Exclude<ExportQuality, 'auto'>)
+    : null;
+  const localBitrateHint = quality !== 'auto'
+    ? getBitrateHint(resolution, quality as Exclude<ExportQuality, 'auto'>)
+    : null;
+  const serverVideoBitrate = useMemo(() => {
+    return getSafeServerBitrate(resolution, serverSelectedQuality, effectiveCapabilities.maxVideoBitrate);
+  }, [effectiveCapabilities.maxVideoBitrate, resolution, serverSelectedQuality]);
 
   useEffect(() => {
     if (!serverResolutionOptions.includes(resolution)) {
@@ -126,7 +154,7 @@ export default function ExportPanel({
     width: currentSettings.width,
     height: currentSettings.height,
     fps,
-    quality,
+    quality: serverSelectedQuality,
     durationSec,
     layers: currentSettings.layers,
   }, effectiveCapabilities);
@@ -192,13 +220,20 @@ export default function ExportPanel({
           fps={fps}
           fpsOptions={serverFpsOptions}
           onFpsChange={onFpsChange}
-          quality={quality}
+          quality={serverSelectedQuality}
           qualityOptions={serverQualityOptions}
           onQualityChange={onQualityChange}
-          bitrateHint={bitrateHint}
+          bitrateHint={serverBitrateHint}
           disabled={exportDisabled}
           exportLabel={t('exportVideo')}
-          onExport={() => onExport({ ...currentSettings, resolution, fps, quality, removeWatermark })}
+          onExport={() => onExport({
+            ...currentSettings,
+            resolution,
+            fps,
+            quality: serverSelectedQuality,
+            videoBitrate: serverVideoBitrate,
+            removeWatermark,
+          })}
           removeWatermark={removeWatermark}
           onRemoveWatermarkChange={setRemoveWatermark}
           phase={serverPhase}
@@ -217,7 +252,7 @@ export default function ExportPanel({
           onFpsChange={setLocalFps}
           quality={quality}
           onQualityChange={onQualityChange}
-          bitrateHint={bitrateHint}
+          bitrateHint={localBitrateHint}
           disabled={exportDisabled}
           exportLabel={t('localExportBtn')}
           onExport={() => onLocalExport(localFps, removeWatermark)}

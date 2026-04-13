@@ -10,6 +10,7 @@ export function getRenderPreflightCapabilities(): RenderPreflightCapabilities {
   return {
     ...base,
     maxFps: Math.max(1, Math.round(policy.maxRenderFps)),
+    maxVideoBitrate: Math.max(1, Math.round(policy.maxRenderVideoBitrate)),
     allow120Fps: policy.maxRenderFps >= 120,
     maxRecommendedFps: Math.min(policy.maxRecommendedFps, policy.maxRenderFps),
     warnComplexityScore: policy.warnComplexityScore,
