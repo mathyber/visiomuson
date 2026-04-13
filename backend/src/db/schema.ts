@@ -16,6 +16,10 @@ export const users = sqliteTable('users', {
   pendingEmailVerificationTokenExpiry: integer('pending_email_verification_token_expiry'),
   resetToken: text('reset_token'),
   resetTokenExpiry: integer('reset_token_expiry'),
+  adminBackupCodeHash: text('admin_backup_code_hash'),
+  adminBackupCodeExpiry: integer('admin_backup_code_expiry'),
+  adminBackupCodeRequestedAt: integer('admin_backup_code_requested_at'),
+  adminBackupCodeAttempts: integer('admin_backup_code_attempts').notNull().default(0),
 });
 
 export const projects = sqliteTable('projects', {

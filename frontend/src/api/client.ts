@@ -174,6 +174,15 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ historyId }),
       }),
+    requestBackupCode: () =>
+      request<{ ok: boolean; expiresAt: number }>('/api/admin/backup/request', {
+        method: 'POST',
+      }),
+    createBackup: (code: string) =>
+      request<{ ok: boolean; backup: AdminBackupResult }>('/api/admin/backup/create', {
+        method: 'POST',
+        body: JSON.stringify({ code }),
+      }),
   },
   storage: {
     me: () => request<{ usage: StorageUsage }>('/api/storage/me').then(data => data.usage),
@@ -394,6 +403,16 @@ export interface AdminUser {
   storageUsedBytes: number;
   projectMediaBytes: number;
   renderOutputsBytes: number;
+}
+
+export interface AdminBackupResult {
+  backupId: string;
+  createdAt: number;
+  backupDir: string;
+  dbBytes: number;
+  uploadsBytes: number;
+  filesCount: number;
+  totalBytes: number;
 }
 
 export interface RenderPolicyConfig {

@@ -56,6 +56,7 @@
 - Что сделать:
   - nightly backup для SQLite
   - backup uploads/output metadata или четкая политика, что именно восстанавливается
+  - добавить защищённую ручную admin-операцию backup (OTP на email + одноразовый код + audit trail)
   - документированный restore runbook
 
 ## Что нужно сделать в ближайший спринт для стабилизации
@@ -296,6 +297,7 @@
    - Поддержка: мониторинг доставляемости, ротация секретов, периодическая e2e-проверка auth email flows.
 
 2. Backup/restore в реальной среде
+   - Статус: частично реализовано (есть admin manual backup endpoint с email OTP и snapshot `db + uploads`, без `outputs`).
    - Настроить nightly backup SQLite и policy для uploads/outputs.
    - Зафиксировать retention policy.
    - Провести реальный restore drill.

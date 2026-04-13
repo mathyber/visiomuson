@@ -40,7 +40,7 @@
 
 Для роли `admin` в `/app` появляется вкладка:
 
-- `admin` (вкладки: Users, Render Policy, Storage Policy)
+- `admin` (вкладки: Users, Render Policy, Storage Policy, Backup)
 
 Возможности:
 
@@ -78,6 +78,8 @@
 - `PUT /api/admin/storage-policy` — сохранить изменённую storage policy (явно по кнопке Save)
 - `POST /api/admin/storage-policy/rollback` — откат к одной из последних конфигураций (`historyId`)
 - `POST /api/admin/users/:userId/storage/recalculate` — принудительно пересчитать storage usage пользователя
+- `POST /api/admin/backup/request` — отправить одноразовый код подтверждения на email админа
+- `POST /api/admin/backup/create` — создать snapshot backup (`db.sqlite + uploads`, без `outputs`) по 6-значному коду
 
 ## 5. Render/Storage Policy и ограничения
 
@@ -100,11 +102,14 @@
 - Миграция: `backend/migrations/0004_user_roles_and_bans.sql`
 - Миграция render policy: `backend/migrations/0005_render_policy.sql`
 - Миграция storage quota/policy: `backend/migrations/0008_storage_quota.sql`
+- Миграция admin backup OTP: `backend/migrations/0009_admin_backup_otp.sql`
 - Проверка доступа/банов: `backend/src/auth/middleware.ts`, `backend/src/auth/userAccess.ts`
 - Auth-роуты (login/refresh/me): `backend/src/auth/routes.ts`
 - Admin API: `backend/src/admin/routes.ts`
+- Admin backup service: `backend/src/admin/backup.ts`
 - Админ-таб в UI: `frontend/src/pages/app/AdminUsersTab.tsx`
 - Storage policy таб в UI: `frontend/src/pages/app/AdminStoragePolicyTab.tsx`
+- Backup таб в UI: `frontend/src/pages/app/AdminBackupTab.tsx`
 - Render policy сервис: `backend/src/render/policy.ts`
 - Storage policy сервис: `backend/src/storage/policy.ts`
 - Storage usage/quota сервис: `backend/src/storage/stats.ts`

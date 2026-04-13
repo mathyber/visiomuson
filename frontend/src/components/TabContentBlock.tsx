@@ -9,6 +9,7 @@ type TabContentBlockProps = {
     description?: string | React.ReactNode;
     onClickButton?: () => void;
     buttonLabel?: TranslationKey;
+    buttonDisabled?: boolean;
     error?: string
 };
 
@@ -21,6 +22,7 @@ export default function TabContentBlock(
         description,
         onClickButton,
         buttonLabel,
+        buttonDisabled = false,
         error
     }: TabContentBlockProps
 ) {
@@ -34,6 +36,7 @@ export default function TabContentBlock(
                     (onClickButton && buttonLabel) && <button
                         className="btn"
                         onClick={onClickButton}
+                        disabled={buttonDisabled}
                     >
                         {t(buttonLabel)}
                     </button>

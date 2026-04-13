@@ -438,6 +438,8 @@ Visiomuson — веб-приложение для создания аудиор�
 | `/storage-policy` | GET/PUT | получить/изменить storage policy (`maxStorageBytesPerUser`, `warnAtPercent`) |
 | `/storage-policy/rollback` | POST | откат storage policy по `historyId` |
 | `/users/:userId/storage/recalculate` | POST | форс-пересчёт storage usage пользователя |
+| `/backup/request` | POST | отправить одноразовый код подтверждения backup на email админа |
+| `/backup/create` | POST | создать backup snapshot (`db.sqlite + uploads`, без `outputs`) по коду |
 
 ### Storage (`/api/storage/*`, требует auth)
 | Endpoint | Метод | Описание |
@@ -563,6 +565,7 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 - Для admin добавлена вкладка `/app?tab=admin` со списком пользователей, баном (время/навсегда), разбаном и удалением пользователя.
 - Для admin добавлена секция управления render policy: сохранение, откат к одной из 5 последних версий, отображение ENV caps.
 - Для admin добавлена секция управления storage policy: `maxStorageBytesPerUser` + `warnAtPercent`, история версий и rollback.
+- Для admin добавлена секция backup: запрос OTP-кода на email и ручной запуск backup snapshot (`db.sqlite + uploads`, без `outputs`).
 - В поле storage policy (bytes) в UI показывается подсказка перевода введённого значения в `GB` и `MB`.
 - Для admin нет bypass-режима рендера: действуют те же ограничения policy, что и для остальных пользователей.
 

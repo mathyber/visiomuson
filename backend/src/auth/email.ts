@@ -164,3 +164,20 @@ export async function sendPasswordResetEmail(to: string, token: string): Promise
     `,
   });
 }
+
+export async function sendAdminBackupConfirmationEmail(to: string, code: string): Promise<void> {
+  await sendMail({
+    to,
+    subject: `${APP_NAME}: confirm admin backup`,
+    text: `Admin backup confirmation code: ${code}\n\nThis code expires in 10 minutes.\nIf you did not request a backup, ignore this email.`,
+    html: `
+      <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #111827;">
+        <h2 style="margin-bottom: 12px;">Admin backup confirmation</h2>
+        <p>Use this one-time code to confirm backup creation:</p>
+        <p style="font-size: 24px; font-weight: 700; letter-spacing: 0.08em;">${escapeHtml(code)}</p>
+        <p>This code expires in 10 minutes.</p>
+        <p>If you did not request a backup, ignore this email.</p>
+      </div>
+    `,
+  });
+}

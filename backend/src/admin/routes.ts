@@ -1,13 +1,16 @@
 import type { FastifyInstance } from 'fastify';
 import { and, desc, eq, lt, or } from 'drizzle-orm';
+import { createHash, randomInt } from 'node:crypto';
 import { db } from '../db/client.js';
 import { projects, renderJobs, users, userStorageStats } from '../db/schema.js';
 import { authenticate, requireAdmin, requireVerifiedEmail } from '../auth/middleware.js';
 import { deleteUserAccountData } from '../auth/userDeletion.js';
+import { sendAdminBackupConfirmationEmail } from '../auth/email.js';
 import { rollbackRenderPolicy, updateRenderPolicy, getRenderPolicySnapshot, type RenderPolicyConfig } from '../render/policy.js';
 import { extractRenderTechnical } from '../render/jobSummary.js';
 import { getStoragePolicySnapshot, rollbackStoragePolicy, updateStoragePolicy, type StoragePolicyConfig } from '../storage/policy.js';
 import { getUserStorageUsage, recalculateUserStorageStats } from '../storage/stats.js';
+import { createAdminBackupSnapshot } from './backup.js';
 
 interface BanBody {
   durationMinutes?: number;
@@ -36,6 +39,16 @@ interface AdminRenderListQuery {
   limit?: string;
 }
 
+interface AdminBackupCreateBody {
+  code?: string;
+}
+
+const ADMIN_BACKUP_CODE_TTL_MS = 10 * 60 * 1000;
+const ADMIN_BACKUP_REQUEST_COOLDOWN_MS = 60 * 1000;
+const ADMIN_BACKUP_MAX_ATTEMPTS = 5;
+
+let activeBackupPromise: Promise<unknown> | null = null;
+
 function normalizePageLimit(raw: string | undefined, fallback: number, max: number): number {
   const parsed = Number.parseInt(String(raw ?? ''), 10);
   if (!Number.isFinite(parsed) || parsed <= 0) return fallback;
@@ -55,6 +68,14 @@ function parseCursor(raw: string | undefined): { ts: number; id: string } | null
 function encodeCursor(ts: number | null, id: string | null): string | null {
   if (!ts || !id) return null;
   return `${ts}:${id}`;
+}
+
+function hashAdminBackupCode(code: string): string {
+  return createHash('sha256').update(code, 'utf8').digest('hex');
+}
+
+function generateAdminBackupCode(): string {
+  return String(randomInt(0, 1_000_000)).padStart(6, '0');
 }
 
 export default async function adminRoutes(app: FastifyInstance): Promise<void> {
@@ -323,6 +344,161 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
       if (!target) return reply.status(404).send({ error: 'User not found' });
       recalculateUserStorageStats(userId);
       return reply.send({ usage: getUserStorageUsage(userId) });
+    },
+  );
+
+  app.post(
+    '/backup/request',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const userId = request.userId!;
+      const admin = db
+        .select({
+          id: users.id,
+          email: users.email,
+          emailVerified: users.emailVerified,
+          adminBackupCodeRequestedAt: users.adminBackupCodeRequestedAt,
+        })
+        .from(users)
+        .where(eq(users.id, userId))
+        .get();
+      if (!admin) return reply.status(404).send({ error: 'User not found' });
+      if (!admin.emailVerified) {
+        return reply.status(403).send({ error: 'Admin email must be verified to create backups' });
+      }
+
+      const now = Date.now();
+      if (
+        typeof admin.adminBackupCodeRequestedAt === 'number' &&
+        now - admin.adminBackupCodeRequestedAt < ADMIN_BACKUP_REQUEST_COOLDOWN_MS
+      ) {
+        const retryAfterSec = Math.ceil(
+          (ADMIN_BACKUP_REQUEST_COOLDOWN_MS - (now - admin.adminBackupCodeRequestedAt)) / 1000,
+        );
+        reply.header('Retry-After', String(Math.max(1, retryAfterSec)));
+        return reply.status(429).send({ error: 'Backup confirmation already requested recently' });
+      }
+
+      const code = generateAdminBackupCode();
+      const expiresAt = now + ADMIN_BACKUP_CODE_TTL_MS;
+      const codeHash = hashAdminBackupCode(code);
+
+      db.update(users)
+        .set({
+          adminBackupCodeHash: codeHash,
+          adminBackupCodeExpiry: expiresAt,
+          adminBackupCodeRequestedAt: now,
+          adminBackupCodeAttempts: 0,
+        })
+        .where(eq(users.id, userId))
+        .run();
+
+      try {
+        await sendAdminBackupConfirmationEmail(admin.email, code);
+      } catch (error) {
+        db.update(users)
+          .set({
+            adminBackupCodeHash: null,
+            adminBackupCodeExpiry: null,
+            adminBackupCodeRequestedAt: null,
+            adminBackupCodeAttempts: 0,
+          })
+          .where(eq(users.id, userId))
+          .run();
+        request.log.error({ err: error, userId, email: admin.email }, 'Failed to send admin backup confirmation');
+        return reply.status(502).send({ error: 'Failed to send backup confirmation email' });
+      }
+
+      return reply.send({ ok: true, expiresAt });
+    },
+  );
+
+  app.post<{ Body: AdminBackupCreateBody }>(
+    '/backup/create',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const userId = request.userId!;
+      const code = request.body?.code?.trim();
+
+      if (!code || !/^\d{6}$/.test(code)) {
+        return reply.status(400).send({ error: 'Valid 6-digit code is required' });
+      }
+
+      const admin = db
+        .select({
+          id: users.id,
+          emailVerified: users.emailVerified,
+          adminBackupCodeHash: users.adminBackupCodeHash,
+          adminBackupCodeExpiry: users.adminBackupCodeExpiry,
+          adminBackupCodeAttempts: users.adminBackupCodeAttempts,
+        })
+        .from(users)
+        .where(eq(users.id, userId))
+        .get();
+      if (!admin) return reply.status(404).send({ error: 'User not found' });
+      if (!admin.emailVerified) {
+        return reply.status(403).send({ error: 'Admin email must be verified to create backups' });
+      }
+
+      const now = Date.now();
+      if (!admin.adminBackupCodeHash || !admin.adminBackupCodeExpiry) {
+        return reply.status(400).send({ error: 'Backup confirmation is required. Request a new code.' });
+      }
+      if (now > admin.adminBackupCodeExpiry) {
+        db.update(users)
+          .set({
+            adminBackupCodeHash: null,
+            adminBackupCodeExpiry: null,
+            adminBackupCodeRequestedAt: null,
+            adminBackupCodeAttempts: 0,
+          })
+          .where(eq(users.id, userId))
+          .run();
+        return reply.status(400).send({ error: 'Backup confirmation code expired. Request a new code.' });
+      }
+      if ((admin.adminBackupCodeAttempts ?? 0) >= ADMIN_BACKUP_MAX_ATTEMPTS) {
+        return reply.status(429).send({ error: 'Too many invalid attempts. Request a new backup code.' });
+      }
+
+      const expectedHash = admin.adminBackupCodeHash;
+      const actualHash = hashAdminBackupCode(code);
+      if (expectedHash !== actualHash) {
+        db.update(users)
+          .set({
+            adminBackupCodeAttempts: (admin.adminBackupCodeAttempts ?? 0) + 1,
+          })
+          .where(eq(users.id, userId))
+          .run();
+        return reply.status(401).send({ error: 'Invalid backup confirmation code' });
+      }
+
+      if (activeBackupPromise) {
+        return reply.status(409).send({ error: 'Another backup is already running' });
+      }
+
+      db.update(users)
+        .set({
+          adminBackupCodeHash: null,
+          adminBackupCodeExpiry: null,
+          adminBackupCodeRequestedAt: null,
+          adminBackupCodeAttempts: 0,
+        })
+        .where(eq(users.id, userId))
+        .run();
+
+      const backupPromise = createAdminBackupSnapshot(userId);
+      activeBackupPromise = backupPromise;
+      try {
+        const result = await backupPromise;
+        return reply.send({ ok: true, backup: result });
+      } catch (error) {
+        request.log.error({ err: error, userId }, 'Admin backup creation failed');
+        return reply.status(500).send({ error: 'Failed to create backup snapshot' });
+      } finally {
+        if (activeBackupPromise === backupPromise) {
+          activeBackupPromise = null;
+        }
+      }
     },
   );
 }

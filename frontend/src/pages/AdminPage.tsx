@@ -1,10 +1,11 @@
 import { useSearchParams } from 'react-router-dom';
-import { Film, Settings, Users, HardDrive } from 'lucide-react';
+import { Film, Settings, Users, HardDrive, Archive } from 'lucide-react';
 import AppTabNav from '../components/AppTabNav.js';
 import AdminUsersTab from './app/AdminUsersTab.js';
 import AdminRendersTab from './app/AdminRendersTab.js';
 import AdminRenderPolicyTab from './app/AdminRenderPolicyTab.js';
 import AdminStoragePolicyTab from './app/AdminStoragePolicyTab.js';
+import AdminBackupTab from './app/AdminBackupTab.js';
 import type { TabDef } from './app/tabs.js';
 
 const TAB_PARAM = 'tab';
@@ -15,6 +16,7 @@ const ADMIN_PAGE_TABS: readonly TabDef[] = [
   { id: 'renders', labelKey: 'adminPageRendersTab', icon: Film, component: AdminRendersTab },
   { id: 'render-policy', labelKey: 'adminPageRenderPolicyTab', icon: Settings, component: AdminRenderPolicyTab },
   { id: 'storage-policy', labelKey: 'adminPageStoragePolicyTab', icon: HardDrive, component: AdminStoragePolicyTab },
+  { id: 'backup', labelKey: 'adminPageBackupTab', icon: Archive, component: AdminBackupTab },
 ];
 
 export default function AdminPage() {
