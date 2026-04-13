@@ -5,6 +5,7 @@ import { api, type ProjectSummary } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
 import Loader from '../../components/Loader.js';
+import TabContentBlock from '../../components/TabContentBlock.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
 const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
@@ -89,84 +90,74 @@ export default function ProjectsTab() {
   };
 
   return (
-    <div className="dashboard">
-      <div className="dashboard-header">
-        <h1 className="dashboard-title">{t('myProjects')}</h1>
-      </div>
-
-      {loading && (
-        <div className="dashboard-empty">
-          <Loader label={t('loading')} />
-        </div>
-      )}
-
-      {!loading && (
-        <>
-          <div className="dashboard-grid">
-            <div
-              className="project-card project-card--new"
-              onClick={handleNewProject}
-              role="button"
-              tabIndex={0}
-              onKeyDown={e => e.key === 'Enter' && handleNewProject()}
-            >
-              <FilePlus size={24} strokeWidth={1.4} />
-              <span>{t('newProject')}</span>
-            </div>
-
-            {projects.map(p => (
-              <div
-                key={p.id}
-                className="project-card"
-                onClick={() => handleOpen(p.id)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={e => e.key === 'Enter' && handleOpen(p.id)}
-              >
-                {p.thumbnailUrl && (
-                  <img
-                    className="project-card-thumb"
-                    src={p.thumbnailUrl}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                  />
-                )}
-                <div className="project-card-body">
-                  <div className="project-card-name">{p.name || t('untitledProject')}</div>
-                  {p.audioFileName && (
-                    <div className="project-card-meta">
-                      <Music size={12} />
-                      <span>{p.audioFileName}</span>
-                    </div>
-                  )}
-                </div>
-                <div className="project-card-footer">
-                  <div className="project-card-meta">
-                    <Clock size={12} />
-                    <span>{formatDate(p.updatedAt)}, {formatTime(p.updatedAt)}</span>
-                  </div>
-                  <button
-                    className="project-card-delete btn-icon"
-                    title={t('deleteProjectTitle')}
-                    onClick={e => { e.stopPropagation(); setDeleteTarget(p); }}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              </div>
-            ))}
+    <TabContentBlock
+      label="myProjects"
+      loading={loading}
+    >
+      <>
+        <div className="dashboard-grid">
+          <div
+            className="project-card project-card--new"
+            onClick={handleNewProject}
+            role="button"
+            tabIndex={0}
+            onKeyDown={e => e.key === 'Enter' && handleNewProject()}
+          >
+            <FilePlus size={24} strokeWidth={1.4} />
+            <span>{t('newProject')}</span>
           </div>
 
-          {(loadingMore || nextCursor) && (
-            <div className="dashboard-load-more">
-              {loadingMore && <Loader label={t('loading')} compact />}
-              <div ref={sentinelRef} className="dashboard-sentinel" aria-hidden="true" />
+          {projects.map(p => (
+            <div
+              key={p.id}
+              className="project-card"
+              onClick={() => handleOpen(p.id)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={e => e.key === 'Enter' && handleOpen(p.id)}
+            >
+              {p.thumbnailUrl && (
+                <img
+                  className="project-card-thumb"
+                  src={p.thumbnailUrl}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                />
+              )}
+              <div className="project-card-body">
+                <div className="project-card-name">{p.name || t('untitledProject')}</div>
+                {p.audioFileName && (
+                  <div className="project-card-meta">
+                    <Music size={12} />
+                    <span>{p.audioFileName}</span>
+                  </div>
+                )}
+              </div>
+              <div className="project-card-footer">
+                <div className="project-card-meta">
+                  <Clock size={12} />
+                  <span>{formatDate(p.updatedAt)}, {formatTime(p.updatedAt)}</span>
+                </div>
+                <button
+                  className="project-card-delete btn-icon"
+                  title={t('deleteProjectTitle')}
+                  onClick={e => { e.stopPropagation(); setDeleteTarget(p); }}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
             </div>
-          )}
-        </>
-      )}
+          ))}
+        </div>
 
+        {(loadingMore || nextCursor) && (
+          <div className="dashboard-load-more">
+            {loadingMore && <Loader label={t('loading')} compact />}
+            <div ref={sentinelRef} className="dashboard-sentinel" aria-hidden="true" />
+          </div>
+        )}
+      </>
       {deleteTarget && (
         <Suspense fallback={null}>
           <Modal title={t('deleteProjectTitle')} onClose={() => setDeleteTarget(null)}>
@@ -182,6 +173,6 @@ export default function ProjectsTab() {
           </Modal>
         </Suspense>
       )}
-    </div>
+    </TabContentBlock>
   );
 }

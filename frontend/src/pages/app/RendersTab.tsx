@@ -4,6 +4,7 @@ import { api, type RenderListItem } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
 import Loader from '../../components/Loader.js';
+import TabContentBlock from '../../components/TabContentBlock.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
 const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
@@ -134,26 +135,13 @@ export default function RendersTab() {
   };
 
   return (
-    <div className="dashboard">
-      <div className="dashboard-header">
-        <h1 className="dashboard-title">{t('tabRenders')}</h1>
-      </div>
-      <div className="renders-info">
-        <p>{t('rendersInfoTtl')} {t('rendersInfoDelete')}</p>
-      </div>
-
-      {loading && (
-        <div className="dashboard-empty">
-          <Loader label={t('loading')} />
-        </div>
-      )}
-
-      {!loading && items.length === 0 && (
-        <div className="dashboard-empty">{t('noRenders')}</div>
-      )}
-
-      {!loading && items.length > 0 && (
-        <>
+    <TabContentBlock
+      label="tabRenders"
+      loading={loading}
+      noData={items.length === 0 && t('noRenders')}
+      description={`${t('rendersInfoTtl')} ${t('rendersInfoDelete')}`}
+    >
+      <>
           <div className="renders-list">
             {items.map((item) => {
               const isActive = item.status === 'queued' || item.status === 'processing';
@@ -252,9 +240,7 @@ export default function RendersTab() {
             </div>
           )}
         </>
-      )}
-
-      {deleteTarget && (
+        {deleteTarget && (
         <Suspense fallback={null}>
           <Modal title={t('renderDeleteTitle')} onClose={() => setDeleteTarget(null)}>
             <DangerConfirmContent
@@ -269,6 +255,6 @@ export default function RendersTab() {
           </Modal>
         </Suspense>
       )}
-    </div>
-  );
+    </TabContentBlock>
+  )
 }
