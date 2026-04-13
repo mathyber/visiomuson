@@ -1,7 +1,7 @@
 ﻿import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { api, type AdminUser } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
-import Loader from '../../components/Loader.js';
+import TabContentBlock from '../../components/TabContentBlock.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
 const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
@@ -100,22 +100,16 @@ export default function AdminUsersTab() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="dashboard-empty">
-        <Loader label={t('loading')} />
-      </div>
-    );
-  }
-
   return (
-    <div className="dashboard admin-users-tab">
-      <div className="dashboard-header admin-users-header">
-        <h1 className="dashboard-title">{t('adminUsersTitle')}</h1>
-        <button className="btn" onClick={() => void loadUsers()}>{t('adminUsersRefresh')}</button>
-      </div>
-      <p className="admin-users-meta">{t('adminUsersRegularCount')}: {regularUsersCount}</p>
-      {error && <div className="auth-error">{error}</div>}
+    <TabContentBlock
+      label='adminUsersTitle'
+      loading={loading}
+      noData={users.length === 0 && t('adminUsersNoUsers')}
+      onClickButton={() => void loadUsers()}
+      buttonLabel='adminUsersRefresh'
+      description={`${t('adminUsersRegularCount')}: ${regularUsersCount}`}
+      error={error}
+    >
       <div className="admin-users-table-wrap">
         <table className="admin-users-table">
           <thead>
@@ -184,6 +178,6 @@ export default function AdminUsersTab() {
           </Modal>
         </Suspense>
       )}
-    </div>
+    </TabContentBlock>
   );
 }

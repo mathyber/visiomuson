@@ -7,6 +7,9 @@ type TabContentBlockProps = {
     loading?: boolean;
     noData?: boolean | React.ReactNode;
     description?: string | React.ReactNode;
+    onClickButton?: () => void;
+    buttonLabel?: TranslationKey;
+    error?: string
 };
 
 export default function TabContentBlock(
@@ -16,6 +19,9 @@ export default function TabContentBlock(
         loading = false,
         noData = false,
         description,
+        onClickButton,
+        buttonLabel,
+        error
     }: TabContentBlockProps
 ) {
     const { t } = useT();
@@ -24,15 +30,31 @@ export default function TabContentBlock(
         <div className="tab-content-block">
             <div className="tab-content-block-header">
                 <h1 className="tab-content-block-title">{t(label)}</h1>
+                {
+                    (onClickButton && buttonLabel) && <button
+                        className="btn"
+                        onClick={onClickButton}
+                    >
+                        {t(buttonLabel)}
+                    </button>
+                }
             </div>
-            {description && <p className="tab-content-block-description">{description}</p>}
-            {(loading || !!noData) ?
-                <div className="tab-content-block-empty">
-                    {loading ? (
-                        <Loader label={t('loading')} />
-                    ) : noData}
-                </div>
-                : children
+            {
+                description && <p className="tab-content-block-description">
+                    {description}
+                </p>
+            }
+            {
+                error && <div className="auth-error">{error}</div>
+            }
+            {
+                (loading || !!noData) ?
+                    <div className="tab-content-block-empty">
+                        {loading ? (
+                            <Loader label={t('loading')} />
+                        ) : noData}
+                    </div>
+                    : children
             }
         </div>
     );

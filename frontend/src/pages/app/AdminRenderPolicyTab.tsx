@@ -1,7 +1,7 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
 import { api, type RenderPolicyConfig, type RenderPolicySnapshot } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
-import Loader from '../../components/Loader.js';
+import TabContentBlock from '../../components/TabContentBlock.js';
 
 function policyFieldLabels(t: (key: import('../../i18n/index.js').TranslationKey) => string): Record<keyof RenderPolicyConfig, string> {
   return {
@@ -88,24 +88,15 @@ export default function AdminRenderPolicyTab() {
     }
   };
 
-  if (policyLoading) {
-    return (
-      <div className="dashboard-empty">
-        <Loader label={t('loading')} />
-      </div>
-    );
-  }
-
   return (
-    <div className="dashboard admin-render-policy-tab">
-      <div className="dashboard-header admin-users-header">
-        <h1 className="dashboard-title">{t('adminPolicyTitle')}</h1>
-        <button className="btn" onClick={() => void loadPolicy()} disabled={policySaving}>
-          {t('adminPolicyRefresh')}
-        </button>
-      </div>
-      <p className="admin-users-meta">{t('adminPolicySubtitle')}</p>
-
+    <TabContentBlock
+      label='adminPolicyTitle'
+      loading={policyLoading}
+      error={policyError}
+      description={t('adminPolicySubtitle')}
+      onClickButton={() => void loadPolicy()}
+      buttonLabel='adminPolicyRefresh'
+    >
       <section className="profile-section admin-policy-section">
         <div className="profile-section-header">
           <span>{t('adminPolicyLimitsHeader')}</span>
@@ -192,6 +183,6 @@ export default function AdminRenderPolicyTab() {
           )}
         </div>
       </section>
-    </div>
+    </TabContentBlock>
   );
 }

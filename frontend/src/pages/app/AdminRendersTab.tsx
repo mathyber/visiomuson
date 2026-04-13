@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { api, type AdminRenderListItem } from '../../api/client.js';
-import { useT } from '../../i18n/index.js';
+import { TranslationKey, useT } from '../../i18n/index.js';
 import Loader from '../../components/Loader.js';
+import TabContentBlock from '../../components/TabContentBlock.js';
 
 const PAGE_SIZE = 50;
 
@@ -171,40 +172,52 @@ export default function AdminRendersTab() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="dashboard-empty">
-        <Loader label={t('loading')} />
-      </div>
-    );
+  type adminRendersSummaryItem = {
+    label: TranslationKey;
+    value: number;
   }
 
+  const adminRendersSummary: adminRendersSummaryItem[] = [
+    {
+      label: 'adminRendersTotal',
+      value: items.length,
+    },
+    {
+      label: 'adminRendersActive',
+      value: summary.active,
+    },
+    {
+      label: 'adminRendersQueued',
+      value: summary.queued,
+    },
+    {
+      label: 'adminRendersProcessing',
+      value: summary.processing,
+    },
+    {
+      label: 'adminRendersUsers',
+      value: summary.users,
+    },
+  ] 
+
   return (
-    <div className="dashboard admin-renders-tab">
-      <div className="dashboard-header">
-        <h1 className="dashboard-title">{t('adminRendersTitle')}</h1>
-        <button className="btn" onClick={() => void loadRenders({ limit: Math.max(itemsRef.current.length, PAGE_SIZE) })}>
-          {t('adminRendersRefresh')}
-        </button>
-      </div>
-      <p className="admin-renders-subtitle">{t('adminRendersSubtitle')}</p>
-
+    <TabContentBlock
+      label="tabRenders"
+      loading={loading}
+      noData={items.length === 0 && t('adminRendersNoJobs')}
+      description={t('adminRendersSubtitle')}
+      error={error}
+      onClickButton={() => void loadRenders({ limit: Math.max(itemsRef.current.length, PAGE_SIZE)})}
+      buttonLabel='adminRendersRefresh'
+    >
       <div className="admin-renders-summary">
-        <span className="admin-renders-summary-pill">{t('adminRendersTotal')}: {items.length}</span>
-        <span className="admin-renders-summary-pill">{t('adminRendersActive')}: {summary.active}</span>
-        <span className="admin-renders-summary-pill">{t('adminRendersQueued')}: {summary.queued}</span>
-        <span className="admin-renders-summary-pill">{t('adminRendersProcessing')}: {summary.processing}</span>
-        <span className="admin-renders-summary-pill">{t('adminRendersUsers')}: {summary.users}</span>
+        {
+          adminRendersSummary.map((item) => (
+            <span key={item.label} className="admin-renders-summary-pill">{t(item.label)}: {item.value}</span>
+          ))
+        }
       </div>
-
-      {error && <div className="auth-error">{error}</div>}
-
-      {!loading && items.length === 0 && (
-        <div className="dashboard-empty">{t('adminRendersNoJobs')}</div>
-      )}
-
-      {items.length > 0 && (
-        <>
+              <>
           <div className="admin-renders-list">
             {items.map((item) => {
               const technical = item.technical.filter(Boolean);
@@ -269,7 +282,6 @@ export default function AdminRendersTab() {
             </div>
           )}
         </>
-      )}
-    </div>
+    </TabContentBlock>
   );
 }
