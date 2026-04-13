@@ -12,7 +12,8 @@ export default function AppPage() {
   const { t } = useT();
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tabs = user?.emailVerified === false
+  const isRestrictedUnverifiedUser = user?.emailVerified === false && user.role !== 'admin';
+  const tabs = isRestrictedUnverifiedUser
     ? getAppTabs().filter((tab) => tab.id === 'profile')
     : getAppTabs();
 
@@ -20,10 +21,10 @@ export default function AppPage() {
   const activeTab = tabs.find(t => t.id === rawTab) ?? tabs[0];
 
   useEffect(() => {
-    if (user?.emailVerified === false && rawTab !== 'profile') {
+    if (isRestrictedUnverifiedUser && rawTab !== 'profile') {
       setSearchParams({ [TAB_PARAM]: 'profile' }, { replace: true });
     }
-  }, [rawTab, setSearchParams, user]);
+  }, [isRestrictedUnverifiedUser, rawTab, setSearchParams]);
 
   const handleSelect = (id: string) => {
     setSearchParams({ [TAB_PARAM]: id }, { replace: true });

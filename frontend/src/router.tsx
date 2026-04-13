@@ -45,7 +45,7 @@ function AdminLayout() {
   const { user, loading } = useAuth();
   if (loading) return null;
   if (!user) return <Navigate to="/" replace />;
-  if (user.emailVerified === false) return <Navigate to="/app?tab=profile" replace />;
+  if (user.emailVerified === false && user.role !== 'admin') return <Navigate to="/app?tab=profile" replace />;
   if (user.role !== 'admin') return <Navigate to="/app" replace />;
   return <Outlet />;
 }

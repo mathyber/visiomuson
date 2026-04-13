@@ -161,6 +161,9 @@ export async function requireVerifiedEmail(
     await reply.status(401).send({ error: 'Unauthorized' });
     return;
   }
+  if (request.userRole === 'admin') {
+    return;
+  }
   if (!request.userEmailVerified) {
     await reply.status(403).send({
       error: 'Please verify your email before using app features.',

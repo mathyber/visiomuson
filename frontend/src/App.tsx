@@ -167,7 +167,7 @@ export default function App() {
 
   useEffect(() => {
     if (authLoading) return;
-    if (user?.emailVerified === false) {
+    if (user?.emailVerified === false && user.role !== 'admin') {
       navigate('/app?tab=profile', { replace: true });
     }
   }, [authLoading, navigate, user]);
