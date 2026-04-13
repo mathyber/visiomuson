@@ -16,6 +16,7 @@
   --text: #ffffff;
   --text-dim: #a5a5a5;
   --danger: #ff4466;
+  --warning: #f5c542;
   --border: #383838;
   --border-strong: #696969;
   --control-h: 24px;
@@ -35,6 +36,7 @@
   --text: #111111;
   --text-dim: #555555;
   --danger: #cc2244;
+  --warning: #a17400;
   --border: #cccccc;
   --border-strong: #999999;
 }
@@ -51,6 +53,7 @@
   --text: #ffffff;
   --text-dim: #b8b8b8;
   --danger: #cc2244;
+  --warning: #f5c542;
   --border: #0066ff36;
   --border-strong: #00ccffd8;
 }
@@ -67,6 +70,7 @@
   --text: #ffffff;
   --text-dim: #666666;
   --danger: #ff4466;
+  --warning: #f5c542;
   --border: #111111;
   --border-strong: #2a2a2a;
 }
@@ -1766,6 +1770,10 @@ select:focus {
   border-color: color-mix(in srgb, var(--danger) 30%, var(--border));
 }
 
+.profile-section--warning {
+  border-color: color-mix(in srgb, var(--warning) 30%, var(--border));
+}
+
 .profile-section-header {
   display: flex;
   align-items: center;
@@ -1782,6 +1790,11 @@ select:focus {
 .profile-section--danger .profile-section-header {
   color: var(--danger);
   border-bottom-color: color-mix(in srgb, var(--danger) 30%, var(--border));
+}
+
+.profile-section--warning .profile-section-header {
+  color: var(--warning);
+  border-bottom-color: color-mix(in srgb, var(--warning) 30%, var(--border));
 }
 
 .profile-form {

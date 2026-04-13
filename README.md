@@ -1,5 +1,13 @@
 # visiomuson
 
+## Email Verification Requirement
+
+- For regular users, verified email is required before access to projects, renders, and editor routes.
+- While `emailVerified = false`, a regular user is limited to profile and account actions (including resend verification email).
+- Admin users (`role = admin`) are not blocked by unverified email status.
+- Enforcement is done on backend via `requireVerifiedEmail` and mirrored on frontend via route/tab guards.
+
+
 ## Запуск
 
 ### В режиме разработки (HMR)

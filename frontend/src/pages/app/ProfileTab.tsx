@@ -132,15 +132,17 @@ export default function ProfileTab() {
       </div>
 
       {!user.emailVerified && (
-        <section className="profile-section">
+        <section className="profile-section profile-section--warning">
           <div className="profile-section-header">
-            <ShieldCheck size={13} strokeWidth={2} />
+            <Mail size={13} strokeWidth={2} />
             <span>{t('emailVerificationRequiredTitle')}</span>
           </div>
-          <div className="auth-notice">{t('emailVerificationRequiredBody')}</div>
-          <button className="btn-full" onClick={handleResendVerification} disabled={resendingVerification}>
-            {resendingVerification ? '...' : t('resendVerification')}
-          </button>
+          <div className="profile-form">
+            <div className="auth-notice">{t('emailVerificationRequiredBody')}</div>
+            <button className="btn-full" onClick={handleResendVerification} disabled={resendingVerification}>
+              {resendingVerification ? '...' : t('resendVerification')}
+            </button>
+          </div>
         </section>
       )}
 

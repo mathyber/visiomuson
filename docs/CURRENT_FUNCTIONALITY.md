@@ -362,6 +362,13 @@ Visiomuson — веб-приложение для создания аудиор�
 
 ---
 
+### 8.5 Email verification gate
+- Regular users (`role = user`) must verify email before they can use projects, renders, and editor routes.
+- While `emailVerified = false`, only profile and account-related actions remain available.
+- Protected backend features return `403` with `errorCode: EMAIL_NOT_VERIFIED`.
+- Admin users (`role = admin`) are not blocked by unverified email status.
+
+---
 ## 9. Backend API
 
 ### Auth (`/api/auth/*`)
