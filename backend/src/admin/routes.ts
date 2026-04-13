@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { and, desc, eq, lt, or } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { projects, renderJobs, users } from '../db/schema.js';
+import { projects, renderJobs, users, userStorageStats } from '../db/schema.js';
 import { authenticate, requireAdmin, requireVerifiedEmail } from '../auth/middleware.js';
 import { deleteUserAccountData } from '../auth/userDeletion.js';
 import { rollbackRenderPolicy, updateRenderPolicy, getRenderPolicySnapshot, type RenderPolicyConfig } from '../render/policy.js';
@@ -68,16 +68,27 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
         createdAt: users.createdAt,
         banPermanent: users.banPermanent,
         bannedUntil: users.bannedUntil,
+        storageUsedBytes: userStorageStats.totalBytes,
+        projectMediaBytes: userStorageStats.projectMediaBytes,
+        renderOutputsBytes: userStorageStats.renderOutputsBytes,
       })
       .from(users)
+      .leftJoin(userStorageStats, eq(userStorageStats.userId, users.id))
       .orderBy(desc(users.createdAt))
       .all();
 
+    const mappedUsers = allUsers.map((user) => ({
+      ...user,
+      role: user.role === 'admin' ? 'admin' : 'user',
+      storageUsedBytes: Math.max(0, user.storageUsedBytes ?? 0),
+      projectMediaBytes: Math.max(0, user.projectMediaBytes ?? 0),
+      renderOutputsBytes: Math.max(0, user.renderOutputsBytes ?? 0),
+    }));
+    const totalStorageUsedBytes = mappedUsers.reduce((sum, user) => sum + user.storageUsedBytes, 0);
+
     return reply.send({
-      users: allUsers.map((user) => ({
-        ...user,
-        role: user.role === 'admin' ? 'admin' : 'user',
-      })),
+      users: mappedUsers,
+      totalStorageUsedBytes,
     });
   });
 

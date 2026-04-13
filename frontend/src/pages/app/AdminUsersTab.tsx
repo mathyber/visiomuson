@@ -2,6 +2,7 @@
 import { api, type AdminUser } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
+import { formatBytes } from '../../utils/formatBytes.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
 const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
@@ -18,6 +19,7 @@ export default function AdminUsersTab() {
   const { t } = useT();
 
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const [totalStorageUsedBytes, setTotalStorageUsedBytes] = useState(0);
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
@@ -30,6 +32,7 @@ export default function AdminUsersTab() {
     try {
       const response = await api.admin.listUsers();
       setUsers(response.users);
+      setTotalStorageUsedBytes(Math.max(0, response.totalStorageUsedBytes ?? 0));
     } catch (err) {
       setError(err instanceof Error ? err.message : t('adminUsersLoadFailed'));
     } finally {
@@ -107,7 +110,7 @@ export default function AdminUsersTab() {
       noData={users.length === 0 && t('adminUsersNoUsers')}
       onClickButton={() => void loadUsers()}
       buttonLabel='adminUsersRefresh'
-      description={`${t('adminUsersRegularCount')}: ${regularUsersCount}`}
+      description={`${t('adminUsersRegularCount')}: ${regularUsersCount} · ${t('adminUsersTotalStorage')}: ${formatBytes(totalStorageUsedBytes)}`}
       error={error}
     >
       <div className="admin-users-table-wrap">
@@ -118,6 +121,7 @@ export default function AdminUsersTab() {
               <th>{t('adminUsersRole')}</th>
               <th>{t('adminUsersVerified')}</th>
               <th>{t('adminUsersBan')}</th>
+              <th>{t('adminUsersStorage')}</th>
               <th>{t('adminUsersCreated')}</th>
               <th>{t('adminUsersActions')}</th>
             </tr>
@@ -131,6 +135,9 @@ export default function AdminUsersTab() {
                   <td>{isAdmin ? t('adminUsersRoleAdmin') : t('adminUsersRoleUser')}</td>
                   <td>{user.emailVerified ? t('adminUsersYes') : t('adminUsersNo')}</td>
                   <td>{formatBan(user, { forever: t('adminUsersBanForever'), none: t('adminUsersNo') })}</td>
+                  <td title={`${t('storageProjectMedia')}: ${formatBytes(user.projectMediaBytes)} · ${t('storageRenderOutputs')}: ${formatBytes(user.renderOutputsBytes)}`}>
+                    {formatBytes(user.storageUsedBytes)}
+                  </td>
                   <td>{new Date(user.createdAt).toLocaleString()}</td>
                   <td>
                     {isAdmin ? (

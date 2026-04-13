@@ -131,7 +131,7 @@ export const api = {
       }),
   },
   admin: {
-    listUsers: () => request<{ users: AdminUser[] }>('/api/admin/users'),
+    listUsers: () => request<{ users: AdminUser[]; totalStorageUsedBytes: number }>('/api/admin/users'),
     listRenders: (params?: PaginationParams) =>
       request<AdminRenderListResponse>(withQuery('/api/admin/renders', {
         cursor: params?.cursor,
@@ -391,6 +391,9 @@ export interface AdminUser {
   createdAt: number;
   bannedUntil: number | null;
   banPermanent: boolean;
+  storageUsedBytes: number;
+  projectMediaBytes: number;
+  renderOutputsBytes: number;
 }
 
 export interface RenderPolicyConfig {
