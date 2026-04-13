@@ -384,6 +384,16 @@ const translations = {
     mustAgreeToPolicy: 'You must agree to the Privacy Policy to register.',
     accountSettings: 'Account',
     yourEmail: 'Email',
+    profileLegalSectionTitle: 'Legal & Privacy',
+    profileLegalPrivacyPolicy: 'Privacy Policy',
+    profileLegalTerms: 'Terms of Service',
+    profileLegalCookies: 'Cookie Policy',
+    profileLegalDataSubjectRights: 'Data Subject Rights',
+    profileLegalSecurity: 'Security',
+    profileLegalCopyright: 'Copyright',
+    profileChangeEmailHint: 'The new address becomes your primary email only after you confirm it from the email link.',
+    profilePendingEmailPrefix: 'Pending email change:',
+    profilePendingEmailSuffix: 'Your current address stays active until you open the confirmation link from that email.',
     changeEmailSection: 'Change Email',
     changePasswordSection: 'Change Password',
     storageSectionTitle: 'Storage',
@@ -766,6 +776,16 @@ const translations = {
     mustAgreeToPolicy: 'Необходимо принять Политику конфиденциальности.',
     accountSettings: 'Аккаунт',
     yourEmail: 'Email',
+    profileLegalSectionTitle: 'Право и конфиденциальность',
+    profileLegalPrivacyPolicy: 'Политика конфиденциальности',
+    profileLegalTerms: 'Условия использования',
+    profileLegalCookies: 'Политика cookie',
+    profileLegalDataSubjectRights: 'Права субъекта данных',
+    profileLegalSecurity: 'Безопасность',
+    profileLegalCopyright: 'Авторские права',
+    profileChangeEmailHint: 'Новый адрес станет основным только после подтверждения по ссылке из письма.',
+    profilePendingEmailPrefix: 'Новый email ожидает подтверждения:',
+    profilePendingEmailSuffix: 'Текущий адрес останется активным, пока вы не откроете ссылку из письма.',
     changeEmailSection: 'Сменить email',
     changePasswordSection: 'Сменить пароль',
     storageSectionTitle: 'Хранилище',
@@ -821,5 +841,3 @@ export function LangProvider({ children }: { children: ReactNode }) {
 export function useT() {
   return useContext(LangContext);
 }
-
-

@@ -11,7 +11,7 @@ import { formatBytes } from '../../utils/formatBytes.js';
 const DeleteAccountModal = lazy(() => import('../../components/DeleteAccountModal.js'));
 
 export default function ProfileTab() {
-  const { lang, t } = useT();
+  const { t } = useT();
   const { user, logout, refreshUser } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -129,21 +129,19 @@ export default function ProfileTab() {
 
   if (!user) return null;
 
-  const legalSectionTitle = lang === 'ru' ? 'Legal & Privacy' : 'Legal & Privacy';
+  const legalSectionTitle = t('profileLegalSectionTitle');
   const usagePercent = storageUsage?.usagePercent ?? 0;
   const usageFill = Math.max(0, Math.min(100, usagePercent));
   const pendingEmailNotice = user.pendingEmail
-    ? lang === 'ru'
-      ? `Новый email ожидает подтверждения: ${user.pendingEmail}. Текущий адрес останется активным, пока вы не откроете ссылку из письма.`
-      : `Pending email change: ${user.pendingEmail}. Your current address stays active until you open the confirmation link from that email.`
+    ? `${t('profilePendingEmailPrefix')} ${user.pendingEmail}. ${t('profilePendingEmailSuffix')}`
     : null;
   const legalLinks = [
-    { to: '/privacy', label: 'Privacy Policy' },
-    { to: '/terms', label: 'Terms of Service' },
-    { to: '/cookies', label: 'Cookie Policy' },
-    { to: '/data-rights', label: lang === 'ru' ? 'Права субъекта данных' : 'Data Subject Rights' },
-    { to: '/security', label: 'Security' },
-    { to: '/copyright', label: lang === 'ru' ? 'Авторские права' : 'Copyright' },
+    { to: '/privacy', label: t('profileLegalPrivacyPolicy') },
+    { to: '/terms', label: t('profileLegalTerms') },
+    { to: '/cookies', label: t('profileLegalCookies') },
+    { to: '/data-rights', label: t('profileLegalDataSubjectRights') },
+    { to: '/security', label: t('profileLegalSecurity') },
+    { to: '/copyright', label: t('profileLegalCopyright') },
   ];
 
   return (
@@ -272,9 +270,7 @@ export default function ProfileTab() {
           </div>
           <form className="profile-form" onSubmit={handleChangeEmail}>
             <div className="auth-notice">
-              {lang === 'ru'
-                ? 'Новый адрес станет основным только после подтверждения по ссылке из письма.'
-                : 'The new address becomes your primary email only after you confirm it from the email link.'}
+              {t('profileChangeEmailHint')}
             </div>
             {pendingEmailNotice && <div className="auth-notice">{pendingEmailNotice}</div>}
             <div className="profile-field">
@@ -354,3 +350,4 @@ export default function ProfileTab() {
     </TabContentBlock>
   )
 }
+
