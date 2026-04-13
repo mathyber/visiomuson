@@ -58,6 +58,7 @@
   - миграции не проверяются автоматически в staging-процессе каждого релиза
 - Что сделать:
   - формализовать deploy/rollback runbook с обязательным шагом `migrate`
+  - вести минимальный сценарий по документу: `docs/DEPLOY_ROLLBACK_MINIMUM.ru.md`
   - добавить проверку миграций в release pipeline
 
 ### 5. Настроить backups и recovery для SQLite и файлового хранилища
@@ -324,6 +325,7 @@
 4. Проверка deployment contract на проде
    - Прогнать полный сценарий: `build -> migrate -> restart web -> restart worker -> smoke`.
    - Проверить rollback в условиях реального окружения.
+   - Критерии закрытия: см. `docs/DEPLOY_ROLLBACK_MINIMUM.ru.md`.
 
 5. Staging, близкий к production
    - Поднять staging-окружение максимально похожее на прод.
