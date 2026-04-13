@@ -40,15 +40,35 @@ jobs:
             WORKER_SERVICE="visiomuson-worker@deploy"
             WEB_PORT="43119"
             PUBLIC_HEALTH_URL="https://visiomuson.com/api/health"
+            NPM_CACHE_DIR="$APP_DIR/.npm-cache"
 
             cd "$APP_DIR"
 
             git checkout main
             git pull --ff-only origin main
 
-            npm ci
-            npm --prefix frontend ci
-            npm --prefix backend ci --include=dev
+            mkdir -p "$NPM_CACHE_DIR"
+
+            run_npm_ci() {
+              local target_dir="$1"
+              shift
+
+              cd "$target_dir"
+              if npm ci --cache "$NPM_CACHE_DIR" --prefer-online "$@"; then
+                cd "$APP_DIR"
+                return 0
+              fi
+
+              echo "WARN: npm ci failed in $target_dir. Cleaning npm cache and retrying once."
+              rm -rf node_modules
+              npm cache clean --force --cache "$NPM_CACHE_DIR"
+              npm ci --cache "$NPM_CACHE_DIR" --prefer-online "$@"
+              cd "$APP_DIR"
+            }
+
+            run_npm_ci "$APP_DIR"
+            run_npm_ci "$APP_DIR/frontend"
+            run_npm_ci "$APP_DIR/backend" --include=dev
 
             npm --prefix frontend run build
             npm --prefix backend run build
