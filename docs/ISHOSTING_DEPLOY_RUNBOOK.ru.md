@@ -282,9 +282,9 @@ jobs:
 
 ## 11. Важные проектные нюансы
 
-1. В текущем коде нет production SMTP транспорта.
-2. В production будут падать endpoints отправки писем для reset/verify, пока SMTP не реализован.
-3. Основной функционал (логин/рендер/проекты) работает и без SMTP.
+1. Production SMTP транспорт реализован и включён.
+2. На production используется **Resend** для писем verify/reset.
+3. SMTP-секреты держим только в env/secret store и после деплоя проверяем deliverability.
 
 ## 12. Проверки после деплоя
 
@@ -340,4 +340,3 @@ npm --prefix backend ci
 npm run build:all
 sudo systemctl restart visiomuson-web@$(whoami) visiomuson-worker@$(whoami)
 ```
-

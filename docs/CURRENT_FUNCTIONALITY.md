@@ -381,6 +381,7 @@ Visiomuson — веб-приложение для создания аудиор�
 - While `emailVerified = false`, only profile and account-related actions remain available.
 - Protected backend features return `403` with `errorCode: EMAIL_NOT_VERIFIED`.
 - Admin users (`role = admin`) are not blocked by unverified email status.
+- Production email provider: **Resend** (configured and used for verification/reset flows).
 
 ---
 ## 9. Backend API

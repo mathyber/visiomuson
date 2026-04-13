@@ -1,6 +1,6 @@
 # Visiomuson: что еще нужно сделать для стабилизации и readiness к production
 
-Дата аудита: 2026-04-08
+Дата аудита: 2026-04-13
 
 ## Короткий вывод
 
@@ -10,30 +10,26 @@
 
 ## Что блокирует production прямо сейчас
 
-### 1. Настроить реальную email-доставку
+### 1. Реальная email-доставка — закрыто
 
-- Сейчас production-ветка для писем не реализована: [backend/src/auth/email.ts](d:\my-projects\claude-code\musiclights\backend\src\auth\email.ts) в проде бросает ошибку `Email sending is not configured for production`.
-- Без этого в проде будут ломаться:
-  - подтверждение email
-  - сброс пароля
-- Что сделать:
-  - подключить SMTP/транзакционный провайдер
-  - вынести конфиг в env
-  - добавить retry/timeout и логирование неуспешной отправки
+- На production уже подключён и настроен провайдер **Resend**.
+- Поток подтверждения email и сброса пароля считается запущенным в боевом режиме.
+- Дальше поддерживаем как операционную задачу:
+  - мониторинг deliverability и bounce/complaint метрик;
+  - контроль ротации SMTP/API-секретов;
+  - проверка SMTP-конфига после релизов/миграций.
 
 ### 2. Ввести CI с обязательными проверками на каждый merge
 
-- В репозитории нет `.github/workflows`, то есть нет автоматического quality gate.
-- Сейчас сборка и проверки зависят от ручного запуска.
+- В репозитории уже есть `.github/workflows/ci.yml` (build + smoke), но quality gate пока неполный.
 - Что сделать:
-  - добавить CI pipeline
-  - минимум: `frontend build`, `backend build`, smoke-тесты auth/api
-  - запретить merge в main без зеленого CI
+  - расширить CI обязательными проверками (`lint`, `typecheck`, стабильный e2e/regression)
+  - запретить merge в `main` без зелёного CI через branch protection
 
 ### 3. Добавить нормальный тестовый контур, а не только ручные сценарии
 
 - Есть подробный ручной тест-план в [docs/TEST_PLAN.md](d:\my-projects\claude-code\musiclights\docs\TEST_PLAN.md) и несколько Playwright-скриптов в [tests/auth/auth.spec.mjs](d:\my-projects\claude-code\musiclights\tests\auth\auth.spec.mjs), но:
-  - нет test scripts в `package.json`
+  - test scripts уже есть в `package.json` (`test`, `test:e2e`, `test:smoke`)
   - нет unit/integration тестов backend
   - нет обязательного smoke/regression прогона перед релизом
 - Что сделать:
@@ -41,17 +37,15 @@
   - покрыть auth, projects, render routes, queue recovery, TTL cleanup
   - вынести auth e2e из ad-hoc скрипта в воспроизводимый CI-friendly сценарий
 
-### 4. Убрать inline-миграции БД и оформить управляемые migrations
+### 4. Закрепить процесс миграций БД как обязательный deploy-шаг
 
-- Сейчас схема создается и дополняется прямо в рантайме в [backend/src/db/client.ts](d:\my-projects\claude-code\musiclights\backend\src\db\client.ts).
-- Для production это риск:
-  - нет версии схемы
-  - нет rollback strategy
-  - нет отдельного шага миграции при деплое
+- Inline-миграции уже убраны, есть отдельный раннер и команда `npm --prefix backend run migrate`.
+- Для production остаются риски:
+  - rollback strategy не закреплена как операционная процедура
+  - миграции не проверяются автоматически в staging-процессе каждого релиза
 - Что сделать:
-  - перейти на нормальные drizzle migrations
-  - добавить команду `migrate`
-  - описать процедуру deploy/rollback
+  - формализовать deploy/rollback runbook с обязательным шагом `migrate`
+  - добавить проверку миграций в release pipeline
 
 ### 5. Настроить backups и recovery для SQLite и файлового хранилища
 
@@ -68,16 +62,13 @@
 
 ### 6. Ввести health/readiness checks уровня сервиса, а не только `ok: true`
 
-- Сейчас есть только простой health endpoint в [backend/src/index.ts](d:\my-projects\claude-code\musiclights\backend\src\index.ts).
-- Он не проверяет:
-  - доступность БД
-  - writable directories
-  - готовность render worker
-  - наличие ffmpeg
+- Сейчас есть и `health`, и `readiness` endpoint в [backend/src/index.ts](d:\my-projects\claude-code\musiclights\backend\src\index.ts).
+- Следующий шаг:
+  - интегрировать `readiness` в внешний мониторинг/алерты
+  - формализовать реакцию на деградацию readiness
 - Что сделать:
   - `/api/health` оставить как liveness
-  - добавить readiness endpoint
-  - включить проверку БД, директорий, ffmpeg и состояния worker loop
+  - использовать readiness как обязательный post-deploy smoke
 
 ### 7. Добавить наблюдаемость: structured logs, metrics, alerts
 
@@ -95,13 +86,11 @@
 
 ### 8. Ограничить и валидировать не только аудио, но и image uploads
 
-- Для аудио есть server-side validation.
-- Для project images в [backend/src/projects/routes.ts](d:\my-projects\claude-code\musiclights\backend\src\projects\routes.ts) нет сопоставимой защиты по типу/размеру/безопасной обработке.
+- Для аудио и изображений уже есть server-side validation (MIME/extension/size).
+- Открытый вопрос: дальнейшее усиление политики безопасности/обработки (например, отдельная стратегия для SVG при изменении требований).
 - Что сделать:
-  - whitelist MIME/extensions
-  - лимит размера
-  - отказ от опасных или слишком тяжелых файлов
-  - отдельно решить политику по SVG
+  - периодически ревизовать whitelist и лимиты под фактическую нагрузку
+  - документировать изменения upload policy в release notes
 
 ### 9. Ввести quotas и lifecycle management для пользовательских файлов
 
@@ -196,7 +185,6 @@
 
 ### P0 — перед реальным production
 
-- Настроить email delivery
 - Поднять CI
 - Ввести автотесты и smoke-пайплайн
 - Перевести БД на управляемые migrations
@@ -301,9 +289,8 @@
 ### Фаза B — в день появления production-сервера
 
 1. Реальная email-доставка
-   - Подключить SMTP/провайдера и секреты.
-   - Проверить SPF/DKIM/DMARC и фактическую доставляемость писем.
-   - Проверить end-to-end сценарии подтверждения email и сброса пароля.
+   - Статус: реализовано на production через Resend.
+   - Поддержка: мониторинг доставляемости, ротация секретов, периодическая e2e-проверка auth email flows.
 
 2. Backup/restore в реальной среде
    - Настроить nightly backup SQLite и policy для uploads/outputs.

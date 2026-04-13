@@ -530,16 +530,13 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 ### Не реализовано (приоритетное)
 
-- Rate limiting на `/login`, `/register` (Блок 1)
-- Валидация типа/размера аудио на сервере
-- Terms of Service
-- Лимит хранилища на пользователя
+- CI-friendly e2e/regression-контур (текущий `test:e2e` остаётся ad-hoc)
+- Обязательные `lint` / `typecheck` команды в качестве quality gate
 - Empty state + онбординг туториал
 - Параметры конкретных эффектов (сейчас зашиты в код)
 - Обрезка аудио для экспорта (exportStartTime / exportDuration)
-- Миниатюры проектов в списке
 - MP4 в локальном экспорте (для Safari/iOS)
-- Лимит параллельных рендер-заданий на пользователя (сейчас worker-конкурентность глобальная)
+- Docker/compose для воспроизводимого локального/staging запуска
 
 ### Отладочные эффекты в production
 

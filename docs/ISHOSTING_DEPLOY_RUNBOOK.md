@@ -282,9 +282,9 @@ Now every push to `main` triggers deployment automatically.
 
 ## 11. Critical project-specific gotchas
 
-1. Current code does not have production SMTP transport.
-2. In production mode, password reset and verification email send endpoints will fail until SMTP is implemented.
-3. Core app (login/render/projects) still works without SMTP.
+1. Production SMTP transport is implemented and enabled.
+2. Current production setup uses **Resend** for verification/reset emails.
+3. Keep SMTP credentials in secrets/env and verify deliverability after deploys.
 
 ## 12. Post-deploy checks
 
