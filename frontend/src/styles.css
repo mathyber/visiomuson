@@ -3084,12 +3084,6 @@ select:focus {
   gap: 12px;
 }
 
-.admin-renders-header {
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-}
-
 .admin-renders-heading {
   min-width: 0;
   display: flex;
@@ -3404,8 +3398,9 @@ select:focus {
 
 .dashboard-header {
   display: flex;
-  align-items: center;
-  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
 }
 
 .dashboard-title {

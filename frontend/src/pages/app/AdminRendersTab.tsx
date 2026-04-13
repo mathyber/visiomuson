@@ -181,15 +181,13 @@ export default function AdminRendersTab() {
 
   return (
     <div className="dashboard admin-renders-tab">
-      <div className="dashboard-header admin-renders-header">
-        <div className="admin-renders-heading">
-          <h1 className="dashboard-title">{t('adminRendersTitle')}</h1>
-          <p className="admin-renders-subtitle">{t('adminRendersSubtitle')}</p>
-        </div>
+      <div className="dashboard-header">
+        <h1 className="dashboard-title">{t('adminRendersTitle')}</h1>
         <button className="btn" onClick={() => void loadRenders({ limit: Math.max(itemsRef.current.length, PAGE_SIZE) })}>
           {t('adminRendersRefresh')}
         </button>
       </div>
+      <p className="admin-renders-subtitle">{t('adminRendersSubtitle')}</p>
 
       <div className="admin-renders-summary">
         <span className="admin-renders-summary-pill">{t('adminRendersTotal')}: {items.length}</span>

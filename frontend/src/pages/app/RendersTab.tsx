@@ -139,10 +139,7 @@ export default function RendersTab() {
         <h1 className="dashboard-title">{t('tabRenders')}</h1>
       </div>
       <div className="renders-info">
-        <p className="renders-info-title">{t('rendersInfoTitle')}</p>
-        <p>{t('rendersInfoTtl')}</p>
-        <p>{t('rendersInfoRefresh')}</p>
-        <p>{t('rendersInfoDelete')}</p>
+        <p>{t('rendersInfoTtl')} {t('rendersInfoDelete')}</p>
       </div>
 
       {loading && (
