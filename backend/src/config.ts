@@ -69,4 +69,9 @@ export const config = {
   smtpConnectionTimeoutMs: optionalNumber('SMTP_CONNECTION_TIMEOUT_MS') ?? 10_000,
   smtpGreetingTimeoutMs: optionalNumber('SMTP_GREETING_TIMEOUT_MS') ?? 10_000,
   smtpSocketTimeoutMs: optionalNumber('SMTP_SOCKET_TIMEOUT_MS') ?? 20_000,
+  alertsEnabled: optionalBoolean('ALERTS_ENABLED') ?? !isDev,
+  alertsPollMs: optionalNumber('ALERTS_POLL_MS') ?? 60_000,
+  alertsCooldownMs: optionalNumber('ALERTS_COOLDOWN_MS') ?? 15 * 60_000,
+  alertsQueueStuckMs: optionalNumber('ALERTS_QUEUE_STUCK_MS') ?? 10 * 60_000,
+  alertsProcessingStuckMs: optionalNumber('ALERTS_PROCESSING_STUCK_MS') ?? 30 * 60_000,
 };

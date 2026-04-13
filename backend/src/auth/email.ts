@@ -181,3 +181,18 @@ export async function sendAdminBackupConfirmationEmail(to: string, code: string)
     `,
   });
 }
+
+export async function sendOperationalAlertEmail(to: string, subject: string, text: string): Promise<void> {
+  const escapedText = escapeHtml(text).replaceAll('\n', '<br/>');
+  await sendMail({
+    to,
+    subject: `${APP_NAME}: ${subject}`,
+    text,
+    html: `
+      <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #111827;">
+        <h2 style="margin-bottom: 12px;">${escapeHtml(subject)}</h2>
+        <p>${escapedText}</p>
+      </div>
+    `,
+  });
+}

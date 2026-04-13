@@ -99,6 +99,7 @@
   - считать job success/error/cancel ratios
   - считать queue latency и worker throughput
   - подключить алерты на частые ошибки и рост очереди
+  - минимум уже закрыт встроенным email-alert runner: см. `docs/MINIMAL_ALERTING_RUNBOOK.ru.md`
 
 ### 8. Ограничить и валидировать не только аудио, но и image uploads
 
