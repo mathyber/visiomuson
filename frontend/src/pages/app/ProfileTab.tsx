@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { UserRound, KeyRound, TriangleAlert, ShieldCheck, Mail } from 'lucide-react';
+import { UserRound, KeyRound, TriangleAlert, ShieldCheck, Mail, HardDrive } from 'lucide-react';
 import { useT } from '../../i18n/index.js';
 import { useAuth } from '../../auth/AuthContext.js';
 import { api, type StorageUsage } from '../../api/client.js';
@@ -165,6 +165,7 @@ export default function ProfileTab() {
 
         <section className="profile-section">
           <div className="profile-section-header">
+            <HardDrive size={13} strokeWidth={2} />
             <span>{t('storageSectionTitle')}</span>
           </div>
           <div className="profile-form">
