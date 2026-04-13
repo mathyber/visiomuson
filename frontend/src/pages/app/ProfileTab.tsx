@@ -161,6 +161,21 @@ export default function ProfileTab() {
           </div>
         </div>
 
+        {!user.emailVerified && (
+          <section className="profile-section profile-section--warning">
+            <div className="profile-section-header">
+              <Mail size={13} strokeWidth={2} />
+              <span>{t('emailVerificationRequiredTitle')}</span>
+            </div>
+            <div className="profile-form">
+              <div className="auth-notice">{t('emailVerificationRequiredBody')}</div>
+              <button className="btn-full" onClick={handleResendVerification} disabled={resendingVerification}>
+                {resendingVerification ? '...' : t('resendVerification')}
+              </button>
+            </div>
+          </section>
+        )}
+
         <section className="profile-section">
           <div className="profile-section-header">
             <HardDrive size={13} strokeWidth={2} />
@@ -193,21 +208,6 @@ export default function ProfileTab() {
             )}
           </div>
         </section>
-
-        {!user.emailVerified && (
-          <section className="profile-section profile-section--warning">
-            <div className="profile-section-header">
-              <Mail size={13} strokeWidth={2} />
-              <span>{t('emailVerificationRequiredTitle')}</span>
-            </div>
-            <div className="profile-form">
-              <div className="auth-notice">{t('emailVerificationRequiredBody')}</div>
-              <button className="btn-full" onClick={handleResendVerification} disabled={resendingVerification}>
-                {resendingVerification ? '...' : t('resendVerification')}
-              </button>
-            </div>
-          </section>
-        )}
 
         {/* Change password */}
         <section className="profile-section">
