@@ -28,14 +28,14 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const legalTitle = lang === 'ru' ? 'Юридическое' : 'Legal';
+  const legalTitle = t('topbarLegalTitle');
   const legalLinks = [
-    { to: '/privacy', label: lang === 'ru' ? 'Privacy Policy' : 'Privacy Policy' },
-    { to: '/terms', label: lang === 'ru' ? 'Terms of Service' : 'Terms of Service' },
-    { to: '/cookies', label: lang === 'ru' ? 'Cookie Policy' : 'Cookie Policy' },
-    { to: '/data-rights', label: lang === 'ru' ? 'Права субъекта данных' : 'Data Subject Rights' },
-    { to: '/security', label: lang === 'ru' ? 'Security' : 'Security' },
-    { to: '/copyright', label: lang === 'ru' ? 'Авторские права' : 'Copyright' },
+    { to: '/privacy', label: t('legalPrivacyPolicy') },
+    { to: '/terms', label: t('legalTermsOfService') },
+    { to: '/cookies', label: t('legalCookiePolicy') },
+    { to: '/data-rights', label: t('legalDataSubjectRights') },
+    { to: '/security', label: t('legalSecurity') },
+    { to: '/copyright', label: t('legalCopyright') },
   ];
 
   const settingsRef = useRef<HTMLDivElement>(null);
@@ -195,3 +195,4 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
     </div>
   );
 }
+

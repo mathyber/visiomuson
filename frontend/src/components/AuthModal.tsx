@@ -15,8 +15,8 @@ interface Props {
 
 export default function AuthModal({ onClose, resetToken, onToast, initialTab = 'login' }: Props) {
   const { login, register } = useAuth();
-  const { lang, t } = useT();
-  const legalLinksLabel = lang === 'ru' ? 'Еще документы:' : 'More legal docs:';
+  const { t } = useT();
+  const legalLinksLabel = t('authMoreLegalDocs');
 
   const [view, setView] = useState<View>(initialTab);
   const [email, setEmail] = useState('');
@@ -210,8 +210,8 @@ export default function AuthModal({ onClose, resetToken, onToast, initialTab = '
                 <span>
                   {t('agreeToPolicy')}{' '}
                   <a href="/terms" target="_blank" rel="noopener noreferrer" className="auth-policy-link">
-                    Terms of Service
-                  </a>{' '}&{' '}
+                    {t('agreeToPolicyTerms')}
+                  </a>{' '}{t('agreeToPolicyJoiner')}{' '}
                   <a href="/privacy" target="_blank" rel="noopener noreferrer" className="auth-policy-link">
                     {t('privacyPolicy')}
                   </a>
@@ -219,13 +219,13 @@ export default function AuthModal({ onClose, resetToken, onToast, initialTab = '
               </label>
               <div className="auth-legal-links">
                 <span>{legalLinksLabel}</span>
-                <a href="/cookies" target="_blank" rel="noopener noreferrer" className="auth-policy-link">Cookies</a>
+                <a href="/cookies" target="_blank" rel="noopener noreferrer" className="auth-policy-link">{t('legalCookiePolicy')}</a>
                 <a href="/data-rights" target="_blank" rel="noopener noreferrer" className="auth-policy-link">
-                  {lang === 'ru' ? 'Права данных' : 'Data Rights'}
+                  {t('legalDataRights')}
                 </a>
-                <a href="/security" target="_blank" rel="noopener noreferrer" className="auth-policy-link">Security</a>
+                <a href="/security" target="_blank" rel="noopener noreferrer" className="auth-policy-link">{t('legalSecurity')}</a>
                 <a href="/copyright" target="_blank" rel="noopener noreferrer" className="auth-policy-link">
-                  {lang === 'ru' ? 'Авторские права' : 'Copyright'}
+                  {t('legalCopyright')}
                 </a>
               </div>
             </>

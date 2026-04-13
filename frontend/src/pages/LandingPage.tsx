@@ -3,55 +3,16 @@ import { useT } from '../i18n/index.js';
 import { useTopBarSlot } from '../components/TopBarSlotContext.js';
 
 export default function LandingPage() {
-  const { lang } = useT();
+  const { t } = useT();
   const { openAuthModal } = useTopBarSlot();
-  const text = lang === 'ru'
-    ? {
-      headline: 'Музыка в видео. Быстро. Без монтажки.',
-      subline:
-        'Загружай трек, собирай сцены из эффектов, текста и изображений, экспортируй готовый ролик за минуты.',
-      ctaPrimary: 'Регистрация',
-      ctaSecondary: 'Вход',
-      ctaGuide: 'Смотреть возможности',
-      pointA: '12+ аудио-реактивных эффектов',
-      pointB: 'Слои: эффект, текст, изображение',
-      pointC: 'Экспорт локально или через сервер',
-      pointD: 'Сохранение проектов в облаке',
-      card1Title: 'Для креаторов',
-      card1Body: 'Ролики для Shorts/Reels/TikTok без тяжелого софта.',
-      card2Title: 'Для музыкантов',
-      card2Body: 'Делай визуалы к трекам и демкам в одном рабочем процессе.',
-      card3Title: 'Для стримов и лайвов',
-      card3Body: 'Микрофон и системное аудио для живых источников.',
-      legalTitle: 'Юридическая информация',
-    }
-    : {
-      headline: 'Turn music into video fast.',
-      subline:
-        'Upload a track, build scenes with effects, text, and images, then export a ready clip in minutes.',
-      ctaPrimary: 'Create account',
-      ctaSecondary: 'Log in',
-      ctaGuide: 'See features',
-      pointA: '12+ audio-reactive effects',
-      pointB: 'Layer stack: effect, text, image',
-      pointC: 'Local or server export',
-      pointD: 'Cloud project saves',
-      card1Title: 'For creators',
-      card1Body: 'Produce Shorts/Reels/TikTok visuals without heavy editing tools.',
-      card2Title: 'For musicians',
-      card2Body: 'Create visuals for tracks and demos in one flow.',
-      card3Title: 'For streams',
-      card3Body: 'Use mic and system audio for live reactive visuals.',
-      legalTitle: 'Legal',
-    };
-  const legalTitle = text.legalTitle;
+  const legalTitle = t('landingLegalTitle');
   const legalLinks = [
-    { to: '/privacy', label: 'Privacy Policy' },
-    { to: '/terms', label: 'Terms of Service' },
-    { to: '/cookies', label: 'Cookie Policy' },
-    { to: '/data-rights', label: lang === 'ru' ? 'Права данных' : 'Data Rights' },
-    { to: '/security', label: 'Security' },
-    { to: '/copyright', label: lang === 'ru' ? 'Авторские права' : 'Copyright' },
+    { to: '/privacy', label: t('legalPrivacyPolicy') },
+    { to: '/terms', label: t('legalTermsOfService') },
+    { to: '/cookies', label: t('legalCookiePolicy') },
+    { to: '/data-rights', label: t('legalDataRights') },
+    { to: '/security', label: t('legalSecurity') },
+    { to: '/copyright', label: t('legalCopyright') },
   ];
 
   return (
@@ -91,37 +52,37 @@ export default function LandingPage() {
             </svg>
           </div>
           <div className="landing-copy">
-            <h1 className="landing-headline">{text.headline}</h1>
-            <p className="landing-subline">{text.subline}</p>
+            <h1 className="landing-headline">{t('landingHeadline')}</h1>
+            <p className="landing-subline">{t('landingSubline')}</p>
             <div className="landing-cta">
               <button className="landing-btn landing-btn--primary" onClick={() => openAuthModal('register')}>
-                {text.ctaPrimary}
+                {t('landingCtaPrimary')}
               </button>
               <button className="landing-btn" onClick={() => openAuthModal('login')}>
-                {text.ctaSecondary}
+                {t('landingCtaSecondary')}
               </button>
-              <Link to="/guide" className="landing-btn landing-btn--ghost">{text.ctaGuide}</Link>
+              <Link to="/guide" className="landing-btn landing-btn--ghost">{t('landingCtaGuide')}</Link>
             </div>
             <ul className="landing-points">
-              <li>{text.pointA}</li>
-              <li>{text.pointB}</li>
-              <li>{text.pointC}</li>
-              <li>{text.pointD}</li>
+              <li>{t('landingPointA')}</li>
+              <li>{t('landingPointB')}</li>
+              <li>{t('landingPointC')}</li>
+              <li>{t('landingPointD')}</li>
             </ul>
           </div>
         </div>
         <div className="landing-cards">
           <article className="landing-card">
-            <h3>{text.card1Title}</h3>
-            <p>{text.card1Body}</p>
+            <h3>{t('landingCard1Title')}</h3>
+            <p>{t('landingCard1Body')}</p>
           </article>
           <article className="landing-card">
-            <h3>{text.card2Title}</h3>
-            <p>{text.card2Body}</p>
+            <h3>{t('landingCard2Title')}</h3>
+            <p>{t('landingCard2Body')}</p>
           </article>
           <article className="landing-card">
-            <h3>{text.card3Title}</h3>
-            <p>{text.card3Body}</p>
+            <h3>{t('landingCard3Title')}</h3>
+            <p>{t('landingCard3Body')}</p>
           </article>
         </div>
       </div>
@@ -136,3 +97,4 @@ export default function LandingPage() {
     </div>
   );
 }
+
