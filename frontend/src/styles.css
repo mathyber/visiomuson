@@ -4897,3 +4897,103 @@ select:focus {
     white-space: nowrap;
   }
 }
+
+/* ============================================================
+   NOT FOUND PAGE
+   ============================================================ */
+
+.not-found-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 18% 20%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 40%),
+    radial-gradient(circle at 82% 80%, color-mix(in srgb, var(--gradient-secondary) 18%, transparent), transparent 42%),
+    linear-gradient(170deg, color-mix(in srgb, var(--surface) 90%, #000), var(--bg));
+}
+
+.not-found-shell {
+  width: min(560px, 100%);
+  border: 1px solid color-mix(in srgb, var(--border-strong) 75%, transparent);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--surface) 94%, #000), color-mix(in srgb, var(--bg) 88%, #000));
+  padding: 28px;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.26);
+}
+
+.not-found-status {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 12px;
+}
+
+.not-found-shell h1 {
+  margin: 0;
+  font-size: 36px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.not-found-body {
+  margin-top: 12px;
+  color: var(--text-dim);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.not-found-actions {
+  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.not-found-btn {
+  height: 30px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  font-size: 12px;
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--surface2) 74%, transparent);
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.not-found-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  color: #fff;
+}
+
+.not-found-btn--primary {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.not-found-btn--primary:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+@media (max-width: 760px) {
+  .not-found-page {
+    padding: 12px;
+  }
+
+  .not-found-shell {
+    padding: 18px;
+  }
+
+  .not-found-shell h1 {
+    font-size: 28px;
+  }
+}

@@ -1,6 +1,6 @@
 # Visiomuson — Полный список функционала (для тестирования)
 
-> Документ описывает **текущее состояние** приложения на дату 2026-04-07.
+> Документ описывает **текущее состояние** приложения на дату 2026-04-13.
 > Используется как основа для регрессионного тестирования перед внесением новых изменений.
 
 ---
@@ -35,6 +35,7 @@ Visiomuson — веб-приложение для создания аудиор�
 - Выбор темы: `standard`, `light`, `blue`, `ultra-black`
 - Выбор языка: `EN` / `RU`
 - Баннер demo-режима + кнопка "Save as my copy"
+- Видимый storage-warning баннер для авторизованного пользователя при приближении/превышении лимита хранилища
 
 ### 2.2 Sidebar
 **Источник аудио:**
@@ -114,6 +115,7 @@ Visiomuson — веб-приложение для создания аудиор�
 - `Мои проекты` (`projects`)
 - `Рендеры` (`renders`)
 - `Профиль` (`profile`)
+- `Admin` (`admin`) — только для `role = admin`
 
 ### 2.11 Renders page (`/app?tab=renders`)
 - Список активных (`queued`/`processing`) и готовых (`done + hasOutput`) рендеров пользователя
@@ -124,6 +126,15 @@ Visiomuson — веб-приложение для создания аудиор�
 - Показ оставшегося срока хранения файла
 - Инфо-блок над списком: срок хранения, автообновление, предупреждение про удаление
 - Автообновление списка (polling)
+
+### 2.12 Profile page (`/app?tab=profile`) — Storage block
+- Отображение usage в процентах + progress bar
+- Отображение суммарного объёма: `used / max`
+- Детализация по категориям:
+  - Project media (audio, images, project thumbnails)
+  - Rendered files (output MP4 + render thumbnails)
+  - Reserved for queued renders (зарезервированный объём)
+- Предупреждение near-limit и отдельное сообщение при exceeded
 
 ---
 
@@ -345,6 +356,9 @@ Visiomuson — веб-приложение для создания аудиор�
 - Отдельный render worker обрабатывает очередь из БД и рендерит MP4
 - Прогресс: polling API (`queuePosition` если в очереди)
 - Чекбокс "Remove watermark" (требует auth)
+- Перед постановкой job оценивается размер будущего output (`estimatedOutputBytes`) и резервируется в user quota
+- При нехватке доступного места backend возвращает `429` + `errorCode: STORAGE_QUOTA_EXCEEDED` (новый рендер не ставится в очередь)
+- Зарезервированный объём снимается автоматически после завершения/ошибки/отмены job; фактически занятый объём пересчитывается по output/thumbnail
 - При server export для аудио, загруженного из проекта, клиент сохраняет корректную пару `filename extension + MIME` (например, WAV не переименовывается в MP3), чтобы не ломать backend-валидацию multipart
 - Скачивание с `/api/render/{jobId}/download`
 - Отмена задания: `DELETE /api/render/{jobId}`
@@ -395,10 +409,10 @@ Visiomuson — веб-приложение для создания аудиор�
 | `/:id` | GET | получить проект |
 | `/:id` | PUT | обновить проект |
 | `/:id` | DELETE | удалить проект + аудиофайл |
-| `/:id/audio` | POST | загрузить аудио (multipart, max 500 MB) |
-| `/:id/images` | POST | загрузить изображение → `{ imageUrl, imageName }` |
+| `/:id/audio` | POST | загрузить аудио (multipart, max 500 MB; с проверкой user storage quota) |
+| `/:id/images` | POST | загрузить изображение → `{ imageUrl, imageName }` (с проверкой user storage quota) |
 | `/:id/images/:file` | GET | скачать загруженное изображение |
-| `/:id/thumbnail` | POST | загрузить миниатюру |
+| `/:id/thumbnail` | POST | загрузить миниатюру (с проверкой user storage quota) |
 | `/:id/thumbnail` | GET | скачать миниатюру |
 
 ### Render (`/api/render/*`, все требуют auth)
@@ -411,6 +425,23 @@ Visiomuson — веб-приложение для создания аудиор�
 | `/:jobId/thumbnail` | GET | скачать миниатюру рендера (jpeg) |
 | `/:jobId/output` | DELETE | удалить output-файл рендера (без удаления job записи) |
 | `/:jobId` | DELETE | отменить задание |
+
+### Admin (`/api/admin/*`, требует `auth + role=admin`)
+| Endpoint | Метод | Описание |
+|---|---|---|
+| `/users` | GET | список пользователей |
+| `/users/:userId/ban` | PATCH | бан/разбан |
+| `/users/:userId` | DELETE | удалить пользователя |
+| `/render-policy` | GET/PUT | получить/изменить render policy |
+| `/render-policy/rollback` | POST | откат render policy по `historyId` |
+| `/storage-policy` | GET/PUT | получить/изменить storage policy (`maxStorageBytesPerUser`, `warnAtPercent`) |
+| `/storage-policy/rollback` | POST | откат storage policy по `historyId` |
+| `/users/:userId/storage/recalculate` | POST | форс-пересчёт storage usage пользователя |
+
+### Storage (`/api/storage/*`, требует auth)
+| Endpoint | Метод | Описание |
+|---|---|---|
+| `/me` | GET | текущее usage пользователя (`total`, `projectMedia`, `renderOutputs`, `reserved`, `%`, nearLimit/exceeded) |
 
 ### Прочее
 | Endpoint | Описание |
@@ -502,23 +533,28 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 
 | Таблица | Поля |
 |---|---|
-| `users` | id, email, passwordHash, createdAt |
-| `projects` | id, userId, name, settings (JSON), audioPath, audioFileName, createdAt, updatedAt |
-| `renderJobs` | id, userId, projectId, status, progress, error, outputPath, thumbnailPath, createdAt, completedAt |
+| `users` | id, email, passwordHash, role, banPermanent, bannedUntil, emailVerified, verification/reset fields, createdAt |
+| `projects` | id, userId, name, settings (JSON), audioPath, audioFileName, thumbnailPath, createdAt, updatedAt |
+| `renderJobs` | id, userId, projectId, status, progress, retryCount, error/errorCode, outputPath, thumbnailPath, estimatedOutputBytes, createdAt, completedAt |
+| `renderPolicy` + `renderPolicyHistory` | активная render policy + история версий (rollback) |
+| `storagePolicy` + `storagePolicyHistory` | активная storage policy + история версий (rollback) |
+| `userStorageStats` | агрегированные байты пользователя: projectMedia, renderOutputs, total, updated/recalculated |
 
 ---
 
-*Документ обновлён 2026-04-07 на основе анализа кода. При изменении функционала — обновлять здесь.*
+*Документ обновлён 2026-04-13 на основе анализа кода. При изменении функционала — обновлять здесь.*
 
 ---
 
-## 17. Roles, Bans, Admin Panel (2026-04-09)
+## 17. Roles, Bans, Admin Panel (2026-04-13)
 
 Кратко:
 - Добавлены роли `user` и `admin`.
 - Добавлены временные и вечные баны пользователя.
 - Для admin добавлена вкладка `/app?tab=admin` со списком пользователей, баном (время/навсегда), разбаном и удалением пользователя.
 - Для admin добавлена секция управления render policy: сохранение, откат к одной из 5 последних версий, отображение ENV caps.
+- Для admin добавлена секция управления storage policy: `maxStorageBytesPerUser` + `warnAtPercent`, история версий и rollback.
+- В поле storage policy (bytes) в UI показывается подсказка перевода введённого значения в `GB` и `MB`.
 - Для admin нет bypass-режима рендера: действуют те же ограничения policy, что и для остальных пользователей.
 
 Подробно:

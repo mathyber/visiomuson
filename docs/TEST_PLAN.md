@@ -1,6 +1,6 @@
 # Visiomuson — План тестирования
 
-> Версия: 2.0 | Дата: 2026-04-07 | Автор: QA Engineer
+> Версия: 2.1 | Дата: 2026-04-13 | Автор: QA Engineer
 > Приложение: Visiomuson (аудиореактивная визуализация + экспорт видео)
 > Стек: React + Fastify + SQLite | Три контекста рендеринга
 
@@ -28,6 +28,7 @@
 | Transform | Глобальный и per-layer (rotation, scale, mirror, offset) |
 | Crop overlay | Интерактивные handles, граничные значения |
 | Экспорт | Live recording, local WebCodecs, server render, отмена задания |
+| Storage quota/policy | Админ-настройки лимитов хранилища, near-limit/exceeded предупреждения, блокировки upload/render |
 | Горячие клавиши | Все 8 биндингов |
 | Темы | Все 4 темы, персистентность |
 | Локализация | EN / RU (237 ключей), автодетект, переключение |
@@ -2197,6 +2198,14 @@ ffmpeg: в PATH
 - [ ] Server export с polling прогресса
 - [ ] Download endpoint отдаёт корректный файл
 - [ ] DELETE /api/render/:jobId отменяет задание
+- [ ] При превышении квоты `POST /api/render` возвращает `429` + `STORAGE_QUOTA_EXCEEDED`
+- [ ] После удаления output (`DELETE /api/render/:jobId/output`) usage уменьшается
+
+### При изменении storage quota/policy
+- [ ] `GET/PUT/POST rollback /api/admin/storage-policy` работают и сохраняют историю версий
+- [ ] `GET /api/storage/me` возвращает корректные агрегаты (`projectMediaBytes`, `renderOutputsBytes`, `reservedRenderBytes`, `%`)
+- [ ] Near-limit предупреждение видно в TopBar и Profile
+- [ ] Upload audio/image/thumbnail блокируются при нехватке места с `STORAGE_QUOTA_EXCEEDED`
 
 ### При изменении аутентификации
 - [ ] Регистрация, логин, логаут
@@ -2356,8 +2365,8 @@ fontStyle: (l.fontStyle === 'italic' ? 'italic' : 'normal') as 'normal' | 'itali
 
 ---
 
-*Документ обновлён: 2026-04-07*
-*Предыдущая версия: 2026-03-28 (v1.0)*
+*Документ обновлён: 2026-04-13*
+*Предыдущая версия: 2026-04-07 (v2.0)*
 *Следующий пересмотр: после каждого крупного изменения функционала*
 
 ---
@@ -2391,7 +2400,40 @@ fontStyle: (l.fontStyle === 'italic' ? 'italic' : 'normal') as 'normal' | 'itali
 - Шаги: попытка бана/удаления admin-пользователя.
 - Ожидаемо: HTTP 409.
 
-**TC-ADMIN-007: Админ bypass server preflight**
-- Предусловие: admin аккаунт, тяжелая конфигурация 120fps.
-- Шаги: запустить server export.
-- Ожидаемо: UI не блокирует кнопку preflight-ом, backend не возвращает `RENDER_PREFLIGHT_BLOCKED`.
+**TC-ADMIN-007: Админ видит Storage Policy и helper для bytes**
+- Предусловие: пользователь с `role=admin`.
+- Шаги: открыть `/app?tab=admin`, перейти в `Storage Policy`, ввести `1073741824` в поле max bytes.
+- Ожидаемо: рядом виден helper с преобразованием в человекочитаемый формат (включая GB и MB).
+
+**TC-ADMIN-008: Сохранение Storage Policy**
+- Шаги: изменить `maxStorageBytesPerUser` и `warnAtPercent`, нажать Save, обновить страницу.
+- Ожидаемо: значения сохранены, версия policy увеличилась, изменения остаются после reload.
+
+**TC-ADMIN-009: Rollback Storage Policy**
+- Шаги: после нескольких сохранений нажать Rollback на более старой версии.
+- Ожидаемо: активная policy возвращается к выбранной версии, версия policy увеличивается на +1, история обновляется.
+
+**TC-ADMIN-010: API `/api/storage/me` возвращает usage**
+- Предусловие: авторизованный пользователь с медиа/рендерами.
+- Шаги: вызвать `GET /api/storage/me`.
+- Ожидаемо: есть поля `projectMediaBytes`, `renderOutputsBytes`, `reservedRenderBytes`, `totalBytes`, `usagePercent`, `nearLimit`, `exceeded`.
+
+**TC-ADMIN-011: Near-limit warning в TopBar и Profile**
+- Предусловие: `warnAtPercent` настроен, usage пользователя выше порога и ниже max.
+- Шаги: открыть `/app` и `/app?tab=profile`.
+- Ожидаемо: в TopBar показывается предупреждение о приближении к лимиту; в Profile есть warning и прогресс usage.
+
+**TC-ADMIN-012: Превышение лимита блокирует upload media**
+- Предусловие: usage близок к max, загрузка увеличивает объём сверх available.
+- Шаги: попытаться загрузить audio/image/thumbnail в проект.
+- Ожидаемо: backend отвечает `429`, `errorCode=STORAGE_QUOTA_EXCEEDED`, файл не сохраняется.
+
+**TC-ADMIN-013: Превышение лимита блокирует новый server render**
+- Предусловие: usage + reserved недостаточны для `estimatedOutputBytes`.
+- Шаги: запустить `POST /api/render`.
+- Ожидаемо: backend отвечает `429`, `errorCode=STORAGE_QUOTA_EXCEEDED`, job не создаётся в очереди.
+
+**TC-ADMIN-014: Reserved bytes учитываются и освобождаются**
+- Предусловие: запущен один queued/processing render с ненулевым `estimatedOutputBytes`.
+- Шаги: проверить `reservedRenderBytes` через `/api/storage/me`, затем отменить job.
+- Ожидаемо: во время job `reservedRenderBytes > 0`; после отмены/завершения резерв уменьшается.

@@ -7,6 +7,19 @@
 - Admin users (`role = admin`) are not blocked by unverified email status.
 - Enforcement is done on backend via `requireVerifiedEmail` and mirrored on frontend via route/tab guards.
 
+## Storage Quota Policy
+
+- Per-user media quota includes:
+  - project media (`audio`, uploaded images, project thumbnails)
+  - rendered files (`output.mp4` and render thumbnails)
+  - reserved bytes for queued/processing renders (`estimatedOutputBytes`)
+- Quota is configured by admin in `Admin -> Storage Policy` (API: `GET/PUT/POST rollback /api/admin/storage-policy`).
+- ENV cap for maximum value: `MAX_STORAGE_BYTES_PER_USER`.
+- User-facing visibility:
+  - profile storage block (`/app?tab=profile`) with usage breakdown
+  - top warning banner when usage is near/exceeds configured threshold
+- On quota overflow backend returns `429` with `errorCode: STORAGE_QUOTA_EXCEEDED` for uploads and new server renders.
+
 
 ## Запуск
 
