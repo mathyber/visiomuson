@@ -449,6 +449,14 @@ Visiomuson — веб-приложение для создания аудиор�
 |---|---|
 | `GET /api/config` | палитры, список эффектов и публичные `renderPreflight` capabilities |
 | `GET /api/health` | `{ ok: true }` |
+| `GET /api/readiness` | readiness-проверки: DB, writable dirs, ffmpeg, worker heartbeat |
+
+### Security headers (backend)
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy` (ограничения capability; разрешены только необходимые для приложения на `self`)
+- `Content-Security-Policy` включён в production (в dev отключён для удобства разработки)
 
 ---
 

@@ -1,6 +1,6 @@
 # CI Guide
 
-Актуально на: 2026-04-08
+Актуально на: 2026-04-13
 
 ## Что уже настроено
 
@@ -34,6 +34,11 @@ npm run test:smoke
 Скрипт: `tests/smoke/api-smoke.mjs`
 
 - `GET /api/health` -> `200`, `{ ok: true }`
+- Проверка security headers на `/api/health`:
+  - `X-Content-Type-Options: nosniff`
+  - `X-Frame-Options: DENY`
+  - `Referrer-Policy: strict-origin-when-cross-origin`
+  - `Permissions-Policy` (проверка ключевых capability)
 - `GET /api/config` -> `200`, проверка структуры `palettes` и `effects`
 - `GET /api/auth/me` без токена -> `401`, `{ error: "Unauthorized" }`
 

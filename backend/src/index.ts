@@ -36,6 +36,41 @@ const allowedOrigins = config.frontendUrl
 
 const isDev = process.env.NODE_ENV !== 'production';
 
+function buildContentSecurityPolicyHeader(): string {
+  // Keep CSP pragmatic for current UI stack: React inline styles and media/blob usage
+  // are required for editor/runtime features.
+  const directives = [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "media-src 'self' data: blob:",
+    "worker-src 'self' blob:",
+    "connect-src 'self'",
+  ];
+  return directives.join('; ');
+}
+
+app.addHook('onSend', async (_request, reply, payload) => {
+  reply.header('X-Content-Type-Options', 'nosniff');
+  reply.header('X-Frame-Options', 'DENY');
+  reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  reply.header(
+    'Permissions-Policy',
+    'camera=(), geolocation=(), payment=(), usb=(), microphone=(self), display-capture=(self), fullscreen=(self)'
+  );
+
+  if (!isDev) {
+    reply.header('Content-Security-Policy', buildContentSecurityPolicyHeader());
+  }
+
+  return payload;
+});
+
 await app.register(cors, {
   origin: (origin, cb) => {
     // Allow requests with no origin (same-origin, curl, server-to-server)

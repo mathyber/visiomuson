@@ -155,14 +155,18 @@
 
 ## Что полезно сделать после выхода в первый production
 
-### 15. Добавить защитные HTTP headers и security hardening
+### 15. Защитные HTTP headers и security hardening — частично закрыто
 
-- Стоит проверить и усилить:
-  - CSP
-  - `X-Frame-Options`
-  - `Referrer-Policy`
+- Уже реализовано в backend:
+  - `X-Content-Type-Options: nosniff`
+  - `X-Frame-Options: DENY`
+  - `Referrer-Policy: strict-origin-when-cross-origin`
   - `Permissions-Policy`
-- Это не единственный блокер, но для публичного продукта желательно закрыть до масштабирования трафика.
+  - `Content-Security-Policy` (в production)
+- Уже покрыто smoke-тестом (`tests/smoke/api-smoke.mjs`) как обязательная проверка CI.
+- Что остаётся:
+  - периодический аудит CSP/Permissions-Policy при добавлении новых frontend-фич;
+  - при необходимости добавить HSTS на уровне reverse proxy.
 
 ### 16. Улучшить UX ошибок и операционные сообщения
 
@@ -201,7 +205,6 @@
 
 ### P2 — после первого стабильного запуска
 
-- Hardening security headers
 - Улучшение UX ошибок
 - Оптимизация bundle size
 - Staging/Docker, если нужен повторяемый self-hosted/deploy path
