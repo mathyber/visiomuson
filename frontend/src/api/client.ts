@@ -183,6 +183,7 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ code }),
       }),
+    downloadBackupUrl: (backupId: string) => `${BASE}/api/admin/backup/${encodeURIComponent(backupId)}/download`,
   },
   storage: {
     me: () => request<{ usage: StorageUsage }>('/api/storage/me').then(data => data.usage),

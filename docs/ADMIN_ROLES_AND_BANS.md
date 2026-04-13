@@ -80,6 +80,7 @@
 - `POST /api/admin/users/:userId/storage/recalculate` — принудительно пересчитать storage usage пользователя
 - `POST /api/admin/backup/request` — отправить одноразовый код подтверждения на email админа
 - `POST /api/admin/backup/create` — создать snapshot backup (`db.sqlite + uploads`, без `outputs`) по 6-значному коду
+- `GET /api/admin/backup/:backupId/download` — скачать backup как `tar.gz` архив (требует admin-авторизацию)
 
 ## 5. Render/Storage Policy и ограничения
 

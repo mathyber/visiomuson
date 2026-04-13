@@ -1,6 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { and, desc, eq, lt, or } from 'drizzle-orm';
 import { createHash, randomInt } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import path from 'node:path';
+import { stat } from 'node:fs/promises';
 import { db } from '../db/client.js';
 import { projects, renderJobs, users, userStorageStats } from '../db/schema.js';
 import { authenticate, requireAdmin, requireVerifiedEmail } from '../auth/middleware.js';
@@ -10,7 +13,7 @@ import { rollbackRenderPolicy, updateRenderPolicy, getRenderPolicySnapshot, type
 import { extractRenderTechnical } from '../render/jobSummary.js';
 import { getStoragePolicySnapshot, rollbackStoragePolicy, updateStoragePolicy, type StoragePolicyConfig } from '../storage/policy.js';
 import { getUserStorageUsage, recalculateUserStorageStats } from '../storage/stats.js';
-import { createAdminBackupSnapshot } from './backup.js';
+import { createAdminBackupSnapshot, getAdminBackupRootDir } from './backup.js';
 
 interface BanBody {
   durationMinutes?: number;
@@ -46,6 +49,7 @@ interface AdminBackupCreateBody {
 const ADMIN_BACKUP_CODE_TTL_MS = 10 * 60 * 1000;
 const ADMIN_BACKUP_REQUEST_COOLDOWN_MS = 60 * 1000;
 const ADMIN_BACKUP_MAX_ATTEMPTS = 5;
+const ADMIN_BACKUP_ID_RE = /^admin_[0-9TZ-]+_[A-Za-z0-9_-]{8}$/;
 
 let activeBackupPromise: Promise<unknown> | null = null;
 
@@ -499,6 +503,52 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
           activeBackupPromise = null;
         }
       }
+    },
+  );
+
+  app.get<{ Params: { backupId: string } }>(
+    '/backup/:backupId/download',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const { backupId } = request.params;
+      if (!ADMIN_BACKUP_ID_RE.test(backupId)) {
+        return reply.status(400).send({ error: 'Invalid backup id' });
+      }
+
+      const backupRoot = path.resolve(getAdminBackupRootDir());
+      const backupDir = path.resolve(path.join(backupRoot, backupId));
+      const relative = path.relative(backupRoot, backupDir);
+      if (relative.startsWith('..') || path.isAbsolute(relative)) {
+        return reply.status(400).send({ error: 'Invalid backup path' });
+      }
+
+      const backupStat = await stat(backupDir).catch(() => null);
+      if (!backupStat || !backupStat.isDirectory()) {
+        return reply.status(404).send({ error: 'Backup not found' });
+      }
+
+      const tar = spawn('tar', ['-czf', '-', '-C', backupRoot, backupId], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      let stderr = '';
+      tar.stderr.on('data', (chunk) => {
+        stderr += chunk.toString();
+      });
+      tar.on('error', (err) => {
+        request.log.error({ err, backupId }, 'Failed to spawn tar for backup download');
+      });
+      tar.on('close', (code) => {
+        if (code !== 0) {
+          request.log.error({ backupId, code, stderr }, 'tar process failed for backup download');
+        }
+      });
+      request.raw.on('close', () => {
+        if (!tar.killed) tar.kill('SIGTERM');
+      });
+
+      reply.header('Content-Type', 'application/gzip');
+      reply.header('Content-Disposition', `attachment; filename="${backupId}.tar.gz"`);
+      return reply.send(tar.stdout);
     },
   );
 }

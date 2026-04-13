@@ -14,7 +14,7 @@ export interface AdminBackupResult {
   totalBytes: number;
 }
 
-function defaultBackupRootDir(): string {
+export function getAdminBackupRootDir(): string {
   const configured = process.env.ADMIN_BACKUP_DIR?.trim();
   if (configured) return configured;
   return path.join(path.dirname(config.dbPath), 'backups');
@@ -61,7 +61,7 @@ async function createConsistentSqliteBackup(destinationPath: string): Promise<vo
 export async function createAdminBackupSnapshot(initiatedByUserId: string): Promise<AdminBackupResult> {
   const now = new Date();
   const createdAt = now.getTime();
-  const backupRoot = defaultBackupRootDir();
+  const backupRoot = getAdminBackupRootDir();
   const backupId = `admin_${backupTimestamp(now)}_${nanoid(8)}`;
   const tempDir = path.join(backupRoot, `.tmp_${backupId}`);
   const finalDir = path.join(backupRoot, backupId);

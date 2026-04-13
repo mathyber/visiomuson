@@ -107,6 +107,15 @@ export default function AdminBackupTab() {
         {result && (
           <div className="admin-backup-result">
             <h3>{t('adminBackupLastResult')}</h3>
+            <div className="admin-backup-actions">
+              <a
+                className="btn"
+                href={api.admin.downloadBackupUrl(result.backupId)}
+                download={`${result.backupId}.tar.gz`}
+              >
+                {t('renderDownload')}
+              </a>
+            </div>
             <ul>
               <li>{t('adminBackupResultId')}: {result.backupId}</li>
               <li>{t('adminBackupResultCreated')}: {formatDateTime(result.createdAt)}</li>
