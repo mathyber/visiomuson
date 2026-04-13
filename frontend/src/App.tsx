@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { AudioSourceManager } from './audio/AudioSourceManager.js';
 import type { RenderPreflightCapabilities } from '@shared/renderPreflight.js';
@@ -35,8 +35,6 @@ import {
   type RecordQuality,
 } from './render/exportOptions.js';
 import { createDefaultEffectLayer, createLayerByType, type LayerKind } from './layers/layerFactories.js';
-
-const HotkeysModal = lazy(() => import('./components/HotkeysModal.js'));
 
 const HISTORY_MAX = 50;
 
@@ -119,7 +117,6 @@ export default function App() {
   const [projectName, setProjectName] = useState<string>('');
   const [isProjectLoading, setIsProjectLoading] = useState(false);
   const [isProjectAudioLoading, setIsProjectAudioLoading] = useState(false);
-  const [showHotkeysModal, setShowHotkeysModal] = useState(false);
   const [isDemoMode, setIsDemoMode] = useState(false);
   const isDemoModeRef = useRef(false);
   useEffect(() => { isDemoModeRef.current = isDemoMode; }, [isDemoMode]);
@@ -792,11 +789,6 @@ export default function App() {
           recDurationMs={recDurationMs}
         />
       </TopBarSlot>
-      {showHotkeysModal && (
-        <Suspense fallback={null}>
-          <HotkeysModal onClose={() => setShowHotkeysModal(false)} />
-        </Suspense>
-      )}
       <div id="main">
         <div className={`sidebar-wrapper sidebar-wrapper--left${leftSidebarOpen ? '' : ' closed'}`}>
           <Sidebar
@@ -880,7 +872,6 @@ export default function App() {
             onLoopToggle={() => setLoop(l => !l)}
             onFullscreen={handleFullscreen}
             onPreviewWidthChange={setPreviewWidth}
-            onShowHotkeys={() => setShowHotkeysModal(true)}
           />
         </div>
         <SidebarToggle

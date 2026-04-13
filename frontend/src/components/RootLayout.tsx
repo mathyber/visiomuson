@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { api, type StorageUsage } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.js';
@@ -11,6 +11,8 @@ import { RenderStatusProvider } from './RenderStatusContext.js';
 import { SITE_VERSION } from '../config/siteMeta.js';
 import { formatBytes } from '../utils/formatBytes.js';
 
+const HotkeysModal = lazy(() => import('./HotkeysModal.js'));
+
 export default function RootLayout() {
   const { t } = useT();
   const { showToast } = useToast();
@@ -22,6 +24,7 @@ export default function RootLayout() {
   const [authResetToken, setAuthResetToken] = useState<string | null>(null);
   const [authInitialTab, setAuthInitialTab] = useState<'login' | 'register'>('login');
   const [storageUsage, setStorageUsage] = useState<StorageUsage | null>(null);
+  const [showHotkeysModal, setShowHotkeysModal] = useState(false);
 
   useEffect(() => {
     const verifyToken = searchParams.get('verifyToken');
@@ -81,6 +84,7 @@ export default function RootLayout() {
     setShowAuthModal(true);
   };
   const hideTopBar = location.pathname === '/';
+  const canShowEditorHotkeys = location.pathname === '/new' || location.pathname.startsWith('/projects/');
   const showStorageWarning = Boolean(
     user &&
     storageUsage &&
@@ -91,7 +95,12 @@ export default function RootLayout() {
     <RenderStatusProvider>
     <TopBarSlotProvider openAuthModal={openAuthModal}>
       <div id="root-layout">
-        {!hideTopBar && <TopBar onAuthRequest={() => openAuthModal('login')} />}
+        {!hideTopBar && (
+          <TopBar
+            onAuthRequest={() => openAuthModal('login')}
+            onShowHotkeys={canShowEditorHotkeys ? () => setShowHotkeysModal(true) : undefined}
+          />
+        )}
         {!hideTopBar && showStorageWarning && storageUsage && (
           <div className={`topbar-storage-warning ${storageUsage.exceeded ? 'topbar-storage-warning--danger' : ''}`}>
             <span>
@@ -107,6 +116,11 @@ export default function RootLayout() {
           {SITE_VERSION}
         </span>
       </div>
+      {showHotkeysModal && (
+        <Suspense fallback={null}>
+          <HotkeysModal onClose={() => setShowHotkeysModal(false)} />
+        </Suspense>
+      )}
       {showAuthModal && (
         <AuthModal
           onClose={() => { setShowAuthModal(false); setAuthResetToken(null); }}

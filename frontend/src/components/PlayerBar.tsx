@@ -21,13 +21,12 @@ interface Props {
   onLoopToggle: () => void;
   onFullscreen: () => void;
   onPreviewWidthChange: (w: PreviewWidth) => void;
-  onShowHotkeys: () => void;
 }
 
 export default function PlayerBar({
   isPlaying, isFileLoaded, isAudioLoading, currentTime, duration,
   volume, isMuted, loop, trackName, previewWidth,
-  onPlayPause, onSeek, onVolumeChange, onMuteToggle, onLoopToggle, onFullscreen, onPreviewWidthChange, onShowHotkeys,
+  onPlayPause, onSeek, onVolumeChange, onMuteToggle, onLoopToggle, onFullscreen, onPreviewWidthChange,
 }: Props) {
   const { t } = useT();
 
@@ -98,10 +97,6 @@ export default function PlayerBar({
         title={t('fullscreen')}
       >
         <Maximize size={15} />
-      </button>
-
-      <button className="player-btn player-hotkeys-btn" title={t('hotkeysTitle')} onClick={onShowHotkeys}>
-        ?
       </button>
     </div>
   );

@@ -592,6 +592,25 @@ body,
   white-space: nowrap;
 }
 
+.topbar-settings-action {
+  width: 100%;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.topbar-settings-action:hover {
+  background: var(--bg);
+  border-color: var(--border);
+}
+
 .topbar-theme-select {
   width: 130px !important;
 }
@@ -942,12 +961,6 @@ body,
 
 .sb-slider-row input[type="range"] {
   width: 100%;
-}
-
-.player-hotkeys-btn {
-  font-size: 11px;
-  color: var(--text-dim);
-  flex-shrink: 0;
 }
 
 /* ── Hotkeys modal ── */
