@@ -61,7 +61,18 @@
 
 Подходящие варианты:
 
-### Вариант A: Brevo
+### Вариант A: Resend
+
+Подходит, если нужен самый быстрый старт для transactional email через обычный SMTP.
+
+Почему удобно:
+
+- есть обычный SMTP, который подходит текущему backend без отдельного SDK;
+- по официальной документации production access включён сразу, без sandbox и без отдельного approval;
+- в официальной форме регистрации видны `email`, `Google` и `GitHub`, без отдельного поля телефона;
+- SMTP-настройки простые: `smtp.resend.com`, username `resend`, password = API key.
+
+### Вариант B: Brevo
 
 Подходит, если нужен самый прямой старт через SMTP.
 
@@ -72,7 +83,7 @@
 - есть пошаговая аутентификация домена;
 - для SMTP достаточно логина, ключа и хоста `smtp-relay.brevo.com`.
 
-### Вариант B: Postmark
+### Вариант C: Postmark
 
 Подходит, если нужна именно транзакционная почта и строгая deliverability.
 
@@ -85,7 +96,7 @@
 
 Для текущего backend лучше использовать именно `SMTP Token`, а не вариант с custom header, потому что код проекта отправляет обычный SMTP username/password.
 
-### Вариант C: Mailgun
+### Вариант D: Mailgun
 
 Подходит, если вам привычны DNS-настройки и нужно больше контроля.
 
@@ -95,7 +106,7 @@
 - можно создавать отдельные SMTP credentials;
 - подробно документированы DNS и SMTP.
 
-### Вариант D: Amazon SES
+### Вариант E: Amazon SES
 
 Подходит, если вы уже работаете в AWS и хотите минимальную стоимость на объёме.
 
@@ -109,7 +120,8 @@
 
 Моя инженерная рекомендация:
 
-- если нужен самый быстрый старт без лишнего AWS-слоя, берите `Brevo`;
+- если нужен самый быстрый старт и обычный SMTP без sandbox, сначала пробуйте `Resend`;
+- если нужен самый быстрый старт без лишнего AWS-слоя, но `Resend` не подходит, берите `Brevo`;
 - если хотите именно transactional-first сервис, берите `Postmark`;
 - если уже живёте в AWS, можно брать `Amazon SES`;
 - если нужен привычный SMTP/DNS-процесс и гибкость, берите `Mailgun`.
@@ -137,6 +149,7 @@
 
 Откройте сайт выбранного сервиса и создайте аккаунт:
 
+- Resend: https://resend.com/signup
 - Brevo: https://www.brevo.com/
 - Postmark: https://postmarkapp.com/
 - Mailgun: https://www.mailgun.com/
@@ -291,6 +304,38 @@ curl -sS https://your-domain.com/api/readiness
 ## 6. Готовые примеры `.env` для популярных провайдеров
 
 Ниже только то, что нужно именно для этого backend.
+
+### Resend
+
+По официальной документации Resend:
+
+- SMTP host: `smtp.resend.com`
+- username: `resend`
+- password: ваш `API key`
+- порты: `465` или `587`
+- `465` = SMTPS, `587` = STARTTLS
+
+Для этого backend проще всего использовать `465`.
+
+Пример:
+
+```env
+SMTP_HOST=smtp.resend.com
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_REQUIRE_TLS=true
+SMTP_USER=resend
+SMTP_PASS=re_xxxxxxxxx
+SMTP_FROM=Visiomuson <noreply@your-domain.com>
+SMTP_REPLY_TO=support@your-domain.com
+```
+
+Перед этим в Resend нужно:
+
+- создать API key;
+- добавить домен;
+- скопировать DNS-записи из панели Resend;
+- дождаться верификации домена.
 
 ### Brevo
 
@@ -500,6 +545,13 @@ FRONTEND_URL=https://visiomuson.com
 
 Ниже официальные страницы, на которых основан этот runbook.
 
+### Resend
+
+- Signup: https://resend.com/signup
+- SMTP: https://resend.com/docs/send-with-smtp
+- Production access: https://resend.com/docs/knowledge-base/does-resend-require-production-approval
+- Domain verification: https://resend.com/docs/knowledge-base/what-if-my-domain-is-not-verifying
+
 ### Brevo
 
 - Domain authentication: https://help.brevo.com/hc/en-us/articles/12163873383186-Authenticate-your-domain-with-Brevo-Brevo-code-DKIM-DMARC
@@ -527,4 +579,3 @@ FRONTEND_URL=https://visiomuson.com
 - SMTP credentials: https://docs.aws.amazon.com/ses/latest/dg/smtp-credentials.html
 - SMTP usage: https://docs.aws.amazon.com/ses/latest/dg/send-email-smtp.html
 - Move out of sandbox: https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html
-
