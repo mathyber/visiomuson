@@ -146,54 +146,6 @@ export default function ProfileTab() {
         </section>
       )}
 
-      <section className="profile-section">
-        <div className="profile-section-header">
-          <Mail size={13} strokeWidth={2} />
-          <span>{t('changeEmailSection')}</span>
-        </div>
-        <form className="profile-form" onSubmit={handleChangeEmail}>
-          <div className="auth-notice">
-            {lang === 'ru'
-              ? 'Новый адрес станет основным только после подтверждения по ссылке из письма.'
-              : 'The new address becomes your primary email only after you confirm it from the email link.'}
-          </div>
-          {pendingEmailNotice && <div className="auth-notice">{pendingEmailNotice}</div>}
-          <div className="profile-field">
-            <label className="auth-field-label">{t('newEmail')}</label>
-            <input
-              className="auth-input"
-              type="email"
-              autoComplete="email"
-              required
-              value={newEmail}
-              onChange={e => setNewEmail(e.target.value)}
-            />
-          </div>
-          <div className="profile-field">
-            <label className="auth-field-label">{t('currentPassword')}</label>
-            <input
-              className="auth-input"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={emailPassword}
-              onChange={e => setEmailPassword(e.target.value)}
-            />
-          </div>
-
-          {emailError && <div className="auth-error">{emailError}</div>}
-          {emailSuccess && (
-            <div className="auth-notice" style={{ color: 'var(--accent)' }}>
-              {t('changeEmailSuccess')}
-            </div>
-          )}
-
-          <button className="btn-full" type="submit" disabled={emailSubmitting}>
-            {emailSubmitting ? '...' : t('changeEmail')}
-          </button>
-        </form>
-      </section>
-
       {/* Change password */}
       <section className="profile-section">
         <div className="profile-section-header">
@@ -244,6 +196,54 @@ export default function ProfileTab() {
 
           <button className="btn-full" type="submit" disabled={pwSubmitting}>
             {pwSubmitting ? '…' : t('changePassword')}
+          </button>
+        </form>
+      </section>
+
+            <section className="profile-section">
+        <div className="profile-section-header">
+          <Mail size={13} strokeWidth={2} />
+          <span>{t('changeEmailSection')}</span>
+        </div>
+        <form className="profile-form" onSubmit={handleChangeEmail}>
+          <div className="auth-notice">
+            {lang === 'ru'
+              ? 'Новый адрес станет основным только после подтверждения по ссылке из письма.'
+              : 'The new address becomes your primary email only after you confirm it from the email link.'}
+          </div>
+          {pendingEmailNotice && <div className="auth-notice">{pendingEmailNotice}</div>}
+          <div className="profile-field">
+            <label className="auth-field-label">{t('newEmail')}</label>
+            <input
+              className="auth-input"
+              type="email"
+              autoComplete="email"
+              required
+              value={newEmail}
+              onChange={e => setNewEmail(e.target.value)}
+            />
+          </div>
+          <div className="profile-field">
+            <label className="auth-field-label">{t('currentPassword')}</label>
+            <input
+              className="auth-input"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={emailPassword}
+              onChange={e => setEmailPassword(e.target.value)}
+            />
+          </div>
+
+          {emailError && <div className="auth-error">{emailError}</div>}
+          {emailSuccess && (
+            <div className="auth-notice" style={{ color: 'var(--accent)' }}>
+              {t('changeEmailSuccess')}
+            </div>
+          )}
+
+          <button className="btn-full" type="submit" disabled={emailSubmitting}>
+            {emailSubmitting ? '...' : t('changeEmail')}
           </button>
         </form>
       </section>
