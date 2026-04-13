@@ -4,6 +4,13 @@ import { useT } from '../../i18n/index.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
 import { formatBytes } from '../../utils/formatBytes.js';
 
+function formatBytesAsGbMb(value: number): string {
+  const safe = Math.max(0, Number.isFinite(value) ? value : 0);
+  const gb = safe / (1024 ** 3);
+  const mb = safe / (1024 ** 2);
+  return `${gb.toFixed(2)} GB | ${mb.toFixed(2)} MB`;
+}
+
 function policyFieldLabels(t: (key: import('../../i18n/index.js').TranslationKey) => string): Record<keyof StoragePolicyConfig, string> {
   return {
     maxStorageBytesPerUser: t('adminStorageFieldMaxBytes'),
@@ -117,11 +124,20 @@ export default function AdminStoragePolicyTab() {
                           setDraft((prev) => prev ? { ...prev, [key]: Number.isFinite(next) ? next : value } : prev);
                         }}
                       />
-                      <small className="admin-policy-hint">
-                        {key === 'maxStorageBytesPerUser'
-                          ? `${t('adminStorageEnvCap')}: ${envCap !== null ? formatBytes(envCap as number) : '-'} • ${t('adminStorageEffectiveNow')}: ${formatBytes(effective as number)}`
-                          : `${t('adminStorageEffectiveNow')}: ${String(effective)}%`}
-                      </small>
+                      {key === 'maxStorageBytesPerUser' ? (
+                        <>
+                          <small className="admin-policy-hint">
+                            {`${t('adminStorageEnvCap')}: ${envCap !== null ? formatBytes(envCap as number) : '-'} | ${t('adminStorageEffectiveNow')}: ${formatBytes(effective as number)}`}
+                          </small>
+                          <small className="admin-policy-hint">
+                            {`Typed value: ${formatBytes(value as number)} | ${formatBytesAsGbMb(value as number)}`}
+                          </small>
+                        </>
+                      ) : (
+                        <small className="admin-policy-hint">
+                          {`${t('adminStorageEffectiveNow')}: ${String(effective)}%`}
+                        </small>
+                      )}
                     </label>
                   );
                 })}
@@ -161,4 +177,3 @@ export default function AdminStoragePolicyTab() {
     </TabContentBlock>
   );
 }
-
