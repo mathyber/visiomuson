@@ -38,6 +38,7 @@ function getLayerName(layer: Layer, lang: string, t: (k: TranslationKey) => stri
   if (layer.layerType === 'text') {
     return layer.text ? layer.text.split('\n')[0].slice(0, 18) || t('textLayer') : t('textLayer');
   }
+  if (layer.layerType === 'shape') return t('shapeLayer');
   const effect = (layer.effect ?? 'spectrum') as EffectName;
   return EFFECT_REGISTRY[effect]?.label[lang as 'en' | 'ru'] ?? t('effectLayer');
 }

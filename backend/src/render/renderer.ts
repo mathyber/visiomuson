@@ -7,7 +7,7 @@ import type { PaletteName } from './palettes.js';
 import { getPalette } from './palettes.js';
 import type { Layer, Transform } from './types.js';
 import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 export type { Layer };
@@ -201,6 +201,8 @@ export function renderFrame(
       }
       targetCtx.drawImage(entry.canvas, cl * lw, ct * lh);
       if (pulseScale !== 1) targetCtx.restore();
+    } else if (layer.layerType === 'shape') {
+      drawShape(targetCtx as unknown as Ctx2D, layer, lw, lh, layerFrameData);
     } else if (layer.layerType === 'image') {
       const img = preloadedImages?.get(layer.id);
       if (img) {

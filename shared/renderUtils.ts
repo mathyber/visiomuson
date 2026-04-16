@@ -21,6 +21,45 @@ export interface TextLayerData {
   pulseIntensity?: number;
 }
 
+export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'polygon';
+export type ShapeRenderMode = 'fill' | 'stroke' | 'fill+stroke';
+export type ShapeDistributionMode = 'single' | 'repeat';
+export type ShapeLayout = 'grid' | 'radial';
+export type ShapePulseMode = 'none' | 'scale' | 'strokeWidth' | 'fillOpacity';
+export type ShapeLineCap = 'butt' | 'round' | 'square';
+
+export interface ShapeLayerData {
+  shapeKind?: ShapeKind;
+  shapeStyle?: {
+    renderMode?: ShapeRenderMode;
+    fillColor?: string;
+    fillOpacity?: number;
+    strokeColor?: string;
+    strokeOpacity?: number;
+    strokeWidth?: number;
+  };
+  shapeGeometry?: {
+    width?: number;
+    height?: number;
+    cornerRadius?: number;
+    sides?: number;
+    lineCap?: ShapeLineCap;
+  };
+  shapeRepeat?: {
+    distributionMode?: ShapeDistributionMode;
+    repeatCount?: number;
+    layout?: ShapeLayout;
+    gapX?: number;
+    gapY?: number;
+    radialRadius?: number;
+    radialStartAngle?: number;
+  };
+  shapeAudio?: {
+    pulseMode?: ShapePulseMode;
+    pulseAmount?: number;
+  };
+}
+
 /** Fields used by applyTransform — structural subset of EffectTransform / Transform. */
 export interface TransformData {
   rotation: number;
@@ -281,4 +320,210 @@ export function drawText(
   }
 
   if (pulseScale !== 1) c.restore();
+}
+
+const SHAPE_REPEAT_MAX = 200;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function drawRoundedRectPath(
+  c: Ctx2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  cornerRadius: number,
+): void {
+  const maxRadius = Math.min(width, height) / 2;
+  const r = clamp(cornerRadius, 0, maxRadius);
+  if (r <= 0.001) {
+    c.rect(x, y, width, height);
+    return;
+  }
+  c.moveTo(x + r, y);
+  c.lineTo(x + width - r, y);
+  c.quadraticCurveTo(x + width, y, x + width, y + r);
+  c.lineTo(x + width, y + height - r);
+  c.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+  c.lineTo(x + r, y + height);
+  c.quadraticCurveTo(x, y + height, x, y + height - r);
+  c.lineTo(x, y + r);
+  c.quadraticCurveTo(x, y, x + r, y);
+}
+
+function drawShapePath(
+  c: Ctx2D,
+  kind: ShapeKind,
+  widthPx: number,
+  heightPx: number,
+  cornerRadiusPx: number,
+  polygonSides: number,
+): void {
+  const hw = widthPx / 2;
+  const hh = heightPx / 2;
+  switch (kind) {
+    case 'ellipse':
+      c.ellipse(0, 0, Math.max(0.5, hw), Math.max(0.5, hh), 0, 0, Math.PI * 2);
+      break;
+    case 'line':
+      c.moveTo(-hw, 0);
+      c.lineTo(hw, 0);
+      break;
+    case 'polygon': {
+      const sides = clamp(Math.round(polygonSides), 3, 16);
+      const rx = Math.max(0.5, hw);
+      const ry = Math.max(0.5, hh);
+      for (let i = 0; i < sides; i++) {
+        const angle = -Math.PI / 2 + (i * Math.PI * 2) / sides;
+        const x = Math.cos(angle) * rx;
+        const y = Math.sin(angle) * ry;
+        if (i === 0) c.moveTo(x, y);
+        else c.lineTo(x, y);
+      }
+      c.closePath();
+      break;
+    }
+    case 'rect':
+    default:
+      drawRoundedRectPath(c, -hw, -hh, widthPx, heightPx, cornerRadiusPx);
+      break;
+  }
+}
+
+function buildShapeOffsets(
+  count: number,
+  layout: ShapeLayout,
+  widthPx: number,
+  heightPx: number,
+  gapXPx: number,
+  gapYPx: number,
+  radialRadiusPx: number,
+  radialStartAngleDeg: number,
+): Array<{ x: number; y: number }> {
+  if (count <= 1) return [{ x: 0, y: 0 }];
+  if (layout === 'radial') {
+    const radius = Math.max(0, radialRadiusPx);
+    const start = (radialStartAngleDeg * Math.PI) / 180;
+    const out: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i < count; i++) {
+      const angle = start + (i * Math.PI * 2) / count;
+      out.push({ x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
+    }
+    return out;
+  }
+
+  const cols = Math.max(1, Math.ceil(Math.sqrt(count)));
+  const rows = Math.max(1, Math.ceil(count / cols));
+  const stepX = Math.max(1, widthPx + gapXPx);
+  const stepY = Math.max(1, heightPx + gapYPx);
+  const startX = -((cols - 1) * stepX) / 2;
+  const startY = -((rows - 1) * stepY) / 2;
+  const out: Array<{ x: number; y: number }> = [];
+  for (let i = 0; i < count; i++) {
+    const row = Math.floor(i / cols);
+    const col = i % cols;
+    out.push({
+      x: startX + col * stepX,
+      y: startY + row * stepY,
+    });
+  }
+  return out;
+}
+
+export function drawShape(
+  c: Ctx2D,
+  layer: ShapeLayerData,
+  w: number,
+  h: number,
+  audioData: AudioData | null,
+): void {
+  const kind: ShapeKind = layer.shapeKind ?? 'rect';
+  const unit = h / 1080;
+
+  const geometry = layer.shapeGeometry ?? {};
+  const style = layer.shapeStyle ?? {};
+  const repeat = layer.shapeRepeat ?? {};
+  const shapeAudio = layer.shapeAudio ?? {};
+
+  const baseWidthPx = Math.max(1, (geometry.width ?? 35) * unit);
+  const baseHeightPx = Math.max(1, (geometry.height ?? 35) * unit);
+  const baseCornerRadiusPx = Math.max(0, (geometry.cornerRadius ?? 0) * unit);
+  const polygonSides = geometry.sides ?? 5;
+  const lineCap: ShapeLineCap = geometry.lineCap ?? 'round';
+
+  const distributionMode: ShapeDistributionMode = repeat.distributionMode ?? 'single';
+  const repeatCount = distributionMode === 'repeat'
+    ? clamp(Math.round(repeat.repeatCount ?? 1), 1, SHAPE_REPEAT_MAX)
+    : 1;
+  const layout: ShapeLayout = repeat.layout ?? 'grid';
+
+  const gapXPx = (repeat.gapX ?? 12) * unit;
+  const gapYPx = (repeat.gapY ?? 12) * unit;
+  const radialRadiusPx = (repeat.radialRadius ?? 25) * unit;
+  const radialStartAngleDeg = repeat.radialStartAngle ?? 0;
+  const offsets = buildShapeOffsets(
+    repeatCount,
+    layout,
+    baseWidthPx,
+    baseHeightPx,
+    gapXPx,
+    gapYPx,
+    radialRadiusPx,
+    radialStartAngleDeg,
+  );
+
+  const pulseMode: ShapePulseMode = shapeAudio.pulseMode ?? 'scale';
+  const pulseAmount = clamp(shapeAudio.pulseAmount ?? 0.3, 0, 2);
+  const pulseFactor = (pulseMode !== 'none' && audioData)
+    ? 1 + audioData.energy * pulseAmount * 0.3 * (audioData.isBeat ? 1.5 : 1)
+    : 1;
+
+  const isLine = kind === 'line';
+  let renderMode: ShapeRenderMode = style.renderMode ?? 'fill+stroke';
+  if (isLine && renderMode === 'fill') renderMode = 'stroke';
+
+  const canFill = renderMode === 'fill' || renderMode === 'fill+stroke';
+  const canStroke = renderMode === 'stroke' || renderMode === 'fill+stroke' || isLine;
+
+  const widthPx = baseWidthPx * (pulseMode === 'scale' ? pulseFactor : 1);
+  const heightPx = baseHeightPx * (pulseMode === 'scale' ? pulseFactor : 1);
+  const cornerRadiusPx = baseCornerRadiusPx * (pulseMode === 'scale' ? pulseFactor : 1);
+  const strokeWidthPx = Math.max(
+    0.5,
+    (style.strokeWidth ?? 4) * unit * (pulseMode === 'strokeWidth' ? pulseFactor : 1),
+  );
+
+  const fillOpacity = clamp(
+    (style.fillOpacity ?? 0.18) * (pulseMode === 'fillOpacity' ? pulseFactor : 1),
+    0,
+    1,
+  );
+  const strokeOpacity = clamp(style.strokeOpacity ?? 1, 0, 1);
+  const fillColor = style.fillColor ?? '#ffffff';
+  const strokeColor = style.strokeColor ?? '#ffffff';
+
+  c.save();
+  c.translate(w / 2, h / 2);
+  for (const offset of offsets) {
+    c.save();
+    c.translate(offset.x, offset.y);
+    c.beginPath();
+    drawShapePath(c, kind, widthPx, heightPx, cornerRadiusPx, polygonSides);
+
+    if (canFill && !isLine) {
+      c.fillStyle = toRgba(fillColor, fillOpacity);
+      c.fill();
+    }
+    if (canStroke) {
+      c.strokeStyle = toRgba(strokeColor, strokeOpacity);
+      c.lineWidth = strokeWidthPx;
+      c.lineCap = lineCap;
+      c.lineJoin = 'round';
+      c.stroke();
+    }
+    c.restore();
+  }
+  c.restore();
 }

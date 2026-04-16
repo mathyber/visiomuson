@@ -5,7 +5,7 @@ import { DEFAULT_TRANSFORM } from './transform.js';
 import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { getFontDef, parseWoff2Url } from './fonts.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 const EFFECTS = effectInstances;
@@ -229,6 +229,8 @@ function renderFrame(): void {
         targetCtx.translate(-lw / 2, -lh / 2);
       }
       targetCtx.drawImage(entry.canvas, cl * lw, ct * lh);
+    } else if (layer.layerType === 'shape') {
+      drawShape(targetCtx as unknown as Ctx2D, layer, lw, lh, layerAudioData);
     } else if (layer.layerType === 'image') {
       const bmp = imageBitmapCache.get(layer.id);
       if (bmp) {

@@ -4,7 +4,7 @@ import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
 import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 const EFFECTS = effectInstances;
@@ -298,6 +298,8 @@ export class VisualizerEngine {
           targetCtx.translate(-LW / 2, -lh / 2);
         }
         targetCtx.drawImage(entry.canvas, cl * LW, ct * lh);
+      } else if (layer.layerType === 'shape') {
+        drawShape(targetCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
       } else if (layer.layerType === 'image') {
         const img = this.imageCache.get(layer.id);
         if (img && img.complete && img.naturalWidth > 0) {
@@ -414,7 +416,9 @@ export class VisualizerEngine {
       mCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
       mCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
       applyTransform(mCtx as unknown as Ctx2D, layer.transform ?? DEFAULT_TRANSFORM, THUMB_W, THUMB_H);
-      if (layer.layerType !== 'text' && layer.layerType !== 'image') {
+      if (layer.layerType === 'shape') {
+        drawShape(mCtx as unknown as Ctx2D, layer, THUMB_W, THUMB_H, data);
+      } else if (layer.layerType !== 'text' && layer.layerType !== 'image') {
         const palette = layer.palette === 'custom' && layer.customPalette?.length
           ? layer.customPalette
           : getPalette(layer.palette ?? 'neon');

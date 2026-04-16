@@ -1,7 +1,7 @@
 import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 
-export type LayerKind = 'effect' | 'image' | 'text';
+export type LayerKind = 'effect' | 'image' | 'text' | 'shape';
 
 export function createDefaultEffectLayer(id = 'default'): Layer {
   return {
@@ -18,6 +18,45 @@ export function createDefaultEffectLayer(id = 'default'): Layer {
 
 export function createLayerByType(type: LayerKind): Layer {
   const base = { id: crypto.randomUUID(), opacity: 1, transform: { ...DEFAULT_TRANSFORM }, visible: true };
+  if (type === 'shape') {
+    return {
+      ...base,
+      layerType: 'shape',
+      blendMode: 'source-over',
+      shapeKind: 'rect',
+      shapeStyle: {
+        renderMode: 'fill+stroke',
+        fillColor: '#ffffff',
+        fillOpacity: 0.18,
+        strokeColor: '#ffffff',
+        strokeOpacity: 1,
+        strokeWidth: 4,
+      },
+      shapeGeometry: {
+        width: 35,
+        height: 35,
+        cornerRadius: 0,
+        sides: 5,
+        lineCap: 'round',
+      },
+      shapeRepeat: {
+        distributionMode: 'single',
+        repeatCount: 1,
+        layout: 'grid',
+        gapX: 12,
+        gapY: 12,
+        radialRadius: 25,
+        radialStartAngle: 0,
+        jitter: 0,
+        autoFitToCanvas: false,
+        seed: 1,
+      },
+      shapeAudio: {
+        pulseMode: 'scale',
+        pulseAmount: 0.3,
+      },
+    };
+  }
   if (type === 'image') {
     return {
       ...base,

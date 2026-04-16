@@ -3,6 +3,7 @@ import {
   BarChart2, ImagePlus, Type, Copy, X,
   Eye, EyeOff,
   AlignLeft, AlignCenter, AlignRight,
+  Pentagon,
 } from 'lucide-react';
 import { IconWithPlus } from './IconWithPlus.js';
 import imageCompression from 'browser-image-compression';
@@ -226,7 +227,7 @@ interface Props {
   userRole?: 'user' | 'admin';
   activeLayerId?: string | null;
   onLayerSelect?: (id: string) => void;
-  onLayerAdd: (type: 'effect' | 'image' | 'text') => void;
+  onLayerAdd: (type: 'effect' | 'image' | 'text' | 'shape') => void;
   onLayerRemove: (id: string) => void;
   onLayerCopy: (layer: Layer) => void;
   onLayerChange: (id: string, patch: LayerPatch) => void;
@@ -305,6 +306,9 @@ export default function LayersSidebar({
             <button className="sb-reset-btn btn-icon" title={t('addTextLayer')} onClick={() => { addPendingRef.current = true; onLayerAdd('text'); }}>
               <IconWithPlus icon={<Type size={13} />} />
             </button>
+            <button className="sb-reset-btn btn-icon" title={t('addShapeLayer')} onClick={() => { addPendingRef.current = true; onLayerAdd('shape'); }}>
+              <IconWithPlus icon={<Pentagon size={13} />} />
+            </button>
           </div>
         }>
           {reversedLayers.map((layer, index) => {
@@ -336,6 +340,10 @@ export default function LayersSidebar({
                     <div className="layer-preview" style={{ background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                       <span style={{ color: layer.textColor ?? '#fff', fontSize: 15, fontWeight: 700, fontFamily: layer.fontFamily ?? 'serif', lineHeight: 1 }}>T</span>
                     </div>
+                  ) : layer.layerType === 'shape' ? (
+                    <div className="layer-preview" style={{ background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <span style={{ color: layer.shapeStyle?.strokeColor ?? '#fff', fontSize: 14, lineHeight: 1 }}>S</span>
+                    </div>
                   ) : (
                     <div className="layer-preview" style={{ background: `linear-gradient(90deg, ${(layer.palette === 'custom' && layer.customPalette?.length ? layer.customPalette : getPalette(layer.palette === 'custom' ? DEFAULT_PALETTE : (layer.palette ?? DEFAULT_PALETTE))).join(', ')})` }}>
                       <span className="layer-preview-icon">{layer.effect && effectLayerPreviewData[layer.effect]?.icon || '?'}</span>
@@ -348,6 +356,8 @@ export default function LayersSidebar({
                         ? (layer.imageName ?? t('imageLayer'))
                         : layer.layerType === 'text'
                           ? (layer.text ? layer.text.split('\n')[0].slice(0, 18) || t('textLayer') : t('textLayer'))
+                          : layer.layerType === 'shape'
+                            ? t('shapeLayer')
                           : (!!layer.effect && effectLayerPreviewData[layer.effect]?.label[lang]) || t('effectLayer')}
                     </span>
                     <span className="layer-meta">{Math.round(layer.opacity * 100)}%</span>
@@ -382,7 +392,13 @@ export default function LayersSidebar({
         <div className="layers-bottom-header">
           {activeLayer && (
             <span className="layers-bottom-type">
-              {activeLayer.layerType === 'image' ? t('imageLayer') : activeLayer.layerType === 'text' ? t('textLayer') : t('effectLayer')}
+              {activeLayer.layerType === 'image'
+                ? t('imageLayer')
+                : activeLayer.layerType === 'text'
+                  ? t('textLayer')
+                  : activeLayer.layerType === 'shape'
+                    ? t('shapeLayer')
+                    : t('effectLayer')}
             </span>
           )}
           <span className="sb-label">
@@ -391,6 +407,8 @@ export default function LayersSidebar({
                 ? (activeLayer.imageName ?? t('imageLayer'))
                 : activeLayer.layerType === 'text'
                   ? (activeLayer.text?.split('\n')[0].slice(0, 24) || t('textLayer'))
+                  : activeLayer.layerType === 'shape'
+                    ? t('shapeLayer')
                   : (!!activeLayer.effect && effectLayerPreviewData[activeLayer.effect]?.label[lang]) || t('effectLayer')
               : '—'}
           </span>
@@ -552,6 +570,389 @@ export default function LayersSidebar({
                       valueDisplay={`${((activeLayer.pulseIntensity ?? 0.3) * 100).toFixed(0)}%`}
                       min={0} max={1} step={0.05} value={activeLayer.pulseIntensity ?? 0.3}
                       onChange={(value) => onLayerChange(activeLayer.id, { pulseIntensity: value })}
+                    />
+                  )}
+                </SidebarSection>
+              </>
+            ) : activeLayer.layerType === 'shape' ? (
+              <>
+                <SidebarSection title={t('shapeKind')}>
+                  <SliderSelect
+                    label={t('shapeKind')}
+                    value={activeLayer.shapeKind ?? 'rect'}
+                    onChange={(value) => onLayerChange(activeLayer.id, { shapeKind: value as Layer['shapeKind'] })}
+                    options={[
+                      { value: 'rect', label: t('shapeRect') },
+                      { value: 'ellipse', label: t('shapeEllipse') },
+                      { value: 'line', label: t('shapeLine') },
+                      { value: 'polygon', label: t('shapePolygon') },
+                    ]}
+                  />
+                </SidebarSection>
+                <SidebarSection title={t('shapeStyle')}>
+                  <SliderSelect
+                    label={t('shapeRenderMode')}
+                    value={activeLayer.shapeStyle?.renderMode ?? 'fill+stroke'}
+                    onChange={(value) => onLayerChange(activeLayer.id, {
+                      shapeStyle: { ...(activeLayer.shapeStyle ?? {}), renderMode: value as NonNullable<Layer['shapeStyle']>['renderMode'] },
+                    })}
+                    options={[
+                      { value: 'fill', label: t('shapeFill') },
+                      { value: 'stroke', label: t('shapeStroke') },
+                      { value: 'fill+stroke', label: t('shapeFillStroke') },
+                    ]}
+                  />
+                  {(activeLayer.shapeKind !== 'line') && (activeLayer.shapeStyle?.renderMode ?? 'fill+stroke') !== 'stroke' && (
+                    <>
+                      <div className="sb-row">
+                        <span className="sb-slider-label sb-slider-label--full">{t('shapeFillColor')}</span>
+                        <input
+                          type="color"
+                          value={activeLayer.shapeStyle?.fillColor ?? '#ffffff'}
+                          onChange={(e) => onLayerChange(activeLayer.id, {
+                            shapeStyle: { ...(activeLayer.shapeStyle ?? {}), fillColor: e.target.value },
+                          })}
+                          className="sb-color-input"
+                          style={{ width: 48 }}
+                        />
+                      </div>
+                      <SliderRange
+                        label={t('shapeFillOpacity')}
+                        valueDisplay={
+                          <SliderValueWithReset
+                            value={`${Math.round((activeLayer.shapeStyle?.fillOpacity ?? 0.18) * 100)}%`}
+                            title={t('resetTransform')}
+                            onReset={() => onLayerChange(activeLayer.id, {
+                              shapeStyle: { ...(activeLayer.shapeStyle ?? {}), fillOpacity: 0.18 },
+                            })}
+                          />
+                        }
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={activeLayer.shapeStyle?.fillOpacity ?? 0.18}
+                        onChange={(value) => onLayerChange(activeLayer.id, {
+                          shapeStyle: { ...(activeLayer.shapeStyle ?? {}), fillOpacity: value },
+                        })}
+                      />
+                    </>
+                  )}
+                  {(activeLayer.shapeStyle?.renderMode ?? 'fill+stroke') !== 'fill' && (
+                    <>
+                      <div className="sb-row">
+                        <span className="sb-slider-label sb-slider-label--full">{t('shapeStrokeColor')}</span>
+                        <input
+                          type="color"
+                          value={activeLayer.shapeStyle?.strokeColor ?? '#ffffff'}
+                          onChange={(e) => onLayerChange(activeLayer.id, {
+                            shapeStyle: { ...(activeLayer.shapeStyle ?? {}), strokeColor: e.target.value },
+                          })}
+                          className="sb-color-input"
+                          style={{ width: 48 }}
+                        />
+                      </div>
+                      <SliderRange
+                        label={t('shapeStrokeOpacity')}
+                        valueDisplay={
+                          <SliderValueWithReset
+                            value={`${Math.round((activeLayer.shapeStyle?.strokeOpacity ?? 1) * 100)}%`}
+                            title={t('resetTransform')}
+                            onReset={() => onLayerChange(activeLayer.id, {
+                              shapeStyle: { ...(activeLayer.shapeStyle ?? {}), strokeOpacity: 1 },
+                            })}
+                          />
+                        }
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={activeLayer.shapeStyle?.strokeOpacity ?? 1}
+                        onChange={(value) => onLayerChange(activeLayer.id, {
+                          shapeStyle: { ...(activeLayer.shapeStyle ?? {}), strokeOpacity: value },
+                        })}
+                      />
+                      <SliderRange
+                        label={t('shapeStrokeWidth')}
+                        valueDisplay={
+                          <SliderValueWithReset
+                            value={`${Math.round(activeLayer.shapeStyle?.strokeWidth ?? 4)}px`}
+                            title={t('resetTransform')}
+                            onReset={() => onLayerChange(activeLayer.id, {
+                              shapeStyle: { ...(activeLayer.shapeStyle ?? {}), strokeWidth: 4 },
+                            })}
+                          />
+                        }
+                        min={1}
+                        max={60}
+                        step={1}
+                        value={activeLayer.shapeStyle?.strokeWidth ?? 4}
+                        onChange={(value) => onLayerChange(activeLayer.id, {
+                          shapeStyle: { ...(activeLayer.shapeStyle ?? {}), strokeWidth: value },
+                        })}
+                      />
+                    </>
+                  )}
+                </SidebarSection>
+                <SidebarSection title={t('shapeGeometry')}>
+                  <SliderRange
+                    label={t('shapeWidth')}
+                    valueDisplay={
+                      <SliderValueWithReset
+                        value={`${Math.round(activeLayer.shapeGeometry?.width ?? 35)}`}
+                        title={t('resetTransform')}
+                        onReset={() => onLayerChange(activeLayer.id, {
+                          shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), width: 35 },
+                        })}
+                      />
+                    }
+                    min={1}
+                    max={200}
+                    step={1}
+                    value={activeLayer.shapeGeometry?.width ?? 35}
+                    onChange={(value) => onLayerChange(activeLayer.id, {
+                      shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), width: value },
+                    })}
+                  />
+                  {activeLayer.shapeKind !== 'line' && (
+                    <SliderRange
+                      label={t('shapeHeight')}
+                      valueDisplay={
+                        <SliderValueWithReset
+                          value={`${Math.round(activeLayer.shapeGeometry?.height ?? 35)}`}
+                          title={t('resetTransform')}
+                          onReset={() => onLayerChange(activeLayer.id, {
+                            shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), height: 35 },
+                          })}
+                        />
+                      }
+                      min={1}
+                      max={200}
+                      step={1}
+                      value={activeLayer.shapeGeometry?.height ?? 35}
+                      onChange={(value) => onLayerChange(activeLayer.id, {
+                        shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), height: value },
+                      })}
+                    />
+                  )}
+                  {activeLayer.shapeKind === 'rect' && (
+                    <SliderRange
+                      label={t('shapeCornerRadius')}
+                      valueDisplay={
+                        <SliderValueWithReset
+                          value={`${Math.round(activeLayer.shapeGeometry?.cornerRadius ?? 0)}`}
+                          title={t('resetTransform')}
+                          onReset={() => onLayerChange(activeLayer.id, {
+                            shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), cornerRadius: 0 },
+                          })}
+                        />
+                      }
+                      min={0}
+                      max={100}
+                      step={1}
+                      value={activeLayer.shapeGeometry?.cornerRadius ?? 0}
+                      onChange={(value) => onLayerChange(activeLayer.id, {
+                        shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), cornerRadius: value },
+                      })}
+                    />
+                  )}
+                  {activeLayer.shapeKind === 'polygon' && (
+                    <SliderRange
+                      label={t('shapeSides')}
+                      valueDisplay={
+                        <SliderValueWithReset
+                          value={`${Math.round(activeLayer.shapeGeometry?.sides ?? 5)}`}
+                          title={t('resetTransform')}
+                          onReset={() => onLayerChange(activeLayer.id, {
+                            shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), sides: 5 },
+                          })}
+                        />
+                      }
+                      min={3}
+                      max={16}
+                      step={1}
+                      value={activeLayer.shapeGeometry?.sides ?? 5}
+                      onChange={(value) => onLayerChange(activeLayer.id, {
+                        shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), sides: value },
+                      })}
+                    />
+                  )}
+                  {activeLayer.shapeKind === 'line' && (
+                    <SliderSelect
+                      label={t('shapeLineCap')}
+                      value={activeLayer.shapeGeometry?.lineCap ?? 'round'}
+                      onChange={(value) => onLayerChange(activeLayer.id, {
+                        shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), lineCap: value as NonNullable<Layer['shapeGeometry']>['lineCap'] },
+                      })}
+                      options={[
+                        { value: 'butt', label: t('shapeLineCapButt') },
+                        { value: 'round', label: t('shapeLineCapRound') },
+                        { value: 'square', label: t('shapeLineCapSquare') },
+                      ]}
+                    />
+                  )}
+                </SidebarSection>
+                <SidebarSection title={t('shapeDistribution')}>
+                  <SliderSelect
+                    label={t('shapeDistributionMode')}
+                    value={activeLayer.shapeRepeat?.distributionMode ?? 'single'}
+                    onChange={(value) => onLayerChange(activeLayer.id, {
+                      shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), distributionMode: value as NonNullable<Layer['shapeRepeat']>['distributionMode'] },
+                    })}
+                    options={[
+                      { value: 'single', label: t('shapeSingle') },
+                      { value: 'repeat', label: t('shapeRepeat') },
+                    ]}
+                  />
+                  {(activeLayer.shapeRepeat?.distributionMode ?? 'single') === 'repeat' && (
+                    <>
+                      <SliderRange
+                        label={t('shapeRepeatCount')}
+                        valueDisplay={
+                          <SliderValueWithReset
+                            value={`${Math.round(activeLayer.shapeRepeat?.repeatCount ?? 1)}`}
+                            title={t('resetTransform')}
+                            onReset={() => onLayerChange(activeLayer.id, {
+                              shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), repeatCount: 1 },
+                            })}
+                          />
+                        }
+                        min={1}
+                        max={200}
+                        step={1}
+                        value={activeLayer.shapeRepeat?.repeatCount ?? 1}
+                        onChange={(value) => onLayerChange(activeLayer.id, {
+                          shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), repeatCount: value },
+                        })}
+                      />
+                      <SliderSelect
+                        label={t('shapeLayout')}
+                        value={activeLayer.shapeRepeat?.layout ?? 'grid'}
+                        onChange={(value) => onLayerChange(activeLayer.id, {
+                          shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), layout: value as NonNullable<Layer['shapeRepeat']>['layout'] },
+                        })}
+                        options={[
+                          { value: 'grid', label: t('shapeGrid') },
+                          { value: 'radial', label: t('shapeRadial') },
+                        ]}
+                      />
+                      {(activeLayer.shapeRepeat?.layout ?? 'grid') === 'grid' ? (
+                        <>
+                          <SliderRange
+                            label={t('shapeGapX')}
+                            valueDisplay={
+                              <SliderValueWithReset
+                                value={`${Math.round(activeLayer.shapeRepeat?.gapX ?? 12)}`}
+                                title={t('resetTransform')}
+                                onReset={() => onLayerChange(activeLayer.id, {
+                                  shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), gapX: 12 },
+                                })}
+                              />
+                            }
+                            min={0}
+                            max={200}
+                            step={1}
+                            value={activeLayer.shapeRepeat?.gapX ?? 12}
+                            onChange={(value) => onLayerChange(activeLayer.id, {
+                              shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), gapX: value },
+                            })}
+                          />
+                          <SliderRange
+                            label={t('shapeGapY')}
+                            valueDisplay={
+                              <SliderValueWithReset
+                                value={`${Math.round(activeLayer.shapeRepeat?.gapY ?? 12)}`}
+                                title={t('resetTransform')}
+                                onReset={() => onLayerChange(activeLayer.id, {
+                                  shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), gapY: 12 },
+                                })}
+                              />
+                            }
+                            min={0}
+                            max={200}
+                            step={1}
+                            value={activeLayer.shapeRepeat?.gapY ?? 12}
+                            onChange={(value) => onLayerChange(activeLayer.id, {
+                              shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), gapY: value },
+                            })}
+                          />
+                        </>
+                      ) : (
+                        <>
+                          <SliderRange
+                            label={t('shapeRadialRadius')}
+                            valueDisplay={
+                              <SliderValueWithReset
+                                value={`${Math.round(activeLayer.shapeRepeat?.radialRadius ?? 25)}`}
+                                title={t('resetTransform')}
+                                onReset={() => onLayerChange(activeLayer.id, {
+                                  shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), radialRadius: 25 },
+                                })}
+                              />
+                            }
+                            min={0}
+                            max={300}
+                            step={1}
+                            value={activeLayer.shapeRepeat?.radialRadius ?? 25}
+                            onChange={(value) => onLayerChange(activeLayer.id, {
+                              shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), radialRadius: value },
+                            })}
+                          />
+                          <SliderRange
+                            label={t('shapeRadialStartAngle')}
+                            valueDisplay={
+                              <SliderValueWithReset
+                                value={`${Math.round(activeLayer.shapeRepeat?.radialStartAngle ?? 0)}°`}
+                                title={t('resetTransform')}
+                                onReset={() => onLayerChange(activeLayer.id, {
+                                  shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), radialStartAngle: 0 },
+                                })}
+                              />
+                            }
+                            min={-360}
+                            max={360}
+                            step={1}
+                            value={activeLayer.shapeRepeat?.radialStartAngle ?? 0}
+                            onChange={(value) => onLayerChange(activeLayer.id, {
+                              shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), radialStartAngle: value },
+                            })}
+                          />
+                        </>
+                      )}
+                    </>
+                  )}
+                </SidebarSection>
+                <SidebarSection title={t('layerAnimation')}>
+                  <SliderSelect
+                    label={t('shapePulseMode')}
+                    value={activeLayer.shapeAudio?.pulseMode ?? 'scale'}
+                    onChange={(value) => onLayerChange(activeLayer.id, {
+                      shapeAudio: { ...(activeLayer.shapeAudio ?? {}), pulseMode: value as NonNullable<Layer['shapeAudio']>['pulseMode'] },
+                    })}
+                    options={[
+                      { value: 'none', label: t('shapePulseNone') },
+                      { value: 'scale', label: t('shapePulseScale') },
+                      { value: 'strokeWidth', label: t('shapePulseStrokeWidth') },
+                      { value: 'fillOpacity', label: t('shapePulseFillOpacity') },
+                    ]}
+                  />
+                  {(activeLayer.shapeAudio?.pulseMode ?? 'scale') !== 'none' && (
+                    <SliderRange
+                      label={t('shapePulseAmount')}
+                      valueDisplay={
+                        <SliderValueWithReset
+                          value={`${Math.round((activeLayer.shapeAudio?.pulseAmount ?? 0.3) * 100)}%`}
+                          title={t('resetTransform')}
+                          onReset={() => onLayerChange(activeLayer.id, {
+                            shapeAudio: { ...(activeLayer.shapeAudio ?? {}), pulseAmount: 0.3 },
+                          })}
+                        />
+                      }
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={activeLayer.shapeAudio?.pulseAmount ?? 0.3}
+                      onChange={(value) => onLayerChange(activeLayer.id, {
+                        shapeAudio: { ...(activeLayer.shapeAudio ?? {}), pulseAmount: value },
+                      })}
                     />
                   )}
                 </SidebarSection>

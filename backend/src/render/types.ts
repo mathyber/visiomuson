@@ -2,7 +2,7 @@ import type { EffectName } from '@shared/effects/registry.js';
 
 export interface Layer {
   id: string;
-  layerType?: 'effect' | 'image' | 'text';  // undefined means 'effect'
+  layerType?: 'effect' | 'image' | 'text' | 'shape';  // undefined means 'effect'
   postFx?: {
     blurPx?: number;      // 0..64
     brightness?: number;  // 0..3, 1 = neutral
@@ -31,6 +31,39 @@ export interface Layer {
   textStrokeOpacity?: number;  // 0..1, default 1
   textStrokeWidth?: number;    // in "1080p units", default 3
   textAlign?: 'left' | 'center' | 'right';
+  // Shape fields
+  shapeKind?: 'rect' | 'ellipse' | 'line' | 'polygon';
+  shapeStyle?: {
+    renderMode?: 'fill' | 'stroke' | 'fill+stroke';
+    fillColor?: string;
+    fillOpacity?: number;
+    strokeColor?: string;
+    strokeOpacity?: number;
+    strokeWidth?: number;
+  };
+  shapeGeometry?: {
+    width?: number;
+    height?: number;
+    cornerRadius?: number;
+    sides?: number;
+    lineCap?: 'butt' | 'round' | 'square';
+  };
+  shapeRepeat?: {
+    distributionMode?: 'single' | 'repeat';
+    repeatCount?: number;
+    layout?: 'grid' | 'radial';
+    gapX?: number;
+    gapY?: number;
+    radialRadius?: number;
+    radialStartAngle?: number;
+    jitter?: number;
+    autoFitToCanvas?: boolean;
+    seed?: number;
+  };
+  shapeAudio?: {
+    pulseMode?: 'none' | 'scale' | 'strokeWidth' | 'fillOpacity';
+    pulseAmount?: number;
+  };
   // Crop (fraction of canvas to clip from each edge, 0..1)
   cropLeft?: number;
   cropRight?: number;

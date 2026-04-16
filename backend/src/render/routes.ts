@@ -176,6 +176,63 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
           pulseIntensity: typeof l.pulseIntensity === 'number' ? l.pulseIntensity : 0.3,
         };
       }
+      if (l.layerType === 'shape') {
+        const shapeKind = (['rect', 'ellipse', 'line', 'polygon'] as const).includes(l.shapeKind as 'rect')
+          ? l.shapeKind as 'rect' | 'ellipse' | 'line' | 'polygon'
+          : 'rect';
+        const shapeRenderMode = (['fill', 'stroke', 'fill+stroke'] as const).includes(l.shapeStyle?.renderMode as 'fill')
+          ? l.shapeStyle?.renderMode as 'fill' | 'stroke' | 'fill+stroke'
+          : 'fill+stroke';
+        const shapePulseMode = (['none', 'scale', 'strokeWidth', 'fillOpacity'] as const).includes(l.shapeAudio?.pulseMode as 'none')
+          ? l.shapeAudio?.pulseMode as 'none' | 'scale' | 'strokeWidth' | 'fillOpacity'
+          : 'scale';
+        const shapeDistributionMode = (['single', 'repeat'] as const).includes(l.shapeRepeat?.distributionMode as 'single')
+          ? l.shapeRepeat?.distributionMode as 'single' | 'repeat'
+          : 'single';
+        const shapeLayout = (['grid', 'radial'] as const).includes(l.shapeRepeat?.layout as 'grid')
+          ? l.shapeRepeat?.layout as 'grid' | 'radial'
+          : 'grid';
+        const shapeLineCap = (['butt', 'round', 'square'] as const).includes(l.shapeGeometry?.lineCap as 'round')
+          ? l.shapeGeometry?.lineCap as 'butt' | 'round' | 'square'
+          : 'round';
+
+        return {
+          ...base,
+          layerType: 'shape' as const,
+          shapeKind,
+          shapeStyle: {
+            renderMode: shapeRenderMode,
+            fillColor: typeof l.shapeStyle?.fillColor === 'string' ? l.shapeStyle.fillColor : '#ffffff',
+            fillOpacity: typeof l.shapeStyle?.fillOpacity === 'number' ? Math.max(0, Math.min(1, l.shapeStyle.fillOpacity)) : 0.18,
+            strokeColor: typeof l.shapeStyle?.strokeColor === 'string' ? l.shapeStyle.strokeColor : '#ffffff',
+            strokeOpacity: typeof l.shapeStyle?.strokeOpacity === 'number' ? Math.max(0, Math.min(1, l.shapeStyle.strokeOpacity)) : 1,
+            strokeWidth: typeof l.shapeStyle?.strokeWidth === 'number' ? Math.max(1, Math.min(100, l.shapeStyle.strokeWidth)) : 4,
+          },
+          shapeGeometry: {
+            width: typeof l.shapeGeometry?.width === 'number' ? Math.max(1, Math.min(400, l.shapeGeometry.width)) : 35,
+            height: typeof l.shapeGeometry?.height === 'number' ? Math.max(1, Math.min(400, l.shapeGeometry.height)) : 35,
+            cornerRadius: typeof l.shapeGeometry?.cornerRadius === 'number' ? Math.max(0, Math.min(200, l.shapeGeometry.cornerRadius)) : 0,
+            sides: typeof l.shapeGeometry?.sides === 'number' ? Math.max(3, Math.min(16, Math.round(l.shapeGeometry.sides))) : 5,
+            lineCap: shapeLineCap,
+          },
+          shapeRepeat: {
+            distributionMode: shapeDistributionMode,
+            repeatCount: typeof l.shapeRepeat?.repeatCount === 'number' ? Math.max(1, Math.min(200, Math.round(l.shapeRepeat.repeatCount))) : 1,
+            layout: shapeLayout,
+            gapX: typeof l.shapeRepeat?.gapX === 'number' ? Math.max(0, Math.min(400, l.shapeRepeat.gapX)) : 12,
+            gapY: typeof l.shapeRepeat?.gapY === 'number' ? Math.max(0, Math.min(400, l.shapeRepeat.gapY)) : 12,
+            radialRadius: typeof l.shapeRepeat?.radialRadius === 'number' ? Math.max(0, Math.min(400, l.shapeRepeat.radialRadius)) : 25,
+            radialStartAngle: typeof l.shapeRepeat?.radialStartAngle === 'number' ? Math.max(-360, Math.min(360, l.shapeRepeat.radialStartAngle)) : 0,
+            jitter: typeof l.shapeRepeat?.jitter === 'number' ? Math.max(0, Math.min(1, l.shapeRepeat.jitter)) : 0,
+            autoFitToCanvas: typeof l.shapeRepeat?.autoFitToCanvas === 'boolean' ? l.shapeRepeat.autoFitToCanvas : false,
+            seed: typeof l.shapeRepeat?.seed === 'number' ? Math.max(1, Math.min(999_999, Math.round(l.shapeRepeat.seed))) : 1,
+          },
+          shapeAudio: {
+            pulseMode: shapePulseMode,
+            pulseAmount: typeof l.shapeAudio?.pulseAmount === 'number' ? Math.max(0, Math.min(1, l.shapeAudio.pulseAmount)) : 0.3,
+          },
+        };
+      }
       return {
         ...base,
         effect: normalizeEffect(l.effect),
