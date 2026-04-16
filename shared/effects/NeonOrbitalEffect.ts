@@ -41,7 +41,7 @@ export class NeonOrbitalEffect extends BaseEffect {
     }
 
     // Solid black background (glow creates the ambient)
-    ctx.fillStyle = '#000000';
+    ctx.fillStyle = '#00000000';
     ctx.fillRect(0, 0, width, height);
 
     const cx = width / 2;
