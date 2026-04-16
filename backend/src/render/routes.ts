@@ -22,6 +22,7 @@ import {
   validateAudioUploadMeta,
 } from '../uploads/audioValidation.js';
 import { evaluateServerRenderPreflight } from '@shared/renderPreflight.js';
+import { normalizeRenderRange } from '@shared/renderRange.js';
 import { applyStorageDelta, checkStorageQuota, estimateRenderOutputBytes, getFileSizeBytes } from '../storage/stats.js';
 
 const OUTPUT_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -186,8 +187,31 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
 
   const removeWatermark = typeof s.removeWatermark === 'boolean' ? s.removeWatermark : false;
   const timelineMode = typeof s.timelineMode === 'boolean' ? s.timelineMode : false;
+  const renderStartSec = typeof s.renderStartSec === 'number' && Number.isFinite(s.renderStartSec)
+    ? s.renderStartSec
+    : null;
+  const renderEndSec = typeof s.renderEndSec === 'number' && Number.isFinite(s.renderEndSec)
+    ? s.renderEndSec
+    : null;
+  if (renderStartSec !== null && renderStartSec < 0) throw new Error('renderStartSec must be >= 0');
+  if (renderEndSec !== null && renderEndSec < 0) throw new Error('renderEndSec must be >= 0');
 
-  return { layers, transform, backgroundColor, sensitivity, smoothing, width, height, fps, videoBitrate, quality, removeWatermark, timelineMode };
+  return {
+    layers,
+    transform,
+    backgroundColor,
+    sensitivity,
+    smoothing,
+    width,
+    height,
+    fps,
+    videoBitrate,
+    quality,
+    removeWatermark,
+    timelineMode,
+    renderStartSec,
+    renderEndSec,
+  };
 }
 
 function buildPreflightErrorMessage(reason: string): string {
@@ -458,15 +482,25 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
         errorCode: 'RENDER_AUDIO_DURATION_UNKNOWN',
       });
     }
+    const renderRange = normalizeRenderRange({
+      requestedStartSec: settings.renderStartSec,
+      requestedEndSec: settings.renderEndSec,
+      durationSec,
+      fps: settings.fps,
+    });
+    if (!renderRange) {
+      return reply.status(422).send({ error: 'Invalid export range' });
+    }
+
     const preflight = evaluateServerRenderPreflight({
       width: settings.width,
       height: settings.height,
       fps: settings.fps,
       quality: settings.quality,
-      durationSec,
+      durationSec: renderRange.durationSec,
       layers: settings.layers,
     }, getRenderPreflightCapabilities());
-    const estimatedOutputBytes = estimateRenderOutputBytes(durationSec, settings.videoBitrate);
+    const estimatedOutputBytes = estimateRenderOutputBytes(renderRange.durationSec, settings.videoBitrate);
     const storageQuota = checkStorageQuota(userId, estimatedOutputBytes);
     if (!storageQuota.ok) {
       return reply.status(429).send({
@@ -495,7 +529,9 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
 
     const storedSettings = {
       ...settings,
-      durationSec,
+      renderStartSec: renderRange.startSec,
+      renderEndSec: renderRange.endSec,
+      durationSec: renderRange.durationSec,
       _policyVersion: policySnapshot.version,
     };
 

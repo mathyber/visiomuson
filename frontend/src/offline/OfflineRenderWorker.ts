@@ -37,9 +37,10 @@ type InitMsg = {
   removeWatermark?: boolean;
   timelineMode?: boolean;
 };
-type FrameMsg    = { type: 'frame'; frameIndex: number; audioData: AudioData };
+type PrerollMsg  = { type: 'preroll'; currentTimeSec: number; audioData: AudioData };
+type FrameMsg    = { type: 'frame'; frameIndex: number; currentTimeSec: number; audioData: AudioData };
 type AudioPCMMsg = { type: 'audioPCM'; left: Float32Array; right: Float32Array; sampleRate: number; numFrames: number };
-type WorkerInMsg = InitMsg | FrameMsg | AudioPCMMsg;
+type WorkerInMsg = InitMsg | PrerollMsg | FrameMsg | AudioPCMMsg;
 
 // ── Render state ──────────────────────────────────────────────
 
@@ -343,7 +344,7 @@ self.onmessage = async (e: MessageEvent<WorkerInMsg>) => {
 
     case 'frame': {
       if (!ctx || !videoEncoder || !canvas) break;
-      renderScene(msg.audioData, msg.frameIndex / fps);
+      renderScene(msg.audioData, msg.currentTimeSec);
 
       const timestampUs = Math.round((msg.frameIndex / fps) * 1_000_000);
       const durationUs  = Math.round((1 / fps) * 1_000_000);
@@ -364,6 +365,12 @@ self.onmessage = async (e: MessageEvent<WorkerInMsg>) => {
         videoReady = true;
         tryFinalize();
       }
+      break;
+    }
+
+    case 'preroll': {
+      if (!ctx || !canvas) break;
+      renderScene(msg.audioData, msg.currentTimeSec);
       break;
     }
 

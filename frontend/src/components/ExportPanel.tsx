@@ -9,6 +9,7 @@ import {
   RENDER_PREFLIGHT_CAPABILITIES,
   type RenderPreflightCapabilities,
 } from '@shared/renderPreflight.js';
+import { normalizeRenderRange } from '@shared/renderRange.js';
 
 const RESOLUTIONS = ['720p', '1080p', '1440p', '4k'] as const;
 type ExportResolution = typeof RESOLUTIONS[number];
@@ -38,8 +39,20 @@ interface Props {
   onFpsChange: (value: ServerFps) => void;
   onQualityChange: (value: ExportQuality) => void;
   onExport: (settings: RenderSettings) => void;
-  onLocalExport: (fps: number, removeWatermark: boolean) => void;
+  onLocalExport: (
+    fps: number,
+    removeWatermark: boolean,
+    range?: { renderStartSec?: number | null; renderEndSec?: number | null },
+  ) => void;
   disabled?: boolean;
+}
+
+function parseOptionalSeconds(raw: string): number | null | 'invalid' {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const value = Number(trimmed);
+  if (!Number.isFinite(value) || value < 0) return 'invalid';
+  return value;
 }
 
 function getBitrateHint(resolution: ExportResolution, quality: Exclude<ExportQuality, 'auto'>): string {
@@ -77,6 +90,8 @@ export default function ExportPanel({
   const [mode, setMode] = useState<'local' | 'server'>('server');
   const [localFps, setLocalFps] = useState<LocalFps>(60);
   const [removeWatermark, setRemoveWatermark] = useState(false);
+  const [rangeFrom, setRangeFrom] = useState('');
+  const [rangeTo, setRangeTo] = useState('');
 
   const webCodecsSupported = typeof VideoEncoder !== 'undefined';
   const hasActiveServerRender = renderState.phase === 'queued' || renderState.phase === 'rendering';
@@ -130,6 +145,34 @@ export default function ExportPanel({
   const serverVideoBitrate = useMemo(() => {
     return getSafeServerBitrate(resolution, serverSelectedQuality, effectiveCapabilities.maxVideoBitrate);
   }, [effectiveCapabilities.maxVideoBitrate, resolution, serverSelectedQuality]);
+  const parsedRangeFrom = parseOptionalSeconds(rangeFrom);
+  const parsedRangeTo = parseOptionalSeconds(rangeTo);
+  const hasRangeParseError = parsedRangeFrom === 'invalid' || parsedRangeTo === 'invalid';
+  const requestedRenderStartSec = parsedRangeFrom === 'invalid' ? null : parsedRangeFrom;
+  const requestedRenderEndSec = parsedRangeTo === 'invalid' ? null : parsedRangeTo;
+  const normalizedServerRange = !hasRangeParseError && durationSec > 0
+    ? normalizeRenderRange({
+        requestedStartSec: requestedRenderStartSec,
+        requestedEndSec: requestedRenderEndSec,
+        durationSec,
+        fps,
+      })
+    : null;
+  const normalizedLocalRange = !hasRangeParseError && durationSec > 0
+    ? normalizeRenderRange({
+        requestedStartSec: requestedRenderStartSec,
+        requestedEndSec: requestedRenderEndSec,
+        durationSec,
+        fps: localFps,
+      })
+    : null;
+  const serverRangeErrorText = hasRangeParseError
+    ? t('exportRangeInvalid')
+    : (durationSec > 0 && !normalizedServerRange ? t('exportRangeTooShort') : '');
+  const localRangeErrorText = hasRangeParseError
+    ? t('exportRangeInvalid')
+    : (durationSec > 0 && !normalizedLocalRange ? t('exportRangeTooShort') : '');
+  const effectiveServerDurationSec = normalizedServerRange?.durationSec ?? durationSec;
 
   useEffect(() => {
     if (!serverResolutionOptions.includes(resolution)) {
@@ -155,7 +198,7 @@ export default function ExportPanel({
     height: currentSettings.height,
     fps,
     quality: serverSelectedQuality,
-    durationSec,
+    durationSec: effectiveServerDurationSec,
     layers: currentSettings.layers,
   }, effectiveCapabilities);
   const serverPreflightText = (() => {
@@ -187,6 +230,8 @@ export default function ExportPanel({
     ? renderState.phase
     : 'idle';
   const localPhase = localRenderState.phase;
+  const serverExportActionDisabled = serverExportDisabled || Boolean(serverRangeErrorText);
+  const localExportActionDisabled = localExportDisabled || Boolean(localRangeErrorText);
 
   return (
     <div className="export-panel">
@@ -219,8 +264,14 @@ export default function ExportPanel({
           qualityOptions={serverQualityOptions}
           onQualityChange={onQualityChange}
           bitrateHint={serverBitrateHint}
-          disabled={serverExportDisabled}
+          disabled={serverExportActionDisabled}
           exportLabel={t('exportVideo')}
+          rangeFromValue={rangeFrom}
+          rangeToValue={rangeTo}
+          onRangeFromChange={setRangeFrom}
+          onRangeToChange={setRangeTo}
+          rangeErrorText={serverRangeErrorText || undefined}
+          rangeHintText={serverRangeErrorText ? undefined : t('exportRangeHint')}
           onExport={() => onExport({
             ...currentSettings,
             resolution,
@@ -228,6 +279,8 @@ export default function ExportPanel({
             quality: serverSelectedQuality,
             videoBitrate: serverVideoBitrate,
             removeWatermark,
+            renderStartSec: normalizedServerRange?.startSec ?? null,
+            renderEndSec: normalizedServerRange?.endSec ?? null,
           })}
           removeWatermark={removeWatermark}
           onRemoveWatermarkChange={setRemoveWatermark}
@@ -248,9 +301,18 @@ export default function ExportPanel({
           quality={quality}
           onQualityChange={onQualityChange}
           bitrateHint={localBitrateHint}
-          disabled={localExportDisabled}
+          disabled={localExportActionDisabled}
           exportLabel={t('localExportBtn')}
-          onExport={() => onLocalExport(localFps, removeWatermark)}
+          rangeFromValue={rangeFrom}
+          rangeToValue={rangeTo}
+          onRangeFromChange={setRangeFrom}
+          onRangeToChange={setRangeTo}
+          rangeErrorText={localRangeErrorText || undefined}
+          rangeHintText={localRangeErrorText ? undefined : t('exportRangeHint')}
+          onExport={() => onLocalExport(localFps, removeWatermark, {
+            renderStartSec: normalizedLocalRange?.startSec ?? null,
+            renderEndSec: normalizedLocalRange?.endSec ?? null,
+          })}
           removeWatermark={removeWatermark}
           onRemoveWatermarkChange={setRemoveWatermark}
           phase={localPhase}

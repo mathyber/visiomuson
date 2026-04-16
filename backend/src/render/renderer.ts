@@ -25,6 +25,8 @@ export interface RenderSettings {
   quality: string;
   removeWatermark?: boolean;
   timelineMode?: boolean;
+  renderStartSec?: number | null;
+  renderEndSec?: number | null;
 }
 
 // Full logo paths (viewBox 0 0 4137 455) for watermark overlay

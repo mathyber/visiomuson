@@ -166,7 +166,11 @@ interface Props {
   duration: number;
   renderPreflightCapabilities?: RenderPreflightCapabilities | null;
   onExport: (settings: RenderSettings) => void;
-  onLocalExport: (fps: number, removeWatermark: boolean) => void;
+  onLocalExport: (
+    fps: number,
+    removeWatermark: boolean,
+    range?: { renderStartSec?: number | null; renderEndSec?: number | null },
+  ) => void;
   timelineMode: boolean;
   onTimelineModeChange: (v: boolean) => void;
 }

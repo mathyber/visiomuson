@@ -569,4 +569,6 @@ export interface RenderSettings extends ProjectSettings {
   width: number;
   height: number;
   removeWatermark?: boolean;
+  renderStartSec?: number | null;
+  renderEndSec?: number | null;
 }

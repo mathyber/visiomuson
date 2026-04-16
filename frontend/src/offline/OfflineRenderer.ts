@@ -3,6 +3,7 @@ import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import OfflineRenderWorkerCtor from './OfflineRenderWorker?worker';
 import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE } from '@shared/audioAnalysis.js';
+import { normalizeRenderRange } from '@shared/renderRange.js';
 
 export interface OfflineRenderSettings {
   layers: Layer[];
@@ -16,6 +17,8 @@ export interface OfflineRenderSettings {
   videoBitrate: number;
   removeWatermark?: boolean;
   timelineMode?: boolean;
+  renderStartSec?: number | null;
+  renderEndSec?: number | null;
 }
 
 export interface OfflineRenderCallbacks {
@@ -100,6 +103,16 @@ export async function startOfflineRender(
 
     // 3. Frame-by-frame audio analysis (shared implementation)
     const frameDataList = await analyzeFrames(resampled, settings.fps, settings.sensitivity, settings.smoothing);
+    const range = normalizeRenderRange({
+      requestedStartSec: settings.renderStartSec,
+      requestedEndSec: settings.renderEndSec,
+      durationSec: resampled.duration,
+      fps: settings.fps,
+    });
+    if (!range) {
+      cbs.onError('Invalid export range');
+      return;
+    }
 
     const left = resampled.getChannelData(0);
     const right = resampled.numberOfChannels > 1 ? resampled.getChannelData(1) : left;
@@ -142,7 +155,7 @@ export async function startOfflineRender(
         width: settings.width,
         height: settings.height,
         fps: settings.fps,
-        totalFrames: frameDataList.length,
+        totalFrames: range.totalFrames,
         videoBitrate: settings.videoBitrate,
         audioSampleRate: TARGET_SR,
         audioChannels: resampled.numberOfChannels,
@@ -157,18 +170,36 @@ export async function startOfflineRender(
 
     await workerReady;
 
-    // 6. Send audio PCM (transfer buffers to avoid copy)
-    const leftCopy = new Float32Array(left);
-    const rightCopy = left === right ? leftCopy : new Float32Array(right);
+    // 6. Pre-roll skipped frames to preserve stateful visuals and trail continuity.
+    for (let absFrameIndex = 0; absFrameIndex < range.startFrame; absFrameIndex++) {
+      worker.postMessage({
+        type: 'preroll',
+        currentTimeSec: absFrameIndex / settings.fps,
+        audioData: frameDataList[absFrameIndex],
+      });
+      if (absFrameIndex % 120 === 119) await new Promise<void>(r => setTimeout(r, 0));
+    }
+
+    // 7. Send audio PCM (transfer buffers to avoid copy)
+    const audioStartSample = Math.max(0, Math.min(resampled.length, Math.round(range.startSec * TARGET_SR)));
+    const audioEndSample = Math.max(audioStartSample, Math.min(resampled.length, Math.round(range.endSec * TARGET_SR)));
+    const leftCopy = new Float32Array(left.slice(audioStartSample, audioEndSample));
+    const rightCopy = left === right ? leftCopy : new Float32Array(right.slice(audioStartSample, audioEndSample));
     worker.postMessage(
-      { type: 'audioPCM', left: leftCopy, right: rightCopy, sampleRate: TARGET_SR, numFrames: resampled.length },
+      { type: 'audioPCM', left: leftCopy, right: rightCopy, sampleRate: TARGET_SR, numFrames: audioEndSample - audioStartSample },
       left === right ? [leftCopy.buffer] : [leftCopy.buffer, rightCopy.buffer],
     );
 
-    // 7. Feed frames to worker
-    for (let i = 0; i < frameDataList.length; i++) {
-      worker.postMessage({ type: 'frame', frameIndex: i, audioData: frameDataList[i] });
-      if (i % 120 === 119) await new Promise<void>(r => setTimeout(r, 0));
+    // 8. Feed output frames to worker
+    for (let absFrameIndex = range.startFrame; absFrameIndex < range.endFrame; absFrameIndex++) {
+      const frameIndex = absFrameIndex - range.startFrame;
+      worker.postMessage({
+        type: 'frame',
+        frameIndex,
+        currentTimeSec: absFrameIndex / settings.fps,
+        audioData: frameDataList[absFrameIndex],
+      });
+      if (frameIndex % 120 === 119) await new Promise<void>(r => setTimeout(r, 0));
     }
 
   } catch (err) {

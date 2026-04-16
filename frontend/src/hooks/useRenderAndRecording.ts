@@ -121,7 +121,11 @@ export function useRenderAndRecording(params: Params) {
     }
   }, [user, loginRequiredMessage, resolveAudioFile, projectId, canUseProjectAudioForRender, notifyRenderStarted, projectName, untitledProjectName, notifyRenderFailed, showToast, t]);
 
-  const handleLocalExport = useCallback(async (fps: number, removeWatermark: boolean) => {
+  const handleLocalExport = useCallback(async (
+    fps: number,
+    removeWatermark: boolean,
+    range?: { renderStartSec?: number | null; renderEndSec?: number | null },
+  ) => {
     const file = await resolveAudioFile();
     if (!file) return;
     const bitrate = recordQuality === 'ultra'
@@ -144,6 +148,8 @@ export function useRenderAndRecording(params: Params) {
         videoBitrate: bitrate,
         removeWatermark,
         timelineMode,
+        renderStartSec: range?.renderStartSec ?? null,
+        renderEndSec: range?.renderEndSec ?? null,
       },
       {
         onProgress: (framesEncoded, totalFrames) => {

@@ -30,6 +30,14 @@ interface Props<R extends string, F extends number, Q extends string> {
   removeWatermark: boolean;
   onRemoveWatermarkChange: (v: boolean) => void;
 
+  // Optional export range
+  rangeFromValue: string;
+  rangeToValue: string;
+  onRangeFromChange: (value: string) => void;
+  onRangeToChange: (value: string) => void;
+  rangeErrorText?: string;
+  rangeHintText?: string;
+
   // State
   phase: RenderPhase;
 }
@@ -41,9 +49,11 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
   bitrateHint, disabled,
   exportLabel, onExport,
   removeWatermark, onRemoveWatermarkChange,
+  rangeFromValue, rangeToValue, onRangeFromChange, onRangeToChange, rangeErrorText, rangeHintText,
   phase,
 }: Props<R, F, Q>) {
   const { t } = useT();
+  const controlsDisabled = phase === 'rendering' || phase === 'queued';
 
   return (
     <>
@@ -64,8 +74,43 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
         label={t('removeWatermark')}
         checked={removeWatermark}
         onChange={onRemoveWatermarkChange}
-        disabled={phase === 'rendering' || phase === 'queued'}
+        disabled={controlsDisabled}
       />
+
+      <div className="export-range-grid">
+        <label className="export-range-field">
+          <span className="sb-ctrl-label">{t('exportRangeFrom')}</span>
+          <input
+            className="sb-param-number-input"
+            type="number"
+            min="0"
+            step="0.1"
+            inputMode="decimal"
+            value={rangeFromValue}
+            onChange={(e) => onRangeFromChange(e.target.value)}
+            disabled={controlsDisabled}
+          />
+        </label>
+        <label className="export-range-field">
+          <span className="sb-ctrl-label">{t('exportRangeTo')}</span>
+          <input
+            className="sb-param-number-input"
+            type="number"
+            min="0"
+            step="0.1"
+            inputMode="decimal"
+            value={rangeToValue}
+            onChange={(e) => onRangeToChange(e.target.value)}
+            disabled={controlsDisabled}
+          />
+        </label>
+      </div>
+
+      {rangeErrorText ? (
+        <p className="export-hint export-hint--danger">{rangeErrorText}</p>
+      ) : rangeHintText ? (
+        <p className="export-hint">{rangeHintText}</p>
+      ) : null}
 
       <div className='d-flex'>
         {bitrateHint && (

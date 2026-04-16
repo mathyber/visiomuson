@@ -13,6 +13,7 @@ import { createEffectInstance, getEffectDefaults, STATEFUL_EFFECT_NAMES, type Ef
 import type { EffectState } from '@shared/effects/BaseEffect.js';
 import { getPalette } from './palettes.js';
 import type { PaletteName } from './palettes.js';
+import { normalizeRenderRange } from '@shared/renderRange.js';
 
 export type { RenderSettings };
 
@@ -113,16 +114,17 @@ interface RenderSegment {
  * segment starts warmupSize frames before startFrame (clamped to 0).
  */
 function buildSegments(
-  totalFrames: number,
+  startFrame: number,
+  endFrame: number,
   framesPerSegment: number,
   warmupSize: number,
   tmpDir: string,
 ): RenderSegment[] {
   const segments: RenderSegment[] = [];
-  let start = 0;
+  let start = startFrame;
   let idx = 0;
-  while (start < totalFrames) {
-    const end = Math.min(start + framesPerSegment, totalFrames);
+  while (start < endFrame) {
+    const end = Math.min(start + framesPerSegment, endFrame);
     segments.push({
       index: idx,
       startFrame: start,
@@ -293,8 +295,9 @@ async function renderSegmentToFile(
   },
   ffmpegPath: string,
   checkCancelled: () => void,
-  /** Called after each frame is written to ffmpeg with the number of frames written globally so far. */
-  onFrameWritten: (globalFramesWritten: number) => void,
+  renderedFramesBeforeSegment: number,
+  /** Called after each frame is written to ffmpeg with the number of output frames written so far. */
+  onFrameWritten: (renderedFrames: number) => void,
 ): Promise<void> {
   const { ssWidth, ssHeight, fps, videoBitrate, quality, width, height } = settings;
   const segFrames = segment.endFrame - segment.startFrame;
@@ -363,8 +366,7 @@ async function renderSegmentToFile(
 
   // Drain reorderBuffer → segment ffmpeg in frame order
   let nextToWrite = segment.startFrame;
-  // Track how many frames were written before this segment for global progress calculation
-  let globalWritten = segment.startFrame;
+  let renderedFrames = renderedFramesBeforeSegment;
   while (nextToWrite < segment.endFrame && !segFfmpegExited) {
     checkCancelled();
 
@@ -381,9 +383,9 @@ async function renderSegmentToFile(
     const frame = reorderBuffer.get(nextToWrite)!;
     reorderBuffer.delete(nextToWrite);
     nextToWrite++;
-    globalWritten++;
+    renderedFrames++;
     releaseToken();
-    onFrameWritten(globalWritten);
+    onFrameWritten(renderedFrames);
 
     const canContinue = segFfmpeg.stdin!.write(frame);
     if (!canContinue && !segFfmpegExited) {
@@ -409,6 +411,8 @@ async function concatSegmentsWithAudio(
   audioFilePath: string,
   outputPath: string,
   videoBitrate: number,
+  audioStartSec: number,
+  audioDurationSec: number,
   ffmpegPath: string,
 ): Promise<void> {
   const tmpDir = dirname(segments[0].outputPath);
@@ -422,6 +426,8 @@ async function concatSegmentsWithAudio(
       '-f', 'concat',
       '-safe', '0',
       '-i', concatListPath,
+      '-ss', `${audioStartSec}`,
+      '-t', `${audioDurationSec}`,
       '-i', audioFilePath,
       '-c:v', 'copy',
       '-c:a', 'aac',
@@ -512,7 +518,14 @@ export async function runRenderJob(
     emitUpdate({ progress: 3 });
 
     const { width, height, fps, layers, transform, backgroundColor, videoBitrate, quality, removeWatermark, timelineMode } = settings;
-    const total = frameDataList.length;
+    const renderRange = normalizeRenderRange({
+      requestedStartSec: settings.renderStartSec,
+      requestedEndSec: settings.renderEndSec,
+      durationSec: pcm.length / sampleRate,
+      fps,
+    });
+    if (!renderRange) throw new Error('Invalid export range');
+    const total = renderRange.totalFrames;
 
     // Step 3: Supersampling scale for ultra quality
     const ssScale = quality === 'ultra' ? 2 : 1;
@@ -551,7 +564,7 @@ export async function runRenderJob(
 
     mkdirSync(tmpDir, { recursive: true });
 
-    const segments = buildSegments(total, framesPerSegment, warmupSize, tmpDir);
+    const segments = buildSegments(renderRange.startFrame, renderRange.endFrame, framesPerSegment, warmupSize, tmpDir);
 
     const currentManifest: RenderManifest = existingManifest ?? {
       schemaVersion: 1,
@@ -650,11 +663,13 @@ export async function runRenderJob(
 
     // Step 7: Render each segment to a temp file
     let lastRenderedSegIdx = -1;
+    let renderedFramesDone = 0;
     for (let s = 0; s < segments.length; s++) {
       checkCancelled();
 
       if (completedSegments.has(s)) {
-        emitUpdate({ progress: Math.round(5 + 85 * segments[s].endFrame / total) });
+        renderedFramesDone += segments[s].endFrame - segments[s].startFrame;
+        emitUpdate({ progress: Math.round(5 + 85 * renderedFramesDone / total) });
         continue;
       }
 
@@ -679,11 +694,13 @@ export async function runRenderJob(
         { ssWidth, ssHeight, fps, videoBitrate, quality, width, height },
         config.ffmpegPath,
         checkCancelled,
-        (globalFramesWritten) => {
-          emitUpdate({ progress: Math.round(5 + 85 * globalFramesWritten / total) });
+        renderedFramesDone,
+        (framesWritten) => {
+          emitUpdate({ progress: Math.round(5 + 85 * framesWritten / total) });
         },
       );
 
+      renderedFramesDone += segments[s].endFrame - segments[s].startFrame;
       completedSegments.add(s);
       currentManifest.completedSegments = Array.from(completedSegments);
       writeManifest(tmpDir, currentManifest);
@@ -693,7 +710,15 @@ export async function runRenderJob(
     await Promise.all(threadWorkers.map(w => w.terminate()));
     threadWorkers = [];
 
-    await concatSegmentsWithAudio(segments, audioFilePath, outputPath, videoBitrate, config.ffmpegPath);
+    await concatSegmentsWithAudio(
+      segments,
+      audioFilePath,
+      outputPath,
+      videoBitrate,
+      renderRange.startSec,
+      renderRange.durationSec,
+      config.ffmpegPath,
+    );
 
     // Step 9: Cleanup temp files
     cleanupDir(tmpDir);
