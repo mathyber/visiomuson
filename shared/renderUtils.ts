@@ -81,6 +81,15 @@ export interface LayerPostFxData {
   };
 }
 
+export function computePulseScale(
+  audioData: Pick<AudioData, 'energy' | 'isBeat'> | null,
+  intensity: number,
+  enabled = true,
+): number {
+  if (!enabled || !audioData) return 1;
+  return 1 + audioData.energy * intensity * 0.3 * (audioData.isBeat ? 1.5 : 1);
+}
+
 // ── Pure utilities ────────────────────────────────────────────────────────────
 
 /** Convert a hex color + alpha to an `rgba(...)` CSS string. */
@@ -260,9 +269,7 @@ export function drawText(
   const x = w / 2;
   const y = h / 2;
 
-  const pulseScale = (layer.pulse && audioData)
-    ? 1 + audioData.energy * (layer.pulseIntensity ?? 0.3) * 0.3 * (audioData.isBeat ? 1.5 : 1.0)
-    : 1;
+  const pulseScale = computePulseScale(audioData, layer.pulseIntensity ?? 0.3, layer.pulse);
   if (pulseScale !== 1) {
     c.save();
     c.translate(x, y);
@@ -509,9 +516,8 @@ export function drawShape(
 
   const pulseMode: ShapePulseMode = shapeAudio.pulseMode ?? 'scale';
   const pulseAmount = clamp(shapeAudio.pulseAmount ?? 0.3, 0, 2);
-  const pulseFactor = (pulseMode !== 'none' && audioData)
-    ? 1 + audioData.energy * pulseAmount * 0.3 * (audioData.isBeat ? 1.5 : 1)
-    : 1;
+  const pulseFactor = computePulseScale(audioData, pulseAmount, pulseMode !== 'none');
+  const pulseResponse = Math.max(0, pulseFactor - 1);
 
   const isLine = kind === 'line';
   let renderMode: ShapeRenderMode = style.renderMode ?? 'fill+stroke';
@@ -523,13 +529,18 @@ export function drawShape(
   const widthPx = baseWidthPx * (pulseMode === 'scale' ? pulseFactor : 1);
   const heightPx = baseHeightPx * (pulseMode === 'scale' ? pulseFactor : 1);
   const cornerRadiusPx = baseCornerRadiusPx * (pulseMode === 'scale' ? pulseFactor : 1);
+  const strokePulseFactor = 1 + pulseResponse * 4.5;
   const strokeWidthPx = Math.max(
     0.5,
-    (style.strokeWidth ?? 4) * unit * (pulseMode === 'strokeWidth' ? pulseFactor : 1),
+    (style.strokeWidth ?? 4) * unit * (pulseMode === 'strokeWidth' ? strokePulseFactor : 1),
   );
 
+  const baseFillOpacity = clamp(style.fillOpacity ?? 0.18, 0, 1);
+  const fillPulseMix = clamp(pulseResponse * 2.2, 0, 1);
   const fillOpacity = clamp(
-    (style.fillOpacity ?? 0.18) * (pulseMode === 'fillOpacity' ? pulseFactor : 1),
+    pulseMode === 'fillOpacity'
+      ? baseFillOpacity + (1 - baseFillOpacity) * fillPulseMix
+      : baseFillOpacity,
     0,
     1,
   );

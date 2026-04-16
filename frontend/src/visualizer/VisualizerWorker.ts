@@ -5,7 +5,7 @@ import { DEFAULT_TRANSFORM } from './transform.js';
 import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { getFontDef, parseWoff2Url } from './fonts.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 const EFFECTS = effectInstances;
@@ -219,10 +219,7 @@ function renderFrame(): void {
       }
       cCtx.restore();
 
-      const intensity = layer.pulseIntensity ?? 0.3;
-      const pulseScale = (layer.pulse && layerAudioData)
-        ? 1 + layerAudioData.energy * intensity * 0.3 * (layerAudioData.isBeat ? 1.5 : 1.0)
-        : 1;
+      const pulseScale = computePulseScale(layerAudioData, layer.pulseIntensity ?? 0.3, layer.pulse);
       if (pulseScale !== 1) {
         targetCtx.translate(lw / 2, lh / 2);
         targetCtx.scale(pulseScale, pulseScale);
@@ -234,10 +231,7 @@ function renderFrame(): void {
     } else if (layer.layerType === 'image') {
       const bmp = imageBitmapCache.get(layer.id);
       if (bmp) {
-        const intensity = layer.pulseIntensity ?? 0.3;
-        const pulseScale = (layer.pulse && layerAudioData)
-          ? 1 + layerAudioData.energy * intensity * 0.3 * (layerAudioData.isBeat ? 1.5 : 1.0)
-          : 1;
+        const pulseScale = computePulseScale(layerAudioData, layer.pulseIntensity ?? 0.3, layer.pulse);
         const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, lw, lh, layer.fit);
         if (pulseScale !== 1) {
           targetCtx.translate(lw / 2, lh / 2);

@@ -4,7 +4,7 @@ import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
 import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 const EFFECTS = effectInstances;
@@ -288,10 +288,7 @@ export class VisualizerEngine {
         }
         cCtx.restore();
 
-        const intensity = layer.pulseIntensity ?? 0.3;
-        const pulseScale = (layer.pulse && layerData)
-          ? 1 + layerData.energy * intensity * 0.3 * (layerData.isBeat ? 1.5 : 1.0)
-          : 1;
+        const pulseScale = computePulseScale(layerData ?? null, layer.pulseIntensity ?? 0.3, layer.pulse);
         if (pulseScale !== 1) {
           targetCtx.translate(LW / 2, lh / 2);
           targetCtx.scale(pulseScale, pulseScale);
@@ -303,10 +300,7 @@ export class VisualizerEngine {
       } else if (layer.layerType === 'image') {
         const img = this.imageCache.get(layer.id);
         if (img && img.complete && img.naturalWidth > 0) {
-          const intensity = layer.pulseIntensity ?? 0.3;
-          const pulseScale = (layer.pulse && layerData)
-            ? 1 + layerData.energy * intensity * 0.3 * (layerData.isBeat ? 1.5 : 1.0)
-            : 1;
+          const pulseScale = computePulseScale(layerData ?? null, layer.pulseIntensity ?? 0.3, layer.pulse);
           const { dx, dy, dw, dh } = computeDrawRect(img.naturalWidth, img.naturalHeight, LW, lh, layer.fit);
           if (pulseScale !== 1) {
             targetCtx.translate(LW / 2, lh / 2);

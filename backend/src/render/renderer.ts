@@ -7,7 +7,7 @@ import type { PaletteName } from './palettes.js';
 import { getPalette } from './palettes.js';
 import type { Layer, Transform } from './types.js';
 import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 export type { Layer };
@@ -60,10 +60,7 @@ function drawImageLayer(
 ): void {
   const { dx, dy, dw, dh } = computeDrawRect(img.width, img.height, width, height, layer.fit);
 
-  const intensity = layer.pulseIntensity ?? 0.3;
-  const pulseScale = layer.pulse
-    ? 1 + audioData.energy * intensity * 0.3 * (audioData.isBeat ? 1.5 : 1.0)
-    : 1;
+  const pulseScale = computePulseScale(audioData, layer.pulseIntensity ?? 0.3, layer.pulse);
 
   if (pulseScale !== 1) {
     ctx.save();
@@ -189,10 +186,7 @@ export function renderFrame(
       }
       cCtx.restore();
 
-      const intensity = layer.pulseIntensity ?? 0.3;
-      const pulseScale = layer.pulse
-        ? 1 + layerFrameData.energy * intensity * 0.3 * (layerFrameData.isBeat ? 1.5 : 1.0)
-        : 1;
+      const pulseScale = computePulseScale(layerFrameData, layer.pulseIntensity ?? 0.3, layer.pulse);
       if (pulseScale !== 1) {
         targetCtx.save();
         targetCtx.translate(lw / 2, lh / 2);
