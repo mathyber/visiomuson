@@ -2198,6 +2198,9 @@ ffmpeg: в PATH
 - [ ] Server export с polling прогресса
 - [ ] Download endpoint отдаёт корректный файл
 - [ ] DELETE /api/render/:jobId отменяет задание
+- [ ] Partial render: пустые `От` / `До` экспортируют весь трек
+- [ ] Partial render: `m:ss` и `h:mm:ss` корректно парсятся в local/server export
+- [ ] Partial render + timelineMode: слои проверяются по абсолютному времени трека, а не по локальному времени куска
 - [ ] При превышении квоты `POST /api/render` возвращает `429` + `STORAGE_QUOTA_EXCEEDED`
 - [ ] После удаления output (`DELETE /api/render/:jobId/output`) usage уменьшается
 

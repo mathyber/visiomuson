@@ -134,6 +134,26 @@ isLayerVisible(layer, currentTimeSeconds):
 
 `timelineMode` и `startTime`/`endTime` проброшены через все интерфейсы настроек.
 
+### 6.3 Совместимость с partial render
+
+Partial render (`renderStartSec` / `renderEndSec`) не является частью `timelineMode` и
+работает независимо от него.
+
+Правила:
+
+- export range задаётся в абсолютном времени трека
+- итоговый файл начинается с `0`, но `timelineMode` продолжает проверять слои по абсолютному времени исходного трека
+- если `timelineMode === false`, export range всё равно режет итоговый export
+- если `timelineMode === true`, export range дополнительно ограничивает уже существующую видимость слоёв
+
+Пример:
+
+- слой виден в `[40, 55)`
+- export range = `[30, 45)`
+- в итоговом файле слой появится на `10-й` секунде
+
+Это поведение намеренное и нужно для совместимости layer timeline с partial render.
+
 ---
 
 ## 7. Чеклист затронутых файлов
@@ -159,6 +179,7 @@ isLayerVisible(layer, currentTimeSeconds):
 - [x] `frontend/src/App.tsx` — состояние `timelineMode`, sync в рендер, вставка `<LayerTimeline>`
 - [x] `frontend/src/i18n/index.tsx` — ключи `timelineMode`, `timelineModeHint`, `hideTimeline`, `showTimeline`, `followPlayhead`
 - [x] `frontend/src/styles.css` — стили `.lt__*`, `.lt-wrap`
+- [x] `frontend/src/components/ExportPanel.tsx` — optional export range `От` / `До` (`m:ss`, `h:mm:ss`, plain seconds)
 
 ---
 

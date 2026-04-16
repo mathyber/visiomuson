@@ -51,6 +51,29 @@ All endpoints require auth. Job reads/downloads/cancel are scoped to `request.us
 
 ---
 
+## 3.1 Optional Export Range
+
+Server export supports an optional user-selected time range:
+
+- `renderStartSec?: number | null`
+- `renderEndSec?: number | null`
+
+Semantics:
+
+- `null` / omitted `renderStartSec` => render from track start
+- `null` / omitted `renderEndSec` => render until track end
+- incoming UI values may be typed as `m:ss`, `h:mm:ss`, or plain seconds, but the API receives numeric seconds only
+- `routes.ts` normalizes the requested range to the current FPS frame grid before the job is queued
+
+Important distinction:
+
+- output timestamps start at `0`
+- `timelineMode` still evaluates layer visibility against the absolute source-track time
+
+This keeps partial render compatible with per-layer `startTime` / `endTime`.
+
+---
+
 ## 4. Queue and concurrency
 
 Queue is durable in DB, not in memory.
@@ -88,10 +111,12 @@ all restrictions are lifted — use any resolution, quality, or duration.
 Checks in order:
 1. **ultra quality** — blocked unless `ALLOW_ULTRA_QUALITY=true` + high tier
 2. **resolution** — blocked if `width > maxWidth || height > maxHeight`
-3. **duration hard block** — blocked if `durationSec > maxDurationSec`
-4. **duration warning** — `warning` level if above `warnDurationSec`
+3. **duration hard block** — blocked if selected render duration `durationSec > maxDurationSec`
+4. **duration warning** — `warning` level if selected render duration is above `warnDurationSec`
 5. **120 fps constraints** — blocked if tier doesn't support it or project is too complex
 6. **complexity score** — computed from `fps × width × height × quality × layers × duration`
+
+For partial render jobs, `durationSec` means the normalized export-range duration, not the full audio-file length.
 
 **Fail-closed audio probe:** if `probeAudioDurationSeconds()` returns `null`,
 the request is rejected with `RENDER_AUDIO_DURATION_UNKNOWN` (HTTP 422).
@@ -109,18 +134,18 @@ Relevant files: `shared/renderPreflight.ts`, `backend/src/render/preflightCapabi
 ### Overview
 
 ```
-decode audio → analyze audio → build segments → init worker pool
+decode audio → analyze audio → normalize render range → build segments for selected window → init worker pool
 → pre-simulate stateful effects (once, entire track)
 → for each segment:
     clearCanvas on workers (s > 0)
     renderSegmentToFile → temp MP4 (no audio)
-→ ffmpeg -f concat -c:v copy + audio mux → final output.mp4
+→ ffmpeg -f concat -c:v copy + trimmed audio mux → final output.mp4
 → cleanup temp dir
 ```
 
 ### Segmentation
 
-Track is split into `RENDER_SEGMENT_DURATION_SEC`-second segments (default 30 s).
+The selected export window is split into `RENDER_SEGMENT_DURATION_SEC`-second segments (default 30 s).
 Each segment is rendered independently into a temp MP4 in `os.tmpdir()/render_<jobId>/`.
 The final `ffmpeg -f concat -c:v copy` reassembles them with a single audio mux — no
 video re-encoding.
@@ -153,6 +178,9 @@ real-start frame of every segment. Workers restore these states before warmup an
 after warmup respectively. This guarantees seamless visual continuity at segment
 boundaries without canvas re-rendering. Same pattern as the original `chunkBoundaryStates`
 mechanism in the non-segmented code.
+
+For partial render this is also what makes the first output frame context-preserving:
+the clip starts with the same effect state it would have had inside a full-track render.
 
 ### Worker canvas management
 
@@ -205,6 +233,8 @@ Progress runs from 0 to 100:
 | 90→100 | ffmpeg concat + audio mux (no per-frame updates here) |
 | 100 | Done |
 
+For partial render, `totalFrames` is the number of frames in the selected export range.
+
 `workerService.ts` throttles DB writes to once per second (`PROGRESS_PERSIST_MS = 1000`).
 
 ---
@@ -241,6 +271,10 @@ RENDER_PREFLIGHT_TIER=          # override auto-detect: baseline | standard | hi
 `ExportPanel.tsx` runs `evaluateServerRenderPreflight()` client-side using the
 capabilities returned from `GET /api/render/capabilities` (or local `RENDER_PREFLIGHT_CAPABILITIES`).
 This gives instant UI feedback before the user even clicks Export.
+
+The same panel also exposes optional `From` / `To` fields for partial render.
+The user may type `m:ss`, `h:mm:ss`, or plain seconds; the frontend converts that
+to numeric seconds before calling the API.
 
 Preflight result levels:
 - `ok` — Export button active
