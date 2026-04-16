@@ -61,11 +61,11 @@ export class HeartPulseEffect extends BaseEffect {
     const baseSize = Math.min(width, height) * 0.15;
     const beat = Math.pow(data.subBass, 1.5) * 180;
     const wobble = data.energySmoothed * 40;
-    const size = baseSize + beat + wobble;
+    const size = Math.max(100, data.spectralFlux * baseSize + beat + wobble);
     
     const cx = width / 2;
     const cy = height / 2 - size * 0.3;
-    const mainColor = palette[0] ?? '#ff007f';
+    const mainColor = palette[0];
 
     ctx.save();
     ctx.lineCap = 'round';
