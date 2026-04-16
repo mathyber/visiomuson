@@ -1,6 +1,7 @@
 {
   "name": "visiomuson",
   "version": "0.1.0",
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "dev": "npm --prefix frontend run dev",
