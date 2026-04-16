@@ -82,7 +82,7 @@ export const EFFECT_REGISTRY = reg({
   tunnelribbons:     { ctor: TunnelRibbons,         icon: '⊞',  label: { en: 'Tunnel Ribbons',     ru: 'Тоннель-лента'     }, audioBias: { bassBoost: 0.8, trebleBoost: 0.9, speed: 0.8 }, stateful: true },
   testeffect:        { ctor: TestEffect,            icon: '🧪', label: { en: 'Test Effect',        ru: 'Тест-эффект'       }, audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 }, adminOnly: true },
   audiofields:       { ctor: AudioFieldsDemoEffect, icon: '📊', label: { en: 'Audio Fields Demo',  ru: 'Аудио-поля (демо)' }, audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 }, adminOnly: true },
-  renderdiagnostics: { ctor: RenderDiagnostics,     icon: '?',  label: { en: 'Render Diagnostics', ru: 'Диагностика'       }, audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 } },
+  renderdiagnostics: { ctor: RenderDiagnostics,     icon: '?',  label: { en: 'Render Diagnostics', ru: 'Диагностика'       }, audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 }, adminOnly: true },
   pulseprism:        { ctor: PulsePrism,            icon: '?',  label: { en: 'Pulse Prism',        ru: 'Пульс-призма'      }, audioBias: { bassBoost: 0.9, trebleBoost: 0.9, speed: 0.8 } },
   aurorabloom:       { ctor: AuroraBloom,           icon: '✶',  label: { en: 'Aurora Bloom',       ru: 'Aurora Bloom'      }, audioBias: { bassBoost: 0.7, trebleBoost: 1.1, speed: 0.7 }, stateful: true },
   neonorbital:       { ctor: NeonOrbitalEffect,     icon: '⬭',  label: { en: 'Neon Orbital',       ru: 'Неон-орбита'       }, audioBias: { bassBoost: 1.3, trebleBoost: 0.5, speed: 0.6 }, stateful: true },
