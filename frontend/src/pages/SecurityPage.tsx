@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import LegalDocument from '../components/LegalDocument.js';
+import { LEGAL_CONTACT_EMAIL, LEGAL_SECURITY_EMAIL } from '../config/siteMeta.js';
 import { useT } from '../i18n/index.js';
 
 const LAST_UPDATED = 'April 7, 2026';
@@ -6,107 +7,99 @@ const LAST_UPDATED_RU = '7 апреля 2026';
 
 const copy = {
   en: {
-    badge: 'Security',
-    title: 'Security practices and vulnerability reporting',
+    title: 'Security Policy',
     intro:
-      'This page outlines technical safeguards and how security researchers can report vulnerabilities responsibly.',
+      'This page describes implemented safeguards, baseline production requirements, incident handling, and vulnerability reporting procedure.',
     actions: {
       app: 'Back to app',
       privacy: 'Privacy policy',
       rights: 'Data rights',
     },
-    warningTitle: 'Before production launch',
-    warningBody:
-      'Adjust this page to match real controls in production. Do not claim controls that are not implemented.',
-    controlsTitle: '1. Current safeguards',
+    controlsTitle: '1. Implemented safeguards',
     controlsItems: [
       'Password hashing with bcrypt.',
-      'HttpOnly refresh token cookies for session auth.',
-      'Per-user file ownership boundaries in project storage.',
+      'HttpOnly refresh-token cookies for session authentication.',
+      'Per-user ownership boundaries for stored project files.',
       'Server-side validation for authenticated API operations.',
     ],
-    baselineTitle: '2. Required production baseline',
+    baselineTitle: '2. Production baseline requirements',
     baselineItems: [
       'HTTPS-only deployment and secure cookie flags.',
-      'Strong JWT secrets from environment variables.',
-      'Strict CORS allowlist instead of reflection.',
-      'Rate limiting on authentication and render endpoints.',
-      'Log redaction to avoid storing credentials in plaintext.',
+      'Strong JWT secrets managed through environment variables.',
+      'Strict CORS allowlist policy.',
+      'Rate limiting on authentication and rendering endpoints.',
+      'Log redaction to prevent credential disclosure.',
     ],
     incidentsTitle: '3. Security incidents',
     incidentsBody:
-      'If a security incident affects personal data, we investigate, contain impact, and notify users/regulators when required by law.',
-    reportTitle: '4. Report a vulnerability',
+      'If an incident affects personal data, containment and investigation procedures are initiated. Users and regulators are notified where required by applicable law.',
+    reportTitle: '4. Vulnerability reporting',
     reportItems: [
-      'Send report to [SECURITY EMAIL] or [CONTACT EMAIL].',
-      'Include affected endpoint/page, repro steps, and impact.',
-      'Provide proof-of-concept that avoids data destruction.',
-      'Allow reasonable time for remediation before disclosure.',
+      `Send reports to ${LEGAL_SECURITY_EMAIL} or ${LEGAL_CONTACT_EMAIL}.`,
+      'Include affected endpoint or page, reproduction steps, and impact assessment.',
+      'Provide non-destructive proof-of-concept information.',
+      'Allow reasonable remediation time before public disclosure.',
     ],
-    safeHarborTitle: '5. Research safe harbor',
+    safeHarborTitle: '5. Safe harbor',
     safeHarborBody:
-      'Good-faith research that avoids privacy harm, service disruption, or extortion will be treated as authorized testing where legally possible.',
+      'Good-faith research that avoids privacy harm, service disruption, and extortion is treated as authorized testing where legally permissible.',
     outScopeTitle: '6. Out of scope',
     outScopeItems: [
-      'Social engineering and phishing of users or staff.',
-      'Automated traffic that degrades service availability.',
-      'Physical attacks against hosting infrastructure.',
-      'Issues requiring compromised third-party accounts.',
+      'Social engineering and phishing of users or personnel.',
+      'Automated traffic designed to degrade availability.',
+      'Physical attacks on hosting infrastructure.',
+      'Issues that require compromise of third-party accounts.',
     ],
     contactTitle: '7. Contact',
-    contactBody: 'Security contact: [SECURITY EMAIL]. General contact: [CONTACT EMAIL].',
+    contactBody: `Security contact: ${LEGAL_SECURITY_EMAIL}. General contact: ${LEGAL_CONTACT_EMAIL}.`,
     updated: `Last updated: ${LAST_UPDATED}`,
   },
   ru: {
-    badge: 'Безопасность',
-    title: 'Практики безопасности и приём сообщений об уязвимостях',
+    title: 'Политика безопасности',
     intro:
-      'Здесь описаны технические меры защиты и порядок ответственного раскрытия уязвимостей.',
+      'На этой странице описаны реализованные меры защиты, обязательные требования production-контура, порядок реагирования на инциденты и процедура сообщения об уязвимостях.',
     actions: {
       app: 'Вернуться в приложение',
       privacy: 'Политика конфиденциальности',
       rights: 'Права субъекта данных',
     },
-    warningTitle: 'Перед запуском в прод',
-    warningBody:
-      'Синхронизируйте страницу с реальными production-мерами. Не заявляйте то, что фактически не реализовано.',
-    controlsTitle: '1. Текущие меры защиты',
+    controlsTitle: '1. Реализованные меры защиты',
     controlsItems: [
-      'Хеширование паролей через bcrypt.',
-      'HttpOnly cookie refresh-токена для сессий.',
-      'Изоляция пользовательских файлов по владельцу проекта.',
-      'Серверная валидация для операций в API.',
+      'Хеширование паролей с использованием bcrypt.',
+      'HttpOnly cookie refresh-токена для аутентификации сессии.',
+      'Разграничение доступа к файлам по владельцу проекта.',
+      'Серверная валидация для аутентифицированных операций API.',
     ],
-    baselineTitle: '2. Обязательный production-baseline',
+    baselineTitle: '2. Обязательные требования production',
     baselineItems: [
-      'Только HTTPS и secure-флаги для cookie.',
-      'Надёжные JWT-секреты из переменных окружения.',
-      'Строгий CORS allowlist вместо отражения Origin.',
-      'Rate limiting на auth и render endpoints.',
-      'Редактирование логов, чтобы не хранить креды в открытом виде.',
+      'Использование только HTTPS и secure-флагов cookie.',
+      'Надежные JWT-секреты в переменных окружения.',
+      'Строгая политика CORS allowlist.',
+      'Rate limiting для endpoints аутентификации и рендера.',
+      'Редактирование логов для исключения утечки учетных данных.',
     ],
     incidentsTitle: '3. Инциденты безопасности',
     incidentsBody:
-      'Если инцидент затрагивает персональные данные, мы проводим расследование, локализуем последствия и уведомляем пользователей/регуляторов в случаях, предусмотренных законом.',
-    reportTitle: '4. Как сообщить об уязвимости',
+      'Если инцидент затрагивает персональные данные, выполняются процедуры локализации и расследования. Уведомления пользователей и регуляторов направляются в случаях, предусмотренных применимым правом.',
+    reportTitle: '4. Сообщение об уязвимости',
     reportItems: [
-      'Отправьте отчёт на [SECURITY EMAIL] или [CONTACT EMAIL].',
-      'Укажите endpoint/страницу, шаги воспроизведения и потенциальный ущерб.',
-      'Добавьте proof-of-concept без разрушения данных.',
-      'Дайте разумный срок на исправление до публичного раскрытия.',
+      `Отчеты направляются на ${LEGAL_SECURITY_EMAIL} или ${LEGAL_CONTACT_EMAIL}.`,
+      'Укажите затронутый endpoint или страницу, шаги воспроизведения и оценку воздействия.',
+      'Предоставьте proof-of-concept без разрушения данных.',
+      'Предоставьте разумный срок на исправление до публичного раскрытия.',
     ],
-    safeHarborTitle: '5. Safe harbor для исследователей',
+    safeHarborTitle: '5. Safe harbor',
     safeHarborBody:
-      'Добросовестное исследование без нарушения приватности, отказа сервиса и вымогательства рассматривается как разрешённое тестирование в пределах применимого права.',
+      'Добросовестное исследование без нарушения приватности, доступности сервиса и без вымогательства рассматривается как разрешенное тестирование в пределах применимого права.',
     outScopeTitle: '6. Вне scope',
     outScopeItems: [
       'Социальная инженерия и фишинг пользователей или команды.',
-      'Автоматизированные атаки, ухудшающие доступность сервиса.',
+      'Автоматизированный трафик, направленный на ухудшение доступности.',
       'Физические атаки на хостинг-инфраструктуру.',
-      'Проблемы, требующие взлома сторонних аккаунтов.',
+      'Проблемы, требующие компрометации сторонних аккаунтов.',
     ],
-    contactTitle: '7. Контакты',
-    contactBody: 'Security-контакт: [SECURITY EMAIL]. Общий контакт: [CONTACT EMAIL].',
+    contactTitle: '7. Контакт',
+    contactBody: `Security-контакт: ${LEGAL_SECURITY_EMAIL}. Общий контакт: ${LEGAL_CONTACT_EMAIL}.`,
     updated: `Последнее обновление: ${LAST_UPDATED_RU}`,
   },
 } as const;
@@ -114,70 +107,28 @@ const copy = {
 export default function SecurityPage() {
   const { lang } = useT();
   const text = copy[lang];
+  const actions = [
+    { to: '/new', label: text.actions.app },
+    { to: '/privacy', label: text.actions.privacy },
+    { to: '/data-rights', label: text.actions.rights },
+  ];
+  const sections = [
+    { title: text.controlsTitle, list: text.controlsItems },
+    { title: text.baselineTitle, list: text.baselineItems },
+    { title: text.incidentsTitle, body: text.incidentsBody },
+    { title: text.reportTitle, list: text.reportItems },
+    { title: text.safeHarborTitle, body: text.safeHarborBody },
+    { title: text.outScopeTitle, list: text.outScopeItems },
+    { title: text.contactTitle, body: text.contactBody },
+  ];
 
   return (
-    <main className="privacy-page">
-      <div className="privacy-shell">
-        <section className="privacy-hero">
-          <p className="privacy-badge">{text.badge}</p>
-          <h1>{text.title}</h1>
-          <p className="privacy-lead">{text.intro}</p>
-          <div className="privacy-actions">
-            <Link to="/new" className="privacy-btn privacy-btn--primary">{text.actions.app}</Link>
-            <Link to="/privacy" className="privacy-btn">{text.actions.privacy}</Link>
-            <Link to="/data-rights" className="privacy-btn">{text.actions.rights}</Link>
-          </div>
-        </section>
-
-        <section className="privacy-warning">
-          <h2>{text.warningTitle}</h2>
-          <p>{text.warningBody}</p>
-        </section>
-
-        <section className="privacy-block">
-          <h2>{text.controlsTitle}</h2>
-          <ul>
-            {text.controlsItems.map((item) => <li key={item}>{item}</li>)}
-          </ul>
-        </section>
-
-        <section className="privacy-block">
-          <h2>{text.baselineTitle}</h2>
-          <ul>
-            {text.baselineItems.map((item) => <li key={item}>{item}</li>)}
-          </ul>
-        </section>
-
-        <section className="privacy-block">
-          <h2>{text.incidentsTitle}</h2>
-          <p>{text.incidentsBody}</p>
-        </section>
-
-        <section className="privacy-block">
-          <h2>{text.reportTitle}</h2>
-          <ul>
-            {text.reportItems.map((item) => <li key={item}>{item}</li>)}
-          </ul>
-        </section>
-
-        <section className="privacy-block">
-          <h2>{text.safeHarborTitle}</h2>
-          <p>{text.safeHarborBody}</p>
-        </section>
-
-        <section className="privacy-block">
-          <h2>{text.outScopeTitle}</h2>
-          <ul>
-            {text.outScopeItems.map((item) => <li key={item}>{item}</li>)}
-          </ul>
-        </section>
-
-        <section className="privacy-block">
-          <h2>{text.contactTitle}</h2>
-          <p>{text.contactBody}</p>
-          <p className="privacy-updated">{text.updated}</p>
-        </section>
-      </div>
-    </main>
+    <LegalDocument
+      actions={actions}
+      intro={text.intro}
+      sections={sections}
+      title={text.title}
+      updated={text.updated}
+    />
   );
 }

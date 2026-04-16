@@ -4946,6 +4946,125 @@ select:focus {
   font-size: 11px;
 }
 
+.legal-page,
+.privacy-page--legal {
+  padding-top: 18px;
+}
+
+.legal-doc,
+.privacy-legal {
+  width: min(760px, 100%);
+  margin: 0 auto;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.legal-header,
+.privacy-legal-header {
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.legal-header h1,
+.privacy-legal-header h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+.legal-updated,
+.privacy-legal-updated {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.legal-intro,
+.privacy-legal-intro {
+  margin-top: 10px;
+  color: var(--text);
+}
+
+.legal-links,
+.privacy-legal-links {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.legal-link,
+.privacy-legal-link {
+  color: var(--text-dim);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-size: 12px;
+}
+
+.legal-link:hover,
+.privacy-legal-link:hover {
+  color: var(--text);
+}
+
+.legal-section,
+.privacy-legal-section {
+  margin-top: 12px;
+}
+
+.legal-section h2,
+.privacy-legal-section h2 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.legal-section p,
+.privacy-legal-section p {
+  margin-top: 6px;
+}
+
+.legal-section ul,
+.privacy-legal-section ul {
+  margin-top: 6px;
+  padding-left: 20px;
+}
+
+.legal-section li + li,
+.privacy-legal-section li + li {
+  margin-top: 4px;
+}
+
+.legal-section table,
+.privacy-legal-section table {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.legal-section th,
+.legal-section td,
+.privacy-legal-section th,
+.privacy-legal-section td {
+  padding: 7px 6px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.legal-section th,
+.privacy-legal-section th {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+}
+
 @media (max-width: 760px) {
   .privacy-page {
     padding: 12px;
@@ -4956,6 +5075,18 @@ select:focus {
   }
 
   .privacy-block table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .legal-header h1,
+  .privacy-legal-header h1 {
+    font-size: 20px;
+  }
+
+  .legal-section table,
+  .privacy-legal-section table {
     display: block;
     overflow-x: auto;
     white-space: nowrap;

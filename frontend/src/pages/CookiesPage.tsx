@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import LegalDocument from '../components/LegalDocument.js';
+import { LEGAL_CONTACT_EMAIL } from '../config/siteMeta.js';
 import { useT } from '../i18n/index.js';
 
 const LAST_UPDATED = 'April 7, 2026';
@@ -6,77 +7,69 @@ const LAST_UPDATED_RU = '7 апреля 2026';
 
 const copy = {
   en: {
-    badge: 'Cookie policy',
-    title: 'How Visiomuson uses cookies',
+    title: 'Cookie Policy',
     intro:
-      'This page explains what cookies are used, why they are needed, and how users can control them.',
+      'This policy defines which cookies are used in Visiomuson, legal grounds for their use, and available user controls.',
     actions: {
       app: 'Back to app',
       privacy: 'Privacy policy',
       rights: 'Data rights',
     },
-    warningTitle: 'Before production launch',
-    warningBody:
-      'Verify actual cookie names, durations, and flags in production environment before publishing.',
-    whatTitle: '1. What are cookies',
+    whatTitle: '1. Scope',
     whatBody:
-      'Cookies are small files stored in your browser. We use only technical cookies required for authentication and session continuity.',
-    tableTitle: '2. Cookies we use',
+      'Only technical cookies required for authentication and session continuity are used at this time.',
+    tableTitle: '2. Cookies in use',
     tableHead: ['Cookie', 'Provider', 'Purpose', 'Duration', 'Category'],
     tableRows: [
       ['refreshToken', 'Visiomuson', 'Authenticate and refresh user session', 'Up to 30 days', 'Strictly necessary'],
     ],
     legalTitle: '3. Legal basis',
     legalBody:
-      'Strictly necessary authentication cookies are processed under contract performance and security interests. Consent banner is not required for these cookies in most EU jurisdictions.',
+      'Strictly necessary authentication cookies are processed under contract performance and legitimate security interests.',
     controlsTitle: '4. User controls',
     controlsItems: [
-      'You can clear cookies in browser settings at any time.',
-      'Logging out removes the session cookie on the server side.',
-      'Disabling necessary cookies may prevent login and account features.',
+      'Cookies can be deleted in browser settings at any time.',
+      'Logging out invalidates the server-side session.',
+      'Disabling necessary cookies may prevent login and account access.',
     ],
-    futureTitle: '5. Future non-essential cookies',
+    futureTitle: '5. Non-essential cookies',
     futureBody:
-      'If analytics or marketing cookies are added later, we will introduce a consent mechanism before enabling them.',
+      'If analytics or marketing cookies are introduced, a consent mechanism will be implemented before activation.',
     contactTitle: '6. Contact',
-    contactBody: 'Questions about cookies: [CONTACT EMAIL].',
+    contactBody: `Questions about cookies: ${LEGAL_CONTACT_EMAIL}.`,
     updated: `Last updated: ${LAST_UPDATED}`,
   },
   ru: {
-    badge: 'Политика cookie',
-    title: 'Как Visiomuson использует cookie',
+    title: 'Политика cookie',
     intro:
-      'На этой странице указано, какие cookie используются, зачем они нужны и как пользователь может ими управлять.',
+      'Настоящая политика определяет используемые в Visiomuson cookie, правовые основания их обработки и доступные способы управления.',
     actions: {
       app: 'Вернуться в приложение',
       privacy: 'Политика конфиденциальности',
       rights: 'Права субъекта данных',
     },
-    warningTitle: 'Перед запуском в прод',
-    warningBody:
-      'Проверьте фактические имена cookie, сроки хранения и флаги в production перед публикацией.',
-    whatTitle: '1. Что такое cookie',
+    whatTitle: '1. Объем применения',
     whatBody:
-      'Cookie — это небольшие файлы в браузере. Сейчас используются только технические cookie, необходимые для авторизации и поддержания сессии.',
-    tableTitle: '2. Какие cookie используются',
+      'В настоящий момент используются только технические cookie, необходимые для аутентификации и непрерывности сессии.',
+    tableTitle: '2. Используемые cookie',
     tableHead: ['Cookie', 'Провайдер', 'Назначение', 'Срок', 'Категория'],
     tableRows: [
-      ['refreshToken', 'Visiomuson', 'Авторизация и обновление сессии пользователя', 'До 30 дней', 'Технически необходимая'],
+      ['refreshToken', 'Visiomuson', 'Авторизация и обновление пользовательской сессии', 'До 30 дней', 'Технически необходимая'],
     ],
-    legalTitle: '3. Правовое основание',
+    legalTitle: '3. Правовые основания',
     legalBody:
-      'Технически необходимые cookie для аутентификации обрабатываются в рамках исполнения договора и обеспечения безопасности. Для таких cookie в большинстве юрисдикций ЕС отдельный consent-баннер не требуется.',
-    controlsTitle: '4. Контроль пользователя',
+      'Технически необходимые cookie для аутентификации обрабатываются на основании исполнения договора и законного интереса в обеспечении безопасности.',
+    controlsTitle: '4. Управление пользователем',
     controlsItems: [
       'Cookie можно удалить в настройках браузера в любое время.',
-      'Выход из аккаунта удаляет серверную сессию.',
-      'Отключение необходимых cookie может сделать вход и работу аккаунта недоступными.',
+      'Выход из аккаунта инвалидирует серверную сессию.',
+      'Отключение необходимых cookie может сделать вход в аккаунт недоступным.',
     ],
-    futureTitle: '5. Будущие не-обязательные cookie',
+    futureTitle: '5. Необязательные cookie',
     futureBody:
-      'Если позже будут добавлены аналитические или маркетинговые cookie, до их включения появится механизм согласия.',
-    contactTitle: '6. Контакты',
-    contactBody: 'Вопросы по cookie: [CONTACT EMAIL].',
+      'Если будут добавлены аналитические или маркетинговые cookie, до их активации будет внедрен механизм согласия.',
+    contactTitle: '6. Контакт',
+    contactBody: `Вопросы по cookie: ${LEGAL_CONTACT_EMAIL}.`,
     updated: `Последнее обновление: ${LAST_UPDATED_RU}`,
   },
 } as const;
@@ -84,72 +77,33 @@ const copy = {
 export default function CookiesPage() {
   const { lang } = useT();
   const text = copy[lang];
+  const actions = [
+    { to: '/new', label: text.actions.app },
+    { to: '/privacy', label: text.actions.privacy },
+    { to: '/data-rights', label: text.actions.rights },
+  ];
+  const sections = [
+    { title: text.whatTitle, body: text.whatBody },
+    {
+      title: text.tableTitle,
+      table: {
+        head: text.tableHead,
+        rows: text.tableRows,
+      },
+    },
+    { title: text.legalTitle, body: text.legalBody },
+    { title: text.controlsTitle, list: text.controlsItems },
+    { title: text.futureTitle, body: text.futureBody },
+    { title: text.contactTitle, body: text.contactBody },
+  ];
 
   return (
-    <main className="privacy-page">
-      <div className="privacy-shell">
-        <section className="privacy-hero">
-          <p className="privacy-badge">{text.badge}</p>
-          <h1>{text.title}</h1>
-          <p className="privacy-lead">{text.intro}</p>
-          <div className="privacy-actions">
-            <Link to="/new" className="privacy-btn privacy-btn--primary">{text.actions.app}</Link>
-            <Link to="/privacy" className="privacy-btn">{text.actions.privacy}</Link>
-            <Link to="/data-rights" className="privacy-btn">{text.actions.rights}</Link>
-          </div>
-        </section>
-
-        <section className="privacy-warning">
-          <h2>{text.warningTitle}</h2>
-          <p>{text.warningBody}</p>
-        </section>
-
-        <section className="privacy-block">
-          <h2>{text.whatTitle}</h2>
-          <p>{text.whatBody}</p>
-        </section>
-
-        <section className="privacy-block">
-          <h2>{text.tableTitle}</h2>
-          <table>
-            <thead>
-              <tr>
-                {text.tableHead.map((head) => <th key={head}>{head}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {text.tableRows.map((row) => (
-                <tr key={row[0]}>
-                  {row.map((cell) => <td key={cell}>{cell}</td>)}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-
-        <section className="privacy-block">
-          <h2>{text.legalTitle}</h2>
-          <p>{text.legalBody}</p>
-        </section>
-
-        <section className="privacy-block">
-          <h2>{text.controlsTitle}</h2>
-          <ul>
-            {text.controlsItems.map((item) => <li key={item}>{item}</li>)}
-          </ul>
-        </section>
-
-        <section className="privacy-block">
-          <h2>{text.futureTitle}</h2>
-          <p>{text.futureBody}</p>
-        </section>
-
-        <section className="privacy-block">
-          <h2>{text.contactTitle}</h2>
-          <p>{text.contactBody}</p>
-          <p className="privacy-updated">{text.updated}</p>
-        </section>
-      </div>
-    </main>
+    <LegalDocument
+      actions={actions}
+      intro={text.intro}
+      sections={sections}
+      title={text.title}
+      updated={text.updated}
+    />
   );
 }

@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import LegalDocument from '../components/LegalDocument.js';
+import { LEGAL_CONTACT_EMAIL } from '../config/siteMeta.js';
 import { useT } from '../i18n/index.js';
 
 const LAST_UPDATED = 'April 7, 2026';
@@ -6,91 +7,83 @@ const LAST_UPDATED_RU = '7 апреля 2026';
 
 const copy = {
   en: {
-    badge: 'Data subject rights',
-    title: 'How to exercise privacy rights',
+    title: 'Data Subject Rights',
     intro:
-      'Use this page to request access, correction, deletion, portability, or objection regarding your personal data.',
+      'This page describes available personal data rights, request procedures, response timelines, and complaint channels.',
     actions: {
       app: 'Back to app',
       privacy: 'Privacy policy',
       cookies: 'Cookie policy',
     },
-    warningTitle: 'Before production launch',
-    warningBody:
-      'Ensure account deletion and export features are fully implemented before claiming self-service availability.',
     rightsTitle: '1. Available rights',
-    rightsHead: ['Right', 'What it means', 'How to request'],
+    rightsHead: ['Right', 'Scope', 'Request method'],
     rightsRows: [
-      ['Access', 'Get confirmation and copy of your personal data', 'Email [CONTACT EMAIL]'],
-      ['Rectification', 'Correct inaccurate account data', 'Profile settings or email request'],
-      ['Erasure', 'Delete account and associated data', 'Account deletion flow or email request'],
-      ['Portability', 'Receive structured export of core data', 'Email [CONTACT EMAIL]'],
-      ['Objection/restriction', 'Limit certain processing scenarios', 'Email [CONTACT EMAIL]'],
+      ['Access', 'Confirmation and copy of personal data', `Email ${LEGAL_CONTACT_EMAIL}`],
+      ['Rectification', 'Correction of inaccurate personal data', 'Profile settings or email request'],
+      ['Erasure', 'Deletion of account and associated data', 'Account deletion flow or email request'],
+      ['Portability', 'Structured export of core personal data', `Email ${LEGAL_CONTACT_EMAIL}`],
+      ['Objection/restriction', 'Restriction of specific processing scenarios', `Email ${LEGAL_CONTACT_EMAIL}`],
     ],
     verifyTitle: '2. Identity verification',
     verifyBody:
-      'Before processing sensitive requests, we may ask for account verification to prevent unauthorized access to personal data.',
+      'Before processing sensitive requests, additional account verification may be required to prevent unauthorized disclosure.',
     timingTitle: '3. Response timelines',
     timingItems: [
-      'GDPR requests: usually within 30 calendar days.',
-      '152-FZ requests: usually within 30 calendar days.',
-      'Complex requests may require extension where law permits, with notification.',
+      'GDPR requests: typically within 30 calendar days.',
+      '152-FZ requests: typically within 30 calendar days.',
+      'Where legally permitted, complex requests may be extended with prior notice.',
     ],
-    denyTitle: '4. When requests can be denied',
+    denyTitle: '4. Grounds for refusal',
     denyItems: [
-      'Insufficient identity verification.',
-      'Repeated or manifestly unfounded requests.',
-      'Legal retention obligations requiring temporary data preservation.',
+      'Identity of the requester cannot be verified.',
+      'The request is repetitive or manifestly unfounded.',
+      'Mandatory retention obligations require temporary preservation of data.',
     ],
     appealTitle: '5. Complaint and escalation',
     appealBody:
-      'If you disagree with our response, you can escalate to your local data protection authority.',
+      'If you disagree with the result of request handling, you may file a complaint with the competent data protection authority.',
     contactTitle: '6. Contact',
-    contactBody: 'Privacy requests: [CONTACT EMAIL].',
+    contactBody: `Personal data requests: ${LEGAL_CONTACT_EMAIL}.`,
     updated: `Last updated: ${LAST_UPDATED}`,
   },
   ru: {
-    badge: 'Права субъекта данных',
-    title: 'Как реализовать права на персональные данные',
+    title: 'Права субъекта данных',
     intro:
-      'Через эту страницу можно запросить доступ, исправление, удаление, переносимость или ограничение обработки персональных данных.',
+      'На этой странице описаны доступные права по персональным данным, порядок подачи запросов, сроки ответа и порядок обжалования.',
     actions: {
       app: 'Вернуться в приложение',
       privacy: 'Политика конфиденциальности',
       cookies: 'Политика cookie',
     },
-    warningTitle: 'Перед запуском в прод',
-    warningBody:
-      'Проверьте, что функции удаления аккаунта и экспорта данных реально реализованы до публикации этого текста.',
-    rightsTitle: '1. Какие права доступны',
-    rightsHead: ['Право', 'Суть', 'Как запросить'],
+    rightsTitle: '1. Доступные права',
+    rightsHead: ['Право', 'Содержание', 'Способ запроса'],
     rightsRows: [
-      ['Доступ', 'Получить подтверждение и копию персональных данных', 'Email на [CONTACT EMAIL]'],
-      ['Исправление', 'Исправить неточные данные аккаунта', 'Настройки профиля или запрос по email'],
-      ['Удаление', 'Удалить аккаунт и связанные данные', 'Функция удаления аккаунта или запрос по email'],
-      ['Переносимость', 'Получить структурированный экспорт ключевых данных', 'Email на [CONTACT EMAIL]'],
-      ['Возражение/ограничение', 'Ограничить отдельные сценарии обработки', 'Email на [CONTACT EMAIL]'],
+      ['Доступ', 'Подтверждение обработки и копия персональных данных', `Email ${LEGAL_CONTACT_EMAIL}`],
+      ['Исправление', 'Корректировка неточных персональных данных', 'Настройки профиля или запрос по email'],
+      ['Удаление', 'Удаление аккаунта и связанных данных', 'Функция удаления аккаунта или запрос по email'],
+      ['Переносимость', 'Структурированный экспорт основных данных', `Email ${LEGAL_CONTACT_EMAIL}`],
+      ['Возражение/ограничение', 'Ограничение отдельных сценариев обработки', `Email ${LEGAL_CONTACT_EMAIL}`],
     ],
-    verifyTitle: '2. Проверка личности',
+    verifyTitle: '2. Подтверждение личности',
     verifyBody:
-      'Перед выполнением чувствительных запросов мы можем запросить подтверждение личности, чтобы исключить несанкционированный доступ к данным.',
+      'Перед обработкой чувствительных запросов может потребоваться дополнительная верификация аккаунта для предотвращения несанкционированного доступа.',
     timingTitle: '3. Сроки ответа',
     timingItems: [
       'Запросы по GDPR: обычно до 30 календарных дней.',
       'Запросы по 152-ФЗ: обычно до 30 календарных дней.',
-      'Сложные запросы могут быть продлены в рамках закона с уведомлением заявителя.',
+      'В сложных случаях срок может быть продлен в пределах закона с предварительным уведомлением.',
     ],
-    denyTitle: '4. Когда запрос может быть отклонён',
+    denyTitle: '4. Основания для отказа',
     denyItems: [
       'Невозможно подтвердить личность заявителя.',
-      'Повторяющиеся или заведомо необоснованные запросы.',
-      'Обязательные по закону сроки хранения, требующие временного сохранения данных.',
+      'Запрос носит повторяющийся или явно необоснованный характер.',
+      'Обязательные сроки хранения требуют временного сохранения данных.',
     ],
     appealTitle: '5. Жалоба и эскалация',
     appealBody:
-      'Если вы не согласны с результатом обработки запроса, можно обратиться в уполномоченный орган по защите данных.',
-    contactTitle: '6. Контакты',
-    contactBody: 'Запросы по персональным данным: [CONTACT EMAIL].',
+      'Если вы не согласны с результатом обработки запроса, вы вправе обратиться с жалобой в уполномоченный орган по защите данных.',
+    contactTitle: '6. Контакт',
+    contactBody: `Запросы по персональным данным: ${LEGAL_CONTACT_EMAIL}.`,
     updated: `Последнее обновление: ${LAST_UPDATED_RU}`,
   },
 } as const;
@@ -98,74 +91,33 @@ const copy = {
 export default function DataRightsPage() {
   const { lang } = useT();
   const text = copy[lang];
+  const actions = [
+    { to: '/new', label: text.actions.app },
+    { to: '/privacy', label: text.actions.privacy },
+    { to: '/cookies', label: text.actions.cookies },
+  ];
+  const sections = [
+    {
+      title: text.rightsTitle,
+      table: {
+        head: text.rightsHead,
+        rows: text.rightsRows,
+      },
+    },
+    { title: text.verifyTitle, body: text.verifyBody },
+    { title: text.timingTitle, list: text.timingItems },
+    { title: text.denyTitle, list: text.denyItems },
+    { title: text.appealTitle, body: text.appealBody },
+    { title: text.contactTitle, body: text.contactBody },
+  ];
 
   return (
-    <main className="privacy-page">
-      <div className="privacy-shell">
-        <section className="privacy-hero">
-          <p className="privacy-badge">{text.badge}</p>
-          <h1>{text.title}</h1>
-          <p className="privacy-lead">{text.intro}</p>
-          <div className="privacy-actions">
-            <Link to="/new" className="privacy-btn privacy-btn--primary">{text.actions.app}</Link>
-            <Link to="/privacy" className="privacy-btn">{text.actions.privacy}</Link>
-            <Link to="/cookies" className="privacy-btn">{text.actions.cookies}</Link>
-          </div>
-        </section>
-
-        <section className="privacy-warning">
-          <h2>{text.warningTitle}</h2>
-          <p>{text.warningBody}</p>
-        </section>
-
-        <section className="privacy-block">
-          <h2>{text.rightsTitle}</h2>
-          <table>
-            <thead>
-              <tr>
-                {text.rightsHead.map((head) => <th key={head}>{head}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {text.rightsRows.map((row) => (
-                <tr key={row[0]}>
-                  {row.map((cell) => <td key={cell}>{cell}</td>)}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-
-        <section className="privacy-block">
-          <h2>{text.verifyTitle}</h2>
-          <p>{text.verifyBody}</p>
-        </section>
-
-        <section className="privacy-block">
-          <h2>{text.timingTitle}</h2>
-          <ul>
-            {text.timingItems.map((item) => <li key={item}>{item}</li>)}
-          </ul>
-        </section>
-
-        <section className="privacy-block">
-          <h2>{text.denyTitle}</h2>
-          <ul>
-            {text.denyItems.map((item) => <li key={item}>{item}</li>)}
-          </ul>
-        </section>
-
-        <section className="privacy-block">
-          <h2>{text.appealTitle}</h2>
-          <p>{text.appealBody}</p>
-        </section>
-
-        <section className="privacy-block">
-          <h2>{text.contactTitle}</h2>
-          <p>{text.contactBody}</p>
-          <p className="privacy-updated">{text.updated}</p>
-        </section>
-      </div>
-    </main>
+    <LegalDocument
+      actions={actions}
+      intro={text.intro}
+      sections={sections}
+      title={text.title}
+      updated={text.updated}
+    />
   );
 }
