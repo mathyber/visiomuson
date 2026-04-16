@@ -1,4 +1,5 @@
 import { BaseEffect } from './BaseEffect.js';
+import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 import { toRgba } from '../renderUtils.js';
@@ -96,3 +97,10 @@ export class PulsePrism extends BaseEffect {
     ctx.fillRect(cx - meterW / 2, height - minDim * 0.08, meterW * stability, meterH);
   }
 }
+
+export const pulsePrismEffectDefinition = {
+  ctor: PulsePrism,
+  icon: '?',
+  label: { en: 'Pulse Prism', ru: '\u041f\u0443\u043b\u044c\u0441-\u043f\u0440\u0438\u0437\u043c\u0430' },
+  audioBias: { bassBoost: 0.9, trebleBoost: 0.9, speed: 0.8 },
+} satisfies EffectDefinition;

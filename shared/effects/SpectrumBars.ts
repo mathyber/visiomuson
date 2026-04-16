@@ -1,4 +1,5 @@
 import { BaseEffect, type EffectParams } from './BaseEffect.js';
+import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 
@@ -135,3 +136,33 @@ export class SpectrumBars extends BaseEffect {
     };
   }
 }
+
+export const spectrumBarsEffectDefinition = {
+  ctor: SpectrumBars,
+  icon: '\u258A',
+  label: { en: 'Spectrum Bars', ru: '\u0421\u043f\u0435\u043a\u0442\u0440 (\u0441\u0442\u043e\u043b\u0431\u0446\u044b)' },
+  audioBias: { bassBoost: 1.0, trebleBoost: 0.6, speed: 1.0 },
+  params: {
+    barDensity: {
+      type: 'number',
+      label: { en: 'Bar density', ru: '\u041f\u043b\u043e\u0442\u043d\u043e\u0441\u0442\u044c \u0441\u0442\u043e\u043b\u0431\u0446\u043e\u0432' },
+      default: 10,
+      min: 4,
+      max: 40,
+      step: 1,
+    },
+    mirrorBars: {
+      type: 'boolean',
+      label: { en: 'Mirror bars', ru: '\u0417\u0435\u0440\u043a\u0430\u043b\u043e' },
+      default: false,
+    },
+    cornerRadius: {
+      type: 'number',
+      label: { en: 'Corner radius', ru: '\u0421\u043a\u0440\u0443\u0433\u043b\u0435\u043d\u0438\u0435' },
+      default: 3,
+      min: 0,
+      max: 20,
+      step: 1,
+    },
+  },
+} satisfies EffectDefinition;

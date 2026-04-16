@@ -1,4 +1,5 @@
 import { BaseEffect } from './BaseEffect.js';
+import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 
@@ -200,3 +201,11 @@ export class RenderDiagnostics extends BaseEffect {
     ctx.stroke();
   }
 }
+
+export const renderDiagnosticsEffectDefinition = {
+  ctor: RenderDiagnostics,
+  icon: '?',
+  label: { en: 'Render Diagnostics', ru: '\u0414\u0438\u0430\u0433\u043d\u043e\u0441\u0442\u0438\u043a\u0430' },
+  audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 },
+  adminOnly: true,
+} satisfies EffectDefinition;

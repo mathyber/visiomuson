@@ -1,0 +1,23 @@
+import type { BaseEffect } from './BaseEffect.js';
+
+export type Bias = { bassBoost: number; trebleBoost: number; speed: number };
+
+export type L10n = { en: string; ru: string };
+
+export type ParamDef =
+  | { type: 'number'; label: L10n; default: number; min: number; max: number; step?: number; ui?: 'slider' | 'input' }
+  | { type: 'boolean'; label: L10n; default: boolean }
+  | { type: 'color'; label: L10n; default: string }
+  | { type: 'select'; label: L10n; default: string; options: { value: string; label: L10n }[] };
+
+export type ParamSchema = Record<string, ParamDef>;
+
+export type EffectDefinition = {
+  ctor: new () => BaseEffect;
+  icon: string;
+  label: L10n;
+  audioBias: Bias;
+  adminOnly?: true;
+  stateful?: true;
+  params?: ParamSchema;
+};

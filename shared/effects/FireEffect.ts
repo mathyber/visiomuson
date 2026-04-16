@@ -1,4 +1,5 @@
 import { BaseEffect, type EffectState } from './BaseEffect.js';
+import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 import { createOffscreenCanvas, type CanvasLike } from '../canvasFactory.js';
@@ -230,3 +231,11 @@ export class FireEffect extends BaseEffect {
     ctx.drawImage(this.offscreen as any, 0, 0, width, height);
   }
 }
+
+export const fireEffectDefinition = {
+  ctor: FireEffect,
+  icon: '\u{1F525}',
+  label: { en: 'Fire', ru: '\u041e\u0433\u043e\u043d\u044c' },
+  audioBias: { bassBoost: 1.4, trebleBoost: 0.3, speed: 1.0 },
+  stateful: true,
+} satisfies EffectDefinition;

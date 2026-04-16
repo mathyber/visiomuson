@@ -1,4 +1,5 @@
 import { BaseEffect, type EffectParams, type EffectState } from './BaseEffect.js';
+import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 import { createOffscreenCanvas, type CanvasLike } from '../canvasFactory.js';
@@ -203,3 +204,22 @@ export class ColorSmokeEffect extends BaseEffect {
     ctx.restore();
   }
 }
+
+export const colorSmokeEffectDefinition = {
+  ctor: ColorSmokeEffect,
+  icon: '\u{1F4A8}',
+  label: { en: 'Color Smoke', ru: '\u0426\u0432\u0435\u0442\u043d\u043e\u0439 \u0434\u044b\u043c' },
+  audioBias: { bassBoost: 0.7, trebleBoost: 0.3, speed: 0.6 },
+  stateful: true,
+  params: {
+    seed: {
+      type: 'number',
+      label: { en: 'Seed', ru: '\u0421\u0438\u0434' },
+      default: 1337,
+      min: 0,
+      max: 9999,
+      step: 1,
+      ui: 'input',
+    },
+  },
+} satisfies EffectDefinition;

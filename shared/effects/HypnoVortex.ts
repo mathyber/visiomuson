@@ -1,4 +1,5 @@
 import { BaseEffect, type EffectState, type EffectParams } from './BaseEffect.js';
+import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 
@@ -84,3 +85,21 @@ export class HypnoVortex extends BaseEffect {
     ctx.restore();
   }
 }
+
+export const hypnoVortexEffectDefinition = {
+  ctor: HypnoVortex,
+  icon: '\u{1F300}',
+  label: { en: 'Hypno Vortex', ru: '\u0413\u0438\u043f\u043d\u043e-\u0432\u0438\u0445\u0440\u044c' },
+  audioBias: { bassBoost: 0.6, trebleBoost: 0.6, speed: 0.5 },
+  stateful: true,
+  params: {
+    rotationSpeed: {
+      type: 'number',
+      label: { en: 'Rotation speed', ru: '\u0421\u043a\u043e\u0440\u043e\u0441\u0442\u044c \u0432\u0440\u0430\u0449\u0435\u043d\u0438\u044f' },
+      default: 1,
+      min: 0,
+      max: 5,
+      step: 0.1,
+    },
+  },
+} satisfies EffectDefinition;

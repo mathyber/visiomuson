@@ -1,4 +1,5 @@
 import { BaseEffect, type EffectParams } from './BaseEffect.js';
+import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 
@@ -45,3 +46,20 @@ export class Waveform extends BaseEffect {
     ctx.stroke();
   }
 }
+
+export const waveformEffectDefinition = {
+  ctor: Waveform,
+  icon: '\u2583',
+  label: { en: 'Waveform', ru: '\u0412\u043e\u043b\u043d\u043e\u0432\u0430\u044f \u0444\u043e\u0440\u043c\u0430' },
+  audioBias: { bassBoost: 0.5, trebleBoost: 0.5, speed: 1.2 },
+  params: {
+    lineWidth: {
+      type: 'number',
+      label: { en: 'Line width', ru: '\u0422\u043e\u043b\u0449\u0438\u043d\u0430 \u043b\u0438\u043d\u0438\u0438' },
+      default: 3,
+      min: 1,
+      max: 20,
+      step: 0.5,
+    },
+  },
+} satisfies EffectDefinition;

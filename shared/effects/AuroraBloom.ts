@@ -1,4 +1,5 @@
 import { BaseEffect, type EffectState } from './BaseEffect.js';
+import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 import { createOffscreenCanvas, type CanvasLike } from '../canvasFactory.js';
@@ -271,3 +272,11 @@ export class AuroraBloom extends BaseEffect {
     ctx.restore();
   }
 }
+
+export const auroraBloomEffectDefinition = {
+  ctor: AuroraBloom,
+  icon: '\u2736',
+  label: { en: 'Aurora Bloom', ru: 'Aurora Bloom' },
+  audioBias: { bassBoost: 0.7, trebleBoost: 1.1, speed: 0.7 },
+  stateful: true,
+} satisfies EffectDefinition;

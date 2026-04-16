@@ -1,4 +1,5 @@
 import { BaseEffect, type EffectState } from './BaseEffect.js';
+import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 
@@ -103,3 +104,11 @@ export class TunnelRibbons extends BaseEffect {
     ctx.shadowBlur = 0;
   }
 }
+
+export const tunnelRibbonsEffectDefinition = {
+  ctor: TunnelRibbons,
+  icon: '\u229E',
+  label: { en: 'Tunnel Ribbons', ru: '\u0422\u043e\u043d\u043d\u0435\u043b\u044c-\u043b\u0435\u043d\u0442\u0430' },
+  audioBias: { bassBoost: 0.8, trebleBoost: 0.9, speed: 0.8 },
+  stateful: true,
+} satisfies EffectDefinition;
