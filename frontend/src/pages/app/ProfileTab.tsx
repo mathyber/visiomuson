@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { UserRound, KeyRound, TriangleAlert, ShieldCheck, Mail, HardDrive } from 'lucide-react';
+import { UserRound, KeyRound, TriangleAlert, ShieldCheck, Mail, HardDrive, Download } from 'lucide-react';
 import { useT } from '../../i18n/index.js';
 import { useAuth } from '../../auth/AuthContext.js';
 import { api, type StorageUsage } from '../../api/client.js';
 import { useToast } from '../../components/Toast.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
 import { formatBytes } from '../../utils/formatBytes.js';
+import { triggerDownload } from '../../utils/download.js';
 
 const DeleteAccountModal = lazy(() => import('../../components/DeleteAccountModal.js'));
 
@@ -34,6 +35,7 @@ export default function ProfileTab() {
   const [storageUsage, setStorageUsage] = useState<StorageUsage | null>(null);
   const [storageLoading, setStorageLoading] = useState(true);
   const [storageError, setStorageError] = useState('');
+  const [exportingData, setExportingData] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -124,6 +126,21 @@ export default function ProfileTab() {
       }
     } finally {
       setResendingVerification(false);
+    }
+  };
+
+  const handleExportData = async () => {
+    setExportingData(true);
+    try {
+      const { blob, fileName } = await api.auth.exportData();
+      const href = URL.createObjectURL(blob);
+      triggerDownload(href, fileName ?? 'visiomuson-data-export.json');
+      setTimeout(() => URL.revokeObjectURL(href), 60_000);
+      showToast(t('profileDataExportSuccess'), 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('profileDataExportFailed'), 'error');
+    } finally {
+      setExportingData(false);
     }
   };
 
@@ -307,6 +324,21 @@ export default function ProfileTab() {
               {emailSubmitting ? '...' : t('changeEmail')}
             </button>
           </form>
+        </section>
+
+        <section className="profile-section">
+          <div className="profile-section-header">
+            <Download size={13} strokeWidth={2} />
+            <span>{t('profileDataExportSectionTitle')}</span>
+          </div>
+          <div className="profile-form">
+            <div className="auth-notice">
+              {t('profileDataExportHint')}
+            </div>
+            <button className="btn-full" onClick={handleExportData} disabled={exportingData}>
+              {exportingData ? '...' : t('profileDataExportAction')}
+            </button>
+          </div>
         </section>
 
         {/* Danger zone */}

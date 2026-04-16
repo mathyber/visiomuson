@@ -37,6 +37,23 @@ function errorMessageFromPayload(
   return payload.error ?? payload.message ?? `HTTP ${status}`;
 }
 
+function fileNameFromContentDisposition(value: string | null): string | null {
+  if (!value) return null;
+
+  const utf8Match = value.match(/filename\*=UTF-8''([^;]+)/i);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1]);
+    } catch {
+      // ignore malformed RFC 5987 value
+    }
+  }
+
+  const plainMatch = value.match(/filename=\"?([^\";]+)\"?/i);
+  if (!plainMatch?.[1]) return null;
+  return plainMatch[1];
+}
+
 async function request<T>(path: string, init?: RequestInit, _skipRefresh = false): Promise<T> {
   const headers: Record<string, string> = {
     ...(init?.headers as Record<string, string> | undefined),
@@ -67,6 +84,46 @@ async function request<T>(path: string, init?: RequestInit, _skipRefresh = false
     throw new Error(errorMessageFromPayload(err, res.status));
   }
   return res.json() as Promise<T>;
+}
+
+async function requestBlob(
+  path: string,
+  init?: RequestInit,
+  _skipRefresh = false,
+): Promise<{ blob: Blob; fileName: string | null }> {
+  const headers: Record<string, string> = {
+    ...(init?.headers as Record<string, string> | undefined),
+  };
+  if (init?.body !== undefined && !headers['Content-Type']) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (_authToken) headers['Authorization'] = `Bearer ${_authToken}`;
+
+  const res = await fetch(BASE + path, {
+    ...init,
+    credentials: 'include',
+    headers,
+  });
+
+  if (res.status === 401 && !_skipRefresh) {
+    try {
+      await refreshAccessToken();
+      return requestBlob(path, init, true);
+    } catch {
+      setAuthToken(null);
+      throw new Error('Session expired. Please log in again.');
+    }
+  }
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({})) as { error?: string; message?: string; errorCode?: string };
+    throw new Error(errorMessageFromPayload(err, res.status));
+  }
+
+  return {
+    blob: await res.blob(),
+    fileName: fileNameFromContentDisposition(res.headers.get('content-disposition')),
+  };
 }
 
 function withQuery(path: string, params: Record<string, string | number | null | undefined>): string {
@@ -128,6 +185,10 @@ export const api = {
       request<{ ok: boolean }>('/api/auth/account', {
         method: 'DELETE',
         body: JSON.stringify({ password }),
+      }),
+    exportData: () =>
+      requestBlob('/api/auth/export-data', {
+        method: 'GET',
       }),
   },
   admin: {

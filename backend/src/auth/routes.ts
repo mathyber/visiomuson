@@ -2,13 +2,17 @@ import type { FastifyInstance } from 'fastify';
 import bcrypt from 'bcryptjs';
 import { nanoid } from 'nanoid';
 import { eq, sql } from 'drizzle-orm';
+import { existsSync, readdirSync, statSync } from 'fs';
+import { extname, join } from 'path';
 import { db } from '../db/client.js';
-import { users } from '../db/schema.js';
+import { projects, users } from '../db/schema.js';
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from './jwt.js';
 import { authenticate } from './middleware.js';
 import { sendEmailChangeVerificationEmail, sendVerificationEmail, sendPasswordResetEmail } from './email.js';
 import { deleteUserAccountData } from './userDeletion.js';
 import { formatBanErrorMessage, isUserBlockedNow, normalizeBanState } from './userAccess.js';
+import { config } from '../config.js';
+import { audioContentTypeForExt } from '../uploads/audioValidation.js';
 
 const TOKEN_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
 const ONE_MINUTE_MS = 60 * 1000;
@@ -53,6 +57,76 @@ const COOKIE_OPTS = {
 };
 
 const rateLimitBuckets = new Map<string, RateLimitBucket>();
+
+interface ExportFileMeta {
+  fileName: string;
+  sizeBytes: number;
+  contentType: string;
+  downloadPath: string;
+}
+
+interface ExportProjectPayload {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+  settings: unknown;
+  audio: ExportFileMeta | null;
+  thumbnail: ExportFileMeta | null;
+  images: ExportFileMeta[];
+}
+
+function safeParseJson(value: string | null | undefined): unknown {
+  if (!value) return {};
+  try {
+    return JSON.parse(value);
+  } catch {
+    return {};
+  }
+}
+
+function safeFileSize(filePath: string | null | undefined): number | null {
+  if (!filePath || !existsSync(filePath)) return null;
+  try {
+    const st = statSync(filePath);
+    return st.isFile() ? st.size : null;
+  } catch {
+    return null;
+  }
+}
+
+function imageContentTypeForExt(ext: string): string {
+  switch (ext.toLowerCase()) {
+    case '.png': return 'image/png';
+    case '.jpg':
+    case '.jpeg': return 'image/jpeg';
+    case '.webp': return 'image/webp';
+    case '.gif': return 'image/gif';
+    case '.svg': return 'image/svg+xml';
+    default: return 'application/octet-stream';
+  }
+}
+
+function listProjectImagesForExport(userId: string, projectId: string): ExportFileMeta[] {
+  const imagesDir = join(config.uploadsDir, userId, projectId, 'images');
+  if (!existsSync(imagesDir)) return [];
+
+  const out: ExportFileMeta[] = [];
+  for (const name of readdirSync(imagesDir)) {
+    const filePath = join(imagesDir, name);
+    const sizeBytes = safeFileSize(filePath);
+    if (sizeBytes === null) continue;
+    out.push({
+      fileName: name,
+      sizeBytes,
+      contentType: imageContentTypeForExt(extname(name)),
+      downloadPath: `/api/projects/${projectId}/images/${encodeURIComponent(name)}`,
+    });
+  }
+
+  out.sort((a, b) => a.fileName.localeCompare(b.fileName));
+  return out;
+}
 
 function normalizeEmail(value: unknown): string | null {
   if (typeof value !== 'string') return null;
@@ -305,6 +379,99 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
         bannedUntil: user.bannedUntil,
       },
     });
+  });
+
+  // GET /export-data — structured user data export (without render jobs/files)
+  app.get('/export-data', { preHandler: [authenticate] }, async (request, reply) => {
+    const userId = request.userId!;
+    const user = db
+      .select({
+        id: users.id,
+        email: users.email,
+        role: users.role,
+        createdAt: users.createdAt,
+        emailVerified: users.emailVerified,
+        pendingEmail: users.pendingEmail,
+        banPermanent: users.banPermanent,
+        bannedUntil: users.bannedUntil,
+      })
+      .from(users)
+      .where(eq(users.id, userId))
+      .get();
+    if (!user) {
+      return reply.status(404).send({ error: 'User not found' });
+    }
+
+    const userProjects = db
+      .select({
+        id: projects.id,
+        name: projects.name,
+        audioFileName: projects.audioFileName,
+        audioPath: projects.audioPath,
+        thumbnailPath: projects.thumbnailPath,
+        settings: projects.settings,
+        createdAt: projects.createdAt,
+        updatedAt: projects.updatedAt,
+      })
+      .from(projects)
+      .where(eq(projects.userId, userId))
+      .all();
+
+    const projectsPayload: ExportProjectPayload[] = userProjects.map((project) => {
+      const audioSize = safeFileSize(project.audioPath);
+      const thumbnailSize = safeFileSize(project.thumbnailPath);
+      const audioExt = extname(project.audioPath ?? '');
+      const audioFileName = project.audioFileName
+        ?? (audioExt ? `audio${audioExt}` : 'audio.bin');
+
+      return {
+        id: project.id,
+        name: project.name,
+        createdAt: project.createdAt,
+        updatedAt: project.updatedAt,
+        settings: safeParseJson(project.settings),
+        audio: audioSize === null ? null : {
+          fileName: audioFileName,
+          sizeBytes: audioSize,
+          contentType: audioContentTypeForExt(audioExt),
+          downloadPath: `/api/projects/${project.id}/audio`,
+        },
+        thumbnail: thumbnailSize === null ? null : {
+          fileName: 'thumbnail.jpg',
+          sizeBytes: thumbnailSize,
+          contentType: 'image/jpeg',
+          downloadPath: `/api/projects/${project.id}/thumbnail`,
+        },
+        images: listProjectImagesForExport(userId, project.id),
+      };
+    });
+
+    const now = new Date();
+    const datePart = now.toISOString().slice(0, 10);
+    const payload = {
+      version: 1,
+      exportedAt: now.toISOString(),
+      policy: {
+        includes: ['account profile', 'projects', 'project settings', 'project media metadata', 'project media download paths'],
+        excludes: ['render jobs', 'render output files', 'render thumbnails', 'password hash', 'verification/reset tokens'],
+      },
+      user: {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        createdAt: user.createdAt,
+        emailVerified: user.emailVerified,
+        pendingEmail: user.pendingEmail,
+        banPermanent: user.banPermanent,
+        bannedUntil: user.bannedUntil,
+      },
+      projects: projectsPayload,
+    };
+
+    const fileName = `visiomuson-data-export-${datePart}.json`;
+    reply.header('Content-Type', 'application/json; charset=utf-8');
+    reply.header('Content-Disposition', `attachment; filename="${fileName}"`);
+    return reply.send(payload);
   });
 
   // POST /send-verification — (re)send verification email for the current user

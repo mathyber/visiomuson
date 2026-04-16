@@ -54,7 +54,7 @@ const copy = {
     ],
     rightsTitle: '8. Data subject rights',
     rightsItems: [
-      `Access and portability: request a copy of your data via ${LEGAL_CONTACT_EMAIL}.`,
+      `Access and portability: request a copy of your account and project data via ${LEGAL_CONTACT_EMAIL} (render jobs and rendered files excluded).`,
       'Rectification: update account credentials in profile settings.',
       'Erasure: delete account from profile settings (irreversible).',
       'Complaint: contact your national data protection authority.',
@@ -118,7 +118,7 @@ const copy = {
     ],
     rightsTitle: '8. Права субъекта данных',
     rightsItems: [
-      `Доступ и переносимость: запрос копии данных по адресу ${LEGAL_CONTACT_EMAIL}.`,
+      `Доступ и переносимость: запрос копии данных аккаунта и проектов по адресу ${LEGAL_CONTACT_EMAIL} (без render jobs и файлов рендера).`,
       'Исправление: изменяйте данные аккаунта в настройках профиля.',
       'Удаление: аккаунт можно удалить в профиле (необратимо).',
       'Жалоба: можно обратиться в национальный орган по защите данных.',

@@ -456,6 +456,11 @@ const translations = {
     storageExceededWarning: 'Storage limit is exceeded. Uploads and new renders are blocked.',
     storageTopbarNearLimit: 'Storage usage is close to limit.',
     storageTopbarExceeded: 'Storage limit exceeded. Uploads and new renders are blocked.',
+    profileDataExportSectionTitle: 'Data Export',
+    profileDataExportHint: 'Download a structured copy of your account and projects. Render jobs and rendered files are excluded.',
+    profileDataExportAction: 'Download data export',
+    profileDataExportSuccess: 'Data export downloaded.',
+    profileDataExportFailed: 'Failed to export data.',
   },
     [LANGS[1]]: {
     loadFile: 'Файл',
@@ -899,6 +904,11 @@ const translations = {
     storageExceededWarning: 'Лимит хранилища превышен. Новые загрузки и рендеры заблокированы.',
     storageTopbarNearLimit: 'Вы близки к лимиту хранилища.',
     storageTopbarExceeded: 'Лимит хранилища превышен. Загрузки и новые рендеры заблокированы.',
+    profileDataExportSectionTitle: 'Экспорт данных',
+    profileDataExportHint: 'Скачать структурированную копию аккаунта и проектов. Render jobs и файлы рендера в экспорт не входят.',
+    profileDataExportAction: 'Скачать экспорт данных',
+    profileDataExportSuccess: 'Экспорт данных скачан.',
+    profileDataExportFailed: 'Не удалось выгрузить данные.',
   }
 
 } as const;
