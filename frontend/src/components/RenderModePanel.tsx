@@ -35,6 +35,8 @@ interface Props<R extends string, F extends number, Q extends string> {
   rangeToValue: string;
   onRangeFromChange: (value: string) => void;
   onRangeToChange: (value: string) => void;
+  onRangeFromBlur?: () => void;
+  onRangeToBlur?: () => void;
   rangeErrorText?: string;
   rangeHintText?: string;
 
@@ -49,7 +51,7 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
   bitrateHint, disabled,
   exportLabel, onExport,
   removeWatermark, onRemoveWatermarkChange,
-  rangeFromValue, rangeToValue, onRangeFromChange, onRangeToChange, rangeErrorText, rangeHintText,
+  rangeFromValue, rangeToValue, onRangeFromChange, onRangeToChange, onRangeFromBlur, onRangeToBlur, rangeErrorText, rangeHintText,
   phase,
 }: Props<R, F, Q>) {
   const { t } = useT();
@@ -82,12 +84,12 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
           <span className="sb-ctrl-label">{t('exportRangeFrom')}</span>
           <input
             className="sb-param-number-input"
-            type="number"
-            min="0"
-            step="0.1"
-            inputMode="decimal"
+            type="text"
+            inputMode="numeric"
+            placeholder="0:00"
             value={rangeFromValue}
             onChange={(e) => onRangeFromChange(e.target.value)}
+            onBlur={onRangeFromBlur}
             disabled={controlsDisabled}
           />
         </label>
@@ -95,12 +97,12 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
           <span className="sb-ctrl-label">{t('exportRangeTo')}</span>
           <input
             className="sb-param-number-input"
-            type="number"
-            min="0"
-            step="0.1"
-            inputMode="decimal"
+            type="text"
+            inputMode="numeric"
+            placeholder="0:00"
             value={rangeToValue}
             onChange={(e) => onRangeToChange(e.target.value)}
+            onBlur={onRangeToBlur}
             disabled={controlsDisabled}
           />
         </label>

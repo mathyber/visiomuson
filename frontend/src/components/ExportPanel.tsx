@@ -50,9 +50,38 @@ interface Props {
 function parseOptionalSeconds(raw: string): number | null | 'invalid' {
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  const value = Number(trimmed);
-  if (!Number.isFinite(value) || value < 0) return 'invalid';
-  return value;
+  if (!trimmed.includes(':')) {
+    const value = Number(trimmed);
+    if (!Number.isFinite(value) || value < 0) return 'invalid';
+    return value;
+  }
+
+  const parts = trimmed.split(':').map((part) => part.trim());
+  if (parts.length < 2 || parts.length > 3 || parts.some((part) => part === '')) return 'invalid';
+  if (parts.slice(0, -1).some((part) => !/^\d+$/.test(part))) return 'invalid';
+  if (!/^\d+(?:\.\d+)?$/.test(parts[parts.length - 1] ?? '')) return 'invalid';
+
+  const last = Number(parts[parts.length - 1]);
+  if (!Number.isFinite(last) || last < 0 || last >= 60) return 'invalid';
+
+  let total = last;
+  if (parts.length >= 2) total += Number(parts[parts.length - 2]) * 60;
+  if (parts.length === 3) total += Number(parts[0]) * 3600;
+  return total;
+}
+
+function formatSecondsForInput(value: number | null | 'invalid'): string {
+  if (value === null || value === 'invalid' || !Number.isFinite(value)) return '';
+  const safe = Math.max(0, value);
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const seconds = safe % 60;
+  const secondsString = Number.isInteger(seconds)
+    ? String(seconds).padStart(2, '0')
+    : seconds.toFixed(1).padStart(4, '0').replace(/\.0$/, '');
+
+  if (hours > 0) return `${hours}:${String(minutes).padStart(2, '0')}:${secondsString}`;
+  return `${minutes}:${secondsString}`;
 }
 
 function getBitrateHint(resolution: ExportResolution, quality: Exclude<ExportQuality, 'auto'>): string {
@@ -232,6 +261,8 @@ export default function ExportPanel({
   const localPhase = localRenderState.phase;
   const serverExportActionDisabled = serverExportDisabled || Boolean(serverRangeErrorText);
   const localExportActionDisabled = localExportDisabled || Boolean(localRangeErrorText);
+  const handleRangeFromBlur = () => setRangeFrom(formatSecondsForInput(parsedRangeFrom));
+  const handleRangeToBlur = () => setRangeTo(formatSecondsForInput(parsedRangeTo));
 
   return (
     <div className="export-panel">
@@ -270,6 +301,8 @@ export default function ExportPanel({
           rangeToValue={rangeTo}
           onRangeFromChange={setRangeFrom}
           onRangeToChange={setRangeTo}
+          onRangeFromBlur={handleRangeFromBlur}
+          onRangeToBlur={handleRangeToBlur}
           rangeErrorText={serverRangeErrorText || undefined}
           rangeHintText={serverRangeErrorText ? undefined : t('exportRangeHint')}
           onExport={() => onExport({
@@ -307,6 +340,8 @@ export default function ExportPanel({
           rangeToValue={rangeTo}
           onRangeFromChange={setRangeFrom}
           onRangeToChange={setRangeTo}
+          onRangeFromBlur={handleRangeFromBlur}
+          onRangeToBlur={handleRangeToBlur}
           rangeErrorText={localRangeErrorText || undefined}
           rangeHintText={localRangeErrorText ? undefined : t('exportRangeHint')}
           onExport={() => onLocalExport(localFps, removeWatermark, {
