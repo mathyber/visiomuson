@@ -100,7 +100,7 @@ export class HeartPulseEffect extends BaseEffect {
     ctx.stroke();
 
     // --- 3. Внешний рандомный пунктир ---
-    if (data.spectralFlux > 0.08) {
+    if (data.spectralFlux > 0.08 && !!dashWeight) {
       // Пунктир отлетает дальше при сильном ударе
       const gap = 15 + data.spectralFlux * 60 + beat * 0.2;
       
@@ -131,18 +131,17 @@ export const heartPulseDefinition = {
     lineWidth: { 
       type: 'number', 
       label: { en: 'Line Width', ru: 'Толщина сердца' }, 
-      default: 6, min: 1, max: 20, step: 1 
+      default: 6, min: 1, max: 100, step: 1 
     },
     dashWidth: { 
       type: 'number', 
       label: { en: 'Dash Width', ru: 'Толщина пунктира' }, 
-      default: 2, min: 1, max: 15, step: 1 
+      default: 2, min: 0, max: 100, step: 1 
     },
     glowIntensity: { 
       type: 'number', 
       label: { en: 'Glow Strength', ru: 'Сила свечения' }, 
-      default: 1.0, min: 0, max: 4, step: 0.1 
+      default: 1.0, min: 0, max: 10, step: 0.1 
     },
   },
-  adminOnly: true,
 } satisfies EffectDefinition;
