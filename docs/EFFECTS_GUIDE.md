@@ -203,6 +203,7 @@ this.prevSubBass = data.subBass;
 import { BaseEffect } from './BaseEffect.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
+import type { EffectDefinition } from './definitions.js';
 
 export class MyEffect extends BaseEffect {
   readonly name = 'My Effect';
