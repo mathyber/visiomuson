@@ -10,7 +10,7 @@ import imageCompression from 'browser-image-compression';
 import { FONTS } from '../visualizer/fonts.js';
 import { ensureFont } from '../visualizer/fontLoader.js';
 import { getPaletteNames, getPalette, DEFAULT_PALETTE } from '../visualizer/palettes.js';
-import { useT } from '../i18n/index.js';
+import { useT, type TranslationKey } from '../i18n/index.js';
 import { useToast } from './Toast.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
 import SidebarSection from './SidebarSection.js';
@@ -58,6 +58,19 @@ const effectLayerPreviewData: EffectLayerPreviewData = Object.fromEntries(
     audioBias: EFFECT_REGISTRY[n].audioBias,
   }]),
 ) as EffectLayerPreviewData;
+
+function getShapeLayerName(layer: Layer, t: (key: TranslationKey) => string): string {
+  switch (layer.shapeKind) {
+    case 'ellipse': return t('shapeEllipse');
+    case 'line': return t('shapeLine');
+    case 'polygon': return t('shapePolygon');
+    case 'heart': return t('shapeHeart');
+    case 'star': return t('shapeStar');
+    case 'rect':
+    default:
+      return t('shapeRect');
+  }
+}
 
 async function compressImageToLimit(file: File): Promise<{ file: File; compressed: boolean }> {
   if (file.size <= MAX_IMAGE_BYTES) return { file, compressed: false };
@@ -403,7 +416,7 @@ export default function LayersSidebar({
                         : layer.layerType === 'text'
                           ? (layer.text ? layer.text.split('\n')[0].slice(0, 18) || t('textLayer') : t('textLayer'))
                           : layer.layerType === 'shape'
-                            ? t('shapeLayer')
+                            ? getShapeLayerName(layer, t)
                           : (!!layer.effect && effectLayerPreviewData[layer.effect]?.label[lang]) || t('effectLayer')}
                     </span>
                     <span className="layer-meta">{Math.round(layer.opacity * 100)}%</span>
@@ -443,7 +456,7 @@ export default function LayersSidebar({
                 : activeLayer.layerType === 'text'
                   ? t('textLayer')
                   : activeLayer.layerType === 'shape'
-                    ? t('shapeLayer')
+                    ? getShapeLayerName(activeLayer, t)
                     : t('effectLayer')}
             </span>
           )}
@@ -454,7 +467,7 @@ export default function LayersSidebar({
                 : activeLayer.layerType === 'text'
                   ? (activeLayer.text?.split('\n')[0].slice(0, 24) || t('textLayer'))
                   : activeLayer.layerType === 'shape'
-                    ? t('shapeLayer')
+                    ? getShapeLayerName(activeLayer, t)
                   : (!!activeLayer.effect && effectLayerPreviewData[activeLayer.effect]?.label[lang]) || t('effectLayer')
               : '—'}
           </span>
