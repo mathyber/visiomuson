@@ -58,15 +58,23 @@
 
 Для server export теперь есть двухступенчатый preflight:
 - frontend получает через `GET /api/config` публичные coarse-лимиты server render и заранее предупреждает о рискованной конфигурации
-- backend перед постановкой job в очередь сам проверяет длительность аудио и настройки рендера; жёсткие ограничения применяются через active render policy и валидацию `POST /api/render` (без отдельного `RENDER_PREFLIGHT_BLOCKED`)
+- backend перед постановкой job в очередь сам проверяет длительность аудио и настройки рендера; если в export заданы `От` / `До`, сначала нормализует выбранный диапазон и считает preflight уже по нему; жёсткие ограничения применяются через active render policy и валидацию `POST /api/render` (без отдельного `RENDER_PREFLIGHT_BLOCKED`)
+
+Опциональный partial render:
+- поля `От` / `До` находятся в блоке export и принимают пустое значение, секунды (`75`), `m:ss` и `h:mm:ss`
+- пустое `От` означает "с начала", пустое `До` — "до конца"
+- для `timelineMode` это не отдельная временная шкала: фильтрация слоёв остаётся в абсолютном времени исходного трека
 
 Важно: клиенту не отдаются реальные характеристики сервера вроде RAM/CPU. Наружу публикуются только безопасные product-level лимиты render policy.
 
 ## Frontend декомпозиция (актуально)
 
 Крупная логика экспорта/записи вынесена из `App.tsx` в отдельные модули:
-- `frontend/src/hooks/useRenderAndRecording.ts` — server export, local export, recording toggle, `renderSettings`
+- `frontend/src/hooks/useRenderAndRecording.ts` — server export, local export, recording toggle, `renderSettings`, optional export range
 - `frontend/src/render/exportOptions.ts` — типы и таблицы resolution/bitrate/fps
+- `shared/renderRange.ts` — общая нормализация диапазона `От` / `До` для frontend и backend
 - `frontend/src/layers/layerFactories.ts` — фабрики слоёв (`effect`/`image`/`text`)
+
+Локальный WebCodecs export делает context-preserving preroll до `От`, поэтому stateful-эффекты и трейлы на первом экспортируемом кадре не обнуляются.
 
 Это упрощает дальнейшую декомпозицию `App` без изменения поведения UI.

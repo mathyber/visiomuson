@@ -147,6 +147,7 @@ Server export now runs as **split services**:
 
 2. **Backend**
    - после загрузки multipart-а сам определяет длительность аудио через `ffmpeg -i`
+   - если в export заданы `От` / `До`, сначала нормализует диапазон через `shared/renderRange.ts`, затем считает preflight и итоговую длительность уже по выбранному куску
    - считает тот же preflight на сервере
    - preflight не возвращает отдельную блокировку `RENDER_PREFLIGHT_BLOCKED`; жёсткие ограничения берутся из активной render policy и валидируются при `POST /api/render`
 
@@ -176,7 +177,7 @@ complexityScore =
 
 Где:
 
-- `durationSec` — длительность аудио
+- `durationSec` — длительность аудио или выбранного export range, если заданы `От` / `До`
 - `fps` — выбранный FPS
 - `width * height` — целевое разрешение
 - `qualityMultiplier`:
@@ -497,6 +498,7 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 **Статус на апрель 2026:** из `App.tsx` уже вынесены:
 - `useRenderAndRecording` — серверный экспорт, локальный export, recording toggle и сборка `renderSettings`
+- `shared/renderRange.ts` — общая нормализация optional `От` / `До` для local/server export
 - `useVisualHistory` — debounced snapshots, `isDirty`, `undo/redo`, reset после внешней загрузки состояния
 - `render/exportOptions.ts` — типы `ExportResolution`/`RecordFps` и таблицы битрейтов/разрешений
 - `layers/layerFactories.ts` — фабрики `createDefaultEffectLayer` и `createLayerByType`
@@ -524,6 +526,7 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 - 10 эффектов, 6 встроенных палитр + custom palette
 - 4 темы UI, 2 языка (EN/RU, 183 ключа)
 - Живой превью (RAF), локальный WebM-экспорт (WebCodecs), серверный MP4-экспорт
+- Optional partial render через поля `От` / `До` для local/server export; поддерживаются форматы секунд, `m:ss`, `h:mm:ss`
 - Страница `/app?tab=renders`: история рендеров, скачивание, удаление файла, срок хранения
 - Undo/Redo (50 шагов), autosave, drag-and-drop сортировка слоёв
 - Hotkeys: Space, F, R, Ctrl+Z, Ctrl+S
@@ -534,7 +537,7 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 - Обязательные `lint` / `typecheck` команды в качестве quality gate
 - Empty state + онбординг туториал
 - Параметры конкретных эффектов (сейчас зашиты в код)
-- Обрезка аудио для экспорта (exportStartTime / exportDuration)
+- Визуальное выделение export range поверх timeline UI
 - MP4 в локальном экспорте (для Safari/iOS)
 - Docker/compose для воспроизводимого локального/staging запуска
 
