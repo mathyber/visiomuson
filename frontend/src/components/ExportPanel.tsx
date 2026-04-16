@@ -84,6 +84,30 @@ function formatSecondsForInput(value: number | null | 'invalid'): string {
   return `${minutes}:${secondsString}`;
 }
 
+function sanitizeRangeInputOnBlur({
+  rawValue,
+  otherRawValue,
+  durationSec,
+  field,
+}: {
+  rawValue: string;
+  otherRawValue: string;
+  durationSec: number;
+  field: 'start' | 'end';
+}): string {
+  const parsedValue = parseOptionalSeconds(rawValue);
+  if (parsedValue === null || parsedValue === 'invalid') return '';
+  if (durationSec > 0 && parsedValue > durationSec) return '';
+
+  const parsedOtherValue = parseOptionalSeconds(otherRawValue);
+  if (parsedOtherValue !== null && parsedOtherValue !== 'invalid') {
+    if (field === 'start' && parsedValue >= parsedOtherValue) return '';
+    if (field === 'end' && parsedValue <= parsedOtherValue) return '';
+  }
+
+  return formatSecondsForInput(parsedValue);
+}
+
 function getBitrateHint(resolution: ExportResolution, quality: Exclude<ExportQuality, 'auto'>): string {
   return `~${QUALITY_BITRATES[resolution][quality] / 1_000_000} Mbps`;
 }
@@ -261,8 +285,22 @@ export default function ExportPanel({
   const localPhase = localRenderState.phase;
   const serverExportActionDisabled = serverExportDisabled || Boolean(serverRangeErrorText);
   const localExportActionDisabled = localExportDisabled || Boolean(localRangeErrorText);
-  const handleRangeFromBlur = () => setRangeFrom(formatSecondsForInput(parsedRangeFrom));
-  const handleRangeToBlur = () => setRangeTo(formatSecondsForInput(parsedRangeTo));
+  const handleRangeFromBlur = () => {
+    setRangeFrom(sanitizeRangeInputOnBlur({
+      rawValue: rangeFrom,
+      otherRawValue: rangeTo,
+      durationSec,
+      field: 'start',
+    }));
+  };
+  const handleRangeToBlur = () => {
+    setRangeTo(sanitizeRangeInputOnBlur({
+      rawValue: rangeTo,
+      otherRawValue: rangeFrom,
+      durationSec,
+      field: 'end',
+    }));
+  };
 
   return (
     <div className="export-panel">
