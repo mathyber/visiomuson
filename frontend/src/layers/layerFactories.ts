@@ -33,8 +33,8 @@ export function createLayerByType(type: LayerKind): Layer {
         strokeWidth: 4,
       },
       shapeGeometry: {
-        width: 35,
-        height: 35,
+        width: 200,
+        height: 200,
         cornerRadius: 0,
         sides: 5,
         lineCap: 'round',

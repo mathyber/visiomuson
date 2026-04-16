@@ -47,6 +47,7 @@ const IMAGE_FIT_OPTIONS = [
   { value: 'fill', labelKey: 'fitFill' },
   { value: 'none', labelKey: 'fitNone' },
 ] as const;
+const DEFAULT_SHAPE_SIZE = 200;
 
 export type { Bias, EffectLayerPreviewData };
 
@@ -248,6 +249,7 @@ export default function LayersSidebar({
   const compressNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [compressNoticeLayerId, setCompressNoticeLayerId] = useState<string | null>(null);
   const [effectPickerLayerId, setEffectPickerLayerId] = useState<string | null>(null);
+  const [shapeAspectLocks, setShapeAspectLocks] = useState<Record<string, boolean>>({});
   const addPendingRef = useRef(false);
   const [splitPercent, setSplitPercent] = useState<number>(() => {
     const stored = localStorage.getItem(SPLIT_KEY);
@@ -289,6 +291,50 @@ export default function LayersSidebar({
   const reversedLayers = [...layers].reverse();
   const activeLayer = layers.find(l => l.id === activeLayerId) ?? null;
   const visibleEffectNames = useMemo(() => getEffectNamesForRole(userRole), [userRole]);
+  const shapeAspectLocked = activeLayer ? (shapeAspectLocks[activeLayer.id] ?? true) : true;
+
+  const handleShapeSizeChange = (dimension: 'width' | 'height', rawValue: number) => {
+    if (!activeLayer || activeLayer.layerType !== 'shape') return;
+    const nextValue = Math.max(1, Math.min(5000, Math.round(rawValue)));
+    const currentWidth = activeLayer.shapeGeometry?.width ?? DEFAULT_SHAPE_SIZE;
+    const currentHeight = activeLayer.shapeGeometry?.height ?? DEFAULT_SHAPE_SIZE;
+    const nextGeometry: NonNullable<Layer['shapeGeometry']> = { ...(activeLayer.shapeGeometry ?? {}) };
+
+    if (dimension === 'width') nextGeometry.width = nextValue;
+    else nextGeometry.height = nextValue;
+
+    if (activeLayer.shapeKind !== 'line' && shapeAspectLocked) {
+      if (dimension === 'width') {
+        const ratio = currentHeight / Math.max(1, currentWidth);
+        nextGeometry.height = Math.max(1, Math.min(5000, Math.round(nextValue * ratio)));
+      } else {
+        const ratio = currentWidth / Math.max(1, currentHeight);
+        nextGeometry.width = Math.max(1, Math.min(5000, Math.round(nextValue * ratio)));
+      }
+    }
+
+    onLayerChange(activeLayer.id, { shapeGeometry: nextGeometry });
+  };
+
+  const handleShapeSizeReset = (dimension: 'width' | 'height') => {
+    if (!activeLayer || activeLayer.layerType !== 'shape') return;
+    if (activeLayer.shapeKind !== 'line' && shapeAspectLocked) {
+      onLayerChange(activeLayer.id, {
+        shapeGeometry: {
+          ...(activeLayer.shapeGeometry ?? {}),
+          width: DEFAULT_SHAPE_SIZE,
+          height: DEFAULT_SHAPE_SIZE,
+        },
+      });
+      return;
+    }
+    onLayerChange(activeLayer.id, {
+      shapeGeometry: {
+        ...(activeLayer.shapeGeometry ?? {}),
+        [dimension]: DEFAULT_SHAPE_SIZE,
+      },
+    });
+  };
 
   return (
     <div id="right-sidebar" ref={containerRef} onMouseDown={e => e.stopPropagation()}>
@@ -695,45 +741,62 @@ export default function LayersSidebar({
                   )}
                 </SidebarSection>
                 <SidebarSection title={t('shapeGeometry')}>
-                  <SliderRange
-                    label={t('shapeWidth')}
-                    valueDisplay={
-                      <SliderValueWithReset
-                        value={`${Math.round(activeLayer.shapeGeometry?.width ?? 35)}`}
-                        title={t('resetTransform')}
-                        onReset={() => onLayerChange(activeLayer.id, {
-                          shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), width: 35 },
-                        })}
-                      />
-                    }
-                    min={1}
-                    max={200}
-                    step={1}
-                    value={activeLayer.shapeGeometry?.width ?? 35}
-                    onChange={(value) => onLayerChange(activeLayer.id, {
-                      shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), width: value },
-                    })}
-                  />
                   {activeLayer.shapeKind !== 'line' && (
-                    <SliderRange
-                      label={t('shapeHeight')}
-                      valueDisplay={
-                        <SliderValueWithReset
-                          value={`${Math.round(activeLayer.shapeGeometry?.height ?? 35)}`}
-                          title={t('resetTransform')}
-                          onReset={() => onLayerChange(activeLayer.id, {
-                            shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), height: 35 },
-                          })}
-                        />
-                      }
+                    <div className="sb-row">
+                      <span className="sb-slider-label sb-slider-label--full"><span>{t('shapeLockAspect')}</span></span>
+                      <ToggleSwitch
+                        checked={shapeAspectLocked}
+                        onChange={(checked) => setShapeAspectLocks(prev => ({ ...prev, [activeLayer.id]: checked }))}
+                      />
+                    </div>
+                  )}
+                  <div className="sb-slider-row">
+                    <span className="sb-slider-label">
+                      <span>{t('shapeWidth')}</span>
+                      <SliderValueWithReset
+                        value={`${Math.round(activeLayer.shapeGeometry?.width ?? DEFAULT_SHAPE_SIZE)}`}
+                        title={t('resetTransform')}
+                        onReset={() => handleShapeSizeReset('width')}
+                      />
+                    </span>
+                    <input
+                      className="sb-param-number-input"
+                      type="number"
                       min={1}
-                      max={200}
+                      max={5000}
                       step={1}
-                      value={activeLayer.shapeGeometry?.height ?? 35}
-                      onChange={(value) => onLayerChange(activeLayer.id, {
-                        shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), height: value },
-                      })}
+                      value={Math.round(activeLayer.shapeGeometry?.width ?? DEFAULT_SHAPE_SIZE)}
+                      onChange={(e) => {
+                        const next = Number.parseInt(e.target.value, 10);
+                        if (!Number.isFinite(next)) return;
+                        handleShapeSizeChange('width', next);
+                      }}
                     />
+                  </div>
+                  {activeLayer.shapeKind !== 'line' && (
+                    <div className="sb-slider-row">
+                      <span className="sb-slider-label">
+                        <span>{t('shapeHeight')}</span>
+                        <SliderValueWithReset
+                          value={`${Math.round(activeLayer.shapeGeometry?.height ?? DEFAULT_SHAPE_SIZE)}`}
+                          title={t('resetTransform')}
+                          onReset={() => handleShapeSizeReset('height')}
+                        />
+                      </span>
+                      <input
+                        className="sb-param-number-input"
+                        type="number"
+                        min={1}
+                      max={5000}
+                        step={1}
+                        value={Math.round(activeLayer.shapeGeometry?.height ?? DEFAULT_SHAPE_SIZE)}
+                        onChange={(e) => {
+                          const next = Number.parseInt(e.target.value, 10);
+                          if (!Number.isFinite(next)) return;
+                          handleShapeSizeChange('height', next);
+                        }}
+                      />
+                    </div>
                   )}
                   {activeLayer.shapeKind === 'rect' && (
                     <SliderRange

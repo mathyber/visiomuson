@@ -209,8 +209,8 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
             strokeWidth: typeof l.shapeStyle?.strokeWidth === 'number' ? Math.max(1, Math.min(100, l.shapeStyle.strokeWidth)) : 4,
           },
           shapeGeometry: {
-            width: typeof l.shapeGeometry?.width === 'number' ? Math.max(1, Math.min(400, l.shapeGeometry.width)) : 35,
-            height: typeof l.shapeGeometry?.height === 'number' ? Math.max(1, Math.min(400, l.shapeGeometry.height)) : 35,
+            width: typeof l.shapeGeometry?.width === 'number' ? Math.max(1, Math.min(5000, l.shapeGeometry.width)) : 200,
+            height: typeof l.shapeGeometry?.height === 'number' ? Math.max(1, Math.min(5000, l.shapeGeometry.height)) : 200,
             cornerRadius: typeof l.shapeGeometry?.cornerRadius === 'number' ? Math.max(0, Math.min(200, l.shapeGeometry.cornerRadius)) : 0,
             sides: typeof l.shapeGeometry?.sides === 'number' ? Math.max(3, Math.min(16, Math.round(l.shapeGeometry.sides))) : 5,
             lineCap: shapeLineCap,
