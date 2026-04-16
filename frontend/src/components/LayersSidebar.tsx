@@ -3,7 +3,7 @@ import {
   BarChart2, ImagePlus, Type, Copy, X,
   Eye, EyeOff,
   AlignLeft, AlignCenter, AlignRight,
-  Pentagon,
+  Pentagon, Square, Circle, Minus, Heart, Star,
 } from 'lucide-react';
 import { IconWithPlus } from './IconWithPlus.js';
 import imageCompression from 'browser-image-compression';
@@ -69,6 +69,25 @@ function getShapeLayerName(layer: Layer, t: (key: TranslationKey) => string): st
     case 'rect':
     default:
       return t('shapeRect');
+  }
+}
+
+function getShapeLayerIcon(layer: Layer): React.ReactNode {
+  const color = layer.shapeStyle?.strokeColor ?? '#fff';
+  switch (layer.shapeKind) {
+    case 'ellipse':
+      return <Circle size={15} color={color} strokeWidth={2} />;
+    case 'line':
+      return <Minus size={16} color={color} strokeWidth={2} />;
+    case 'polygon':
+      return <Pentagon size={15} color={color} strokeWidth={2} />;
+    case 'heart':
+      return <Heart size={15} color={color} strokeWidth={2} />;
+    case 'star':
+      return <Star size={15} color={color} strokeWidth={2} />;
+    case 'rect':
+    default:
+      return <Square size={15} color={color} strokeWidth={2} />;
   }
 }
 
@@ -401,7 +420,7 @@ export default function LayersSidebar({
                     </div>
                   ) : layer.layerType === 'shape' ? (
                     <div className="layer-preview" style={{ background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <span style={{ color: layer.shapeStyle?.strokeColor ?? '#fff', fontSize: 14, lineHeight: 1 }}>S</span>
+                      {getShapeLayerIcon(layer)}
                     </div>
                   ) : (
                     <div className="layer-preview" style={{ background: `linear-gradient(90deg, ${(layer.palette === 'custom' && layer.customPalette?.length ? layer.customPalette : getPalette(layer.palette === 'custom' ? DEFAULT_PALETTE : (layer.palette ?? DEFAULT_PALETTE))).join(', ')})` }}>
