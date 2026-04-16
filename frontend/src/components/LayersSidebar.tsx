@@ -629,6 +629,35 @@ export default function LayersSidebar({
               />
             </SidebarSection>
 
+            <SidebarSection title={t('layerPostFx')}>
+              <SliderRange
+                label={t('postFxBlur')}
+                valueDisplay={`${(activeLayer.postFx?.blurPx ?? 0).toFixed(1)}px`}
+                min={0}
+                max={64}
+                step={0.5}
+                value={activeLayer.postFx?.blurPx ?? 0}
+                onChange={(value) =>
+                  onLayerChange(activeLayer.id, {
+                    postFx: { ...(activeLayer.postFx ?? {}), blurPx: value },
+                  })
+                }
+              />
+              <SliderRange
+                label={t('postFxBrightness')}
+                valueDisplay={`${Math.round((activeLayer.postFx?.brightness ?? 1) * 100)}%`}
+                min={0}
+                max={3}
+                step={0.05}
+                value={activeLayer.postFx?.brightness ?? 1}
+                onChange={(value) =>
+                  onLayerChange(activeLayer.id, {
+                    postFx: { ...(activeLayer.postFx ?? {}), brightness: value },
+                  })
+                }
+              />
+            </SidebarSection>
+
             {activeLayer.layerType === 'effect' && (
               <EffectParamsPanel
                 layer={activeLayer}

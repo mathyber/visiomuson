@@ -35,6 +35,13 @@ export interface TransformData {
 
 export type FitMode = 'contain' | 'cover' | 'fill' | 'none' | undefined;
 
+export interface LayerPostFxData {
+  postFx?: {
+    blurPx?: number;
+    brightness?: number;
+  };
+}
+
 // ── Pure utilities ────────────────────────────────────────────────────────────
 
 /** Convert a hex color + alpha to an `rgba(...)` CSS string. */
@@ -85,6 +92,24 @@ export function computeDrawRect(
     default: // 'fill'
       return { dx: 0, dy: 0, dw: canvasW, dh: canvasH };
   }
+}
+
+/**
+ * Build a CSS-like canvas filter string for per-layer post-processing.
+ * Returns null when filter is neutral and should be skipped.
+ */
+export function buildLayerPostFxFilter(layer: LayerPostFxData): string | null {
+  const blurPx = typeof layer.postFx?.blurPx === 'number'
+    ? Math.max(0, Math.min(64, layer.postFx.blurPx))
+    : 0;
+  const brightness = typeof layer.postFx?.brightness === 'number'
+    ? Math.max(0, Math.min(3, layer.postFx.brightness))
+    : 1;
+
+  const parts: string[] = [];
+  if (blurPx > 0.001) parts.push(`blur(${blurPx.toFixed(3)}px)`);
+  if (Math.abs(brightness - 1) >= 0.001) parts.push(`brightness(${brightness.toFixed(3)})`);
+  return parts.length > 0 ? parts.join(' ') : null;
 }
 
 // ── Per-layer audio processing ────────────────────────────────────────────────

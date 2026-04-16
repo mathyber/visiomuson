@@ -113,11 +113,23 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
   if (Array.isArray(s.layers) && s.layers.length > 0) {
     layers = (s.layers as Layer[]).map((l) => {
       const normCrop = (v: unknown) => typeof v === 'number' ? Math.max(0, Math.min(1, v)) : 0;
+      const normPostFx = (raw: unknown): Layer['postFx'] | undefined => {
+        if (!raw || typeof raw !== 'object') return undefined;
+        const v = raw as { blurPx?: unknown; brightness?: unknown };
+        const blurPx = typeof v.blurPx === 'number' ? Math.max(0, Math.min(64, v.blurPx)) : 0;
+        const brightness = typeof v.brightness === 'number' ? Math.max(0, Math.min(3, v.brightness)) : 1;
+        if (blurPx <= 0 && Math.abs(brightness - 1) < 1e-6) return undefined;
+        return {
+          ...(blurPx > 0 ? { blurPx } : {}),
+          ...(Math.abs(brightness - 1) >= 1e-6 ? { brightness } : {}),
+        };
+      };
       const base = {
         id: String(l.id ?? 'layer'),
         opacity: typeof l.opacity === 'number' ? Math.max(0, Math.min(1, l.opacity)) : 1,
         blendMode: String(l.blendMode ?? 'source-over'),
         transform: normalizeTransform(l.transform),
+        postFx: normPostFx(l.postFx),
         cropLeft: normCrop(l.cropLeft),
         cropRight: normCrop(l.cropRight),
         cropTop: normCrop(l.cropTop),

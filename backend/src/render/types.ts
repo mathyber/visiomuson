@@ -3,6 +3,10 @@ import type { EffectName } from '@shared/effects/registry.js';
 export interface Layer {
   id: string;
   layerType?: 'effect' | 'image' | 'text';  // undefined means 'effect'
+  postFx?: {
+    blurPx?: number;      // 0..64
+    brightness?: number;  // 0..3, 1 = neutral
+  };
   // Effect fields
   effect?: EffectName;
   palette?: string;

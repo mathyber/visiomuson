@@ -34,6 +34,7 @@ export interface Ctx2D {
   lineJoin: string;
   globalAlpha: number;
   globalCompositeOperation: string;
+  filter: string;
   textAlign: string;
   textBaseline: string;
   font: string;

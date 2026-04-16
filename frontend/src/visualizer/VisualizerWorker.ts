@@ -5,7 +5,7 @@ import { DEFAULT_TRANSFORM } from './transform.js';
 import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { getFontDef, parseWoff2Url } from './fonts.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform, scaleAudioData, smoothAudioData } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 const EFFECTS = effectInstances;
@@ -25,6 +25,8 @@ let timelineMode = false;
 let timerId: ReturnType<typeof setTimeout> | null = null;
 let workingCanvas: OffscreenCanvas | null = null;
 let workingCtx: OffscreenCanvasRenderingContext2D | null = null;
+let postFxCanvas: OffscreenCanvas | null = null;
+let postFxCtx: OffscreenCanvasRenderingContext2D | null = null;
 const pulseCropCache = new Map<string, { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D; w: number; h: number }>();
 
 const imageBitmapCache = new Map<string, ImageBitmap>();
@@ -122,6 +124,12 @@ function renderFrame(): void {
     workingCtx.imageSmoothingQuality = 'high';
   }
   const wCtx = workingCtx!;
+  if (!postFxCanvas || postFxCanvas.width !== lw || postFxCanvas.height !== lh) {
+    postFxCanvas = new OffscreenCanvas(lw, lh);
+    postFxCtx = postFxCanvas.getContext('2d')!;
+    postFxCtx.imageSmoothingQuality = 'high';
+  }
+  const fxCtx = postFxCtx!;
 
   // 1. Render background trail + all layers into working canvas (per-layer transforms only)
   wCtx.fillStyle = toRgba(backgroundColor, bgAlpha);
@@ -147,11 +155,19 @@ function renderFrame(): void {
       layerPrevAudio.delete(layer.id);
     }
 
-    wCtx.save();
-    wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-    wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+    const postFxFilter = buildLayerPostFxFilter(layer);
+    const targetCtx = postFxFilter ? fxCtx : wCtx;
+    if (postFxFilter) {
+      targetCtx.clearRect(0, 0, lw, lh);
+    }
+
+    targetCtx.save();
+    if (!postFxFilter) {
+      targetCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+      targetCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+    }
     const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
-    applyTransform(wCtx as unknown as Ctx2D, layerTransform, lw, lh);
+    applyTransform(targetCtx as unknown as Ctx2D, layerTransform, lw, lh);
 
     const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
     const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
@@ -159,9 +175,9 @@ function renderFrame(): void {
     const needsPulseCrop = !!(layer.pulse && hasCrop && (layer.layerType === 'image' || layer.layerType === 'text' || layer.text !== undefined));
 
     if (hasCrop && !needsPulseCrop) {
-      wCtx.beginPath();
-      wCtx.rect(cl * lw, ct * lh, (1 - cl - cr) * lw, (1 - ct - cb) * lh);
-      wCtx.clip();
+      targetCtx.beginPath();
+      targetCtx.rect(cl * lw, ct * lh, (1 - cl - cr) * lw, (1 - ct - cb) * lh);
+      targetCtx.clip();
     }
 
     if (needsPulseCrop) {
@@ -208,11 +224,11 @@ function renderFrame(): void {
         ? 1 + layerAudioData.energy * intensity * 0.3 * (layerAudioData.isBeat ? 1.5 : 1.0)
         : 1;
       if (pulseScale !== 1) {
-        wCtx.translate(lw / 2, lh / 2);
-        wCtx.scale(pulseScale, pulseScale);
-        wCtx.translate(-lw / 2, -lh / 2);
+        targetCtx.translate(lw / 2, lh / 2);
+        targetCtx.scale(pulseScale, pulseScale);
+        targetCtx.translate(-lw / 2, -lh / 2);
       }
-      wCtx.drawImage(entry.canvas, cl * lw, ct * lh);
+      targetCtx.drawImage(entry.canvas, cl * lw, ct * lh);
     } else if (layer.layerType === 'image') {
       const bmp = imageBitmapCache.get(layer.id);
       if (bmp) {
@@ -222,15 +238,15 @@ function renderFrame(): void {
           : 1;
         const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, lw, lh, layer.fit);
         if (pulseScale !== 1) {
-          wCtx.translate(lw / 2, lh / 2);
-          wCtx.scale(pulseScale, pulseScale);
-          wCtx.translate(-lw / 2, -lh / 2);
+          targetCtx.translate(lw / 2, lh / 2);
+          targetCtx.scale(pulseScale, pulseScale);
+          targetCtx.translate(-lw / 2, -lh / 2);
         }
-        wCtx.drawImage(bmp, dx, dy, dw, dh);
+        targetCtx.drawImage(bmp, dx, dy, dw, dh);
       }
     } else if (layer.layerType === 'text' || layer.text !== undefined) {
       if (layer.pulse) {
-        drawText(wCtx as unknown as Ctx2D, layer, lw, lh, layerAudioData);
+        drawText(targetCtx as unknown as Ctx2D, layer, lw, lh, layerAudioData);
       } else {
         const key = textCacheKey(layer, lh);
         const cached = textCache.get(layer.id);
@@ -244,7 +260,7 @@ function renderFrame(): void {
           drawText(bCtx as unknown as Ctx2D, layer, lw, lh, null);
           textCache.set(layer.id, { canvas: bitmap, key });
         }
-        wCtx.drawImage(bitmap, 0, 0);
+        targetCtx.drawImage(bitmap, 0, 0);
       }
     } else if (layerAudioData) {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
@@ -252,10 +268,20 @@ function renderFrame(): void {
         : getPalette(layer.palette ?? 'neon');
       const effectName = layer.effect as EffectName;
       const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
-      EFFECTS[effectName]?.draw(wCtx as unknown as Ctx2D, layerAudioData, lw, lh, palette, effectParams);
+      EFFECTS[effectName]?.draw(targetCtx as unknown as Ctx2D, layerAudioData, lw, lh, palette, effectParams);
     }
 
-    wCtx.restore();
+    targetCtx.restore();
+
+    if (postFxFilter) {
+      wCtx.save();
+      wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+      wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+      wCtx.filter = postFxFilter;
+      wCtx.drawImage(postFxCanvas!, 0, 0);
+      wCtx.filter = 'none';
+      wCtx.restore();
+    }
   }
 
   // 2. Blit working canvas onto output canvas with global transform applied.
@@ -302,6 +328,8 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       globalTransform = msg.transform;
       backgroundColor = msg.backgroundColor;
       timelineMode = msg.timelineMode ?? false;
+      postFxCanvas = null;
+      postFxCtx = null;
       syncImageBitmaps(msg.layers).catch(() => {});
       preloadTextCache(msg.layers).catch(() => {});
       startLoop();
@@ -339,6 +367,8 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       height = msg.height;
       workingCanvas = null;
       workingCtx = null;
+      postFxCanvas = null;
+      postFxCtx = null;
       pulseCropCache.clear();
       if (offscreenCanvas) {
         offscreenCanvas.width  = msg.width;
@@ -349,6 +379,8 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
     case 'stop':
       if (timerId !== null) { clearTimeout(timerId); timerId = null; }
       ctx = null;
+      postFxCanvas = null;
+      postFxCtx = null;
       for (const bmp of imageBitmapCache.values()) bmp.close();
       imageBitmapCache.clear();
       textCache.clear();

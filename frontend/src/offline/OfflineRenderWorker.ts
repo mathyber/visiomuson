@@ -6,7 +6,7 @@ import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { getFontDef, parseWoff2Url } from '../visualizer/fonts.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform, scaleAudioData, smoothAudioData } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 // ── Types ────────────────────────────────────────────────────
@@ -56,6 +56,8 @@ let globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
 let backgroundColor = '#0a0a0f';
 let workingCanvas: OffscreenCanvas | null = null;
 let workingCtx: OffscreenCanvasRenderingContext2D | null = null;
+let postFxCanvas: OffscreenCanvas | null = null;
+let postFxCtx: OffscreenCanvasRenderingContext2D | null = null;
 let videoEncoder: VideoEncoder | null = null;
 let audioEncoder: AudioEncoder | null = null;
 let muxer: Muxer<ArrayBufferTarget> | null = null;
@@ -129,6 +131,12 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
     workingCtx.imageSmoothingQuality = 'high';
   }
   const wCtx = workingCtx!;
+  if (!postFxCanvas || postFxCanvas.width !== LW || postFxCanvas.height !== lh) {
+    postFxCanvas = new OffscreenCanvas(LW, lh);
+    postFxCtx = postFxCanvas.getContext('2d')!;
+    postFxCtx.imageSmoothingQuality = 'high';
+  }
+  const fxCtx = postFxCtx!;
 
   // 1. Render background trail + all layers into working canvas (per-layer transforms only)
   wCtx.fillStyle = toRgba(backgroundColor, bgAlpha);
@@ -154,11 +162,19 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
       layerPrevAudio.delete(layer.id);
     }
 
-    wCtx.save();
-    wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-    wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+    const postFxFilter = buildLayerPostFxFilter(layer);
+    const targetCtx = postFxFilter ? fxCtx : wCtx;
+    if (postFxFilter) {
+      targetCtx.clearRect(0, 0, LW, lh);
+    }
+
+    targetCtx.save();
+    if (!postFxFilter) {
+      targetCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+      targetCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+    }
     const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
-    applyTransform(wCtx as unknown as Ctx2D, layerTransform, LW, lh);
+    applyTransform(targetCtx as unknown as Ctx2D, layerTransform, LW, lh);
 
     const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
     const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
@@ -166,9 +182,9 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
     const needsPulseCrop = !!(layer.pulse && hasCrop && (layer.layerType === 'image' || layer.layerType === 'text' || layer.text !== undefined));
 
     if (hasCrop && !needsPulseCrop) {
-      wCtx.beginPath();
-      wCtx.rect(cl * LW, ct * lh, (1 - cl - cr) * LW, (1 - ct - cb) * lh);
-      wCtx.clip();
+      targetCtx.beginPath();
+      targetCtx.rect(cl * LW, ct * lh, (1 - cl - cr) * LW, (1 - ct - cb) * lh);
+      targetCtx.clip();
     }
 
     if (needsPulseCrop) {
@@ -203,11 +219,11 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
         ? 1 + layerData.energy * intensity * 0.3 * (layerData.isBeat ? 1.5 : 1.0)
         : 1;
       if (pulseScale !== 1) {
-        wCtx.translate(LW / 2, lh / 2);
-        wCtx.scale(pulseScale, pulseScale);
-        wCtx.translate(-LW / 2, -lh / 2);
+        targetCtx.translate(LW / 2, lh / 2);
+        targetCtx.scale(pulseScale, pulseScale);
+        targetCtx.translate(-LW / 2, -lh / 2);
       }
-      wCtx.drawImage(entry.canvas, cl * LW, ct * lh);
+      targetCtx.drawImage(entry.canvas, cl * LW, ct * lh);
     } else if (layer.layerType === 'image') {
       const bmp = imageBitmapCache.get(layer.id);
       if (bmp) {
@@ -217,24 +233,34 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
           : 1;
         const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, LW, lh, layer.fit);
         if (pulseScale !== 1) {
-          wCtx.translate(LW / 2, lh / 2);
-          wCtx.scale(pulseScale, pulseScale);
-          wCtx.translate(-LW / 2, -lh / 2);
+          targetCtx.translate(LW / 2, lh / 2);
+          targetCtx.scale(pulseScale, pulseScale);
+          targetCtx.translate(-LW / 2, -lh / 2);
         }
-        wCtx.drawImage(bmp, dx, dy, dw, dh);
+        targetCtx.drawImage(bmp, dx, dy, dw, dh);
       }
     } else if (layer.layerType === 'text' || layer.text !== undefined) {
-      drawText(wCtx as unknown as Ctx2D, layer, LW, lh, layerData);
+      drawText(targetCtx as unknown as Ctx2D, layer, LW, lh, layerData);
     } else {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
         : getPalette(layer.palette ?? 'neon');
       const effectName = layer.effect as EffectName;
       const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
-      EFFECTS[effectName]?.draw(wCtx as unknown as Ctx2D, layerData, LW, lh, palette, effectParams);
+      EFFECTS[effectName]?.draw(targetCtx as unknown as Ctx2D, layerData, LW, lh, palette, effectParams);
     }
 
-    wCtx.restore();
+    targetCtx.restore();
+
+    if (postFxFilter) {
+      wCtx.save();
+      wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+      wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+      wCtx.filter = postFxFilter;
+      wCtx.drawImage(postFxCanvas!, 0, 0);
+      wCtx.filter = 'none';
+      wCtx.restore();
+    }
   }
 
   // 2. Blit working canvas onto output canvas with global transform applied.
@@ -301,6 +327,8 @@ self.onmessage = async (e: MessageEvent<WorkerInMsg>) => {
       showWatermark = !msg.removeWatermark;
       timelineMode = !!msg.timelineMode;
       pulseCropCache.clear();
+      postFxCanvas = null;
+      postFxCtx = null;
 
       const target = new ArrayBufferTarget();
       muxer = new Muxer({

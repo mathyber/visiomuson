@@ -401,6 +401,10 @@ export const api = {
 export interface Layer {
   id: string;
   layerType?: 'effect' | 'image' | 'text';  // undefined means 'effect'
+  postFx?: {
+    blurPx?: number;      // 0..64
+    brightness?: number;  // 0..3, 1 = neutral
+  };
   visible?: boolean;
   // Effect fields
   effect?: EffectName;

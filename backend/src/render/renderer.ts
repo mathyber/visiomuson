@@ -7,7 +7,7 @@ import type { PaletteName } from './palettes.js';
 import { getPalette } from './palettes.js';
 import type { Layer, Transform } from './types.js';
 import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform, scaleAudioData, smoothAudioData } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 export type { Layer };
@@ -47,6 +47,8 @@ const WATERMARK_PATHS = [
 
 const pulseCropCache = new Map<string, { canvas: Canvas; ctx: SKRSContext2D; w: number; h: number }>();
 const layerPrevAudio = new Map<string, AudioData>();
+let postFxCanvas: Canvas | null = null;
+let postFxCtx: SKRSContext2D | null = null;
 
 function drawImageLayer(
   ctx: SKRSContext2D,
@@ -105,6 +107,12 @@ export function renderFrame(
   // When no working canvas is provided, fall back to rendering directly into ctx (no global transform).
   const wCtx = workingCtx ?? ctx;
   const useScale = !workingCtx; // working canvas is already at logical resolution
+  if (!postFxCanvas || postFxCanvas.width !== lw || postFxCanvas.height !== lh) {
+    postFxCanvas = createCanvas(lw, lh);
+    postFxCtx = postFxCanvas.getContext('2d');
+    (postFxCtx as unknown as { imageSmoothingQuality: string }).imageSmoothingQuality = 'high';
+  }
+  const fxCtx = postFxCtx!;
 
   // 1. Trail / background fill
   wCtx.save();
@@ -132,19 +140,27 @@ export function renderFrame(
       layerFrameData = d;
     }
 
-    wCtx.save();
-    wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-    wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
-    if (layer.transform) applyTransform(wCtx as unknown as Ctx2D, layer.transform, lw, lh);
+    const postFxFilter = buildLayerPostFxFilter(layer);
+    const targetCtx = postFxFilter ? fxCtx : wCtx;
+    if (postFxFilter) {
+      targetCtx.clearRect(0, 0, lw, lh);
+    }
+
+    targetCtx.save();
+    if (!postFxFilter) {
+      targetCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+      targetCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+    }
+    if (layer.transform) applyTransform(targetCtx as unknown as Ctx2D, layer.transform, lw, lh);
 
     const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
     const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
     const hasCrop = cl > 0 || cr > 0 || ct > 0 || cb > 0;
     const needsPulseCrop = !!(layer.pulse && hasCrop && (layer.layerType === 'image' || layer.layerType === 'text' || layer.text !== undefined));
     if (hasCrop && !needsPulseCrop) {
-      wCtx.beginPath();
-      wCtx.rect(cl * lw, ct * lh, (1 - cl - cr) * lw, (1 - ct - cb) * lh);
-      wCtx.clip();
+      targetCtx.beginPath();
+      targetCtx.rect(cl * lw, ct * lh, (1 - cl - cr) * lw, (1 - ct - cb) * lh);
+      targetCtx.clip();
     }
 
     if (needsPulseCrop) {
@@ -178,20 +194,20 @@ export function renderFrame(
         ? 1 + layerFrameData.energy * intensity * 0.3 * (layerFrameData.isBeat ? 1.5 : 1.0)
         : 1;
       if (pulseScale !== 1) {
-        wCtx.save();
-        wCtx.translate(lw / 2, lh / 2);
-        wCtx.scale(pulseScale, pulseScale);
-        wCtx.translate(-lw / 2, -lh / 2);
+        targetCtx.save();
+        targetCtx.translate(lw / 2, lh / 2);
+        targetCtx.scale(pulseScale, pulseScale);
+        targetCtx.translate(-lw / 2, -lh / 2);
       }
-      wCtx.drawImage(entry.canvas, cl * lw, ct * lh);
-      if (pulseScale !== 1) wCtx.restore();
+      targetCtx.drawImage(entry.canvas, cl * lw, ct * lh);
+      if (pulseScale !== 1) targetCtx.restore();
     } else if (layer.layerType === 'image') {
       const img = preloadedImages?.get(layer.id);
       if (img) {
-        drawImageLayer(wCtx, img, layer, layerFrameData, lw, lh);
+        drawImageLayer(targetCtx, img, layer, layerFrameData, lw, lh);
       }
     } else if (layer.layerType === 'text' || layer.text !== undefined) {
-      drawText(wCtx as unknown as Ctx2D, layer, lw, lh, layerFrameData);
+      drawText(targetCtx as unknown as Ctx2D, layer, lw, lh, layerFrameData);
     } else {
       const colors = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
@@ -199,9 +215,19 @@ export function renderFrame(
       const effectName = (layer.effect as EffectName) ?? 'spectrum';
       const effectInstance = effectInstances[effectName] ?? effectInstances.spectrum;
       const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
-      effectInstance.draw(wCtx as unknown as Ctx2D, layerFrameData, lw, lh, colors, effectParams);
+      effectInstance.draw(targetCtx as unknown as Ctx2D, layerFrameData, lw, lh, colors, effectParams);
     }
-    wCtx.restore();
+    targetCtx.restore();
+
+    if (postFxFilter) {
+      wCtx.save();
+      wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+      wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+      (wCtx as unknown as Ctx2D).filter = postFxFilter;
+      wCtx.drawImage(postFxCanvas as unknown as Parameters<typeof wCtx.drawImage>[0], 0, 0);
+      (wCtx as unknown as Ctx2D).filter = 'none';
+      wCtx.restore();
+    }
   }
   wCtx.restore();
 

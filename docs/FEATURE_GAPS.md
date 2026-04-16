@@ -32,8 +32,8 @@
 **1.2 ~~Убрать debug-эффекты из production UI~~** ✅ *реализовано*
 `testeffect` и `audiofields` помечены как `adminOnly` и скрыты в production UI для обычных пользователей (видны только `admin`).
 
-**1.3 Глобальные эффекты слоя (post-processing)**
-Сейчас нет пост-обработки на слой: размытие (blur), свечение (glow/drop-shadow), насыщенность. CSS-фильтры (`ctx.filter`) поддерживаются во всех трёх render-контекстах. Добавление хотя бы `blur` и `brightness` сильно расширит выразительность без новых эффектов.
+**1.3 ~~Глобальные эффекты слоя (post-processing)~~** ✅ *реализовано*
+Добавлены per-layer post FX (`blur`, `brightness`) с UI-контролами в `LayersSidebar`; применяются единообразно в `VisualizerEngine`, `VisualizerWorker`, `OfflineRenderWorker` и backend renderer.
 
 ### Желательно
 

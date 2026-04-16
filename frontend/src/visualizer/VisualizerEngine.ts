@@ -4,7 +4,7 @@ import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
 import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform, scaleAudioData, smoothAudioData } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 const EFFECTS = effectInstances;
@@ -21,6 +21,8 @@ export class VisualizerEngine {
   private backgroundColor = '#0a0a0f';
   private workingCanvas: OffscreenCanvas | null = null;
   private workingCtx: OffscreenCanvasRenderingContext2D | null = null;
+  private postFxCanvas: OffscreenCanvas | null = null;
+  private postFxCtx: OffscreenCanvasRenderingContext2D | null = null;
   private fixedSize: { width: number; height: number } | null = null;
   private imageCache = new Map<string, HTMLImageElement>();
   private textCache = new Map<string, { canvas: OffscreenCanvas; key: string }>();
@@ -198,6 +200,12 @@ export class VisualizerEngine {
       this.workingCtx.imageSmoothingQuality = 'high';
     }
     const wCtx = this.workingCtx!;
+    if (!this.postFxCanvas || this.postFxCanvas.width !== LW || this.postFxCanvas.height !== lh) {
+      this.postFxCanvas = new OffscreenCanvas(LW, lh);
+      this.postFxCtx = this.postFxCanvas.getContext('2d')!;
+      this.postFxCtx.imageSmoothingQuality = 'high';
+    }
+    const postFxCtx = this.postFxCtx!;
 
     // 1. Render background trail + all layers into working canvas (per-layer transforms only)
     wCtx.fillStyle = toRgba(this.backgroundColor, trailAlpha(30));
@@ -227,11 +235,19 @@ export class VisualizerEngine {
         this.layerPrevAudio.delete(layer.id);
       }
 
-      wCtx.save();
-      wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-      wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+      const postFxFilter = buildLayerPostFxFilter(layer);
+      const targetCtx = postFxFilter ? postFxCtx : wCtx;
+      if (postFxFilter) {
+        targetCtx.clearRect(0, 0, LW, lh);
+      }
+
+      targetCtx.save();
+      if (!postFxFilter) {
+        targetCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+        targetCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+      }
       const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
-      applyTransform(wCtx as unknown as Ctx2D, layerTransform, LW, lh);
+      applyTransform(targetCtx as unknown as Ctx2D, layerTransform, LW, lh);
 
       const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
       const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
@@ -239,9 +255,9 @@ export class VisualizerEngine {
       const needsPulseCrop = !!(layer.pulse && hasCrop && (layer.layerType === 'image' || layer.layerType === 'text' || layer.text !== undefined));
 
       if (hasCrop && !needsPulseCrop) {
-        wCtx.beginPath();
-        wCtx.rect(cl * LW, ct * lh, (1 - cl - cr) * LW, (1 - ct - cb) * lh);
-        wCtx.clip();
+        targetCtx.beginPath();
+        targetCtx.rect(cl * LW, ct * lh, (1 - cl - cr) * LW, (1 - ct - cb) * lh);
+        targetCtx.clip();
       }
 
       if (needsPulseCrop) {
@@ -277,11 +293,11 @@ export class VisualizerEngine {
           ? 1 + layerData.energy * intensity * 0.3 * (layerData.isBeat ? 1.5 : 1.0)
           : 1;
         if (pulseScale !== 1) {
-          wCtx.translate(LW / 2, lh / 2);
-          wCtx.scale(pulseScale, pulseScale);
-          wCtx.translate(-LW / 2, -lh / 2);
+          targetCtx.translate(LW / 2, lh / 2);
+          targetCtx.scale(pulseScale, pulseScale);
+          targetCtx.translate(-LW / 2, -lh / 2);
         }
-        wCtx.drawImage(entry.canvas, cl * LW, ct * lh);
+        targetCtx.drawImage(entry.canvas, cl * LW, ct * lh);
       } else if (layer.layerType === 'image') {
         const img = this.imageCache.get(layer.id);
         if (img && img.complete && img.naturalWidth > 0) {
@@ -291,17 +307,17 @@ export class VisualizerEngine {
             : 1;
           const { dx, dy, dw, dh } = computeDrawRect(img.naturalWidth, img.naturalHeight, LW, lh, layer.fit);
           if (pulseScale !== 1) {
-            wCtx.translate(LW / 2, lh / 2);
-            wCtx.scale(pulseScale, pulseScale);
-            wCtx.translate(-LW / 2, -lh / 2);
+            targetCtx.translate(LW / 2, lh / 2);
+            targetCtx.scale(pulseScale, pulseScale);
+            targetCtx.translate(-LW / 2, -lh / 2);
           }
-          wCtx.drawImage(img, dx, dy, dw, dh);
+          targetCtx.drawImage(img, dx, dy, dw, dh);
         }
       } else if (layer.layerType === 'text' || layer.text !== undefined) {
         if (layer.pulse) {
-          drawText(wCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
+          drawText(targetCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
         } else {
-          wCtx.drawImage(this.getOrRenderTextLayer(layer, LW, lh), 0, 0);
+          targetCtx.drawImage(this.getOrRenderTextLayer(layer, LW, lh), 0, 0);
         }
       } else if (layerData) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
@@ -309,10 +325,20 @@ export class VisualizerEngine {
           : getPalette(layer.palette ?? 'neon');
         const effectName = layer.effect as EffectName;
         const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
-        EFFECTS[effectName]?.draw(wCtx as unknown as Ctx2D, layerData, LW, lh, palette, effectParams);
+        EFFECTS[effectName]?.draw(targetCtx as unknown as Ctx2D, layerData, LW, lh, palette, effectParams);
       }
 
-      wCtx.restore();
+      targetCtx.restore();
+
+      if (postFxFilter) {
+        wCtx.save();
+        wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+        wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+        wCtx.filter = postFxFilter;
+        wCtx.drawImage(this.postFxCanvas!, 0, 0);
+        wCtx.filter = 'none';
+        wCtx.restore();
+      }
     }
 
     // 2. Blit working canvas onto display canvas with global transform applied.
@@ -411,6 +437,8 @@ export class VisualizerEngine {
     this.resizeObserver.disconnect();
     this.imageCache.clear();
     this.textCache.clear();
+    this.postFxCanvas = null;
+    this.postFxCtx = null;
   }
 }
 
