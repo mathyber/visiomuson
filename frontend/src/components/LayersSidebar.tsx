@@ -24,7 +24,7 @@ import {
   getEffectSchema,
   type EffectName,
 } from '@shared/effects/registry.js';
-import { SliderRange, SliderSelect } from './Sidebar.js';
+import { SliderRange, SliderSelect, SliderValueWithReset } from './Sidebar.js';
 import type { Bias, EffectLayerPreviewData } from './Sidebar.js';
 import { CropSidebarSection, TransformSidebarSection } from './Transform.js';
 import { AudioSidebarSection } from './AudioSettings.js';
@@ -619,7 +619,13 @@ export default function LayersSidebar({
                   )}
                 </>
               )}
-              <SliderRange label={t('opacity')} valueDisplay={`${Math.round(activeLayer.opacity * 100)}%`}
+              <SliderRange label={t('opacity')} valueDisplay={
+                <SliderValueWithReset
+                  value={`${Math.round(activeLayer.opacity * 100)}%`}
+                  title={t('resetTransform')}
+                  onReset={() => onLayerChange(activeLayer.id, { opacity: 1 })}
+                />
+              }
                 min={0} max={1} step={0.05} value={activeLayer.opacity}
                 onChange={(value) => onLayerChange(activeLayer.id, { opacity: value })}
               />
@@ -632,7 +638,17 @@ export default function LayersSidebar({
             <SidebarSection title={t('layerPostFx')}>
               <SliderRange
                 label={t('postFxBlur')}
-                valueDisplay={`${(activeLayer.postFx?.blurPx ?? 0).toFixed(1)}px`}
+                valueDisplay={
+                  <SliderValueWithReset
+                    value={`${(activeLayer.postFx?.blurPx ?? 0).toFixed(1)}px`}
+                    title={t('resetTransform')}
+                    onReset={() =>
+                      onLayerChange(activeLayer.id, {
+                        postFx: { ...(activeLayer.postFx ?? {}), blurPx: 0 },
+                      })
+                    }
+                  />
+                }
                 min={0}
                 max={64}
                 step={0.5}
@@ -645,7 +661,17 @@ export default function LayersSidebar({
               />
               <SliderRange
                 label={t('postFxBrightness')}
-                valueDisplay={`${Math.round((activeLayer.postFx?.brightness ?? 1) * 100)}%`}
+                valueDisplay={
+                  <SliderValueWithReset
+                    value={`${Math.round((activeLayer.postFx?.brightness ?? 1) * 100)}%`}
+                    title={t('resetTransform')}
+                    onReset={() =>
+                      onLayerChange(activeLayer.id, {
+                        postFx: { ...(activeLayer.postFx ?? {}), brightness: 1 },
+                      })
+                    }
+                  />
+                }
                 min={0}
                 max={3}
                 step={0.05}
