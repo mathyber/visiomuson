@@ -131,7 +131,7 @@ export class CircularSpectrum extends BaseEffect {
 
 export const circularSpectrumEffectDefinition = {
   ctor: CircularSpectrum,
-  icon: '\u25CF',
-  label: { en: 'Circular', ru: '\u041a\u0440\u0443\u0433\u043e\u0432\u043e\u0439 \u0441\u043f\u0435\u043a\u0442\u0440' },
+  icon: '●',
+  label: { en: 'Circular', ru: 'Круговой спектр' },
   audioBias: { bassBoost: 0.8, trebleBoost: 0.8, speed: 0.9 },
 } satisfies EffectDefinition;

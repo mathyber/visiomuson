@@ -56,7 +56,7 @@ export class NeonGridEffect extends BaseEffect {
 
 export const neonGridEffectDefinition = {
   ctor: NeonGridEffect,
-  icon: '\u2588',
-  label: { en: 'Neon Grid', ru: '\u041d\u0435\u043e\u043d\u043e\u0432\u0430\u044f \u0441\u0435\u0442\u043a\u0430' },
+  icon: '█',
+  label: { en: 'Neon Grid', ru: 'Неоновая сетка' },
   audioBias: { bassBoost: 1.2, trebleBoost: 0.4, speed: 0.7 },
 } satisfies EffectDefinition;

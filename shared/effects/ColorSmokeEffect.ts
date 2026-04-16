@@ -207,14 +207,14 @@ export class ColorSmokeEffect extends BaseEffect {
 
 export const colorSmokeEffectDefinition = {
   ctor: ColorSmokeEffect,
-  icon: '\u{1F4A8}',
-  label: { en: 'Color Smoke', ru: '\u0426\u0432\u0435\u0442\u043d\u043e\u0439 \u0434\u044b\u043c' },
+  icon: '💨',
+  label: { en: 'Color Smoke', ru: 'Цветной дым' },
   audioBias: { bassBoost: 0.7, trebleBoost: 0.3, speed: 0.6 },
   stateful: true,
   params: {
     seed: {
       type: 'number',
-      label: { en: 'Seed', ru: '\u0421\u0438\u0434' },
+      label: { en: 'Seed', ru: 'Сид' },
       default: 1337,
       min: 0,
       max: 9999,

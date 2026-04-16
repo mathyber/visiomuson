@@ -179,8 +179,8 @@ function blendToWhite(color: string, amount: number): string {
 
 export const neonOrbitalEffectDefinition = {
   ctor: NeonOrbitalEffect,
-  icon: '\u2B2D',
-  label: { en: 'Neon Orbital', ru: '\u041d\u0435\u043e\u043d-\u043e\u0440\u0431\u0438\u0442\u0430' },
+  icon: '⬭',
+  label: { en: 'Neon Orbital', ru: 'Неон-орбита' },
   audioBias: { bassBoost: 1.3, trebleBoost: 0.5, speed: 0.6 },
   stateful: true,
 } satisfies EffectDefinition;

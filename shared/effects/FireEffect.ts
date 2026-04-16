@@ -234,8 +234,8 @@ export class FireEffect extends BaseEffect {
 
 export const fireEffectDefinition = {
   ctor: FireEffect,
-  icon: '\u{1F525}',
-  label: { en: 'Fire', ru: '\u041e\u0433\u043e\u043d\u044c' },
+  icon: '🔥',
+  label: { en: 'Fire', ru: 'Огонь' },
   audioBias: { bassBoost: 1.4, trebleBoost: 0.3, speed: 1.0 },
   stateful: true,
 } satisfies EffectDefinition;

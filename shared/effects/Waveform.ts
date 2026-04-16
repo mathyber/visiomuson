@@ -49,13 +49,13 @@ export class Waveform extends BaseEffect {
 
 export const waveformEffectDefinition = {
   ctor: Waveform,
-  icon: '\u2583',
-  label: { en: 'Waveform', ru: '\u0412\u043e\u043b\u043d\u043e\u0432\u0430\u044f \u0444\u043e\u0440\u043c\u0430' },
+  icon: '▃',
+  label: { en: 'Waveform', ru: 'Волновая форма' },
   audioBias: { bassBoost: 0.5, trebleBoost: 0.5, speed: 1.2 },
   params: {
     lineWidth: {
       type: 'number',
-      label: { en: 'Line width', ru: '\u0422\u043e\u043b\u0449\u0438\u043d\u0430 \u043b\u0438\u043d\u0438\u0438' },
+      label: { en: 'Line width', ru: 'Толщина линии' },
       default: 3,
       min: 1,
       max: 20,

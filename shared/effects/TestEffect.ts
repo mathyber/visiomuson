@@ -14,8 +14,8 @@ export class TestEffect extends BaseEffect {
 
 export const testEffectDefinition = {
   ctor: TestEffect,
-  icon: '\u{1F9EA}',
-  label: { en: 'Test Effect', ru: '\u0422\u0435\u0441\u0442-\u044d\u0444\u0444\u0435\u043a\u0442' },
+  icon: '🧪',
+  label: { en: 'Test Effect', ru: 'Тест-эффект' },
   audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 },
   adminOnly: true,
 } satisfies EffectDefinition;

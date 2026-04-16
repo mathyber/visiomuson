@@ -88,14 +88,14 @@ export class HypnoVortex extends BaseEffect {
 
 export const hypnoVortexEffectDefinition = {
   ctor: HypnoVortex,
-  icon: '\u{1F300}',
-  label: { en: 'Hypno Vortex', ru: '\u0413\u0438\u043f\u043d\u043e-\u0432\u0438\u0445\u0440\u044c' },
+  icon: '🌀',
+  label: { en: 'Hypno Vortex', ru: 'Гипно-вихрь' },
   audioBias: { bassBoost: 0.6, trebleBoost: 0.6, speed: 0.5 },
   stateful: true,
   params: {
     rotationSpeed: {
       type: 'number',
-      label: { en: 'Rotation speed', ru: '\u0421\u043a\u043e\u0440\u043e\u0441\u0442\u044c \u0432\u0440\u0430\u0449\u0435\u043d\u0438\u044f' },
+      label: { en: 'Rotation speed', ru: 'Скорость вращения' },
       default: 1,
       min: 0,
       max: 5,

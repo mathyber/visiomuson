@@ -275,7 +275,7 @@ export class AuroraBloom extends BaseEffect {
 
 export const auroraBloomEffectDefinition = {
   ctor: AuroraBloom,
-  icon: '\u2736',
+  icon: '✶',
   label: { en: 'Aurora Bloom', ru: 'Aurora Bloom' },
   audioBias: { bassBoost: 0.7, trebleBoost: 1.1, speed: 0.7 },
   stateful: true,

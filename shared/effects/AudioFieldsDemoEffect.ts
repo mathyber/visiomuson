@@ -209,8 +209,8 @@ export class AudioFieldsDemoEffect extends BaseEffect {
 
 export const audioFieldsDemoEffectDefinition = {
   ctor: AudioFieldsDemoEffect,
-  icon: '\u{1F4CA}',
-  label: { en: 'Audio Fields Demo', ru: '\u0410\u0443\u0434\u0438\u043e-\u043f\u043e\u043b\u044f (\u0434\u0435\u043c\u043e)' },
+  icon: '📊',
+  label: { en: 'Audio Fields Demo', ru: 'Аудио-поля (демо)' },
   audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 },
   adminOnly: true,
 } satisfies EffectDefinition;
