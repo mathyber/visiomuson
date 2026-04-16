@@ -35,6 +35,8 @@ type EffectEntry = {
   icon: string;
   label: { en: string; ru: string };
   audioBias: Bias;
+  /** Hide in regular UI, keep visible for admins. */
+  adminOnly?: true;
   stateful?: true;
   /** Effect-specific configurable params. If absent, the effect has no custom settings. */
   params?: ParamSchema;
@@ -78,8 +80,8 @@ export const EFFECT_REGISTRY = reg({
   } },
   fire:              { ctor: FireEffect,            icon: '🔥', label: { en: 'Fire',               ru: 'Огонь'             }, audioBias: { bassBoost: 1.4, trebleBoost: 0.3, speed: 1.0 }, stateful: true },
   tunnelribbons:     { ctor: TunnelRibbons,         icon: '⊞',  label: { en: 'Tunnel Ribbons',     ru: 'Тоннель-лента'     }, audioBias: { bassBoost: 0.8, trebleBoost: 0.9, speed: 0.8 }, stateful: true },
-  testeffect:        { ctor: TestEffect,            icon: '🧪', label: { en: 'Test Effect',        ru: 'Тест-эффект'       }, audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 } },
-  audiofields:       { ctor: AudioFieldsDemoEffect, icon: '📊', label: { en: 'Audio Fields Demo',  ru: 'Аудио-поля (демо)' }, audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 } },
+  testeffect:        { ctor: TestEffect,            icon: '🧪', label: { en: 'Test Effect',        ru: 'Тест-эффект'       }, audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 }, adminOnly: true },
+  audiofields:       { ctor: AudioFieldsDemoEffect, icon: '📊', label: { en: 'Audio Fields Demo',  ru: 'Аудио-поля (демо)' }, audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 }, adminOnly: true },
   renderdiagnostics: { ctor: RenderDiagnostics,     icon: '?',  label: { en: 'Render Diagnostics', ru: 'Диагностика'       }, audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 } },
   pulseprism:        { ctor: PulsePrism,            icon: '?',  label: { en: 'Pulse Prism',        ru: 'Пульс-призма'      }, audioBias: { bassBoost: 0.9, trebleBoost: 0.9, speed: 0.8 } },
   aurorabloom:       { ctor: AuroraBloom,           icon: '✶',  label: { en: 'Aurora Bloom',       ru: 'Aurora Bloom'      }, audioBias: { bassBoost: 0.7, trebleBoost: 1.1, speed: 0.7 }, stateful: true },
@@ -90,6 +92,12 @@ export type EffectName = keyof typeof EFFECT_REGISTRY;
 
 /** Ordered list of all effect names — order determines display order in the UI. */
 export const effectNames = Object.keys(EFFECT_REGISTRY) as EffectName[];
+
+/** Ordered list of effects visible for the provided UI role. */
+export function getEffectNamesForRole(role: 'user' | 'admin' | null | undefined): EffectName[] {
+  if (role === 'admin') return [...effectNames];
+  return effectNames.filter((name) => !(EFFECT_REGISTRY[name] as EffectEntry).adminOnly);
+}
 
 /** Effects with internal state that need pre-simulation on the server. */
 export const STATEFUL_EFFECT_NAMES: ReadonlySet<EffectName> = new Set(

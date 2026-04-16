@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { EFFECT_REGISTRY, effectNames } from '@shared/effects/registry.js';
+import { EFFECT_REGISTRY, getEffectNamesForRole } from '@shared/effects/registry.js';
+import { useAuth } from '../auth/AuthContext.js';
 import { THEMES } from '../theme.js';
 import { useT } from '../i18n/index.js';
 
@@ -307,9 +308,11 @@ const copy = {
 } as const;
 
 export default function GuidePage() {
+  const { user } = useAuth();
   const { lang } = useT();
   const text = copy[lang];
-  const effects = effectNames.map((name) => EFFECT_REGISTRY[name].label[lang]);
+  const visibleEffectNames = getEffectNamesForRole(user?.role ?? 'user');
+  const effects = visibleEffectNames.map((name) => EFFECT_REGISTRY[name].label[lang]);
   const legalLinks = [
     { to: '/privacy', label: text.legalLinks.privacy },
     { to: '/terms', label: text.legalLinks.terms },
@@ -341,7 +344,7 @@ export default function GuidePage() {
             <h1>{text.title}</h1>
             <p className="guide-lead">{text.intro}</p>
             <div className="guide-stat-row">
-              <span className="guide-stat">{effectNames.length} {text.stats.effects}</span>
+              <span className="guide-stat">{visibleEffectNames.length} {text.stats.effects}</span>
               <span className="guide-stat">{THEMES.length} {text.stats.themes}</span>
               <span className="guide-stat">2 {text.stats.langs}</span>
             </div>

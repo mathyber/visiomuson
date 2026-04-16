@@ -884,6 +884,7 @@ export default function App() {
         <div className={`sidebar-wrapper sidebar-wrapper--right${rightSidebarOpen ? '' : ' closed'}`}>
           <LayersSidebar
             layers={layers}
+            userRole={user?.role ?? 'user'}
             activeLayerId={activeLayerId}
             onLayerSelect={setActiveLayerId}
             onLayerAdd={handleLayerAdd}

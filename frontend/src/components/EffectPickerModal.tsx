@@ -180,12 +180,21 @@ interface Props {
   current: EffectName;
   paletteName: string;
   customPalette?: string[];
+  effectNames: EffectName[];
   onSelect: (name: EffectName) => void;
   onClose: () => void;
   effectLayerPreviewData: EffectLayerPreviewData
 }
 
-export default function EffectPickerModal({ current, paletteName, customPalette, onSelect, onClose, effectLayerPreviewData }: Props) {
+export default function EffectPickerModal({
+  current,
+  paletteName,
+  customPalette,
+  effectNames,
+  onSelect,
+  onClose,
+  effectLayerPreviewData,
+}: Props) {
   const { t, lang } = useT();
   const palette = useMemo(
     () => paletteName === 'custom' && customPalette?.length ? customPalette : getPalette(paletteName),
@@ -207,7 +216,7 @@ export default function EffectPickerModal({ current, paletteName, customPalette,
           <button className="effect-picker-close" onClick={onClose}><X size={16} /></button>
         </div>
         <div className="effect-picker-grid">
-          {(Object.keys(effectLayerPreviewData) as EffectName[]).map(name => (
+          {effectNames.map(name => (
             <EffectCard
               key={name}
               effectName={name}

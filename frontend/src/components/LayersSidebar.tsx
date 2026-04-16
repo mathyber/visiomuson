@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback, useEffect } from 'react';
+import { useRef, useState, useCallback, useEffect, useMemo } from 'react';
 import {
   BarChart2, ImagePlus, Type, Copy, X,
   Eye, EyeOff,
@@ -16,7 +16,14 @@ import SidebarSection from './SidebarSection.js';
 import EffectPickerModal from './EffectPickerModal.js';
 import ToggleSwitch from './ToggleSwitch.js';
 import type { Layer } from '../api/client.js';
-import { EFFECT_REGISTRY, effectNames, getEffectDefaults, getEffectSchema, type EffectName } from '@shared/effects/registry.js';
+import {
+  EFFECT_REGISTRY,
+  effectNames,
+  getEffectDefaults,
+  getEffectNamesForRole,
+  getEffectSchema,
+  type EffectName,
+} from '@shared/effects/registry.js';
 import { SliderRange, SliderSelect } from './Sidebar.js';
 import type { Bias, EffectLayerPreviewData } from './Sidebar.js';
 import { CropSidebarSection, TransformSidebarSection } from './Transform.js';
@@ -216,6 +223,7 @@ function EffectParamsPanel({
 
 interface Props {
   layers: Layer[];
+  userRole?: 'user' | 'admin';
   activeLayerId?: string | null;
   onLayerSelect?: (id: string) => void;
   onLayerAdd: (type: 'effect' | 'image' | 'text') => void;
@@ -227,7 +235,7 @@ interface Props {
 }
 
 export default function LayersSidebar({
-  layers, activeLayerId, onLayerSelect,
+  layers, userRole = 'user', activeLayerId, onLayerSelect,
   onLayerAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder,
   onImageUpload,
 }: Props) {
@@ -279,6 +287,7 @@ export default function LayersSidebar({
 
   const reversedLayers = [...layers].reverse();
   const activeLayer = layers.find(l => l.id === activeLayerId) ?? null;
+  const visibleEffectNames = useMemo(() => getEffectNamesForRole(userRole), [userRole]);
 
   return (
     <div id="right-sidebar" ref={containerRef} onMouseDown={e => e.stopPropagation()}>
@@ -660,6 +669,7 @@ export default function LayersSidebar({
             current={pickerLayer.effect ?? 'spectrum'}
             paletteName={pickerLayer.palette ?? 'neon'}
             customPalette={pickerLayer.customPalette}
+            effectNames={visibleEffectNames}
             onSelect={name => onLayerChange(effectPickerLayerId, { effect: name })}
             onClose={() => setEffectPickerLayerId(null)}
             effectLayerPreviewData={effectLayerPreviewData}
