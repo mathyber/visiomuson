@@ -6,7 +6,7 @@
 
 ## Что это за проект
 
-**Visiomuson** — веб-приложение для создания аудиореактивной визуализации и экспорта видеороликов. Пользователь загружает аудиофайл (или использует микрофон/экранный звук), добавляет слои (эффекты, изображения, текст), настраивает внешний вид и экспортирует результат как видео.
+**Visiomuson** — веб-приложение для создания аудиореактивной визуализации и экспорта видеороликов. Пользователь загружает аудиофайл (или использует микрофон/экранный звук), добавляет слои (эффекты, изображения, текст, фигуры), настраивает внешний вид и экспортирует результат как видео.
 
 Технически это — **SPA + Fastify API**, с тремя независимыми контекстами рендеринга, которые должны давать идентичный визуальный результат.
 
@@ -36,7 +36,7 @@ musiclights/
 │   ├── hooks/useRenderAndRecording.ts # Экспорт/запись + render settings
 │   ├── hooks/useVisualHistory.ts  # Undo/Redo, dirty-state, debounced history
 │   ├── i18n/index.tsx             # 183 ключа, EN + RU
-│   ├── layers/layerFactories.ts   # Фабрики слоёв (effect/image/text)
+│   ├── layers/layerFactories.ts   # Фабрики слоёв (effect/image/text/shape)
 │   ├── offline/OfflineRenderWorker.ts  # WebCodecs экспорт
 │   ├── pages/                     # Страницы роутера
 │   ├── render/exportOptions.ts    # Типы и битрейты export/record
@@ -388,6 +388,10 @@ GlobalFonts.registerFromData(buffer, { family: familyName });
 
 `text`, `fontFamily`, `fontSize` (в «1080p-единицах»), `fontWeight`, `fontStyle`, `textColor`, `textDecoration`, `textStrokeEnabled`, `textStrokeColor`, `textStrokeOpacity`, `textStrokeWidth`, `textAlign`, `pulse`, `pulseIntensity`.
 
+### Shape layer (`layerType: 'shape'`)
+
+`shapeKind`, `shapeStyle` (render mode, цвета, непрозрачности, толщина), `shapeGeometry` (width/height/cornerRadius/sides/lineCap), `shapeRepeat` (single/repeat + grid/radial + параметры распределения), `shapeAudio` (`pulseMode`, `pulseAmount`).
+
 ---
 
 ## API
@@ -501,7 +505,7 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 - `shared/renderRange.ts` — общая нормализация optional `От` / `До` для local/server export
 - `useVisualHistory` — debounced snapshots, `isDirty`, `undo/redo`, reset после внешней загрузки состояния
 - `render/exportOptions.ts` — типы `ExportResolution`/`RecordFps` и таблицы битрейтов/разрешений
-- `layers/layerFactories.ts` — фабрики `createDefaultEffectLayer` и `createLayerByType`
+- `layers/layerFactories.ts` — фабрики `createDefaultEffectLayer` и `createLayerByType` (включая `shape`)
 
 **Причина остаточной сложности:** аудио/рендер/UI по-прежнему сильно связаны по времени и side effects. Следующий безопасный шаг — выделять группами (routing/project loading, autosave/history, layer mutations), не ломая синхронизацию с worker и audio engine.
 

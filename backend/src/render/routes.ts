@@ -177,8 +177,8 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
         };
       }
       if (l.layerType === 'shape') {
-        const shapeKind = (['rect', 'ellipse', 'line', 'polygon'] as const).includes(l.shapeKind as 'rect')
-          ? l.shapeKind as 'rect' | 'ellipse' | 'line' | 'polygon'
+        const shapeKind = (['rect', 'ellipse', 'line', 'polygon', 'heart', 'star'] as const).includes(l.shapeKind as 'rect')
+          ? l.shapeKind as 'rect' | 'ellipse' | 'line' | 'polygon' | 'heart' | 'star'
           : 'rect';
         const shapeRenderMode = (['fill', 'stroke', 'fill+stroke'] as const).includes(l.shapeStyle?.renderMode as 'fill')
           ? l.shapeStyle?.renderMode as 'fill' | 'stroke' | 'fill+stroke'
@@ -217,7 +217,7 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
           },
           shapeRepeat: {
             distributionMode: shapeDistributionMode,
-            repeatCount: typeof l.shapeRepeat?.repeatCount === 'number' ? Math.max(1, Math.min(200, Math.round(l.shapeRepeat.repeatCount))) : 1,
+            repeatCount: typeof l.shapeRepeat?.repeatCount === 'number' ? Math.max(1, Math.min(1000, Math.round(l.shapeRepeat.repeatCount))) : 1,
             layout: shapeLayout,
             gapX: typeof l.shapeRepeat?.gapX === 'number' ? Math.max(0, Math.min(400, l.shapeRepeat.gapX)) : 12,
             gapY: typeof l.shapeRepeat?.gapY === 'number' ? Math.max(0, Math.min(400, l.shapeRepeat.gapY)) : 12,

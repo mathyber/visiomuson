@@ -586,6 +586,8 @@ export default function LayersSidebar({
                       { value: 'ellipse', label: t('shapeEllipse') },
                       { value: 'line', label: t('shapeLine') },
                       { value: 'polygon', label: t('shapePolygon') },
+                      { value: 'heart', label: t('shapeHeart') },
+                      { value: 'star', label: t('shapeStar') },
                     ]}
                   />
                 </SidebarSection>
@@ -791,38 +793,36 @@ export default function LayersSidebar({
                   )}
                 </SidebarSection>
                 <SidebarSection title={t('shapeDistribution')}>
-                  <SliderSelect
-                    label={t('shapeDistributionMode')}
-                    value={activeLayer.shapeRepeat?.distributionMode ?? 'single'}
-                    onChange={(value) => onLayerChange(activeLayer.id, {
-                      shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), distributionMode: value as NonNullable<Layer['shapeRepeat']>['distributionMode'] },
-                    })}
-                    options={[
-                      { value: 'single', label: t('shapeSingle') },
-                      { value: 'repeat', label: t('shapeRepeat') },
-                    ]}
-                  />
-                  {(activeLayer.shapeRepeat?.distributionMode ?? 'single') === 'repeat' && (
-                    <>
-                      <SliderRange
-                        label={t('shapeRepeatCount')}
-                        valueDisplay={
-                          <SliderValueWithReset
-                            value={`${Math.round(activeLayer.shapeRepeat?.repeatCount ?? 1)}`}
-                            title={t('resetTransform')}
-                            onReset={() => onLayerChange(activeLayer.id, {
-                              shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), repeatCount: 1 },
-                            })}
-                          />
-                        }
-                        min={1}
-                        max={200}
-                        step={1}
-                        value={activeLayer.shapeRepeat?.repeatCount ?? 1}
-                        onChange={(value) => onLayerChange(activeLayer.id, {
-                          shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), repeatCount: value },
+                  <div className="sb-slider-row">
+                    <span className="sb-slider-label">
+                      <span>{t('shapeRepeatCount')}</span>
+                      <SliderValueWithReset
+                        value={`${Math.round(activeLayer.shapeRepeat?.repeatCount ?? 1)}`}
+                        title={t('resetTransform')}
+                        onReset={() => onLayerChange(activeLayer.id, {
+                          shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), repeatCount: 1 },
                         })}
                       />
+                    </span>
+                    <input
+                      className="sb-param-number-input"
+                      type="number"
+                      min={1}
+                      max={1000}
+                      step={1}
+                      value={Math.round(activeLayer.shapeRepeat?.repeatCount ?? 1)}
+                      onChange={(e) => {
+                        const next = Number.parseInt(e.target.value, 10);
+                        if (!Number.isFinite(next)) return;
+                        const clamped = Math.max(1, Math.min(1000, next));
+                        onLayerChange(activeLayer.id, {
+                          shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), repeatCount: clamped },
+                        });
+                      }}
+                    />
+                  </div>
+                  {(activeLayer.shapeRepeat?.repeatCount ?? 1) > 1 && (
+                    <>
                       <SliderSelect
                         label={t('shapeLayout')}
                         value={activeLayer.shapeRepeat?.layout ?? 'grid'}

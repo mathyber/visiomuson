@@ -21,7 +21,7 @@ export interface TextLayerData {
   pulseIntensity?: number;
 }
 
-export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'polygon';
+export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'polygon' | 'heart' | 'star';
 export type ShapeRenderMode = 'fill' | 'stroke' | 'fill+stroke';
 export type ShapeDistributionMode = 'single' | 'repeat';
 export type ShapeLayout = 'grid' | 'radial';
@@ -322,7 +322,7 @@ export function drawText(
   if (pulseScale !== 1) c.restore();
 }
 
-const SHAPE_REPEAT_MAX = 200;
+const SHAPE_REPEAT_MAX = 1000;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -353,6 +353,20 @@ function drawRoundedRectPath(
   c.quadraticCurveTo(x, y, x + r, y);
 }
 
+function drawHeartPath(c: Ctx2D, widthPx: number, heightPx: number): void {
+  const hw = widthPx / 2;
+  const hh = heightPx / 2;
+  const notchY = -hh * 0.18;
+  const tipY = hh * 0.92;
+
+  c.moveTo(0, notchY);
+  c.bezierCurveTo(hw * 0.14, -hh * 0.46, hw * 0.62, -hh * 0.44, hw * 0.68, -hh * 0.06);
+  c.bezierCurveTo(hw * 0.74, hh * 0.22, hw * 0.36, hh * 0.48, 0, tipY);
+  c.bezierCurveTo(-hw * 0.36, hh * 0.48, -hw * 0.74, hh * 0.22, -hw * 0.68, -hh * 0.06);
+  c.bezierCurveTo(-hw * 0.62, -hh * 0.44, -hw * 0.14, -hh * 0.46, 0, notchY);
+  c.closePath();
+}
+
 function drawShapePath(
   c: Ctx2D,
   kind: ShapeKind,
@@ -367,10 +381,32 @@ function drawShapePath(
     case 'ellipse':
       c.ellipse(0, 0, Math.max(0.5, hw), Math.max(0.5, hh), 0, 0, Math.PI * 2);
       break;
+    case 'heart':
+      drawHeartPath(c, widthPx, heightPx);
+      break;
     case 'line':
       c.moveTo(-hw, 0);
       c.lineTo(hw, 0);
       break;
+    case 'star': {
+      const outerRx = Math.max(0.5, hw);
+      const outerRy = Math.max(0.5, hh);
+      const innerRatio = 0.5;
+      const innerRx = outerRx * innerRatio;
+      const innerRy = outerRy * innerRatio;
+      const points = 5;
+      for (let i = 0; i < points * 2; i++) {
+        const angle = -Math.PI / 2 + (i * Math.PI) / points;
+        const rx = i % 2 === 0 ? outerRx : innerRx;
+        const ry = i % 2 === 0 ? outerRy : innerRy;
+        const x = Math.cos(angle) * rx;
+        const y = Math.sin(angle) * ry;
+        if (i === 0) c.moveTo(x, y);
+        else c.lineTo(x, y);
+      }
+      c.closePath();
+      break;
+    }
     case 'polygon': {
       const sides = clamp(Math.round(polygonSides), 3, 16);
       const rx = Math.max(0.5, hw);
@@ -453,10 +489,7 @@ export function drawShape(
   const polygonSides = geometry.sides ?? 5;
   const lineCap: ShapeLineCap = geometry.lineCap ?? 'round';
 
-  const distributionMode: ShapeDistributionMode = repeat.distributionMode ?? 'single';
-  const repeatCount = distributionMode === 'repeat'
-    ? clamp(Math.round(repeat.repeatCount ?? 1), 1, SHAPE_REPEAT_MAX)
-    : 1;
+  const repeatCount = clamp(Math.round(repeat.repeatCount ?? 1), 1, SHAPE_REPEAT_MAX);
   const layout: ShapeLayout = repeat.layout ?? 'grid';
 
   const gapXPx = (repeat.gapX ?? 12) * unit;

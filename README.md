@@ -73,7 +73,7 @@
 - `frontend/src/hooks/useRenderAndRecording.ts` — server export, local export, recording toggle, `renderSettings`, optional export range
 - `frontend/src/render/exportOptions.ts` — типы и таблицы resolution/bitrate/fps
 - `shared/renderRange.ts` — общая нормализация диапазона `От` / `До` для frontend и backend
-- `frontend/src/layers/layerFactories.ts` — фабрики слоёв (`effect`/`image`/`text`)
+- `frontend/src/layers/layerFactories.ts` — фабрики слоёв (`effect`/`image`/`text`/`shape`)
 
 Локальный WebCodecs export делает context-preserving preroll до `От`, поэтому stateful-эффекты и трейлы на первом экспортируемом кадре не обнуляются.
 

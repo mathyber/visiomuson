@@ -144,11 +144,11 @@ Visiomuson — веб-приложение для создания аудиор�
 | Поле | Тип | Диапазон |
 |---|---|---|
 | `id` | string | — |
-| `layerType` | enum | `effect`, `image`, `text` |
+| `layerType` | enum | `effect`, `image`, `text`, `shape` |
 | `visible` | boolean | — |
 | `opacity` | number | 0–1 |
 | `blendMode` | enum | `source-over`, `screen`, `lighter`, `multiply` |
-| `transform` | EffectTransform | см. 3.5 |
+| `transform` | EffectTransform | см. 3.6 |
 | `cropLeft` | number | 0–1 |
 | `cropRight` | number | 0–1 |
 | `cropTop` | number | 0–1 |
@@ -198,7 +198,34 @@ Visiomuson — веб-приложение для создания аудиор�
 | `pulse` | boolean | пульсация с энергией |
 | `pulseIntensity` | number | 0–1 |
 
-### 3.5 Transform (на каждый слой и глобально)
+### 3.5 Shape layer (`layerType: 'shape'`)
+| Поле | Тип | Описание |
+|---|---|---|
+| `shapeKind` | enum | `rect`, `ellipse`, `line`, `polygon` |
+| `shapeStyle.renderMode` | enum | `fill`, `stroke`, `fill+stroke` |
+| `shapeStyle.fillColor` | string | hex |
+| `shapeStyle.fillOpacity` | number | 0–1 |
+| `shapeStyle.strokeColor` | string | hex |
+| `shapeStyle.strokeOpacity` | number | 0–1 |
+| `shapeStyle.strokeWidth` | number | px в 1080p units |
+| `shapeGeometry.width` | number | в % от канваса |
+| `shapeGeometry.height` | number | в % от канваса |
+| `shapeGeometry.cornerRadius` | number | в % от минимальной стороны |
+| `shapeGeometry.sides` | number | 3–12 (для polygon) |
+| `shapeGeometry.lineCap` | enum | `butt`, `round`, `square` |
+| `shapeRepeat.distributionMode` | enum | `single`, `repeat` |
+| `shapeRepeat.repeatCount` | number | 1–200 |
+| `shapeRepeat.layout` | enum | `grid`, `radial` |
+| `shapeRepeat.gapX` / `shapeRepeat.gapY` | number | шаг сетки, % |
+| `shapeRepeat.radialRadius` | number | радиус, % |
+| `shapeRepeat.radialStartAngle` | number | угол в градусах |
+| `shapeRepeat.jitter` | number | 0–1 |
+| `shapeRepeat.autoFitToCanvas` | boolean | авто-вписывание повторов |
+| `shapeRepeat.seed` | number | seed для детерминированного jitter |
+| `shapeAudio.pulseMode` | enum | `none`, `scale`, `strokeWidth`, `fillOpacity` |
+| `shapeAudio.pulseAmount` | number | 0–2 |
+
+### 3.6 Transform (на каждый слой и глобально)
 | Поле | Диапазон |
 |---|---|
 | `rotation` | 0–360° |

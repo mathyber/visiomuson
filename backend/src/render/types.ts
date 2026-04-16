@@ -32,7 +32,7 @@ export interface Layer {
   textStrokeWidth?: number;    // in "1080p units", default 3
   textAlign?: 'left' | 'center' | 'right';
   // Shape fields
-  shapeKind?: 'rect' | 'ellipse' | 'line' | 'polygon';
+  shapeKind?: 'rect' | 'ellipse' | 'line' | 'polygon' | 'heart' | 'star';
   shapeStyle?: {
     renderMode?: 'fill' | 'stroke' | 'fill+stroke';
     fillColor?: string;
