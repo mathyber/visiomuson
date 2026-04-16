@@ -214,6 +214,14 @@ export class MyEffect extends BaseEffect {
     ctx.fill();
   }
 }
+
+export const myEffectDefinition = {
+    ctor: MyEffect,
+    icon: '◉',
+    label: { en: 'My Effect', ru: 'Мой эффект' },
+    audioBias: { bassBoost: 1.0, trebleBoost: 0.8, speed: 1.0 },
+    // stateful: true,  // ← раскомментировать если эффект stateful
+} satisfies EffectDefinition;
 ```
 
 #### Если эффект stateful (хранит состояние между кадрами):
@@ -302,18 +310,12 @@ export class MyEffect extends BaseEffect {
 Открой `shared/effects/registry.ts` и добавь одну запись в `EFFECT_REGISTRY`:
 
 ```ts
-import { MyEffect } from './MyEffect.js';
+import { myEffectDefinition } from './MyEffect.js';
 
 export const EFFECT_REGISTRY = reg({
   // ... существующие эффекты ...
 
-  myeffect: {
-    ctor: MyEffect,
-    icon: '◉',
-    label: { en: 'My Effect', ru: 'Мой эффект' },
-    audioBias: { bassBoost: 1.0, trebleBoost: 0.8, speed: 1.0 },
-    // stateful: true,  // ← раскомментировать если эффект stateful
-  },
+  myeffect: myEffectDefinition,
 });
 ```
 
