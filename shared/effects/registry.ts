@@ -22,7 +22,7 @@ type L10n = { en: string; ru: string };
 
 /** Definition of a single configurable param for an effect. */
 export type ParamDef =
-  | { type: 'number';  label: L10n; default: number;  min: number; max: number; step?: number }
+  | { type: 'number';  label: L10n; default: number;  min: number; max: number; step?: number; ui?: 'slider' | 'input' }
   | { type: 'boolean'; label: L10n; default: boolean }
   | { type: 'color';   label: L10n; default: string }
   | { type: 'select';  label: L10n; default: string; options: { value: string; label: L10n }[] };
@@ -73,7 +73,9 @@ export const EFFECT_REGISTRY = reg({
   hypnovortex:       { ctor: HypnoVortex,           icon: '🌀', label: { en: 'Hypno Vortex',       ru: 'Гипно-вихрь'       }, audioBias: { bassBoost: 0.6, trebleBoost: 0.6, speed: 0.5 }, stateful: true, params: {
     rotationSpeed: { type: 'number', label: { en: 'Rotation speed', ru: 'Скорость вращения' }, default: 1, min: 0, max: 5, step: 0.1 },
   } },
-  colorsmoke:        { ctor: ColorSmokeEffect,      icon: '💨', label: { en: 'Color Smoke',        ru: 'Цветной дым'       }, audioBias: { bassBoost: 0.7, trebleBoost: 0.3, speed: 0.6 }, stateful: true },
+  colorsmoke:        { ctor: ColorSmokeEffect,      icon: '💨', label: { en: 'Color Smoke',        ru: 'Цветной дым'       }, audioBias: { bassBoost: 0.7, trebleBoost: 0.3, speed: 0.6 }, stateful: true, params: {
+    seed: { type: 'number', label: { en: 'Seed', ru: 'Сид' }, default: 1337, min: 0, max: 9999, step: 1, ui: 'input' },
+  } },
   fire:              { ctor: FireEffect,            icon: '🔥', label: { en: 'Fire',               ru: 'Огонь'             }, audioBias: { bassBoost: 1.4, trebleBoost: 0.3, speed: 1.0 }, stateful: true },
   tunnelribbons:     { ctor: TunnelRibbons,         icon: '⊞',  label: { en: 'Tunnel Ribbons',     ru: 'Тоннель-лента'     }, audioBias: { bassBoost: 0.8, trebleBoost: 0.9, speed: 0.8 }, stateful: true },
   testeffect:        { ctor: TestEffect,            icon: '🧪', label: { en: 'Test Effect',        ru: 'Тест-эффект'       }, audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 } },

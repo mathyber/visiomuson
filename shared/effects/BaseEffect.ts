@@ -16,7 +16,7 @@ export abstract class BaseEffect {
    * across chunk boundaries without requiring a canvas.
    * Default: no-op (stateless effects don't need this).
    */
-  tick(_data: AudioData, _width: number, _height: number, _palette: string[]): void {}
+  tick(_data: AudioData, _width: number, _height: number, _palette: string[], _params?: EffectParams): void {}
 
   /** Serialize current internal state for transfer between workers. Returns null if stateless. */
   getState(): EffectState | null { return null; }

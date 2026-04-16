@@ -9,7 +9,7 @@ import { decodeAudioFile, analyzeAudio } from './analyzer.js';
 import type { AudioData } from './analyzer.js';
 import type { RenderSettings } from './renderer.js';
 import { config } from '../config.js';
-import { createEffectInstance, STATEFUL_EFFECT_NAMES, type EffectName } from '@shared/effects/registry.js';
+import { createEffectInstance, getEffectDefaults, STATEFUL_EFFECT_NAMES, type EffectName } from '@shared/effects/registry.js';
 import type { EffectState } from '@shared/effects/BaseEffect.js';
 import { getPalette } from './palettes.js';
 import type { PaletteName } from './palettes.js';
@@ -238,7 +238,8 @@ function runPreSimulation(
         const colors = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
           : getPalette(layer.palette as PaletteName);
-        inst.tick(frameData, lw, lh, colors);
+        const effectParams = { ...getEffectDefaults(eName), ...layer.effectParams };
+        inst.tick(frameData, lw, lh, colors, effectParams);
       }
     }
 

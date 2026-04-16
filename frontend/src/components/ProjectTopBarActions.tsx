@@ -45,7 +45,6 @@ export default function ProjectTopBarActions({
   const { openAuthModal } = useTopBarSlot();
 
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
-  const projectsReversed = [...projects].reverse();
   const [loadingList, setLoadingList] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -152,7 +151,7 @@ export default function ProjectTopBarActions({
               {!loadingList && projects.length === 0 && (
                 <div className="topbar-dropdown-empty">{t('noProjects')}</div>
               )}
-              {projectsReversed.map(p => (
+              {projects.map(p => (
                 <div
                   key={p.id}
                   className={`topbar-dropdown-item${currentProject?.id === p.id ? ' active' : ''}`}

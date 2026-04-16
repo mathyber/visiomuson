@@ -153,6 +153,31 @@ function EffectParamsPanel({
       {Object.entries(schema).map(([key, def]) => {
         const value = current[key];
         if (def.type === 'number') {
+          if (def.ui === 'input') {
+            const numericValue = typeof value === 'number' && Number.isFinite(value) ? value : def.default;
+            return (
+              <div key={key} className="sb-slider-row">
+                <span className="sb-slider-label">
+                  <span>{def.label[lang]}</span>
+                  <span>{String(numericValue)}</span>
+                </span>
+                <input
+                  className="sb-param-number-input"
+                  type="number"
+                  min={def.min}
+                  max={def.max}
+                  step={def.step ?? 1}
+                  value={numericValue}
+                  onChange={(e) => {
+                    const next = parseFloat(e.target.value);
+                    if (!Number.isFinite(next)) return;
+                    const clamped = Math.max(def.min, Math.min(def.max, next));
+                    set(key, clamped);
+                  }}
+                />
+              </div>
+            );
+          }
           return (
             <SliderRange key={key} label={def.label[lang]} valueDisplay={String(value)}
               min={def.min} max={def.max} step={def.step ?? 1}

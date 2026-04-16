@@ -963,6 +963,37 @@ body,
   width: 100%;
 }
 
+.sb-param-number-input {
+  width: 100%;
+  height: var(--control-h);
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--surface2);
+  color: var(--text);
+  font-size: 12px;
+  outline: none;
+  box-sizing: border-box;
+  font-variant-numeric: tabular-nums;
+}
+
+.sb-param-number-input:hover {
+  border-color: var(--border-strong);
+}
+
+.sb-param-number-input:focus {
+  border-color: var(--accent);
+}
+
+.sb-param-number-input::-webkit-outer-spin-button,
+.sb-param-number-input::-webkit-inner-spin-button {
+  margin: 0;
+}
+
+.sb-param-number-input[type="number"] {
+  -moz-appearance: textfield;
+}
+
 /* ── Hotkeys modal ── */
 .hotkeys-modal {
   display: flex;
