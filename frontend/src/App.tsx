@@ -757,7 +757,19 @@ export default function App() {
     isDirtyRef,
   });
 
-  const handleProjectClear = () => {
+  const resetProjectContext = useCallback((options?: { navigateToNew?: boolean; replace?: boolean }) => {
+    const stopAllPromise = audioManagerRef.current?.stopAll();
+    if (stopAllPromise) {
+      void stopAllPromise.catch(() => {});
+    }
+    loadedFileRef.current = null;
+    loadedUrlRef.current = null;
+    loadedUrlTrackNameRef.current = '';
+    pendingAudioUploadRef.current = null;
+    demoAudioUrl.current = null;
+    setTrackName('');
+    setIsPlaying(false);
+    setIsMicActive(false);
     setCurrentProject(null);
     setProjectName('');
     setIsDemoMode(false);
@@ -768,11 +780,29 @@ export default function App() {
     setAspectRatio('16:9');
     setTimelineMode(false);
     setTransform({ ...DEFAULT_TRANSFORM });
+    setIsProjectAudioLoading(false);
     audioManagerRef.current?.setSensitivity(1);
     audioManagerRef.current?.setSmoothing(0.8);
     resetForExternalState();
-    navigate('/new');
-  };
+    if (options?.navigateToNew) {
+      navigate('/new', { replace: options.replace ?? false });
+    }
+  }, [navigate, resetForExternalState]);
+
+  const handleProjectClear = useCallback(() => {
+    resetProjectContext({ navigateToNew: true });
+  }, [resetProjectContext]);
+
+  useEffect(() => {
+    if (authLoading || user || projectId === 'demo') return;
+    if (projectId) {
+      resetProjectContext({ navigateToNew: true, replace: true });
+      return;
+    }
+    if (currentProject) {
+      resetProjectContext();
+    }
+  }, [authLoading, user, projectId, currentProject, resetProjectContext]);
 
   return (
     <div id="app">
