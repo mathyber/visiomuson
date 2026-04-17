@@ -31,6 +31,8 @@ export interface Ctx2D {
   shadowColor: unknown;
   shadowBlur: number;
   lineWidth: number;
+  setLineDash(segments: number[]): void;
+  lineDashOffset: number;
   lineCap: string;
   lineJoin: string;
   globalAlpha: number;
