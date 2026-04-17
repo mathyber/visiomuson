@@ -192,6 +192,7 @@ export function scaleAudioData(data: AudioData, sensitivity: number): AudioData 
     onsetStrength: cl(data.onsetStrength),
     kick: cl(data.kick), snare: cl(data.snare), hat: cl(data.hat),
     beatStrength: cl(data.beatStrength),
+    feltImpact: data.feltImpact,
   };
 }
 
@@ -222,6 +223,8 @@ export function smoothAudioData(prev: AudioData, next: AudioData, alpha: number)
     onsetStrength: lerp(prev.onsetStrength, next.onsetStrength),
     kick: lerp(prev.kick, next.kick), snare: lerp(prev.snare, next.snare), hat: lerp(prev.hat, next.hat),
     beatStrength: lerp(prev.beatStrength, next.beatStrength),
+    // Fast attack + short release: keep hit timing even with high global smoothing.
+    feltImpact: Math.max(next.feltImpact, prev.feltImpact * 0.72),
   };
 }
 

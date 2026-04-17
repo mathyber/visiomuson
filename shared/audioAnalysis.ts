@@ -9,6 +9,9 @@ const BEAT_THRESHOLD = 1.3;
 const MIN_BEAT_GAP_MS = 250;
 const KICK_FLUX_GATE = 0.2;
 const ENERGY_SMOOTH_COEF = 0.92;
+const IMPACT_FLOOR_COEF = 0.985;
+const IMPACT_PEAK_DECAY = 0.992;
+const IMPACT_PEAK_ATTACK = 0.35;
 
 const PITCH_MIN_FREQ = 50;
 const PITCH_MAX_FREQ = 1000;
@@ -30,6 +33,7 @@ const FFT_DC_NORM = 1 / HANN_SUM;
 export interface AnalyzerState {
   smoothedMag: Float32Array;
   prevSmoothedMag: Float32Array;
+  prevRawMag: Float32Array;
   powerSpectrum: Float32Array;
   energyHistory: Float32Array;
   historyIndex: number;
@@ -53,12 +57,18 @@ export interface AnalyzerState {
   acPrefixSquares: Float64Array;
   yinDiff: Float32Array;
   yinCmndf: Float32Array;
+  prevKickLevel: number;
+  prevSubBassLevel: number;
+  prevSnareLevel: number;
+  impactFloor: number;
+  impactPeak: number;
 }
 
 export function createAnalyzerState(): AnalyzerState {
   return {
     smoothedMag: new Float32Array(BINS),
     prevSmoothedMag: new Float32Array(BINS),
+    prevRawMag: new Float32Array(BINS),
     powerSpectrum: new Float32Array(BINS),
     energyHistory: new Float32Array(BEAT_HISTORY),
     historyIndex: 0,
@@ -82,12 +92,18 @@ export function createAnalyzerState(): AnalyzerState {
     acPrefixSquares: new Float64Array(FFT_SIZE + 1),
     yinDiff: new Float32Array(FFT_SIZE),
     yinCmndf: new Float32Array(FFT_SIZE),
+    prevKickLevel: 0,
+    prevSubBassLevel: 0,
+    prevSnareLevel: 0,
+    impactFloor: 0,
+    impactPeak: 0.2,
   };
 }
 
 export function resetAnalyzerState(state: AnalyzerState): void {
   state.smoothedMag.fill(0);
   state.prevSmoothedMag.fill(0);
+  state.prevRawMag.fill(0);
   state.powerSpectrum.fill(0);
   state.energyHistory.fill(0);
   state.historyIndex = 0;
@@ -111,6 +127,11 @@ export function resetAnalyzerState(state: AnalyzerState): void {
   state.acPrefixSquares.fill(0);
   state.yinDiff.fill(0);
   state.yinCmndf.fill(0);
+  state.prevKickLevel = 0;
+  state.prevSubBassLevel = 0;
+  state.prevSnareLevel = 0;
+  state.impactFloor = 0;
+  state.impactPeak = 0.2;
 }
 
 /**
@@ -393,16 +414,28 @@ export function analyzeFrameFromSamples(
   const hatEnd = Math.ceil(12000 / binHz);
 
   const smoothedMag = state.smoothedMag;
-  const prevSmoothedMag = state.prevSmoothedMag;
+  const prevRawMag = state.prevRawMag;
   const powerSpectrum = state.powerSpectrum;
   const clampSmoothing = Math.max(0, Math.min(1, smoothing));
+  const kEnd = Math.min(kickEnd, BINS);
+  const kBins = Math.max(1, kEnd - kickStart);
+  let rawFluxSum = 0;
+  let rawKickFluxSum = 0;
 
   for (let b = 0; b < BINS; b++) {
     const binNorm = b === 0 ? FFT_DC_NORM : FFT_SINGLE_SIDED_NORM;
     const mag = Math.sqrt(re[b] * re[b] + im[b] * im[b]) * binNorm;
     powerSpectrum[b] = mag * mag;
-    const norm = amplitudeToUnit(mag) * sensitivity;
-    smoothedMag[b] = smoothedMag[b] * clampSmoothing + norm * (1 - clampSmoothing);
+    const rawNorm = amplitudeToUnit(mag) * sensitivity;
+    if (!state.isFirstFrame) {
+      const diff = rawNorm - prevRawMag[b];
+      if (diff > 0) {
+        rawFluxSum += diff;
+        if (b >= kickStart && b < kEnd) rawKickFluxSum += diff;
+      }
+    }
+    prevRawMag[b] = rawNorm;
+    smoothedMag[b] = smoothedMag[b] * clampSmoothing + rawNorm * (1 - clampSmoothing);
   }
 
   const frequencies = smoothedMag.slice(0, BINS);
@@ -479,25 +512,9 @@ export function analyzeFrameFromSamples(
   const noiseRatio = spectralFlatness;
   const tonalRatio = 1 - noiseRatio;
 
-  let flux = 0;
-  let kickFlux = 0;
-  if (!state.isFirstFrame) {
-    for (let b = 0; b < BINS; b++) {
-      const diff = smoothedMag[b] - prevSmoothedMag[b];
-      if (diff > 0) flux += diff;
-    }
-    flux = Math.min(1, (flux / BINS) * 20);
-
-    const kEnd = Math.min(kickEnd, BINS);
-    const kBins = Math.max(1, kEnd - kickStart);
-    let kickFluxSum = 0;
-    for (let b = kickStart; b < kEnd; b++) {
-      const diff = smoothedMag[b] - prevSmoothedMag[b];
-      if (diff > 0) kickFluxSum += diff;
-    }
-    kickFlux = Math.min(1, (kickFluxSum / kBins) * 5);
-  }
-  prevSmoothedMag.set(smoothedMag);
+  const flux = state.isFirstFrame ? 0 : Math.min(1, (rawFluxSum / BINS) * 14);
+  const kickFlux = state.isFirstFrame ? 0 : Math.min(1, (rawKickFluxSum / kBins) * 3.5);
+  state.prevSmoothedMag.set(smoothedMag);
   state.isFirstFrame = false;
 
   const waveform = new Float32Array(BINS);
@@ -620,6 +637,51 @@ export function analyzeFrameFromSamples(
   const energySlope = state.energySmoothed - state.prevEnergySmoothed;
   state.prevEnergySmoothed = state.energySmoothed;
   const novelty = Math.max(0, Math.min(1, flux * 0.7 + Math.max(0, energySlope) * 2));
+  const kickAttack = Math.max(0, kick - state.prevKickLevel);
+  const subAttack = Math.max(0, subBass - state.prevSubBassLevel);
+  const snareAttack = Math.max(0, snare - state.prevSnareLevel);
+  const lowAttack = Math.max(0, kickAttack * 0.72 + subAttack * 0.42);
+  const punch = clamp01((crestFactor - 1.7) / 3.4);
+  const lowExciter = clamp01(
+    kickFlux * 0.95 +
+    lowAttack * 0.6 +
+    punch * 0.75 +
+    Math.max(0, energySlope) * 5.5,
+  );
+
+  // Penalise sustained low-end rumble without real attack.
+  const sustainPenalty = Math.max(0, subBass - lowAttack * 1.6 - kickFlux * 0.85) * 0.45;
+  // Penalise bright/noisy frames that often feel less like a "heart thump".
+  const noisePenalty = Math.max(0, hat - kick * 0.9) * 0.16 + noiseRatio * 0.08;
+
+  const rawImpact = clamp01(
+    kick * 0.42 * lowExciter +
+    kickFlux * 0.35 +
+    lowAttack * 0.28 +
+    Math.max(0, flux - transientRate * 0.35) * 0.25 +
+    punch * 0.2 +
+    snareAttack * 0.08 +
+    Math.max(0, energySlope) * 0.5 -
+    sustainPenalty -
+    noisePenalty,
+  );
+
+  state.impactFloor = state.impactFloor * IMPACT_FLOOR_COEF + rawImpact * (1 - IMPACT_FLOOR_COEF);
+  const peakTarget = Math.max(rawImpact, state.impactFloor + 0.08);
+  if (peakTarget > state.impactPeak) {
+    state.impactPeak += (peakTarget - state.impactPeak) * IMPACT_PEAK_ATTACK;
+  } else {
+    state.impactPeak *= IMPACT_PEAK_DECAY;
+    if (state.impactPeak < state.impactFloor + 0.08) {
+      state.impactPeak = state.impactFloor + 0.08;
+    }
+  }
+  const impactRange = Math.max(0.08, state.impactPeak - state.impactFloor);
+  const feltImpact = clamp01((rawImpact - state.impactFloor) / impactRange);
+
+  state.prevKickLevel = kick;
+  state.prevSubBassLevel = subBass;
+  state.prevSnareLevel = snare;
 
   return {
     frequencies,
@@ -664,5 +726,6 @@ export function analyzeFrameFromSamples(
     dynamicRangeDb,
     energySlope,
     novelty,
+    feltImpact,
   };
 }

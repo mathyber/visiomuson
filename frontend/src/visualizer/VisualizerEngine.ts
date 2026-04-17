@@ -488,6 +488,6 @@ function makeDemoAudioData(): AudioData {
     spectralFlatness: 0.3, spectralSpread: 0.25,
     spectralSkewness: 0.5, spectralKurtosis: 2.0,
     crestFactor: 4, loudnessDb: -14, dynamicRangeDb: 12,
-    energySlope: 0, novelty: 0.2,
+    energySlope: 0, novelty: 0.2, feltImpact: 0.42,
   };
 }

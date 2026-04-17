@@ -52,4 +52,5 @@ export interface AudioData {
   dynamicRangeDb: number;     // crest factor in dB
   energySlope: number;        // delta of smoothed energy vs previous frame
   novelty: number;            // 0-1 section/change hint
+  feltImpact: number;         // 0-1 perceived hit strength (kick/attack-driven)
 }

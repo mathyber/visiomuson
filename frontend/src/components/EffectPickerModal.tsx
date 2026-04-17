@@ -77,6 +77,7 @@ function makeFakeAudioData(t: number, bias: Bias): AudioData {
     dynamicRangeDb: 6 + Math.abs(Math.sin(st * 1.1)) * 6,
     energySlope: Math.sin(st * 4.0) * 0.1,
     novelty: Math.abs(Math.sin(st * 0.3)) * 0.5,
+    feltImpact: Math.max(0, Math.sin(st * 8.0)) ** 1.6,
   };
 }
 
