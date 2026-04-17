@@ -48,7 +48,7 @@ export default function ProjectsTab() {
       setProjects(prev => cursor ? [...prev, ...page.items] : page.items);
       setNextCursor(page.nextCursor);
     } catch {
-      showToast(t('saveError'), 'error');
+      showToast(t('projectLoadFailed'), 'error');
     } finally {
       loadInFlightRef.current = false;
       setLoading(false);
@@ -82,7 +82,7 @@ export default function ProjectsTab() {
       await api.projects.delete(deleteTarget.id);
       setProjects(prev => prev.filter(p => p.id !== deleteTarget.id));
     } catch {
-      showToast(t('saveError'), 'error');
+      showToast(t('projectDeleteFailed'), 'error');
     } finally {
       setDeleting(false);
       setDeleteTarget(null);
