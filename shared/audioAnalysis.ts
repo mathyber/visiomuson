@@ -9,8 +9,9 @@ const BEAT_THRESHOLD = 1.3;
 const MIN_BEAT_GAP_MS = 250;
 const KICK_FLUX_GATE = 0.2;
 const ENERGY_SMOOTH_COEF = 0.92;
-const IMPACT_FLOOR_COEF = 0.985;
-const IMPACT_PEAK_DECAY = 0.992;
+const IMPACT_FLOOR_RISE = 0.9;
+const IMPACT_FLOOR_FALL = 0.985;
+const IMPACT_PEAK_DECAY = 0.986;
 const IMPACT_PEAK_ATTACK = 0.35;
 
 const PITCH_MIN_FREQ = 50;
@@ -201,6 +202,10 @@ function clamp01(value: number): number {
 function amplitudeToUnit(amplitude: number): number {
   const db = 20 * Math.log10(Math.max(1e-10, amplitude));
   return Math.max(0, (db + 100) / 100);
+}
+
+function rawFluxToImpactHint(flux: number, transientRate: number): number {
+  return Math.max(0, flux - transientRate * 0.35);
 }
 
 function bandPowerMean(data: Float32Array, start: number, end: number): number {
@@ -653,20 +658,31 @@ export function analyzeFrameFromSamples(
   const sustainPenalty = Math.max(0, subBass - lowAttack * 1.6 - kickFlux * 0.85) * 0.45;
   // Penalise bright/noisy frames that often feel less like a "heart thump".
   const noisePenalty = Math.max(0, hat - kick * 0.9) * 0.16 + noiseRatio * 0.08;
+  const freshAttack = clamp01(
+    kickFlux * 1.05 +
+    lowAttack * 0.82 +
+    snareAttack * 0.16 +
+    Math.max(0, energySlope) * 4.2,
+  );
+  const staleLowPenalty = clamp01((kick * 0.7 + subBass * 0.52) - freshAttack * 1.02) * 0.22;
+  const staleBroadPenalty = clamp01((rawFluxToImpactHint(flux, transientRate) + punch * 0.16) < 0.1 ? energy * 0.16 : 0);
 
   const rawImpact = clamp01(
     kick * 0.42 * lowExciter +
     kickFlux * 0.35 +
     lowAttack * 0.28 +
-    Math.max(0, flux - transientRate * 0.35) * 0.25 +
+    rawFluxToImpactHint(flux, transientRate) * 0.25 +
     punch * 0.2 +
     snareAttack * 0.08 +
     Math.max(0, energySlope) * 0.5 -
     sustainPenalty -
-    noisePenalty,
+    noisePenalty -
+    staleLowPenalty -
+    staleBroadPenalty,
   );
 
-  state.impactFloor = state.impactFloor * IMPACT_FLOOR_COEF + rawImpact * (1 - IMPACT_FLOOR_COEF);
+  const floorCoef = rawImpact > state.impactFloor ? IMPACT_FLOOR_RISE : IMPACT_FLOOR_FALL;
+  state.impactFloor = state.impactFloor * floorCoef + rawImpact * (1 - floorCoef);
   const peakTarget = Math.max(rawImpact, state.impactFloor + 0.08);
   if (peakTarget > state.impactPeak) {
     state.impactPeak += (peakTarget - state.impactPeak) * IMPACT_PEAK_ATTACK;

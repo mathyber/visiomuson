@@ -223,8 +223,8 @@ export function smoothAudioData(prev: AudioData, next: AudioData, alpha: number)
     onsetStrength: lerp(prev.onsetStrength, next.onsetStrength),
     kick: lerp(prev.kick, next.kick), snare: lerp(prev.snare, next.snare), hat: lerp(prev.hat, next.hat),
     beatStrength: lerp(prev.beatStrength, next.beatStrength),
-    // Fast attack + short release: keep hit timing even with high global smoothing.
-    feltImpact: Math.max(next.feltImpact, prev.feltImpact * 0.72),
+    // Fast attack + medium-short release: keep hits visible without getting too sticky.
+    feltImpact: Math.max(next.feltImpact, prev.feltImpact * 0.62),
   };
 }
 

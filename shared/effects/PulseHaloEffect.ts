@@ -78,8 +78,9 @@ export class PulseHaloEffect extends BaseEffect {
   private haloPoints: Point[] = Array.from({ length: SEGMENT_COUNT }, () => ({ x: 0, y: 0 }));
   private ripples: Ripple[] = [];
   private rotation = 0;
-  private beatFlash = 0;
-  private previousKick = 0;
+  private impactFlash = 0;
+  private prevImpact = 0;
+  private hitCooldown = 0;
   private stateAdvancedInTick = false;
 
   tick(
@@ -99,8 +100,9 @@ export class PulseHaloEffect extends BaseEffect {
       spikes: Array.from(this.spikes),
       ripples: this.ripples.map((ripple) => ({ ...ripple })),
       rotation: this.rotation,
-      beatFlash: this.beatFlash,
-      previousKick: this.previousKick,
+      impactFlash: this.impactFlash,
+      prevImpact: this.prevImpact,
+      hitCooldown: this.hitCooldown,
     };
   }
 
@@ -138,11 +140,20 @@ export class PulseHaloEffect extends BaseEffect {
     if (typeof state.rotation === 'number') {
       this.rotation = state.rotation;
     }
+    if (typeof state.impactFlash === 'number') {
+      this.impactFlash = clamp(state.impactFlash, 0, 2);
+    }
     if (typeof state.beatFlash === 'number') {
-      this.beatFlash = clamp(state.beatFlash, 0, 2);
+      this.impactFlash = clamp(state.beatFlash, 0, 2);
+    }
+    if (typeof state.prevImpact === 'number') {
+      this.prevImpact = clamp01(state.prevImpact);
     }
     if (typeof state.previousKick === 'number') {
-      this.previousKick = clamp01(state.previousKick);
+      this.prevImpact = clamp01(state.previousKick);
+    }
+    if (typeof state.hitCooldown === 'number') {
+      this.hitCooldown = Math.max(0, state.hitCooldown);
     }
     this.stateAdvancedInTick = false;
   }
@@ -167,30 +178,34 @@ export class PulseHaloEffect extends BaseEffect {
     const cy = height / 2;
     const energy = clamp01(data.energySmoothed);
     const bass = clamp01(data.bass);
-    const onset = clamp01(data.onsetStrength);
-    const beatGlow = clamp01(this.beatFlash);
+    const impact = clamp01(data.feltImpact);
+    const impactGlow = clamp01(this.impactFlash);
     const accentIndex = Math.floor(Math.abs(this.rotation) * 1.35);
 
-    const baseRadius = minDim * settings.diskSize * (1 + bass * 0.018 + beatGlow * 0.014);
+    const baseRadius = minDim * settings.diskSize * (1 + energy * 0.06 + bass * 0.03 + impactGlow * 0.025);
     const shellThickness = minDim * (0.024 + settings.glowStrength * 0.006 + energy * 0.01);
-    const haloAmplitude = minDim * (0.058 + settings.haloHeight * 0.24 + energy * 0.03 + bass * 0.018);
+    const haloAmplitude = minDim * (0.05 + settings.haloHeight * 0.22 + energy * 0.025 + impactGlow * 0.04);
 
     const leftColor = brighten(getPaletteColor(resolvedPalette, 0, '#ffffff'), 0.18);
     const rightColor = brighten(getPaletteColor(resolvedPalette, 1, leftColor), 0.18);
     const bottomColor = brighten(getPaletteColor(resolvedPalette, 2, rightColor), 0.14);
     const highlightColor = brighten(getPaletteColor(resolvedPalette, accentIndex, bottomColor), 0.34);
 
-    const contourBoost = 1.06 + energy * 0.26 + bass * 0.22;
-    const spikeBoost = 0.34 + onset * 0.22 + beatGlow * 0.08;
+    const contourBoost = 1.02 + energy * 0.12 + impactGlow * 0.18;
+    const spikeBoost = 0.16 + impactGlow * 0.62 + impact * 0.18;
     let maxRadius = baseRadius + shellThickness;
     for (let i = 0; i < SEGMENT_COUNT; i++) {
       const segment = SEGMENTS[i];
-      const travelWave = 0.5 + 0.5 * Math.sin(segment.angle * 4 - this.rotation * 2.5);
-      const motionLift = travelWave * (0.018 + energy * 0.05 + bass * 0.042);
+      const travelWave = 0.5 + 0.5 * Math.sin(segment.angle * 2 - this.rotation * 0.8);
+      const motionLift = travelWave * (0.003 + energy * 0.006 + impactGlow * 0.006);
+      const crownLift =
+        segment.spikeSector *
+        this.spikes[i] *
+        (0.24 + impactGlow * 0.78 + impact * 0.12);
       const radius =
         baseRadius +
         shellThickness +
-        ((this.contour[i] + motionLift) * contourBoost + this.spikes[i] * spikeBoost) * haloAmplitude;
+        ((this.contour[i] + motionLift) * contourBoost + crownLift * spikeBoost) * haloAmplitude;
       maxRadius = Math.max(maxRadius, radius);
       this.haloPoints[i].x = cx + segment.cos * radius;
       this.haloPoints[i].y = cy + segment.sin * radius;
@@ -222,7 +237,7 @@ export class PulseHaloEffect extends BaseEffect {
       cy + baseRadius * 1.04,
       baseRadius * (0.84 + settings.colorSplit * 0.18 + energy * 0.4),
       bottomColor,
-      0.14 + settings.colorSplit * 0.12 + energy * 0.08,
+      0.14 + settings.colorSplit * 0.12 + energy * 0.08 + impactGlow * 0.06,
     );
 
     for (let i = 0; i < this.ripples.length; i++) {
@@ -244,8 +259,8 @@ export class PulseHaloEffect extends BaseEffect {
     const haloGradient = ctx.createRadialGradient(cx, cy, baseRadius * 0.8, cx, cy, maxRadius * 1.08);
     haloGradient.addColorStop(0, withAlpha(highlightColor, 0));
     haloGradient.addColorStop(0.55, withAlpha(highlightColor, 0.05 + energy * 0.05));
-    haloGradient.addColorStop(0.82, withAlpha(highlightColor, 0.46 + settings.glowStrength * 0.08 + beatGlow * 0.1));
-    haloGradient.addColorStop(1, withAlpha(bottomColor, 0.16 + beatGlow * 0.06));
+    haloGradient.addColorStop(0.82, withAlpha(highlightColor, 0.42 + settings.glowStrength * 0.08 + impactGlow * 0.18));
+    haloGradient.addColorStop(1, withAlpha(bottomColor, 0.14 + impactGlow * 0.12));
 
     ctx.beginPath();
     traceSharpPath(ctx, this.haloPoints);
@@ -271,7 +286,7 @@ export class PulseHaloEffect extends BaseEffect {
 
     ctx.beginPath();
     traceSharpPath(ctx, this.haloPoints);
-    ctx.strokeStyle = withAlpha(highlightColor, 0.76 + beatGlow * 0.1);
+    ctx.strokeStyle = withAlpha(highlightColor, 0.72 + impactGlow * 0.18);
     ctx.lineWidth = minDim * (0.0022 + settings.glowStrength * 0.0014);
     ctx.shadowColor = withAlpha(highlightColor, 0.72);
     ctx.shadowBlur = baseRadius * 0.04;
@@ -284,7 +299,7 @@ export class PulseHaloEffect extends BaseEffect {
       if (spikeValue < 0.06) continue;
 
       const innerRadius = baseRadius + shellThickness + this.contour[i] * haloAmplitude;
-      const outerRadius = innerRadius + haloAmplitude * (0.12 + spikeValue * 0.92);
+      const outerRadius = innerRadius + haloAmplitude * (0.16 + spikeValue * (0.68 + impactGlow * 0.34));
       const x1 = cx + segment.cos * innerRadius;
       const y1 = cy + segment.sin * innerRadius;
       const x2 = cx + segment.cos * outerRadius;
@@ -321,7 +336,7 @@ export class PulseHaloEffect extends BaseEffect {
       cy + baseRadius,
     );
     rimGradient.addColorStop(0, withAlpha(brighten(leftColor, 0.55), 0.16 + settings.colorSplit * 0.08));
-    rimGradient.addColorStop(0.5, withAlpha(highlightColor, 0.32 + beatGlow * 0.1));
+    rimGradient.addColorStop(0.5, withAlpha(highlightColor, 0.26 + impactGlow * 0.2));
     rimGradient.addColorStop(1, withAlpha(brighten(rightColor, 0.45), 0.14 + settings.colorSplit * 0.08));
 
     ctx.beginPath();
@@ -334,7 +349,7 @@ export class PulseHaloEffect extends BaseEffect {
 
     const innerGlow = ctx.createRadialGradient(cx, cy, baseRadius * 0.84, cx, cy, baseRadius * 1.03);
     innerGlow.addColorStop(0, withAlpha(highlightColor, 0));
-    innerGlow.addColorStop(0.75, withAlpha(highlightColor, 0.1 + beatGlow * 0.04));
+    innerGlow.addColorStop(0.75, withAlpha(highlightColor, 0.08 + impactGlow * 0.12));
     innerGlow.addColorStop(1, withAlpha(highlightColor, 0));
     ctx.beginPath();
     ctx.arc(cx, cy, baseRadius * 1.01, 0, TWO_PI);
@@ -344,13 +359,13 @@ export class PulseHaloEffect extends BaseEffect {
     ctx.beginPath();
     ctx.lineCap = 'round';
     ctx.setLineDash([
-      baseRadius * (0.24 + energy * 0.08 + beatGlow * 0.04),
+      baseRadius * (0.22 + energy * 0.06 + impactGlow * 0.1),
       baseRadius * 4.2,
     ]);
     ctx.lineDashOffset = -this.rotation * baseRadius * 1.65;
     ctx.arc(cx, cy, baseRadius * 0.988, 0, TWO_PI);
     ctx.strokeStyle = withAlpha(highlightColor, 0.88);
-    ctx.lineWidth = minDim * (0.003 + beatGlow * 0.0014);
+    ctx.lineWidth = minDim * (0.003 + impactGlow * 0.0022);
     ctx.shadowColor = withAlpha(highlightColor, 0.74);
     ctx.shadowBlur = baseRadius * (0.06 + settings.glowStrength * 0.06);
     ctx.stroke();
@@ -363,91 +378,91 @@ export class PulseHaloEffect extends BaseEffect {
     const settings = resolveParams(params);
     const energy = clamp01(data.energySmoothed);
     const bass = clamp01(data.bass);
-    const mid = clamp01(data.mid);
     const presence = clamp01(data.presence);
     const air = clamp01(data.air);
     const flux = clamp01(data.spectralFlux);
-    const onset = clamp01(data.onsetStrength);
-    const kick = clamp01(data.kick * 0.7 + data.subBass * 0.3);
+    const impact = clamp01(data.feltImpact);
+    const impactRise = Math.max(0, impact - this.prevImpact);
     const frameScale = clamp((data.deltaTime || 1 / 60) * 60, 0.5, 2.5);
+    const cooldownStep = 1 / Math.max(1, 0.18 * 60);
 
-    this.rotation += frameScale * (0.015 + energy * 0.038 + air * 0.02 + flux * 0.012);
-    if (data.isBeat) {
-      this.beatFlash = Math.max(this.beatFlash, 0.78 + clamp01(data.beatStrength) * 0.55);
+    this.rotation += frameScale * (0.003 + energy * 0.006 + impact * 0.014 + air * 0.002);
+    this.hitCooldown = Math.max(0, this.hitCooldown - frameScale * cooldownStep);
+
+    const hitSignal = impact * 0.85 + impactRise * 1.35;
+    const isHit = hitSignal > 0.58 && impactRise > 0.025 && this.hitCooldown <= 0;
+    if (isHit) {
+      this.impactFlash = Math.max(this.impactFlash, 0.72 + impact * 0.8 + impactRise * 0.6);
+      this.hitCooldown = 1;
     } else {
-      this.beatFlash = Math.max(0, this.beatFlash - frameScale * (0.05 + energy * 0.015));
+      this.impactFlash = Math.max(0, this.impactFlash - frameScale * (0.085 + energy * 0.015));
     }
 
-    const kickRise = kick > this.previousKick + 0.16 && kick > 0.32;
-    const transientHit = onset > 0.56 && flux > 0.28;
-    if ((data.isBeat || kickRise || transientHit) && this.ripples.length < 5) {
+    if (isHit && this.ripples.length < 4) {
       this.ripples.push({
         phase: 0,
-        strength: clamp(0.42 + kick * 0.35 + clamp01(data.beatStrength) * 0.25 + onset * 0.18, 0.35, 1),
-        width: clamp(0.16 + flux * 0.42 + bass * 0.18, 0.12, 0.8),
+        strength: clamp(0.48 + impact * 0.42 + impactRise * 0.5, 0.4, 1),
+        width: clamp(0.16 + impact * 0.22 + flux * 0.18, 0.12, 0.55),
       });
     }
-    this.previousKick = kick;
+    this.prevImpact = impact;
 
-    const rippleSpeed = frameScale * (0.04 + bass * 0.014 + settings.glowStrength * 0.006);
+    const rippleSpeed = frameScale * (0.055 + impact * 0.02 + settings.glowStrength * 0.006);
     this.ripples = this.ripples
       .map((ripple) => ({
         phase: ripple.phase + rippleSpeed * (0.9 + ripple.strength * 0.4),
-        strength: Math.max(0, ripple.strength - frameScale * 0.012),
+        strength: Math.max(0, ripple.strength - frameScale * 0.02),
         width: ripple.width,
       }))
       .filter((ripple) => ripple.phase < 1 && ripple.strength > 0.03);
 
-    const smoothing = clamp(0.24 * frameScale + flux * 0.28 + onset * 0.18 + energy * 0.08, 0.18, 0.74);
-    const spikeDecay = clamp(0.2 * frameScale + 0.12 + bass * 0.04, 0.15, 0.46);
+    const attack = clamp(0.24 + impact * 0.54 + flux * 0.16, 0.24, 0.86);
+    const release = clamp(0.08 + energy * 0.08, 0.08, 0.22);
+    const spikeDecay = clamp(0.2 * frameScale + 0.12 + bass * 0.04, 0.14, 0.44);
     const freqLength = Math.max(1, data.frequencies.length);
     const waveLength = Math.max(1, data.waveform.length);
 
     for (let i = 0; i < SEGMENT_COUNT; i++) {
       const segment = SEGMENTS[i];
-      const freqIndex = Math.min(freqLength - 1, Math.floor(Math.pow(segment.mirroredTurn, 1.25) * (freqLength - 1)));
-      const waveIndex = Math.min(waveLength - 1, Math.floor(Math.pow(segment.mirroredTurn, 1.05) * (waveLength - 1)));
+      const freqIndex = Math.min(freqLength - 1, Math.floor(Math.pow(segment.mirroredTurn, 1.05) * (freqLength - 1)));
+      const waveIndex = Math.min(waveLength - 1, Math.floor(Math.pow(segment.mirroredTurn, 1.02) * (waveLength - 1)));
       const rawFreq = clamp01(data.frequencies[freqIndex] ?? 0);
       const rawWave = Math.abs(data.waveform[waveIndex] ?? 0);
       const prevRawFreq = clamp01(data.frequencies[Math.max(0, freqIndex - 1)] ?? 0);
       const nextRawFreq = clamp01(data.frequencies[Math.min(freqLength - 1, freqIndex + 1)] ?? 0);
-      const freqValue = Math.pow(rawFreq, 0.74);
-      const freqNeedle = Math.pow(rawFreq, 1.7);
-      const waveValue = Math.pow(rawWave, 0.62);
-      const waveNeedle = Math.pow(rawWave, 1.4);
-      const freqEdge = Math.pow(Math.abs(nextRawFreq - prevRawFreq), 0.8);
-
-      const harmonicLarge = 0.5 + 0.5 * Math.sin(segment.angle * 2.2 + this.rotation * 0.95);
-      const harmonicMid = 0.5 + 0.5 * Math.sin(segment.angle * 5.4 - this.rotation * 1.7);
-      const harmonicFine = 0.5 + 0.5 * Math.sin(segment.angle * 9.5 + this.rotation * 2.45);
-      const harshFine = 0.5 + 0.5 * Math.sin(segment.angle * 18 - this.rotation * 3.8);
-      const travelWave = 0.5 + 0.5 * Math.sin(segment.angle * 3.1 - this.rotation * 2.3);
-      const driftWave = 0.5 + 0.5 * Math.cos(segment.angle * 6.8 + this.rotation * 1.8);
+      const freqValue = Math.pow(rawFreq, 0.78);
+      const freqNeedle = Math.pow(rawFreq, 2.15);
+      const waveValue = Math.pow(rawWave, 0.72);
+      const waveNeedle = Math.pow(rawWave, 1.75);
+      const freqEdge = Math.pow(Math.abs(nextRawFreq - prevRawFreq), 1.08);
+      const travelWave = 0.5 + 0.5 * Math.sin(segment.angle * 2 - this.rotation * 0.8);
+      const toothWaveA = 0.5 + 0.5 * Math.sin(segment.angle * 10 + this.rotation * 1.4);
+      const toothWaveB = 0.5 + 0.5 * Math.cos(segment.angle * 18 - this.rotation * 1.1);
 
       let target =
-        energy * 0.12 +
-        freqValue * (0.11 + segment.bottomBand * 0.3 + segment.sideBand * 0.22) +
-        waveValue * (0.05 + segment.bottomBand * 0.18 + segment.earBand * 0.1) +
-        harmonicLarge * (0.02 + mid * 0.08) +
-        harmonicMid * (0.03 + presence * 0.12) +
-        harmonicFine * segment.bottomBand * (0.03 + air * 0.12) +
-        harshFine * segment.transientMask * (0.018 + flux * 0.1 + onset * 0.08) +
-        travelWave * (0.03 + energy * 0.08 + bass * 0.06) +
-        driftWave * segment.transientMask * (0.02 + onset * 0.08) +
-        segment.sideBand * bass * 0.2 +
-        freqEdge * segment.transientMask * (0.08 + flux * 0.2) +
-        segment.earBand * settings.earLift * (0.18 + kick * 0.34 + this.beatFlash * 0.16) +
-        segment.topBand * (0.03 + onset * 0.08);
+        freqValue * (0.46 + bass * 0.08) +
+        waveValue * 0.08 +
+        freqEdge * (0.22 + flux * 0.24) +
+        energy * 0.08 +
+        impact * 0.18 +
+        impactRise * 0.34 +
+        travelWave * (0.003 + energy * 0.005) +
+        toothWaveA * freqEdge * 0.05 +
+        toothWaveB * freqNeedle * 0.035 +
+        segment.topBand * presence * 0.01 +
+        segment.topBand * air * 0.008 * settings.earLift;
 
-      target = clamp01(target * (1.06 + bass * 0.18 + energy * 0.1));
-      this.contour[i] += (target - this.contour[i]) * smoothing;
+      target = clamp01(target * (1 + this.impactFlash * 0.12));
+      const blend = target > this.contour[i] ? attack : release;
+      this.contour[i] += (target - this.contour[i]) * blend;
 
       const spikeExcite = clamp01(
-        freqNeedle * segment.transientMask * (0.36 + flux * 0.42 + onset * 0.3) +
-        waveNeedle * segment.bottomBand * (0.18 + bass * 0.24) +
-        freqEdge * (0.2 + onset * 0.32) +
-        travelWave * segment.transientMask * (0.06 + flux * 0.08) +
-        (data.isBeat ? segment.transientMask * (0.18 + kick * 0.22) : 0),
+        impact * segment.spikeSector * 0.24 +
+        impactRise * segment.spikeSector * 0.56 +
+        freqNeedle * segment.transientMask * (0.12 + flux * 0.18) +
+        waveNeedle * segment.bottomBand * (0.05 + bass * 0.1) +
+        freqEdge * segment.transientMask * (0.1 + impact * 0.12) +
+        toothWaveA * segment.spikeSector * 0.08,
       );
       this.spikes[i] = Math.max(this.spikes[i] - spikeDecay, spikeExcite);
     }
@@ -505,9 +520,21 @@ function angularGaussian(angle: number, center: number, spread: number): number 
 
 function traceSharpPath(ctx: Ctx2D, points: Point[]): void {
   if (points.length < 2) return;
-  ctx.moveTo(points[0].x, points[0].y);
+  const midPoint = (a: Point, b: Point): Point => ({
+    x: (a.x + b.x) * 0.5,
+    y: (a.y + b.y) * 0.5,
+  });
+
+  const first = points[0];
+  const second = points[1];
+  const start = midPoint(first, second);
+  ctx.moveTo(start.x, start.y);
+
   for (let i = 1; i < points.length; i++) {
-    ctx.lineTo(points[i].x, points[i].y);
+    const current = points[i];
+    const next = points[(i + 1) % points.length];
+    const mid = midPoint(current, next);
+    ctx.quadraticCurveTo(current.x, current.y, mid.x, mid.y);
   }
   ctx.closePath();
 }
