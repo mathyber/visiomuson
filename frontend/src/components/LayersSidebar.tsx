@@ -267,6 +267,8 @@ function EffectParamsPanel({
 
 interface Props {
   layers: Layer[];
+  globalSensitivity: number;
+  globalSmoothing: number;
   userRole?: 'user' | 'admin';
   activeLayerId?: string | null;
   onLayerSelect?: (id: string) => void;
@@ -279,7 +281,7 @@ interface Props {
 }
 
 export default function LayersSidebar({
-  layers, userRole = 'user', activeLayerId, onLayerSelect,
+  layers, globalSensitivity, globalSmoothing, userRole = 'user', activeLayerId, onLayerSelect,
   onLayerAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder,
   onImageUpload,
 }: Props) {
@@ -1198,8 +1200,8 @@ export default function LayersSidebar({
             )}
 
             <AudioSidebarSection
-              sensitivity={activeLayer.layerSensitivity ?? 1}
-              smoothing={activeLayer.layerSmoothing ?? 0.8}
+              sensitivity={activeLayer.layerSensitivity ?? globalSensitivity}
+              smoothing={activeLayer.layerSmoothing ?? globalSmoothing}
               onSensitivityChange={(value) => onLayerChange(activeLayer.id, { layerSensitivity: value })}
               onSmoothingChange={(value) => onLayerChange(activeLayer.id, { layerSmoothing: value })}
             />

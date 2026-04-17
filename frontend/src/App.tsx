@@ -914,6 +914,8 @@ export default function App() {
         <div className={`sidebar-wrapper sidebar-wrapper--right${rightSidebarOpen ? '' : ' closed'}`}>
           <LayersSidebar
             layers={layers}
+            globalSensitivity={sensitivity}
+            globalSmoothing={smoothing}
             userRole={user?.role ?? 'user'}
             activeLayerId={activeLayerId}
             onLayerSelect={setActiveLayerId}
