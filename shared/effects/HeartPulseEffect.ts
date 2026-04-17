@@ -53,15 +53,12 @@ export class HeartPulseEffect extends BaseEffect {
     const weight = typeof params.lineWidth === 'number' ? params.lineWidth : 6;
     const dashWeight = typeof params.dashWidth === 'number' ? params.dashWidth : 2;
     const glowStr = typeof params.glowIntensity === 'number' ? params.glowIntensity : 1.0;
-    
-    // --- Усиленная формула пульсации ---
-    // 1. Возводим subBass в степень 1.5, чтобы выделить только сильные удары (кик)
-    // 2. Умножаем на 180 (было 115) для большего размаха
-    // 3. Добавляем немного влияния общей энергии (energySmoothed), чтобы сердце не замирало совсем
+    const minSize = typeof params.minSize === 'number' ? params.minSize : 100;
+
     const baseSize = Math.min(width, height) * 0.15;
-    const beat = Math.pow(data.subBass, 1.5) * 180;
+    const beat = Math.pow(data.subBass, 1.5) * (minSize + 80);
     const wobble = data.energySmoothed * 40;
-    const size = Math.max(100, data.spectralFlux * baseSize + beat + wobble);
+    const size = Math.max(minSize, data.spectralFlux * baseSize + beat + wobble);
     
     const cx = width / 2;
     const cy = height / 2 - size * 0.3;
@@ -142,6 +139,11 @@ export const heartPulseDefinition = {
       type: 'number', 
       label: { en: 'Glow Strength', ru: 'Сила свечения' }, 
       default: 1.0, min: 0, max: 10, step: 0.1 
+    },
+    minSize: { 
+      type: 'number', 
+      label: { en: 'Minimum Size', ru: 'Минимальный размер' }, 
+      default: 100, min: 0, max: 1000, step: 1 
     },
   },
 } satisfies EffectDefinition;
