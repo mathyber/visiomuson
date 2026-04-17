@@ -133,6 +133,11 @@ interface AudioData {
 
   novelty: number;
   // 0-1 намёк на смену секции (flux + рост энергии).
+
+  feltImpact: number;
+  // 0-1 "ощущаемый удар" (перкуссивный импульс низа/атаки).
+  // Считается адаптивно и подходит для эффектов, где важен момент удара,
+  // а не стабильность темпа.
 }
 ```
 
@@ -165,6 +170,23 @@ if (data.spectralFlux > 0.08) {
 }
 ```
 
+**Пульс "по ощущаемому удару" (без BPM):**
+```ts
+// В классе:
+// private prevImpact = 0;
+// private pulse = 0;
+const impact = data.feltImpact;
+const rise = Math.max(0, impact - this.prevImpact);
+this.prevImpact = impact;
+
+if (impact > 0.58 && rise > 0.025) {
+  this.pulse = 1; // trigger на фронте импульса
+}
+this.pulse *= 0.72; // короткий релиз
+
+const scale = 1 + this.pulse * 0.55;
+```
+
 **Кольца от кика (subBass):**
 ```ts
 // В классе: private prevSubBass = 0; private rings: Ring[] = [];
@@ -176,6 +198,9 @@ this.prevSubBass = data.subBass;
 
 > **Живой пример** всех полей — эффект `audiofields` (`shared/effects/AudioFieldsDemoEffect.ts`).
 > Включите его в UI чтобы видеть числовые значения каждого поля в реальном времени.
+>
+> **Важно для `Heart Pulse`:** текущая реализация завязана на `feltImpact` и фронт импульса,
+> а не на `bpm`/`beatPhase`. Это уменьшает промахи на треках с плавающим или слабо выраженным темпом.
 
 ---
 
