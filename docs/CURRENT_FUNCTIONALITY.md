@@ -1,6 +1,6 @@
 # Visiomuson — Полный список функционала (для тестирования)
 
-> Документ описывает **текущее состояние** приложения на дату 2026-04-13.
+> Документ описывает **текущее состояние** приложения на дату 2026-04-17.
 > Используется как основа для регрессионного тестирования перед внесением новых изменений.
 
 ---
@@ -34,7 +34,8 @@ Visiomuson — веб-приложение для создания аудиор�
 - Кнопки auth: Login / Register / Logout
 - Выбор темы: `standard`, `light`, `blue`, `ultra-black`
 - Выбор языка: `EN` / `RU`
-- Баннер demo-режима + кнопка "Save as my copy"
+- Баннер demo-режима + кнопка "Save as my copy" для не-admin на `/demo-projects/:id`
+- Кнопка `D+ / D-` для admin в TopBar: публикация/снятие проекта в каталоге `/demo-projects`
 - Видимый storage-warning баннер для авторизованного пользователя при приближении/превышении лимита хранилища
 
 ### 2.2 Sidebar
@@ -445,7 +446,6 @@ Visiomuson — веб-приложение для создания аудиор�
 |---|---|---|
 | `/` | GET | список проектов |
 | `/` | POST | создать проект |
-| `/demo` | GET | демо-проект (без auth) |
 | `/:id` | GET | получить проект |
 | `/:id` | PUT | обновить проект |
 | `/:id` | DELETE | удалить проект + аудиофайл |
@@ -454,6 +454,15 @@ Visiomuson — веб-приложение для создания аудиор�
 | `/:id/images/:file` | GET | скачать загруженное изображение |
 | `/:id/thumbnail` | POST | загрузить миниатюру (с проверкой user storage quota) |
 | `/:id/thumbnail` | GET | скачать миниатюру |
+
+### Demo Projects (`/api/demo-projects/*`, public read-only)
+| Endpoint | Метод | Описание |
+|---|---|---|
+| `/` | GET | публичный список demo-проектов, которые опубликовал admin |
+| `/:id` | GET | получить demo-проект |
+| `/:id/audio` | GET | аудио demo-проекта |
+| `/:id/images/:file` | GET | изображение demo-проекта |
+| `/:id/thumbnail` | GET | миниатюра demo-проекта |
 
 ### Render (`/api/render/*`, все требуют auth)
 | Endpoint | Метод | Описание |
@@ -566,7 +575,7 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 | Drag & drop аудио | на Canvas или в Sidebar |
 | Fullscreen | через Browser API |
 | Auto-save | при изменениях (debounced 400ms), только при открытом проекте и auth |
-| Demo режим | демо-проект без auth, с баннером |
+| Demo режим | публичные демо-проекты на `/demo-projects`; не-admin сохраняет только в копию, admin может сохранять в исходник |
 | Loop playback | повтор трека |
 | Toast уведомления | автоскрытие ~3 сек |
 | Layer drag-and-drop | сортировка в Sidebar |
@@ -584,7 +593,7 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 | Таблица | Поля |
 |---|---|
 | `users` | id, email, passwordHash, role, banPermanent, bannedUntil, emailVerified, verification/reset fields, createdAt |
-| `projects` | id, userId, name, settings (JSON), audioPath, audioFileName, thumbnailPath, createdAt, updatedAt |
+| `projects` | id, userId, isDemoProject, name, settings (JSON), audioPath, audioFileName, thumbnailPath, createdAt, updatedAt |
 | `renderJobs` | id, userId, projectId, status, progress, retryCount, error/errorCode, outputPath, thumbnailPath, estimatedOutputBytes, createdAt, completedAt |
 | `renderPolicy` + `renderPolicyHistory` | активная render policy + история версий (rollback) |
 | `storagePolicy` + `storagePolicyHistory` | активная storage policy + история версий (rollback) |
@@ -592,11 +601,11 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 
 ---
 
-*Документ обновлён 2026-04-13 на основе анализа кода. При изменении функционала — обновлять здесь.*
+*Документ обновлён 2026-04-17 на основе анализа кода. При изменении функционала — обновлять здесь.*
 
 ---
 
-## 17. Roles, Bans, Admin Panel (2026-04-13)
+## 17. Roles, Bans, Admin Panel (2026-04-17)
 
 Кратко:
 - Добавлены роли `user` и `admin`.

@@ -309,17 +309,31 @@ async function resolveProjectImagePaths(settings: RenderSettings, userId: string
 }
 
 async function resolveProjectImagePath(url: string, userId: string | null): Promise<string> {
-  const match = url.match(/^(?:https?:\/\/[^/]+)?\/api\/projects\/([^/]+)\/images\/([^/]+)$/);
-  if (!match) return url;
-  if (!userId) throw new Error('Authentication required for project images');
-  const [, projectId, fileName] = match;
+  const privateMatch = url.match(/^(?:https?:\/\/[^/]+)?\/api\/projects\/([^/]+)\/images\/([^/]+)$/);
+  if (privateMatch) {
+    if (!userId) throw new Error('Authentication required for project images');
+    const [, projectId, fileName] = privateMatch;
+    const project = db
+      .select()
+      .from(projects)
+      .where(and(eq(projects.id, projectId), eq(projects.userId, userId)))
+      .get();
+    if (!project) throw new Error('Project not found');
+    const imagePath = join(config.uploadsDir, userId, projectId, 'images', fileName);
+    if (!existsSync(imagePath)) throw new Error('Image not found');
+    return imagePath;
+  }
+
+  const demoMatch = url.match(/^(?:https?:\/\/[^/]+)?\/api\/demo-projects\/([^/]+)\/images\/([^/]+)$/);
+  if (!demoMatch) return url;
+  const [, projectId, fileName] = demoMatch;
   const project = db
-    .select()
+    .select({ id: projects.id, userId: projects.userId, isDemoProject: projects.isDemoProject })
     .from(projects)
-    .where(and(eq(projects.id, projectId), eq(projects.userId, userId)))
+    .where(eq(projects.id, projectId))
     .get();
-  if (!project) throw new Error('Project not found');
-  const imagePath = join(config.uploadsDir, userId, projectId, 'images', fileName);
+  if (!project || !project.isDemoProject) throw new Error('Project not found');
+  const imagePath = join(config.uploadsDir, project.userId, projectId, 'images', fileName);
   if (!existsSync(imagePath)) throw new Error('Image not found');
   return imagePath;
 }

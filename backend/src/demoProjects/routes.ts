@@ -1,0 +1,176 @@
+import type { FastifyInstance } from 'fastify';
+import { and, desc, eq } from 'drizzle-orm';
+import { existsSync, createReadStream } from 'fs';
+import { basename, extname, join } from 'path';
+import { db } from '../db/client.js';
+import { projects, users } from '../db/schema.js';
+import { config } from '../config.js';
+
+interface DemoProjectSettings {
+  layers?: Array<Record<string, unknown>>;
+  [key: string]: unknown;
+}
+
+export default async function demoProjectRoutes(app: FastifyInstance): Promise<void> {
+  app.get('/', async (_request, reply) => {
+    const rows = db
+      .select({
+        id: projects.id,
+        name: projects.name,
+        audioFileName: projects.audioFileName,
+        thumbnailPath: projects.thumbnailPath,
+        createdAt: projects.createdAt,
+        updatedAt: projects.updatedAt,
+      })
+      .from(projects)
+      .innerJoin(users, eq(users.id, projects.userId))
+      .where(and(eq(projects.isDemoProject, true), eq(users.role, 'admin')))
+      .orderBy(desc(projects.updatedAt))
+      .all();
+
+    return reply.send({
+      items: rows.map((row) => ({
+        id: row.id,
+        name: row.name,
+        audioFileName: row.audioFileName,
+        thumbnailUrl: row.thumbnailPath ? `/api/demo-projects/${row.id}/thumbnail` : undefined,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+      })),
+      nextCursor: null,
+    });
+  });
+
+  app.get<{ Params: { id: string } }>('/:id', async (request, reply) => {
+    const project = findDemoProject(request.params.id);
+    if (!project) return reply.status(404).send({ error: 'Project not found' });
+
+    const settings = rewriteDemoImageUrls(safeParseJson(project.settings), project.id);
+    return reply.send({
+      id: project.id,
+      name: project.name,
+      audioFileName: project.audioFileName,
+      audioUrl: project.audioPath ? `/api/demo-projects/${project.id}/audio` : undefined,
+      thumbnailUrl: project.thumbnailPath ? `/api/demo-projects/${project.id}/thumbnail` : undefined,
+      settings,
+      createdAt: project.createdAt,
+      updatedAt: project.updatedAt,
+    });
+  });
+
+  app.get<{ Params: { id: string } }>('/:id/audio', async (request, reply) => {
+    const project = findDemoProject(request.params.id);
+    if (!project) return reply.status(404).send({ error: 'Project not found' });
+    if (!project.audioPath || !existsSync(project.audioPath)) return reply.status(404).send({ error: 'Audio not found' });
+
+    const stream = createReadStream(project.audioPath);
+    stream.on('error', () => {});
+    return reply
+      .header('Content-Type', audioContentTypeForExt(extname(project.audioPath)))
+      .header('Cache-Control', 'public, max-age=600')
+      .send(stream);
+  });
+
+  app.get<{ Params: { id: string; imageId: string } }>('/:id/images/:imageId', async (request, reply) => {
+    const project = findDemoProject(request.params.id);
+    if (!project) return reply.status(404).send({ error: 'Project not found' });
+
+    const safeName = basename(request.params.imageId);
+    const imagePath = join(config.uploadsDir, project.userId, project.id, 'images', safeName);
+    if (!existsSync(imagePath)) return reply.status(404).send({ error: 'Image not found' });
+
+    const stream = createReadStream(imagePath);
+    stream.on('error', () => {});
+    return reply
+      .header('Content-Type', contentTypeForExt(extname(safeName)))
+      .header('Cache-Control', 'public, max-age=600')
+      .send(stream);
+  });
+
+  app.get<{ Params: { id: string } }>('/:id/thumbnail', async (request, reply) => {
+    const project = findDemoProject(request.params.id);
+    if (!project || !project.thumbnailPath || !existsSync(project.thumbnailPath)) {
+      return reply.status(404).send({ error: 'Thumbnail not found' });
+    }
+
+    const stream = createReadStream(project.thumbnailPath);
+    stream.on('error', () => {});
+    return reply
+      .header('Content-Type', 'image/jpeg')
+      .header('Cache-Control', 'public, max-age=600')
+      .send(stream);
+  });
+}
+
+function findDemoProject(id: string) {
+  return db
+    .select({
+      id: projects.id,
+      userId: projects.userId,
+      name: projects.name,
+      audioFileName: projects.audioFileName,
+      audioPath: projects.audioPath,
+      thumbnailPath: projects.thumbnailPath,
+      settings: projects.settings,
+      createdAt: projects.createdAt,
+      updatedAt: projects.updatedAt,
+    })
+    .from(projects)
+    .innerJoin(users, eq(users.id, projects.userId))
+    .where(and(eq(projects.id, id), eq(projects.isDemoProject, true), eq(users.role, 'admin')))
+    .get();
+}
+
+function safeParseJson(value: string | null | undefined): DemoProjectSettings {
+  if (!value) return {};
+  try {
+    const parsed = JSON.parse(value);
+    return parsed && typeof parsed === 'object' ? parsed as DemoProjectSettings : {};
+  } catch {
+    return {};
+  }
+}
+
+function rewriteDemoImageUrls(settings: DemoProjectSettings, projectId: string): DemoProjectSettings {
+  if (!Array.isArray(settings.layers)) return settings;
+  const sourcePrefix = `/api/projects/${projectId}/images/`;
+  const targetPrefix = `/api/demo-projects/${projectId}/images/`;
+
+  return {
+    ...settings,
+    layers: settings.layers.map((layer) => {
+      if (!layer || typeof layer !== 'object') return layer;
+      const current = typeof layer.imageDataUrl === 'string' ? layer.imageDataUrl : '';
+      if (!current || !current.includes(sourcePrefix)) return layer;
+      return {
+        ...layer,
+        imageDataUrl: current.replace(sourcePrefix, targetPrefix),
+      };
+    }),
+  };
+}
+
+function contentTypeForExt(ext: string): string {
+  switch (ext.toLowerCase()) {
+    case '.png': return 'image/png';
+    case '.jpg':
+    case '.jpeg': return 'image/jpeg';
+    case '.webp': return 'image/webp';
+    case '.gif': return 'image/gif';
+    case '.svg': return 'image/svg+xml';
+    default: return 'application/octet-stream';
+  }
+}
+
+function audioContentTypeForExt(ext: string): string {
+  switch (ext.toLowerCase()) {
+    case '.mp3': return 'audio/mpeg';
+    case '.wav': return 'audio/wav';
+    case '.flac': return 'audio/flac';
+    case '.ogg': return 'audio/ogg';
+    case '.aac': return 'audio/aac';
+    case '.m4a':
+    case '.mp4': return 'audio/mp4';
+    default: return 'application/octet-stream';
+  }
+}

@@ -19,6 +19,9 @@ interface Props {
   isDemo?: boolean;
   isRecording: boolean;
   recDurationMs: number;
+  canToggleDemoProject?: boolean;
+  isPublishedDemo?: boolean;
+  onToggleDemoProject?: () => Promise<void>;
 }
 
 function formatRecDuration(ms: number): string {
@@ -38,6 +41,9 @@ export default function ProjectTopBarActions({
   isDemo,
   isRecording,
   recDurationMs,
+  canToggleDemoProject,
+  isPublishedDemo,
+  onToggleDemoProject,
 }: Props) {
   const { t } = useT();
   const { user } = useAuth();
@@ -96,6 +102,16 @@ export default function ProjectTopBarActions({
       setProjects(updated);
     } catch (err: any) {
       showToast(t(err?.message ?? 'saveError'), 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleToggleDemo = async () => {
+    if (!onToggleDemoProject) return;
+    setSaving(true);
+    try {
+      await onToggleDemoProject();
     } finally {
       setSaving(false);
     }
@@ -182,6 +198,16 @@ export default function ProjectTopBarActions({
         <button className="btn-icon" onClick={() => { onProjectClear(); setProjectsOpen(false); }} title={t('newProject')}>
           <FilePlus size={15} />
         </button>
+        {canToggleDemoProject && (
+          <button
+            className="btn-icon"
+            disabled={saving}
+            title={isPublishedDemo ? t('demoUnpublishFromCatalog') : t('demoPublishToCatalog')}
+            onClick={handleToggleDemo}
+          >
+            {isPublishedDemo ? 'D-' : 'D+'}
+          </button>
+        )}
         <button
           className="btn-icon"
           disabled={saving}

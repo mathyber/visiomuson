@@ -20,6 +20,16 @@
   - top warning banner when usage is near/exceeds configured threshold
 - On quota overflow backend returns `429` with `errorCode: STORAGE_QUOTA_EXCEEDED` for uploads and new server renders.
 
+## Demo Projects (Admin-curated)
+
+- Legacy public demo route `/projects/demo` is removed.
+- Public demo catalog is available at `/demo-projects`.
+- Admin can publish/unpublish any project to this catalog from editor top bar (`D+` / `D-`).
+- Any user (including guest) can open demo project via `/demo-projects/:demoProjectId` and edit it.
+- Save behavior:
+  - non-admin: save creates personal copy (same UX as former demo flow),
+  - admin: save updates the source demo project directly.
+
 
 ## Запуск
 

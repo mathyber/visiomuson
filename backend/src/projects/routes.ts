@@ -24,6 +24,7 @@ import { applyStorageDelta, checkStorageQuota, getFileSizeBytes } from '../stora
 interface ProjectBody {
   name?: string;
   settings?: Record<string, unknown>;
+  isDemoProject?: boolean;
 }
 
 interface ProjectListQuery {
@@ -65,6 +66,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       id: p.id,
       name: p.name,
       audioFileName: p.audioFileName,
+      isDemoProject: p.isDemoProject,
       thumbnailUrl: p.thumbnailPath ? `/api/projects/${p.id}/thumbnail` : undefined,
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
@@ -81,7 +83,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
   // POST / — create project
   app.post<{ Body: ProjectBody }>('/', async (request, reply) => {
     const userId = request.userId!;
-    const { name = 'Untitled', settings = {} } = request.body ?? {};
+    const { name = 'Untitled', settings = {}, isDemoProject } = request.body ?? {};
 
     const countRow = db
       .select({ count: sql<number>`count(*)` })
@@ -108,6 +110,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
         userId,
         name: String(name),
         settings: JSON.stringify(settings),
+        isDemoProject: request.userRole === 'admin' ? Boolean(isDemoProject) : false,
         createdAt: now,
         updatedAt: now,
       })
@@ -119,6 +122,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       id: project.id,
       name: project.name,
       audioFileName: project.audioFileName,
+      isDemoProject: project.isDemoProject,
       settings: safeParseJson(project.settings),
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
@@ -142,6 +146,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       id: project.id,
       name: project.name,
       audioFileName: project.audioFileName,
+      isDemoProject: project.isDemoProject,
       settings: safeParseJson(project.settings),
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
@@ -169,6 +174,9 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     const patch: Partial<typeof existing> = { updatedAt: Date.now() };
     if (name !== undefined) patch.name = String(name);
     if (settings !== undefined) patch.settings = JSON.stringify(settings);
+    if (request.userRole === 'admin' && typeof request.body?.isDemoProject === 'boolean') {
+      patch.isDemoProject = request.body.isDemoProject;
+    }
 
     db.update(projects)
       .set(patch)
@@ -199,6 +207,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       id: updated.id,
       name: updated.name,
       audioFileName: updated.audioFileName,
+      isDemoProject: updated.isDemoProject,
       settings: safeParseJson(updated.settings),
       createdAt: updated.createdAt,
       updatedAt: updated.updatedAt,

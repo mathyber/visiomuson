@@ -52,7 +52,7 @@ function audioExtensionFromMime(mimeType: string): string {
 
 export default function App() {
   const { showToast } = useToast();
-  const { projectId } = useParams<{ projectId: string }>();
+  const { projectId, demoProjectId } = useParams<{ projectId: string; demoProjectId: string }>();
   const navigate = useNavigate();
   // Imperative refs — audio engine lives outside React
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -161,6 +161,7 @@ export default function App() {
   } = useRenderStatus();
 
   const { user, loading: authLoading } = useAuth();
+  const canEditDemoProject = user?.role === 'admin';
 
   useEffect(() => {
     if (authLoading) return;
@@ -636,7 +637,7 @@ export default function App() {
     if (project.audioFileName) {
       const am = audioManagerRef.current;
       if (am) {
-        const url = `/api/projects/${project.id}/audio`;
+        const url = project.audioUrl ?? `/api/projects/${project.id}/audio`;
         const name = project.audioFileName.replace(/\.[^/.]+$/, '');
         loadedUrlRef.current = url;
         loadedUrlTrackNameRef.current = name;
@@ -676,7 +677,9 @@ export default function App() {
 
   useProjectRouting({
     projectId,
+    demoProjectId,
     authLoading,
+    canEditDemoProject,
     user,
     currentProject,
     onProjectLoad: handleProjectLoad,
@@ -711,6 +714,14 @@ export default function App() {
       .then(blob => api.projects.uploadThumbnail(project.id, blob))
       .catch(() => {});
   }, [user, buildProjectSettings, ensureProjectForSave, uploadInlineImages, showToast, t, markPristine]);
+
+  const handleToggleDemoProject = useCallback(async () => {
+    if (!user || user.role !== 'admin' || !currentProject?.id) return;
+    const updated = await api.projects.update(currentProject.id, {
+      isDemoProject: !Boolean(currentProject.isDemoProject),
+    });
+    setCurrentProject(updated);
+  }, [user, currentProject]);
 
   const handleAutoSave = useCallback(async () => {
     if (!isDirtyRef.current || !currentProject || !user || isDemoModeRef.current) return;
@@ -794,7 +805,7 @@ export default function App() {
   }, [resetProjectContext]);
 
   useEffect(() => {
-    if (authLoading || user || projectId === 'demo') return;
+    if (authLoading || user || demoProjectId) return;
     if (projectId) {
       resetProjectContext({ navigateToNew: true, replace: true });
       return;
@@ -802,7 +813,7 @@ export default function App() {
     if (currentProject) {
       resetProjectContext();
     }
-  }, [authLoading, user, projectId, currentProject, resetProjectContext]);
+  }, [authLoading, user, projectId, demoProjectId, currentProject, resetProjectContext]);
 
   return (
     <div id="app">
@@ -817,6 +828,9 @@ export default function App() {
           isDemo={isDemoMode}
           isRecording={isRecording}
           recDurationMs={recDurationMs}
+          canToggleDemoProject={Boolean(user && user.role === 'admin' && currentProject?.id)}
+          isPublishedDemo={Boolean(currentProject?.isDemoProject)}
+          onToggleDemoProject={handleToggleDemoProject}
         />
       </TopBarSlot>
       <div id="main">

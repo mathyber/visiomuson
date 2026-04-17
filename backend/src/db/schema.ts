@@ -27,6 +27,7 @@ export const projects = sqliteTable('projects', {
   userId: text('user_id')
     .notNull()
     .references(() => users.id),
+  isDemoProject: integer('is_demo_project', { mode: 'boolean' }).notNull().default(false),
   name: text('name').notNull().default('Untitled'),
   audioFileName: text('audio_file_name'),
   audioPath: text('audio_path'),

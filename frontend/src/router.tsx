@@ -16,6 +16,7 @@ const CookiesPage = lazy(() => import('./pages/CookiesPage.js'));
 const CopyrightPage = lazy(() => import('./pages/CopyrightPage.js'));
 const DataRightsPage = lazy(() => import('./pages/DataRightsPage.js'));
 const SecurityPage = lazy(() => import('./pages/SecurityPage.js'));
+const DemoProjectsPage = lazy(() => import('./pages/DemoProjectsPage.js'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage.js'));
 
 function withSuspense(element: React.ReactNode) {
@@ -100,6 +101,14 @@ const router = createBrowserRouter([
       },
       {
         path: '/projects/:projectId',
+        element: withSuspense(<App />),
+      },
+      {
+        path: '/demo-projects',
+        element: withSuspense(<DemoProjectsPage />),
+      },
+      {
+        path: '/demo-projects/:demoProjectId',
         element: withSuspense(<App />),
       },
       {

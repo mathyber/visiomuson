@@ -124,6 +124,7 @@ app.get('/api/config', async () => ({
 await app.register((await import('./auth/routes.js')).default, { prefix: '/api/auth' });
 await app.register((await import('./admin/routes.js')).default, { prefix: '/api/admin' });
 await app.register((await import('./projects/routes.js')).default, { prefix: '/api/projects' });
+await app.register((await import('./demoProjects/routes.js')).default, { prefix: '/api/demo-projects' });
 await app.register((await import('./render/routes.js')).default, { prefix: '/api/render' });
 await app.register((await import('./storage/routes.js')).default, { prefix: '/api/storage' });
 
@@ -152,58 +153,6 @@ app.get('/api/readiness', async (_request, reply) => {
 
   return reply.send({ ok: true, checks });
 });
-
-// Public demo project — no auth required, read-only
-app.get('/api/projects/demo', async () => ({
-  id: 'demo',
-  name: 'Demo',
-  audioFileName: undefined,
-  createdAt: 0,
-  updatedAt: 0,
-  settings: {
-    backgroundColor: '#060615',
-    sensitivity: 1.1,
-    smoothing: 0.82,
-    aspectRatio: '16:9',
-    transform: { rotation: 0, mirrorX: false, mirrorY: false, offsetX: 0, offsetY: 0, scale: 1, scaleX: 1, scaleY: 1 },
-    layers: [
-      // — background: hypnotic vortex, scaled up, low opacity
-      { id: 'demo-1', layerType: 'effect', effect: 'hypnovortex', palette: 'synthwave', opacity: 0.38, blendMode: 'screen', visible: true,
-        transform: { rotation: 0, mirrorX: false, mirrorY: false, offsetX: 0, offsetY: 0, scale: 1.4, scaleX: 1, scaleY: 1 } },
-      // — atmospheric color smoke
-      { id: 'demo-2', layerType: 'effect', effect: 'colorsmoke', palette: 'fire', opacity: 0.55, blendMode: 'screen', visible: true,
-        transform: { rotation: 0, mirrorX: false, mirrorY: false, offsetX: 0, offsetY: 0, scale: 1, scaleX: 1, scaleY: 1 } },
-      // — tunnel depth effect
-      { id: 'demo-3', layerType: 'effect', effect: 'tunnelribbons', palette: 'ocean', opacity: 0.42, blendMode: 'screen', visible: true,
-        transform: { rotation: 0, mirrorX: false, mirrorY: false, offsetX: 0, offsetY: 0, scale: 1, scaleX: 1, scaleY: 1 } },
-      // — circular spectrum ring, slightly scaled down so it fits inside
-      { id: 'demo-4', layerType: 'effect', effect: 'circular', palette: 'neon', opacity: 0.8, blendMode: 'screen', visible: true,
-        transform: { rotation: 0, mirrorX: false, mirrorY: false, offsetX: 0, offsetY: 0, scale: 0.72, scaleX: 1, scaleY: 1 } },
-      // — spectrum bars (audio-reactive)
-      { id: 'demo-5', layerType: 'effect', effect: 'spectrum', palette: 'neon', opacity: 0.88, blendMode: 'screen', visible: true,
-        transform: { rotation: 0, mirrorX: false, mirrorY: false, offsetX: 0, offsetY: 0, scale: 1, scaleX: 1, scaleY: 1 } },
-      // — waveform (hidden — shows the layer system)
-      { id: 'demo-6', layerType: 'effect', effect: 'waveform', palette: 'synthwave', opacity: 0.5, blendMode: 'screen', visible: false,
-        transform: { rotation: 0, mirrorX: false, mirrorY: false, offsetX: 0, offsetY: 0, scale: 1, scaleX: 1, scaleY: 1 } },
-      // — fire (hidden — toggle it on to see!)
-      { id: 'demo-7', layerType: 'effect', effect: 'fire', palette: 'fire', opacity: 0.55, blendMode: 'lighter', visible: false,
-        transform: { rotation: 0, mirrorX: false, mirrorY: false, offsetX: 0, offsetY: 0, scale: 1, scaleX: 1, scaleY: 1 } },
-      // — neon grid (hidden)
-      { id: 'demo-8', layerType: 'effect', effect: 'neongrid', palette: 'ocean', opacity: 0.3, blendMode: 'screen', visible: false,
-        transform: { rotation: 0, mirrorX: false, mirrorY: false, offsetX: 0, offsetY: 0, scale: 1, scaleX: 1, scaleY: 1 } },
-      // — logo image (visiomuson wordmark, white SVG)
-      { id: 'demo-9', layerType: 'image', imageDataUrl: VISIOMUSON_LOGO_PNG, imageName: 'visiomuson.png',
-        fit: 'contain', pulse: true, pulseIntensity: 0.2, opacity: 0.92, blendMode: 'source-over', visible: true,
-        transform: { rotation: 0, mirrorX: false, mirrorY: false, offsetX: 0, offsetY: -15, scale: 0.55, scaleX: 1, scaleY: 1 } },
-      // — subtitle text
-      { id: 'demo-10', layerType: 'text', text: 'drop audio · press play', fontFamily: 'Arial', fontSize: 22, fontWeight: 'normal', fontStyle: 'normal',
-        textColor: '#8888cc', textAlign: 'center', textDecoration: 'none',
-        textStrokeEnabled: false, textStrokeColor: '#000000', textStrokeWidth: 3, textStrokeOpacity: 1,
-        pulse: false, pulseIntensity: 0, opacity: 0.7, blendMode: 'source-over', visible: true,
-        transform: { rotation: 0, mirrorX: false, mirrorY: false, offsetX: 0, offsetY: 18, scale: 1, scaleX: 1, scaleY: 1 } },
-    ],
-  },
-}));
 
 // Serve built frontend (same-origin) when available
 if (hasFrontendBuild) {

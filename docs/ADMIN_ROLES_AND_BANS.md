@@ -52,6 +52,7 @@
 - редактировать render policy с историей и rollback
 - редактировать storage policy (`maxStorageBytesPerUser`, `warnAtPercent`) с историей и rollback
 - при вводе `maxStorageBytesPerUser` (в байтах) UI показывает преобразование в GB и MB
+- публиковать/снимать проекты в публичном demo-каталоге `/demo-projects` через кнопку `D+ / D-` в TopBar редактора
 
 Ограничения безопасности:
 
@@ -104,6 +105,7 @@
 - Миграция render policy: `backend/migrations/0005_render_policy.sql`
 - Миграция storage quota/policy: `backend/migrations/0008_storage_quota.sql`
 - Миграция admin backup OTP: `backend/migrations/0009_admin_backup_otp.sql`
+- Миграция demo-проектов: `backend/migrations/0010_demo_projects.sql`
 - Проверка доступа/банов: `backend/src/auth/middleware.ts`, `backend/src/auth/userAccess.ts`
 - Auth-роуты (login/refresh/me): `backend/src/auth/routes.ts`
 - Admin API: `backend/src/admin/routes.ts`
@@ -111,6 +113,7 @@
 - Админ-таб в UI: `frontend/src/pages/app/AdminUsersTab.tsx`
 - Storage policy таб в UI: `frontend/src/pages/app/AdminStoragePolicyTab.tsx`
 - Backup таб в UI: `frontend/src/pages/app/AdminBackupTab.tsx`
+- Публичный demo API: `backend/src/demoProjects/routes.ts`
 - Render policy сервис: `backend/src/render/policy.ts`
 - Storage policy сервис: `backend/src/storage/policy.ts`
 - Storage usage/quota сервис: `backend/src/storage/stats.ts`

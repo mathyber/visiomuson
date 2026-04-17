@@ -317,6 +317,10 @@ export const api = {
       });
     },
   },
+  demoProjects: {
+    list: () => request<ProjectListResponse>('/api/demo-projects').then(data => data.items),
+    get: (id: string) => request<Project>(`/api/demo-projects/${id}`),
+  },
   render: {
     start: (audioFile: File | null, settings: RenderSettings, meta?: { projectId?: string | null }) => {
       const form = new FormData();
@@ -593,6 +597,7 @@ export interface ProjectSummary {
   id: string;
   name: string;
   audioFileName?: string;
+  isDemoProject?: boolean;
   thumbnailUrl?: string;
   createdAt: number;
   updatedAt: number;
@@ -646,6 +651,7 @@ export type RenderListResponse = PaginatedResponse<RenderListItem>;
 export type AdminRenderListResponse = PaginatedResponse<AdminRenderListItem>;
 
 export interface Project extends ProjectSummary {
+  audioUrl?: string;
   settings: ProjectSettings;
 }
 

@@ -84,7 +84,10 @@ export default function RootLayout() {
     setShowAuthModal(true);
   };
   const hideTopBar = location.pathname === '/';
-  const canShowEditorHotkeys = location.pathname === '/new' || location.pathname.startsWith('/projects/');
+  const canShowEditorHotkeys =
+    location.pathname === '/new' ||
+    location.pathname.startsWith('/projects/') ||
+    location.pathname.startsWith('/demo-projects/');
   const showStorageWarning = Boolean(
     user &&
     storageUsage &&

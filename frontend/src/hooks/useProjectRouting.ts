@@ -4,7 +4,9 @@ import { api, type Project, type User } from '../api/client.js';
 
 interface Params {
   projectId?: string;
+  demoProjectId?: string;
   authLoading: boolean;
+  canEditDemoProject: boolean;
   user: User | null;
   currentProject: Project | null;
   onProjectLoad: (project: Project) => Promise<void>;
@@ -16,7 +18,9 @@ interface Params {
 
 export function useProjectRouting({
   projectId,
+  demoProjectId,
   authLoading,
+  canEditDemoProject,
   user,
   currentProject,
   onProjectLoad,
@@ -33,30 +37,34 @@ export function useProjectRouting({
 
   useEffect(() => {
     if (!currentProject) return;
-    const path = `/projects/${currentProject.id}`;
+    const path = demoProjectId && currentProject.id === demoProjectId
+      ? `/demo-projects/${currentProject.id}`
+      : `/projects/${currentProject.id}`;
     if (window.location.pathname !== path) {
       navigate(path, { replace: true });
     }
-  }, [currentProject, navigate]);
+  }, [currentProject, navigate, demoProjectId]);
 
   useEffect(() => {
-    if (!projectId || urlProjectAttemptedRef.current) return;
+    if (urlProjectAttemptedRef.current) return;
+    if (!projectId && !demoProjectId) return;
 
-    if (projectId === 'demo') {
+    if (demoProjectId) {
       urlProjectAttemptedRef.current = true;
       onProjectLoadingChange?.(true);
-      api.projects.get('demo')
+      api.demoProjects.get(demoProjectId)
         .then(async (project) => {
           await onProjectLoad(project);
-          onDemoModeChange(true);
+          onDemoModeChange(!canEditDemoProject);
         })
-        .catch(() => navigate('/new', { replace: true }))
+        .catch(() => navigate('/demo-projects', { replace: true }))
         .finally(() => onProjectLoadingChange?.(false));
       return;
     }
 
     if (authLoading) return;
     if (!user) return;
+    if (!projectId) return;
 
     urlProjectAttemptedRef.current = true;
     onProjectLoadingChange?.(true);
@@ -64,5 +72,5 @@ export function useProjectRouting({
       .then((project) => onProjectLoad(project))
       .catch(() => navigate('/new', { replace: true }))
       .finally(() => onProjectLoadingChange?.(false));
-  }, [authLoading, user, projectId, onProjectLoad, onProjectLoadingChange, onDemoModeChange, navigate]);
+  }, [authLoading, user, projectId, demoProjectId, canEditDemoProject, onProjectLoad, onProjectLoadingChange, onDemoModeChange, navigate]);
 }
