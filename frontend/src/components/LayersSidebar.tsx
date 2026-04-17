@@ -194,13 +194,17 @@ function EffectParamsPanel({
       {Object.entries(schema).map(([key, def]) => {
         const value = current[key];
         if (def.type === 'number') {
+          const numericValue = typeof value === 'number' && Number.isFinite(value) ? value : def.default;
           if (def.ui === 'input') {
-            const numericValue = typeof value === 'number' && Number.isFinite(value) ? value : def.default;
             return (
               <div key={key} className="sb-slider-row">
                 <span className="sb-slider-label">
                   <span>{def.label[lang]}</span>
-                  <span>{String(numericValue)}</span>
+                  <SliderValueWithReset
+                    value={String(numericValue)}
+                    title={t('resetTransform')}
+                    onReset={() => set(key, def.default)}
+                  />
                 </span>
                 <input
                   className="sb-param-number-input"
@@ -220,9 +224,15 @@ function EffectParamsPanel({
             );
           }
           return (
-            <SliderRange key={key} label={def.label[lang]} valueDisplay={String(value)}
+            <SliderRange key={key} label={def.label[lang]} valueDisplay={
+              <SliderValueWithReset
+                value={String(numericValue)}
+                title={t('resetTransform')}
+                onReset={() => set(key, def.default)}
+              />
+            }
               min={def.min} max={def.max} step={def.step ?? 1}
-              value={value as number} onChange={(v) => set(key, v)}
+              value={numericValue} onChange={(v) => set(key, v)}
             />
           );
         }
