@@ -219,6 +219,8 @@ export function useRenderAndRecording(params: Params) {
           layers: s.layers,
           transform: s.transform,
           backgroundColor: s.backgroundColor,
+          sensitivity,
+          smoothing,
           timelineMode: timelineModeRef.current,
         },
         [offscreen],
@@ -226,7 +228,7 @@ export function useRenderAndRecording(params: Params) {
       recordingWorkerRef.current = worker;
 
       const interval = setInterval(() => {
-        const data = audioManagerRef.current?.getAnalyser()?.getAudioData(recordFps);
+        const data = audioManagerRef.current?.getAnalyser()?.getRawAudioData(recordFps);
         if (data) {
           recordingWorkerRef.current?.postMessage({ type: 'audioData', data, currentTime: currentTimeRef.current });
         }
@@ -262,6 +264,8 @@ export function useRenderAndRecording(params: Params) {
     aspectRatio,
     recordFps,
     visualSettingsRef,
+    sensitivity,
+    smoothing,
     timelineModeRef,
     currentTimeRef,
     recorderRef,

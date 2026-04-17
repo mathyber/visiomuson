@@ -44,8 +44,6 @@ function mixToMono(buf: AudioBuffer): Float32Array {
 async function analyzeFrames(
   buf: AudioBuffer,
   fps: number,
-  sensitivity: number,
-  smoothing: number,
 ): Promise<AudioData[]> {
   const mono = mixToMono(buf);
   const total = Math.ceil((mono.length / buf.sampleRate) * fps);
@@ -61,7 +59,7 @@ async function analyzeFrames(
       frameSamples[k] = idx >= 0 && idx < mono.length ? mono[idx] : 0;
     }
 
-    frames[i] = analyzeFrameFromSamples(frameSamples, buf.sampleRate, fps, sensitivity, smoothing, state);
+    frames[i] = analyzeFrameFromSamples(frameSamples, buf.sampleRate, fps, 1, 0, state);
 
     // Yield every 200 frames to keep the page responsive
     if (i % 200 === 199) await new Promise<void>(r => setTimeout(r, 0));
@@ -102,7 +100,7 @@ export async function startOfflineRender(
     const resampled = await resampleTo48k(audioBuf);
 
     // 3. Frame-by-frame audio analysis (shared implementation)
-    const frameDataList = await analyzeFrames(resampled, settings.fps, settings.sensitivity, settings.smoothing);
+    const frameDataList = await analyzeFrames(resampled, settings.fps);
     const range = normalizeRenderRange({
       requestedStartSec: settings.renderStartSec,
       requestedEndSec: settings.renderEndSec,
@@ -162,6 +160,8 @@ export async function startOfflineRender(
         layers: settings.layers,
         transform: settings.transform,
         backgroundColor: settings.backgroundColor,
+        sensitivity: settings.sensitivity,
+        smoothing: settings.smoothing,
         removeWatermark: settings.removeWatermark ?? false,
         timelineMode: settings.timelineMode ?? false,
       },

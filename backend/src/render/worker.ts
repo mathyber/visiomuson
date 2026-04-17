@@ -14,6 +14,7 @@ import type { EffectState } from '@shared/effects/BaseEffect.js';
 import { getPalette } from './palettes.js';
 import type { PaletteName } from './palettes.js';
 import { normalizeRenderRange } from '@shared/renderRange.js';
+import { applyAudioSettings, hasDistinctLayerAudioSettings } from '@shared/renderUtils.js';
 
 export type { RenderSettings };
 
@@ -152,6 +153,8 @@ function runPreSimulation(
   numWorkers: number,
   frameDataList: AudioData[],
   layers: RenderSettings['layers'],
+  sensitivity: number,
+  smoothing: number,
   ssWidth: number,
   ssHeight: number,
 ): {
@@ -208,6 +211,8 @@ function runPreSimulation(
 
   // Build sim instances
   const simInstances = new Map<EffectName, ReturnType<typeof createEffectInstance>>();
+  const layerPrevAudio = new Map<string, AudioData>();
+  let globalPrevAudio: AudioData | null = null;
   for (const layer of layers) {
     const eName = (layer.effect ?? '') as EffectName;
     if (STATEFUL_EFFECT_NAMES.has(eName) && !simInstances.has(eName)) {
@@ -232,16 +237,31 @@ function runPreSimulation(
     captureStates(captures, 'boundary', frame);
 
     // Tick all stateful effects
-    const frameData = frameDataList[frame];
+    const rawFrameData = frameDataList[frame];
+    const globalFrameData = applyAudioSettings(rawFrameData, sensitivity, smoothing, globalPrevAudio ?? undefined);
+    globalPrevAudio = globalFrameData;
     for (const layer of layers) {
       const eName = (layer.effect ?? '') as EffectName;
       const inst = simInstances.get(eName);
       if (inst) {
+        const layerFrameData = hasDistinctLayerAudioSettings(layer, sensitivity, smoothing)
+          ? applyAudioSettings(
+            rawFrameData,
+            layer.layerSensitivity ?? sensitivity,
+            layer.layerSmoothing ?? smoothing,
+            layerPrevAudio.get(layer.id),
+          )
+          : globalFrameData;
+        if (hasDistinctLayerAudioSettings(layer, sensitivity, smoothing)) {
+          layerPrevAudio.set(layer.id, layerFrameData);
+        } else {
+          layerPrevAudio.delete(layer.id);
+        }
         const colors = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
           : getPalette(layer.palette as PaletteName);
         const effectParams = { ...getEffectDefaults(eName), ...layer.effectParams };
-        inst.tick(frameData, lw, lh, colors, effectParams);
+        inst.tick(layerFrameData, lw, lh, colors, effectParams);
       }
     }
 
@@ -510,8 +530,6 @@ export async function runRenderJob(
       pcm,
       sampleRate,
       settings.fps,
-      settings.sensitivity,
-      settings.smoothing,
     );
     checkCancelled();
 
@@ -621,7 +639,7 @@ export async function runRenderJob(
 
           w.postMessage({
             type: 'init',
-            ssWidth, ssHeight, fps, layers, transform, backgroundColor,
+            ssWidth, ssHeight, fps, sensitivity: settings.sensitivity, smoothing: settings.smoothing, layers, transform, backgroundColor,
             removeWatermark: !!removeWatermark,
             timelineMode: !!timelineMode,
           });
@@ -646,7 +664,7 @@ export async function runRenderJob(
         presimBoundaryStates = saved.boundaryStates;
         presimWarmupStartStates = saved.warmupStartStates;
       } else {
-        const result = runPreSimulation(segments, numWorkers, frameDataList, layers, ssWidth, ssHeight);
+        const result = runPreSimulation(segments, numWorkers, frameDataList, layers, settings.sensitivity, settings.smoothing, ssWidth, ssHeight);
         presimBoundaryStates = result.boundaryStates;
         presimWarmupStartStates = result.warmupStartStates;
         mkdirSync(dirname(presimPath), { recursive: true });

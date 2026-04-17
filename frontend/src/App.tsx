@@ -248,7 +248,8 @@ export default function App() {
 
     const viz = new VisualizerEngine(canvas);
     visualizerRef.current = viz;
-    viz.setAudioDataSource(() => audioManagerRef.current?.getAnalyser()?.getAudioData(30) ?? null);
+    viz.setAudioDataSource(() => audioManagerRef.current?.getAnalyser()?.getRawAudioData(30) ?? null);
+    viz.setAudioSettings(sensitivity, smoothing);
     viz.start();
     return () => { viz.destroy(); visualizerRef.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -272,6 +273,11 @@ export default function App() {
   useEffect(() => {
     visualizerRef.current?.setPreviewWidth(previewWidth);
   }, [previewWidth]);
+  useEffect(() => {
+    visualizerRef.current?.setAudioSettings(sensitivity, smoothing);
+    previewWorkerRef.current?.postMessage({ type: 'setAudioSettings', sensitivity, smoothing });
+    recWorkerRef.current?.postMessage({ type: 'setAudioSettings', sensitivity, smoothing });
+  }, [sensitivity, smoothing]);
   useEffect(() => {
     visualizerRef.current?.setTimelineMode(timelineMode);
     previewWorkerRef.current?.postMessage({ type: 'setTimelineMode', timelineMode });

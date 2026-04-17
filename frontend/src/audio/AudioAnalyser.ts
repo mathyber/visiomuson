@@ -9,6 +9,7 @@ export class AudioAnalyser {
   private outputGain: GainNode;
   private timeDomainData: Float32Array<ArrayBuffer>;
   private analyzerState = createAnalyzerState();
+  private rawAnalyzerState = createAnalyzerState();
   private sensitivity = 1.0;
   private smoothing = SMOOTHING;
 
@@ -60,8 +61,21 @@ export class AudioAnalyser {
     );
   }
 
+  getRawAudioData(fps = 30): AudioData {
+    this.analyserNode.getFloatTimeDomainData(this.timeDomainData);
+    return analyzeFrameFromSamples(
+      this.timeDomainData,
+      this.context.sampleRate,
+      fps,
+      1,
+      0,
+      this.rawAnalyzerState,
+    );
+  }
+
   resetBeatDetector(): void {
     resetAnalyzerState(this.analyzerState);
+    resetAnalyzerState(this.rawAnalyzerState);
   }
 
   disconnect(): void {

@@ -28,9 +28,11 @@ const AudioFields: NumericFieldDef[] = [
 
 export function AudioSettings({
     values,
+    defaultValues = DEFAULT_AUDIO_SETTINGS,
     onChange
 }: {
     values: typeof DEFAULT_AUDIO_SETTINGS;
+    defaultValues?: typeof DEFAULT_AUDIO_SETTINGS;
     onChange: (label: string, value: number) => void
 }) {
     return (
@@ -43,7 +45,7 @@ export function AudioSettings({
                     max={field.max}
                     step={field.step}
                     value={values[field.label as keyof typeof values]}
-                    defaultValue={DEFAULT_AUDIO_SETTINGS[field.label as keyof typeof DEFAULT_AUDIO_SETTINGS]}
+                    defaultValue={defaultValues[field.label as keyof typeof defaultValues]}
                     resetLabel="resetTransform"
                     onChange={(value) => onChange(field.label, value)}
                     getValueString={field.getValueString}
@@ -57,11 +59,15 @@ export function AudioSettings({
 export function AudioSidebarSection({
     sensitivity,
     smoothing,
+    defaultSensitivity = DEFAULT_AUDIO_SETTINGS.sensitivity,
+    defaultSmoothing = DEFAULT_AUDIO_SETTINGS.smoothing,
     onSensitivityChange,
     onSmoothingChange
 }: {
     sensitivity: number;
     smoothing: number;
+    defaultSensitivity?: number;
+    defaultSmoothing?: number;
     onSensitivityChange: (value: number) => void;
     onSmoothingChange: (value: number) => void;
 }) {
@@ -69,6 +75,10 @@ export function AudioSidebarSection({
     const values: typeof DEFAULT_AUDIO_SETTINGS = {
         sensitivity,
         smoothing
+    };
+    const defaultValues: typeof DEFAULT_AUDIO_SETTINGS = {
+        sensitivity: defaultSensitivity,
+        smoothing: defaultSmoothing,
     };
     const onChange = (label: string, value: number) => {
         if (label === Object.keys(DEFAULT_AUDIO_SETTINGS)[0]) {
@@ -82,6 +92,7 @@ export function AudioSidebarSection({
         <SidebarSection title={t('sectionAudio')}>
             <AudioSettings
                 values={values}
+                defaultValues={defaultValues}
                 onChange={onChange}
             />
         </SidebarSection>

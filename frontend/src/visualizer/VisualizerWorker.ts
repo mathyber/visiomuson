@@ -5,7 +5,7 @@ import { DEFAULT_TRANSFORM } from './transform.js';
 import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { getFontDef, parseWoff2Url } from './fonts.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 const EFFECTS = effectInstances;
@@ -20,6 +20,8 @@ let layers: Layer[] = [];
 let globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
 let backgroundColor = '#0a0a0f';
 let latestAudioData: AudioData | null = null;
+let globalSensitivity = 1;
+let globalSmoothing = 0.8;
 let latestCurrentTime = 0;
 let timelineMode = false;
 let timerId: ReturnType<typeof setTimeout> | null = null;
@@ -33,6 +35,7 @@ const imageBitmapCache = new Map<string, ImageBitmap>();
 const loadedFonts = new Set<string>();
 const textCache = new Map<string, { canvas: OffscreenCanvas; key: string }>();
 const layerPrevAudio = new Map<string, AudioData>();
+let globalPrevAudio: AudioData | null = null;
 
 function textCacheKey(layer: Layer, lh: number): string {
   const fontFamily = layer.fontFamily ?? 'Arial';
@@ -134,6 +137,10 @@ function renderFrame(): void {
   // 1. Render background trail + all layers into working canvas (per-layer transforms only)
   wCtx.fillStyle = toRgba(backgroundColor, bgAlpha);
   wCtx.fillRect(0, 0, lw, lh);
+  const globalAudioData = latestAudioData
+    ? applyAudioSettings(latestAudioData, globalSensitivity, globalSmoothing, globalPrevAudio ?? undefined)
+    : null;
+  globalPrevAudio = globalAudioData;
   for (const layer of layers) {
     if (layer.visible === false || layer.opacity === 0) continue;
     if (timelineMode) {
@@ -142,15 +149,15 @@ function renderFrame(): void {
     }
 
     // Apply per-layer sensitivity and smoothing overrides
-    let layerAudioData = latestAudioData;
-    if (latestAudioData && (layer.layerSensitivity !== undefined || layer.layerSmoothing !== undefined)) {
-      let d = layer.layerSensitivity !== undefined ? scaleAudioData(latestAudioData, layer.layerSensitivity) : latestAudioData;
-      if (layer.layerSmoothing !== undefined) {
-        const prev = layerPrevAudio.get(layer.id);
-        d = prev ? smoothAudioData(prev, d, layer.layerSmoothing) : d;
-      }
-      layerPrevAudio.set(layer.id, d);
-      layerAudioData = d;
+    let layerAudioData = globalAudioData;
+    if (latestAudioData && hasDistinctLayerAudioSettings(layer, globalSensitivity, globalSmoothing)) {
+      layerAudioData = applyAudioSettings(
+        latestAudioData,
+        layer.layerSensitivity ?? globalSensitivity,
+        layer.layerSmoothing ?? globalSmoothing,
+        layerPrevAudio.get(layer.id),
+      );
+      layerPrevAudio.set(layer.id, layerAudioData);
     } else {
       layerPrevAudio.delete(layer.id);
     }
@@ -300,8 +307,9 @@ function startLoop(): void {
 type WorkerMsg =
   // canvas present → recording mode: render directly into the transferred OffscreenCanvas
   // canvas absent  → preview mode:   render into an internal OffscreenCanvas and post ImageBitmaps back
-  | { type: 'init'; canvas?: OffscreenCanvas; width: number; height: number; fps: number; layers: Layer[]; transform: EffectTransform; backgroundColor: string; timelineMode?: boolean }
+  | { type: 'init'; canvas?: OffscreenCanvas; width: number; height: number; fps: number; layers: Layer[]; transform: EffectTransform; backgroundColor: string; sensitivity?: number; smoothing?: number; timelineMode?: boolean }
   | { type: 'audioData'; data: AudioData; currentTime?: number }
+  | { type: 'setAudioSettings'; sensitivity: number; smoothing: number }
   | { type: 'setLayers'; layers: Layer[] }
   | { type: 'setTransform'; transform: EffectTransform }
   | { type: 'setBackground'; backgroundColor: string }
@@ -323,6 +331,10 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       layers = msg.layers;
       globalTransform = msg.transform;
       backgroundColor = msg.backgroundColor;
+      globalSensitivity = msg.sensitivity ?? 1;
+      globalSmoothing = msg.smoothing ?? 0.8;
+      globalPrevAudio = null;
+      layerPrevAudio.clear();
       timelineMode = msg.timelineMode ?? false;
       postFxCanvas = null;
       postFxCtx = null;
@@ -335,6 +347,12 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       latestAudioData.deltaTime = frameMs / 1000;
       if (msg.currentTime !== undefined) latestCurrentTime = msg.currentTime;
       break;
+    case 'setAudioSettings':
+      globalSensitivity = msg.sensitivity;
+      globalSmoothing = msg.smoothing;
+      globalPrevAudio = null;
+      layerPrevAudio.clear();
+      break;
     case 'setLayers': {
       layers = msg.layers;
       syncImageBitmaps(msg.layers).catch(() => {});
@@ -346,6 +364,9 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       }
       for (const id of pulseCropCache.keys()) {
         if (!activeIds.has(id)) pulseCropCache.delete(id);
+      }
+      for (const id of layerPrevAudio.keys()) {
+        if (!activeIds.has(id)) layerPrevAudio.delete(id);
       }
       break;
     }

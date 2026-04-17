@@ -1202,8 +1202,14 @@ export default function LayersSidebar({
             <AudioSidebarSection
               sensitivity={activeLayer.layerSensitivity ?? globalSensitivity}
               smoothing={activeLayer.layerSmoothing ?? globalSmoothing}
-              onSensitivityChange={(value) => onLayerChange(activeLayer.id, { layerSensitivity: value })}
-              onSmoothingChange={(value) => onLayerChange(activeLayer.id, { layerSmoothing: value })}
+              defaultSensitivity={globalSensitivity}
+              defaultSmoothing={globalSmoothing}
+              onSensitivityChange={(value) => onLayerChange(activeLayer.id, {
+                layerSensitivity: Math.abs(value - globalSensitivity) <= 1e-6 ? undefined : value,
+              })}
+              onSmoothingChange={(value) => onLayerChange(activeLayer.id, {
+                layerSmoothing: Math.abs(value - globalSmoothing) <= 1e-6 ? undefined : value,
+              })}
             />
 
             <TransformSidebarSection

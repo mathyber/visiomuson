@@ -15,6 +15,7 @@ import { pulsePrismEffectDefinition } from './PulsePrism.js';
 import { auroraBloomEffectDefinition } from './AuroraBloom.js';
 import { neonOrbitalEffectDefinition } from './NeonOrbitalEffect.js';
 import { heartPulseDefinition } from './HeartPulseEffect.js';
+import { pulseHaloEffectDefinition } from './PulseHaloEffect.js';
 import type { EffectDefinition, ParamSchema } from './definitions.js';
 export type { Bias, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
@@ -53,6 +54,7 @@ export const EFFECT_REGISTRY = reg({
   aurorabloom: auroraBloomEffectDefinition,
   neonorbital: neonOrbitalEffectDefinition,
   heartpulse: heartPulseDefinition,
+  pulsehalo: pulseHaloEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;

@@ -12,8 +12,6 @@ export function analyzeAudio(
   audioData: Float32Array,
   sampleRate: number,
   fps: number,
-  sensitivity: number,
-  smoothing: number,
 ): AudioData[] {
   const totalFrames = Math.ceil((audioData.length / sampleRate) * fps);
   const results: AudioData[] = new Array(totalFrames);
@@ -27,7 +25,7 @@ export function analyzeAudio(
       const idx = start + k;
       frameSamples[k] = idx >= 0 && idx < audioData.length ? audioData[idx] : 0;
     }
-    results[i] = analyzeFrameFromSamples(frameSamples, sampleRate, fps, sensitivity, smoothing, state);
+    results[i] = analyzeFrameFromSamples(frameSamples, sampleRate, fps, 1, 0, state);
   }
 
   return results;

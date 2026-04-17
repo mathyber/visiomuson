@@ -6,7 +6,7 @@ import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { getFontDef, parseWoff2Url } from '../visualizer/fonts.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 // ── Types ────────────────────────────────────────────────────
@@ -34,6 +34,7 @@ type InitMsg = {
   videoBitrate: number;
   audioSampleRate: number; audioChannels: number;
   layers: Layer[]; transform: EffectTransform; backgroundColor: string;
+  sensitivity: number; smoothing: number;
   removeWatermark?: boolean;
   timelineMode?: boolean;
 };
@@ -54,6 +55,8 @@ let bgAlpha = trailAlpha(30);
 let layers: Layer[] = [];
 let globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
 let backgroundColor = '#0a0a0f';
+let globalSensitivity = 1;
+let globalSmoothing = 0.8;
 let workingCanvas: OffscreenCanvas | null = null;
 let workingCtx: OffscreenCanvasRenderingContext2D | null = null;
 let postFxCanvas: OffscreenCanvas | null = null;
@@ -70,6 +73,7 @@ const imageBitmapCache = new Map<string, ImageBitmap>();
 const loadedFonts = new Set<string>();
 const pulseCropCache = new Map<string, { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D; w: number; h: number }>();
 const layerPrevAudio = new Map<string, AudioData>();
+let globalPrevAudio: AudioData | null = null;
 
 // ── Helpers ───────────────────────────────────────────────────
 
@@ -141,6 +145,8 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
   // 1. Render background trail + all layers into working canvas (per-layer transforms only)
   wCtx.fillStyle = toRgba(backgroundColor, bgAlpha);
   wCtx.fillRect(0, 0, LW, lh);
+  const globalData = applyAudioSettings(data, globalSensitivity, globalSmoothing, globalPrevAudio ?? undefined);
+  globalPrevAudio = globalData;
   for (const layer of layers) {
     if (layer.visible === false || layer.opacity === 0) continue;
     if (timelineMode) {
@@ -149,15 +155,15 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
     }
 
     // Apply per-layer sensitivity and smoothing overrides
-    let layerData = data;
-    if (layer.layerSensitivity !== undefined || layer.layerSmoothing !== undefined) {
-      let d = layer.layerSensitivity !== undefined ? scaleAudioData(data, layer.layerSensitivity) : data;
-      if (layer.layerSmoothing !== undefined) {
-        const prev = layerPrevAudio.get(layer.id);
-        d = prev ? smoothAudioData(prev, d, layer.layerSmoothing) : d;
-      }
-      layerPrevAudio.set(layer.id, d);
-      layerData = d;
+    let layerData = globalData;
+    if (hasDistinctLayerAudioSettings(layer, globalSensitivity, globalSmoothing)) {
+      layerData = applyAudioSettings(
+        data,
+        layer.layerSensitivity ?? globalSensitivity,
+        layer.layerSmoothing ?? globalSmoothing,
+        layerPrevAudio.get(layer.id),
+      );
+      layerPrevAudio.set(layer.id, layerData);
     } else {
       layerPrevAudio.delete(layer.id);
     }
@@ -322,12 +328,16 @@ self.onmessage = async (e: MessageEvent<WorkerInMsg>) => {
       layers = msg.layers;
       globalTransform = msg.transform;
       backgroundColor = msg.backgroundColor;
+      globalSensitivity = msg.sensitivity;
+      globalSmoothing = msg.smoothing;
       canvas = msg.canvas;
       ctx = canvas.getContext('2d');
       if (ctx) ctx.imageSmoothingQuality = 'high';
       framesEncoded = 0; audioReady = false; videoReady = false;
       showWatermark = !msg.removeWatermark;
       timelineMode = !!msg.timelineMode;
+      globalPrevAudio = null;
+      layerPrevAudio.clear();
       pulseCropCache.clear();
       postFxCanvas = null;
       postFxCtx = null;

@@ -4,7 +4,7 @@ import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
 import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 const EFFECTS = effectInstances;
@@ -32,6 +32,9 @@ export class VisualizerEngine {
   private preloadPromise: Promise<void> | null = null;
   // Per-layer previous AudioData for layer-specific smoothing
   private layerPrevAudio = new Map<string, AudioData>();
+  private globalPrevAudio: AudioData | null = null;
+  private globalSensitivity = 1;
+  private globalSmoothing = 0.8;
   private timelineMode = false;
   private currentTimeSec = 0;
 
@@ -64,6 +67,9 @@ export class VisualizerEngine {
     }
     for (const id of this.pulseCropCache.keys()) {
       if (!activeIds.has(id)) this.pulseCropCache.delete(id);
+    }
+    for (const id of this.layerPrevAudio.keys()) {
+      if (!activeIds.has(id)) this.layerPrevAudio.delete(id);
     }
     for (const layer of layers) {
       if (layer.layerType === 'image' && layer.imageDataUrl && !this.imageCache.has(layer.id)) {
@@ -119,6 +125,13 @@ export class VisualizerEngine {
 
   setAudioDataSource(getter: () => AudioData | null): void {
     this.getAudioData = getter;
+  }
+
+  setAudioSettings(sensitivity: number, smoothing: number): void {
+    this.globalSensitivity = sensitivity;
+    this.globalSmoothing = smoothing;
+    this.globalPrevAudio = null;
+    this.layerPrevAudio.clear();
   }
 
   setPreviewWidth(lw: number): void {
@@ -211,7 +224,11 @@ export class VisualizerEngine {
     wCtx.fillStyle = toRgba(this.backgroundColor, trailAlpha(30));
     wCtx.fillRect(0, 0, LW, lh);
 
-    const data = this.getAudioData?.();
+    const rawData = this.getAudioData?.() ?? null;
+    const data = rawData
+      ? applyAudioSettings(rawData, this.globalSensitivity, this.globalSmoothing, this.globalPrevAudio ?? undefined)
+      : null;
+    this.globalPrevAudio = data;
     const tlMode = this.timelineMode;
     const tlTime = this.currentTimeSec;
     for (const layer of this.layers) {
@@ -223,14 +240,14 @@ export class VisualizerEngine {
 
       // Apply per-layer sensitivity and smoothing overrides
       let layerData = data;
-      if (data && (layer.layerSensitivity !== undefined || layer.layerSmoothing !== undefined)) {
-        let d = layer.layerSensitivity !== undefined ? scaleAudioData(data, layer.layerSensitivity) : data;
-        if (layer.layerSmoothing !== undefined) {
-          const prev = this.layerPrevAudio.get(layer.id);
-          d = prev ? smoothAudioData(prev, d, layer.layerSmoothing) : d;
-        }
-        this.layerPrevAudio.set(layer.id, d);
-        layerData = d;
+      if (rawData && hasDistinctLayerAudioSettings(layer, this.globalSensitivity, this.globalSmoothing)) {
+        layerData = applyAudioSettings(
+          rawData,
+          layer.layerSensitivity ?? this.globalSensitivity,
+          layer.layerSmoothing ?? this.globalSmoothing,
+          this.layerPrevAudio.get(layer.id),
+        );
+        this.layerPrevAudio.set(layer.id, layerData);
       } else {
         this.layerPrevAudio.delete(layer.id);
       }

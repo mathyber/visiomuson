@@ -81,6 +81,11 @@ export interface LayerPostFxData {
   };
 }
 
+export interface LayerAudioOverrideData {
+  layerSensitivity?: number;
+  layerSmoothing?: number;
+}
+
 export function computePulseScale(
   audioData: Pick<AudioData, 'energy' | 'isBeat'> | null,
   intensity: number,
@@ -218,6 +223,34 @@ export function smoothAudioData(prev: AudioData, next: AudioData, alpha: number)
     kick: lerp(prev.kick, next.kick), snare: lerp(prev.snare, next.snare), hat: lerp(prev.hat, next.hat),
     beatStrength: lerp(prev.beatStrength, next.beatStrength),
   };
+}
+
+function approxEqual(a: number, b: number, epsilon = 1e-6): boolean {
+  return Math.abs(a - b) <= epsilon;
+}
+
+export function applyAudioSettings(
+  data: AudioData,
+  sensitivity: number,
+  smoothing: number,
+  prev?: AudioData,
+): AudioData {
+  const clampedSensitivity = Math.max(0.2, Math.min(3, sensitivity));
+  const clampedSmoothing = Math.max(0, Math.min(0.99, smoothing));
+  const scaled = approxEqual(clampedSensitivity, 1) ? data : scaleAudioData(data, clampedSensitivity);
+  if (clampedSmoothing <= 0) return scaled;
+  return prev ? smoothAudioData(prev, scaled, clampedSmoothing) : scaled;
+}
+
+export function hasDistinctLayerAudioSettings(
+  layer: LayerAudioOverrideData,
+  globalSensitivity: number,
+  globalSmoothing: number,
+): boolean {
+  return (
+    (typeof layer.layerSensitivity === 'number' && !approxEqual(layer.layerSensitivity, globalSensitivity))
+    || (typeof layer.layerSmoothing === 'number' && !approxEqual(layer.layerSmoothing, globalSmoothing))
+  );
 }
 
 // ── Canvas drawing helpers ────────────────────────────────────────────────────

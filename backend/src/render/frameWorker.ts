@@ -13,6 +13,8 @@ type InitMsg = {
   ssWidth: number;
   ssHeight: number;
   fps: number;
+  sensitivity: number;
+  smoothing: number;
   layers: Layer[];
   transform: Transform;
   backgroundColor: string;
@@ -103,7 +105,7 @@ parentPort!.on('message', async (msg: InitMsg | ChunkMsg | ClearCanvasMsg | { ty
   }
 
   // type === 'renderChunk'
-  const { ssWidth, ssHeight, fps, layers, transform, backgroundColor } = cfg;
+  const { ssWidth, ssHeight, fps, sensitivity, smoothing, layers, transform, backgroundColor } = cfg;
 
   // Apply initial effect states before warmup so the canvas trail is built
   // using the correct effect appearance (fire at correct density, smoke at correct positions).
@@ -122,7 +124,7 @@ parentPort!.on('message', async (msg: InitMsg | ChunkMsg | ClearCanvasMsg | { ty
   // Warm-up frames: render but discard to build canvas trail state
   for (let j = 0; j < msg.warmupFrames.length; j++) {
     const warmupFrameIndex = msg.startIndex - msg.warmupFrames.length + j;
-    renderFrame(msg.warmupFrames[j], ssWidth, ssHeight, fps, layers, transform, backgroundColor, 0, ctx, images, workingCtx, workingCanvas, !cfg.removeWatermark, cfg.timelineMode, warmupFrameIndex / fps);
+    renderFrame(msg.warmupFrames[j], sensitivity, smoothing, ssWidth, ssHeight, fps, layers, transform, backgroundColor, 0, ctx, images, workingCtx, workingCanvas, !cfg.removeWatermark, cfg.timelineMode, warmupFrameIndex / fps);
   }
 
   // After warmup the effect instances should naturally be at the chunk-start state
@@ -134,7 +136,7 @@ parentPort!.on('message', async (msg: InitMsg | ChunkMsg | ClearCanvasMsg | { ty
   // The token ensures the main thread's reorderBuffer never grows beyond MAX_INFLIGHT_FRAMES.
   for (let i = 0; i < msg.frames.length; i++) {
     await waitForToken(msg.startIndex + i);
-    renderFrame(msg.frames[i], ssWidth, ssHeight, fps, layers, transform, backgroundColor, 0, ctx, images, workingCtx, workingCanvas, !cfg.removeWatermark, cfg.timelineMode, (msg.startIndex + i) / fps);
+    renderFrame(msg.frames[i], sensitivity, smoothing, ssWidth, ssHeight, fps, layers, transform, backgroundColor, 0, ctx, images, workingCtx, workingCanvas, !cfg.removeWatermark, cfg.timelineMode, (msg.startIndex + i) / fps);
     const raw = canvas.data();
     const buf = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;
     parentPort!.postMessage(

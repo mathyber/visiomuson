@@ -7,7 +7,7 @@ import type { PaletteName } from './palettes.js';
 import { getPalette } from './palettes.js';
 import type { Layer, Transform } from './types.js';
 import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, scaleAudioData, smoothAudioData, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 export type { Layer };
@@ -47,6 +47,7 @@ const WATERMARK_PATHS = [
 
 const pulseCropCache = new Map<string, { canvas: Canvas; ctx: SKRSContext2D; w: number; h: number }>();
 const layerPrevAudio = new Map<string, AudioData>();
+let globalPrevAudio: AudioData | null = null;
 let postFxCanvas: Canvas | null = null;
 let postFxCtx: SKRSContext2D | null = null;
 
@@ -78,6 +79,8 @@ function drawImageLayer(
  */
 export function renderFrame(
   frameData: AudioData,
+  globalSensitivity: number,
+  globalSmoothing: number,
   width: number,
   height: number,
   fps: number,
@@ -116,6 +119,8 @@ export function renderFrame(
   if (useScale) wCtx.scale(scale, scale);
   wCtx.fillStyle = toRgba(backgroundColor, alpha);
   wCtx.fillRect(0, 0, lw, lh);
+  const globalFrameData = applyAudioSettings(frameData, globalSensitivity, globalSmoothing, globalPrevAudio ?? undefined);
+  globalPrevAudio = globalFrameData;
 
   // 2. Draw each layer (per-layer transforms; global transform deferred to step 3)
   for (const layer of layers) {
@@ -126,15 +131,17 @@ export function renderFrame(
     }
 
     // Apply per-layer sensitivity and smoothing overrides
-    let layerFrameData = frameData;
-    if (layer.layerSensitivity !== undefined || layer.layerSmoothing !== undefined) {
-      let d = layer.layerSensitivity !== undefined ? scaleAudioData(frameData, layer.layerSensitivity) : frameData;
-      if (layer.layerSmoothing !== undefined) {
-        const prev = layerPrevAudio.get(layer.id);
-        d = prev ? smoothAudioData(prev, d, layer.layerSmoothing) : d;
-      }
-      layerPrevAudio.set(layer.id, d);
-      layerFrameData = d;
+    let layerFrameData = globalFrameData;
+    if (hasDistinctLayerAudioSettings(layer, globalSensitivity, globalSmoothing)) {
+      layerFrameData = applyAudioSettings(
+        frameData,
+        layer.layerSensitivity ?? globalSensitivity,
+        layer.layerSmoothing ?? globalSmoothing,
+        layerPrevAudio.get(layer.id),
+      );
+      layerPrevAudio.set(layer.id, layerFrameData);
+    } else {
+      layerPrevAudio.delete(layer.id);
     }
 
     const postFxFilter = buildLayerPostFxFilter(layer);
