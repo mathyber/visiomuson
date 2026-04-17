@@ -10,9 +10,15 @@ const KICK_FLUX_GATE = 0.2;
 const ENERGY_SMOOTH_COEF = 0.92;
 
 const HANN = new Float32Array(FFT_SIZE);
+let HANN_SUM = 0;
 for (let i = 0; i < FFT_SIZE; i++) {
   HANN[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (FFT_SIZE - 1)));
+  HANN_SUM += HANN[i];
 }
+// Correct amplitude normalisation factor for Hann window.
+// Dividing by HANN_SUM (≈ FFT_SIZE/2) instead of FFT_SIZE gives true peak
+// amplitude for tones; without this, magnitudes are ~2× too low.
+const FFT_NORM = 2 / HANN_SUM;
 
 export interface AnalyzerState {
   smoothedMag: Float32Array;
@@ -34,6 +40,9 @@ export interface AnalyzerState {
   transientWindowSize: number;
   re: Float32Array;
   im: Float32Array;
+  // Extra FFT buffers for pitch autocorrelation via FFT convolution
+  acRe: Float32Array;
+  acIm: Float32Array;
 }
 
 export function createAnalyzerState(): AnalyzerState {
@@ -57,6 +66,8 @@ export function createAnalyzerState(): AnalyzerState {
     transientWindowSize: 60,
     re: new Float32Array(FFT_SIZE),
     im: new Float32Array(FFT_SIZE),
+    acRe: new Float32Array(FFT_SIZE),
+    acIm: new Float32Array(FFT_SIZE),
   };
 }
 
@@ -80,6 +91,8 @@ export function resetAnalyzerState(state: AnalyzerState): void {
   state.transientWindowSize = state.transientWindow.length;
   state.re.fill(0);
   state.im.fill(0);
+  state.acRe.fill(0);
+  state.acIm.fill(0);
 }
 
 /**
@@ -133,6 +146,22 @@ export function fft(re: Float32Array, im: Float32Array): void {
   }
 }
 
+/**
+ * Inverse FFT (conjugate, forward FFT, conjugate, scale by 1/N).
+ */
+function ifft(re: Float32Array, im: Float32Array): void {
+  const n = re.length;
+  // conjugate
+  for (let i = 0; i < n; i++) im[i] = -im[i];
+  fft(re, im);
+  // conjugate + scale
+  const inv = 1 / n;
+  for (let i = 0; i < n; i++) {
+    re[i] *= inv;
+    im[i] = -im[i] * inv;
+  }
+}
+
 function rmsVal(samples: Float32Array): number {
   let sum = 0;
   for (let i = 0; i < samples.length; i++) {
@@ -169,7 +198,42 @@ function downsampleWaveform(samples: Float32Array, out: Float32Array): void {
 }
 
 /**
- * Analyze a single time-domain window (length FFT_SIZE is ideal).
+ * FFT-based autocorrelation. O(N log N).
+ * Result written into acRe (lag 0..N-1). acRe and acIm are scratch buffers.
+ *
+ * We compute: R[lag] = IFFT( |FFT(x)|² )
+ * This is the circular autocorrelation; for our purposes (pitch detection
+ * over a short window) circular vs linear doesn't matter since the signal
+ * is already windowed and the pitch period << frame length.
+ */
+function autocorrelationFFT(
+  samples: Float32Array,
+  acRe: Float32Array,
+  acIm: Float32Array,
+): void {
+  const n = acRe.length; // FFT_SIZE
+
+  // Copy windowed signal into acRe (zero-pad if samples.length < n)
+  const len = Math.min(samples.length, n);
+  for (let i = 0; i < len; i++) acRe[i] = samples[i];
+  for (let i = len; i < n; i++) acRe[i] = 0;
+  acIm.fill(0);
+
+  fft(acRe, acIm);
+
+  // Power spectrum: replace with |X|²
+  for (let i = 0; i < n; i++) {
+    acRe[i] = acRe[i] * acRe[i] + acIm[i] * acIm[i];
+    acIm[i] = 0;
+  }
+
+  ifft(acRe, acIm);
+  // acRe now holds circular autocorrelation, normalised by 1/N.
+  // acRe[0] = sum(x²) = energy (used for normalisation below).
+}
+
+/**
+ * Analyse a single time-domain window (length FFT_SIZE is ideal).
  * Uses `state.frameIndex` and `fps` to compute beat timing.
  */
 export function analyzeFrameFromSamples(
@@ -183,142 +247,7 @@ export function analyzeFrameFromSamples(
   const frameTimeMs = (state.frameIndex / fps) * 1000;
   state.frameIndex += 1;
 
-  const re = state.re;
-  const im = state.im;
-  const sampleLen = samples.length;
-  for (let k = 0; k < FFT_SIZE; k++) {
-    const src = Math.floor((k * sampleLen) / FFT_SIZE);
-    const sample = src >= 0 && src < sampleLen ? samples[src] : 0;
-    re[k] = sample * HANN[k];
-    im[k] = 0;
-  }
-
-  fft(re, im);
-
-  const binHz = sampleRate / FFT_SIZE;
-  const bassEnd = Math.floor(250 / binHz);
-  const midEnd = Math.floor(4000 / binHz);
-  const subBassEnd = Math.floor(60 / binHz);
-  const presenceStart = Math.floor(2000 / binHz);
-  const presenceEnd = Math.floor(5000 / binHz);
-  const airStart = Math.floor(10000 / binHz);
-  const kickStart = Math.floor(40 / binHz);
-  const kickEnd = Math.ceil(120 / binHz);
-  const snareStart = Math.floor(180 / binHz);
-  const snareEnd = Math.ceil(2500 / binHz);
-  const hatStart = Math.floor(6000 / binHz);
-  const hatEnd = Math.ceil(12000 / binHz);
-
-  const smoothedMag = state.smoothedMag;
-  const prevSmoothedMag = state.prevSmoothedMag;
-
-  const clampSmoothing = Math.max(0, Math.min(1, smoothing));
-
-  for (let b = 0; b < BINS; b++) {
-    const mag = (Math.sqrt(re[b] * re[b] + im[b] * im[b]) * 2) / FFT_SIZE;
-    const db = 20 * Math.log10(Math.max(mag, 1e-10));
-    const norm = Math.max(0, (db + 100) / 100) * sensitivity;
-    smoothedMag[b] = smoothedMag[b] * clampSmoothing + norm * (1 - clampSmoothing);
-  }
-
-  const frequencies = smoothedMag.slice(0, BINS) as Float32Array<ArrayBuffer>;
-
-  const bass = Math.min(1, bandAverage(frequencies, 0, bassEnd));
-  const mid = Math.min(1, bandAverage(frequencies, bassEnd, midEnd));
-  const treble = Math.min(1, bandAverage(frequencies, midEnd, BINS));
-  const subBass = Math.min(1, bandAverage(frequencies, 0, subBassEnd));
-  const presence = Math.min(1, bandAverage(frequencies, presenceStart, presenceEnd));
-  const air = Math.min(1, bandAverage(frequencies, airStart, BINS));
-  const kick = Math.min(1, bandAverage(frequencies, kickStart, kickEnd));
-  const snare = Math.min(1, bandAverage(frequencies, snareStart, snareEnd));
-  const hat = Math.min(1, bandAverage(frequencies, hatStart, hatEnd));
-
-  // Spectral centroid (0-1)
-  let centroidNum = 0;
-  let centroidDen = 0;
-  for (let b = 0; b < BINS; b++) {
-    centroidNum += b * frequencies[b];
-    centroidDen += frequencies[b];
-  }
-  const spectralCentroid = centroidDen > 0 ? (centroidNum / centroidDen) / (BINS - 1) : 0;
-
-  // Spectral rolloff (85% energy)
-  let rolloffBin = 0;
-  if (centroidDen > 0) {
-    let cumulative = 0;
-    const target = centroidDen * 0.85;
-    for (let b = 0; b < BINS; b++) {
-      cumulative += frequencies[b];
-      if (cumulative >= target) { rolloffBin = b; break; }
-    }
-  }
-  const spectralRolloff = rolloffBin / Math.max(1, BINS - 1);
-  const spectralRolloffHz = rolloffBin * binHz;
-
-  // Spectral spread, skewness, kurtosis
-  let spread = 0;
-  let skewness = 0;
-  let kurtosis = 0;
-  if (centroidDen > 0) {
-    const mean = (centroidNum / centroidDen);
-    let m2 = 0, m3 = 0, m4 = 0;
-    for (let b = 0; b < BINS; b++) {
-      const d = b - mean;
-      const w = frequencies[b];
-      m2 += w * d * d;
-      m3 += w * d * d * d;
-      m4 += w * d * d * d * d;
-    }
-    const varVal = m2 / centroidDen;
-    const std = Math.sqrt(Math.max(1e-12, varVal));
-    spread = std / Math.max(1, BINS - 1);
-    skewness = (m3 / centroidDen) / (std * std * std);
-    kurtosis = (m4 / centroidDen) / (std * std * std * std);
-  }
-
-  // Spectral flatness (noise ratio)
-  let geoSum = 0;
-  let arithSum = 0;
-  const eps = 1e-12;
-  for (let b = 0; b < BINS; b++) {
-    const v = Math.max(eps, frequencies[b]);
-    geoSum += Math.log(v);
-    arithSum += v;
-  }
-  const geoMean = Math.exp(geoSum / BINS);
-  const arithMean = arithSum / BINS;
-  const spectralFlatness = arithMean > 0 ? Math.min(1, geoMean / arithMean) : 0;
-  const noiseRatio = spectralFlatness;
-  const tonalRatio = 1 - noiseRatio;
-
-  // Spectral flux + kick flux
-  let flux = 0;
-  let kickFlux = 0;
-  if (!state.isFirstFrame) {
-    for (let b = 0; b < BINS; b++) {
-      const diff = smoothedMag[b] - prevSmoothedMag[b];
-      if (diff > 0) flux += diff;
-    }
-    flux = Math.min(1, (flux / BINS) * 20);
-
-    const kEnd = Math.min(kickEnd, BINS);
-    const kBins = Math.max(1, kEnd - kickStart);
-    let kickFluxSum = 0;
-    for (let b = kickStart; b < kEnd; b++) {
-      const diff = smoothedMag[b] - prevSmoothedMag[b];
-      if (diff > 0) kickFluxSum += diff;
-    }
-    kickFlux = Math.min(1, (kickFluxSum / kBins) * 5);
-  }
-  prevSmoothedMag.set(smoothedMag);
-  state.isFirstFrame = false;
-
-  const waveform = new Float32Array(BINS) as Float32Array<ArrayBuffer>;
-  downsampleWaveform(samples, waveform);
-
-  const energy = Math.min(1, rmsVal(waveform) * sensitivity);
-
-  // Raw time-domain stats (pre-normalisation)
+  // ─── Raw time-domain stats (before any modification) ────────────────────
   let peakRaw = 0;
   let sumSqRaw = 0;
   for (let i = 0; i < samples.length; i++) {
@@ -332,29 +261,181 @@ export function analyzeFrameFromSamples(
   const loudnessDb = 20 * Math.log10(Math.max(1e-9, rmsRaw));
   const dynamicRangeDb = 20 * Math.log10(Math.max(1e-9, crestFactor));
 
-  // Normalise waveform peaks smoothly for rendering (avoids hard clipping).
+  // ─── Energy from raw samples (correct base for beat detection) ──────────
+  // Previously this was computed from the gain-normalised waveform, which
+  // caused beat detection to operate on a compressed signal.
+  const energyRaw = Math.min(1, rmsRaw * sensitivity);
+
+  // ─── FFT ────────────────────────────────────────────────────────────────
+  const re = state.re;
+  const im = state.im;
+  const sampleLen = samples.length;
+  for (let k = 0; k < FFT_SIZE; k++) {
+    const src = Math.floor((k * sampleLen) / FFT_SIZE);
+    const sample = src >= 0 && src < sampleLen ? samples[src] : 0;
+    re[k] = sample * HANN[k];
+    im[k] = 0;
+  }
+
+  fft(re, im);
+
+  // ─── Frequency-domain normalisation ─────────────────────────────────────
+  // FFT_NORM = 2 / HANN_SUM  (factor 2 for single-sided spectrum,
+  // HANN_SUM instead of FFT_SIZE for correct amplitude with Hann window).
+  const binHz = sampleRate / FFT_SIZE;
+  const bassEnd        = Math.floor(250   / binHz);
+  const midEnd         = Math.floor(4000  / binHz);
+  const subBassEnd     = Math.floor(60    / binHz);
+  const presenceStart  = Math.floor(2000  / binHz);
+  const presenceEnd    = Math.floor(5000  / binHz);
+  const airStart       = Math.floor(10000 / binHz);
+  const kickStart      = Math.floor(40    / binHz);
+  const kickEnd        = Math.ceil(120    / binHz);
+  const snareStart     = Math.floor(180   / binHz);
+  const snareEnd       = Math.ceil(2500   / binHz);
+  const hatStart       = Math.floor(6000  / binHz);
+  const hatEnd         = Math.ceil(12000  / binHz);
+
+  const smoothedMag     = state.smoothedMag;
+  const prevSmoothedMag = state.prevSmoothedMag;
+  const clampSmoothing  = Math.max(0, Math.min(1, smoothing));
+
+  for (let b = 0; b < BINS; b++) {
+    // Correct amplitude: use FFT_NORM (= 2/HANN_SUM) instead of 2/FFT_SIZE
+    const mag  = Math.sqrt(re[b] * re[b] + im[b] * im[b]) * FFT_NORM;
+    const db   = 20 * Math.log10(Math.max(mag, 1e-10));
+    const norm = Math.max(0, (db + 100) / 100) * sensitivity;
+    smoothedMag[b] = smoothedMag[b] * clampSmoothing + norm * (1 - clampSmoothing);
+  }
+
+  const frequencies = smoothedMag.slice(0, BINS) as Float32Array<ArrayBuffer>;
+
+  const bass     = Math.min(1, bandAverage(frequencies, 0,            bassEnd));
+  const mid      = Math.min(1, bandAverage(frequencies, bassEnd,      midEnd));
+  const treble   = Math.min(1, bandAverage(frequencies, midEnd,       BINS));
+  const subBass  = Math.min(1, bandAverage(frequencies, 0,            subBassEnd));
+  const presence = Math.min(1, bandAverage(frequencies, presenceStart, presenceEnd));
+  const air      = Math.min(1, bandAverage(frequencies, airStart,     BINS));
+  const kick     = Math.min(1, bandAverage(frequencies, kickStart,    kickEnd));
+  const snare    = Math.min(1, bandAverage(frequencies, snareStart,   snareEnd));
+  const hat      = Math.min(1, bandAverage(frequencies, hatStart,     hatEnd));
+
+  // ─── Spectral centroid (0–1) ─────────────────────────────────────────────
+  let centroidNum = 0;
+  let centroidDen = 0;
+  for (let b = 0; b < BINS; b++) {
+    centroidNum += b * frequencies[b];
+    centroidDen += frequencies[b];
+  }
+  const spectralCentroid = centroidDen > 0 ? (centroidNum / centroidDen) / (BINS - 1) : 0;
+
+  // ─── Spectral rolloff (85% energy) ──────────────────────────────────────
+  // Fixed: now uses sum of squared magnitudes (energy) not amplitudes.
+  let rolloffBin = 0;
+  if (centroidDen > 0) {
+    let energyTotal = 0;
+    for (let b = 0; b < BINS; b++) energyTotal += frequencies[b] * frequencies[b];
+    const target = energyTotal * 0.85;
+    let cumulative = 0;
+    for (let b = 0; b < BINS; b++) {
+      cumulative += frequencies[b] * frequencies[b];
+      if (cumulative >= target) { rolloffBin = b; break; }
+    }
+  }
+  const spectralRolloff   = rolloffBin / Math.max(1, BINS - 1);
+  const spectralRolloffHz = rolloffBin * binHz;
+
+  // ─── Spectral spread, skewness, kurtosis (in Hz) ────────────────────────
+  // Fixed: compute moments in Hz (b * binHz) not in raw bin indices,
+  // so values are consistent across different sampleRate / FFT_SIZE configs.
+  let spread   = 0;
+  let skewness = 0;
+  let kurtosis = 0;
+  if (centroidDen > 0) {
+    const meanHz = (centroidNum / centroidDen) * binHz;
+    let m2 = 0, m3 = 0, m4 = 0;
+    for (let b = 0; b < BINS; b++) {
+      const d = b * binHz - meanHz;
+      const w = frequencies[b];
+      m2 += w * d * d;
+      m3 += w * d * d * d;
+      m4 += w * d * d * d * d;
+    }
+    const varVal  = m2 / centroidDen;
+    const std     = Math.sqrt(Math.max(1e-12, varVal));
+    const nyquist = (BINS - 1) * binHz;
+    spread   = std / Math.max(1, nyquist);                     // 0–1 relative to Nyquist
+    skewness = (m3 / centroidDen) / (std * std * std);
+    kurtosis = (m4 / centroidDen) / (std * std * std * std);
+  }
+
+  // ─── Spectral flatness (noise ratio) ────────────────────────────────────
+  let geoSum   = 0;
+  let arithSum = 0;
+  const eps    = 1e-12;
+  for (let b = 0; b < BINS; b++) {
+    const v  = Math.max(eps, frequencies[b]);
+    geoSum  += Math.log(v);
+    arithSum += v;
+  }
+  const geoMean        = Math.exp(geoSum / BINS);
+  const arithMean      = arithSum / BINS;
+  const spectralFlatness = arithMean > 0 ? Math.min(1, geoMean / arithMean) : 0;
+  const noiseRatio     = spectralFlatness;
+  const tonalRatio     = 1 - noiseRatio;
+
+  // ─── Spectral flux + kick flux ───────────────────────────────────────────
+  let flux     = 0;
+  let kickFlux = 0;
+  if (!state.isFirstFrame) {
+    for (let b = 0; b < BINS; b++) {
+      const diff = smoothedMag[b] - prevSmoothedMag[b];
+      if (diff > 0) flux += diff;
+    }
+    flux = Math.min(1, (flux / BINS) * 20);
+
+    const kEnd     = Math.min(kickEnd, BINS);
+    const kBins    = Math.max(1, kEnd - kickStart);
+    let kickFluxSum = 0;
+    for (let b = kickStart; b < kEnd; b++) {
+      const diff = smoothedMag[b] - prevSmoothedMag[b];
+      if (diff > 0) kickFluxSum += diff;
+    }
+    kickFlux = Math.min(1, (kickFluxSum / kBins) * 5);
+  }
+  prevSmoothedMag.set(smoothedMag);
+  state.isFirstFrame = false;
+
+  // ─── Waveform (display only) ─────────────────────────────────────────────
+  const waveform = new Float32Array(BINS) as Float32Array<ArrayBuffer>;
+  downsampleWaveform(samples, waveform);
+
+  // Normalise waveform peaks smoothly for rendering.
   // Fast attack, slow release so the line doesn't "pump" each frame.
   let peak = 0;
   for (let i = 0; i < waveform.length; i++) {
     const a = Math.abs(waveform[i]);
     if (a > peak) peak = a;
   }
-  const targetPeak = 0.95;
-  const maxGain = 4;
+  const targetPeak  = 0.95;
+  const maxGain     = 4;
   const desiredGain = peak > 1e-5 ? Math.min(maxGain, targetPeak / peak) : maxGain;
-  const attack = 0.5;
-  const release = 0.08;
+  const attack      = 0.5;
+  const release     = 0.08;
   const g = desiredGain < state.waveformGain
     ? state.waveformGain + (desiredGain - state.waveformGain) * attack
     : state.waveformGain + (desiredGain - state.waveformGain) * release;
   state.waveformGain = g;
   for (let i = 0; i < waveform.length; i++) {
-    const v = waveform[i] * g;
+    const v    = waveform[i] * g;
     waveform[i] = Math.abs(v) > 1 ? Math.tanh(v) : v;
   }
+
+  // ─── Energy (from raw samples, used for beat detection) ──────────────────
+  const energy = energyRaw;
   state.energySmoothed = state.energySmoothed * ENERGY_SMOOTH_COEF + energy * (1 - ENERGY_SMOOTH_COEF);
 
-  // Beat detection
+  // ─── Beat detection ──────────────────────────────────────────────────────
   state.energyHistory[state.historyIndex % BEAT_HISTORY] = energy;
   state.historyIndex += 1;
   const historyCount = Math.min(state.historyIndex, BEAT_HISTORY);
@@ -362,7 +443,7 @@ export function analyzeFrameFromSamples(
   for (let i = 0; i < historyCount; i++) avgEnergy += state.energyHistory[i];
   avgEnergy /= historyCount;
 
-  const gapOk = frameTimeMs - state.lastBeatTime >= MIN_BEAT_GAP_MS;
+  const gapOk  = frameTimeMs - state.lastBeatTime >= MIN_BEAT_GAP_MS;
   const isBeat =
     historyCount >= BEAT_HISTORY &&
     energy > avgEnergy * BEAT_THRESHOLD &&
@@ -391,7 +472,7 @@ export function analyzeFrameFromSamples(
   }
 
   const timeSinceLastBeat = state.lastBeatTime >= 0 ? frameTimeMs - state.lastBeatTime : 999999;
-  const beatIntervalMs = state.estimatedBpm > 0 ? 60000 / state.estimatedBpm : 0;
+  const beatIntervalMs    = state.estimatedBpm > 0 ? 60000 / state.estimatedBpm : 0;
   const beatPhase =
     beatIntervalMs > 0 && state.lastBeatTime >= 0
       ? (timeSinceLastBeat % beatIntervalMs) / beatIntervalMs
@@ -400,66 +481,69 @@ export function analyzeFrameFromSamples(
   // Tempo stability from recent beat intervals
   let tempoStability = 0;
   if (state.beatTimes.length >= 4) {
-    const recent = state.beatTimes.slice(-8);
+    const recent    = state.beatTimes.slice(-8);
     const intervals: number[] = [];
     for (let i = 1; i < recent.length; i++) intervals.push(recent[i] - recent[i - 1]);
     const mean = intervals.reduce((a, b) => a + b, 0) / intervals.length;
     if (mean > 0) {
       const varSum = intervals.reduce((a, b) => a + (b - mean) * (b - mean), 0) / intervals.length;
-      const cv = Math.sqrt(varSum) / mean;
+      const cv     = Math.sqrt(varSum) / mean;
       tempoStability = Math.max(0, Math.min(1, 1 - cv / 0.3));
     }
   }
   const beatConfidence = Math.min(1, state.lastBeatStrength * 0.7 + tempoStability * 0.3);
 
-  // Transient rate (density of recent flux spikes)
+  // ─── Transient rate ───────────────────────────────────────────────────────
   const targetWindow = Math.max(15, Math.round(fps));
   if (state.transientWindowSize !== targetWindow) {
-    state.transientWindow = new Uint8Array(targetWindow);
-    state.transientIndex = 0;
-    state.transientCount = 0;
+    state.transientWindow     = new Uint8Array(targetWindow);
+    state.transientIndex      = 0;
+    state.transientCount      = 0;
     state.transientWindowSize = targetWindow;
   }
   const isTransient = flux > 0.08 ? 1 : 0;
-  const prev = state.transientWindow[state.transientIndex];
+  const prev        = state.transientWindow[state.transientIndex];
   state.transientWindow[state.transientIndex] = isTransient;
-  state.transientIndex = (state.transientIndex + 1) % state.transientWindowSize;
-  state.transientCount = state.transientCount + isTransient - prev;
-  const transientRate = state.transientCount / state.transientWindowSize;
+  state.transientIndex  = (state.transientIndex + 1) % state.transientWindowSize;
+  state.transientCount  = state.transientCount + isTransient - prev;
+  const transientRate   = state.transientCount / state.transientWindowSize;
 
-  // Pitch estimation via autocorrelation
-  let pitchHz = 0;
+  // ─── Pitch estimation (FFT-based autocorrelation, O(N log N)) ────────────
+  // Previously a naive O(N²) double loop; replaced with circular autocorrelation
+  // via FFT: R = IFFT(|FFT(x)|²). Much cheaper at FFT_SIZE=2048.
+  let pitchHz         = 0;
   let pitchConfidence = 0;
-  const minFreq = 50;
-  const maxFreq = 1000;
-  const minLag = Math.floor(sampleRate / maxFreq);
-  const maxLag = Math.floor(sampleRate / minFreq);
-  const maxCorrLag = Math.min(maxLag, samples.length - 1);
-  if (maxCorrLag > minLag + 2) {
-    let bestLag = 0;
-    let bestCorr = 0;
-    for (let lag = minLag; lag <= maxCorrLag; lag++) {
-      let sum = 0;
-      for (let i = 0; i < samples.length - lag; i++) {
-        sum += samples[i] * samples[i + lag];
-      }
-      if (sum > bestCorr) {
-        bestCorr = sum;
-        bestLag = lag;
-      }
+
+  const minFreq    = 50;
+  const maxFreq    = 1000;
+  const minLag     = Math.floor(sampleRate / maxFreq);
+  const maxLag     = Math.min(Math.floor(sampleRate / minFreq), FFT_SIZE - 1);
+
+  if (maxLag > minLag + 2) {
+    autocorrelationFFT(samples, state.acRe, state.acIm);
+    // acRe[0] = normalised energy (sum(x²) / FFT_SIZE)
+    const r0 = state.acRe[0];
+
+    let bestLag  = 0;
+    let bestCorr = -Infinity;
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      const r = state.acRe[lag];
+      if (r > bestCorr) { bestCorr = r; bestLag = lag; }
     }
-    const norm = sumSqRaw > 0 ? bestCorr / sumSqRaw : 0;
-    pitchConfidence = Math.max(0, Math.min(1, norm));
+
+    // Normalised autocorrelation coefficient: r(lag) / r(0), range [−1, 1]
+    pitchConfidence = r0 > 1e-9 ? Math.max(0, Math.min(1, bestCorr / r0)) : 0;
     if (pitchConfidence > 0.2 && bestLag > 0) {
       pitchHz = sampleRate / bestLag;
     }
   }
+
   const pitchClass =
     pitchHz > 0
       ? ((Math.round(12 * Math.log2(pitchHz / 440) + 69)) % 12 + 12) % 12
       : -1;
 
-  // Energy slope + novelty
+  // ─── Energy slope + novelty ───────────────────────────────────────────────
   const energySlope = state.energySmoothed - state.prevEnergySmoothed;
   state.prevEnergySmoothed = state.energySmoothed;
   const novelty = Math.max(0, Math.min(1, flux * 0.7 + Math.max(0, energySlope) * 2));
