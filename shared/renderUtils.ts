@@ -193,6 +193,8 @@ export function scaleAudioData(data: AudioData, sensitivity: number): AudioData 
     kick: cl(data.kick), snare: cl(data.snare), hat: cl(data.hat),
     beatStrength: cl(data.beatStrength),
     feltImpact: data.feltImpact,
+    feltHit: data.feltHit,
+    feltHitStrength: data.feltHitStrength,
   };
 }
 
@@ -225,6 +227,8 @@ export function smoothAudioData(prev: AudioData, next: AudioData, alpha: number)
     beatStrength: lerp(prev.beatStrength, next.beatStrength),
     // Fast attack + medium-short release: keep hits visible without getting too sticky.
     feltImpact: Math.max(next.feltImpact, prev.feltImpact * 0.62),
+    feltHit: next.feltHit,
+    feltHitStrength: Math.max(next.feltHitStrength, prev.feltHitStrength * 0.35),
   };
 }
 

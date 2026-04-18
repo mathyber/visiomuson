@@ -53,4 +53,11 @@ export interface AudioData {
   energySlope: number;        // delta of smoothed energy vs previous frame
   novelty: number;            // 0-1 section/change hint
   feltImpact: number;         // 0-1 perceived hit strength (kick/attack-driven)
+  feltHit: boolean;           // true on frames that start a new perceived hit
+  feltHitStrength: number;    // 0-1 strength of the detected hit event
+  rawImpact: number;          // pre-normalised impact score before adaptive floor/peak mapping
+  impactFloor: number;        // adaptive baseline used for feltImpact normalisation
+  impactPeak: number;         // adaptive peak used for feltImpact normalisation
+  impactEventCandidate: number; // 0-1 event score before refractory gating
+  freshAttack: number;        // 0-1 "new attack" score used by hit detection
 }

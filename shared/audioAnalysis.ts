@@ -13,6 +13,7 @@ const IMPACT_FLOOR_RISE = 0.9;
 const IMPACT_FLOOR_FALL = 0.985;
 const IMPACT_PEAK_DECAY = 0.986;
 const IMPACT_PEAK_ATTACK = 0.35;
+const IMPACT_EVENT_REFRACTORY_FRAMES = 5;
 
 const PITCH_MIN_FREQ = 50;
 const PITCH_MAX_FREQ = 1000;
@@ -63,6 +64,8 @@ export interface AnalyzerState {
   prevSnareLevel: number;
   impactFloor: number;
   impactPeak: number;
+  prevRawImpact: number;
+  impactCooldownFrames: number;
 }
 
 export function createAnalyzerState(): AnalyzerState {
@@ -98,6 +101,8 @@ export function createAnalyzerState(): AnalyzerState {
     prevSnareLevel: 0,
     impactFloor: 0,
     impactPeak: 0.2,
+    prevRawImpact: 0,
+    impactCooldownFrames: 0,
   };
 }
 
@@ -133,6 +138,8 @@ export function resetAnalyzerState(state: AnalyzerState): void {
   state.prevSnareLevel = 0;
   state.impactFloor = 0;
   state.impactPeak = 0.2;
+  state.prevRawImpact = 0;
+  state.impactCooldownFrames = 0;
 }
 
 /**
@@ -694,6 +701,31 @@ export function analyzeFrameFromSamples(
   }
   const impactRange = Math.max(0.08, state.impactPeak - state.impactFloor);
   const feltImpact = clamp01((rawImpact - state.impactFloor) / impactRange);
+  const rawImpactRise = Math.max(0, rawImpact - state.prevRawImpact);
+  const feltImpactRise = Math.max(0, feltImpact - clamp01((state.prevRawImpact - state.impactFloor) / impactRange));
+  const eventCandidate = clamp01(
+    feltImpact * 0.55 +
+    rawImpactRise * 1.5 +
+    freshAttack * 0.45 +
+    rawFluxToImpactHint(flux, transientRate) * 0.18,
+  );
+  const cooldownReady = state.impactCooldownFrames <= 0;
+  const feltHit =
+    cooldownReady &&
+    eventCandidate > 0.5 &&
+    (rawImpactRise > 0.035 || freshAttack > 0.16 || feltImpactRise > 0.08);
+  const feltHitStrength = feltHit
+    ? clamp01(
+      feltImpact * 0.58 +
+      rawImpactRise * 1.15 +
+      freshAttack * 0.28 +
+      rawFluxToImpactHint(flux, transientRate) * 0.14,
+    )
+    : 0;
+  state.prevRawImpact = rawImpact;
+  state.impactCooldownFrames = feltHit
+    ? IMPACT_EVENT_REFRACTORY_FRAMES
+    : Math.max(0, state.impactCooldownFrames - 1);
 
   state.prevKickLevel = kick;
   state.prevSubBassLevel = subBass;
@@ -743,5 +775,12 @@ export function analyzeFrameFromSamples(
     energySlope,
     novelty,
     feltImpact,
+    feltHit,
+    feltHitStrength,
+    rawImpact,
+    impactFloor: state.impactFloor,
+    impactPeak: state.impactPeak,
+    impactEventCandidate: eventCandidate,
+    freshAttack,
   };
 }

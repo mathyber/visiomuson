@@ -78,6 +78,13 @@ function makeFakeAudioData(t: number, bias: Bias): AudioData {
     energySlope: Math.sin(st * 4.0) * 0.1,
     novelty: Math.abs(Math.sin(st * 0.3)) * 0.5,
     feltImpact: Math.max(0, Math.sin(st * 8.0)) ** 1.6,
+    feltHit: Math.sin(st * 8.0) > 0.92,
+    feltHitStrength: Math.sin(st * 8.0) > 0.92 ? 0.9 : 0,
+    rawImpact: Math.max(0, Math.sin(st * 8.0)) * 0.75,
+    impactFloor: 0.14 + Math.max(0, Math.sin(st * 2.1)) * 0.08,
+    impactPeak: 0.42 + Math.max(0, Math.sin(st * 8.0)) * 0.4,
+    impactEventCandidate: Math.max(0, Math.sin(st * 8.0)) * 0.82,
+    freshAttack: Math.sin(st * 8.0) > 0.88 ? 0.78 : 0.08,
   };
 }
 

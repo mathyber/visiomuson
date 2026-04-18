@@ -120,6 +120,14 @@ export class RenderDiagnostics extends BaseEffect {
       { label: 'dynamicRangeDb', value: data.dynamicRangeDb },
       { label: 'energySlope', value: data.energySlope },
       { label: 'novelty', value: data.novelty, bar: true },
+      { label: 'feltImpact', value: data.feltImpact, bar: true },
+      { label: 'feltHit', value: data.feltHit ? 1 : 0, format: 'int' },
+      { label: 'feltHitStrength', value: data.feltHitStrength, bar: true },
+      { label: 'rawImpact', value: data.rawImpact, bar: true },
+      { label: 'impactFloor', value: data.impactFloor, bar: true },
+      { label: 'impactPeak', value: data.impactPeak, bar: true },
+      { label: 'impactEventCand', value: data.impactEventCandidate, bar: true },
+      { label: 'freshAttack', value: data.freshAttack, bar: true },
     ];
 
     const panelZoneW = Math.round(boxW * 0.40);
@@ -130,9 +138,14 @@ export class RenderDiagnostics extends BaseEffect {
     const contentBottom = top + boxH - pad - lineH * 2;
     const maxRows = Math.max(1, Math.floor((contentBottom - contentTop) / lineH));
     const tableWidth = Math.max(200, tableRight - (left + pad));
-    const cols = Math.max(2, Math.min(4, Math.ceil(fields.length / maxRows)));
+    const minSafeColW = Math.max(220, Math.round(boxW * 0.14));
+    const maxColsByWidth = Math.max(1, Math.floor(tableWidth / minSafeColW));
+    const desiredCols = Math.max(2, Math.min(4, Math.ceil(fields.length / maxRows)));
+    const cols = Math.max(1, Math.min(desiredCols, maxColsByWidth));
     const colW = Math.floor(tableWidth / cols);
-    const barMaxW = Math.round(colW * 0.42);
+    const valueOffset = Math.round(colW * 0.46);
+    const barOffset = Math.round(colW * 0.7);
+    const barMaxW = Math.max(36, Math.round(colW * 0.24));
 
     for (let i = 0; i < fields.length; i++) {
       const col = Math.floor(i / maxRows);
@@ -150,13 +163,13 @@ export class RenderDiagnostics extends BaseEffect {
 
       ctx.fillStyle = 'rgba(255,255,255,0.8)';
       ctx.fillText(f.label, xBase, y);
-      ctx.fillText(display, xBase + Math.round(colW * 0.52), y);
+      ctx.fillText(display, xBase + valueOffset, y);
 
       if (f.bar) {
         const norm = f.invertBar
           ? Math.max(0, 1 - raw / 1000)
           : Math.max(0, Math.min(1, raw));
-        const bx = xBase + Math.round(colW * 0.78);
+        const bx = xBase + barOffset;
         const by = y + Math.round(lineH * 0.2);
         const bh = Math.round(lineH * 0.55);
         ctx.fillStyle = 'rgba(255,255,255,0.12)';

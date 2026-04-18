@@ -179,6 +179,7 @@ export class PulseHaloEffect extends BaseEffect {
     const energy = clamp01(data.energySmoothed);
     const bass = clamp01(data.bass);
     const impact = clamp01(data.feltImpact);
+    const hitStrength = clamp01(data.feltHitStrength);
     const impactGlow = clamp01(this.impactFlash);
     const accentIndex = Math.floor(Math.abs(this.rotation) * 1.35);
 
@@ -201,7 +202,7 @@ export class PulseHaloEffect extends BaseEffect {
       const crownLift =
         segment.spikeSector *
         this.spikes[i] *
-        (0.24 + impactGlow * 0.78 + impact * 0.12);
+        (0.18 + impactGlow * 0.72 + hitStrength * 0.26);
       const radius =
         baseRadius +
         shellThickness +
@@ -382,17 +383,16 @@ export class PulseHaloEffect extends BaseEffect {
     const air = clamp01(data.air);
     const flux = clamp01(data.spectralFlux);
     const impact = clamp01(data.feltImpact);
-    const impactRise = Math.max(0, impact - this.prevImpact);
+    const hitStrength = clamp01(data.feltHitStrength);
     const frameScale = clamp((data.deltaTime || 1 / 60) * 60, 0.5, 2.5);
     const cooldownStep = 1 / Math.max(1, 0.18 * 60);
 
     this.rotation += frameScale * (0.003 + energy * 0.006 + impact * 0.014 + air * 0.002);
     this.hitCooldown = Math.max(0, this.hitCooldown - frameScale * cooldownStep);
 
-    const hitSignal = impact * 0.85 + impactRise * 1.35;
-    const isHit = hitSignal > 0.58 && impactRise > 0.025 && this.hitCooldown <= 0;
+    const isHit = data.feltHit && this.hitCooldown <= 0;
     if (isHit) {
-      this.impactFlash = Math.max(this.impactFlash, 0.72 + impact * 0.8 + impactRise * 0.6);
+      this.impactFlash = Math.max(this.impactFlash, 0.68 + impact * 0.45 + hitStrength * 0.85);
       this.hitCooldown = 1;
     } else {
       this.impactFlash = Math.max(0, this.impactFlash - frameScale * (0.085 + energy * 0.015));
@@ -401,8 +401,8 @@ export class PulseHaloEffect extends BaseEffect {
     if (isHit && this.ripples.length < 4) {
       this.ripples.push({
         phase: 0,
-        strength: clamp(0.48 + impact * 0.42 + impactRise * 0.5, 0.4, 1),
-        width: clamp(0.16 + impact * 0.22 + flux * 0.18, 0.12, 0.55),
+        strength: clamp(0.46 + impact * 0.22 + hitStrength * 0.52, 0.4, 1),
+        width: clamp(0.16 + hitStrength * 0.18 + flux * 0.18, 0.12, 0.55),
       });
     }
     this.prevImpact = impact;
@@ -445,7 +445,7 @@ export class PulseHaloEffect extends BaseEffect {
         freqEdge * (0.22 + flux * 0.24) +
         energy * 0.08 +
         impact * 0.18 +
-        impactRise * 0.34 +
+        hitStrength * 0.28 +
         travelWave * (0.003 + energy * 0.005) +
         toothWaveA * freqEdge * 0.05 +
         toothWaveB * freqNeedle * 0.035 +
@@ -458,7 +458,7 @@ export class PulseHaloEffect extends BaseEffect {
 
       const spikeExcite = clamp01(
         impact * segment.spikeSector * 0.24 +
-        impactRise * segment.spikeSector * 0.56 +
+        hitStrength * segment.spikeSector * 0.78 +
         freqNeedle * segment.transientMask * (0.12 + flux * 0.18) +
         waveNeedle * segment.bottomBand * (0.05 + bass * 0.1) +
         freqEdge * segment.transientMask * (0.1 + impact * 0.12) +
