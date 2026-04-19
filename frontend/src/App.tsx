@@ -19,6 +19,8 @@ import ProjectTopBarActions from './components/ProjectTopBarActions.js';
 import { TopBarSlot } from './components/TopBarSlotContext.js';
 import { useRenderStatus } from './components/RenderStatusContext.js';
 import LayerTimeline from './components/LayerTimeline.js';
+import AudioAnalysisTimeline from './components/AudioAnalysisTimeline.js';
+import EssentiaAnalysisTimeline from './components/EssentiaAnalysisTimeline.js';
 import SidebarToggle from './components/SidebarToggle.js';
 import Loader from './components/Loader.js';
 import { usePersistentSidebarState } from './hooks/usePersistentSidebarState.js';
@@ -35,6 +37,11 @@ import {
   type RecordQuality,
 } from './render/exportOptions.js';
 import { createDefaultEffectLayer, createLayerByType, type LayerKind } from './layers/layerFactories.js';
+import type {
+  AudioAnalysisTimeline as AudioAnalysisTimelineData,
+  EssentiaAudioAnalysisTimeline as EssentiaAudioAnalysisTimelineData,
+} from '@shared/audioTimelineAnalysis.js';
+import { attachTimelineAnalysisSources } from '@shared/audioTimelineAdapter.js';
 
 const HISTORY_MAX = 50;
 
@@ -98,9 +105,17 @@ export default function App() {
   const [recordQuality, setRecordQuality] = useState<RecordQuality>('high');
   const [loop, setLoop] = useState(false);
   const [timelineMode, setTimelineMode] = useState(false);
+  const [audioAnalysis, setAudioAnalysis] = useState<AudioAnalysisTimelineData | null>(null);
+  const [isAudioAnalysisLoading, setIsAudioAnalysisLoading] = useState(false);
+  const [essentiaAudioAnalysis, setEssentiaAudioAnalysis] = useState<EssentiaAudioAnalysisTimelineData | null>(null);
+  const [isEssentiaAudioAnalysisLoading, setIsEssentiaAudioAnalysisLoading] = useState(false);
   const timelineModeRef = useRef(false);
   const currentTimeRef = useRef(0);
+  const audioAnalysisRef = useRef<AudioAnalysisTimelineData | null>(null);
+  const essentiaAudioAnalysisRef = useRef<EssentiaAudioAnalysisTimelineData | null>(null);
   useEffect(() => { timelineModeRef.current = timelineMode; }, [timelineMode]);
+  useEffect(() => { audioAnalysisRef.current = audioAnalysis; }, [audioAnalysis]);
+  useEffect(() => { essentiaAudioAnalysisRef.current = essentiaAudioAnalysis; }, [essentiaAudioAnalysis]);
   // keep ref in sync so the ended handler (created once) reads current value
   useEffect(() => { loopRef.current = loop; }, [loop]);
 
@@ -248,7 +263,15 @@ export default function App() {
 
     const viz = new VisualizerEngine(canvas);
     visualizerRef.current = viz;
-    viz.setAudioDataSource(() => audioManagerRef.current?.getAnalyser()?.getRawAudioData(30) ?? null);
+    viz.setAudioDataSource(() => {
+      const raw = audioManagerRef.current?.getAnalyser()?.getRawAudioData(30) ?? null;
+      if (!raw) return null;
+      if (!timelineModeRef.current || audioManagerRef.current?.getState().sourceType !== 'file') return raw;
+      return attachTimelineAnalysisSources(raw, currentTimeRef.current, {
+        meyda: audioAnalysisRef.current,
+        essentia: essentiaAudioAnalysisRef.current,
+      });
+    });
     viz.setAudioSettings(sensitivity, smoothing);
     viz.start();
     return () => { viz.destroy(); visualizerRef.current = null; };
@@ -296,6 +319,8 @@ export default function App() {
       loadedUrlRef.current = null;
       loadedUrlTrackNameRef.current = '';
       pendingAudioUploadRef.current = file;
+      setAudioAnalysis(null);
+      setEssentiaAudioAnalysis(null);
       markDirty();
       demoAudioUrl.current = null;
       setTrackName(file.name.replace(/\.[^/.]+$/, ''));
@@ -472,8 +497,10 @@ export default function App() {
       smoothing,
       aspectRatio,
       timelineMode,
+      audioAnalysisTimeline: audioAnalysis,
+      essentiaAudioAnalysisTimeline: essentiaAudioAnalysis,
     };
-  }, [backgroundColor, sensitivity, smoothing, aspectRatio, timelineMode]);
+  }, [backgroundColor, sensitivity, smoothing, aspectRatio, timelineMode, audioAnalysis, essentiaAudioAnalysis]);
 
   const stripInlineImages = useCallback((layersInput: Layer[]) => {
     return layersInput.map((layer) => {
@@ -583,6 +610,8 @@ export default function App() {
     currentTimeRef,
     recorderRef,
     recordingWorkerRef: recWorkerRef,
+    audioAnalysisRef,
+    essentiaAudioAnalysisRef,
   });
 
   const handleFullscreen = useCallback(() => {
@@ -632,6 +661,8 @@ export default function App() {
       audioManagerRef.current?.setSmoothing(s.smoothing);
     }
     setTimelineMode(typeof s.timelineMode === 'boolean' ? s.timelineMode : false);
+    setAudioAnalysis(s.audioAnalysisTimeline ?? null);
+    setEssentiaAudioAnalysis(s.essentiaAudioAnalysisTimeline ?? null);
     setCurrentProject(project);
     resetForExternalState();
     // Restore audio from server if available
@@ -748,6 +779,52 @@ export default function App() {
     await handleProjectSave(projectName || t('untitledProject'));
   }, [user, projectName, handleProjectSave, t]);
 
+  const handleAnalyzeAudio = useCallback(async () => {
+    if (!user) {
+      showToast(t('loginToSave'));
+      return;
+    }
+    const audioFile = await resolveAudioFile();
+    if (!audioFile) {
+      showToast(t('loadFileFirst'));
+      return;
+    }
+
+    setIsAudioAnalysisLoading(true);
+    try {
+      const analysis = await api.projects.analyzeAudio(audioFile);
+      setAudioAnalysis(analysis);
+      markDirty();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('audioAnalysisFailed'));
+    } finally {
+      setIsAudioAnalysisLoading(false);
+    }
+  }, [user, resolveAudioFile, showToast, t, markDirty]);
+
+  const handleAnalyzeAudioWithEssentia = useCallback(async () => {
+    if (!user) {
+      showToast(t('loginToSave'));
+      return;
+    }
+    const audioFile = await resolveAudioFile();
+    if (!audioFile) {
+      showToast(t('loadFileFirst'));
+      return;
+    }
+
+    setIsEssentiaAudioAnalysisLoading(true);
+    try {
+      const analysis = await api.projects.analyzeAudioWithEssentia(audioFile);
+      setEssentiaAudioAnalysis(analysis);
+      markDirty();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('essentiaAnalysisFailed'));
+    } finally {
+      setIsEssentiaAudioAnalysisLoading(false);
+    }
+  }, [user, resolveAudioFile, showToast, t, markDirty]);
+
   const handleInvalidDrop = useCallback(() => {
     showToast(t('pleaseDropAudio'));
   }, [showToast, t]);
@@ -796,6 +873,8 @@ export default function App() {
     setSmoothing(0.8);
     setAspectRatio('16:9');
     setTimelineMode(false);
+    setAudioAnalysis(null);
+    setEssentiaAudioAnalysis(null);
     setTransform({ ...DEFAULT_TRANSFORM });
     setIsProjectAudioLoading(false);
     audioManagerRef.current?.setSensitivity(1);
@@ -894,15 +973,35 @@ export default function App() {
             onActiveLayerChange={(patch) => activeLayerId && handleLayerChange(activeLayerId, patch as Parameters<typeof handleLayerChange>[1])}
           />
           {timelineMode && sourceType === 'file' && (
-            <LayerTimeline
-              layers={layers}
-              activeLayerId={activeLayerId}
-              onLayerSelect={setActiveLayerId}
-              onLayerChange={(id, patch) => handleLayerChange(id, patch)}
-              currentTime={currentTime}
-              duration={duration}
-              onSeek={handleSeek}
-            />
+            <>
+              <AudioAnalysisTimeline
+                analysis={audioAnalysis}
+                currentTime={currentTime}
+                duration={duration}
+                isAnalyzing={isAudioAnalysisLoading}
+                canAnalyze={Boolean(user) && sourceType === 'file'}
+                onAnalyze={handleAnalyzeAudio}
+                onSeek={handleSeek}
+              />
+              <EssentiaAnalysisTimeline
+                analysis={essentiaAudioAnalysis}
+                currentTime={currentTime}
+                duration={duration}
+                isAnalyzing={isEssentiaAudioAnalysisLoading}
+                canAnalyze={Boolean(user) && sourceType === 'file'}
+                onAnalyze={handleAnalyzeAudioWithEssentia}
+                onSeek={handleSeek}
+              />
+              <LayerTimeline
+                layers={layers}
+                activeLayerId={activeLayerId}
+                onLayerSelect={setActiveLayerId}
+                onLayerChange={(id, patch) => handleLayerChange(id, patch)}
+                currentTime={currentTime}
+                duration={duration}
+                onSeek={handleSeek}
+              />
+            </>
           )}
           <PlayerBar
             isPlaying={isPlaying}

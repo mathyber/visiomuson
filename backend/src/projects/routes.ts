@@ -20,6 +20,9 @@ import {
   validateImageUploadMeta,
 } from '../uploads/imageValidation.js';
 import { applyStorageDelta, checkStorageQuota, getFileSizeBytes } from '../storage/stats.js';
+import { decodeAudioFile } from '../render/analyzer.js';
+import { analyzeTimelineWithMeyda } from '../audioAnalysis/meydaTimeline.js';
+import { analyzeTimelineWithEssentia } from '../audioAnalysis/essentiaTimeline.js';
 
 interface ProjectBody {
   name?: string;
@@ -38,6 +41,80 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
   // All routes require auth
   app.addHook('preHandler', authenticate);
   app.addHook('preHandler', requireVerifiedEmail);
+
+  app.post('/audio-analysis', async (request, reply) => {
+    const userId = request.userId!;
+    const data = await request.file();
+    if (!data) {
+      return reply.status(400).send({ error: 'No file uploaded' });
+    }
+
+    const audioMeta = validateAudioUploadMeta({
+      filename: data.filename,
+      mimetype: data.mimetype,
+    });
+    if (!audioMeta.ok) {
+      return reply.status(400).send({ error: audioMeta.error });
+    }
+
+    const ext = audioMeta.ext;
+    const tempDir = join(config.uploadsDir, userId, '_analysis');
+    mkdirSync(tempDir, { recursive: true });
+    const tempAudioPath = join(tempDir, `analysis-${nanoid()}${ext}`);
+
+    try {
+      await pipeline(data.file, createWriteStream(tempAudioPath));
+      if (data.file.truncated) {
+        return reply.status(400).send({ error: `Audio file exceeds ${Math.floor(MAX_AUDIO_FILE_SIZE_BYTES / (1024 * 1024))}MB limit` });
+      }
+
+      const { pcm, sampleRate } = await decodeAudioFile(tempAudioPath);
+      const analysis = analyzeTimelineWithMeyda(pcm, sampleRate);
+      return reply.send({ analysis });
+    } catch (error) {
+      request.log.error({ err: error }, 'audio analysis failed');
+      return reply.status(500).send({ error: 'Failed to analyze audio file' });
+    } finally {
+      try { rmSync(tempAudioPath, { force: true }); } catch { /* ignore */ }
+    }
+  });
+
+  app.post('/audio-analysis/essentia', async (request, reply) => {
+    const userId = request.userId!;
+    const data = await request.file();
+    if (!data) {
+      return reply.status(400).send({ error: 'No file uploaded' });
+    }
+
+    const audioMeta = validateAudioUploadMeta({
+      filename: data.filename,
+      mimetype: data.mimetype,
+    });
+    if (!audioMeta.ok) {
+      return reply.status(400).send({ error: audioMeta.error });
+    }
+
+    const ext = audioMeta.ext;
+    const tempDir = join(config.uploadsDir, userId, '_analysis');
+    mkdirSync(tempDir, { recursive: true });
+    const tempAudioPath = join(tempDir, `analysis-essentia-${nanoid()}${ext}`);
+
+    try {
+      await pipeline(data.file, createWriteStream(tempAudioPath));
+      if (data.file.truncated) {
+        return reply.status(400).send({ error: `Audio file exceeds ${Math.floor(MAX_AUDIO_FILE_SIZE_BYTES / (1024 * 1024))}MB limit` });
+      }
+
+      const { pcm, sampleRate } = await decodeAudioFile(tempAudioPath);
+      const analysis = analyzeTimelineWithEssentia(pcm, sampleRate);
+      return reply.send({ analysis });
+    } catch (error) {
+      request.log.error({ err: error }, 'essentia audio analysis failed');
+      return reply.status(500).send({ error: 'Failed to analyze audio file with Essentia' });
+    } finally {
+      try { rmSync(tempAudioPath, { force: true }); } catch { /* ignore */ }
+    }
+  });
 
   // GET / — list user's projects
   app.get<{ Querystring: ProjectListQuery }>('/', async (request, reply) => {

@@ -1,3 +1,18 @@
+export type AudioAnalysisSourceName = 'realtime' | 'meyda' | 'essentia';
+
+export interface AudioAnalysisSourceFrame {
+  kick: number;
+  subBass: number;
+  feltImpact: number;
+  feltHitStrength: number;
+  feltHit: boolean;
+  onsetStrength: number;
+  bass: number;
+  energy: number;
+  energySmoothed: number;
+  spectralFlux: number;
+}
+
 export interface AudioData {
   frequencies: Float32Array;
   waveform: Float32Array;
@@ -60,4 +75,5 @@ export interface AudioData {
   impactPeak: number;         // adaptive peak used for feltImpact normalisation
   impactEventCandidate: number; // 0-1 event score before refractory gating
   freshAttack: number;        // 0-1 "new attack" score used by hit detection
+  analysisSources?: Partial<Record<AudioAnalysisSourceName, AudioAnalysisSourceFrame>>;
 }

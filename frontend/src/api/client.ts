@@ -1,6 +1,7 @@
 import type { EffectTransform } from '../visualizer/transform.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { RenderPreflightCapabilities } from '@shared/renderPreflight.js';
+import type { AudioAnalysisTimeline, EssentiaAudioAnalysisTimeline } from '@shared/audioTimelineAnalysis.js';
 
 const BASE = '';
 const DEV_BACKEND_DIRECT_URL = 'http://localhost:43119';
@@ -314,6 +315,50 @@ export const api = {
         const body = await r.json().catch(() => ({})) as { ok?: boolean; error?: string; message?: string; errorCode?: string };
         if (!r.ok) throw new Error(errorMessageFromPayload(body, r.status));
         return body as { ok: boolean };
+      });
+    },
+    analyzeAudio: (file: File) => {
+      const form = new FormData();
+      form.append('audio', file);
+      const headers: Record<string, string> = {};
+      if (_authToken) headers['Authorization'] = `Bearer ${_authToken}`;
+      return fetch(`${BASE}/api/projects/audio-analysis`, {
+        method: 'POST',
+        body: form,
+        credentials: 'include',
+        headers,
+      }).then(async r => {
+        const body = await r.json().catch(() => ({})) as {
+          analysis?: AudioAnalysisTimeline;
+          error?: string;
+          message?: string;
+          errorCode?: string;
+        };
+        if (!r.ok) throw new Error(errorMessageFromPayload(body, r.status));
+        if (!body.analysis) throw new Error('Audio analysis payload is missing');
+        return body.analysis;
+      });
+    },
+    analyzeAudioWithEssentia: (file: File) => {
+      const form = new FormData();
+      form.append('audio', file);
+      const headers: Record<string, string> = {};
+      if (_authToken) headers['Authorization'] = `Bearer ${_authToken}`;
+      return fetch(`${BASE}/api/projects/audio-analysis/essentia`, {
+        method: 'POST',
+        body: form,
+        credentials: 'include',
+        headers,
+      }).then(async r => {
+        const body = await r.json().catch(() => ({})) as {
+          analysis?: EssentiaAudioAnalysisTimeline;
+          error?: string;
+          message?: string;
+          errorCode?: string;
+        };
+        if (!r.ok) throw new Error(errorMessageFromPayload(body, r.status));
+        if (!body.analysis) throw new Error('Essentia analysis payload is missing');
+        return body.analysis;
       });
     },
   },
@@ -663,6 +708,8 @@ export interface ProjectSettings {
   smoothing: number;
   aspectRatio?: string;
   timelineMode?: boolean;
+  audioAnalysisTimeline?: AudioAnalysisTimeline | null;
+  essentiaAudioAnalysisTimeline?: EssentiaAudioAnalysisTimeline | null;
 }
 
 export interface RenderSettings extends ProjectSettings {

@@ -19,6 +19,8 @@ import {
   type ServerExportFps,
 } from '../render/exportOptions.js';
 import { useT } from '../i18n/index.js';
+import type { AudioAnalysisTimeline, EssentiaAudioAnalysisTimeline } from '@shared/audioTimelineAnalysis.js';
+import { attachTimelineAnalysisSources } from '@shared/audioTimelineAdapter.js';
 
 interface Params {
   user: User | null;
@@ -49,6 +51,8 @@ interface Params {
   currentTimeRef: RefObject<number>;
   recorderRef: RefObject<VideoRecorder | null>;
   recordingWorkerRef: RefObject<Worker | null>;
+  audioAnalysisRef: RefObject<AudioAnalysisTimeline | null>;
+  essentiaAudioAnalysisRef: RefObject<EssentiaAudioAnalysisTimeline | null>;
 }
 
 function buildRenderSize(aspectRatio: string, exportResolution: ExportResolution) {
@@ -91,6 +95,8 @@ export function useRenderAndRecording(params: Params) {
     currentTimeRef,
     recorderRef,
     recordingWorkerRef,
+    audioAnalysisRef,
+    essentiaAudioAnalysisRef,
   } = params;
 
   const [isRecording, setIsRecording] = useState(false);
@@ -148,6 +154,8 @@ export function useRenderAndRecording(params: Params) {
         videoBitrate: bitrate,
         removeWatermark,
         timelineMode,
+        audioAnalysisTimeline: audioAnalysisRef.current,
+        essentiaAudioAnalysisTimeline: essentiaAudioAnalysisRef.current,
         renderStartSec: range?.renderStartSec ?? null,
         renderEndSec: range?.renderEndSec ?? null,
       },
@@ -184,6 +192,8 @@ export function useRenderAndRecording(params: Params) {
     sensitivity,
     smoothing,
     timelineMode,
+    audioAnalysisRef,
+    essentiaAudioAnalysisRef,
     setLocalRenderState,
     brandSuffix,
   ]);
@@ -230,7 +240,14 @@ export function useRenderAndRecording(params: Params) {
       const interval = setInterval(() => {
         const data = audioManagerRef.current?.getAnalyser()?.getRawAudioData(recordFps);
         if (data) {
-          recordingWorkerRef.current?.postMessage({ type: 'audioData', data, currentTime: currentTimeRef.current });
+          const currentTime = currentTimeRef.current;
+          const effectiveData = timelineModeRef.current
+            ? attachTimelineAnalysisSources(data, currentTime, {
+              meyda: audioAnalysisRef.current,
+              essentia: essentiaAudioAnalysisRef.current,
+            })
+            : data;
+          recordingWorkerRef.current?.postMessage({ type: 'audioData', data: effectiveData, currentTime });
         }
       }, Math.floor(1000 / recordFps));
       recAudioIntervalRef.current = interval;
@@ -269,6 +286,8 @@ export function useRenderAndRecording(params: Params) {
     timelineModeRef,
     currentTimeRef,
     recorderRef,
+    audioAnalysisRef,
+    essentiaAudioAnalysisRef,
   ]);
 
   const stopRecording = useCallback(async () => {
@@ -338,6 +357,8 @@ export function useRenderAndRecording(params: Params) {
     width,
     height,
     timelineMode,
+    audioAnalysisTimeline: audioAnalysisRef.current,
+    essentiaAudioAnalysisTimeline: essentiaAudioAnalysisRef.current,
   };
 
   return {

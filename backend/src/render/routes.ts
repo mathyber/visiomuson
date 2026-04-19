@@ -24,6 +24,7 @@ import {
 import { evaluateServerRenderPreflight } from '@shared/renderPreflight.js';
 import { normalizeRenderRange } from '@shared/renderRange.js';
 import { applyStorageDelta, checkStorageQuota, estimateRenderOutputBytes, getFileSizeBytes } from '../storage/stats.js';
+import type { AudioAnalysisTimeline, EssentiaAudioAnalysisTimeline } from '@shared/audioTimelineAnalysis.js';
 
 const OUTPUT_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
@@ -256,6 +257,12 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
 
   const removeWatermark = typeof s.removeWatermark === 'boolean' ? s.removeWatermark : false;
   const timelineMode = typeof s.timelineMode === 'boolean' ? s.timelineMode : false;
+  const audioAnalysisTimeline = s.audioAnalysisTimeline && typeof s.audioAnalysisTimeline === 'object'
+    ? s.audioAnalysisTimeline as AudioAnalysisTimeline
+    : null;
+  const essentiaAudioAnalysisTimeline = s.essentiaAudioAnalysisTimeline && typeof s.essentiaAudioAnalysisTimeline === 'object'
+    ? s.essentiaAudioAnalysisTimeline as EssentiaAudioAnalysisTimeline
+    : null;
   const renderStartSec = typeof s.renderStartSec === 'number' && Number.isFinite(s.renderStartSec)
     ? s.renderStartSec
     : null;
@@ -278,6 +285,8 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
     quality,
     removeWatermark,
     timelineMode,
+    audioAnalysisTimeline,
+    essentiaAudioAnalysisTimeline,
     renderStartSec,
     renderEndSec,
   };

@@ -15,6 +15,7 @@ import { getPalette } from './palettes.js';
 import type { PaletteName } from './palettes.js';
 import { normalizeRenderRange } from '@shared/renderRange.js';
 import { applyAudioSettings, hasDistinctLayerAudioSettings } from '@shared/renderUtils.js';
+import { attachTimelineAnalysisSources } from '@shared/audioTimelineAdapter.js';
 
 export type { RenderSettings };
 
@@ -526,10 +527,16 @@ export async function runRenderJob(
     checkCancelled();
 
     // Step 2: Analyze audio — produces one AudioData per frame
-    const frameDataList = analyzeAudio(
+    const analyzedFrameDataList = analyzeAudio(
       pcm,
       sampleRate,
       settings.fps,
+    );
+    const frameDataList = analyzedFrameDataList.map((frameData, index) =>
+      attachTimelineAnalysisSources(frameData, index / settings.fps, {
+        meyda: settings.audioAnalysisTimeline,
+        essentia: settings.essentiaAudioAnalysisTimeline,
+      }),
     );
     checkCancelled();
 

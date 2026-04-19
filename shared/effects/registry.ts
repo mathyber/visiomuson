@@ -17,6 +17,8 @@ import { auroraBloomEffectDefinition } from './AuroraBloom.js';
 import { neonOrbitalEffectDefinition } from './NeonOrbitalEffect.js';
 import { heartPulseDefinition } from './HeartPulseEffect.js';
 import { pulseHaloEffectDefinition } from './PulseHaloEffect.js';
+import { kickBeaconEffectDefinition } from './KickBeaconEffect.js';
+import { kickSourceMonitorEffectDefinition } from './KickSourceMonitorEffect.js';
 import type { EffectDefinition, ParamSchema } from './definitions.js';
 export type { Bias, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
@@ -57,6 +59,8 @@ export const EFFECT_REGISTRY = reg({
   neonorbital: neonOrbitalEffectDefinition,
   heartpulse: heartPulseDefinition,
   pulsehalo: pulseHaloEffectDefinition,
+  kickbeacon: kickBeaconEffectDefinition,
+  kicksourcemonitor: kickSourceMonitorEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;

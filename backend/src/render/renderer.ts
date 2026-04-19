@@ -9,6 +9,7 @@ import type { Layer, Transform } from './types.js';
 import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
 import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
+import type { AudioAnalysisTimeline, EssentiaAudioAnalysisTimeline } from '@shared/audioTimelineAnalysis.js';
 
 export type { Layer };
 
@@ -25,6 +26,8 @@ export interface RenderSettings {
   quality: string;
   removeWatermark?: boolean;
   timelineMode?: boolean;
+  audioAnalysisTimeline?: AudioAnalysisTimeline | null;
+  essentiaAudioAnalysisTimeline?: EssentiaAudioAnalysisTimeline | null;
   renderStartSec?: number | null;
   renderEndSec?: number | null;
 }

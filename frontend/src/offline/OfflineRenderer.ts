@@ -4,6 +4,8 @@ import type { Layer } from '../api/client.js';
 import OfflineRenderWorkerCtor from './OfflineRenderWorker?worker';
 import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE } from '@shared/audioAnalysis.js';
 import { normalizeRenderRange } from '@shared/renderRange.js';
+import type { AudioAnalysisTimeline, EssentiaAudioAnalysisTimeline } from '@shared/audioTimelineAnalysis.js';
+import { attachTimelineAnalysisSources } from '@shared/audioTimelineAdapter.js';
 
 export interface OfflineRenderSettings {
   layers: Layer[];
@@ -17,6 +19,8 @@ export interface OfflineRenderSettings {
   videoBitrate: number;
   removeWatermark?: boolean;
   timelineMode?: boolean;
+  audioAnalysisTimeline?: AudioAnalysisTimeline | null;
+  essentiaAudioAnalysisTimeline?: EssentiaAudioAnalysisTimeline | null;
   renderStartSec?: number | null;
   renderEndSec?: number | null;
 }
@@ -175,7 +179,10 @@ export async function startOfflineRender(
       worker.postMessage({
         type: 'preroll',
         currentTimeSec: absFrameIndex / settings.fps,
-        audioData: frameDataList[absFrameIndex],
+        audioData: attachTimelineAnalysisSources(frameDataList[absFrameIndex], absFrameIndex / settings.fps, {
+          meyda: settings.audioAnalysisTimeline,
+          essentia: settings.essentiaAudioAnalysisTimeline,
+        }),
       });
       if (absFrameIndex % 120 === 119) await new Promise<void>(r => setTimeout(r, 0));
     }
@@ -197,7 +204,10 @@ export async function startOfflineRender(
         type: 'frame',
         frameIndex,
         currentTimeSec: absFrameIndex / settings.fps,
-        audioData: frameDataList[absFrameIndex],
+        audioData: attachTimelineAnalysisSources(frameDataList[absFrameIndex], absFrameIndex / settings.fps, {
+          meyda: settings.audioAnalysisTimeline,
+          essentia: settings.essentiaAudioAnalysisTimeline,
+        }),
       });
       if (frameIndex % 120 === 119) await new Promise<void>(r => setTimeout(r, 0));
     }
