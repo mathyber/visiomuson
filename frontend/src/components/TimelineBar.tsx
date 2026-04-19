@@ -8,10 +8,12 @@ interface Props {
 }
 
 function formatTime(seconds: number): string {
-  if (!isFinite(seconds) || isNaN(seconds)) return '0:00';
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-  return `${m}:${s.toString().padStart(2, '0')}`;
+  if (!isFinite(seconds) || isNaN(seconds)) return '0:00.00';
+  const totalCentis = Math.max(0, Math.round(seconds * 100));
+  const m = Math.floor(totalCentis / 6000);
+  const s = Math.floor((totalCentis % 6000) / 100);
+  const centis = totalCentis % 100;
+  return `${m}:${s.toString().padStart(2, '0')}.${centis.toString().padStart(2, '0')}`;
 }
 
 export default function TimelineBar({ currentTime, duration, disabled, onSeek }: Props) {
