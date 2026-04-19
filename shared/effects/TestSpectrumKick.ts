@@ -29,6 +29,7 @@ export class TestSpectrumKick extends BaseEffect {
     params: EffectParams = {},
   ): void {
     const barDensity = typeof params.barDensity === 'number' ? params.barDensity : DEFAULT_BAR_DENSITY;
+    const punch = typeof params.punch === 'number' ? params.punch : 0.65;
     const body = typeof params.body === 'number' ? params.body : 0.4;
     const cornerRadius = typeof params.cornerRadius === 'number' ? params.cornerRadius : DEFAULT_CORNER_RADIUS;
     const mirrorBars = typeof params.mirrorBars === 'boolean' ? params.mirrorBars : false;
@@ -38,7 +39,7 @@ export class TestSpectrumKick extends BaseEffect {
 
     const dt = Math.max(1 / 240, Math.min(0.1, data.deltaTime || 1 / 30));
     this.updateGlobalState(data, dt);
-    this.computeBands(data.frequencies, barCount, dt, body);
+    this.computeBands(data, barCount, dt, body, punch);
 
     const totalWidth = width / barCount;
     const barWidth = totalWidth * (1 - GAP_RATIO);
@@ -142,44 +143,103 @@ export class TestSpectrumKick extends BaseEffect {
   }
 
   private updateGlobalState(data: AudioData, dt: number): void {
-    const macroTarget = clamp01(data.energySmoothed * 0.6 + data.feltImpact * 0.4);
-    const macroAttack = 1 - Math.exp(-dt / 0.04);
-    const macroRelease = 1 - Math.exp(-dt / 0.32);
+    const macroTarget = clamp01(
+      data.energySmoothed * 0.18 +
+      data.feltImpact * 0.6 +
+      data.feltHitStrength * 0.45 +
+      data.onsetStrength * 0.15,
+    );
+    const macroAttack = 1 - Math.exp(-dt / 0.025);
+    const macroRelease = 1 - Math.exp(-dt / 0.14);
     this.macroPulse = macroTarget > this.macroPulse
       ? this.macroPulse + (macroTarget - this.macroPulse) * macroAttack
       : this.macroPulse + (macroTarget - this.macroPulse) * macroRelease;
   }
 
-  private computeBands(frequencies: Float32Array, barCount: number, dt: number, body: number): void {
+  private computeBands(data: AudioData, barCount: number, dt: number, body: number, punch: number): void {
+    const frequencies = data.frequencies;
+    const kick = clamp01(data.kick);
+    const subBass = clamp01(data.subBass);
+    const onset = clamp01(data.onsetStrength);
+    const feltImpact = clamp01(data.feltImpact);
+    const feltHit = clamp01(data.feltHitStrength);
+    const beatBoost = data.isBeat ? 1 : 0;
+
     for (let i = 0; i < barCount; i++) {
       const xNorm = i / Math.max(1, barCount - 1);
       const raw = this.sampleLogBand(frequencies, i, barCount);
-      const gated = raw < 0.018 ? raw * 0.08 : raw;
-      const compressed = Math.pow(clamp01(gated), 0.88);
-      const weighted = clamp01(compressed * (0.7 + body * 0.12) + raw * (0.08 + body * 0.06));
+      const gateThreshold = 0.014 + xNorm * 0.02;
+      const gated = raw <= gateThreshold ? raw * 0.05 : raw;
 
-      const floorRise = 1 - Math.exp(-dt / 0.9);
-      const floorFall = 1 - Math.exp(-dt / 0.12);
-      const ceilRise = 1 - Math.exp(-dt / 0.045);
-      const ceilFall = 1 - Math.exp(-dt / 1.2);
+      const baseline = this.bandFloor[i];
+      const baselineRise = 1 - Math.exp(-dt / (1.2 + xNorm * 0.5));
+      const baselineFall = 1 - Math.exp(-dt / 0.28);
+      const baselineNext = gated > baseline
+        ? baseline + (gated - baseline) * baselineRise
+        : baseline + (gated - baseline) * baselineFall;
+      this.bandFloor[i] = baselineNext;
 
-      const floor = this.bandFloor[i];
-      this.bandFloor[i] = weighted > floor
-        ? floor + (weighted - floor) * floorRise
-        : floor + (weighted - floor) * floorFall;
+      const transient = Math.max(0, gated - baselineNext);
+      const transientPeak = this.bandCeil[i];
+      const transientPeakAttack = 1 - Math.exp(-dt / 0.02);
+      const transientPeakRelease = 1 - Math.exp(-dt / 0.22);
+      const transientPeakTarget = Math.max(transient, 0.035);
+      this.bandCeil[i] = transientPeakTarget > transientPeak
+        ? transientPeak + (transientPeakTarget - transientPeak) * transientPeakAttack
+        : transientPeak + (transientPeakTarget - transientPeak) * transientPeakRelease;
 
-      const floorSafe = this.bandFloor[i];
-      const ceilTarget = Math.max(weighted, floorSafe + 0.18);
-      const ceil = this.bandCeil[i];
-      this.bandCeil[i] = ceilTarget > ceil
-        ? ceil + (ceilTarget - ceil) * ceilRise
-        : ceil + (ceilTarget - ceil) * ceilFall;
+      const transientNorm = clamp01(transient / Math.max(0.035, this.bandCeil[i]));
+      const bodyNorm = clamp01((gated - baselineNext * 0.55) / Math.max(0.08, 0.26 - xNorm * 0.08));
 
-      const range = Math.max(0.16, this.bandCeil[i] - floorSafe);
-      const normalized = clamp01((weighted - floorSafe) / range);
-      const xWeight = Math.max(0, 1 - xNorm * 0.22);
-      const shaped = Math.max(0, normalized - 0.035);
-      this.workBands[i] = clamp01(Math.pow(shaped, 1.08) * xWeight * 0.78);
+      const transientShaped = Math.pow(transientNorm, 0.72);
+      const bodyShaped = Math.pow(bodyNorm, 1.34);
+
+      const lowTilt = clamp01(1 - xNorm / 0.34);
+      const subZone = clamp01(1 - xNorm / 0.18);
+      const kickZone = bell(xNorm, 0.12, 0.055);
+      const bodyZone = bell(xNorm, 0.19, 0.09);
+      const lowMidZone = bell(xNorm, 0.31, 0.11);
+      const midZone = clamp01((xNorm - 0.34) / 0.16) * (1 - clamp01((xNorm - 0.72) / 0.2));
+      const kickAssist = lowTilt * (
+        kick * 0.65 +
+        subBass * 0.35 +
+        feltImpact * 0.55 +
+        feltHit * 0.6 +
+        onset * 0.18 +
+        beatBoost * 0.1
+      );
+      const transientWeight = clamp01(
+        (0.62 + punch * 0.42) +
+        lowTilt * (0.2 + kickAssist * 0.26) +
+        kickZone * (0.28 + kick * 0.18 + feltHit * 0.14),
+      );
+      const bodyWeight = clamp01(
+        (0.18 + body * 0.34) *
+        (xNorm < 0.24 ? 1 : 1 - (xNorm - 0.24) * 0.78),
+      );
+      const highSuppression = 1 - clamp01((xNorm - 0.38) / 0.62) * 0.84;
+      const localExcite = 1 + lowTilt * kickAssist * 0.55;
+      const lowTransientGate = clamp01(
+        transientNorm * (1.35 + subZone * 0.45) +
+        feltHit * 0.75 +
+        onset * 0.2,
+      );
+      const subBodyPenalty = subZone * clamp01((bodyNorm - transientNorm * 0.58) * 2.1);
+      const subSuppression = 1 - subZone * (0.72 + (1 - transientNorm) * 0.18);
+      const kickPresenceBoost = 1 + kickZone * (0.75 + kick * 0.55 + feltImpact * 0.24);
+      const bodyPresenceBoost = 1 + bodyZone * (0.18 + body * 0.16);
+      const lowMidSuppression = 1 - lowMidZone * (0.28 + bodyNorm * 0.18 + (1 - transientNorm) * 0.16);
+      const midSuppression = 1 - midZone * (0.52 + (1 - transientNorm) * 0.14);
+      const shapeWeight = subSuppression * kickPresenceBoost * bodyPresenceBoost * lowMidSuppression * midSuppression;
+      const bodyContribution = bodyShaped * bodyWeight * (1 - subZone * 0.86) * lowTransientGate;
+      const target = clamp01(
+        (transientShaped * transientWeight + bodyContribution) *
+        highSuppression *
+        shapeWeight *
+        localExcite -
+        subBodyPenalty * 0.45,
+      );
+      this.workBands[i] = target;
     }
 
     this.spatialSmooth(barCount);
@@ -213,14 +273,14 @@ export class TestSpectrumKick extends BaseEffect {
     if (barCount < 3) return;
     const prev = [...this.workBands];
     for (let i = 1; i < barCount - 1; i++) {
-      this.workBands[i] = clamp01(prev[i - 1] * 0.18 + prev[i] * 0.64 + prev[i + 1] * 0.18);
+      this.workBands[i] = clamp01(prev[i - 1] * 0.12 + prev[i] * 0.76 + prev[i + 1] * 0.12);
     }
   }
 
   private followBar(index: number, target: number, dt: number, xNorm: number): number {
     const current = this.barValue[index];
-    const releaseMs = 0.11 + xNorm * 0.05;
-    const attack = 1 - Math.exp(-dt / 0.016);
+    const releaseMs = 0.055 + xNorm * 0.03;
+    const attack = 1 - Math.exp(-dt / 0.01);
     const release = 1 - Math.exp(-dt / releaseMs);
     const next = target > current
       ? current + (target - current) * attack
@@ -231,7 +291,7 @@ export class TestSpectrumKick extends BaseEffect {
 
   private followPeak(index: number, value: number, dt: number): number {
     const current = this.peakValue[index];
-    const hold = value > current ? value : current * Math.exp(-dt / 0.38);
+    const hold = value > current ? value : current * Math.exp(-dt / 0.2);
     this.peakValue[index] = hold;
     return hold;
   }
@@ -341,6 +401,12 @@ export class TestSpectrumKick extends BaseEffect {
 
 function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
+}
+
+function bell(x: number, center: number, width: number): number {
+  const w = Math.max(1e-4, width);
+  const d = (x - center) / w;
+  return Math.exp(-0.5 * d * d);
 }
 
 function resizeArray(arr: number[], size: number, fillValue: number): void {
