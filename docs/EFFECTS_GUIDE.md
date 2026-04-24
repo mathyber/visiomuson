@@ -17,6 +17,7 @@
 interface AudioData {
   // ── Сырые данные ────────────────────────────────────────────
   frequencies: Float32Array;  // Нормализованный FFT-спектр, 0-1 по бинам
+  octaveBands: Float32Array;  // 30 полос 1/3 октавы, 20 Hz - 20 kHz
   waveform:    Float32Array;  // Сырые сэмплы временно́й области (-1..1)
 
   // ── Широкие полосы (0-1) ─────────────────────────────────────
@@ -141,6 +142,13 @@ interface AudioData {
 }
 ```
 
+### Какой спектр использовать
+
+- `octaveBands` — основной спектр для новых музыкальных визуализаций. Он уже сгруппирован в 1/3-октавные полосы, поэтому лучше подходит для столбцов, радиальных спектров и halo-форм.
+- `frequencies` — низкоуровневый FFT-массив по bin-ам. Его стоит брать только там, где нужна максимально сырая геометрия или нестандартная спектральная обработка.
+- `sensitivity` и `smoothing` применяются к обоим спектральным массивам на уровне общего preprocessing, до логики эффекта.
+- Если эффект поддерживает `spectrumFloorCut`, подрезка нижней части спектра тоже применяется выше `draw()` и влияет и на `frequencies`, и на `octaveBands`.
+
 ### Рецепты
 
 **Затухающая вспышка после бита:**
@@ -167,6 +175,26 @@ if (data.spectralFlux > 0.08) {
   ctx.strokeStyle = `rgba(255,255,255,${data.spectralFlux})`;
   ctx.lineWidth = data.spectralFlux * 20;
   ctx.beginPath(); ctx.rect(0, 0, width, height); ctx.stroke();
+}
+```
+
+**Столбцы / кольцо по octaveBands:**
+```ts
+const spectrum = data.octaveBands;
+for (let i = 0; i < spectrum.length; i++) {
+  const value = spectrum[i] ?? 0;
+  // value уже в диапазоне 0..1 и подходит для прямого маппинга в высоту/радиус
+}
+```
+
+**Интерполяция octaveBands в произвольную точку кольца:**
+```ts
+function sampleSpectrum(spectrum: Float32Array, turn: number): number {
+  const scaled = Math.max(0, Math.min(1, turn)) * Math.max(0, spectrum.length - 1);
+  const i0 = Math.floor(scaled);
+  const i1 = Math.min(spectrum.length - 1, i0 + 1);
+  const frac = scaled - i0;
+  return (spectrum[i0] ?? 0) * (1 - frac) + (spectrum[i1] ?? 0) * frac;
 }
 ```
 

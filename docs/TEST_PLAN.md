@@ -618,12 +618,12 @@ ffmpeg: в PATH
   3. Выбрать "Fire"
 - Ожидаемый результат: Слой переключается на эффект `fire`, live preview мгновенно обновляется, анимированное превью в модале работает
 
-**TC-EFF-002: Все 14 эффектов — последовательная проверка**
+**TC-EFF-002: Все эффекты — последовательная проверка**
 - Приоритет: High
 - Тип: Позитивный
 - Предусловия: Аудио загружено и играет
 - Шаги:
-  1. Последовательно выбрать каждый из 14 эффектов: spectrum, waveform, circular, neongrid, hypnovortex, colorsmoke, fire, tunnelribbons, aurorabloom, neonorbital, pulseprism, renderdiagnostics, testeffect, audiofields
+  1. Последовательно выбрать каждый эффект из текущего реестра: spectrum, waveform, circular, neongrid, hypnovortex, colorsmoke, fire, tunnelribbons, aurorabloom, neonorbital, pulseprism, heartpulse, pulsehalo, renderdiagnostics, testeffect, audiofields
   2. При каждом — проверить live preview
 - Ожидаемый результат: Каждый эффект отображается и реагирует на аудио без ошибок в консоли
 

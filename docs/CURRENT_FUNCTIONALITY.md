@@ -162,7 +162,7 @@ Visiomuson — веб-приложение для создания аудиор�
 ### 3.2 Effect layer (`layerType: 'effect'`)
 | Поле | Тип |
 |---|---|
-| `effect` | EffectName (14 вариантов) |
+| `effect` | EffectName (берётся из `shared/effects/registry.ts`) |
 | `palette` | string |
 | `customPalette` | string[] (hex) |
 | `effectParams` | Record<string, unknown> (параметры конкретного эффекта) |
@@ -244,9 +244,9 @@ Visiomuson — веб-приложение для создания аудиор�
 
 | ID | Название | Реагирует на | Stateful | Параметры |
 |---|---|---|---|---|
-| `spectrum` | Spectrum Bars | frequencies, bass/mid/treble | нет | barDensity, mirrorBars, cornerRadius |
+| `spectrum` | Spectrum Bars | octaveBands (по умолчанию), optional frequencies, bass/mid/treble | нет | spectrumFloorCut, useOctaveBands, barDensity, mirrorBars, cornerRadius |
 | `waveform` | Waveform | waveform array | нет | lineWidth |
-| `circular` | Circular Spectrum | frequencies (radial) | нет | — |
+| `circular` | Circular Spectrum | octaveBands (radial, mirrored), optional frequencies | нет | rotate, useOctaveBands, spectrumFloorCut |
 | `neongrid` | Neon Grid | energy, beat | нет | — |
 | `hypnovortex` | Hypno Vortex | spectralCentroid, beatStrength | да | rotationSpeed |
 | `colorsmoke` | Color Smoke | spectralFlux, energy | да | — |
@@ -255,6 +255,8 @@ Visiomuson — веб-приложение для создания аудиор�
 | `aurorabloom` | Aurora Bloom | energy, spectral | да | — |
 | `neonorbital` | Neon Orbital | energy, beat | да | — |
 | `pulseprism` | Pulse Prism | energy, frequencies | нет | — |
+| `heartpulse` | Heart Pulse | feltImpact, beat/front impulse | да | — |
+| `pulsehalo` | Pulse Halo | octaveBands (mirrored radial halo) | да | spectrumFloorCut, diskSize, glowStrength, colorSplit |
 | `renderdiagnostics` | Render Diagnostics | все поля | нет | — |
 | `testeffect` | Test Effect | все поля | нет | — |
 | `audiofields` | Audio Fields Demo | все поля (отладочный) | нет | — |
@@ -277,12 +279,18 @@ Visiomuson — веб-приложение для создания аудиор�
 ### Частотный анализ
 | Поле | Описание |
 |---|---|
-| `frequencies` | 128 bin, 0–1 |
+| `frequencies` | FFT-спектр по bin-ам, 0–1; сырой спектральный массив для технических и кастомных эффектов |
+| `octaveBands` | 30 полос 1/3 октавы, 20 Hz – 20 kHz; музыкально сгруппированный спектр по мотивам audioMotion |
 | `waveform` | 256 samples |
 | `bass`, `mid`, `treble` | частотные полосы 0–1 |
 | `subBass` | 20–60 Hz (kick drum) |
 | `presence` | 2–5 kHz (вокал/гитара) |
 | `air` | 10+ kHz (тарелки) |
+
+**Замечание по спектру:** `frequencies` и `octaveBands` существуют параллельно.
+- `frequencies` лучше подходит для низкоуровневых FFT-эффектов, где нужна детализация по bin-ам.
+- `octaveBands` лучше подходит для музыкальных визуализаций: столбцы, радиальные спектры, halo-формы.
+- Новые спектральные эффекты по умолчанию должны опираться на `octaveBands`, а `frequencies` использовать только когда действительно нужна более “сырая” геометрия.
 
 ### Спектральные дескрипторы
 | Поле | Описание |

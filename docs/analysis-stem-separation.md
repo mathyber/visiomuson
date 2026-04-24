@@ -12,7 +12,7 @@
 
 ### Место в текущей архитектуре
 
-Сейчас в Visiomuson один аудиоисточник на весь проект. Каждый слой (`Layer`) получает один и тот же объект `AudioData` (с полями `bass`, `mid`, `treble`, `kick`, `snare`, `hat`, `energy`, `frequencies` и т.д.). Слои могут переопределять `layerSensitivity` и `layerSmoothing`, но источник аудио — всегда один. Анализ аудио происходит:
+Сейчас в Visiomuson один аудиоисточник на весь проект. Каждый слой (`Layer`) получает один и тот же объект `AudioData` (с полями `bass`, `mid`, `treble`, `kick`, `snare`, `hat`, `energy`, `frequencies`, `octaveBands` и т.д.). Слои могут переопределять `layerSensitivity` и `layerSmoothing`, но источник аудио — всегда один. Анализ аудио происходит:
 
 - **Live preview**: `AudioAnalyser` -> `AnalyserNode` (Web Audio API) -> `getAudioData()` -> передается в `VisualizerEngine.renderFrame()`
 - **Серверный экспорт**: `analyzer.ts` -> `decodeAudioFile()` + `analyzeAudio()` -> массив `AudioData[]` покадрово

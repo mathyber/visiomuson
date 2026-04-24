@@ -64,7 +64,7 @@ musiclights/
     ├── effects/
     │   ├── registry.ts            # Единый реестр всех эффектов
     │   ├── BaseEffect.ts          # Базовый класс эффекта
-    │   └── *.ts                   # 10 конкретных эффектов
+    │   └── *.ts                   # конкретные эффекты из общего реестра
     ├── audioAnalysis.ts           # FFT, beat detection (используется и фронтом и сервером)
     └── audioData.ts               # Интерфейс AudioData (40+ полей)
 ```
@@ -323,7 +323,8 @@ if (l.layerType === 'text') {
 Общий интерфейс из `shared/audioData.ts`. ~40 полей, ключевые:
 
 ```
-frequencies[128]   — 128 FFT бинов, 0–1
+frequencies[...]   — FFT по bin-ам, 0–1; сырой спектр
+octaveBands[30]    — 30 полос 1/3 октавы, 20 Hz – 20 kHz; основной спектр для новых музыкальных эффектов
 waveform[256]      — осциллограмма, -1…1
 bass, mid, treble  — частотные полосы 0–1
 subBass            — 20–60 Hz (удар бочки)
@@ -338,6 +339,11 @@ beatStrength       — сила удара 0–1
 beatPhase          — фаза внутри удара 0–1
 timeSinceLastBeat  — ms с последнего удара
 ```
+
+- `octaveBands` и `frequencies` приходят в каждый эффект одновременно.
+- Для новых спектральных эффектов по умолчанию используй `octaveBands`.
+- `frequencies` оставляй только там, где реально нужна детализация по FFT-bin-ам.
+- `layerSensitivity`, `layerSmoothing` и эффектный `spectrumFloorCut` применяются в общем preprocessing до вызова `draw()`.
 
 ---
 
