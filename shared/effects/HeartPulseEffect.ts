@@ -126,11 +126,21 @@ export class HeartPulseEffect extends BaseEffect {
       }
 
       if (mass > 0.05 && innerPoints.length > 1 && outerPoints.length > 1) {
-        const color = palette[0] ?? '#ff3b5c';
-
         ctx.save();
         ctx.globalCompositeOperation = 'source-over';
-        ctx.globalAlpha = mass;
+        ctx.globalAlpha = mass >= 0.95 ? 1 : mass * 0.9;
+
+        // градиент сверху вниз (самый стабильный вариант)
+        const grad = ctx.createLinearGradient(cx, cy - size, cx, cy + size);
+
+        const colors = palette.length ? palette : ['#ff3b5c'];
+
+        colors.forEach((c, i) => {
+          const t = colors.length === 1 ? 0 : i / (colors.length - 1);
+          grad.addColorStop(t, c);
+        });
+
+        ctx.fillStyle = grad;
 
         ctx.beginPath();
 
@@ -146,7 +156,6 @@ export class HeartPulseEffect extends BaseEffect {
 
         ctx.closePath();
 
-        ctx.fillStyle = color;
         ctx.fill();
 
         ctx.restore();
