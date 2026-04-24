@@ -30,6 +30,8 @@ export class CircularSpectrum extends BaseEffect {
 
     if (rotate) {
       this.rotation += data.isBeat ? 0.008 : 0.004;
+    } else {
+      this.rotation = 0;
     }
 
     const angleStep = (Math.PI * 2) / SEGMENT_COUNT;
@@ -157,7 +159,7 @@ export const circularSpectrumEffectDefinition = {
     spectrumFloorCut: {
       type: 'number',
       label: { en: 'Spectrum floor cut', ru: 'Подрезка низа спектра' },
-      default: 0.2,
+      default: 0.5,
       min: 0,
       max: 0.9,
       step: 0.05,
