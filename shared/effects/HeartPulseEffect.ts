@@ -5,12 +5,11 @@ import type { EffectDefinition } from './definitions.js';
 
 export class HeartPulseEffect extends BaseEffect {
   readonly name = 'Heart Pulse';
+
   private clockSec = 0;
-  private lastTriggerSec = -1;
   private beatProgressSec = -1;
   private beatAmp = 0;
   private impactEnvelope = 0;
-  private prevImpact = 0;
 
   private drawPreciseHeart(c: Ctx2D, x: number, y: number, size: number): void {
     const hw = size * 1.0;
@@ -63,30 +62,21 @@ export class HeartPulseEffect extends BaseEffect {
 
     const minDim = Math.min(width, height);
     const baseSize = Math.max(minSize, minDim * 0.16);
+
     const dt = Math.max(1 / 240, Math.min(0.1, data.deltaTime || 1 / 30));
     this.clockSec += dt;
 
-    const impact = clamp01(data.feltImpact);
-    const impactRise = Math.max(0, impact - this.prevImpact);
-    this.prevImpact = impact;
-
-    const triggerSignal = impact * 0.85 + impactRise * 1.4;
-    const triggerThreshold = 0.58;
-    const refractorySec = 0.18;
-    if (
-      triggerSignal >= triggerThreshold &&
-      impactRise > 0.025 &&
-      (this.lastTriggerSec < 0 || this.clockSec - this.lastTriggerSec >= refractorySec)
-    ) {
-      this.lastTriggerSec = this.clockSec;
+    if (data.isBeat) {
       this.beatProgressSec = 0;
-      this.beatAmp = clamp01(impact * 0.95 + impactRise * 0.35);
+      this.beatAmp = clamp01(data.beatStrength || 1);
     }
 
     const beatCycleSec = 0.34;
     let beatPulse = 0;
+
     if (this.beatProgressSec >= 0) {
       this.beatProgressSec += dt;
+
       if (this.beatProgressSec >= beatCycleSec) {
         this.beatProgressSec = -1;
       } else {
@@ -96,19 +86,19 @@ export class HeartPulseEffect extends BaseEffect {
 
     const envAttack = 1 - Math.exp(-dt / 0.03);
     const envRelease = Math.exp(-dt / 0.2);
-    if (impact >= this.impactEnvelope) {
-      this.impactEnvelope += (impact - this.impactEnvelope) * envAttack;
+    const beatSignal = data.isBeat ? this.beatAmp : 0;
+
+    if (beatSignal >= this.impactEnvelope) {
+      this.impactEnvelope += (beatSignal - this.impactEnvelope) * envAttack;
     } else {
       this.impactEnvelope *= envRelease;
     }
 
     const smoothEnergy = clamp01(data.energySmoothed);
-    const transientAssist = clamp01(data.kick * 0.55 + data.onsetStrength * 0.35);
+
     const heartDrive = clamp01(
-      beatPulse * 0.92 +
-      this.impactEnvelope * 0.62 +
-      impactRise * 0.26 +
-      transientAssist * 0.12,
+      beatPulse * 0.95 +
+      this.impactEnvelope * 0.45,
     );
 
     const size = baseSize * (1 + heartDrive * 0.6);
@@ -125,6 +115,7 @@ export class HeartPulseEffect extends BaseEffect {
 
     if (glowIntensity > 0) {
       const glow = (10 + size * 0.15 + heartDrive * 28 + smoothEnergy * 10) * glowIntensity;
+
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.shadowColor = mainColor;
@@ -134,7 +125,6 @@ export class HeartPulseEffect extends BaseEffect {
       this.drawPreciseHeart(ctx, cx, cy, size);
       ctx.stroke();
 
-      // Core bloom, tighter and brighter than the outer glow.
       ctx.shadowBlur = glow * 0.35;
       ctx.lineWidth = Math.max(1, coreLineWidth * 0.65);
       ctx.stroke();
@@ -157,8 +147,8 @@ export class HeartPulseEffect extends BaseEffect {
       ctx.restore();
     }
 
-    if (dashWidth > 0 && (heartDrive > 0.06 || impactRise > 0.08)) {
-      const orbitGap = 12 + heartDrive * 46 + impactRise * 22;
+    if (dashWidth > 0 && heartDrive > 0.06) {
+      const orbitGap = 12 + heartDrive * 46;
       const dashAlpha = 0.25 + heartDrive * 0.5;
 
       ctx.save();
@@ -167,10 +157,12 @@ export class HeartPulseEffect extends BaseEffect {
       ctx.lineWidth = dashWidth * (1 + heartDrive * 0.6);
       ctx.setLineDash([40, 56, 24, 72]);
       ctx.lineDashOffset = -(this.clockSec * (120 + heartDrive * 110) + smoothEnergy * 60);
+
       if (glowIntensity > 0) {
         ctx.shadowBlur = 14 * glowIntensity * (0.7 + heartDrive * 0.5);
         ctx.shadowColor = accentColor;
       }
+
       this.drawPreciseHeart(ctx, cx, cy, size + orbitGap);
       ctx.stroke();
       ctx.restore();
@@ -192,11 +184,11 @@ function gaussianPulse(phase: number, center: number, width: number): number {
   return Math.exp(-0.5 * x * x);
 }
 
-// Two-phase heartbeat curve (lub-dub) inside one beat cycle.
 function heartbeatEnvelope(phase: number): number {
   const lub = gaussianPulse(phase, 0.08, 0.045);
   const dub = gaussianPulse(phase, 0.23, 0.055);
   const relax = gaussianPulse(phase, 0.42, 0.1);
+
   return clamp01(lub + dub * 0.72 - relax * 0.2);
 }
 
