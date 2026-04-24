@@ -14,7 +14,7 @@ import type { EffectState } from '@shared/effects/BaseEffect.js';
 import { getPalette } from './palettes.js';
 import type { PaletteName } from './palettes.js';
 import { normalizeRenderRange } from '@shared/renderRange.js';
-import { applyAudioSettings, hasDistinctLayerAudioSettings } from '@shared/renderUtils.js';
+import { applyAudioSettings, applySpectrumFloorCut, hasDistinctLayerAudioSettings } from '@shared/renderUtils.js';
 
 export type { RenderSettings };
 
@@ -261,7 +261,10 @@ function runPreSimulation(
           ? layer.customPalette
           : getPalette(layer.palette as PaletteName);
         const effectParams = { ...getEffectDefaults(eName), ...layer.effectParams };
-        inst.tick(layerFrameData, lw, lh, colors, effectParams);
+        const tunedData = typeof effectParams.spectrumFloorCut === 'number'
+          ? applySpectrumFloorCut(layerFrameData, effectParams.spectrumFloorCut)
+          : layerFrameData;
+        inst.tick(tunedData, lw, lh, colors, effectParams);
       }
     }
 

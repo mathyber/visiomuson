@@ -6,7 +6,7 @@ import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { getFontDef, parseWoff2Url } from '../visualizer/fonts.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumFloorCut, hasDistinctLayerAudioSettings, buildLayerPostFxFilter } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 // ── Types ────────────────────────────────────────────────────
@@ -255,7 +255,10 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
         : getPalette(layer.palette ?? 'neon');
       const effectName = layer.effect as EffectName;
       const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
-      EFFECTS[effectName]?.draw(targetCtx as unknown as Ctx2D, layerData, LW, lh, palette, effectParams);
+      const tunedData = typeof effectParams.spectrumFloorCut === 'number'
+        ? applySpectrumFloorCut(layerData, effectParams.spectrumFloorCut)
+        : layerData;
+      EFFECTS[effectName]?.draw(targetCtx as unknown as Ctx2D, tunedData, LW, lh, palette, effectParams);
     }
 
     targetCtx.restore();

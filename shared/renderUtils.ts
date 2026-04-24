@@ -204,6 +204,26 @@ export function scaleAudioData(data: AudioData, sensitivity: number): AudioData 
   };
 }
 
+export function applySpectrumFloorCut(data: AudioData, floorCut: number): AudioData {
+  const clampedCut = Math.max(0, Math.min(0.95, floorCut));
+  if (clampedCut <= 0) return data;
+
+  const scale = 1 / (1 - clampedCut);
+  const trimF32 = (arr: Float32Array) => {
+    const out = new Float32Array(arr.length);
+    for (let i = 0; i < arr.length; i++) {
+      out[i] = Math.max(0, Math.min(1, (arr[i] - clampedCut) * scale));
+    }
+    return out;
+  };
+
+  return {
+    ...data,
+    frequencies: trimF32(data.frequencies),
+    octaveBands: trimF32(data.octaveBands),
+  };
+}
+
 /**
  * Exponential moving average blend of two AudioData frames.
  * `alpha` is the smoothing factor: 0 = no smoothing (returns `next`), 0.99 = very slow.

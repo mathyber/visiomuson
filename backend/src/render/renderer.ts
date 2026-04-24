@@ -7,7 +7,7 @@ import type { PaletteName } from './palettes.js';
 import { getPalette } from './palettes.js';
 import type { Layer, Transform } from './types.js';
 import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumFloorCut, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 export type { Layer };
@@ -218,7 +218,10 @@ export function renderFrame(
       const effectName = (layer.effect as EffectName) ?? 'spectrum';
       const effectInstance = effectInstances[effectName] ?? effectInstances.spectrum;
       const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
-      effectInstance.draw(targetCtx as unknown as Ctx2D, layerFrameData, lw, lh, colors, effectParams);
+      const tunedData = typeof effectParams.spectrumFloorCut === 'number'
+        ? applySpectrumFloorCut(layerFrameData, effectParams.spectrumFloorCut)
+        : layerFrameData;
+      effectInstance.draw(targetCtx as unknown as Ctx2D, tunedData, lw, lh, colors, effectParams);
     }
     targetCtx.restore();
 

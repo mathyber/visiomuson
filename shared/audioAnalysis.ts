@@ -14,14 +14,6 @@ const IMPACT_FLOOR_FALL = 0.985;
 const IMPACT_PEAK_DECAY = 0.986;
 const IMPACT_PEAK_ATTACK = 0.35;
 const IMPACT_EVENT_REFRACTORY_FRAMES = 5;
-const SPECTRUM_FLOOR_RISE = 0.92;
-const SPECTRUM_FLOOR_FALL = 0.995;
-const SPECTRUM_PEAK_DECAY = 0.97;
-const SPECTRUM_PEAK_ATTACK = 0.45;
-const SPECTRUM_MIN_RANGE = 0.08;
-const SPECTRUM_DYNAMIC_MIX = 0.9;
-const SPECTRUM_ABSOLUTE_MIX = 0.1;
-const SPECTRUM_SHAPE_EXPONENT = 1.08;
 
 const PITCH_MIN_FREQ = 50;
 const PITCH_MAX_FREQ = 1000;
@@ -44,8 +36,6 @@ export interface AnalyzerState {
   smoothedMag: Float32Array;
   prevSmoothedMag: Float32Array;
   prevRawMag: Float32Array;
-  spectrumFloor: Float32Array;
-  spectrumPeak: Float32Array;
   powerSpectrum: Float32Array;
   energyHistory: Float32Array;
   historyIndex: number;
@@ -83,8 +73,6 @@ export function createAnalyzerState(): AnalyzerState {
     smoothedMag: new Float32Array(BINS),
     prevSmoothedMag: new Float32Array(BINS),
     prevRawMag: new Float32Array(BINS),
-    spectrumFloor: new Float32Array(BINS),
-    spectrumPeak: new Float32Array(BINS),
     powerSpectrum: new Float32Array(BINS),
     energyHistory: new Float32Array(BEAT_HISTORY),
     historyIndex: 0,
@@ -122,8 +110,6 @@ export function resetAnalyzerState(state: AnalyzerState): void {
   state.smoothedMag.fill(0);
   state.prevSmoothedMag.fill(0);
   state.prevRawMag.fill(0);
-  state.spectrumFloor.fill(0);
-  state.spectrumPeak.fill(0);
   state.powerSpectrum.fill(0);
   state.energyHistory.fill(0);
   state.historyIndex = 0;
@@ -291,33 +277,6 @@ function computeOctaveBands(
   }
 
   return bands;
-}
-
-function normalizeSpectrumInto(
-  source: Float32Array,
-  out: Float32Array,
-  floorState: Float32Array,
-  peakState: Float32Array,
-): void {
-  for (let i = 0; i < source.length; i++) {
-    const value = source[i];
-
-    const floor = floorState[i];
-    const floorCoef = value > floor ? SPECTRUM_FLOOR_RISE : SPECTRUM_FLOOR_FALL;
-    const nextFloor = floor * floorCoef + value * (1 - floorCoef);
-    floorState[i] = nextFloor;
-
-    const dynamic = Math.max(0, value - nextFloor);
-    const peak = peakState[i];
-    const nextPeak = dynamic > peak
-      ? peak + (dynamic - peak) * SPECTRUM_PEAK_ATTACK
-      : peak * SPECTRUM_PEAK_DECAY;
-    peakState[i] = Math.max(dynamic, nextPeak);
-
-    const normalizedDynamic = dynamic / Math.max(SPECTRUM_MIN_RANGE, peakState[i]);
-    const mixed = normalizedDynamic * SPECTRUM_DYNAMIC_MIX + value * SPECTRUM_ABSOLUTE_MIX;
-    out[i] = clamp01(Math.pow(clamp01(mixed), SPECTRUM_SHAPE_EXPONENT));
-  }
 }
 
 function downsampleWaveform(samples: Float32Array, out: Float32Array): void {
@@ -511,8 +470,6 @@ export function analyzeFrameFromSamples(
 
   const smoothedMag = state.smoothedMag;
   const prevRawMag = state.prevRawMag;
-  const spectrumFloor = state.spectrumFloor;
-  const spectrumPeak = state.spectrumPeak;
   const powerSpectrum = state.powerSpectrum;
   const clampSmoothing = Math.max(0, Math.min(1, smoothing));
   const kEnd = Math.min(kickEnd, BINS);
@@ -536,8 +493,7 @@ export function analyzeFrameFromSamples(
     smoothedMag[b] = smoothedMag[b] * clampSmoothing + rawNorm * (1 - clampSmoothing);
   }
 
-  const frequencies = new Float32Array(BINS);
-  normalizeSpectrumInto(smoothedMag, frequencies, spectrumFloor, spectrumPeak);
+  const frequencies = smoothedMag.slice(0, BINS);
 
   const bass = bandLevelFromPower(powerSpectrum, 0, bassEnd, sensitivity);
   const mid = bandLevelFromPower(powerSpectrum, bassEnd, midEnd, sensitivity);

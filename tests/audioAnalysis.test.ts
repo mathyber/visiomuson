@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE } from '../shared/audioAnalysis.ts';
+import { applySpectrumFloorCut } from '../shared/renderUtils.ts';
 
 const SAMPLE_RATE = 48_000;
 const FPS = 30;
@@ -75,7 +76,7 @@ test('spectral centroid and rolloff are weighted by linear power, not visual dB 
 });
 
 test('octave bands follow sensitivity and smoothing settings', () => {
-  const quietTone = makeSine(200, 0.03);
+  const quietTone = makeSine(200, 0.3);
 
   const base = analyzeFrameFromSamples(quietTone, SAMPLE_RATE, FPS, 1, 0, createAnalyzerState());
   const boosted = analyzeFrameFromSamples(quietTone, SAMPLE_RATE, FPS, 2, 0, createAnalyzerState());
@@ -96,41 +97,24 @@ test('octave bands follow sensitivity and smoothing settings', () => {
   assert.ok(maxValue(unsmoothedDecay.octaveBands) < 1e-6, 'expected no tail without smoothing');
 });
 
-test('adaptive spectrum normalization suppresses sustained spectral walls', () => {
-  const state = createAnalyzerState();
-  const sustainedTone = makeSine(220, 0.65);
-
-  const first = analyzeFrameFromSamples(sustainedTone, SAMPLE_RATE, FPS, 1, 0, state);
-  let later = first;
-  for (let i = 0; i < 24; i++) {
-    later = analyzeFrameFromSamples(sustainedTone, SAMPLE_RATE, FPS, 1, 0, state);
-  }
-
-  assert.ok(
-    maxValue(later.frequencies) < maxValue(first.frequencies) * 0.55,
-    `expected sustained spectrum wall to decay, got first=${maxValue(first.frequencies)} later=${maxValue(later.frequencies)}`,
-  );
-});
-
-test('adaptive spectrum normalization makes new spectral changes stand out after a sustain', () => {
-  const state = createAnalyzerState();
-  const sustainedTone = makeSine(220, 0.65);
-  for (let i = 0; i < 25; i++) {
-    analyzeFrameFromSamples(sustainedTone, SAMPLE_RATE, FPS, 1, 0, state);
-  }
-
-  const changed = analyzeFrameFromSamples(
-    makeMix([[220, 0.65], [1400, 0.6]]),
+test('spectrum floor cut removes quiet spectral bed while keeping peaks visible', () => {
+  const raw = analyzeFrameFromSamples(
+    makeMix([[220, 0.02], [1400, 0.45]]),
     SAMPLE_RATE,
     FPS,
     1,
     0,
-    state,
+    createAnalyzerState(),
   );
+  const data = applySpectrumFloorCut(raw, 0.6);
 
   assert.ok(
-    maxValueInHzRange(changed.frequencies, 1200, 1600) > 0.45,
-    'expected new upper-mid spectral change to pop out after adaptive normalization',
+    maxValueInHzRange(data.frequencies, 180, 260) < 0.15,
+    'expected quiet low band to be trimmed near zero',
+  );
+  assert.ok(
+    maxValueInHzRange(data.frequencies, 1300, 1500) > 0.35,
+    'expected stronger spectral peak to survive floor trimming',
   );
 });
 

@@ -4,7 +4,7 @@ import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
 import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumFloorCut, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 const EFFECTS = effectInstances;
@@ -338,7 +338,10 @@ export class VisualizerEngine {
           : getPalette(layer.palette ?? 'neon');
         const effectName = layer.effect as EffectName;
         const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
-        EFFECTS[effectName]?.draw(targetCtx as unknown as Ctx2D, layerData, LW, lh, palette, effectParams);
+        const tunedData = typeof effectParams.spectrumFloorCut === 'number'
+          ? applySpectrumFloorCut(layerData, effectParams.spectrumFloorCut)
+          : layerData;
+        EFFECTS[effectName]?.draw(targetCtx as unknown as Ctx2D, tunedData, LW, lh, palette, effectParams);
       }
 
       targetCtx.restore();
@@ -435,7 +438,10 @@ export class VisualizerEngine {
           : getPalette(layer.palette ?? 'neon');
         const effectName = layer.effect as EffectName;
         const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
-        EFFECTS[effectName]?.draw(mCtx as unknown as Ctx2D, data, THUMB_W, THUMB_H, palette, effectParams);
+        const tunedData = typeof effectParams.spectrumFloorCut === 'number'
+          ? applySpectrumFloorCut(data, effectParams.spectrumFloorCut)
+          : data;
+        EFFECTS[effectName]?.draw(mCtx as unknown as Ctx2D, tunedData, THUMB_W, THUMB_H, palette, effectParams);
       }
       mCtx.restore();
     }

@@ -153,6 +153,14 @@ export const spectrumBarsEffectDefinition = {
   label: { en: 'Spectrum Bars', ru: 'Спектр (столбцы)' },
   audioBias: { bassBoost: 1.0, trebleBoost: 0.6, speed: 1.0 },
   params: {
+    spectrumFloorCut: {
+      type: 'number',
+      label: { en: 'Spectrum floor cut', ru: 'Подрезка низа спектра' },
+      default: 0.6,
+      min: 0,
+      max: 0.9,
+      step: 0.05,
+    },
     useOctaveBands: {
       type: 'boolean',
       label: { en: 'Octave bands (musical)', ru: 'Октавные полосы' },
