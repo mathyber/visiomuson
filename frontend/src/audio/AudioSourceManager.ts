@@ -1,6 +1,6 @@
 import { AudioAnalyser } from './AudioAnalyser.js';
 import type { PlaybackState } from './types.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_MIN_LEVEL } from '@shared/audioDefaults.js';
 
 export type PlaybackEventType = 'statechange' | 'ended' | 'timeupdate';
 export type PlaybackListener = (state: PlaybackState) => void;
@@ -20,6 +20,7 @@ export class AudioSourceManager {
   private listeners = new Map<PlaybackEventType, Set<PlaybackListener>>();
   private sensitivity = DEFAULT_AUDIO_SENSITIVITY;
   private smoothing = DEFAULT_AUDIO_SMOOTHING;
+  private beatMinLevel = DEFAULT_BEAT_MIN_LEVEL;
 
   private state: PlaybackState = {
     isPlaying: false,
@@ -63,6 +64,7 @@ export class AudioSourceManager {
       this.analyser.setVolume(this.state.volume);
       this.analyser.setSensitivity(this.sensitivity);
       this.analyser.setSmoothing(this.smoothing);
+      this.analyser.setBeatMinLevel(this.beatMinLevel);
     }
     return this.context;
   }
@@ -222,6 +224,11 @@ export class AudioSourceManager {
   setSmoothing(value: number): void {
     this.smoothing = value;
     this.analyser?.setSmoothing(value);
+  }
+
+  setBeatMinLevel(value: number): void {
+    this.beatMinLevel = value;
+    this.analyser?.setBeatMinLevel(value);
   }
 
   async stopAll(): Promise<void> {

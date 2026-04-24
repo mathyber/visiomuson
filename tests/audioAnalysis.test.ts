@@ -204,6 +204,42 @@ test('beat detection picks up moderate kicks over a sustained low tone', () => {
   assert.ok(beatCount >= 7, `expected repeated moderate kicks, got ${beatCount}`);
 });
 
+test('beat minimum level gates otherwise valid low-frequency attacks', () => {
+  const durationSec = 5;
+  const totalSamples = SAMPLE_RATE * durationSec;
+  const audio = new Float32Array(totalSamples);
+
+  for (let t = 0; t < durationSec; t += 0.5) {
+    const idx = Math.round(t * SAMPLE_RATE);
+    for (let k = 0; k < 260 && idx + k < audio.length; k++) {
+      audio[idx + k] += 0.42 * Math.exp(-k / 48) * Math.sin((2 * Math.PI * 72 * k) / SAMPLE_RATE);
+    }
+  }
+
+  const countBeats = (beatMinLevel: number) => {
+    const totalFrames = Math.ceil((audio.length / SAMPLE_RATE) * FPS);
+    const frameSamples = new Float32Array(FFT_SIZE);
+    const state = createAnalyzerState();
+    let beatCount = 0;
+
+    for (let i = 0; i < totalFrames; i++) {
+      const centerSample = Math.round(((i + 0.5) / FPS) * SAMPLE_RATE);
+      const start = centerSample - FFT_SIZE / 2;
+      for (let k = 0; k < FFT_SIZE; k++) {
+        const idx = start + k;
+        frameSamples[k] = idx >= 0 && idx < audio.length ? audio[idx] : 0;
+      }
+
+      const data = analyzeFrameFromSamples(frameSamples, SAMPLE_RATE, FPS, 1, 0, state, beatMinLevel);
+      if (data.isBeat) beatCount += 1;
+    }
+    return beatCount;
+  };
+
+  assert.ok(countBeats(0.02) >= 7, 'expected low threshold to keep valid kicks');
+  assert.equal(countBeats(0.95), 0, 'expected high threshold to reject valid but lower columns');
+});
+
 test('beat detection ignores extremely quiet kick-like transients', () => {
   const durationSec = 5;
   const totalSamples = SAMPLE_RATE * durationSec;

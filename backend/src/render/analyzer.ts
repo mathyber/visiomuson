@@ -1,6 +1,7 @@
 import { spawn } from 'child_process';
 import { config } from '../config.js';
 import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE } from '@shared/audioAnalysis.js';
+import { DEFAULT_BEAT_MIN_LEVEL } from '@shared/audioDefaults.js';
 
 import type { AudioData } from '@shared/audioData.js';
 export type { AudioData };
@@ -12,6 +13,7 @@ export function analyzeAudio(
   audioData: Float32Array,
   sampleRate: number,
   fps: number,
+  beatMinLevel = DEFAULT_BEAT_MIN_LEVEL,
 ): AudioData[] {
   const totalFrames = Math.ceil((audioData.length / sampleRate) * fps);
   const results: AudioData[] = new Array(totalFrames);
@@ -25,7 +27,7 @@ export function analyzeAudio(
       const idx = start + k;
       frameSamples[k] = idx >= 0 && idx < audioData.length ? audioData[idx] : 0;
     }
-    results[i] = analyzeFrameFromSamples(frameSamples, sampleRate, fps, 1, 0, state);
+    results[i] = analyzeFrameFromSamples(frameSamples, sampleRate, fps, 1, 0, state, beatMinLevel);
   }
 
   return results;

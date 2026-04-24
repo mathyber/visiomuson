@@ -1,6 +1,6 @@
 import type { AudioData } from './types.js';
 import { analyzeFrameFromSamples, createAnalyzerState, resetAnalyzerState, FFT_SIZE } from '@shared/audioAnalysis.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_MIN_LEVEL } from '@shared/audioDefaults.js';
 
 export class AudioAnalyser {
   readonly context: AudioContext;
@@ -11,6 +11,7 @@ export class AudioAnalyser {
   private rawAnalyzerState = createAnalyzerState();
   private sensitivity = DEFAULT_AUDIO_SENSITIVITY;
   private smoothing = DEFAULT_AUDIO_SMOOTHING;
+  private beatMinLevel = DEFAULT_BEAT_MIN_LEVEL;
 
   constructor(context: AudioContext) {
     this.context = context;
@@ -48,6 +49,10 @@ export class AudioAnalyser {
     this.smoothing = v;
   }
 
+  setBeatMinLevel(value: number): void {
+    this.beatMinLevel = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : DEFAULT_BEAT_MIN_LEVEL;
+  }
+
   getAudioData(fps = 30): AudioData {
     this.analyserNode.getFloatTimeDomainData(this.timeDomainData);
     return analyzeFrameFromSamples(
@@ -57,6 +62,7 @@ export class AudioAnalyser {
       this.sensitivity,
       this.smoothing,
       this.analyzerState,
+      this.beatMinLevel,
     );
   }
 
@@ -69,6 +75,7 @@ export class AudioAnalyser {
       1,
       0,
       this.rawAnalyzerState,
+      this.beatMinLevel,
     );
   }
 

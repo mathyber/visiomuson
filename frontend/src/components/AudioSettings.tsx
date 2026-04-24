@@ -19,34 +19,49 @@ const AudioFields: NumericFieldDef[] = [
         max: 0.99,
         step: 0.01,
         getValueString
+    },
+    {
+        label: 'beatMinLevel',
+        min: 0,
+        max: 1,
+        step: 0.01,
+        getValueString
     }
 ];
+
+type AudioSettingsValues = {
+    sensitivity: number;
+    smoothing: number;
+    beatMinLevel?: number;
+};
 
 export function AudioSettings({
     values,
     defaultValues = DEFAULT_AUDIO_SETTINGS,
     onChange
 }: {
-    values: typeof DEFAULT_AUDIO_SETTINGS;
-    defaultValues?: typeof DEFAULT_AUDIO_SETTINGS;
+    values: AudioSettingsValues;
+    defaultValues?: AudioSettingsValues;
     onChange: (label: string, value: number) => void
 }) {
     return (
         <>
             {
-                AudioFields.map(field => <FieldSlider
-                    key={field.label}
-                    label={field.label}
-                    min={field.min}
-                    max={field.max}
-                    step={field.step}
-                    value={values[field.label as keyof typeof values]}
-                    defaultValue={defaultValues[field.label as keyof typeof defaultValues]}
-                    resetLabel="resetTransform"
-                    onChange={(value) => onChange(field.label, value)}
-                    getValueString={field.getValueString}
+                AudioFields
+                    .filter(field => field.label in values)
+                    .map(field => <FieldSlider
+                        key={field.label}
+                        label={field.label}
+                        min={field.min}
+                        max={field.max}
+                        step={field.step}
+                        value={values[field.label as keyof AudioSettingsValues] ?? 0}
+                        defaultValue={defaultValues[field.label as keyof AudioSettingsValues] ?? 0}
+                        resetLabel="resetTransform"
+                        onChange={(value) => onChange(field.label, value)}
+                        getValueString={field.getValueString}
 
-                />)
+                    />)
             }
         </>
     );
@@ -55,32 +70,42 @@ export function AudioSettings({
 export function AudioSidebarSection({
     sensitivity,
     smoothing,
+    beatMinLevel,
     defaultSensitivity = DEFAULT_AUDIO_SETTINGS.sensitivity,
     defaultSmoothing = DEFAULT_AUDIO_SETTINGS.smoothing,
+    defaultBeatMinLevel = DEFAULT_AUDIO_SETTINGS.beatMinLevel,
     onSensitivityChange,
-    onSmoothingChange
+    onSmoothingChange,
+    onBeatMinLevelChange
 }: {
     sensitivity: number;
     smoothing: number;
+    beatMinLevel?: number;
     defaultSensitivity?: number;
     defaultSmoothing?: number;
+    defaultBeatMinLevel?: number;
     onSensitivityChange: (value: number) => void;
     onSmoothingChange: (value: number) => void;
+    onBeatMinLevelChange?: (value: number) => void;
 }) {
     const { t } = useT();
-    const values: typeof DEFAULT_AUDIO_SETTINGS = {
+    const values: AudioSettingsValues = {
         sensitivity,
         smoothing
     };
-    const defaultValues: typeof DEFAULT_AUDIO_SETTINGS = {
+    if (beatMinLevel !== undefined) values.beatMinLevel = beatMinLevel;
+    const defaultValues: AudioSettingsValues = {
         sensitivity: defaultSensitivity,
         smoothing: defaultSmoothing,
     };
+    if (beatMinLevel !== undefined) defaultValues.beatMinLevel = defaultBeatMinLevel;
     const onChange = (label: string, value: number) => {
-        if (label === Object.keys(DEFAULT_AUDIO_SETTINGS)[0]) {
+        if (label === 'sensitivity') {
             onSensitivityChange(value);
-        } else if (label === Object.keys(DEFAULT_AUDIO_SETTINGS)[1]) {
+        } else if (label === 'smoothing') {
             onSmoothingChange(value);
+        } else if (label === 'beatMinLevel') {
+            onBeatMinLevelChange?.(value);
         }
     };
 

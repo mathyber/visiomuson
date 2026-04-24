@@ -140,6 +140,7 @@ interface Props {
   isRecording: boolean;
   sensitivity: number;
   smoothing: number;
+  beatMinLevel: number;
   backgroundColor: string;
   aspectRatio: AspectRatio;
   transform: EffectTransform;
@@ -149,6 +150,7 @@ interface Props {
   onDisplayToggle: () => void;
   onSensitivityChange: (v: number) => void;
   onSmoothingChange: (v: number) => void;
+  onBeatMinLevelChange: (v: number) => void;
   onBackgroundColorChange: (value: string) => void;
   onAspectRatioChange: (ar: AspectRatio) => void;
   onTransformChange: (t: Partial<EffectTransform>) => void;
@@ -177,10 +179,10 @@ interface Props {
 
 export default function Sidebar({
   sourceType, isMicActive, isRecording,
-  sensitivity, smoothing, backgroundColor, aspectRatio, transform,
+  sensitivity, smoothing, beatMinLevel, backgroundColor, aspectRatio, transform,
   exportResolution, onExportResolutionChange,
   recordFps, onRecordFpsChange, serverExportFps, onServerExportFpsChange, recordQuality, onRecordQualityChange,
-  onFileLoad, onMicToggle, onDisplayToggle, onSensitivityChange, onSmoothingChange,
+  onFileLoad, onMicToggle, onDisplayToggle, onSensitivityChange, onSmoothingChange, onBeatMinLevelChange,
   onBackgroundColorChange, onAspectRatioChange, onTransformChange,
   onRecordToggle,
   renderSettings,
@@ -274,8 +276,10 @@ export default function Sidebar({
       <AudioSidebarSection
         sensitivity={sensitivity}
         smoothing={smoothing}
+        beatMinLevel={beatMinLevel}
         onSensitivityChange={onSensitivityChange}
         onSmoothingChange={onSmoothingChange}
+        onBeatMinLevelChange={onBeatMinLevelChange}
       />
 
       {/* ── Project settings ── */}

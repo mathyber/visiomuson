@@ -23,7 +23,7 @@ import {
 } from '../uploads/audioValidation.js';
 import { evaluateServerRenderPreflight } from '@shared/renderPreflight.js';
 import { normalizeRenderRange } from '@shared/renderRange.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_MIN_LEVEL } from '@shared/audioDefaults.js';
 import { applyStorageDelta, checkStorageQuota, estimateRenderOutputBytes, getFileSizeBytes } from '../storage/stats.js';
 
 const OUTPUT_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -77,6 +77,9 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
   const fps = typeof s.fps === 'number' ? s.fps : 30;
   const sensitivity = typeof s.sensitivity === 'number' ? s.sensitivity : DEFAULT_AUDIO_SENSITIVITY;
   const smoothing = typeof s.smoothing === 'number' ? s.smoothing : DEFAULT_AUDIO_SMOOTHING;
+  const beatMinLevel = typeof s.beatMinLevel === 'number' && Number.isFinite(s.beatMinLevel)
+    ? Math.max(0, Math.min(1, s.beatMinLevel))
+    : DEFAULT_BEAT_MIN_LEVEL;
   const videoBitrate = typeof s.videoBitrate === 'number' ? s.videoBitrate : 4000000;
   const quality = typeof s.quality === 'string' ? s.quality : 'high';
   const backgroundColor = typeof s.backgroundColor === 'string' ? s.backgroundColor : '#0a0a0f';
@@ -272,6 +275,7 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
     backgroundColor,
     sensitivity,
     smoothing,
+    beatMinLevel,
     width,
     height,
     fps,

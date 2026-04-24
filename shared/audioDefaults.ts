@@ -1,7 +1,9 @@
 export const DEFAULT_AUDIO_SENSITIVITY = 1;
 export const DEFAULT_AUDIO_SMOOTHING = 0.2;
+export const DEFAULT_BEAT_MIN_LEVEL = 0.18;
 
 export const DEFAULT_AUDIO_SETTINGS = {
   sensitivity: DEFAULT_AUDIO_SENSITIVITY,
   smoothing: DEFAULT_AUDIO_SMOOTHING,
+  beatMinLevel: DEFAULT_BEAT_MIN_LEVEL,
 };

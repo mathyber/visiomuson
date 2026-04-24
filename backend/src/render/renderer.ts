@@ -18,6 +18,7 @@ export interface RenderSettings {
   backgroundColor: string;
   sensitivity: number;
   smoothing: number;
+  beatMinLevel: number;
   width: number;
   height: number;
   fps: number;

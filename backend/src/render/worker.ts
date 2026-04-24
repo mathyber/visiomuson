@@ -533,6 +533,7 @@ export async function runRenderJob(
       pcm,
       sampleRate,
       settings.fps,
+      settings.beatMinLevel,
     );
     checkCancelled();
 

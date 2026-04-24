@@ -9,6 +9,7 @@ const BEAT_THRESHOLD = 1.3;
 const BEAT_MIN_HISTORY_FRAMES = 8;
 const MIN_BEAT_GAP_MS = 250;
 const KICK_FLUX_GATE = 0.2;
+const DEFAULT_BEAT_MIN_LEVEL = 0.18;
 const BEAT_MIN_RMS = 0.006;   // ~-44 dBFS over the analysis window
 const BEAT_MIN_PEAK = 0.025;  // ~-32 dBFS transient peak
 const ENERGY_SMOOTH_COEF = 0.92;
@@ -206,6 +207,7 @@ function ifft(re: Float32Array, im: Float32Array): void {
 }
 
 function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(1, value));
 }
 
@@ -424,6 +426,7 @@ export function analyzeFrameFromSamples(
   sensitivity: number,
   smoothing: number,
   state: AnalyzerState,
+  beatMinLevel = DEFAULT_BEAT_MIN_LEVEL,
 ): AudioData {
   const frameTimeMs = (state.frameIndex / fps) * 1000;
   state.frameIndex += 1;
@@ -747,12 +750,22 @@ export function analyzeFrameFromSamples(
   const hasLowBody = kick > 0.08 || subBass > 0.08 || lowAttack > 0.035 || kickFlux >= KICK_FLUX_GATE * 0.6;
   const hasFreshLowOnset =
     kickFlux >= KICK_FLUX_GATE * 0.75 ||
-    bassFlux > 0.12 ||
     lowAttack > 0.045;
-    bassFlux > 0.12;
+  const beatColumnLevel = Math.max(kick, subBass);
+  const passesBeatMinLevel = beatColumnLevel >= clamp01(beatMinLevel);
   const midGrowthDominant =
     midBeatFlux > Math.max(0.08, bassFlux * 1.35, kickFlux * 1.2) &&
     lowAttack < 0.06;
+  const snareAttackDominant =
+    snareAttack > Math.max(0.08, kickAttack * 1.2, subAttack * 1.6) &&
+    kickFlux < KICK_FLUX_GATE * 1.75;
+  const midBodyDominant =
+    snare > Math.max(0.35, subBass * 1.1) &&
+    spectralRolloffHz > 500 &&
+    lowAttack < 0.24;
+  const risingOrStrongFlux =
+    energySlope > -0.0005 ||
+    flux > 0.18;
   const hasFreshOnset =
     feltHit ||
     freshAttack > 0.16 ||
@@ -766,10 +779,14 @@ export function analyzeFrameFromSamples(
     historyCount >= minHistory &&
     gapOk &&
     loudEnoughForBeat &&
+    risingOrStrongFlux &&
+    passesBeatMinLevel &&
     hasLowBody &&
     hasFreshLowOnset &&
     hasFreshOnset &&
-    (!midGrowthDominant || kickFlux >= KICK_FLUX_GATE || bassFlux > 0.18) &&
+    !snareAttackDominant &&
+    !midBodyDominant &&
+    (!midGrowthDominant || kickFlux >= KICK_FLUX_GATE || lowAttack > 0.075) &&
     beatCandidate > 0.34;
 
   if (isBeat) {

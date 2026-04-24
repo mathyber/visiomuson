@@ -11,6 +11,7 @@ export interface OfflineRenderSettings {
   backgroundColor: string;
   sensitivity: number;
   smoothing: number;
+  beatMinLevel: number;
   width: number;
   height: number;
   fps: number;
@@ -44,6 +45,7 @@ function mixToMono(buf: AudioBuffer): Float32Array {
 async function analyzeFrames(
   buf: AudioBuffer,
   fps: number,
+  beatMinLevel: number,
 ): Promise<AudioData[]> {
   const mono = mixToMono(buf);
   const total = Math.ceil((mono.length / buf.sampleRate) * fps);
@@ -59,7 +61,7 @@ async function analyzeFrames(
       frameSamples[k] = idx >= 0 && idx < mono.length ? mono[idx] : 0;
     }
 
-    frames[i] = analyzeFrameFromSamples(frameSamples, buf.sampleRate, fps, 1, 0, state);
+    frames[i] = analyzeFrameFromSamples(frameSamples, buf.sampleRate, fps, 1, 0, state, beatMinLevel);
 
     // Yield every 200 frames to keep the page responsive
     if (i % 200 === 199) await new Promise<void>(r => setTimeout(r, 0));
@@ -100,7 +102,7 @@ export async function startOfflineRender(
     const resampled = await resampleTo48k(audioBuf);
 
     // 3. Frame-by-frame audio analysis (shared implementation)
-    const frameDataList = await analyzeFrames(resampled, settings.fps);
+    const frameDataList = await analyzeFrames(resampled, settings.fps, settings.beatMinLevel);
     const range = normalizeRenderRange({
       requestedStartSec: settings.renderStartSec,
       requestedEndSec: settings.renderEndSec,
