@@ -1,7 +1,6 @@
 import type { AudioData } from './types.js';
 import { analyzeFrameFromSamples, createAnalyzerState, resetAnalyzerState, FFT_SIZE } from '@shared/audioAnalysis.js';
-
-const SMOOTHING = 0.8;
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 
 export class AudioAnalyser {
   readonly context: AudioContext;
@@ -10,15 +9,15 @@ export class AudioAnalyser {
   private timeDomainData: Float32Array<ArrayBuffer>;
   private analyzerState = createAnalyzerState();
   private rawAnalyzerState = createAnalyzerState();
-  private sensitivity = 1.0;
-  private smoothing = SMOOTHING;
+  private sensitivity = DEFAULT_AUDIO_SENSITIVITY;
+  private smoothing = DEFAULT_AUDIO_SMOOTHING;
 
   constructor(context: AudioContext) {
     this.context = context;
 
     this.analyserNode = context.createAnalyser();
     this.analyserNode.fftSize = FFT_SIZE;
-    this.analyserNode.smoothingTimeConstant = SMOOTHING;
+    this.analyserNode.smoothingTimeConstant = DEFAULT_AUDIO_SMOOTHING;
 
     this.outputGain = context.createGain();
     this.analyserNode.connect(this.outputGain);

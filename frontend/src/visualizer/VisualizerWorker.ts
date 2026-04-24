@@ -7,6 +7,7 @@ import type { Layer } from '../api/client.js';
 import { getFontDef, parseWoff2Url } from './fonts.js';
 import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumFloorCut, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 
 const EFFECTS = effectInstances;
 
@@ -20,8 +21,8 @@ let layers: Layer[] = [];
 let globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
 let backgroundColor = '#0a0a0f';
 let latestAudioData: AudioData | null = null;
-let globalSensitivity = 1;
-let globalSmoothing = 0.8;
+let globalSensitivity = DEFAULT_AUDIO_SENSITIVITY;
+let globalSmoothing = DEFAULT_AUDIO_SMOOTHING;
 let latestCurrentTime = 0;
 let timelineMode = false;
 let timerId: ReturnType<typeof setTimeout> | null = null;
@@ -334,8 +335,8 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       layers = msg.layers;
       globalTransform = msg.transform;
       backgroundColor = msg.backgroundColor;
-      globalSensitivity = msg.sensitivity ?? 1;
-      globalSmoothing = msg.smoothing ?? 0.8;
+      globalSensitivity = msg.sensitivity ?? DEFAULT_AUDIO_SENSITIVITY;
+      globalSmoothing = msg.smoothing ?? DEFAULT_AUDIO_SMOOTHING;
       globalPrevAudio = null;
       layerPrevAudio.clear();
       timelineMode = msg.timelineMode ?? false;

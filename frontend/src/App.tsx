@@ -28,6 +28,7 @@ import { useProjectRouting } from './hooks/useProjectRouting.js';
 import { useInlineImageUpload } from './hooks/useInlineImageUpload.js';
 import { useRenderAndRecording } from './hooks/useRenderAndRecording.js';
 import { useVisualHistory, type VisualSnapshot } from './hooks/useVisualHistory.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 import {
   type ExportResolution,
   type RecordFps,
@@ -86,8 +87,8 @@ export default function App() {
     return saved !== null ? parseFloat(saved) : 1;
   });
   const [isMuted, setIsMuted] = useState(false);
-  const [sensitivity, setSensitivity] = useState(1);
-  const [smoothing, setSmoothing] = useState(0.8);
+  const [sensitivity, setSensitivity] = useState(DEFAULT_AUDIO_SENSITIVITY);
+  const [smoothing, setSmoothing] = useState(DEFAULT_AUDIO_SMOOTHING);
   const [backgroundColor, setBackgroundColor] = useState('#0a0a0f');
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
   const [previewWidth, setPreviewWidth] = useState<PreviewWidth>(1280);
@@ -792,14 +793,14 @@ export default function App() {
     setIsDemoMode(false);
     setLayers([createDefaultEffectLayer()]);
     setBackgroundColor('#0a0a0f');
-    setSensitivity(1);
-    setSmoothing(0.8);
+    setSensitivity(DEFAULT_AUDIO_SENSITIVITY);
+    setSmoothing(DEFAULT_AUDIO_SMOOTHING);
     setAspectRatio('16:9');
     setTimelineMode(false);
     setTransform({ ...DEFAULT_TRANSFORM });
     setIsProjectAudioLoading(false);
-    audioManagerRef.current?.setSensitivity(1);
-    audioManagerRef.current?.setSmoothing(0.8);
+    audioManagerRef.current?.setSensitivity(DEFAULT_AUDIO_SENSITIVITY);
+    audioManagerRef.current?.setSmoothing(DEFAULT_AUDIO_SMOOTHING);
     resetForExternalState();
     if (options?.navigateToNew) {
       navigate('/new', { replace: options.replace ?? false });

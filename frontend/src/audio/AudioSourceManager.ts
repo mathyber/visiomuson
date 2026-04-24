@@ -1,5 +1,6 @@
 import { AudioAnalyser } from './AudioAnalyser.js';
 import type { PlaybackState } from './types.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 
 export type PlaybackEventType = 'statechange' | 'ended' | 'timeupdate';
 export type PlaybackListener = (state: PlaybackState) => void;
@@ -17,8 +18,8 @@ export class AudioSourceManager {
   private pauseOffset = 0;
   private animationFrameId: number | null = null;
   private listeners = new Map<PlaybackEventType, Set<PlaybackListener>>();
-  private sensitivity = 1.0;
-  private smoothing = 0.8;
+  private sensitivity = DEFAULT_AUDIO_SENSITIVITY;
+  private smoothing = DEFAULT_AUDIO_SMOOTHING;
 
   private state: PlaybackState = {
     isPlaying: false,

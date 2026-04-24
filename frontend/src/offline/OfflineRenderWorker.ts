@@ -8,6 +8,7 @@ import type { Layer } from '../api/client.js';
 import { getFontDef, parseWoff2Url } from '../visualizer/fonts.js';
 import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumFloorCut, hasDistinctLayerAudioSettings, buildLayerPostFxFilter } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -55,8 +56,8 @@ let bgAlpha = trailAlpha(30);
 let layers: Layer[] = [];
 let globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
 let backgroundColor = '#0a0a0f';
-let globalSensitivity = 1;
-let globalSmoothing = 0.8;
+let globalSensitivity = DEFAULT_AUDIO_SENSITIVITY;
+let globalSmoothing = DEFAULT_AUDIO_SMOOTHING;
 let workingCanvas: OffscreenCanvas | null = null;
 let workingCtx: OffscreenCanvasRenderingContext2D | null = null;
 let postFxCanvas: OffscreenCanvas | null = null;

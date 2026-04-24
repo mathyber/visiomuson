@@ -1,13 +1,9 @@
 import { useT } from "../i18n";
 import { FieldSlider, GetValueString, NumericFieldDef } from "./FieldSlider";
 import SidebarSection from "./SidebarSection";
+import { DEFAULT_AUDIO_SETTINGS } from "@shared/audioDefaults.js";
 
 const getValueString: GetValueString = (v) => `${v.toFixed(2)}`;
-
-const DEFAULT_AUDIO_SETTINGS = {
-    sensitivity: 1,
-    smoothing: 0.8,
-};
 
 const AudioFields: NumericFieldDef[] = [
     {

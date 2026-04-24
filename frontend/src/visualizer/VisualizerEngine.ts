@@ -6,6 +6,7 @@ import { ensureFont } from './fontLoader.js';
 import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
 import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumFloorCut, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 
 const EFFECTS = effectInstances;
 
@@ -33,8 +34,8 @@ export class VisualizerEngine {
   // Per-layer previous AudioData for layer-specific smoothing
   private layerPrevAudio = new Map<string, AudioData>();
   private globalPrevAudio: AudioData | null = null;
-  private globalSensitivity = 1;
-  private globalSmoothing = 0.8;
+  private globalSensitivity = DEFAULT_AUDIO_SENSITIVITY;
+  private globalSmoothing = DEFAULT_AUDIO_SMOOTHING;
   private timelineMode = false;
   private currentTimeSec = 0;
 
