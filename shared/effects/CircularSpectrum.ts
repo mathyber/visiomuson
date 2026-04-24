@@ -1,4 +1,4 @@
-import { BaseEffect } from './BaseEffect.js';
+import { BaseEffect, type EffectParams } from './BaseEffect.js';
 import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
@@ -17,7 +17,10 @@ export class CircularSpectrum extends BaseEffect {
     width: number,
     height: number,
     palette: string[],
+    params: EffectParams = {},
   ): void {
+    const useOctaveBands = typeof params.useOctaveBands === 'boolean' ? params.useOctaveBands : true;
+    const sourceData = useOctaveBands ? data.octaveBands : data.frequencies;
     const cx = width / 2;
     const cy = height / 2;
     const minDim = Math.min(width, height);
@@ -26,7 +29,6 @@ export class CircularSpectrum extends BaseEffect {
 
     this.rotation += data.isBeat ? 0.008 : 0.004;
 
-    const freqStep = Math.floor(data.frequencies.length / SEGMENT_COUNT);
     const angleStep = (Math.PI * 2) / SEGMENT_COUNT;
 
     ctx.save();
@@ -38,8 +40,12 @@ export class CircularSpectrum extends BaseEffect {
       const mirrorSign = mirror === 0 ? 1 : -1;
 
       for (let i = 0; i < SEGMENT_COUNT; i++) {
-        const freqIndex = Math.min(i * freqStep, data.frequencies.length - 1);
-        const value = Math.min(1, data.frequencies[freqIndex]);
+        const freqPos = (i / SEGMENT_COUNT) * sourceData.length;
+        const freqIndex = Math.floor(freqPos);
+        const freqFrac = freqPos - freqIndex;
+        const idx0 = Math.min(freqIndex, sourceData.length - 1);
+        const idx1 = Math.min(freqIndex + 1, sourceData.length - 1);
+        const value = Math.min(1, sourceData[idx0] * (1 - freqFrac) + sourceData[idx1] * freqFrac);
 
         if (value <= 0) continue;
 
@@ -134,4 +140,19 @@ export const circularSpectrumEffectDefinition = {
   icon: '●',
   label: { en: 'Circular', ru: 'Круговой спектр' },
   audioBias: { bassBoost: 0.8, trebleBoost: 0.8, speed: 0.9 },
+  params: {
+    useOctaveBands: {
+      type: 'boolean',
+      label: { en: 'Octave bands (musical)', ru: 'Октавные полосы' },
+      default: true,
+    },
+    spectrumFloorCut: {
+      type: 'number',
+      label: { en: 'Spectrum floor cut', ru: 'Подрезка низа спектра' },
+      default: 0.2,
+      min: 0,
+      max: 0.9,
+      step: 0.05,
+    },
+  },
 } satisfies EffectDefinition;
