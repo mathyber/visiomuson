@@ -154,3 +154,84 @@ test('beat detection locks onto a simple 120 BPM kick pattern', () => {
   assert.ok(beatCount >= 8, `expected repeated beats, got ${beatCount}`);
   assert.equal(lastBpm, 120);
 });
+
+test('beat detection ignores sustained bass without fresh attacks', () => {
+  const totalFrames = 90;
+  const state = createAnalyzerState();
+  let beatCount = 0;
+
+  for (let i = 0; i < totalFrames; i++) {
+    const data = analyzeFrameFromSamples(makeSine(80, 0.65), SAMPLE_RATE, FPS, 1, 0, state);
+    if (data.isBeat) beatCount += 1;
+  }
+
+  assert.equal(beatCount, 0);
+});
+
+test('beat detection picks up moderate kicks over a sustained low tone', () => {
+  const durationSec = 5;
+  const totalSamples = SAMPLE_RATE * durationSec;
+  const audio = new Float32Array(totalSamples);
+
+  for (let i = 0; i < totalSamples; i++) {
+    audio[i] = 0.16 * Math.sin((2 * Math.PI * 95 * i) / SAMPLE_RATE);
+  }
+
+  for (let t = 0; t < durationSec; t += 0.5) {
+    const idx = Math.round(t * SAMPLE_RATE);
+    for (let k = 0; k < 260 && idx + k < audio.length; k++) {
+      audio[idx + k] += 0.42 * Math.exp(-k / 48) * Math.sin((2 * Math.PI * 72 * k) / SAMPLE_RATE);
+    }
+  }
+
+  const totalFrames = Math.ceil((audio.length / SAMPLE_RATE) * FPS);
+  const frameSamples = new Float32Array(FFT_SIZE);
+  const state = createAnalyzerState();
+  let beatCount = 0;
+
+  for (let i = 0; i < totalFrames; i++) {
+    const centerSample = Math.round(((i + 0.5) / FPS) * SAMPLE_RATE);
+    const start = centerSample - FFT_SIZE / 2;
+    for (let k = 0; k < FFT_SIZE; k++) {
+      const idx = start + k;
+      frameSamples[k] = idx >= 0 && idx < audio.length ? audio[idx] : 0;
+    }
+
+    const data = analyzeFrameFromSamples(frameSamples, SAMPLE_RATE, FPS, 1, 0, state);
+    if (data.isBeat) beatCount += 1;
+  }
+
+  assert.ok(beatCount >= 7, `expected repeated moderate kicks, got ${beatCount}`);
+});
+
+test('beat detection ignores extremely quiet kick-like transients', () => {
+  const durationSec = 5;
+  const totalSamples = SAMPLE_RATE * durationSec;
+  const audio = new Float32Array(totalSamples);
+
+  for (let t = 0; t < durationSec; t += 0.5) {
+    const idx = Math.round(t * SAMPLE_RATE);
+    for (let k = 0; k < 260 && idx + k < audio.length; k++) {
+      audio[idx + k] += 0.006 * Math.exp(-k / 48) * Math.sin((2 * Math.PI * 72 * k) / SAMPLE_RATE);
+    }
+  }
+
+  const totalFrames = Math.ceil((audio.length / SAMPLE_RATE) * FPS);
+  const frameSamples = new Float32Array(FFT_SIZE);
+  const state = createAnalyzerState();
+  let beatCount = 0;
+
+  for (let i = 0; i < totalFrames; i++) {
+    const centerSample = Math.round(((i + 0.5) / FPS) * SAMPLE_RATE);
+    const start = centerSample - FFT_SIZE / 2;
+    for (let k = 0; k < FFT_SIZE; k++) {
+      const idx = start + k;
+      frameSamples[k] = idx >= 0 && idx < audio.length ? audio[idx] : 0;
+    }
+
+    const data = analyzeFrameFromSamples(frameSamples, SAMPLE_RATE, FPS, 3, 0, state);
+    if (data.isBeat) beatCount += 1;
+  }
+
+  assert.equal(beatCount, 0);
+});

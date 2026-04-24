@@ -6,8 +6,11 @@ const AUTOCORR_FFT_SIZE = FFT_SIZE * 2;
 
 const BEAT_HISTORY = 43;
 const BEAT_THRESHOLD = 1.3;
+const BEAT_MIN_HISTORY_FRAMES = 8;
 const MIN_BEAT_GAP_MS = 250;
 const KICK_FLUX_GATE = 0.2;
+const BEAT_MIN_RMS = 0.006;   // ~-44 dBFS over the analysis window
+const BEAT_MIN_PEAK = 0.025;  // ~-32 dBFS transient peak
 const ENERGY_SMOOTH_COEF = 0.92;
 const IMPACT_FLOOR_RISE = 0.9;
 const IMPACT_FLOOR_FALL = 0.985;
@@ -604,56 +607,6 @@ export function analyzeFrameFromSamples(
   for (let i = 0; i < historyCount; i++) avgEnergy += state.energyHistory[i];
   avgEnergy /= historyCount;
 
-  const gapOk = frameTimeMs - state.lastBeatTime >= MIN_BEAT_GAP_MS;
-  const isBeat =
-    historyCount >= BEAT_HISTORY &&
-    energy > avgEnergy * BEAT_THRESHOLD &&
-    kickFlux >= KICK_FLUX_GATE &&
-    gapOk;
-
-  if (isBeat) {
-    state.lastBeatStrength = Math.min(
-      1,
-      ((energy / Math.max(0.0001, avgEnergy)) - 1) / (BEAT_THRESHOLD - 1),
-    );
-    state.lastBeatTime = frameTimeMs;
-    state.beatTimes.push(frameTimeMs);
-    if (state.beatTimes.length > 8) state.beatTimes.shift();
-
-    if (state.beatTimes.length >= 4) {
-      const recent = state.beatTimes.slice(-8);
-      let intervalSum = 0;
-      for (let i = 1; i < recent.length; i++) {
-        intervalSum += recent[i] - recent[i - 1];
-      }
-      const avgInterval = intervalSum / (recent.length - 1);
-      if (avgInterval > 0) {
-        state.estimatedBpm = Math.round(60000 / avgInterval);
-      }
-    }
-  }
-
-  const timeSinceLastBeat = state.lastBeatTime >= 0 ? frameTimeMs - state.lastBeatTime : 999999;
-  const beatIntervalMs = state.estimatedBpm > 0 ? 60000 / state.estimatedBpm : 0;
-  const beatPhase =
-    beatIntervalMs > 0 && state.lastBeatTime >= 0
-      ? (timeSinceLastBeat % beatIntervalMs) / beatIntervalMs
-      : 0;
-
-  let tempoStability = 0;
-  if (state.beatTimes.length >= 4) {
-    const recent = state.beatTimes.slice(-8);
-    const intervals: number[] = [];
-    for (let i = 1; i < recent.length; i++) intervals.push(recent[i] - recent[i - 1]);
-    const mean = intervals.reduce((a, b) => a + b, 0) / intervals.length;
-    if (mean > 0) {
-      const varSum = intervals.reduce((a, b) => a + (b - mean) * (b - mean), 0) / intervals.length;
-      const cv = Math.sqrt(varSum) / mean;
-      tempoStability = Math.max(0, Math.min(1, 1 - cv / 0.3));
-    }
-  }
-  const beatConfidence = Math.min(1, state.lastBeatStrength * 0.7 + tempoStability * 0.3);
-
   const targetWindow = Math.max(15, Math.round(fps));
   if (state.transientWindowSize !== targetWindow) {
     state.transientWindow = new Uint8Array(targetWindow);
@@ -769,6 +722,77 @@ export function analyzeFrameFromSamples(
   state.impactCooldownFrames = feltHit
     ? IMPACT_EVENT_REFRACTORY_FRAMES
     : Math.max(0, state.impactCooldownFrames - 1);
+
+  const energyRatio = energy / Math.max(0.0001, avgEnergy);
+  const energyExcess = clamp01((energyRatio - 1) / (BEAT_THRESHOLD - 1));
+  const beatCandidate = clamp01(
+    eventCandidate * 0.42 +
+    freshAttack * 0.52 +
+    kickFlux * 0.36 +
+    Math.max(0, energySlope) * 2.4 +
+    energyExcess * 0.28,
+  );
+  const hasLowBody = kick > 0.08 || subBass > 0.08 || lowAttack > 0.035 || kickFlux >= KICK_FLUX_GATE * 0.6;
+  const hasFreshOnset =
+    feltHit ||
+    freshAttack > 0.16 ||
+    kickFlux >= KICK_FLUX_GATE ||
+    rawImpactRise > 0.035 ||
+    energyExcess > 0.55;
+  const gapOk = frameTimeMs - state.lastBeatTime >= MIN_BEAT_GAP_MS;
+  const loudEnoughForBeat = rmsRaw >= BEAT_MIN_RMS || peakRaw >= BEAT_MIN_PEAK;
+  const minHistory = Math.min(BEAT_HISTORY, Math.max(BEAT_MIN_HISTORY_FRAMES, Math.round(fps * 0.3)));
+  const isBeat =
+    historyCount >= minHistory &&
+    gapOk &&
+    loudEnoughForBeat &&
+    hasLowBody &&
+    hasFreshOnset &&
+    beatCandidate > 0.34;
+
+  if (isBeat) {
+    state.lastBeatStrength = Math.max(
+      feltHitStrength,
+      Math.min(1, beatCandidate),
+      Math.min(1, energyExcess),
+    );
+    state.lastBeatTime = frameTimeMs;
+    state.beatTimes.push(frameTimeMs);
+    if (state.beatTimes.length > 8) state.beatTimes.shift();
+
+    if (state.beatTimes.length >= 4) {
+      const recent = state.beatTimes.slice(-8);
+      let intervalSum = 0;
+      for (let i = 1; i < recent.length; i++) {
+        intervalSum += recent[i] - recent[i - 1];
+      }
+      const avgInterval = intervalSum / (recent.length - 1);
+      if (avgInterval > 0) {
+        state.estimatedBpm = Math.round(60000 / avgInterval);
+      }
+    }
+  }
+
+  const timeSinceLastBeat = state.lastBeatTime >= 0 ? frameTimeMs - state.lastBeatTime : 999999;
+  const beatIntervalMs = state.estimatedBpm > 0 ? 60000 / state.estimatedBpm : 0;
+  const beatPhase =
+    beatIntervalMs > 0 && state.lastBeatTime >= 0
+      ? (timeSinceLastBeat % beatIntervalMs) / beatIntervalMs
+      : 0;
+
+  let tempoStability = 0;
+  if (state.beatTimes.length >= 4) {
+    const recent = state.beatTimes.slice(-8);
+    const intervals: number[] = [];
+    for (let i = 1; i < recent.length; i++) intervals.push(recent[i] - recent[i - 1]);
+    const mean = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+    if (mean > 0) {
+      const varSum = intervals.reduce((a, b) => a + (b - mean) * (b - mean), 0) / intervals.length;
+      const cv = Math.sqrt(varSum) / mean;
+      tempoStability = Math.max(0, Math.min(1, 1 - cv / 0.3));
+    }
+  }
+  const beatConfidence = Math.min(1, state.lastBeatStrength * 0.7 + tempoStability * 0.3);
 
   state.prevKickLevel = kick;
   state.prevSubBassLevel = subBass;
