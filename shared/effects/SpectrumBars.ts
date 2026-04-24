@@ -21,18 +21,28 @@ export class SpectrumBars extends BaseEffect {
     const barDensity = typeof params.barDensity === 'number' ? params.barDensity : DEFAULT_BAR_DENSITY;
     const mirrorBars = typeof params.mirrorBars === 'boolean' ? params.mirrorBars : false;
     const cornerRadius = typeof params.cornerRadius === 'number' ? params.cornerRadius : DEFAULT_CORNER_RADIUS;
+    const useOctaveBands = typeof params.useOctaveBands === 'boolean' ? params.useOctaveBands : true;
 
-    const BAR_COUNT = Math.max(64, Math.min(512, Math.round(width / barDensity)));
+    // Use octave bands (audioMotion-style, 30 bands) by default for musical appearance
+    const sourceData = useOctaveBands ? data.octaveBands : data.frequencies;
+    
+    const BAR_COUNT = Math.max(10, Math.min(512, Math.round(width / barDensity)));
     const brightness = data.isBeat ? 1.4 : 1.0;
     const totalWidth = width / BAR_COUNT;
     const barWidth = totalWidth * (1 - BAR_GAP_RATIO);
     const gap = totalWidth * BAR_GAP_RATIO;
 
-    const freqStep = Math.floor(data.frequencies.length / BAR_COUNT);
-
     for (let i = 0; i < BAR_COUNT; i++) {
-      const freqIndex = Math.min(i * freqStep, data.frequencies.length - 1);
-      const value = Math.min(1, data.frequencies[freqIndex] * brightness);
+      // Smooth interpolation across bands (whether octave or discrete frequencies)
+      const freqPos = (i / BAR_COUNT) * sourceData.length;
+      const freqIndex = Math.floor(freqPos);
+      const freqFrac = freqPos - freqIndex;
+      
+      const idx0 = Math.min(freqIndex, sourceData.length - 1);
+      const idx1 = Math.min(freqIndex + 1, sourceData.length - 1);
+      const value0 = sourceData[idx0];
+      const value1 = sourceData[idx1];
+      const value = Math.min(1, (value0 * (1 - freqFrac) + value1 * freqFrac) * brightness);
 
       if (value <= 0) continue;
 
@@ -143,6 +153,11 @@ export const spectrumBarsEffectDefinition = {
   label: { en: 'Spectrum Bars', ru: 'Спектр (столбцы)' },
   audioBias: { bassBoost: 1.0, trebleBoost: 0.6, speed: 1.0 },
   params: {
+    useOctaveBands: {
+      type: 'boolean',
+      label: { en: 'Octave bands (musical)', ru: 'Октавные полосы' },
+      default: true,
+    },
     barDensity: {
       type: 'number',
       label: { en: 'Bar density', ru: 'Плотность столбцов' },

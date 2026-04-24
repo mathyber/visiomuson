@@ -25,6 +25,15 @@ function makeFakeAudioData(t: number, bias: Bias): AudioData {
     frequencies[i] = Math.min(1, Math.max(0, baseShape * (wave1 * 0.5 + wave2 * 0.3 + beat * 0.2)));
   }
 
+  const octaveBands = new Float32Array(30);
+  for (let i = 0; i < octaveBands.length; i++) {
+    const bandPos = (i / Math.max(1, octaveBands.length - 1)) * (FREQ_BINS - 1);
+    const idx0 = Math.floor(bandPos);
+    const idx1 = Math.min(FREQ_BINS - 1, idx0 + 1);
+    const frac = bandPos - idx0;
+    octaveBands[i] = frequencies[idx0] * (1 - frac) + frequencies[idx1] * frac;
+  }
+
   const waveform = new Float32Array(WAVE_BINS);
   for (let i = 0; i < WAVE_BINS; i++) {
     const norm = i / WAVE_BINS;
@@ -41,7 +50,7 @@ function makeFakeAudioData(t: number, bias: Bias): AudioData {
 
   const beatPhase = (Math.sin(st * 8.0) + 1) / 2;
   return {
-    frequencies, waveform,
+    frequencies, waveform, octaveBands,
     bass: Math.min(1, bass), mid, treble: Math.min(1, treble),
     subBass: Math.min(1, bass * 1.1),
     presence: 0.3 + 0.3 * Math.sin(st * 4.3 + 1.5),

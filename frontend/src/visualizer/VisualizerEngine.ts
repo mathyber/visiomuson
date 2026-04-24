@@ -471,8 +471,19 @@ function makeDemoAudioData(): AudioData {
   for (let i = 0; i < 1024; i++) {
     waveform[i] = Math.sin(i / 8) * 0.5 + Math.sin(i / 3.3) * 0.2;
   }
+  const octaveBands = new Float32Array(30);
+  // Simulate 1/3 octave bands with bass-heavy profile (like real music)
+  for (let i = 0; i < 30; i++) {
+    const norm = i / 30;
+    // Bass-heavy exponential decay + some mid presence
+    const bass = Math.exp(-norm * 5) * 0.85;
+    const mid = Math.exp(-Math.pow((norm - 0.2) * 6, 2)) * 0.45;
+    const treble = Math.exp(-Math.pow((norm - 0.7) * 4, 2)) * 0.25;
+    const noise = Math.sin(i * 0.5) * 0.08 * Math.exp(-norm * 3);
+    octaveBands[i] = Math.max(0, Math.min(1, bass + mid + treble + noise));
+  }
   return {
-    frequencies, waveform,
+    frequencies, waveform, octaveBands,
     bass: 0.72, mid: 0.48, treble: 0.22,
     subBass: 0.65, presence: 0.38, air: 0.15,
     energy: 0.62, energySmoothed: 0.58,

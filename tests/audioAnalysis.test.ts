@@ -24,6 +24,25 @@ function makeMix(parts: Array<[number, number]>, n = FFT_SIZE): Float32Array {
   return out;
 }
 
+function maxValue(values: Float32Array): number {
+  let max = 0;
+  for (let i = 0; i < values.length; i++) {
+    if (values[i] > max) max = values[i];
+  }
+  return max;
+}
+
+function maxValueInHzRange(values: Float32Array, startHz: number, endHz: number): number {
+  const binHz = SAMPLE_RATE / FFT_SIZE;
+  const start = Math.max(0, Math.floor(startHz / binHz));
+  const end = Math.min(values.length, Math.ceil(endHz / binHz));
+  let max = 0;
+  for (let i = start; i < end; i++) {
+    if (values[i] > max) max = values[i];
+  }
+  return max;
+}
+
 test('pitch detection is accurate for in-range tones', () => {
   for (const freq of [55, 110, 445.3125, 880]) {
     const data = analyzeFrameFromSamples(makeSine(freq), SAMPLE_RATE, FPS, 1, 0, createAnalyzerState());
@@ -53,6 +72,66 @@ test('spectral centroid and rolloff are weighted by linear power, not visual dB 
   const centroidHz = data.spectralCentroid * (SAMPLE_RATE / 2);
   assert.ok(centroidHz < 400, `expected low centroid, got ${centroidHz}`);
   assert.ok(data.spectralRolloffHz < 500, `expected low rolloff, got ${data.spectralRolloffHz}`);
+});
+
+test('octave bands follow sensitivity and smoothing settings', () => {
+  const quietTone = makeSine(200, 0.03);
+
+  const base = analyzeFrameFromSamples(quietTone, SAMPLE_RATE, FPS, 1, 0, createAnalyzerState());
+  const boosted = analyzeFrameFromSamples(quietTone, SAMPLE_RATE, FPS, 2, 0, createAnalyzerState());
+  assert.ok(
+    maxValue(boosted.octaveBands) > maxValue(base.octaveBands),
+    'expected sensitivity to boost octave band levels',
+  );
+
+  const smoothedState = createAnalyzerState();
+  analyzeFrameFromSamples(quietTone, SAMPLE_RATE, FPS, 1, 0.9, smoothedState);
+  const smoothedDecay = analyzeFrameFromSamples(new Float32Array(FFT_SIZE), SAMPLE_RATE, FPS, 1, 0.9, smoothedState);
+
+  const unsmoothedState = createAnalyzerState();
+  analyzeFrameFromSamples(quietTone, SAMPLE_RATE, FPS, 1, 0, unsmoothedState);
+  const unsmoothedDecay = analyzeFrameFromSamples(new Float32Array(FFT_SIZE), SAMPLE_RATE, FPS, 1, 0, unsmoothedState);
+
+  assert.ok(maxValue(smoothedDecay.octaveBands) > 0, 'expected octave bands to retain smoothing tail');
+  assert.ok(maxValue(unsmoothedDecay.octaveBands) < 1e-6, 'expected no tail without smoothing');
+});
+
+test('adaptive spectrum normalization suppresses sustained spectral walls', () => {
+  const state = createAnalyzerState();
+  const sustainedTone = makeSine(220, 0.65);
+
+  const first = analyzeFrameFromSamples(sustainedTone, SAMPLE_RATE, FPS, 1, 0, state);
+  let later = first;
+  for (let i = 0; i < 24; i++) {
+    later = analyzeFrameFromSamples(sustainedTone, SAMPLE_RATE, FPS, 1, 0, state);
+  }
+
+  assert.ok(
+    maxValue(later.frequencies) < maxValue(first.frequencies) * 0.55,
+    `expected sustained spectrum wall to decay, got first=${maxValue(first.frequencies)} later=${maxValue(later.frequencies)}`,
+  );
+});
+
+test('adaptive spectrum normalization makes new spectral changes stand out after a sustain', () => {
+  const state = createAnalyzerState();
+  const sustainedTone = makeSine(220, 0.65);
+  for (let i = 0; i < 25; i++) {
+    analyzeFrameFromSamples(sustainedTone, SAMPLE_RATE, FPS, 1, 0, state);
+  }
+
+  const changed = analyzeFrameFromSamples(
+    makeMix([[220, 0.65], [1400, 0.6]]),
+    SAMPLE_RATE,
+    FPS,
+    1,
+    0,
+    state,
+  );
+
+  assert.ok(
+    maxValueInHzRange(changed.frequencies, 1200, 1600) > 0.45,
+    'expected new upper-mid spectral change to pop out after adaptive normalization',
+  );
 });
 
 test('beat detection locks onto a simple 120 BPM kick pattern', () => {

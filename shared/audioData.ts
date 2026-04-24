@@ -1,6 +1,7 @@
 export interface AudioData {
   frequencies: Float32Array;
   waveform: Float32Array;
+  octaveBands: Float32Array;  // 30 x 1/3-octave bands (20 Hz to 20 kHz) — like audioMotion
   // Broad frequency bands (0-1)
   bass: number;
   mid: number;

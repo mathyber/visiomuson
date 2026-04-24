@@ -176,15 +176,21 @@ export function scaleAudioData(data: AudioData, sensitivity: number): AudioData 
   if (sensitivity === 1) return data;
   const s = sensitivity;
   const cl = (v: number) => Math.max(0, Math.min(1, v * s));
-  const scaleF32 = (arr: Float32Array) => {
+  const scaleWaveformF32 = (arr: Float32Array) => {
     const out = new Float32Array(arr.length);
     for (let i = 0; i < arr.length; i++) out[i] = Math.max(-1, Math.min(1, arr[i] * s));
     return out;
   };
+  const scaleUnitF32 = (arr: Float32Array) => {
+    const out = new Float32Array(arr.length);
+    for (let i = 0; i < arr.length; i++) out[i] = cl(arr[i]);
+    return out;
+  };
   return {
     ...data,
-    frequencies: scaleF32(data.frequencies),
-    waveform: scaleF32(data.waveform),
+    frequencies: scaleUnitF32(data.frequencies),
+    waveform: scaleWaveformF32(data.waveform),
+    octaveBands: scaleUnitF32(data.octaveBands),
     bass: cl(data.bass), mid: cl(data.mid), treble: cl(data.treble),
     subBass: cl(data.subBass), presence: cl(data.presence), air: cl(data.air),
     energy: cl(data.energy), energySmoothed: cl(data.energySmoothed),
@@ -217,6 +223,7 @@ export function smoothAudioData(prev: AudioData, next: AudioData, alpha: number)
     ...next,
     frequencies: lerpF32(prev.frequencies, next.frequencies),
     waveform: lerpF32(prev.waveform, next.waveform),
+    octaveBands: lerpF32(prev.octaveBands, next.octaveBands),
     bass: lerp(prev.bass, next.bass), mid: lerp(prev.mid, next.mid), treble: lerp(prev.treble, next.treble),
     subBass: lerp(prev.subBass, next.subBass), presence: lerp(prev.presence, next.presence), air: lerp(prev.air, next.air),
     energy: lerp(prev.energy, next.energy), energySmoothed: lerp(prev.energySmoothed, next.energySmoothed),
