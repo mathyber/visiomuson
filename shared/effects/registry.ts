@@ -1,5 +1,4 @@
 import { spectrumBarsEffectDefinition } from './SpectrumBars.js';
-import { testSpectrumKickEffectDefinition } from './TestSpectrumKick.js';
 import { waveformEffectDefinition } from './Waveform.js';
 import { circularSpectrumEffectDefinition } from './CircularSpectrum.js';
 import { neonGridEffectDefinition } from './NeonGridEffect.js';
@@ -41,7 +40,6 @@ function reg<const T extends Record<string, EffectDefinition>>(r: T): { [K in ke
 
 export const EFFECT_REGISTRY = reg({
   spectrum: spectrumBarsEffectDefinition,
-  spectrumkicktest: testSpectrumKickEffectDefinition,
   waveform: waveformEffectDefinition,
   circular: circularSpectrumEffectDefinition,
   neongrid: neonGridEffectDefinition,
