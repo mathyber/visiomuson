@@ -20,6 +20,7 @@ export class CircularSpectrum extends BaseEffect {
     params: EffectParams = {},
   ): void {
     const useOctaveBands = typeof params.useOctaveBands === 'boolean' ? params.useOctaveBands : true;
+    const rotate = typeof params.rotate === 'boolean' ? params.rotate : true;
     const sourceData = useOctaveBands ? data.octaveBands : data.frequencies;
     const cx = width / 2;
     const cy = height / 2;
@@ -27,7 +28,9 @@ export class CircularSpectrum extends BaseEffect {
     const baseRadius = minDim * BASE_RADIUS_RATIO;
     const maxAmp = minDim * AMPLITUDE_RATIO;
 
-    this.rotation += data.isBeat ? 0.008 : 0.004;
+    if (rotate) {
+      this.rotation += data.isBeat ? 0.008 : 0.004;
+    }
 
     const angleStep = (Math.PI * 2) / SEGMENT_COUNT;
 
@@ -141,6 +144,11 @@ export const circularSpectrumEffectDefinition = {
   label: { en: 'Circular', ru: 'Круговой спектр' },
   audioBias: { bassBoost: 0.8, trebleBoost: 0.8, speed: 0.9 },
   params: {
+    rotate: {
+      type: 'boolean',
+      label: { en: 'Rotate', ru: 'Кручение' },
+      default: true,
+    },
     useOctaveBands: {
       type: 'boolean',
       label: { en: 'Octave bands (musical)', ru: 'Октавные полосы' },
