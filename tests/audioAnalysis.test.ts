@@ -235,3 +235,39 @@ test('beat detection ignores extremely quiet kick-like transients', () => {
 
   assert.equal(beatCount, 0);
 });
+
+test('beat detection ignores mid-band swells over sustained low body', () => {
+  const durationSec = 5;
+  const totalSamples = SAMPLE_RATE * durationSec;
+  const audio = new Float32Array(totalSamples);
+
+  for (let i = 0; i < totalSamples; i++) {
+    audio[i] = 0.16 * Math.sin((2 * Math.PI * 90 * i) / SAMPLE_RATE);
+  }
+
+  for (let t = 0.7; t < durationSec; t += 0.5) {
+    const idx = Math.round(t * SAMPLE_RATE);
+    for (let k = 0; k < 900 && idx + k < audio.length; k++) {
+      audio[idx + k] += 0.52 * Math.exp(-k / 180) * Math.sin((2 * Math.PI * 900 * k) / SAMPLE_RATE);
+    }
+  }
+
+  const totalFrames = Math.ceil((audio.length / SAMPLE_RATE) * FPS);
+  const frameSamples = new Float32Array(FFT_SIZE);
+  const state = createAnalyzerState();
+  let beatCount = 0;
+
+  for (let i = 0; i < totalFrames; i++) {
+    const centerSample = Math.round(((i + 0.5) / FPS) * SAMPLE_RATE);
+    const start = centerSample - FFT_SIZE / 2;
+    for (let k = 0; k < FFT_SIZE; k++) {
+      const idx = start + k;
+      frameSamples[k] = idx >= 0 && idx < audio.length ? audio[idx] : 0;
+    }
+
+    const data = analyzeFrameFromSamples(frameSamples, SAMPLE_RATE, FPS, 1, 0, state);
+    if (data.isBeat) beatCount += 1;
+  }
+
+  assert.equal(beatCount, 0);
+});

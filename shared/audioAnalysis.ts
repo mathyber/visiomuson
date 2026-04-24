@@ -477,8 +477,14 @@ export function analyzeFrameFromSamples(
   const clampSmoothing = Math.max(0, Math.min(1, smoothing));
   const kEnd = Math.min(kickEnd, BINS);
   const kBins = Math.max(1, kEnd - kickStart);
+  const bEnd = Math.min(bassEnd, BINS);
+  const bBins = Math.max(1, bEnd);
+  const midBeatEnd = Math.min(presenceEnd, BINS);
+  const midBeatBins = Math.max(1, midBeatEnd - bEnd);
   let rawFluxSum = 0;
   let rawKickFluxSum = 0;
+  let rawBassFluxSum = 0;
+  let rawMidBeatFluxSum = 0;
 
   for (let b = 0; b < BINS; b++) {
     const binNorm = b === 0 ? FFT_DC_NORM : FFT_SINGLE_SIDED_NORM;
@@ -489,7 +495,9 @@ export function analyzeFrameFromSamples(
       const diff = rawNorm - prevRawMag[b];
       if (diff > 0) {
         rawFluxSum += diff;
+        if (b < bEnd) rawBassFluxSum += diff;
         if (b >= kickStart && b < kEnd) rawKickFluxSum += diff;
+        if (b >= bEnd && b < midBeatEnd) rawMidBeatFluxSum += diff;
       }
     }
     prevRawMag[b] = rawNorm;
@@ -572,6 +580,8 @@ export function analyzeFrameFromSamples(
 
   const flux = state.isFirstFrame ? 0 : Math.min(1, (rawFluxSum / BINS) * 14);
   const kickFlux = state.isFirstFrame ? 0 : Math.min(1, (rawKickFluxSum / kBins) * 3.5);
+  const bassFlux = state.isFirstFrame ? 0 : Math.min(1, (rawBassFluxSum / bBins) * 4.5);
+  const midBeatFlux = state.isFirstFrame ? 0 : Math.min(1, (rawMidBeatFluxSum / midBeatBins) * 4.5);
   state.prevSmoothedMag.set(smoothedMag);
   state.isFirstFrame = false;
 
@@ -728,11 +738,21 @@ export function analyzeFrameFromSamples(
   const beatCandidate = clamp01(
     eventCandidate * 0.42 +
     freshAttack * 0.52 +
+    bassFlux * 0.22 +
     kickFlux * 0.36 +
     Math.max(0, energySlope) * 2.4 +
-    energyExcess * 0.28,
+    energyExcess * 0.28 -
+    midBeatFlux * 0.24,
   );
   const hasLowBody = kick > 0.08 || subBass > 0.08 || lowAttack > 0.035 || kickFlux >= KICK_FLUX_GATE * 0.6;
+  const hasFreshLowOnset =
+    kickFlux >= KICK_FLUX_GATE * 0.75 ||
+    bassFlux > 0.12 ||
+    lowAttack > 0.045;
+    bassFlux > 0.12;
+  const midGrowthDominant =
+    midBeatFlux > Math.max(0.08, bassFlux * 1.35, kickFlux * 1.2) &&
+    lowAttack < 0.06;
   const hasFreshOnset =
     feltHit ||
     freshAttack > 0.16 ||
@@ -747,7 +767,9 @@ export function analyzeFrameFromSamples(
     gapOk &&
     loudEnoughForBeat &&
     hasLowBody &&
+    hasFreshLowOnset &&
     hasFreshOnset &&
+    (!midGrowthDominant || kickFlux >= KICK_FLUX_GATE || bassFlux > 0.18) &&
     beatCandidate > 0.34;
 
   if (isBeat) {
