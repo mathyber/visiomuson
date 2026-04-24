@@ -50,31 +50,34 @@ export class HeartPulseEffect extends BaseEffect {
     palette: string[],
     heartDrive: number,
     spectrumFloorCut: number,
+    spectrumMass: number,
     params: EffectParams = {},
   ): void {
     const spectrum = data.octaveBands;
-    const rayCountPerSide = 70;
+    const rayCountPerSide = 90;
     const maxRayLength = size * (0.55 + heartDrive * 0.35);
     const floorCut = clamp01(spectrumFloorCut);
+    const mass = clamp01(spectrumMass);
+    const gamma = typeof params.spectrumPower === 'number' ? params.spectrumPower : 2.2;
 
     ctx.save();
-    ctx.globalCompositeOperation = 'screen';
+    ctx.globalCompositeOperation = mass > 0.65 ? 'source-over' : 'screen';
     ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
 
     for (let side = 0; side < 2; side++) {
       const isLeft = side === 0;
+
+      const innerPoints: { x: number; y: number }[] = [];
+      const outerPoints: { x: number; y: number }[] = [];
 
       for (let i = 0; i < rayCountPerSide; i++) {
         const t = i / Math.max(1, rayCountPerSide - 1);
 
         const valueRaw = sampleSpectrumWithFloorCut(spectrum, t, floorCut);
         const value = clamp01(valueRaw);
+        const boosted = Math.pow(value, gamma);
 
-        if (value <= 0.01) continue;
-
-        // Левая половина: t 0..1 идёт от верхней выемки к нижнему кончику.
-        // Правая половина: тот же t 0..1 идёт от верхней выемки к нижнему кончику,
-        // поэтому спектр зеркальный, а не растянутый по всему сердцу.
         const heartT = isLeft
           ? t * 0.5
           : 1 - t * 0.5;
@@ -90,34 +93,63 @@ export class HeartPulseEffect extends BaseEffect {
         const spacingFix = Math.sin(t * Math.PI);
         const edgeFade = Math.max(0.18, Math.min(1, spacingFix * 3.5));
 
-        // начинаем луч не прямо из контура, а чуть снаружи
         const startOffset = Math.max(4, size * 0.035);
         const x1 = p.x + nx * startOffset;
         const y1 = p.y + ny * startOffset;
-
-        const gamma =
-          typeof params.spectrumPower === 'number' ? params.spectrumPower : 2.2;
-        const boosted = Math.pow(value, gamma);
 
         const rayLength = boosted * maxRayLength * edgeFade;
         const x2 = x1 + nx * rayLength;
         const y2 = y1 + ny * rayLength;
 
-        const color = interpolatePaletteColor(palette, t);
+        innerPoints.push({ x: x1, y: y1 });
+        outerPoints.push({ x: x2, y: y2 });
 
-        const gradient = ctx.createLinearGradient(x1, y1, x2, y2);
-        gradient.addColorStop(0, 'rgba(0,0,0,0)');
-        gradient.addColorStop(0.18, dimColor(color, 0.08));
-        gradient.addColorStop(1, color);
+        if (mass < 0.95 && value > 0.01) {
+          const color = interpolatePaletteColor(palette, t);
+
+          const gradient = ctx.createLinearGradient(x1, y1, x2, y2);
+          gradient.addColorStop(0, mass < 0.15 ? 'rgba(0,0,0,0)' : dimColor(color, 0.35));
+          gradient.addColorStop(1, color);
+
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+
+          const baseWidth = size * 0.01 * (0.55 + boosted);
+          const mergedWidth = size * 0.035 * (0.75 + boosted);
+
+          ctx.strokeStyle = gradient;
+          ctx.lineWidth = Math.max(1, baseWidth * (1 - mass) + mergedWidth * mass);
+          ctx.globalAlpha = (0.72 + mass * 0.18) * edgeFade * (1 - mass * 0.35);
+          ctx.stroke();
+        }
+      }
+
+      if (mass > 0.05 && innerPoints.length > 1 && outerPoints.length > 1) {
+        const color = palette[0] ?? '#ff3b5c';
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = mass;
 
         ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x2, y2);
 
-        ctx.strokeStyle = gradient;
-        ctx.lineWidth = Math.max(1, size * 0.01 * (0.55 + value));
-        ctx.globalAlpha = 0.72 * edgeFade;
-        ctx.stroke();
+        ctx.moveTo(innerPoints[0].x, innerPoints[0].y);
+
+        for (let i = 1; i < innerPoints.length; i++) {
+          ctx.lineTo(innerPoints[i].x, innerPoints[i].y);
+        }
+
+        for (let i = outerPoints.length - 1; i >= 0; i--) {
+          ctx.lineTo(outerPoints[i].x, outerPoints[i].y);
+        }
+
+        ctx.closePath();
+
+        ctx.fillStyle = color;
+        ctx.fill();
+
+        ctx.restore();
       }
     }
 
@@ -169,11 +201,14 @@ export class HeartPulseEffect extends BaseEffect {
     params: EffectParams = {},
   ): void {
     const lineWidth = typeof params.lineWidth === 'number' ? params.lineWidth : 6;
-    const dashWidth = typeof params.dashWidth === 'number' ? params.dashWidth : 2;
     const glowIntensity = typeof params.glowIntensity === 'number' ? params.glowIntensity : 1;
     const minSize = typeof params.minSize === 'number' ? params.minSize : 100;
     const spectrumFloorCut =
       typeof params.spectrumFloorCut === 'number' ? params.spectrumFloorCut : 0.5;
+    const spectrumMass =
+      typeof params.spectrumMass === 'number' ? params.spectrumMass : 0;
+    const beatStrength =
+      typeof params.beatStrength === 'number' ? params.beatStrength : 1;
 
     const minDim = Math.min(width, height);
     const baseSize = Math.max(minSize, minDim * 0.16);
@@ -211,19 +246,22 @@ export class HeartPulseEffect extends BaseEffect {
 
     const smoothEnergy = clamp01(data.energySmoothed);
 
+    const beatPower = clamp01(beatStrength);
+
     const heartDrive = clamp01(
-      beatPulse * 0.95 +
-      this.impactEnvelope * 0.45,
+      (
+        beatPulse * 0.95 +
+        this.impactEnvelope * 0.45
+      ) * beatPower,
     );
 
     const size = baseSize * (1 + heartDrive * 0.6);
     const cx = width / 2;
     const cy = height / 2 - size * 0.24 - heartDrive * minDim * 0.018;
 
-    this.drawHeartSpectrumRays(ctx, data, cx, cy, size, palette, heartDrive, spectrumFloorCut, params);
+    this.drawHeartSpectrumRays(ctx, data, cx, cy, size, palette, heartDrive, spectrumFloorCut, spectrumMass, params);
 
     const mainColor = palette[0] ?? '#ff3b5c';
-    const accentColor = palette[1] ?? mainColor;
     const coreLineWidth = lineWidth * (1 + heartDrive * 0.25);
 
     ctx.save();
@@ -253,39 +291,6 @@ export class HeartPulseEffect extends BaseEffect {
     ctx.lineWidth = coreLineWidth;
     this.drawPreciseHeart(ctx, cx, cy, size);
     ctx.stroke();
-
-    if (beatPulse > 0.03 || this.impactEnvelope > 0.16) {
-      ctx.save();
-      ctx.globalAlpha = 0.2 + heartDrive * 0.45;
-      ctx.strokeStyle = accentColor;
-      ctx.lineWidth = Math.max(1, coreLineWidth * 0.35);
-      this.drawPreciseHeart(ctx, cx, cy, size * (0.92 + heartDrive * 0.08));
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    if (dashWidth > 0 && heartDrive > 0.06) {
-      const orbitGap = 12 + heartDrive * 46;
-      const dashAlpha = 0.25 + heartDrive * 0.5;
-
-      ctx.save();
-      ctx.globalAlpha = dashAlpha;
-      ctx.strokeStyle = accentColor;
-      ctx.lineWidth = dashWidth * (1 + heartDrive * 0.6);
-      ctx.setLineDash([40, 56, 24, 72]);
-      ctx.lineDashOffset = -(this.clockSec * (120 + heartDrive * 110) + smoothEnergy * 60);
-
-      if (glowIntensity > 0) {
-        ctx.shadowBlur = 14 * glowIntensity * (0.7 + heartDrive * 0.5);
-        ctx.shadowColor = accentColor;
-      }
-
-      this.drawPreciseHeart(ctx, cx, cy, size + orbitGap);
-      ctx.stroke();
-      ctx.restore();
-      ctx.setLineDash([]);
-    }
-
     ctx.restore();
   }
 }
@@ -330,29 +335,6 @@ function cubicPoint(
       3 * mt * t * t * p2.y +
       t * t * t * p3.y,
   };
-}
-
-function sampleSpectrum(spectrum: Float32Array, turn: number): number {
-  if (!spectrum.length) return 0;
-
-  const scaled = clamp01(turn) * Math.max(0, spectrum.length - 1);
-  const i0 = Math.floor(scaled);
-  const i1 = Math.min(spectrum.length - 1, i0 + 1);
-  const frac = scaled - i0;
-
-  return clamp01((spectrum[i0] ?? 0) * (1 - frac) + (spectrum[i1] ?? 0) * frac);
-}
-
-function dimHex(hex: string, factor: number): string {
-  const clean = hex.replace('#', '');
-
-  if (clean.length !== 6) return hex;
-
-  const r = Math.round(parseInt(clean.substring(0, 2), 16) * factor);
-  const g = Math.round(parseInt(clean.substring(2, 4), 16) * factor);
-  const b = Math.round(parseInt(clean.substring(4, 6), 16) * factor);
-
-  return `rgb(${r},${g},${b})`;
 }
 
 function sampleSpectrumWithFloorCut(
@@ -426,14 +408,6 @@ export const heartPulseDefinition = {
       max: 100,
       step: 1,
     },
-    dashWidth: {
-      type: 'number',
-      label: { en: 'Dash Width', ru: 'Толщина внешней линии' },
-      default: 2,
-      min: 0,
-      max: 100,
-      step: 1,
-    },
     glowIntensity: {
       type: 'number',
       label: { en: 'Glow Strength', ru: 'Сила свечения' },
@@ -465,6 +439,22 @@ export const heartPulseDefinition = {
       min: 1,
       max: 4,
       step: 0.1,
-    }
+    },
+    spectrumMass: {
+      type: 'number',
+      label: { en: 'Spectrum Mass', ru: 'Масса спектра' },
+      default: 0,
+      min: 0,
+      max: 1,
+      step: 0.01,
+    },
+    beatStrength: {
+      type: 'number',
+      label: { en: 'Beat Strength', ru: 'Сила удара' },
+      default: 1,
+      min: 0,
+      max: 3,
+      step: 0.05,
+    },
   },
 } satisfies EffectDefinition;
