@@ -1,3 +1,4 @@
+import type { SpectrumCommonSettings } from '../spectrum/common.js';
 import type { BaseEffect } from './BaseEffect.js';
 
 export type Bias = { bassBoost: number; trebleBoost: number; speed: number };
@@ -19,5 +20,7 @@ export type EffectDefinition = {
   audioBias: Bias;
   adminOnly?: true;
   stateful?: true;
+  usesSpectrum?: true;
+  spectrumCommonDefaults?: SpectrumCommonSettings;
   params?: ParamSchema;
 };

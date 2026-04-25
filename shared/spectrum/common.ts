@@ -1,0 +1,39 @@
+import type { ParamSchema } from '../effects/definitions.js';
+
+export type SpectrumCommonSettings = {
+  floorCut?: number;
+  power?: number;
+};
+
+export const DEFAULT_SPECTRUM_COMMON: Required<SpectrumCommonSettings> = {
+  floorCut: 0.5,
+  power: 2.2,
+};
+
+export const SPECTRUM_COMMON_SCHEMA: ParamSchema = {
+  floorCut: {
+    type: 'number',
+    label: { en: 'Spectrum floor cut', ru: 'Подрезка низа спектра' },
+    default: DEFAULT_SPECTRUM_COMMON.floorCut,
+    min: 0,
+    max: 0.9,
+    step: 0.05,
+  },
+  power: {
+    type: 'number',
+    label: { en: 'Spectrum Contrast', ru: 'Контраст спектра' },
+    default: DEFAULT_SPECTRUM_COMMON.power,
+    min: 1,
+    max: 4,
+    step: 0.1,
+  },
+};
+
+export function getSpectrumCommonDefaults(
+  overrides?: SpectrumCommonSettings,
+): Required<SpectrumCommonSettings> {
+  return {
+    floorCut: typeof overrides?.floorCut === 'number' ? overrides.floorCut : DEFAULT_SPECTRUM_COMMON.floorCut,
+    power: typeof overrides?.power === 'number' ? overrides.power : DEFAULT_SPECTRUM_COMMON.power,
+  };
+}

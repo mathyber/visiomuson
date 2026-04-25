@@ -9,12 +9,12 @@ import { decodeAudioFile, analyzeAudio } from './analyzer.js';
 import type { AudioData } from './analyzer.js';
 import type { RenderSettings } from './renderer.js';
 import { config } from '../config.js';
-import { createEffectInstance, getEffectDefaults, STATEFUL_EFFECT_NAMES, type EffectName } from '@shared/effects/registry.js';
+import { createEffectInstance, getEffectDefaults, getEffectSpectrumCommonDefaults, STATEFUL_EFFECT_NAMES, type EffectName } from '@shared/effects/registry.js';
 import type { EffectState } from '@shared/effects/BaseEffect.js';
 import { getPalette } from './palettes.js';
 import type { PaletteName } from './palettes.js';
 import { normalizeRenderRange } from '@shared/renderRange.js';
-import { applyAudioSettings, applySpectrumFloorCut, hasDistinctLayerAudioSettings } from '@shared/renderUtils.js';
+import { applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings } from '@shared/renderUtils.js';
 
 export type { RenderSettings };
 
@@ -263,9 +263,10 @@ function runPreSimulation(
           ? layer.customPalette
           : getPalette(layer.palette as PaletteName);
         const effectParams = { ...getEffectDefaults(eName), ...layer.effectParams };
-        const tunedData = typeof effectParams.spectrumFloorCut === 'number'
-          ? applySpectrumFloorCut(layerFrameData, effectParams.spectrumFloorCut)
-          : layerFrameData;
+        const tunedData = applySpectrumCommonSettings(
+          layerFrameData,
+          { ...getEffectSpectrumCommonDefaults(eName), ...layer.effectSpectrumCommon },
+        );
         inst.tick(tunedData, lw, lh, colors, effectParams);
       }
     }

@@ -1,11 +1,12 @@
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
-import { applySpectrumFloorCut } from '../renderUtils.js';
+import { applySpectrumCommonSettings } from '../renderUtils.js';
 import { spectrumBarsDefinition } from './SpectrumBars.js';
 import { circularSpectrumDefinition } from './CircularSpectrum.js';
 import type { BaseSpectrumRenderer, SpectrumParams } from './BaseSpectrumRenderer.js';
 import type { SpectrumDefinition } from './definitions.js';
 import type { ParamSchema } from '../effects/definitions.js';
+import { getSpectrumCommonDefaults, SPECTRUM_COMMON_SCHEMA, type SpectrumCommonSettings } from './common.js';
 
 function reg<const T extends Record<string, SpectrumDefinition>>(r: T): { [K in keyof T]: SpectrumDefinition } {
   return r;
@@ -38,6 +39,14 @@ export function getSpectrumSchema(style: SpectrumStyle): ParamSchema | undefined
   return SPECTRUM_REGISTRY[style].params;
 }
 
+export function getSpectrumCommonSchema(): ParamSchema {
+  return SPECTRUM_COMMON_SCHEMA;
+}
+
+export function getSpectrumStyleCommonDefaults(style: SpectrumStyle): Required<SpectrumCommonSettings> {
+  return getSpectrumCommonDefaults(SPECTRUM_REGISTRY[style].spectrumCommonDefaults);
+}
+
 export function renderSpectrum(
   ctx: Ctx2D,
   data: AudioData,
@@ -45,11 +54,13 @@ export function renderSpectrum(
   height: number,
   palette: string[],
   style: SpectrumStyle,
+  common: SpectrumCommonSettings | undefined,
   params: SpectrumParams = {},
 ): void {
   const resolvedParams = { ...getSpectrumDefaults(style), ...params };
-  const tunedData = typeof resolvedParams.spectrumFloorCut === 'number'
-    ? applySpectrumFloorCut(data, resolvedParams.spectrumFloorCut)
-    : data;
+  const tunedData = applySpectrumCommonSettings(
+    data,
+    { ...getSpectrumStyleCommonDefaults(style), ...common },
+  );
   spectrumInstances[style]?.draw(ctx, tunedData, width, height, palette, resolvedParams);
 }

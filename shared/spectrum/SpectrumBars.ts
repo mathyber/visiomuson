@@ -21,7 +21,6 @@ export class SpectrumBars extends BaseSpectrumRenderer {
     const barDensity = typeof params.barDensity === 'number' ? params.barDensity : DEFAULT_BAR_DENSITY;
     const mirrorBars = typeof params.mirrorBars === 'boolean' ? params.mirrorBars : false;
     const cornerRadius = typeof params.cornerRadius === 'number' ? params.cornerRadius : DEFAULT_CORNER_RADIUS;
-    const spectrumPower = typeof params.spectrumPower === 'number' ? params.spectrumPower : 2.2;
     const sourceData = data.octaveBands;
 
     const barCount = Math.max(10, Math.min(512, Math.round(width / barDensity)));
@@ -40,7 +39,7 @@ export class SpectrumBars extends BaseSpectrumRenderer {
       const value0 = sourceData[idx0];
       const value1 = sourceData[idx1];
       const rawValue = value0 * (1 - freqFrac) + value1 * freqFrac;
-      const value = Math.min(1, Math.pow(Math.max(0, rawValue), spectrumPower) * brightness);
+      const value = Math.min(1, Math.max(0, rawValue) * brightness);
 
       if (value <= 0) continue;
 
@@ -133,26 +132,14 @@ export class SpectrumBars extends BaseSpectrumRenderer {
 
 export const spectrumBarsDefinition = {
   ctor: SpectrumBars,
-  icon: '▊',
+  icon: '▉',
   label: { en: 'Spectrum Bars', ru: 'Спектр (столбцы)' },
   audioBias: { bassBoost: 1.0, trebleBoost: 0.6, speed: 1.0 },
+  spectrumCommonDefaults: {
+    floorCut: 0.6,
+    power: 2.2,
+  },
   params: {
-    spectrumFloorCut: {
-      type: 'number',
-      label: { en: 'Spectrum floor cut', ru: 'Подрезка низа спектра' },
-      default: 0.6,
-      min: 0,
-      max: 0.9,
-      step: 0.05,
-    },
-    spectrumPower: {
-      type: 'number',
-      label: { en: 'Spectrum Contrast', ru: 'Контраст спектра' },
-      default: 2.2,
-      min: 1,
-      max: 4,
-      step: 0.1,
-    },
     barDensity: {
       type: 'number',
       label: { en: 'Bar density', ru: 'Плотность столбцов' },

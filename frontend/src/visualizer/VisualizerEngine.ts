@@ -3,9 +3,9 @@ import { getPalette } from './palettes.js';
 import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
-import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
+import { effectInstances, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumFloorCut, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 
@@ -325,6 +325,7 @@ export class VisualizerEngine {
           lh,
           palette,
           (layer.spectrumStyle ?? 'bars') as SpectrumStyle,
+          layer.spectrumCommon,
           layer.spectrumParams,
         );
       } else if (layer.layerType === 'shape') {
@@ -353,9 +354,10 @@ export class VisualizerEngine {
           : getPalette(layer.palette ?? 'neon');
         const effectName = (layer.effect ?? 'waveform') as EffectName;
         const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
-        const tunedData = typeof effectParams.spectrumFloorCut === 'number'
-          ? applySpectrumFloorCut(layerData, effectParams.spectrumFloorCut)
-          : layerData;
+        const tunedData = applySpectrumCommonSettings(
+          layerData,
+          { ...getEffectSpectrumCommonDefaults(effectName), ...layer.effectSpectrumCommon },
+        );
         EFFECTS[effectName]?.draw(targetCtx as unknown as Ctx2D, tunedData, LW, lh, palette, effectParams);
       }
 
@@ -458,6 +460,7 @@ export class VisualizerEngine {
           THUMB_H,
           palette,
           (layer.spectrumStyle ?? 'bars') as SpectrumStyle,
+          layer.spectrumCommon,
           layer.spectrumParams,
         );
       } else if (layer.layerType !== 'text' && layer.layerType !== 'image') {
@@ -466,9 +469,10 @@ export class VisualizerEngine {
           : getPalette(layer.palette ?? 'neon');
         const effectName = (layer.effect ?? 'waveform') as EffectName;
         const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
-        const tunedData = typeof effectParams.spectrumFloorCut === 'number'
-          ? applySpectrumFloorCut(data, effectParams.spectrumFloorCut)
-          : data;
+        const tunedData = applySpectrumCommonSettings(
+          data,
+          { ...getEffectSpectrumCommonDefaults(effectName), ...layer.effectSpectrumCommon },
+        );
         EFFECTS[effectName]?.draw(mCtx as unknown as Ctx2D, tunedData, THUMB_W, THUMB_H, palette, effectParams);
       }
       mCtx.restore();

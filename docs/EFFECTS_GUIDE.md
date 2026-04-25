@@ -149,6 +149,126 @@ interface AudioData {
 - `sensitivity` и `smoothing` применяются к обоим спектральным массивам на уровне общего preprocessing, до логики эффекта.
 - Если эффект поддерживает `spectrumFloorCut`, подрезка нижней части спектра тоже применяется выше `draw()` и влияет и на `frequencies`, и на `octaveBands`.
 
+## Эффект И Спектр
+
+В проекте теперь нужно различать две сущности:
+
+- `layerType: 'spectrum'` — слой, где основным визуальным объектом является сама частотная форма музыки.
+- `layerType: 'effect'` — слой, где основным визуальным объектом является самостоятельный образ, сцена или мотив, а аудио только управляет им.
+
+Граница проводится не по тому, использует ли слой `octaveBands`, а по тому, что пользователь воспринимает как главное.
+
+`Spectrum layer`:
+- отвечает на вопрос "как показать распределение энергии по частотам";
+- теряет смысл, если убрать спектральную геометрию;
+- примеры: `bars`, `circular`.
+
+`Effect layer`:
+- отвечает на вопрос "какую аудио-реактивную графику рисовать";
+- может использовать `octaveBands`, `frequencies`, `feltImpact`, `energy`, но спектр там вторичен;
+- примеры: `heartpulse`, `pulsehalo`, `fire`, `colorsmoke`, `hypnovortex`.
+
+Практическое правило:
+
+- если пользователь выбирает "стиль спектра", это `spectrum`;
+- если пользователь выбирает "визуальный образ", это `effect`.
+
+`Heart Pulse` — это `effect`, а не `spectrum`: ключевая особенность там биение сердца и образ сердца, а не способ показать частотное распределение музыки.
+
+## Общие Спектральные Настройки
+
+Общие параметры вида:
+
+- `spectrumFloorCut`
+- `spectrumPower`
+- другие общие кривые/маски спектра
+
+не должны жить как обычные "параметры эффекта" для каждого спектрального renderer-а отдельно.
+
+Правильная модель:
+
+- у `layerType: 'spectrum'` есть отдельный блок общих спектральных настроек;
+- style-specific параметры живут отдельно и относятся только к конкретному renderer-у.
+
+Иными словами:
+
+- общие спектральные настройки — это не `effectParams`;
+- это отдельный общий слой настройки спектра, общий для `bars`, `circular` и других spectrum-style renderer-ов.
+
+Рекомендуемая структура:
+
+```ts
+interface SpectrumLayer {
+  layerType: 'spectrum';
+  spectrumStyle: 'bars' | 'circular';
+  spectrumCommon?: {
+    floorCut?: number;
+    power?: number;
+  };
+  spectrumParams?: Record<string, unknown>;
+}
+```
+
+Где:
+
+- `spectrumCommon` — общие параметры спектра;
+- `spectrumParams` — параметры конкретного style renderer-а.
+
+Примеры:
+
+- `floorCut`, `power` — в `spectrumCommon`;
+- `barDensity`, `cornerRadius`, `mirrorBars`, `rotate` — в `spectrumParams`.
+
+## Спектральные Настройки В Effect Layer
+
+Некоторые `effect`-слои тоже используют спектр внутри себя, но спектр там вторичен. Для таких эффектов всё равно полезно давать доступ к общей спектральной обработке.
+
+Пример: `Heart Pulse` может использовать общий `floorCut` или `power` для спектральных лучей, но сам слой остаётся `effect`.
+
+Для этого имеет смысл в definition добавить явный флаг, который говорит UI и runtime, что эффект поддерживает общие спектральные настройки:
+
+```ts
+type EffectDefinition = {
+  // ...
+  usesSpectrum?: true;
+};
+```
+
+Смысл флага:
+
+- если `usesSpectrum` не задан, у эффекта нет блока общих spectrum controls;
+- если `usesSpectrum: true`, UI может показать отдельный блок общих спектральных настроек поверх обычных `effectParams`.
+
+Важно:
+
+- это не превращает effect в spectrum;
+- это только подключает общий preprocessing спектра к эффекту, который внутри себя использует спектральные данные.
+
+Рекомендуемая модель для effect layer:
+
+```ts
+interface EffectLayer {
+  layerType: 'effect';
+  effect: EffectName;
+  effectSpectrumCommon?: {
+    floorCut?: number;
+    power?: number;
+  };
+  effectParams?: Record<string, unknown>;
+}
+```
+
+Где:
+
+- `effectSpectrumCommon` включается только для эффектов с `usesSpectrum: true`;
+- `effectParams` остаются только для частных параметров самого эффекта.
+
+Это даёт чистую границу:
+
+- общий spectrum preprocessing настраивается единообразно;
+- renderer-specific параметры не смешиваются с ним;
+- `Heart Pulse` и подобные эффекты не надо переводить в `spectrum` только ради доступа к `floorCut`.
+
 ### Рецепты
 
 **Затухающая вспышка после бита:**
@@ -243,6 +363,9 @@ this.prevSubBass = data.subBass;
 ---
 
 ## Сценарий A: новый визуальный эффект (слой `layerType: 'effect'`)
+
+Этот сценарий относится только к `effect`-слоям.
+Если ты добавляешь именно частотную визуализацию, где главным объектом является спектральная форма, это уже не `effect`, а `spectrum` и для него нужен отдельный spectrum renderer.
 
 Добавить новый эффект теперь достаточно в **двух** местах: создать файл и добавить запись в реестр.
 
@@ -482,6 +605,28 @@ export class MyEffect extends BaseEffect {
 ```
 
 Больше ничего. Никаких 6-файловых чеклистов.
+
+## Сценарий S: новый spectrum renderer (слой `layerType: 'spectrum'`)
+
+Если добавляешь новый способ отрисовки спектра, его не нужно оформлять как `effect`.
+
+Он должен:
+
+- жить в spectrum registry;
+- получать уже подготовленные спектральные данные;
+- использовать общие spectrum controls, а не дублировать их в style-specific params.
+
+Практическое правило:
+
+- новый renderer для `bars`, `circular`, `arc`, `radial-lines` — это `spectrum`;
+- новый renderer для `heartpulse`, `fire`, `smoke`, `orbital` — это `effect`.
+
+Для spectrum renderer-а параметры делятся на два класса:
+
+- общие spectrum controls: `floorCut`, `power` и другие общие трансформации спектра;
+- style-specific params: только то, что относится к конкретной геометрии renderer-а.
+
+Не надо повторять `spectrumFloorCut` и `spectrumPower` в каждом spectrum-style definition отдельно, если они концептуально одинаковы для всех спектров.
 
 ---
 

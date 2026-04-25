@@ -21,15 +21,20 @@ import ToggleSwitch from './ToggleSwitch.js';
 import type { Layer } from '../api/client.js';
 import {
   EFFECT_REGISTRY,
+  effectUsesSpectrum,
   effectNames,
   getEffectDefaults,
   getEffectNamesForRole,
   getEffectSchema,
+  getEffectSpectrumCommonDefaults,
+  getEffectSpectrumCommonSchema,
   type EffectName,
 } from '@shared/effects/registry.js';
 import {
   SPECTRUM_REGISTRY,
+  getSpectrumCommonSchema,
   getSpectrumDefaults,
+  getSpectrumStyleCommonDefaults,
   getSpectrumSchema,
   spectrumStyles,
   type SpectrumStyle,
@@ -378,6 +383,94 @@ function SpectrumParamsPanel({
           );
         }
         return null;
+      })}
+    </SidebarSection>
+  );
+}
+
+function EffectSpectrumCommonPanel({
+  layer,
+  onChange,
+}: {
+  layer: Layer;
+  onChange: (params: NonNullable<Layer['effectSpectrumCommon']>) => void;
+}) {
+  const { lang } = useT();
+  const effectName = (layer.effect ?? 'waveform') as EffectName;
+  const schema = getEffectSpectrumCommonSchema(effectName);
+  if (!schema) return null;
+
+  const current = { ...getEffectSpectrumCommonDefaults(effectName), ...(layer.effectSpectrumCommon ?? {}) };
+  const set = (key: 'floorCut' | 'power', value: number) => onChange({ ...current, [key]: value });
+
+  return (
+    <SidebarSection title={lang === 'ru' ? 'Общие настройки спектра' : 'Spectrum Processing'}>
+      {Object.entries(schema).map(([key, def]) => {
+        if (def.type !== 'number') return null;
+        const numericValue = typeof current[key as keyof typeof current] === 'number'
+          ? current[key as keyof typeof current] as number
+          : def.default;
+        return (
+          <SliderRange
+            key={key}
+            label={def.label[lang]}
+            valueDisplay={
+              <SliderValueWithReset
+                value={String(numericValue)}
+                title={lang === 'ru' ? 'Сбросить' : 'Reset'}
+                onReset={() => set(key as 'floorCut' | 'power', def.default)}
+              />
+            }
+            min={def.min}
+            max={def.max}
+            step={def.step ?? 1}
+            value={numericValue}
+            onChange={(value) => set(key as 'floorCut' | 'power', value)}
+          />
+        );
+      })}
+    </SidebarSection>
+  );
+}
+
+function SpectrumCommonPanel({
+  layer,
+  onChange,
+}: {
+  layer: Layer;
+  onChange: (params: NonNullable<Layer['spectrumCommon']>) => void;
+}) {
+  const { lang } = useT();
+  const style = (layer.spectrumStyle ?? 'bars') as SpectrumStyle;
+  const schema = getSpectrumCommonSchema();
+  const current = { ...getSpectrumStyleCommonDefaults(style), ...(layer.spectrumCommon ?? {}) };
+  const set = (key: 'floorCut' | 'power', value: number) => onChange({ ...current, [key]: value });
+
+  return (
+    <SidebarSection title={lang === 'ru' ? 'Общие настройки спектра' : 'Spectrum Processing'}>
+      {Object.entries(schema).map(([key, def]) => {
+        if (def.type !== 'number') return null;
+        const numericValue = typeof current[key as keyof typeof current] === 'number'
+          ? current[key as keyof typeof current] as number
+          : def.default;
+        return (
+          <SliderRange
+            key={key}
+            label={def.label[lang]}
+            valueDisplay={
+              <SliderValueWithReset
+                value={String(numericValue)}
+                title={lang === 'ru' ? 'Сбросить' : 'Reset'}
+                onReset={() => set(key as 'floorCut' | 'power', def.default)}
+              />
+            }
+            min={def.min}
+            max={def.max}
+            step={def.step ?? 1}
+            value={numericValue}
+            onChange={(value) => set(key as 'floorCut' | 'power', value)}
+          />
+        );
       })}
     </SidebarSection>
   );
@@ -1333,9 +1426,25 @@ export default function LayersSidebar({
             </SidebarSection>
 
             {activeLayer.layerType === 'effect' && (
+              effectUsesSpectrum((activeLayer.effect ?? 'waveform') as EffectName) && (
+                <EffectSpectrumCommonPanel
+                  layer={activeLayer}
+                  onChange={(params) => onLayerChange(activeLayer.id, { effectSpectrumCommon: params })}
+                />
+              )
+            )}
+
+            {activeLayer.layerType === 'effect' && (
               <EffectParamsPanel
                 layer={activeLayer}
                 onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })}
+              />
+            )}
+
+            {activeLayer.layerType === 'spectrum' && (
+              <SpectrumCommonPanel
+                layer={activeLayer}
+                onChange={(params) => onLayerChange(activeLayer.id, { spectrumCommon: params })}
               />
             )}
 
@@ -1386,7 +1495,11 @@ export default function LayersSidebar({
             paletteName={pickerLayer.palette ?? 'neon'}
             customPalette={pickerLayer.customPalette}
             effectNames={visibleEffectNames}
-            onSelect={name => onLayerChange(effectPickerLayerId, { effect: name })}
+            onSelect={name => onLayerChange(effectPickerLayerId, {
+              effect: name,
+              effectSpectrumCommon: effectUsesSpectrum(name) ? getEffectSpectrumCommonDefaults(name) : undefined,
+              effectParams: getEffectDefaults(name),
+            })}
             onClose={() => setEffectPickerLayerId(null)}
             effectLayerPreviewData={effectLayerPreviewData}
           />
@@ -1401,7 +1514,11 @@ export default function LayersSidebar({
             paletteName={pickerLayer.palette ?? 'neon'}
             customPalette={pickerLayer.customPalette}
             spectrumStyles={spectrumStyles}
-            onSelect={style => onLayerChange(spectrumPickerLayerId, { spectrumStyle: style, spectrumParams: getSpectrumDefaults(style) })}
+            onSelect={style => onLayerChange(spectrumPickerLayerId, {
+              spectrumStyle: style,
+              spectrumCommon: getSpectrumStyleCommonDefaults(style),
+              spectrumParams: getSpectrumDefaults(style),
+            })}
             onClose={() => setSpectrumPickerLayerId(null)}
             spectrumPreviewData={spectrumStylePreviewData}
           />

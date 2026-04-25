@@ -1,5 +1,6 @@
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
+import type { SpectrumCommonSettings } from '@shared/spectrum/common.js';
 
 export interface Layer {
   id: string;
@@ -12,9 +13,11 @@ export interface Layer {
   effect?: EffectName;
   palette?: string;
   customPalette?: string[];
+  effectSpectrumCommon?: SpectrumCommonSettings;
   effectParams?: Record<string, unknown>;
   // Spectrum fields
   spectrumStyle?: SpectrumStyle;
+  spectrumCommon?: SpectrumCommonSettings;
   spectrumParams?: Record<string, unknown>;
   // Image fields
   imageDataUrl?: string;    // data URL or /api/projects/:id/images/:file (resolved server-side)

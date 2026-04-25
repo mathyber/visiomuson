@@ -6,9 +6,9 @@ import type { AudioData } from './analyzer.js';
 import type { PaletteName } from './palettes.js';
 import { getPalette } from './palettes.js';
 import type { Layer, Transform } from './types.js';
-import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
+import { effectInstances, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumFloorCut, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 export type { Layer };
@@ -215,6 +215,7 @@ export function renderFrame(
         lh,
         colors,
         (layer.spectrumStyle ?? 'bars') as SpectrumStyle,
+        layer.spectrumCommon,
         layer.spectrumParams,
       );
     } else if (layer.layerType === 'shape') {
@@ -233,9 +234,10 @@ export function renderFrame(
       const effectName = (layer.effect ?? 'waveform') as EffectName;
       const effectInstance = effectInstances[effectName] ?? effectInstances.waveform;
       const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
-      const tunedData = typeof effectParams.spectrumFloorCut === 'number'
-        ? applySpectrumFloorCut(layerFrameData, effectParams.spectrumFloorCut)
-        : layerFrameData;
+      const tunedData = applySpectrumCommonSettings(
+        layerFrameData,
+        { ...getEffectSpectrumCommonDefaults(effectName), ...layer.effectSpectrumCommon },
+      );
       effectInstance.draw(targetCtx as unknown as Ctx2D, tunedData, lw, lh, colors, effectParams);
     }
     targetCtx.restore();

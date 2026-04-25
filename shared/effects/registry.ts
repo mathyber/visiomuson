@@ -16,6 +16,7 @@ import { heartPulseDefinition } from './HeartPulseEffect.js';
 import { pulseHaloEffectDefinition } from './PulseHaloEffect.js';
 import type { EffectDefinition, ParamSchema } from './definitions.js';
 import { beatGradientMirrorEffectDefinition } from './BeatGradientMirrorEffect.js';
+import { getSpectrumCommonDefaults, SPECTRUM_COMMON_SCHEMA, type SpectrumCommonSettings } from '../spectrum/common.js';
 export type { Bias, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -98,4 +99,18 @@ export function getEffectDefaults(name: EffectName): Record<string, unknown> {
 /** Returns the ParamSchema for an effect, or undefined if it has no custom params. */
 export function getEffectSchema(name: EffectName): ParamSchema | undefined {
   return EFFECT_REGISTRY[name].params;
+}
+
+export function effectUsesSpectrum(name: EffectName): boolean {
+  return EFFECT_REGISTRY[name].usesSpectrum === true;
+}
+
+export function getEffectSpectrumCommonDefaults(name: EffectName): Required<SpectrumCommonSettings> | undefined {
+  if (!effectUsesSpectrum(name)) return undefined;
+  return getSpectrumCommonDefaults(EFFECT_REGISTRY[name].spectrumCommonDefaults);
+}
+
+export function getEffectSpectrumCommonSchema(name: EffectName): ParamSchema | undefined {
+  if (!effectUsesSpectrum(name)) return undefined;
+  return SPECTRUM_COMMON_SCHEMA;
 }

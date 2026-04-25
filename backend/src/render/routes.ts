@@ -253,6 +253,16 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
           customPalette: Array.isArray(l.customPalette)
             ? (l.customPalette as unknown[]).filter(c => typeof c === 'string') as string[]
             : undefined,
+          spectrumCommon: l.spectrumCommon !== null && typeof l.spectrumCommon === 'object' && !Array.isArray(l.spectrumCommon)
+            ? {
+              floorCut: typeof (l.spectrumCommon as { floorCut?: unknown }).floorCut === 'number'
+                ? Math.max(0, Math.min(0.9, (l.spectrumCommon as { floorCut: number }).floorCut))
+                : undefined,
+              power: typeof (l.spectrumCommon as { power?: unknown }).power === 'number'
+                ? Math.max(1, Math.min(4, (l.spectrumCommon as { power: number }).power))
+                : undefined,
+            }
+            : undefined,
           spectrumParams: l.spectrumParams !== null && typeof l.spectrumParams === 'object' && !Array.isArray(l.spectrumParams)
             ? l.spectrumParams as Record<string, unknown>
             : undefined,
@@ -265,6 +275,16 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
         palette: String(l.palette ?? 'neon'),
         customPalette: Array.isArray(l.customPalette)
           ? (l.customPalette as unknown[]).filter(c => typeof c === 'string') as string[]
+          : undefined,
+        effectSpectrumCommon: l.effectSpectrumCommon !== null && typeof l.effectSpectrumCommon === 'object' && !Array.isArray(l.effectSpectrumCommon)
+          ? {
+            floorCut: typeof (l.effectSpectrumCommon as { floorCut?: unknown }).floorCut === 'number'
+              ? Math.max(0, Math.min(0.9, (l.effectSpectrumCommon as { floorCut: number }).floorCut))
+              : undefined,
+            power: typeof (l.effectSpectrumCommon as { power?: unknown }).power === 'number'
+              ? Math.max(1, Math.min(4, (l.effectSpectrumCommon as { power: number }).power))
+              : undefined,
+          }
           : undefined,
         effectParams: l.effectParams !== null && typeof l.effectParams === 'object' && !Array.isArray(l.effectParams)
           ? l.effectParams as Record<string, unknown>

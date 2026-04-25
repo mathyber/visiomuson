@@ -232,6 +232,40 @@ export function applySpectrumFloorCut(data: AudioData, floorCut: number): AudioD
   };
 }
 
+export function applySpectrumPower(data: AudioData, power: number): AudioData {
+  const clampedPower = Math.max(1, Math.min(4, power));
+  if (Math.abs(clampedPower - 1) <= 1e-6) return data;
+
+  const transformF32 = (arr: Float32Array) => {
+    const out = new Float32Array(arr.length);
+    for (let i = 0; i < arr.length; i++) {
+      out[i] = Math.max(0, Math.min(1, Math.pow(Math.max(0, arr[i]), clampedPower)));
+    }
+    return out;
+  };
+
+  return {
+    ...data,
+    frequencies: transformF32(data.frequencies),
+    octaveBands: transformF32(data.octaveBands),
+  };
+}
+
+export function applySpectrumCommonSettings(
+  data: AudioData,
+  settings?: { floorCut?: number; power?: number },
+): AudioData {
+  if (!settings) return data;
+  let tuned = data;
+  if (typeof settings.floorCut === 'number') {
+    tuned = applySpectrumFloorCut(tuned, settings.floorCut);
+  }
+  if (typeof settings.power === 'number') {
+    tuned = applySpectrumPower(tuned, settings.power);
+  }
+  return tuned;
+}
+
 /**
  * Exponential moving average blend of two AudioData frames.
  * `alpha` is the smoothing factor: 0 = no smoothing (returns `next`), 0.99 = very slow.

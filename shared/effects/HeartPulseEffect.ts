@@ -1,4 +1,4 @@
-import { BaseEffect, type EffectParams } from './BaseEffect.js';
+﻿import { BaseEffect, type EffectParams } from './BaseEffect.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 import type { EffectDefinition } from './definitions.js';
@@ -49,16 +49,12 @@ export class HeartPulseEffect extends BaseEffect {
     size: number,
     palette: string[],
     heartDrive: number,
-    spectrumFloorCut: number,
     spectrumMass: number,
-    params: EffectParams = {},
   ): void {
     const spectrum = data.octaveBands;
     const rayCountPerSide = 90;
     const maxRayLength = size * (0.55 + heartDrive * 0.35);
-    const floorCut = clamp01(spectrumFloorCut);
     const mass = clamp01(spectrumMass);
-    const gamma = typeof params.spectrumPower === 'number' ? params.spectrumPower : 2.2;
 
     ctx.save();
     ctx.globalCompositeOperation = mass > 0.65 ? 'source-over' : 'screen';
@@ -74,9 +70,9 @@ export class HeartPulseEffect extends BaseEffect {
       for (let i = 0; i < rayCountPerSide; i++) {
         const t = i / Math.max(1, rayCountPerSide - 1);
 
-        const valueRaw = sampleSpectrumWithFloorCut(spectrum, t, floorCut);
+        const valueRaw = sampleSpectrum(spectrum, t);
         const value = clamp01(valueRaw);
-        const boosted = Math.pow(value, gamma);
+        const boosted = value;
 
         const heartT = isLeft
           ? t * 0.5
@@ -212,8 +208,6 @@ export class HeartPulseEffect extends BaseEffect {
     const lineWidth = typeof params.lineWidth === 'number' ? params.lineWidth : 6;
     const glowIntensity = typeof params.glowIntensity === 'number' ? params.glowIntensity : 1;
     const minSize = typeof params.minSize === 'number' ? params.minSize : 100;
-    const spectrumFloorCut =
-      typeof params.spectrumFloorCut === 'number' ? params.spectrumFloorCut : 0.5;
     const spectrumMass =
       typeof params.spectrumMass === 'number' ? params.spectrumMass : 0;
     const beatStrength =
@@ -268,7 +262,7 @@ export class HeartPulseEffect extends BaseEffect {
     const cx = width / 2;
     const cy = height / 2 - size * 0.24 - heartDrive * minDim * 0.018;
 
-    this.drawHeartSpectrumRays(ctx, data, cx, cy, size, palette, heartDrive, spectrumFloorCut, spectrumMass, params);
+    this.drawHeartSpectrumRays(ctx, data, cx, cy, size, palette, heartDrive, spectrumMass);
 
     const mainColor = palette[0] ?? '#ff3b5c';
     const coreLineWidth = lineWidth * (1 + heartDrive * 0.25);
@@ -346,20 +340,11 @@ function cubicPoint(
   };
 }
 
-function sampleSpectrumWithFloorCut(
-  spectrum: Float32Array,
-  turn: number,
-  floorCut: number,
-): number {
+function sampleSpectrum(spectrum: Float32Array, turn: number): number {
   if (!spectrum.length) return 0;
 
-  const cut = clamp01(floorCut);
   const safeTurn = clamp01(turn);
-
-  const startIndex = Math.floor(spectrum.length * cut);
-  const availableLength = Math.max(1, spectrum.length - startIndex);
-
-  const scaled = startIndex + safeTurn * Math.max(0, availableLength - 1);
+  const scaled = safeTurn * Math.max(0, spectrum.length - 1);
   const i0 = Math.floor(scaled);
   const i1 = Math.min(spectrum.length - 1, i0 + 1);
   const frac = scaled - i0;
@@ -408,6 +393,11 @@ export const heartPulseDefinition = {
   icon: '♥',
   label: { en: 'Heart Pulse', ru: 'Пульс сердца' },
   audioBias: { bassBoost: 1.6, trebleBoost: 0.25, speed: 1.0 },
+  usesSpectrum: true,
+  spectrumCommonDefaults: {
+    floorCut: 0.5,
+    power: 2.2,
+  },
   params: {
     lineWidth: {
       type: 'number',
@@ -432,22 +422,6 @@ export const heartPulseDefinition = {
       min: 0,
       max: 1000,
       step: 1,
-    },
-    spectrumFloorCut: {
-      type: 'number',
-      label: { en: 'Spectrum floor cut', ru: 'Подрезка низа спектра' },
-      default: 0.5,
-      min: 0,
-      max: 0.9,
-      step: 0.05,
-    },
-    spectrumPower: {
-      type: 'number',
-      label: { en: 'Spectrum Contrast', ru: 'Контраст спектра' },
-      default: 2.2,
-      min: 1,
-      max: 4,
-      step: 0.1,
     },
     spectrumMass: {
       type: 'number',
