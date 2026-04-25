@@ -43,6 +43,10 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
   const cropT = ct * elH;
   const cropW = (1 - cl - cr) * elW;
   const cropH = (1 - ct - cb) * elH;
+  const mirrorSignX = t.mirrorX ? -1 : 1;
+  const mirrorSignY = t.mirrorY ? -1 : 1;
+  const cropCenterLocalX = t.mirrorX ? elW - (cropL + cropW / 2) : cropL + cropW / 2;
+  const cropCenterLocalY = t.mirrorY ? elH - (cropT + cropH / 2) : cropT + cropH / 2;
   const [snapX, setSnapX] = useState(false);
   const [snapY, setSnapY] = useState(false);
   const cropBoxRef = useRef<HTMLDivElement | null>(null);
@@ -71,8 +75,8 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
       const nextCy = (lh / 2 + nextOy) * scaleF;
       const nextBoxLeft = nextCx - elW / 2;
       const nextBoxTop = nextCy - elH / 2;
-      const cropCenterX = nextBoxLeft + cropL + cropW / 2;
-      const cropCenterY = nextBoxTop + cropT + cropH / 2;
+      const cropCenterX = nextBoxLeft + cropCenterLocalX;
+      const cropCenterY = nextBoxTop + cropCenterLocalY;
 
       const deltaX = canvasCx - cropCenterX;
       const deltaY = canvasCy - cropCenterY;
@@ -93,7 +97,7 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
-  }, [t.offsetX, t.offsetY, canvasSize.width, canvasSize.height, onTransformChange]);
+  }, [t.offsetX, t.offsetY, canvasSize.width, canvasSize.height, elW, elH, cropCenterLocalX, cropCenterLocalY, onTransformChange]);
 
   const handleCropMouseDown = useCallback((e: React.MouseEvent, side: 'left' | 'right' | 'top' | 'bottom') => {
     if (e.button !== 0) return;
@@ -103,18 +107,23 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     const startY = e.clientY;
     const startCl = cl, startCr = cr, startCt = ct, startCb = cb;
     const w = elW, h = elH;
+    const rot = (t.rotation * Math.PI) / 180;
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
 
     const onMove = (ev: MouseEvent) => {
       const dx = ev.clientX - startX;
       const dy = ev.clientY - startY;
+      const localDx = (dx * cos + dy * sin) * mirrorSignX;
+      const localDy = (-dx * sin + dy * cos) * mirrorSignY;
       if (side === 'left') {
-        onLayerChange({ cropLeft: Math.max(0, Math.min(1 - startCr - 0.01, startCl + dx / w)) });
+        onLayerChange({ cropLeft: Math.max(0, Math.min(1 - startCr - 0.01, startCl + localDx / w)) });
       } else if (side === 'right') {
-        onLayerChange({ cropRight: Math.max(0, Math.min(1 - startCl - 0.01, startCr - dx / w)) });
+        onLayerChange({ cropRight: Math.max(0, Math.min(1 - startCl - 0.01, startCr - localDx / w)) });
       } else if (side === 'top') {
-        onLayerChange({ cropTop: Math.max(0, Math.min(1 - startCb - 0.01, startCt + dy / h)) });
+        onLayerChange({ cropTop: Math.max(0, Math.min(1 - startCb - 0.01, startCt + localDy / h)) });
       } else {
-        onLayerChange({ cropBottom: Math.max(0, Math.min(1 - startCt - 0.01, startCb - dy / h)) });
+        onLayerChange({ cropBottom: Math.max(0, Math.min(1 - startCt - 0.01, startCb - localDy / h)) });
       }
     };
     const onUp = () => {
@@ -123,7 +132,7 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
-  }, [cl, cr, ct, cb, elW, elH, onLayerChange]);
+  }, [cl, cr, ct, cb, elW, elH, t.rotation, mirrorSignX, mirrorSignY, onLayerChange]);
 
   const handleScaleCornerMouseDown = useCallback((e: React.MouseEvent, hSide: 'left' | 'right', vSide: 'top' | 'bottom') => {
     if (e.button !== 0) return;
@@ -145,8 +154,8 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
       const dy = ev.clientY - startY;
       const localDx = dx * cos + dy * sin;
       const localDy = -dx * sin + dy * cos;
-      const signX = hSide === 'left' ? -1 : 1;
-      const signY = vSide === 'top' ? -1 : 1;
+      const signX = (hSide === 'left' ? -1 : 1) * mirrorSignX;
+      const signY = (vSide === 'top' ? -1 : 1) * mirrorSignY;
       const scaleXFactor = 1 + (2 * signX * localDx) / w;
       const scaleYFactor = 1 + (2 * signY * localDy) / h;
       if (ev.shiftKey) {
@@ -170,7 +179,7 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
-  }, [t.scaleX, t.scaleY, t.rotation, elW, elH, onTransformChange]);
+  }, [t.scaleX, t.scaleY, t.rotation, elW, elH, mirrorSignX, mirrorSignY, onTransformChange]);
 
   const handleRotateMouseDown = useCallback((e: React.MouseEvent) => {
     if (e.button !== 0) return;
@@ -262,7 +271,7 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
           top: boxTop,
           width: elW,
           height: elH,
-          transform: `rotate(${t.rotation}deg)`,
+          transform: `rotate(${t.rotation}deg) scaleX(${mirrorSignX}) scaleY(${mirrorSignY})`,
           transformOrigin: 'center center',
           boxSizing: 'border-box',
           pointerEvents: 'auto',
