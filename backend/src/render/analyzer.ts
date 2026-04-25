@@ -6,28 +6,91 @@ import { DEFAULT_BEAT_MIN_LEVEL } from '@shared/audioDefaults.js';
 import type { AudioData } from '@shared/audioData.js';
 export type { AudioData };
 
+const PREVIEW_ANALYSIS_FPS = 30;
+
+function cloneForRenderFrame(
+  source: AudioData,
+  renderFps: number,
+  renderTimeMs: number,
+  analysisTimeMs: number,
+  repeat: boolean,
+): AudioData {
+  const timeSinceLastBeat = Math.max(0, source.timeSinceLastBeat + renderTimeMs - analysisTimeMs);
+  const beatIntervalMs = source.bpm > 0 ? 60000 / source.bpm : 0;
+  const beatPhase = beatIntervalMs > 0
+    ? (((timeSinceLastBeat % beatIntervalMs) + beatIntervalMs) % beatIntervalMs) / beatIntervalMs
+    : source.beatPhase;
+
+  return {
+    ...source,
+    deltaTime: 1 / renderFps,
+    timeSinceLastBeat,
+    beatPhase,
+    isBeat: repeat ? false : source.isBeat,
+    feltHit: repeat ? false : source.feltHit,
+    feltHitStrength: repeat ? 0 : source.feltHitStrength,
+  };
+}
+
 /**
  * Analyze raw mono PCM audio and return one AudioData per video frame.
+ *
+ * Server render intentionally emulates the live preview path:
+ * - preview renders/analyzes at 30 fps;
+ * - WebAudio AnalyserNode exposes the latest trailing FFT window, not a
+ *   window centered on the video frame.
+ *
+ * For higher-fps exports we map the 30 fps analysis stream onto video frames
+ * and suppress one-shot events on duplicate mapped frames.
  */
 export function analyzeAudio(
   audioData: Float32Array,
   sampleRate: number,
-  fps: number,
+  renderFps: number,
   beatMinLevel = DEFAULT_BEAT_MIN_LEVEL,
 ): AudioData[] {
-  const totalFrames = Math.ceil((audioData.length / sampleRate) * fps);
-  const results: AudioData[] = new Array(totalFrames);
+  const durationSec = audioData.length / sampleRate;
+  const totalAnalysisFrames = Math.ceil(durationSec * PREVIEW_ANALYSIS_FPS);
+  const analysisFrames: AudioData[] = new Array(totalAnalysisFrames);
   const state = createAnalyzerState();
   const frameSamples = new Float32Array(FFT_SIZE);
 
-  for (let i = 0; i < totalFrames; i++) {
-    const centerSample = Math.round(((i + 0.5) / fps) * sampleRate);
-    const start = centerSample - FFT_SIZE / 2;
+  for (let i = 0; i < totalAnalysisFrames; i++) {
+    const endSample = Math.round(((i + 1) / PREVIEW_ANALYSIS_FPS) * sampleRate);
+    const start = endSample - FFT_SIZE;
     for (let k = 0; k < FFT_SIZE; k++) {
       const idx = start + k;
       frameSamples[k] = idx >= 0 && idx < audioData.length ? audioData[idx] : 0;
     }
-    results[i] = analyzeFrameFromSamples(frameSamples, sampleRate, fps, 1, 0, state, beatMinLevel);
+    analysisFrames[i] = analyzeFrameFromSamples(
+      frameSamples,
+      sampleRate,
+      PREVIEW_ANALYSIS_FPS,
+      1,
+      0,
+      state,
+      beatMinLevel,
+    );
+  }
+
+  const totalRenderFrames = Math.ceil(durationSec * renderFps);
+  const results: AudioData[] = new Array(totalRenderFrames);
+  let previousAnalysisIndex = -1;
+  for (let i = 0; i < totalRenderFrames; i++) {
+    const renderTimeSec = i / renderFps;
+    const analysisIndex = Math.max(
+      0,
+      Math.min(totalAnalysisFrames - 1, Math.floor(renderTimeSec * PREVIEW_ANALYSIS_FPS)),
+    );
+    const repeat = analysisIndex === previousAnalysisIndex;
+    results[i] = cloneForRenderFrame(
+      analysisFrames[analysisIndex],
+      renderFps,
+      renderTimeSec * 1000,
+      ((analysisIndex + 1) / PREVIEW_ANALYSIS_FPS) * 1000,
+      repeat,
+    );
+    previousAnalysisIndex = analysisIndex;
   }
 
   return results;

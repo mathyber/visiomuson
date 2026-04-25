@@ -221,7 +221,8 @@ export default function ProjectTopBarActions({
         <input
           ref={nameInputRef}
           className="topbar-project-name-input"
-          value={projectName || t('untitledProject')}
+          value={projectName}
+          placeholder={t('untitledProject')}
           onChange={e => onProjectNameChange(e.target.value)}
           onBlur={handleNameBlur}
           onKeyDown={handleNameKeyDown}
