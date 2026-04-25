@@ -1,13 +1,13 @@
 import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 
-export type LayerKind = 'effect' | 'image' | 'text' | 'shape';
+export type LayerKind = 'effect' | 'spectrum' | 'image' | 'text' | 'shape';
 
-export function createDefaultEffectLayer(id = 'default'): Layer {
+export function createDefaultSpectrumLayer(id = 'default'): Layer {
   return {
     id,
-    layerType: 'effect',
-    effect: 'spectrum',
+    layerType: 'spectrum',
+    spectrumStyle: 'bars',
     palette: 'neon',
     opacity: 1,
     blendMode: 'source-over',
@@ -18,6 +18,15 @@ export function createDefaultEffectLayer(id = 'default'): Layer {
 
 export function createLayerByType(type: LayerKind): Layer {
   const base = { id: crypto.randomUUID(), opacity: 1, transform: { ...DEFAULT_TRANSFORM }, visible: true };
+  if (type === 'spectrum') {
+    return {
+      ...base,
+      layerType: 'spectrum',
+      blendMode: 'source-over',
+      spectrumStyle: 'bars',
+      palette: 'neon',
+    };
+  }
   if (type === 'shape') {
     return {
       ...base,
@@ -86,7 +95,7 @@ export function createLayerByType(type: LayerKind): Layer {
     ...base,
     layerType: 'effect',
     blendMode: 'source-over',
-    effect: 'spectrum',
+    effect: 'waveform',
     palette: 'neon',
   };
 }

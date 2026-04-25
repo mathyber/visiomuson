@@ -1,6 +1,7 @@
 import { Muxer, ArrayBufferTarget } from 'webm-muxer';
 import { getPalette } from '../visualizer/palettes.js';
 import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
+import { renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { EffectTransform } from '../visualizer/transform.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import type { AudioData } from '../audio/types.js';
@@ -231,6 +232,19 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
         targetCtx.translate(-LW / 2, -lh / 2);
       }
       targetCtx.drawImage(entry.canvas, cl * LW, ct * lh);
+    } else if (layer.layerType === 'spectrum') {
+      const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
+        ? layer.customPalette
+        : getPalette(layer.palette ?? 'neon');
+      renderSpectrum(
+        targetCtx as unknown as Ctx2D,
+        layerData,
+        LW,
+        lh,
+        palette,
+        (layer.spectrumStyle ?? 'bars') as SpectrumStyle,
+        layer.spectrumParams,
+      );
     } else if (layer.layerType === 'shape') {
       drawShape(targetCtx as unknown as Ctx2D, layer, LW, lh, layerData);
     } else if (layer.layerType === 'image') {
@@ -254,7 +268,7 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
         : getPalette(layer.palette ?? 'neon');
-      const effectName = layer.effect as EffectName;
+      const effectName = (layer.effect ?? 'waveform') as EffectName;
       const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
       const tunedData = typeof effectParams.spectrumFloorCut === 'number'
         ? applySpectrumFloorCut(layerData, effectParams.spectrumFloorCut)

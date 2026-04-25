@@ -1,5 +1,5 @@
-import { BaseEffect, type EffectParams } from './BaseEffect.js';
-import type { EffectDefinition } from './definitions.js';
+import { BaseSpectrumRenderer, type SpectrumParams } from './BaseSpectrumRenderer.js';
+import type { SpectrumDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 
@@ -7,7 +7,7 @@ const SEGMENT_COUNT = 100;
 const BASE_RADIUS_RATIO = 0.25;
 const AMPLITUDE_RATIO = 0.35;
 
-export class CircularSpectrum extends BaseEffect {
+export class CircularSpectrum extends BaseSpectrumRenderer {
   readonly name = 'Circular Spectrum';
   private rotation = 0;
 
@@ -17,12 +17,11 @@ export class CircularSpectrum extends BaseEffect {
     width: number,
     height: number,
     palette: string[],
-    params: EffectParams = {},
+    params: SpectrumParams = {},
   ): void {
-    const useOctaveBands = typeof params.useOctaveBands === 'boolean' ? params.useOctaveBands : true;
     const rotate = typeof params.rotate === 'boolean' ? params.rotate : true;
     const spectrumPower = typeof params.spectrumPower === 'number' ? params.spectrumPower : 2.2;
-    const sourceData = useOctaveBands ? data.octaveBands : data.frequencies;
+    const sourceData = data.octaveBands;
     const cx = width / 2;
     const cy = height / 2;
     const minDim = Math.min(width, height);
@@ -41,7 +40,6 @@ export class CircularSpectrum extends BaseEffect {
     ctx.translate(cx, cy);
     ctx.rotate(this.rotation);
 
-    // Draw mirrored (both halves)
     for (let mirror = 0; mirror < 2; mirror++) {
       const mirrorSign = mirror === 0 ? 1 : -1;
 
@@ -58,11 +56,9 @@ export class CircularSpectrum extends BaseEffect {
 
         const angle = i * angleStep * mirrorSign;
         const outerRadius = baseRadius + value * maxAmp;
-
         const colorT = i / SEGMENT_COUNT;
         const color = this.interpolateColor(palette, colorT);
 
-        // Draw filled segment from base circle to outer point
         ctx.beginPath();
         ctx.moveTo(
           Math.cos(angle) * baseRadius,
@@ -73,7 +69,6 @@ export class CircularSpectrum extends BaseEffect {
           Math.sin(angle) * outerRadius,
         );
 
-        // Gradient: dark at base → full color at tip (opacity-free)
         const gx1 = Math.cos(angle) * baseRadius;
         const gy1 = Math.sin(angle) * baseRadius;
         const gx2 = Math.cos(angle) * outerRadius;
@@ -89,7 +84,6 @@ export class CircularSpectrum extends BaseEffect {
       }
     }
 
-    // Draw the base circle
     const glowColor = this.interpolateColor(palette, 0.5);
     ctx.beginPath();
     ctx.arc(0, 0, baseRadius, 0, Math.PI * 2);
@@ -138,24 +132,19 @@ export class CircularSpectrum extends BaseEffect {
   private dim(color: string, factor: number): string {
     const m = color.match(/rgb\((\d+),(\d+),(\d+)\)/);
     if (!m) return color;
-    return `rgb(${Math.round(+m[1]*factor)},${Math.round(+m[2]*factor)},${Math.round(+m[3]*factor)})`;
+    return `rgb(${Math.round(+m[1] * factor)},${Math.round(+m[2] * factor)},${Math.round(+m[3] * factor)})`;
   }
 }
 
-export const circularSpectrumEffectDefinition = {
+export const circularSpectrumDefinition = {
   ctor: CircularSpectrum,
   icon: '●',
-  label: { en: 'Circular', ru: 'Круговой спектр' },
+  label: { en: 'Circular Spectrum', ru: 'Круговой спектр' },
   audioBias: { bassBoost: 0.8, trebleBoost: 0.8, speed: 0.9 },
   params: {
     rotate: {
       type: 'boolean',
       label: { en: 'Rotate', ru: 'Кручение' },
-      default: true,
-    },
-    useOctaveBands: {
-      type: 'boolean',
-      label: { en: 'Octave bands (musical)', ru: 'Октавные полосы' },
       default: true,
     },
     spectrumPower: {
@@ -175,4 +164,4 @@ export const circularSpectrumEffectDefinition = {
       step: 0.05,
     },
   },
-} satisfies EffectDefinition;
+} satisfies SpectrumDefinition;

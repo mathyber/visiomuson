@@ -1,6 +1,4 @@
-import { spectrumBarsEffectDefinition } from './SpectrumBars.js';
 import { waveformEffectDefinition } from './Waveform.js';
-import { circularSpectrumEffectDefinition } from './CircularSpectrum.js';
 import { neonGridEffectDefinition } from './NeonGridEffect.js';
 import { hypnoVortexEffectDefinition } from './HypnoVortex.js';
 import type { BaseEffect } from './BaseEffect.js';
@@ -40,9 +38,7 @@ function reg<const T extends Record<string, EffectDefinition>>(r: T): { [K in ke
 }
 
 export const EFFECT_REGISTRY = reg({
-  spectrum: spectrumBarsEffectDefinition,
   waveform: waveformEffectDefinition,
-  circular: circularSpectrumEffectDefinition,
   neongrid: neonGridEffectDefinition,
   hypnovortex: hypnoVortexEffectDefinition,
   colorsmoke: colorSmokeEffectDefinition,

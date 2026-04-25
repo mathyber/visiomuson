@@ -1,5 +1,6 @@
 import type { EffectTransform } from '../visualizer/transform.js';
 import type { EffectName } from '@shared/effects/registry.js';
+import type { SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { RenderPreflightCapabilities } from '@shared/renderPreflight.js';
 
 const BASE = '';
@@ -138,7 +139,7 @@ function withQuery(path: string, params: Record<string, string | number | null |
 
 export const api = {
   config: {
-    get: () => request<{ palettes: Record<string, string[]>; effects: string[]; renderPreflight: RenderPreflightCapabilities }>('/api/config'),
+    get: () => request<{ palettes: Record<string, string[]>; effects: string[]; spectrumStyles: string[]; renderPreflight: RenderPreflightCapabilities }>('/api/config'),
   },
   auth: {
     register: (email: string, password: string) =>
@@ -404,7 +405,7 @@ export const api = {
 
 export interface Layer {
   id: string;
-  layerType?: 'effect' | 'image' | 'text' | 'shape';  // undefined means 'effect'
+  layerType?: 'effect' | 'spectrum' | 'image' | 'text' | 'shape';  // undefined means 'effect'
   postFx?: {
     blurPx?: number;      // 0..64
     brightness?: number;  // 0..3, 1 = neutral
@@ -415,6 +416,9 @@ export interface Layer {
   palette?: string;
   customPalette?: string[];
   effectParams?: Record<string, unknown>;
+  // Spectrum fields
+  spectrumStyle?: SpectrumStyle;
+  spectrumParams?: Record<string, unknown>;
   // Image fields
   imageDataUrl?: string; // data URL or /api/projects/:id/images/:file
   imageName?: string;

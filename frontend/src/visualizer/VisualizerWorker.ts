@@ -1,5 +1,6 @@
 import { getPalette } from './palettes.js';
 import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
+import { renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { EffectTransform } from './transform.js';
 import { DEFAULT_TRANSFORM } from './transform.js';
 import type { AudioData } from '../audio/types.js';
@@ -234,6 +235,19 @@ function renderFrame(): void {
         targetCtx.translate(-lw / 2, -lh / 2);
       }
       targetCtx.drawImage(entry.canvas, cl * lw, ct * lh);
+    } else if (layer.layerType === 'spectrum' && layerAudioData) {
+      const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
+        ? layer.customPalette
+        : getPalette(layer.palette ?? 'neon');
+      renderSpectrum(
+        targetCtx as unknown as Ctx2D,
+        layerAudioData,
+        lw,
+        lh,
+        palette,
+        (layer.spectrumStyle ?? 'bars') as SpectrumStyle,
+        layer.spectrumParams,
+      );
     } else if (layer.layerType === 'shape') {
       drawShape(targetCtx as unknown as Ctx2D, layer, lw, lh, layerAudioData);
     } else if (layer.layerType === 'image') {
@@ -270,7 +284,7 @@ function renderFrame(): void {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
         : getPalette(layer.palette ?? 'neon');
-      const effectName = layer.effect as EffectName;
+      const effectName = (layer.effect ?? 'waveform') as EffectName;
       const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
       const tunedData = typeof effectParams.spectrumFloorCut === 'number'
         ? applySpectrumFloorCut(layerAudioData, effectParams.spectrumFloorCut)

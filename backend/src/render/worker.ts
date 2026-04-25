@@ -214,6 +214,7 @@ function runPreSimulation(
   const layerPrevAudio = new Map<string, AudioData>();
   let globalPrevAudio: AudioData | null = null;
   for (const layer of layers) {
+    if (layer.layerType !== 'effect' && layer.effect === undefined) continue;
     const eName = (layer.effect ?? '') as EffectName;
     if (STATEFUL_EFFECT_NAMES.has(eName) && !simInstances.has(eName)) {
       simInstances.set(eName, createEffectInstance(eName));
@@ -241,6 +242,7 @@ function runPreSimulation(
     const globalFrameData = applyAudioSettings(rawFrameData, sensitivity, smoothing, globalPrevAudio ?? undefined);
     globalPrevAudio = globalFrameData;
     for (const layer of layers) {
+      if (layer.layerType !== 'effect' && layer.effect === undefined) continue;
       const eName = (layer.effect ?? '') as EffectName;
       const inst = simInstances.get(eName);
       if (inst) {
@@ -561,6 +563,7 @@ export async function runRenderJob(
     const numWorkers = Math.max(1, Math.min(os.cpus().length - 1, config.renderFrameWorkers));
 
     const hasStatefulEffects = layers.some(l =>
+      (l.layerType === 'effect' || l.effect !== undefined) &&
       STATEFUL_EFFECT_NAMES.has((l.effect ?? '') as EffectName)
     );
     const warmupSize = hasStatefulEffects

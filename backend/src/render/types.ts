@@ -1,8 +1,9 @@
 import type { EffectName } from '@shared/effects/registry.js';
+import type { SpectrumStyle } from '@shared/spectrum/registry.js';
 
 export interface Layer {
   id: string;
-  layerType?: 'effect' | 'image' | 'text' | 'shape';  // undefined means 'effect'
+  layerType?: 'effect' | 'spectrum' | 'image' | 'text' | 'shape';  // undefined means 'effect'
   postFx?: {
     blurPx?: number;      // 0..64
     brightness?: number;  // 0..3, 1 = neutral
@@ -12,6 +13,9 @@ export interface Layer {
   palette?: string;
   customPalette?: string[];
   effectParams?: Record<string, unknown>;
+  // Spectrum fields
+  spectrumStyle?: SpectrumStyle;
+  spectrumParams?: Record<string, unknown>;
   // Image fields
   imageDataUrl?: string;    // data URL or /api/projects/:id/images/:file (resolved server-side)
   imageName?: string;

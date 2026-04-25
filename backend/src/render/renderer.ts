@@ -7,6 +7,7 @@ import type { PaletteName } from './palettes.js';
 import { getPalette } from './palettes.js';
 import type { Layer, Transform } from './types.js';
 import { effectInstances, getEffectDefaults, type EffectName } from '@shared/effects/registry.js';
+import { renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumFloorCut, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
@@ -203,6 +204,19 @@ export function renderFrame(
       }
       targetCtx.drawImage(entry.canvas, cl * lw, ct * lh);
       if (pulseScale !== 1) targetCtx.restore();
+    } else if (layer.layerType === 'spectrum') {
+      const colors = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
+        ? layer.customPalette
+        : getPalette(layer.palette as PaletteName);
+      renderSpectrum(
+        targetCtx as unknown as Ctx2D,
+        layerFrameData,
+        lw,
+        lh,
+        colors,
+        (layer.spectrumStyle ?? 'bars') as SpectrumStyle,
+        layer.spectrumParams,
+      );
     } else if (layer.layerType === 'shape') {
       drawShape(targetCtx as unknown as Ctx2D, layer, lw, lh, layerFrameData);
     } else if (layer.layerType === 'image') {
@@ -216,8 +230,8 @@ export function renderFrame(
       const colors = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
         : getPalette(layer.palette as PaletteName);
-      const effectName = (layer.effect as EffectName) ?? 'spectrum';
-      const effectInstance = effectInstances[effectName] ?? effectInstances.spectrum;
+      const effectName = (layer.effect ?? 'waveform') as EffectName;
+      const effectInstance = effectInstances[effectName] ?? effectInstances.waveform;
       const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
       const tunedData = typeof effectParams.spectrumFloorCut === 'number'
         ? applySpectrumFloorCut(layerFrameData, effectParams.spectrumFloorCut)

@@ -1,13 +1,13 @@
-import { BaseEffect, type EffectParams } from './BaseEffect.js';
-import type { EffectDefinition } from './definitions.js';
+import { BaseSpectrumRenderer, type SpectrumParams } from './BaseSpectrumRenderer.js';
+import type { SpectrumDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 
-const DEFAULT_BAR_DENSITY = 10; // pixels per bar at reference width (1280px)
+const DEFAULT_BAR_DENSITY = 10;
 const BAR_GAP_RATIO = 0.25;
 const DEFAULT_CORNER_RADIUS = 3;
 
-export class SpectrumBars extends BaseEffect {
+export class SpectrumBars extends BaseSpectrumRenderer {
   readonly name = 'Spectrum Bars';
 
   draw(
@@ -16,29 +16,25 @@ export class SpectrumBars extends BaseEffect {
     width: number,
     height: number,
     palette: string[],
-    params: EffectParams = {},
+    params: SpectrumParams = {},
   ): void {
     const barDensity = typeof params.barDensity === 'number' ? params.barDensity : DEFAULT_BAR_DENSITY;
     const mirrorBars = typeof params.mirrorBars === 'boolean' ? params.mirrorBars : false;
     const cornerRadius = typeof params.cornerRadius === 'number' ? params.cornerRadius : DEFAULT_CORNER_RADIUS;
-    const useOctaveBands = typeof params.useOctaveBands === 'boolean' ? params.useOctaveBands : true;
     const spectrumPower = typeof params.spectrumPower === 'number' ? params.spectrumPower : 2.2;
+    const sourceData = data.octaveBands;
 
-    // Use octave bands (audioMotion-style, 30 bands) by default for musical appearance
-    const sourceData = useOctaveBands ? data.octaveBands : data.frequencies;
-    
-    const BAR_COUNT = Math.max(10, Math.min(512, Math.round(width / barDensity)));
+    const barCount = Math.max(10, Math.min(512, Math.round(width / barDensity)));
     const brightness = data.isBeat ? 1.4 : 1.0;
-    const totalWidth = width / BAR_COUNT;
+    const totalWidth = width / barCount;
     const barWidth = totalWidth * (1 - BAR_GAP_RATIO);
     const gap = totalWidth * BAR_GAP_RATIO;
 
-    for (let i = 0; i < BAR_COUNT; i++) {
-      // Smooth interpolation across bands (whether octave or discrete frequencies)
-      const freqPos = (i / BAR_COUNT) * sourceData.length;
+    for (let i = 0; i < barCount; i++) {
+      const freqPos = (i / barCount) * sourceData.length;
       const freqIndex = Math.floor(freqPos);
       const freqFrac = freqPos - freqIndex;
-      
+
       const idx0 = Math.min(freqIndex, sourceData.length - 1);
       const idx1 = Math.min(freqIndex + 1, sourceData.length - 1);
       const value0 = sourceData[idx0];
@@ -81,14 +77,7 @@ export class SpectrumBars extends BaseEffect {
     }
   }
 
-  private roundedRectBottom(
-    ctx: Ctx2D,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    r: number,
-  ): void {
+  private roundedRectBottom(ctx: Ctx2D, x: number, y: number, w: number, h: number, r: number): void {
     const radius = Math.min(r, w / 2, h / 2);
     ctx.beginPath();
     ctx.moveTo(x, y);
@@ -101,14 +90,7 @@ export class SpectrumBars extends BaseEffect {
     ctx.closePath();
   }
 
-  private roundedRect(
-    ctx: Ctx2D,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    r: number,
-  ): void {
+  private roundedRect(ctx: Ctx2D, x: number, y: number, w: number, h: number, r: number): void {
     const radius = Math.min(r, w / 2, h / 2);
     ctx.beginPath();
     ctx.moveTo(x + radius, y);
@@ -149,7 +131,7 @@ export class SpectrumBars extends BaseEffect {
   }
 }
 
-export const spectrumBarsEffectDefinition = {
+export const spectrumBarsDefinition = {
   ctor: SpectrumBars,
   icon: '▊',
   label: { en: 'Spectrum Bars', ru: 'Спектр (столбцы)' },
@@ -170,11 +152,6 @@ export const spectrumBarsEffectDefinition = {
       min: 1,
       max: 4,
       step: 0.1,
-    },
-    useOctaveBands: {
-      type: 'boolean',
-      label: { en: 'Octave bands (musical)', ru: 'Октавные полосы' },
-      default: true,
     },
     barDensity: {
       type: 'number',
@@ -198,4 +175,4 @@ export const spectrumBarsEffectDefinition = {
       step: 1,
     },
   },
-} satisfies EffectDefinition;
+} satisfies SpectrumDefinition;

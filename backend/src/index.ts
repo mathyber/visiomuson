@@ -11,6 +11,7 @@ import { sql } from 'drizzle-orm';
 import { config } from './config.js';
 import { PALETTES } from './render/palettes.js';
 import { effectNames } from '@shared/effects/registry.js';
+import { spectrumStyles } from '@shared/spectrum/registry.js';
 import { getRenderPreflightCapabilities } from './render/preflightCapabilities.js';
 import { db } from './db/client.js';
 import { readWorkerHeartbeatStatus } from './render/workerHeartbeat.js';
@@ -117,6 +118,7 @@ function checkFfmpeg(): { ok: boolean; reason?: string } {
 app.get('/api/config', async () => ({
   palettes: PALETTES,
   effects: effectNames,
+  spectrumStyles,
   renderPreflight: getRenderPreflightCapabilities(),
 }));
 

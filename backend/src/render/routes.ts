@@ -10,6 +10,7 @@ import { authenticate, requireVerifiedEmail } from '../auth/middleware.js';
 import type { RenderSettings } from './worker.js';
 import type { Transform, Layer } from './types.js';
 import { effectNames, type EffectName } from '@shared/effects/registry.js';
+import { spectrumStyles, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import { buildBrandSuffixFromUrl, buildExportFilename } from '@shared/exportFilename.js';
 import { config } from '../config.js';
 import { probeAudioDurationSeconds } from './probeAudioDuration.js';
@@ -41,7 +42,8 @@ const DEFAULT_TRANSFORM: Transform = {
 
 const DEFAULT_LAYER: Layer = {
   id: 'default',
-  effect: 'spectrum',
+  layerType: 'spectrum',
+  spectrumStyle: 'bars',
   palette: 'neon',
   opacity: 1,
   blendMode: 'source-over',
@@ -54,8 +56,13 @@ interface RenderListQuery {
 }
 
 function normalizeEffect(raw: unknown): EffectName {
-  const v = typeof raw === 'string' ? raw : 'spectrum';
-  return (effectNames as string[]).includes(v) ? (v as EffectName) : 'spectrum';
+  const v = typeof raw === 'string' ? raw : 'waveform';
+  return (effectNames as string[]).includes(v) ? (v as EffectName) : 'waveform';
+}
+
+function normalizeSpectrumStyle(raw: unknown): SpectrumStyle {
+  const v = typeof raw === 'string' ? raw : 'bars';
+  return (spectrumStyles as string[]).includes(v) ? (v as SpectrumStyle) : 'bars';
 }
 
 interface RenderValidationLimits {
@@ -237,8 +244,23 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
           },
         };
       }
+      if (l.layerType === 'spectrum') {
+        return {
+          ...base,
+          layerType: 'spectrum' as const,
+          spectrumStyle: normalizeSpectrumStyle(l.spectrumStyle),
+          palette: String(l.palette ?? 'neon'),
+          customPalette: Array.isArray(l.customPalette)
+            ? (l.customPalette as unknown[]).filter(c => typeof c === 'string') as string[]
+            : undefined,
+          spectrumParams: l.spectrumParams !== null && typeof l.spectrumParams === 'object' && !Array.isArray(l.spectrumParams)
+            ? l.spectrumParams as Record<string, unknown>
+            : undefined,
+        };
+      }
       return {
         ...base,
+        layerType: 'effect' as const,
         effect: normalizeEffect(l.effect),
         palette: String(l.palette ?? 'neon'),
         customPalette: Array.isArray(l.customPalette)
@@ -250,12 +272,7 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
       };
     });
   } else {
-    // Backwards compat: single effect/palette fields map to a single default layer
-    layers = [{
-      ...DEFAULT_LAYER,
-      effect: normalizeEffect((s as { effect?: unknown }).effect),
-      palette: String(s.palette ?? 'neon'),
-    }];
+    layers = [DEFAULT_LAYER];
   }
 
   const removeWatermark = typeof s.removeWatermark === 'boolean' ? s.removeWatermark : false;

@@ -35,7 +35,7 @@ import {
   type ServerExportFps,
   type RecordQuality,
 } from './render/exportOptions.js';
-import { createDefaultEffectLayer, createLayerByType, type LayerKind } from './layers/layerFactories.js';
+import { createDefaultSpectrumLayer, createLayerByType, type LayerKind } from './layers/layerFactories.js';
 
 const HISTORY_MAX = 50;
 
@@ -81,7 +81,7 @@ export default function App() {
   const { isOpen: leftSidebarOpen, toggle: toggleLeftSidebar } = usePersistentSidebarState('sidebar-left');
   const { isOpen: rightSidebarOpen, toggle: toggleRightSidebar } = usePersistentSidebarState('sidebar-right');
   // Visual settings
-  const [layers, setLayers] = useState<Layer[]>([createDefaultEffectLayer()]);
+  const [layers, setLayers] = useState<Layer[]>([createDefaultSpectrumLayer()]);
   const [volume, setVolume] = useState(() => {
     const saved = localStorage.getItem('ml_volume');
     return saved !== null ? parseFloat(saved) : 1;
@@ -810,7 +810,7 @@ export default function App() {
     setCurrentProject(null);
     setProjectName('');
     setIsDemoMode(false);
-    setLayers([createDefaultEffectLayer()]);
+    setLayers([createDefaultSpectrumLayer()]);
     setBackgroundColor('#0a0a0f');
     setSensitivity(DEFAULT_AUDIO_SENSITIVITY);
     setSmoothing(DEFAULT_AUDIO_SMOOTHING);

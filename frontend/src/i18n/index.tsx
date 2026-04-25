@@ -263,8 +263,10 @@ const translations = {
     customPalette: 'Custom',
     addColor: 'Add Color',
     imageLayer: 'Image',
+    spectrumLayer: 'Spectrum',
     effectLayer: 'Effect',
     effectParameters: 'Effect Parameters',
+    spectrumParameters: 'Spectrum Parameters',
     textLayer: 'Text',
     selectLayerToEdit: 'Select a layer to edit',
     hideLeftPanel: 'Hide left panel',
@@ -275,9 +277,11 @@ const translations = {
     showTimeline: 'Show timeline',
     followPlayhead: 'Follow playhead',
     addEffectLayer: '+ Effect',
+    addSpectrumLayer: '+ Spectrum',
     addImageLayer: '+ Image',
     addTextLayer: '+ Text',
     addShapeLayer: '+ Shape',
+    chooseSpectrumStyle: 'Choose spectrum style',
     shapeLayer: 'Shape',
     shapeKind: 'Shape Type',
     shapeRect: 'Rectangle',
@@ -1017,6 +1021,10 @@ const translations = {
     profileDataExportAction: 'Скачать экспорт данных',
     profileDataExportSuccess: 'Экспорт данных скачан.',
     profileDataExportFailed: 'Не удалось выгрузить данные.',
+    spectrumLayer: 'Спектр',
+    spectrumParameters: 'Параметры спектра',
+    addSpectrumLayer: '+ Спектр',
+    chooseSpectrumStyle: 'Выберите стиль спектра',
   }
 
 } as const;

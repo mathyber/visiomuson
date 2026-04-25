@@ -25,6 +25,7 @@ export interface RenderPreflightCapabilities {
 
 export interface RenderPreflightLayerLike {
   visible?: boolean;
+  layerType?: string;
   effect?: string;
 }
 
@@ -124,6 +125,7 @@ export function evaluateServerRenderPreflight(
 ): RenderPreflightResult {
   const visibleLayers = input.layers.filter(layer => layer.visible !== false);
   const hasStatefulEffects = visibleLayers.some(layer =>
+    (layer.layerType === 'effect' || layer.effect !== undefined) &&
     STATEFUL_EFFECT_NAMES.has((layer.effect ?? '') as EffectName),
   );
 
