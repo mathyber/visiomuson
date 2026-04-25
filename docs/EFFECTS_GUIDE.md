@@ -147,7 +147,7 @@ interface AudioData {
 - `octaveBands` — основной спектр для новых музыкальных визуализаций. Он уже сгруппирован в 1/3-октавные полосы, поэтому лучше подходит для столбцов, радиальных спектров и halo-форм.
 - `frequencies` — низкоуровневый FFT-массив по bin-ам. Его стоит брать только там, где нужна максимально сырая геометрия или нестандартная спектральная обработка.
 - `sensitivity` и `smoothing` применяются к обоим спектральным массивам на уровне общего preprocessing, до логики эффекта.
-- Если эффект поддерживает `spectrumFloorCut`, подрезка нижней части спектра тоже применяется выше `draw()` и влияет и на `frequencies`, и на `octaveBands`.
+- Общие спектральные настройки больше не должны жить в `effectParams` или `spectrumParams` под именами вроде `spectrumFloorCut` / `spectrumPower`. Они применяются выше `draw()` / `tick()` как общий preprocessing и влияют и на `frequencies`, и на `octaveBands`.
 
 ## Эффект И Спектр
 
@@ -269,6 +269,88 @@ interface EffectLayer {
 - renderer-specific параметры не смешиваются с ним;
 - `Heart Pulse` и подобные эффекты не надо переводить в `spectrum` только ради доступа к `floorCut`.
 
+## Актуальная Реализация
+
+Ниже описано не "как было бы неплохо", а как это должно быть устроено в текущем коде проекта.
+
+### Поля слоя
+
+Для `spectrum`-слоя:
+
+```ts
+type SpectrumLayer = {
+  layerType: 'spectrum';
+  spectrumStyle: SpectrumStyle;
+  spectrumCommon?: {
+    floorCut?: number;
+    power?: number;
+  };
+  spectrumParams?: Record<string, unknown>;
+};
+```
+
+Для `effect`-слоя:
+
+```ts
+type EffectLayer = {
+  layerType: 'effect';
+  effect: EffectName;
+  effectSpectrumCommon?: {
+    floorCut?: number;
+    power?: number;
+  };
+  effectParams?: Record<string, unknown>;
+};
+```
+
+### Где живут общие спектральные настройки
+
+- базовый тип и schema: `shared/spectrum/common.ts`
+- общий preprocessing: `shared/renderUtils.ts` через `applySpectrumCommonSettings(...)`
+- spectrum-layer defaults: `shared/spectrum/registry.ts`
+- effect-layer defaults для спектральных эффектов: `shared/effects/registry.ts`
+
+### Что делает preprocessing
+
+Общий preprocessing спектра применяется до логики renderer-а / эффекта и должен включать:
+
+- `floorCut`
+- `power`
+
+Renderer или effect не должны сами заново читать `spectrumFloorCut` / `spectrumPower` из своих `params`.
+
+Если в коде нового эффекта или renderer-а появляются поля `spectrumFloorCut` или `spectrumPower` внутри `params`, это почти наверняка архитектурная ошибка.
+
+### usesSpectrum
+
+Если `effect` использует спектр как внутренний источник данных, но остаётся именно effect layer, в его definition нужно явно указать:
+
+```ts
+export const someEffectDefinition = {
+  // ...
+  usesSpectrum: true,
+  spectrumCommonDefaults: {
+    floorCut: 0.5,
+    power: 2.2,
+  },
+  params: {
+    // только effect-specific параметры
+  },
+};
+```
+
+`usesSpectrum: true` означает три вещи:
+
+- UI показывает отдельный блок `effectSpectrumCommon`
+- runtime применяет общий spectrum preprocessing до `draw()` / `tick()`
+- `effectParams` содержат только специфичные параметры самого эффекта
+
+### Текущие примеры
+
+- `bars`, `circular` — `layerType: 'spectrum'`, используют `spectrumCommon`
+- `heartpulse`, `pulsehalo` — `layerType: 'effect'`, используют `effectSpectrumCommon` и помечены `usesSpectrum: true`
+- `waveform`, `fire`, `colorsmoke`, `hypnovortex` — обычные effect-слои без общего spectrum block, если они не используют спектр как основной внутренний источник
+
 ### Рецепты
 
 **Затухающая вспышка после бита:**
@@ -366,6 +448,11 @@ this.prevSubBass = data.subBass;
 
 Этот сценарий относится только к `effect`-слоям.
 Если ты добавляешь именно частотную визуализацию, где главным объектом является спектральная форма, это уже не `effect`, а `spectrum` и для него нужен отдельный spectrum renderer.
+
+Перед тем как писать код, выбери один из двух режимов:
+
+- обычный `effect`: только `effectParams`
+- спектральный `effect`: `usesSpectrum: true` + `effectSpectrumCommon` + `effectParams`
 
 Добавить новый эффект теперь достаточно в **двух** местах: создать файл и добавить запись в реестр.
 
@@ -521,6 +608,34 @@ export const EFFECT_REGISTRY = reg({
 
 ---
 
+### Если новый effect использует спектр
+
+Тогда двух файлов уже недостаточно, потому что effect должен быть подключён к общему spectrum preprocessing.
+
+Минимальный практический checklist:
+
+```txt
+[ ] shared/effects/MyEffect.ts          — реализация эффекта без чтения params.spectrumFloorCut / params.spectrumPower
+[ ] shared/effects/registry.ts          — запись в EFFECT_REGISTRY + usesSpectrum: true + spectrumCommonDefaults
+[ ] frontend/src/components/LayersSidebar.tsx
+[ ] frontend/src/api/client.ts
+[ ] frontend/src/visualizer/VisualizerEngine.ts
+[ ] frontend/src/visualizer/VisualizerWorker.ts
+[ ] frontend/src/offline/OfflineRenderWorker.ts
+[ ] backend/src/render/types.ts
+[ ] backend/src/render/routes.ts
+[ ] backend/src/render/renderer.ts
+[ ] backend/src/render/worker.ts
+```
+
+Что именно должно получиться:
+
+- в `definition` есть `usesSpectrum: true`
+- в `definition` есть `spectrumCommonDefaults`
+- UI показывает блок `effectSpectrumCommon`
+- runtime применяет `applySpectrumCommonSettings(...)` до `draw()` / `tick()`
+- в `effectParams` остаются только effect-specific параметры
+
 ## Сценарий A+: специфичные настройки эффекта (`effectParams`)
 
 Эффект может объявить собственные настраиваемые параметры, которые пользователь видит в Sidebar.
@@ -627,6 +742,29 @@ export class MyEffect extends BaseEffect {
 - style-specific params: только то, что относится к конкретной геометрии renderer-а.
 
 Не надо повторять `spectrumFloorCut` и `spectrumPower` в каждом spectrum-style definition отдельно, если они концептуально одинаковы для всех спектров.
+
+Минимальный практический checklist:
+
+```txt
+[ ] shared/spectrum/MySpectrum.ts
+[ ] shared/spectrum/registry.ts
+[ ] frontend/src/components/LayersSidebar.tsx
+[ ] frontend/src/api/client.ts
+[ ] frontend/src/visualizer/VisualizerEngine.ts
+[ ] frontend/src/visualizer/VisualizerWorker.ts
+[ ] frontend/src/offline/OfflineRenderWorker.ts
+[ ] backend/src/render/types.ts
+[ ] backend/src/render/routes.ts
+[ ] backend/src/render/renderer.ts
+```
+
+Что именно должно получиться:
+
+- у слоя есть `spectrumCommon`
+- style-specific параметры живут отдельно в `spectrumParams`
+- `shared/spectrum/common.ts` остаётся единственным источником schema/default semantics для общих spectrum controls
+- renderer не читает `params.spectrumFloorCut` / `params.spectrumPower`
+- `renderSpectrum(...)` применяет общий preprocessing до вызова renderer-а
 
 ---
 
