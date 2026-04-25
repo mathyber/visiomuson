@@ -4,6 +4,7 @@ import {
   Eye, EyeOff,
   AlignLeft, AlignCenter, AlignRight,
   Pentagon, Square, Circle, Minus, Heart, Star,
+  Sparkle,
 } from 'lucide-react';
 import { IconWithPlus } from './IconWithPlus.js';
 import imageCompression from 'browser-image-compression';
@@ -509,7 +510,7 @@ export default function LayersSidebar({
               <IconWithPlus icon={<BarChart2 size={13} />} />
             </button>
             <button className="sb-reset-btn btn-icon" title={t('addEffectLayer')} onClick={() => { addPendingRef.current = true; onLayerAdd('effect'); }}>
-              <IconWithPlus icon={<BarChart2 size={13} />} />
+              <IconWithPlus icon={<Sparkle size={13} />} />
             </button>
             <button className="sb-reset-btn btn-icon" title={t('addImageLayer')} onClick={() => { addPendingRef.current = true; onLayerAdd('image'); }}>
               <ImagePlus size={13} />
