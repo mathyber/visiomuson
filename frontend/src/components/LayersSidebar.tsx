@@ -15,6 +15,7 @@ import { useT, type TranslationKey } from '../i18n/index.js';
 import { useToast } from './Toast.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
 import SidebarSection from './SidebarSection.js';
+import SchemaParamsPanel from './SchemaParamsPanel.js';
 import EffectPickerModal from './EffectPickerModal.js';
 import SpectrumPickerModal, { type SpectrumStylePreviewData } from './SpectrumPickerModal.js';
 import ToggleSwitch from './ToggleSwitch.js';
@@ -203,88 +204,13 @@ function EffectParamsPanel({
   layer: Layer;
   onChange: (params: Record<string, unknown>) => void;
 }) {
-  const { t, lang } = useT();
+  const { t } = useT();
   const effectName = (layer.effect ?? 'waveform') as EffectName;
   const schema = getEffectSchema(effectName);
   if (!schema || Object.keys(schema).length === 0) return null;
 
   const current = { ...getEffectDefaults(effectName), ...layer.effectParams };
-  const set = (key: string, value: unknown) => onChange({ ...current, [key]: value });
-
-  return (
-    <SidebarSection title={t('effectParameters')}>
-      {Object.entries(schema).map(([key, def]) => {
-        const value = current[key];
-        if (def.type === 'number') {
-          const numericValue = typeof value === 'number' && Number.isFinite(value) ? value : def.default;
-          if (def.ui === 'input') {
-            return (
-              <div key={key} className="sb-slider-row">
-                <span className="sb-slider-label">
-                  <span>{def.label[lang]}</span>
-                  <SliderValueWithReset
-                    value={String(numericValue)}
-                    title={t('resetTransform')}
-                    onReset={() => set(key, def.default)}
-                  />
-                </span>
-                <input
-                  className="sb-param-number-input"
-                  type="number"
-                  min={def.min}
-                  max={def.max}
-                  step={def.step ?? 1}
-                  value={numericValue}
-                  onChange={(e) => {
-                    const next = parseFloat(e.target.value);
-                    if (!Number.isFinite(next)) return;
-                    const clamped = Math.max(def.min, Math.min(def.max, next));
-                    set(key, clamped);
-                  }}
-                />
-              </div>
-            );
-          }
-          return (
-            <SliderRange key={key} label={def.label[lang]} valueDisplay={
-              <SliderValueWithReset
-                value={String(numericValue)}
-                title={t('resetTransform')}
-                onReset={() => set(key, def.default)}
-              />
-            }
-              min={def.min} max={def.max} step={def.step ?? 1}
-              value={numericValue} onChange={(v) => set(key, v)}
-            />
-          );
-        }
-        if (def.type === 'boolean') {
-          return (
-            <div key={key} className="sb-row">
-              <span className="sb-slider-label sb-slider-label--full"><span>{def.label[lang]}</span></span>
-              <ToggleSwitch checked={value as boolean} onChange={(v) => set(key, v)} />
-            </div>
-          );
-        }
-        if (def.type === 'color') {
-          return (
-            <div key={key} className="slider-row">
-              <span className="slider-row-label">{def.label[lang]}</span>
-              <input type="color" value={value as string} onChange={(e) => set(key, e.target.value)} />
-            </div>
-          );
-        }
-        if (def.type === 'select') {
-          return (
-            <SliderSelect key={key} label={def.label[lang]} value={value as string} onChange={(v) => set(key, v)}
-              options={def.options.map(opt => ({ value: opt.value, label: opt.label[lang] }))}
-            />
-          );
-        }
-        return null;
-      })}
-    </SidebarSection>
-  );
+  return <SchemaParamsPanel title={t('effectParameters')} schema={schema} current={current} onChange={onChange} resetTitle={t('resetTransform')} />;
 }
 
 function SpectrumParamsPanel({
@@ -294,98 +220,13 @@ function SpectrumParamsPanel({
   layer: Layer;
   onChange: (params: Record<string, unknown>) => void;
 }) {
-  const { t, lang } = useT();
+  const { t } = useT();
   const style = (layer.spectrumStyle ?? 'bars') as SpectrumStyle;
   const schema = getSpectrumSchema(style);
   if (!schema || Object.keys(schema).length === 0) return null;
 
   const current = { ...getSpectrumDefaults(style), ...layer.spectrumParams };
-  const set = (key: string, value: unknown) => onChange({ ...current, [key]: value });
-
-  return (
-    <SidebarSection title={t('spectrumParameters')}>
-      {Object.entries(schema).map(([key, def]) => {
-        const value = current[key];
-        if (def.type === 'number') {
-          const numericValue = typeof value === 'number' && Number.isFinite(value) ? value : def.default;
-          if (def.ui === 'input') {
-            return (
-              <div key={key} className="sb-slider-row">
-                <span className="sb-slider-label">
-                  <span>{def.label[lang]}</span>
-                  <SliderValueWithReset
-                    value={String(numericValue)}
-                    title={t('resetTransform')}
-                    onReset={() => set(key, def.default)}
-                  />
-                </span>
-                <input
-                  className="sb-param-number-input"
-                  type="number"
-                  min={def.min}
-                  max={def.max}
-                  step={def.step ?? 1}
-                  value={numericValue}
-                  onChange={(e) => {
-                    const next = parseFloat(e.target.value);
-                    if (!Number.isFinite(next)) return;
-                    const clamped = Math.max(def.min, Math.min(def.max, next));
-                    set(key, clamped);
-                  }}
-                />
-              </div>
-            );
-          }
-          return (
-            <SliderRange
-              key={key}
-              label={def.label[lang]}
-              valueDisplay={
-                <SliderValueWithReset
-                  value={String(numericValue)}
-                  title={t('resetTransform')}
-                  onReset={() => set(key, def.default)}
-                />
-              }
-              min={def.min}
-              max={def.max}
-              step={def.step ?? 1}
-              value={numericValue}
-              onChange={(value) => set(key, value)}
-            />
-          );
-        }
-        if (def.type === 'boolean') {
-          return (
-            <div key={key} className="sb-row">
-              <span className="sb-slider-label sb-slider-label--full"><span>{def.label[lang]}</span></span>
-              <ToggleSwitch checked={!!value} onChange={(v) => set(key, v)} />
-            </div>
-          );
-        }
-        if (def.type === 'color') {
-          return (
-            <div key={key} className="slider-row">
-              <span className="slider-row-label">{def.label[lang]}</span>
-              <input type="color" value={typeof value === 'string' ? value : def.default} onChange={e => set(key, e.target.value)} />
-            </div>
-          );
-        }
-        if (def.type === 'select') {
-          return (
-            <SliderSelect
-              key={key}
-              label={def.label[lang]}
-              value={typeof value === 'string' ? value : def.default}
-              onChange={v => set(key, v)}
-              options={def.options.map(opt => ({ value: opt.value, label: opt.label[lang] }))}
-            />
-          );
-        }
-        return null;
-      })}
-    </SidebarSection>
-  );
+  return <SchemaParamsPanel title={t('spectrumParameters')} schema={schema} current={current} onChange={onChange} resetTitle={t('resetTransform')} />;
 }
 
 function EffectSpectrumCommonPanel({

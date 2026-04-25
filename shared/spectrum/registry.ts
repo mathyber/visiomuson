@@ -3,6 +3,7 @@ import type { AudioData } from '../audioData.js';
 import { applySpectrumCommonSettings } from '../renderUtils.js';
 import { spectrumBarsDefinition } from './SpectrumBars.js';
 import { circularSpectrumDefinition } from './CircularSpectrum.js';
+import { studioSpectrumDefinition } from './StudioSpectrum.js';
 import type { BaseSpectrumRenderer, SpectrumParams } from './BaseSpectrumRenderer.js';
 import type { SpectrumDefinition } from './definitions.js';
 import type { ParamSchema } from '../effects/definitions.js';
@@ -15,6 +16,7 @@ function reg<const T extends Record<string, SpectrumDefinition>>(r: T): { [K in 
 export const SPECTRUM_REGISTRY = reg({
   bars: spectrumBarsDefinition,
   circular: circularSpectrumDefinition,
+  studio: studioSpectrumDefinition,
 });
 
 export type SpectrumStyle = keyof typeof SPECTRUM_REGISTRY;

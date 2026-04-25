@@ -5,11 +5,18 @@ export type Bias = { bassBoost: number; trebleBoost: number; speed: number };
 
 export type L10n = { en: string; ru: string };
 
+export type ParamPrimitive = string | number | boolean;
+
+export type ParamVisibilityRule = {
+  field: string;
+  equals: ParamPrimitive | ParamPrimitive[];
+};
+
 export type ParamDef =
-  | { type: 'number'; label: L10n; default: number; min: number; max: number; step?: number; ui?: 'slider' | 'input' }
-  | { type: 'boolean'; label: L10n; default: boolean }
-  | { type: 'color'; label: L10n; default: string }
-  | { type: 'select'; label: L10n; default: string; options: { value: string; label: L10n }[] };
+  | { type: 'number'; label: L10n; default: number; min: number; max: number; step?: number; ui?: 'slider' | 'input'; visibleWhen?: ParamVisibilityRule }
+  | { type: 'boolean'; label: L10n; default: boolean; visibleWhen?: ParamVisibilityRule }
+  | { type: 'color'; label: L10n; default: string; visibleWhen?: ParamVisibilityRule }
+  | { type: 'select'; label: L10n; default: string; options: { value: string; label: L10n }[]; visibleWhen?: ParamVisibilityRule };
 
 export type ParamSchema = Record<string, ParamDef>;
 
