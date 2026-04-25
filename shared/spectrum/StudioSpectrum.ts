@@ -34,6 +34,18 @@ type ResolvedParams = {
   minValue: number;
   beatBoost: number;
   taper: number;
+  inertiaEnabled: boolean;
+  attack: number;
+  release: number;
+  peakHoldEnabled: boolean;
+  peakHoldFrames: number;
+  peakFallSpeed: number;
+  peakOpacity: number;
+  colorMappingEnabled: boolean;
+  colorSource: 'position' | 'energy' | 'centroid' | 'hybrid';
+  spatialSmoothingEnabled: boolean;
+  spatialSmoothingAmount: number;
+  spatialSmoothingPasses: number;
 };
 
 type Point = { x: number; y: number; value: number; t: number };
@@ -43,6 +55,9 @@ const TWO_PI = Math.PI * 2;
 export class StudioSpectrum extends BaseSpectrumRenderer {
   readonly name = 'Studio Spectrum';
   private rotation = 0;
+  private smoothedValues: number[] = [];
+  private peakValues: number[] = [];
+  private peakAges: number[] = [];
 
   draw(
     ctx: Ctx2D,
@@ -62,7 +77,7 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
       this.rotation = 0;
     }
 
-    const rawValues = buildValues(
+    let values = buildValues(
       spectrum,
       p.sampleCount,
       p.sampleSmoothing,
@@ -70,7 +85,13 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
       p.beatBoost,
       data.isBeat,
     );
-    const values = p.mirror ? mirrorValues(rawValues) : rawValues;
+
+    if (p.spatialSmoothingEnabled) {
+      values = applySpatialSmoothing(values, p.spatialSmoothingAmount, p.spatialSmoothingPasses);
+    }
+
+    values = this.applyInertia(values, p);
+    this.updatePeaks(values, p);
 
     ctx.save();
     ctx.globalAlpha = p.opacity;
@@ -81,9 +102,9 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
     }
 
     if (p.layout === 'cartesian') {
-      this.drawCartesian(ctx, values, width, height, palette, p);
+      this.drawCartesian(ctx, values, width, height, palette, data, p);
     } else {
-      this.drawRadial(ctx, values, width, height, palette, p);
+      this.drawRadial(ctx, values, width, height, palette, data, p);
     }
 
     ctx.restore();
@@ -95,6 +116,7 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
     width: number,
     height: number,
     palette: string[],
+    data: AudioData,
     p: ResolvedParams,
   ): void {
     const step = width / values.length;
@@ -109,7 +131,7 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
       const value = applyTaper(raw, t, p.taper);
       const amp = value * height * p.amplitudeRatio;
       const x = i * step + step * 0.5;
-      const color = this.colorAt(palette, t, p.colorOffset, p.colorRange, p.colorMirror);
+      const color = this.mappedColorAt(palette, t, value, data, p);
 
       let topY = height - amp;
       let bottomY = height;
@@ -156,6 +178,38 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
         }
       }
 
+      if (p.peakHoldEnabled && (p.renderMode === 'bars' || p.renderMode === 'bars+line')) {
+        const peakValue = applyTaper(this.peakValues[i] ?? value, t, p.taper);
+        const peakAmp = peakValue * height * p.amplitudeRatio;
+        const peakY = p.verticalAlign === 'top'
+          ? peakAmp
+          : p.verticalAlign === 'center'
+            ? centerY - peakAmp * 0.5
+            : height - peakAmp;
+        const markerHeight = Math.max(2, Math.min(8, height * 0.008));
+        ctx.fillStyle = withAlpha(color, p.strokeOpacity * p.peakOpacity);
+        this.roundedRect(
+          ctx,
+          x - barWidth * 0.5 + gapOffset * p.gapRatio,
+          peakY - markerHeight * 0.5,
+          Math.max(1, barWidth * (1 - p.gapRatio)),
+          markerHeight,
+          Math.min(p.cornerRadius, markerHeight * 0.5),
+        );
+        ctx.fill();
+        if (p.mirror && p.verticalAlign !== 'center') {
+          this.roundedRect(
+            ctx,
+            x - barWidth * 0.5 + gapOffset * p.gapRatio,
+            mirrorY(peakY, centerY) - markerHeight * 0.5,
+            Math.max(1, barWidth * (1 - p.gapRatio)),
+            markerHeight,
+            Math.min(p.cornerRadius, markerHeight * 0.5),
+          );
+          ctx.fill();
+        }
+      }
+
       if (p.renderMode === 'dots') {
         ctx.fillStyle = withAlpha(color, p.strokeOpacity);
         ctx.beginPath();
@@ -170,13 +224,13 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
     }
 
     if (p.renderMode === 'line' || p.renderMode === 'area' || p.renderMode === 'bars+line') {
-      this.strokePolyline(ctx, points, palette, width, height, p, false);
+      this.strokePolyline(ctx, points, palette, width, height, data, p, false);
       if (p.renderMode === 'area') {
         this.fillPolylineArea(ctx, points, palette, height, p);
       }
       if (p.mirror) {
         const mirrored = points.map((point) => ({ ...point, y: mirrorY(point.y, centerY) }));
-        this.strokePolyline(ctx, mirrored, palette, width, height, p, false);
+        this.strokePolyline(ctx, mirrored, palette, width, height, data, p, false);
         if (p.renderMode === 'area') {
           this.fillPolylineArea(ctx, mirrored, palette, height, p);
         }
@@ -190,6 +244,7 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
     width: number,
     height: number,
     palette: string[],
+    data: AudioData,
     p: ResolvedParams,
   ): void {
     const cx = width / 2;
@@ -207,12 +262,14 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
 
     for (let i = 0; i < values.length; i++) {
       const t = values.length <= 1 ? 0 : i / (values.length - 1);
+      const sourceIndex = p.mirror ? Math.min(i, values.length - 1 - i) : i;
+      const sourceT = values.length <= 1 ? 0 : sourceIndex / (values.length - 1);
       const angle = startAngle + t * arcSpan;
-      const value = applyTaper(values[i], t, p.taper);
+      const value = applyTaper(values[sourceIndex] ?? values[i], sourceT, p.taper);
       const radiusDelta = value * amplitude;
       const outer = baseRadius + radiusDelta;
       const inner = Math.max(8, baseRadius - radiusDelta);
-      const color = this.colorAt(palette, t, p.colorOffset, p.colorRange, p.colorMirror);
+      const color = this.mappedColorAt(palette, t, value, data, p);
 
       pointsOut.push({
         x: Math.cos(angle) * outer,
@@ -228,15 +285,41 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
       });
 
       if (p.renderMode === 'bars' || p.renderMode === 'bars+line') {
-        const angularStep = values.length <= 1 ? arcSpan : arcSpan / values.length;
-        const barThickness = Math.max(1, baseRadius * angularStep * p.barWidthRatio * (1 - p.gapRatio));
+        const segmentWidth = Math.max(1, ((arcSpan * baseRadius) / values.length) * p.barWidthRatio * (1 - p.gapRatio));
+        const drawRadialBar = (fromRadius: number, toRadius: number): void => {
+          const length = Math.max(1, Math.abs(toRadius - fromRadius));
+          const midRadius = (fromRadius + toRadius) * 0.5;
+          const gradient = ctx.createLinearGradient(0, -length * 0.5, 0, length * 0.5);
+          gradient.addColorStop(0, withAlpha(this.dim(color, 0.3), p.strokeOpacity * 0.5));
+          gradient.addColorStop(1, withAlpha(color, p.strokeOpacity));
+          ctx.save();
+          ctx.rotate(angle + Math.PI / 2);
+          ctx.translate(0, -midRadius);
+          ctx.fillStyle = gradient;
+          this.roundedRect(ctx, -segmentWidth * 0.5, -length * 0.5, segmentWidth, length, p.cornerRadius);
+          ctx.fill();
+          ctx.restore();
+        };
+        if (p.radialDirection === 'out' || p.radialDirection === 'both') drawRadialBar(baseRadius, outer);
+        if (p.radialDirection === 'in' || p.radialDirection === 'both') drawRadialBar(baseRadius, inner);
+      }
 
-        if (p.radialDirection === 'out' || p.radialDirection === 'both') {
-          this.drawRadialBar(ctx, angle, baseRadius, outer, barThickness, p.cornerRadius, color, p);
-        }
-        if (p.radialDirection === 'in' || p.radialDirection === 'both') {
-          this.drawRadialBar(ctx, angle, baseRadius, inner, barThickness, p.cornerRadius, color, p);
-        }
+      if (p.peakHoldEnabled && (p.renderMode === 'bars' || p.renderMode === 'bars+line')) {
+        const peakValue = applyTaper(this.peakValues[sourceIndex] ?? value, sourceT, p.taper);
+        const peakDelta = peakValue * amplitude;
+        const segmentWidth = Math.max(1, ((arcSpan * baseRadius) / values.length) * p.barWidthRatio * (1 - p.gapRatio));
+        const markerHeight = Math.max(2, Math.min(8, minDim * 0.006));
+        const drawPeak = (radius: number): void => {
+          ctx.save();
+          ctx.rotate(angle + Math.PI / 2);
+          ctx.translate(0, -radius);
+          ctx.fillStyle = withAlpha(color, p.strokeOpacity * p.peakOpacity);
+          this.roundedRect(ctx, -segmentWidth * 0.5, -markerHeight * 0.5, segmentWidth, markerHeight, Math.min(p.cornerRadius, markerHeight * 0.5));
+          ctx.fill();
+          ctx.restore();
+        };
+        if (p.radialDirection === 'out' || p.radialDirection === 'both') drawPeak(baseRadius + peakDelta);
+        if (p.radialDirection === 'in' || p.radialDirection === 'both') drawPeak(Math.max(8, baseRadius - peakDelta));
       }
 
       if (p.renderMode === 'dots') {
@@ -256,11 +339,11 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
 
     if (p.renderMode === 'line' || p.renderMode === 'area' || p.renderMode === 'bars+line') {
       if (p.radialDirection === 'out' || p.radialDirection === 'both') {
-        this.strokeRadialPath(ctx, pointsOut, palette, p);
+        this.strokeRadialPath(ctx, pointsOut, palette, data, p);
         if (p.renderMode === 'area') this.fillRadialBand(ctx, pointsOut, baseRadius, palette, p);
       }
       if (p.radialDirection === 'in' || p.radialDirection === 'both') {
-        this.strokeRadialPath(ctx, pointsIn, palette, p);
+        this.strokeRadialPath(ctx, pointsIn, palette, data, p);
         if (p.renderMode === 'area') this.fillRadialBand(ctx, pointsIn, baseRadius, palette, p);
       }
     }
@@ -282,14 +365,17 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
     palette: string[],
     width: number,
     height: number,
+    data: AudioData,
     p: ResolvedParams,
     closed: boolean,
   ): void {
     if (points.length < 2) return;
     const gradient = ctx.createLinearGradient(0, 0, width, height);
-    for (let i = 0; i < Math.max(2, palette.length); i++) {
-      const t = Math.max(0, Math.min(1, i / Math.max(1, palette.length - 1)));
-      gradient.addColorStop(t, withAlpha(this.colorAt(palette, t, p.colorOffset, p.colorRange, p.colorMirror), p.strokeOpacity));
+    const stopCount = Math.max(2, Math.min(12, points.length));
+    for (let i = 0; i < stopCount; i++) {
+      const stop = Math.max(0, Math.min(1, i / Math.max(1, stopCount - 1)));
+      const point = points[Math.min(points.length - 1, Math.round(stop * (points.length - 1)))] ?? points[0];
+      gradient.addColorStop(stop, withAlpha(this.mappedColorAt(palette, point.t, point.value, data, p), p.strokeOpacity));
     }
 
     ctx.beginPath();
@@ -323,7 +409,7 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
     ctx.fill();
   }
 
-  private strokeRadialPath(ctx: Ctx2D, points: Point[], palette: string[], p: ResolvedParams): void {
+  private strokeRadialPath(ctx: Ctx2D, points: Point[], palette: string[], data: AudioData, p: ResolvedParams): void {
     if (points.length < 2) return;
     const gradient = ctx.createLinearGradient(
       points[0].x,
@@ -331,9 +417,11 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
       points[Math.floor(points.length / 2)].x,
       points[Math.floor(points.length / 2)].y,
     );
-    for (let i = 0; i < Math.max(2, palette.length); i++) {
-      const t = Math.max(0, Math.min(1, i / Math.max(1, palette.length - 1)));
-      gradient.addColorStop(t, withAlpha(this.colorAt(palette, t, p.colorOffset, p.colorRange, p.colorMirror), p.strokeOpacity));
+    const stopCount = Math.max(2, Math.min(12, points.length));
+    for (let i = 0; i < stopCount; i++) {
+      const stop = Math.max(0, Math.min(1, i / Math.max(1, stopCount - 1)));
+      const point = points[Math.min(points.length - 1, Math.round(stop * (points.length - 1)))] ?? points[0];
+      gradient.addColorStop(stop, withAlpha(this.mappedColorAt(palette, point.t, point.value, data, p), p.strokeOpacity));
     }
     ctx.beginPath();
     ctx.moveTo(points[0].x, points[0].y);
@@ -372,33 +460,6 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
     ctx.fill();
   }
 
-  private drawRadialBar(
-    ctx: Ctx2D,
-    angle: number,
-    fromRadius: number,
-    toRadius: number,
-    thickness: number,
-    cornerRadius: number,
-    color: string,
-    p: ResolvedParams,
-  ): void {
-    const x = Math.min(fromRadius, toRadius);
-    const width = Math.max(1, Math.abs(toRadius - fromRadius));
-    const radius = Math.min(cornerRadius, thickness * 0.5, width * 0.5);
-
-    ctx.save();
-    ctx.rotate(angle);
-
-    const gradient = ctx.createLinearGradient(fromRadius, 0, toRadius, 0);
-    gradient.addColorStop(0, withAlpha(this.dim(color, 0.3), p.strokeOpacity * 0.5));
-    gradient.addColorStop(1, withAlpha(color, p.strokeOpacity));
-    ctx.fillStyle = gradient;
-
-    this.roundedRect(ctx, x, -thickness * 0.5, width, thickness, radius);
-    ctx.fill();
-    ctx.restore();
-  }
-
   private roundedRect(ctx: Ctx2D, x: number, y: number, w: number, h: number, r: number): void {
     const radius = Math.min(r, w / 2, h / 2);
     ctx.beginPath();
@@ -412,6 +473,71 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
     ctx.lineTo(x, y + radius);
     ctx.quadraticCurveTo(x, y, x + radius, y);
     ctx.closePath();
+  }
+
+
+  private applyInertia(values: number[], p: ResolvedParams): number[] {
+    if (!p.inertiaEnabled) {
+      this.smoothedValues = values.slice();
+      return values;
+    }
+
+    ensureLength(this.smoothedValues, values.length, 0);
+    return values.map((value, i) => {
+      const previous = this.smoothedValues[i] ?? 0;
+      const next = value >= previous
+        ? previous + (value - previous) * p.attack
+        : Math.max(value, previous - p.release);
+      this.smoothedValues[i] = clamp01(next);
+      return this.smoothedValues[i];
+    });
+  }
+
+  private updatePeaks(values: number[], p: ResolvedParams): void {
+    if (!p.peakHoldEnabled) {
+      this.peakValues = values.slice();
+      this.peakAges = values.map(() => 0);
+      return;
+    }
+
+    ensureLength(this.peakValues, values.length, 0);
+    ensureLength(this.peakAges, values.length, 0);
+    for (let i = 0; i < values.length; i++) {
+      const value = values[i] ?? 0;
+      if (value >= (this.peakValues[i] ?? 0)) {
+        this.peakValues[i] = value;
+        this.peakAges[i] = 0;
+      } else {
+        this.peakAges[i] = (this.peakAges[i] ?? 0) + 1;
+        if ((this.peakAges[i] ?? 0) > p.peakHoldFrames) {
+          this.peakValues[i] = Math.max(value, (this.peakValues[i] ?? 0) - p.peakFallSpeed);
+        }
+      }
+    }
+  }
+
+  private mappedColorAt(
+    palette: string[],
+    positionT: number,
+    value: number,
+    data: AudioData,
+    p: ResolvedParams,
+  ): string {
+    if (!p.colorMappingEnabled) {
+      return this.colorAt(palette, positionT, p.colorOffset, p.colorRange, p.colorMirror);
+    }
+
+    const centroid = clamp01(data.spectralCentroid || 0);
+    const energy = clamp01(value);
+    const colorT = p.colorSource === 'energy'
+      ? energy
+      : p.colorSource === 'centroid'
+        ? centroid
+        : p.colorSource === 'hybrid'
+          ? clamp01(positionT * 0.55 + energy * 0.3 + centroid * 0.15)
+          : positionT;
+
+    return this.colorAt(palette, colorT, p.colorOffset, p.colorRange, p.colorMirror);
   }
 
   private colorAt(palette: string[], t: number, offset: number, range: number, mirror: boolean): string {
@@ -469,6 +595,18 @@ function resolveParams(params: SpectrumParams): ResolvedParams {
     minValue: readNumber(params, 'minValue', 0, 0, 0.5),
     beatBoost: readNumber(params, 'beatBoost', 1.2, 0, 3),
     taper: readNumber(params, 'taper', 0, -1, 1),
+    inertiaEnabled: readBoolean(params, 'inertiaEnabled', true),
+    attack: readNumber(params, 'attack', 0.65, 0.01, 1),
+    release: readNumber(params, 'release', 0.035, 0.001, 0.25),
+    peakHoldEnabled: readBoolean(params, 'peakHoldEnabled', true),
+    peakHoldFrames: readNumber(params, 'peakHoldFrames', 10, 0, 120),
+    peakFallSpeed: readNumber(params, 'peakFallSpeed', 0.018, 0.001, 0.15),
+    peakOpacity: readNumber(params, 'peakOpacity', 0.9, 0, 1),
+    colorMappingEnabled: readBoolean(params, 'colorMappingEnabled', true),
+    colorSource: readSelect(params, 'colorSource', ['position', 'energy', 'centroid', 'hybrid'], 'hybrid'),
+    spatialSmoothingEnabled: readBoolean(params, 'spatialSmoothingEnabled', true),
+    spatialSmoothingAmount: readNumber(params, 'spatialSmoothingAmount', 0.45, 0, 1),
+    spatialSmoothingPasses: readNumber(params, 'spatialSmoothingPasses', 1, 1, 4),
   };
 }
 
@@ -492,14 +630,35 @@ function buildValues(
   });
 }
 
-function mirrorValues(values: number[]): number[] {
-  const count = values.length;
-  if (count < 2) return values;
 
-  return values.map((value, index) => {
-    const mirroredIndex = count - 1 - index;
-    return index <= mirroredIndex ? value : values[mirroredIndex];
-  });
+function applySpatialSmoothing(values: number[], amount: number, passes: number): number[] {
+  if (amount <= 0 || values.length < 3) return values;
+  let current = values.slice();
+  const safePasses = Math.max(1, Math.min(4, Math.round(passes)));
+  for (let pass = 0; pass < safePasses; pass++) {
+    const next = current.slice();
+    for (let i = 0; i < current.length; i++) {
+      const left = current[Math.max(0, i - 1)] ?? current[i] ?? 0;
+      const center = current[i] ?? 0;
+      const right = current[Math.min(current.length - 1, i + 1)] ?? current[i] ?? 0;
+      const averaged = left * 0.25 + center * 0.5 + right * 0.25;
+      next[i] = center * (1 - amount) + averaged * amount;
+    }
+    current = next;
+  }
+  return current.map(clamp01);
+}
+
+function ensureLength(values: number[], length: number, fill: number): void {
+  if (values.length > length) {
+    values.length = length;
+    return;
+  }
+  while (values.length < length) values.push(fill);
+}
+
+function clamp01(value: number): number {
+  return Math.max(0, Math.min(1, value));
 }
 
 function sampleSpectrum(spectrum: Float32Array, turn: number): number {
@@ -809,6 +968,103 @@ export const studioSpectrumDefinition = {
       min: 0,
       max: 3,
       step: 0.05,
+    },
+
+    inertiaEnabled: {
+      type: 'boolean',
+      label: { en: 'Column Inertia', ru: 'Инерция столбцов' },
+      default: true,
+    },
+    attack: {
+      type: 'number',
+      label: { en: 'Attack', ru: 'Атака' },
+      default: 0.65,
+      visibleWhen: { field: 'inertiaEnabled', equals: true },
+      min: 0.01,
+      max: 1,
+      step: 0.01,
+    },
+    release: {
+      type: 'number',
+      label: { en: 'Release', ru: 'Релиз' },
+      default: 0.035,
+      visibleWhen: { field: 'inertiaEnabled', equals: true },
+      min: 0.001,
+      max: 0.25,
+      step: 0.001,
+    },
+    peakHoldEnabled: {
+      type: 'boolean',
+      label: { en: 'Peak Hold', ru: 'Пиковые маркеры' },
+      default: true,
+      visibleWhen: { field: 'renderMode', equals: ['bars', 'bars+line'] },
+    },
+    peakHoldFrames: {
+      type: 'number',
+      label: { en: 'Peak Hold Time', ru: 'Задержка пика' },
+      default: 10,
+      visibleWhen: { field: 'peakHoldEnabled', equals: true },
+      min: 0,
+      max: 120,
+      step: 1,
+    },
+    peakFallSpeed: {
+      type: 'number',
+      label: { en: 'Peak Fall Speed', ru: 'Скорость падения пика' },
+      default: 0.018,
+      visibleWhen: { field: 'peakHoldEnabled', equals: true },
+      min: 0.001,
+      max: 0.15,
+      step: 0.001,
+    },
+    peakOpacity: {
+      type: 'number',
+      label: { en: 'Peak Opacity', ru: 'Прозрачность пика' },
+      default: 0.9,
+      visibleWhen: { field: 'peakHoldEnabled', equals: true },
+      min: 0,
+      max: 1,
+      step: 0.01,
+    },
+    colorMappingEnabled: {
+      type: 'boolean',
+      label: { en: 'Smart Color Mapping', ru: 'Умное распределение цвета' },
+      default: true,
+    },
+    colorSource: {
+      type: 'select',
+      label: { en: 'Color Source', ru: 'Источник цвета' },
+      default: 'hybrid',
+      visibleWhen: { field: 'colorMappingEnabled', equals: true },
+      options: [
+        { value: 'position', label: { en: 'Position', ru: 'Позиция' } },
+        { value: 'energy', label: { en: 'Energy', ru: 'Энергия' } },
+        { value: 'centroid', label: { en: 'Timbre', ru: 'Тембр' } },
+        { value: 'hybrid', label: { en: 'Hybrid', ru: 'Гибрид' } },
+      ],
+    },
+    spatialSmoothingEnabled: {
+      type: 'boolean',
+      label: { en: 'Spatial Smoothing', ru: 'Сглаживание соседей' },
+      default: true,
+    },
+    spatialSmoothingAmount: {
+      type: 'number',
+      label: { en: 'Spatial Smooth Amount', ru: 'Сила сглаживания' },
+      default: 0.45,
+      visibleWhen: { field: 'spatialSmoothingEnabled', equals: true },
+      min: 0,
+      max: 1,
+      step: 0.01,
+    },
+    spatialSmoothingPasses: {
+      type: 'number',
+      label: { en: 'Spatial Smooth Passes', ru: 'Проходы сглаживания' },
+      default: 1,
+      visibleWhen: { field: 'spatialSmoothingEnabled', equals: true },
+      min: 1,
+      max: 4,
+      step: 1,
     },
     taper: {
       type: 'number',
