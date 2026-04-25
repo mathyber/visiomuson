@@ -27,6 +27,7 @@ type ResolvedParams = {
   diskSize: number;
   glowStrength: number;
   colorSplit: number;
+  spectrumPower: number;
 };
 
 type SpectrumStats = {
@@ -178,7 +179,7 @@ export class PulseHaloEffect extends BaseEffect {
     this.stateAdvancedInTick = false;
 
     const settings = resolveParams(params);
-    const spectrumStats = analyzeSpectrum(data);
+    const spectrumStats = analyzeSpectrum(data, settings.spectrumPower);
     const energy = spectrumStats.meanLevel;
     const bass = spectrumStats.lowLevel;
     const resolvedPalette = normalizePalette(palette);
@@ -352,7 +353,7 @@ export class PulseHaloEffect extends BaseEffect {
   private advanceState(data: AudioData, params: EffectParams): void {
     const settings = resolveParams(params);
     const spectrum = data.octaveBands;
-    const spectrumStats = analyzeSpectrum(data);
+    const spectrumStats = analyzeSpectrum(data, settings.spectrumPower);
     const energy = spectrumStats.meanLevel;
     const bass = spectrumStats.lowLevel;
     const air = spectrumStats.highLevel;
@@ -398,9 +399,17 @@ export class PulseHaloEffect extends BaseEffect {
 
     for (let i = 0; i < SEGMENT_COUNT; i++) {
       const segment = SEGMENTS[i];
-      const rawFreq = sampleOctaveSpectrum(spectrum, segment.mirroredTurn);
-      const prevRawFreq = sampleOctaveSpectrum(spectrum, Math.max(0, segment.mirroredTurn - 1 / SEGMENT_COUNT));
-      const nextRawFreq = sampleOctaveSpectrum(spectrum, Math.min(1, segment.mirroredTurn + 1 / SEGMENT_COUNT));
+      const rawFreq = sampleOctaveSpectrum(spectrum, segment.mirroredTurn, settings.spectrumPower);
+      const prevRawFreq = sampleOctaveSpectrum(
+        spectrum,
+        Math.max(0, segment.mirroredTurn - 1 / SEGMENT_COUNT),
+        settings.spectrumPower,
+      );
+      const nextRawFreq = sampleOctaveSpectrum(
+        spectrum,
+        Math.min(1, segment.mirroredTurn + 1 / SEGMENT_COUNT),
+        settings.spectrumPower,
+      );
       const freqValue = Math.pow(rawFreq, 0.78);
       const freqEdge = Math.pow(Math.abs(nextRawFreq - prevRawFreq), 1.08);
       const bandRise = Math.max(0, rawFreq - this.contour[i]);
@@ -456,6 +465,7 @@ function resolveParams(params: EffectParams): ResolvedParams {
     diskSize: clamp(readParamNumber(params, 'diskSize', 22), 12, 35) / 100,
     glowStrength: clamp(readParamNumber(params, 'glowStrength', 1), 0.2, 2.5),
     colorSplit: clamp(readParamNumber(params, 'colorSplit', 1), 0, 2),
+    spectrumPower: clamp(readParamNumber(params, 'spectrumPower', 2.2), 1, 4),
   };
 }
 
@@ -472,12 +482,12 @@ function averageRange(values: Float32Array, start: number, end: number): number 
   return sum / Math.max(1, clampedEnd - clampedStart);
 }
 
-function analyzeSpectrum(data: AudioData): SpectrumStats {
+function analyzeSpectrum(data: AudioData, spectrumPower = 2.2): SpectrumStats {
   const spectrum = data.octaveBands;
   let sum = 0;
   let peak = 0;
   for (let i = 0; i < spectrum.length; i++) {
-    const value = clamp01(spectrum[i] ?? 0);
+    const value = Math.pow(clamp01(spectrum[i] ?? 0), spectrumPower);
     sum += value;
     if (value > peak) peak = value;
   }
@@ -496,12 +506,13 @@ function analyzeSpectrum(data: AudioData): SpectrumStats {
   };
 }
 
-function sampleOctaveSpectrum(spectrum: Float32Array, turn: number): number {
+function sampleOctaveSpectrum(spectrum: Float32Array, turn: number, spectrumPower = 2.2): number {
   const scaled = clamp(turn, 0, 1) * Math.max(0, spectrum.length - 1);
   const idx0 = Math.floor(scaled);
   const idx1 = Math.min(spectrum.length - 1, idx0 + 1);
   const frac = scaled - idx0;
-  return clamp01((spectrum[idx0] ?? 0) * (1 - frac) + (spectrum[idx1] ?? 0) * frac);
+  const raw = clamp01((spectrum[idx0] ?? 0) * (1 - frac) + (spectrum[idx1] ?? 0) * frac);
+  return Math.pow(raw, spectrumPower);
 }
 
 function normalizePalette(palette: string[]): string[] {
@@ -602,6 +613,14 @@ export const pulseHaloEffectDefinition = {
       min: 0,
       max: 0.9,
       step: 0.05,
+    },
+    spectrumPower: {
+      type: 'number',
+      label: { en: 'Spectrum Contrast', ru: 'Контраст спектра' },
+      default: 2.2,
+      min: 1,
+      max: 4,
+      step: 0.1,
     },
     diskSize: {
       type: 'number',

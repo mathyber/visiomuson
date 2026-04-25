@@ -22,6 +22,7 @@ export class SpectrumBars extends BaseEffect {
     const mirrorBars = typeof params.mirrorBars === 'boolean' ? params.mirrorBars : false;
     const cornerRadius = typeof params.cornerRadius === 'number' ? params.cornerRadius : DEFAULT_CORNER_RADIUS;
     const useOctaveBands = typeof params.useOctaveBands === 'boolean' ? params.useOctaveBands : true;
+    const spectrumPower = typeof params.spectrumPower === 'number' ? params.spectrumPower : 2.2;
 
     // Use octave bands (audioMotion-style, 30 bands) by default for musical appearance
     const sourceData = useOctaveBands ? data.octaveBands : data.frequencies;
@@ -42,7 +43,8 @@ export class SpectrumBars extends BaseEffect {
       const idx1 = Math.min(freqIndex + 1, sourceData.length - 1);
       const value0 = sourceData[idx0];
       const value1 = sourceData[idx1];
-      const value = Math.min(1, (value0 * (1 - freqFrac) + value1 * freqFrac) * brightness);
+      const rawValue = value0 * (1 - freqFrac) + value1 * freqFrac;
+      const value = Math.min(1, Math.pow(Math.max(0, rawValue), spectrumPower) * brightness);
 
       if (value <= 0) continue;
 
@@ -160,6 +162,14 @@ export const spectrumBarsEffectDefinition = {
       min: 0,
       max: 0.9,
       step: 0.05,
+    },
+    spectrumPower: {
+      type: 'number',
+      label: { en: 'Spectrum Contrast', ru: 'Контраст спектра' },
+      default: 2.2,
+      min: 1,
+      max: 4,
+      step: 0.1,
     },
     useOctaveBands: {
       type: 'boolean',

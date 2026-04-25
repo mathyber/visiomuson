@@ -21,6 +21,7 @@ export class CircularSpectrum extends BaseEffect {
   ): void {
     const useOctaveBands = typeof params.useOctaveBands === 'boolean' ? params.useOctaveBands : true;
     const rotate = typeof params.rotate === 'boolean' ? params.rotate : true;
+    const spectrumPower = typeof params.spectrumPower === 'number' ? params.spectrumPower : 2.2;
     const sourceData = useOctaveBands ? data.octaveBands : data.frequencies;
     const cx = width / 2;
     const cy = height / 2;
@@ -50,7 +51,8 @@ export class CircularSpectrum extends BaseEffect {
         const freqFrac = freqPos - freqIndex;
         const idx0 = Math.min(freqIndex, sourceData.length - 1);
         const idx1 = Math.min(freqIndex + 1, sourceData.length - 1);
-        const value = Math.min(1, sourceData[idx0] * (1 - freqFrac) + sourceData[idx1] * freqFrac);
+        const rawValue = sourceData[idx0] * (1 - freqFrac) + sourceData[idx1] * freqFrac;
+        const value = Math.min(1, Math.pow(Math.max(0, rawValue), spectrumPower));
 
         if (value <= 0) continue;
 
@@ -155,6 +157,14 @@ export const circularSpectrumEffectDefinition = {
       type: 'boolean',
       label: { en: 'Octave bands (musical)', ru: 'Октавные полосы' },
       default: true,
+    },
+    spectrumPower: {
+      type: 'number',
+      label: { en: 'Spectrum Contrast', ru: 'Контраст спектра' },
+      default: 2.2,
+      min: 1,
+      max: 4,
+      step: 0.1,
     },
     spectrumFloorCut: {
       type: 'number',
