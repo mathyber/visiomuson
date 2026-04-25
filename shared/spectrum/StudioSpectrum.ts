@@ -701,13 +701,29 @@ function mirrorY(value: number, axis: number): number {
 }
 
 function withAlpha(color: string, alpha: number): string {
+  const a = Math.max(0, Math.min(1, alpha));
+
   const rgb = color.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
-  if (!rgb) return color;
-  return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${Math.max(0, Math.min(1, alpha))})`;
+  if (rgb) {
+    return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${a})`;
+  }
+
+  const hex = color.match(/^#?([0-9a-f]{6})$/i);
+  if (hex) {
+    const { r, g, b } = hexToRgb(hex[1]);
+    return `rgba(${r}, ${g}, ${b}, ${a})`;
+  }
+
+  return color;
 }
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } {
-  const clean = hex.replace('#', '');
+  let clean = hex.replace('#', '');
+
+  if (clean.length === 3) {
+    clean = clean.split('').map(ch => ch + ch).join('');
+  }
+
   return {
     r: parseInt(clean.substring(0, 2), 16),
     g: parseInt(clean.substring(2, 4), 16),
