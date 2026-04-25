@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE } from '../shared/audioAnalysis.ts';
-import { applySpectrumFloorCut } from '../shared/renderUtils.ts';
+import { applyAudioSettings, applySpectrumFloorCut } from '../shared/renderUtils.ts';
 
 const SAMPLE_RATE = 48_000;
 const FPS = 30;
@@ -31,6 +31,14 @@ function maxValue(values: Float32Array): number {
     if (values[i] > max) max = values[i];
   }
   return max;
+}
+
+function countValuesAtCeiling(values: Float32Array): number {
+  let count = 0;
+  for (let i = 0; i < values.length; i++) {
+    if (values[i] === 1) count++;
+  }
+  return count;
 }
 
 function maxValueInHzRange(values: Float32Array, startHz: number, endHz: number): number {
@@ -115,6 +123,28 @@ test('spectrum floor cut removes quiet spectral bed while keeping peaks visible'
   assert.ok(
     maxValueInHzRange(data.frequencies, 1300, 1500) > 0.35,
     'expected stronger spectral peak to survive floor trimming',
+  );
+});
+
+test('audio settings boost spectrum without flattening it into a hard ceiling', () => {
+  const raw = analyzeFrameFromSamples(
+    makeMix([[220, 0.45], [660, 0.32], [1400, 0.24]]),
+    SAMPLE_RATE,
+    FPS,
+    1,
+    0,
+    createAnalyzerState(),
+  );
+  const boosted = applyAudioSettings(raw, 3, 0);
+
+  assert.ok(
+    maxValue(boosted.octaveBands) > maxValue(raw.octaveBands),
+    'expected high sensitivity to boost octave band levels',
+  );
+  assert.equal(
+    countValuesAtCeiling(boosted.frequencies),
+    0,
+    'expected high sensitivity to preserve spectral headroom instead of clipping bins to 1',
   );
 });
 

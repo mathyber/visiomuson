@@ -169,28 +169,36 @@ export function buildLayerPostFxFilter(layer: LayerPostFxData): string | null {
 
 /**
  * Return a new AudioData with amplitude-like fields scaled by `sensitivity` and
- * clamped to [0, 1] (waveform stays in [-1, 1]).
+ * bounded to [0, 1] (waveform stays in [-1, 1]).
+ * Spectrum arrays use soft saturation so high sensitivity keeps spectral shape
+ * instead of flattening many bins into the same hard ceiling.
  * When sensitivity === 1 the original object is returned unchanged.
  */
 export function scaleAudioData(data: AudioData, sensitivity: number): AudioData {
   if (sensitivity === 1) return data;
   const s = sensitivity;
   const cl = (v: number) => Math.max(0, Math.min(1, v * s));
+  const scaleSpectrumValue = (v: number) => {
+    const unit = Math.max(0, Math.min(1, v));
+    if (s <= 1) return unit * s;
+    const boosted = unit * s;
+    return Math.max(0, Math.min(1, boosted / (1 + boosted - unit)));
+  };
   const scaleWaveformF32 = (arr: Float32Array) => {
     const out = new Float32Array(arr.length);
     for (let i = 0; i < arr.length; i++) out[i] = Math.max(-1, Math.min(1, arr[i] * s));
     return out;
   };
-  const scaleUnitF32 = (arr: Float32Array) => {
+  const scaleSpectrumF32 = (arr: Float32Array) => {
     const out = new Float32Array(arr.length);
-    for (let i = 0; i < arr.length; i++) out[i] = cl(arr[i]);
+    for (let i = 0; i < arr.length; i++) out[i] = scaleSpectrumValue(arr[i]);
     return out;
   };
   return {
     ...data,
-    frequencies: scaleUnitF32(data.frequencies),
+    frequencies: scaleSpectrumF32(data.frequencies),
     waveform: scaleWaveformF32(data.waveform),
-    octaveBands: scaleUnitF32(data.octaveBands),
+    octaveBands: scaleSpectrumF32(data.octaveBands),
     bass: cl(data.bass), mid: cl(data.mid), treble: cl(data.treble),
     subBass: cl(data.subBass), presence: cl(data.presence), air: cl(data.air),
     energy: cl(data.energy), energySmoothed: cl(data.energySmoothed),
