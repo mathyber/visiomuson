@@ -1135,7 +1135,6 @@ export default function LayersSidebar({
                 <button className="effect-trigger-btn" onClick={() => setSpectrumPickerLayerId(activeLayer.id)}>
                   <span className="effect-trigger-btn-icon">{spectrumStylePreviewData[activeLayer.spectrumStyle ?? 'bars']?.icon}</span>
                   <span className="effect-trigger-btn-name">{spectrumStylePreviewData[activeLayer.spectrumStyle ?? 'bars']?.label[lang]}</span>
-                  <span className="effect-trigger-btn-chevron">в–ѕ</span>
                 </button>
               </>
             ) : (
@@ -1143,7 +1142,6 @@ export default function LayersSidebar({
                 <button className="effect-trigger-btn" onClick={() => setEffectPickerLayerId(activeLayer.id)}>
                   <span className="effect-trigger-btn-icon">{effectLayerPreviewData[activeLayer.effect ?? 'waveform']?.icon}</span>
                   <span className="effect-trigger-btn-name">{effectLayerPreviewData[activeLayer.effect ?? 'waveform']?.label[lang]}</span>
-                  <span className="effect-trigger-btn-chevron">▾</span>
                 </button>
               </>
             )}

@@ -62,7 +62,7 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
       this.rotation = 0;
     }
 
-    const values = buildValues(
+    const rawValues = buildValues(
       spectrum,
       p.sampleCount,
       p.sampleSmoothing,
@@ -70,6 +70,7 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
       p.beatBoost,
       data.isBeat,
     );
+    const values = p.mirror ? mirrorValues(rawValues) : rawValues;
 
     ctx.save();
     ctx.globalAlpha = p.opacity;
@@ -227,26 +228,15 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
       });
 
       if (p.renderMode === 'bars' || p.renderMode === 'bars+line') {
-        const lineGradient = ctx.createLinearGradient(
-          Math.cos(angle) * baseRadius,
-          Math.sin(angle) * baseRadius,
-          Math.cos(angle) * outer,
-          Math.sin(angle) * outer,
-        );
-        lineGradient.addColorStop(0, withAlpha(this.dim(color, 0.3), p.strokeOpacity * 0.5));
-        lineGradient.addColorStop(1, withAlpha(color, p.strokeOpacity));
-        ctx.strokeStyle = lineGradient;
-        ctx.lineWidth = Math.max(1, ((arcSpan * baseRadius) / values.length) * p.barWidthRatio);
-        ctx.beginPath();
+        const angularStep = values.length <= 1 ? arcSpan : arcSpan / values.length;
+        const barThickness = Math.max(1, baseRadius * angularStep * p.barWidthRatio * (1 - p.gapRatio));
+
         if (p.radialDirection === 'out' || p.radialDirection === 'both') {
-          ctx.moveTo(Math.cos(angle) * baseRadius, Math.sin(angle) * baseRadius);
-          ctx.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer);
+          this.drawRadialBar(ctx, angle, baseRadius, outer, barThickness, p.cornerRadius, color, p);
         }
         if (p.radialDirection === 'in' || p.radialDirection === 'both') {
-          ctx.moveTo(Math.cos(angle) * baseRadius, Math.sin(angle) * baseRadius);
-          ctx.lineTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
+          this.drawRadialBar(ctx, angle, baseRadius, inner, barThickness, p.cornerRadius, color, p);
         }
-        ctx.stroke();
       }
 
       if (p.renderMode === 'dots') {
@@ -382,6 +372,33 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
     ctx.fill();
   }
 
+  private drawRadialBar(
+    ctx: Ctx2D,
+    angle: number,
+    fromRadius: number,
+    toRadius: number,
+    thickness: number,
+    cornerRadius: number,
+    color: string,
+    p: ResolvedParams,
+  ): void {
+    const x = Math.min(fromRadius, toRadius);
+    const width = Math.max(1, Math.abs(toRadius - fromRadius));
+    const radius = Math.min(cornerRadius, thickness * 0.5, width * 0.5);
+
+    ctx.save();
+    ctx.rotate(angle);
+
+    const gradient = ctx.createLinearGradient(fromRadius, 0, toRadius, 0);
+    gradient.addColorStop(0, withAlpha(this.dim(color, 0.3), p.strokeOpacity * 0.5));
+    gradient.addColorStop(1, withAlpha(color, p.strokeOpacity));
+    ctx.fillStyle = gradient;
+
+    this.roundedRect(ctx, x, -thickness * 0.5, width, thickness, radius);
+    ctx.fill();
+    ctx.restore();
+  }
+
   private roundedRect(ctx: Ctx2D, x: number, y: number, w: number, h: number, r: number): void {
     const radius = Math.min(r, w / 2, h / 2);
     ctx.beginPath();
@@ -472,6 +489,16 @@ function buildValues(
     let value = center * (1 - smoothing * 0.65) + ((left + center + right) / 3) * (smoothing * 0.65);
     if (isBeat) value *= 1 + beatBoost * 0.15;
     return Math.max(0, Math.min(1, Math.max(minValue, value)));
+  });
+}
+
+function mirrorValues(values: number[]): number[] {
+  const count = values.length;
+  if (count < 2) return values;
+
+  return values.map((value, index) => {
+    const mirroredIndex = count - 1 - index;
+    return index <= mirroredIndex ? value : values[mirroredIndex];
   });
 }
 
