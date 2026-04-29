@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FilePlus, Music, Clock, Trash2 } from 'lucide-react';
+import { FilePlus, Music, Clock, Trash2, Copy } from 'lucide-react';
 import { api, type ProjectSummary } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
@@ -33,6 +33,7 @@ export default function ProjectsTab() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ProjectSummary | null>(null);
+  const [copyingProjectId, setCopyingProjectId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const loadInFlightRef = useRef(false);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
@@ -89,6 +90,19 @@ export default function ProjectsTab() {
     }
   };
 
+  const handleCopyProject = async (project: ProjectSummary) => {
+    if (copyingProjectId) return;
+    setCopyingProjectId(project.id);
+    try {
+      const copied = await api.projects.copy(project.id);
+      navigate(`/projects/${copied.id}`);
+    } catch {
+      showToast(t('projectCopyFailed'), 'error');
+    } finally {
+      setCopyingProjectId(null);
+    }
+  };
+
   return (
     <TabContentBlock
       label="myProjects"
@@ -139,13 +153,26 @@ export default function ProjectsTab() {
                   <Clock size={12} />
                   <span>{formatDate(p.updatedAt)}, {formatTime(p.updatedAt)}</span>
                 </div>
-                <button
-                  className="project-card-delete btn-icon"
-                  title={t('deleteProjectTitle')}
-                  onClick={e => { e.stopPropagation(); setDeleteTarget(p); }}
-                >
-                  <Trash2 size={14} />
-                </button>
+                <div className="project-card-actions">
+                  <button
+                    className="project-card-delete project-card-copy btn-icon"
+                    title={t('copyProjectTitle')}
+                    onClick={e => {
+                      e.stopPropagation();
+                      void handleCopyProject(p);
+                    }}
+                    disabled={Boolean(copyingProjectId)}
+                  >
+                    <Copy size={14} />
+                  </button>
+                  <button
+                    className="project-card-delete btn-icon"
+                    title={t('deleteProjectTitle')}
+                    onClick={e => { e.stopPropagation(); setDeleteTarget(p); }}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
               </div>
             </div>
           ))}

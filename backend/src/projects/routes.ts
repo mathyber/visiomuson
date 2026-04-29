@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
 import { eq, and, sql, desc, lt, or } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { mkdirSync, unlinkSync, existsSync, rmSync, createReadStream, readdirSync, statSync, renameSync } from 'fs';
+import { mkdirSync, unlinkSync, existsSync, rmSync, createReadStream, readdirSync, statSync, renameSync, copyFileSync } from 'fs';
 import { join, extname, basename } from 'path';
 import { pipeline } from 'stream/promises';
 import { createWriteStream } from 'fs';
@@ -143,6 +143,83 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     }
 
     return reply.send({
+      id: project.id,
+      name: project.name,
+      audioFileName: project.audioFileName,
+      isDemoProject: project.isDemoProject,
+      settings: safeParseJson(project.settings),
+      createdAt: project.createdAt,
+      updatedAt: project.updatedAt,
+    });
+  });
+
+  // POST /:id/copy — duplicate project with media files
+  app.post<{ Params: { id: string } }>('/:id/copy', async (request, reply) => {
+    const userId = request.userId!;
+    const source = db
+      .select()
+      .from(projects)
+      .where(and(eq(projects.id, request.params.id), eq(projects.userId, userId)))
+      .get();
+
+    if (!source) {
+      return reply.status(404).send({ error: 'Project not found' });
+    }
+
+    const countRow = db
+      .select({ count: sql<number>`count(*)` })
+      .from(projects)
+      .where(eq(projects.userId, userId))
+      .get();
+    if ((countRow?.count ?? 0) >= config.maxProjectsPerUser) {
+      return reply.status(429).send({
+        error: `Project limit reached (${config.maxProjectsPerUser} per user)`,
+        errorCode: 'PROJECT_QUOTA_EXCEEDED',
+      });
+    }
+
+    const sourceMediaBytes = estimateProjectMediaBytes(userId, source.id, source.audioPath, source.thumbnailPath);
+    if (sourceMediaBytes > 0) {
+      const quota = checkStorageQuota(userId, sourceMediaBytes);
+      if (!quota.ok) {
+        return sendStorageQuotaExceeded(reply, quota);
+      }
+    }
+
+    const id = nanoid();
+    const now = Date.now();
+    const copiedName = buildCopiedProjectName(source.name);
+    const copiedSettings = rewriteProjectImageUrls(safeParseJson(source.settings), source.id, id);
+    const nextAudioPath = source.audioPath ? mapProjectFilePath(userId, source.id, id, source.audioPath) : null;
+    const nextThumbnailPath = source.thumbnailPath ? mapProjectFilePath(userId, source.id, id, source.thumbnailPath) : null;
+
+    const sourceDir = projectUploadsDir(userId, source.id);
+    const targetDir = projectUploadsDir(userId, id);
+    if (existsSync(sourceDir)) {
+      copyDirectoryRecursive(sourceDir, targetDir);
+    }
+
+    db.insert(projects)
+      .values({
+        id,
+        userId,
+        isDemoProject: false,
+        name: copiedName,
+        audioFileName: source.audioFileName,
+        audioPath: nextAudioPath,
+        thumbnailPath: nextThumbnailPath,
+        settings: JSON.stringify(copiedSettings),
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+
+    if (sourceMediaBytes > 0) {
+      applyStorageDelta(userId, { projectMediaBytes: sourceMediaBytes });
+    }
+
+    const project = db.select().from(projects).where(eq(projects.id, id)).get()!;
+    return reply.status(201).send({
       id: project.id,
       name: project.name,
       audioFileName: project.audioFileName,
@@ -656,5 +733,59 @@ function buildSafeInlineContentDisposition(filename: string): string {
 
   const encodedUtf8 = encodeURIComponent(filename);
   return `inline; filename="${asciiFallback}"; filename*=UTF-8''${encodedUtf8}`;
+}
+
+function buildCopiedProjectName(name: string): string {
+  const base = (name || 'Untitled').trim() || 'Untitled';
+  const suffix = ' (copy)';
+  const maxLen = 255;
+  if (base.length + suffix.length <= maxLen) {
+    return `${base}${suffix}`;
+  }
+  return `${base.slice(0, Math.max(0, maxLen - suffix.length)).trimEnd()}${suffix}`;
+}
+
+function mapProjectFilePath(userId: string, sourceProjectId: string, targetProjectId: string, sourcePath: string): string {
+  const sourceRoot = projectUploadsDir(userId, sourceProjectId);
+  const targetRoot = projectUploadsDir(userId, targetProjectId);
+  if (sourcePath.startsWith(sourceRoot)) {
+    return join(targetRoot, sourcePath.slice(sourceRoot.length).replace(/^[/\\]+/, ''));
+  }
+  return sourcePath;
+}
+
+function rewriteProjectImageUrls(value: unknown, sourceProjectId: string, targetProjectId: string): unknown {
+  const from = `/api/projects/${sourceProjectId}/images/`;
+  const to = `/api/projects/${targetProjectId}/images/`;
+
+  const visit = (node: unknown): unknown => {
+    if (typeof node === 'string') {
+      return node.includes(from) ? node.split(from).join(to) : node;
+    }
+    if (Array.isArray(node)) {
+      return node.map(visit);
+    }
+    if (node && typeof node === 'object') {
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(node as Record<string, unknown>)) out[k] = visit(v);
+      return out;
+    }
+    return node;
+  };
+
+  return visit(value);
+}
+
+function copyDirectoryRecursive(sourceDir: string, targetDir: string): void {
+  mkdirSync(targetDir, { recursive: true });
+  for (const entry of readdirSync(sourceDir, { withFileTypes: true })) {
+    const sourcePath = join(sourceDir, entry.name);
+    const targetPath = join(targetDir, entry.name);
+    if (entry.isDirectory()) {
+      copyDirectoryRecursive(sourcePath, targetPath);
+    } else if (entry.isFile()) {
+      copyFileSync(sourcePath, targetPath);
+    }
+  }
 }
 

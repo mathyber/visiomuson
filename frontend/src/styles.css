@@ -3796,8 +3796,14 @@ select:focus {
   gap: 8px;
 }
 
-.project-card-delete {
+.project-card-actions {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.project-card-delete {
   flex-shrink: 0;
   color: var(--text-dim);
   border-color: transparent;
@@ -3808,6 +3814,12 @@ select:focus {
   color: var(--danger);
   border-color: var(--danger);
   background: rgba(255, 68, 102, 0.1);
+}
+
+.project-card-copy:hover:not(:disabled) {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-dim);
 }
 
 .project-card--new {

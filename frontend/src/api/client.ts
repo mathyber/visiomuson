@@ -263,6 +263,8 @@ export const api = {
       request<Project>('/api/projects', { method: 'POST', body: JSON.stringify(data) }),
     update: (id: string, data: Partial<Project>) =>
       request<Project>(`/api/projects/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    copy: (id: string) =>
+      request<Project>(`/api/projects/${id}/copy`, { method: 'POST' }),
     delete: (id: string) => request<void>(`/api/projects/${id}`, { method: 'DELETE' }),
     uploadAudio: (id: string, file: File) => {
       const form = new FormData();
