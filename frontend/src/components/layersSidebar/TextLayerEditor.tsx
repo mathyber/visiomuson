@@ -32,7 +32,6 @@ function FontSelect({ value, onChange }: { value: string; onChange: (family: str
   }, [open]);
 
   const groups = [
-    { labelKey: 'fontGroupSystem' as const, fonts: FONTS.filter(f => f.source === 'system') },
     { labelKey: 'fontGroupBuiltin' as const, fonts: FONTS.filter(f => f.source === 'builtin') },
     { labelKey: 'fontGroupGoogle' as const, fonts: FONTS.filter(f => f.source === 'google') },
   ].filter(g => g.fonts.length > 0);
@@ -77,7 +76,7 @@ export default function TextLayerEditor({ activeLayer, onLayerChange }: Props) {
       <SidebarSection title={t('textStyle')}>
         <div className="sb-slider-row">
           <span className="sb-slider-label"><span>{t('textFont')}</span></span>
-          <FontSelect value={activeLayer.fontFamily ?? 'Arial'} onChange={v => onLayerChange(activeLayer.id, { fontFamily: v })} />
+          <FontSelect value={activeLayer.fontFamily ?? 'Roboto'} onChange={v => onLayerChange(activeLayer.id, { fontFamily: v })} />
         </div>
         <div className="sb-slider-row">
           <span className="sb-slider-label"><span>{t('textSize')}</span><span>{activeLayer.fontSize ?? 64}px</span></span>

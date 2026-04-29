@@ -168,7 +168,7 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
           ...base,
           layerType: 'text' as const,
           text: typeof l.text === 'string' ? l.text : '',
-          fontFamily: typeof l.fontFamily === 'string' ? l.fontFamily : 'Arial',
+          fontFamily: typeof l.fontFamily === 'string' && l.fontFamily.trim().length > 0 ? l.fontFamily.trim() : 'Roboto',
           fontSize: typeof l.fontSize === 'number' ? l.fontSize : 64,
           fontWeight: (l.fontWeight === 'bold' ? 'bold' : 'normal') as 'normal' | 'bold',
           fontStyle: (l.fontStyle === 'italic' ? 'italic' : 'normal') as 'normal' | 'italic',

@@ -175,7 +175,7 @@ export class VisualizerEngine {
   }
 
   private textCacheKey(layer: Layer, lh: number): string {
-    const fontFamily = layer.fontFamily ?? 'Arial';
+    const fontFamily = layer.fontFamily ?? 'Roboto';
     const fontSize = Math.round((layer.fontSize ?? 64) * (lh / 1080));
     const fontReady = document.fonts.check(`${fontSize}px "${fontFamily}"`);
     return JSON.stringify([

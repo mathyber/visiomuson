@@ -387,6 +387,12 @@ type TextMetricsLike = {
   actualBoundingBoxDescent?: number;
 };
 
+function resolveRenderableFontFamily(fontFamily?: string): string {
+  const raw = (fontFamily ?? '').trim();
+  if (!raw) return 'Roboto';
+  return raw;
+}
+
 function forcedSymbolFamilyForChar(ch: string): string | null {
   const cp = ch.codePointAt(0) ?? 0;
   // Miscellaneous Symbols block: includes ☯ (U+262F), ☭ (U+262D), etc.
@@ -476,7 +482,7 @@ export function drawText(
   if (!text) return;
 
   const fontSize = Math.round((layer.fontSize ?? 64) * (h / 1080));
-  const fontFamily = layer.fontFamily ?? 'Arial';
+  const fontFamily = resolveRenderableFontFamily(layer.fontFamily);
   const fontParts: string[] = [];
   if (layer.fontStyle === 'italic') fontParts.push('italic');
   if (layer.fontWeight === 'bold') fontParts.push('bold');

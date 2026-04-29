@@ -34,7 +34,7 @@ export async function ensureFont(family: string, textHint = ''): Promise<void> {
   }
 
   const font = getFontDef(family);
-  if (!font || font.source === 'system') {
+  if (!font) {
     loaded.add(family);
     markCharsLoaded(family, mergedTextHint);
     return;

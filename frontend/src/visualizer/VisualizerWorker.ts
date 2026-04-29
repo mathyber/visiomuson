@@ -42,7 +42,7 @@ const layerPrevAudio = new Map<string, AudioData>();
 let globalPrevAudio: AudioData | null = null;
 
 function textCacheKey(layer: Layer, lh: number): string {
-  const fontFamily = layer.fontFamily ?? 'Arial';
+  const fontFamily = layer.fontFamily ?? 'Roboto';
   return JSON.stringify([
     layer.text, fontFamily, layer.fontSize,
     layer.fontWeight, layer.fontStyle,
@@ -118,7 +118,7 @@ async function syncFonts(newLayers: Layer[]): Promise<void> {
   for (const family of families) {
     if (loadedFonts.has(family) && hasAllChars(family)) continue;
     const font = getFontDef(family);
-    if (!font || font.source === 'system') {
+    if (!font) {
       loadedFonts.add(family);
       markCharsLoaded(family);
       continue;

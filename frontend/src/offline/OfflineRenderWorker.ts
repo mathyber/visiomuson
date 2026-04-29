@@ -126,7 +126,7 @@ async function syncFonts(newLayers: Layer[]): Promise<void> {
   for (const family of families) {
     if (loadedFonts.has(family) && hasAllChars(family)) continue;
     const font = getFontDef(family);
-    if (!font || font.source === 'system') {
+    if (!font) {
       loadedFonts.add(family);
       markCharsLoaded(family);
       continue;

@@ -85,7 +85,7 @@ export function createLayerByType(type: LayerKind): Layer {
       layerType: 'text',
       blendMode: 'source-over',
       text: 'Text',
-      fontFamily: 'Arial',
+      fontFamily: 'Roboto',
       fontSize: 64,
       fontWeight: 'normal',
       textColor: '#ffffff',

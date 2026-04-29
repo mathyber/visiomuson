@@ -3,21 +3,12 @@ import { buildFontTextHint } from '@shared/fontTextHint.js';
 export interface FontDef {
   label: string;
   family: string;
-  source: 'system' | 'builtin' | 'google';
+  source: 'builtin' | 'google';
   builtinFile?: string;   // filename inside /public/fonts/
   googleCssUrl?: string;  // Google Fonts CSS URL
 }
 
 export const FONTS: FontDef[] = [
-  // ── System ────────────────────────────────────────────────
-  { label: 'Arial',           family: 'Arial',           source: 'system' },
-  { label: 'Impact',          family: 'Impact',           source: 'system' },
-  { label: 'Georgia',         family: 'Georgia',          source: 'system' },
-  { label: 'Times New Roman', family: 'Times New Roman',  source: 'system' },
-  { label: 'Courier New',     family: 'Courier New',      source: 'system' },
-  { label: 'Verdana',         family: 'Verdana',          source: 'system' },
-  { label: 'Trebuchet MS',    family: 'Trebuchet MS',     source: 'system' },
-
   // ── Built-in (place .woff2 files in /public/fonts/ — see FONTS.md) ──
   // { label: 'Bebas Neue',  family: 'Bebas Neue',  source: 'builtin', builtinFile: 'BebasNeue-Regular.woff2' },
   // { label: 'Oswald',      family: 'Oswald',      source: 'builtin', builtinFile: 'Oswald-Regular.woff2' },
