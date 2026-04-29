@@ -1,6 +1,5 @@
 import { GlobalFonts } from '@napi-rs/canvas';
 import { buildFontTextHint } from '@shared/fontTextHint.js';
-import { existsSync } from 'node:fs';
 
 /** Google Fonts CSS URL by family name (mirrors frontend fonts list). */
 const GOOGLE_FONTS: Record<string, string> = {
@@ -23,14 +22,7 @@ const GOOGLE_FONTS: Record<string, string> = {
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36';
 
 const loaded = new Set<string>();
-const RENDER_FALLBACK_FONTS = ['Segoe UI Symbol', 'Roboto', 'Noto Sans Symbols', 'Noto Sans Symbols 2'] as const;
-
-function tryRegisterWindowsSegoeSymbol(): void {
-  const windowsFontPath = 'C:\\Windows\\Fonts\\seguisym.ttf';
-  if (!existsSync(windowsFontPath)) return;
-  if (GlobalFonts.has('Segoe UI Symbol')) return;
-  GlobalFonts.registerFromPath(windowsFontPath, 'Segoe UI Symbol');
-}
+const RENDER_FALLBACK_FONTS = ['Roboto', 'Noto Sans Symbols', 'Noto Sans Symbols 2'] as const;
 
 /**
  * Extract the first woff2 URL from the @font-face block that declares the given family.
@@ -74,9 +66,6 @@ async function loadGoogleFont(family: string, textHint: string): Promise<void> {
  * in @napi-rs/canvas's GlobalFonts before rendering begins.
  */
 export async function preloadFonts(layers: Array<{ layerType?: string; fontFamily?: string; text?: string }>): Promise<void> {
-  tryRegisterWindowsSegoeSymbol();
-  if (GlobalFonts.has('Segoe UI Symbol')) loaded.add('Segoe UI Symbol');
-
   const families = new Set<string>();
   let extraText = '';
 

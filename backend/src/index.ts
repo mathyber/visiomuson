@@ -49,10 +49,10 @@ function buildContentSecurityPolicyHeader(): string {
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
-    "font-src 'self' data:",
+    "font-src 'self' data: https://fonts.gstatic.com",
     "media-src 'self' data: blob:",
     "worker-src 'self' blob:",
-    "connect-src 'self'",
+    "connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com",
   ];
   return directives.join('; ');
 }

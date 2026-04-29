@@ -381,10 +381,16 @@ type TextRun = {
   family: string;
 };
 
+type TextMetricsLike = {
+  width: number;
+  actualBoundingBoxAscent?: number;
+  actualBoundingBoxDescent?: number;
+};
+
 function forcedSymbolFamilyForChar(ch: string): string | null {
   const cp = ch.codePointAt(0) ?? 0;
   // Miscellaneous Symbols block: includes ☯ (U+262F), ☭ (U+262D), etc.
-  if (cp >= 0x2600 && cp <= 0x26ff) return 'Segoe UI Symbol';
+  if (cp >= 0x2600 && cp <= 0x26ff) return 'Noto Sans Symbols';
   return null;
 }
 
@@ -405,7 +411,7 @@ function buildTextRuns(line: string, baseFamily: string): TextRun[] {
 }
 
 function buildFontSpec(prefix: string, family: string): string {
-  return `${prefix} "${family}", "Segoe UI Symbol", "Roboto", "Noto Sans Symbols", "Noto Sans Symbols 2", sans-serif`;
+  return `${prefix} "${family}", "Roboto", "Noto Sans Symbols", "Noto Sans Symbols 2", sans-serif`;
 }
 
 function drawLineWithRuns(
@@ -415,24 +421,42 @@ function drawLineWithRuns(
   y: number,
   textAlign: 'left' | 'center' | 'right',
   fontPrefix: string,
+  fontSize: number,
   baseFamily: string,
   mode: 'fill' | 'stroke',
 ): void {
   const runs = buildTextRuns(line, baseFamily);
-  const widths = runs.map((run) => {
+  const widths: number[] = [];
+  let maxAscent = 0;
+  let maxDescent = 0;
+
+  for (const run of runs) {
     c.font = buildFontSpec(fontPrefix, run.family);
-    return c.measureText(run.text).width;
-  });
+    const m = c.measureText(run.text) as TextMetricsLike;
+    widths.push(m.width);
+    const ascent = typeof m.actualBoundingBoxAscent === 'number' ? m.actualBoundingBoxAscent : 0;
+    const descent = typeof m.actualBoundingBoxDescent === 'number' ? m.actualBoundingBoxDescent : 0;
+    if (Number.isFinite(ascent)) maxAscent = Math.max(maxAscent, ascent);
+    if (Number.isFinite(descent)) maxDescent = Math.max(maxDescent, descent);
+  }
+  if (maxAscent <= 0 && maxDescent <= 0) {
+    // Fallback when renderer does not expose actual bounding boxes.
+    maxAscent = fontSize * 0.8;
+    maxDescent = fontSize * 0.2;
+  }
+
   const totalWidth = widths.reduce((sum, width) => sum + width, 0);
   let cursorX = x;
   if (textAlign === 'center') cursorX = x - totalWidth / 2;
   else if (textAlign === 'right') cursorX = x - totalWidth;
 
   c.textAlign = 'left';
+  c.textBaseline = 'alphabetic';
+  const baselineY = y + (maxAscent - maxDescent) / 2;
   for (let i = 0; i < runs.length; i += 1) {
     c.font = buildFontSpec(fontPrefix, runs[i].family);
-    if (mode === 'stroke') c.strokeText(runs[i].text, cursorX, y);
-    else c.fillText(runs[i].text, cursorX, y);
+    if (mode === 'stroke') c.strokeText(runs[i].text, cursorX, baselineY);
+    else c.fillText(runs[i].text, cursorX, baselineY);
     cursorX += widths[i];
   }
 }
@@ -475,7 +499,6 @@ export function drawText(
   }
 
   c.textAlign = textAlign;
-  c.textBaseline = 'middle';
 
   const startY = y - ((lines.length - 1) * lineHeight) / 2;
 
@@ -484,13 +507,13 @@ export function drawText(
     c.lineWidth = Math.max(1, (layer.textStrokeWidth ?? 3) * (h / 1080));
     c.lineJoin = 'round';
     for (let i = 0; i < lines.length; i++) {
-      drawLineWithRuns(c, lines[i], x, startY + i * lineHeight, textAlign, fontPrefix, fontFamily, 'stroke');
+      drawLineWithRuns(c, lines[i], x, startY + i * lineHeight, textAlign, fontPrefix, fontSize, fontFamily, 'stroke');
     }
   }
 
   c.fillStyle = layer.textColor ?? '#ffffff';
   for (let i = 0; i < lines.length; i++) {
-    drawLineWithRuns(c, lines[i], x, startY + i * lineHeight, textAlign, fontPrefix, fontFamily, 'fill');
+    drawLineWithRuns(c, lines[i], x, startY + i * lineHeight, textAlign, fontPrefix, fontSize, fontFamily, 'fill');
   }
 
   const textDecoration = layer.textDecoration ?? 'none';

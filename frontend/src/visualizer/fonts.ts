@@ -44,7 +44,7 @@ export function getFontDef(family: string): FontDef | undefined {
   return FONTS.find(f => f.family === family);
 }
 
-export const RENDER_FALLBACK_FONTS = ['Segoe UI Symbol', 'Roboto', 'Noto Sans Symbols', 'Noto Sans Symbols 2'] as const;
+export const RENDER_FALLBACK_FONTS = ['Roboto', 'Noto Sans Symbols', 'Noto Sans Symbols 2'] as const;
 
 export function collectLayerText(layers: Array<{ layerType?: string; text?: string }>): string {
   let out = '';
@@ -61,7 +61,7 @@ export function buildGoogleFontCssRequestUrl(baseUrl: string, textHint = ''): st
   return `${baseUrl}&text=${encodeURIComponent(mergedText)}`;
 }
 
-/** Extract the first woff2 URL for a requested family from Google Fonts CSS. */
+/** Extract the first font URL for a requested family from Google Fonts CSS. */
 export function parseWoff2Url(css: string, family?: string): string | null {
   if (family) {
     const blocks = css.split('@font-face');
@@ -70,10 +70,10 @@ export function parseWoff2Url(css: string, family?: string): string | null {
       if (braceEnd === -1) continue;
       const content = block.slice(0, braceEnd);
       if (!content.includes(`'${family}'`) && !content.includes(`"${family}"`)) continue;
-      const m = content.match(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+\.woff2)\)/);
+      const m = content.match(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+)\)/);
       if (m) return m[1];
     }
   }
-  const match = css.match(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+\.woff2)\)/);
+  const match = css.match(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+)\)/);
   return match ? match[1] : null;
 }
