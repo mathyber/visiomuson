@@ -215,7 +215,7 @@ function LayersSidebar({
               />
             ),
             effect: <EffectLayerPanel activeLayer={activeLayer} userRole={userRole} commonProps={commonProps!} effectLayerPreviewData={effectLayerPreviewData} onLayerChange={onLayerChange} />,
-            spectrum: <SpectrumLayerPanel activeLayer={activeLayer} commonProps={commonProps!} spectrumStylePreviewData={spectrumStylePreviewData} onLayerChange={onLayerChange} />,
+            spectrum: <SpectrumLayerPanel activeLayer={activeLayer} userRole={userRole} commonProps={commonProps!} spectrumStylePreviewData={spectrumStylePreviewData} onLayerChange={onLayerChange} />,
           }[(activeLayer.layerType ?? 'effect') as 'text' | 'image' | 'shape' | 'effect' | 'spectrum']
         ) : (
           <div className="layers-empty-state">{t('selectLayerToEdit')}</div>
