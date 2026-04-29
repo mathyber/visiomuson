@@ -9,14 +9,12 @@ import { getSpectrumDefaults, getSpectrumStyleCommonDefaults, spectrumStyles } f
 
 interface Props {
   activeLayer: Layer;
-  lang: 'ru' | 'en';
-  t: (key: any) => string;
   commonProps: LayerCommonProps;
   spectrumStylePreviewData: SpectrumStylePreviewData;
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
 }
 
-export default function SpectrumLayerPanel({ activeLayer, lang, t, commonProps, spectrumStylePreviewData, onLayerChange }: Props) {
+export default function SpectrumLayerPanel({ activeLayer, commonProps, spectrumStylePreviewData, onLayerChange }: Props) {
   const [open, setOpen] = useState(false);
   const sections: React.ReactNode[] = [
     <SpectrumCommonSection key="spectrum-common" layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { spectrumCommon: params })} />,
@@ -26,7 +24,7 @@ export default function SpectrumLayerPanel({ activeLayer, lang, t, commonProps, 
   return (
     <>
       <LayerEditorFrame
-        specific={<SpectrumLayerEditor activeLayer={activeLayer} lang={lang} t={t} spectrumStylePreviewData={spectrumStylePreviewData} onOpenSpectrumPicker={() => setOpen(true)} />}
+        specific={<SpectrumLayerEditor activeLayer={activeLayer} spectrumStylePreviewData={spectrumStylePreviewData} onOpenSpectrumPicker={() => setOpen(true)} />}
         sections={sections}
         commonProps={commonProps}
       />

@@ -4,16 +4,14 @@ import TextLayerEditor from './TextLayerEditor.js';
 
 interface Props {
   activeLayer: Layer;
-  t: (key: any) => string;
   commonProps: LayerCommonProps;
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
-  FontSelectComponent: (props: { value: string; onChange: (family: string) => void }) => React.ReactNode;
 }
 
-export default function TextLayerPanel({ activeLayer, t, commonProps, onLayerChange, FontSelectComponent }: Props) {
+export default function TextLayerPanel({ activeLayer, commonProps, onLayerChange }: Props) {
   return (
     <LayerEditorFrame
-      specific={<TextLayerEditor activeLayer={activeLayer} t={t} onLayerChange={onLayerChange} FontSelectComponent={FontSelectComponent} />}
+      specific={<TextLayerEditor activeLayer={activeLayer} onLayerChange={onLayerChange} />}
       sections={[]}
       commonProps={commonProps}
     />

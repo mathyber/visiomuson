@@ -5,22 +5,21 @@ import LayerEditorFrame, { type LayerCommonProps } from './LayerEditorFrame.js';
 import EffectLayerEditor from './EffectLayerEditor.js';
 import EffectPickerModal from '../EffectPickerModal.js';
 import { EffectParamsSection, EffectSpectrumCommonSection } from './LayerDynamicSections.js';
-import { effectUsesSpectrum, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
+import { effectUsesSpectrum, getEffectDefaults, getEffectNamesForRole, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 
 interface Props {
   activeLayer: Layer;
-  lang: 'ru' | 'en';
-  t: (key: any) => string;
+  userRole: 'user' | 'admin';
   commonProps: LayerCommonProps;
   effectLayerPreviewData: EffectLayerPreviewData;
-  visibleEffectNames: EffectName[];
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
 }
 
 export default function EffectLayerPanel({
-  activeLayer, lang, t, commonProps, effectLayerPreviewData, visibleEffectNames, onLayerChange,
+  activeLayer, userRole, commonProps, effectLayerPreviewData, onLayerChange,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const visibleEffectNames = getEffectNamesForRole(userRole);
   const sections: React.ReactNode[] = [
     effectUsesSpectrum((activeLayer.effect ?? 'waveform') as EffectName) ? (
       <EffectSpectrumCommonSection key="effect-spectrum-common" layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectSpectrumCommon: params })} />
@@ -31,7 +30,7 @@ export default function EffectLayerPanel({
   return (
     <>
       <LayerEditorFrame
-        specific={<EffectLayerEditor activeLayer={activeLayer} lang={lang} t={t} effectLayerPreviewData={effectLayerPreviewData} onOpenEffectPicker={() => setOpen(true)} />}
+        specific={<EffectLayerEditor activeLayer={activeLayer} effectLayerPreviewData={effectLayerPreviewData} onOpenEffectPicker={() => setOpen(true)} />}
         sections={sections}
         commonProps={commonProps}
       />

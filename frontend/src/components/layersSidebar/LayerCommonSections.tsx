@@ -4,15 +4,19 @@ import { AudioSidebarSection } from '../AudioSettings.js';
 import { TransformSidebarSection, CropSidebarSection } from '../Transform.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../../visualizer/transform.js';
 import { DEFAULT_PALETTE, getPalette, getPaletteNames } from '../../visualizer/palettes.js';
+import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
+const BLEND_MODES = [
+  { value: 'source-over', labelKey: 'blendNormal' },
+  { value: 'screen', labelKey: 'blendScreen' },
+  { value: 'lighter', labelKey: 'blendLighter' },
+  { value: 'multiply', labelKey: 'blendMultiply' },
+] as const;
 
 interface Props {
   activeLayer: Layer;
-  t: (key: any) => string;
-  paletteEnabled: boolean;
-  blendModes: Array<{ value: string; label: string }>;
   globalSensitivity: number;
   globalSmoothing: number;
   onLayerChange: (id: string, patch: LayerPatch) => void;
@@ -20,13 +24,12 @@ interface Props {
 
 export default function LayerCommonSections({
   activeLayer,
-  t,
-  paletteEnabled,
-  blendModes,
   globalSensitivity,
   globalSmoothing,
   onLayerChange,
 }: Props) {
+  const { t } = useT();
+  const paletteEnabled = activeLayer.layerType === 'effect' || activeLayer.layerType === 'spectrum';
   return (
     <>
       <SidebarSection title={t('layerAppearance')}>
@@ -116,7 +119,7 @@ export default function LayerCommonSections({
           label={t('blendMode')}
           value={activeLayer.blendMode}
           onChange={(value) => onLayerChange(activeLayer.id, { blendMode: value })}
-          options={blendModes.map(m => ({ value: m.value, label: m.label }))}
+          options={BLEND_MODES.map(m => ({ value: m.value, label: t(m.labelKey) }))}
         />
       </SidebarSection>
 

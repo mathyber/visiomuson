@@ -6,9 +6,6 @@ type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<Effe
 
 export interface LayerCommonProps {
   activeLayer: Layer;
-  t: (key: any) => string;
-  paletteEnabled: boolean;
-  blendModes: Array<{ value: string; label: string }>;
   globalSensitivity: number;
   globalSmoothing: number;
   onLayerChange: (id: string, patch: LayerPatch) => void;

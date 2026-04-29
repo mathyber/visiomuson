@@ -1,12 +1,18 @@
 import SidebarSection from '../SidebarSection.js';
 import ToggleSwitch from '../ToggleSwitch.js';
 import { SliderRange, SliderSelect } from '../Sidebar.js';
+import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
+
+const IMAGE_FIT_OPTIONS = [
+  { value: 'contain', labelKey: 'fitContain' },
+  { value: 'cover', labelKey: 'fitCover' },
+  { value: 'fill', labelKey: 'fitFill' },
+  { value: 'none', labelKey: 'fitNone' },
+] as const;
 
 interface Props {
   activeLayer: Layer;
-  t: (key: any) => string;
-  imageFitOptions: Array<{ value: string; label: string }>;
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
   onImageFileInputChange: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
   showImageCompressedNote?: boolean;
@@ -14,12 +20,11 @@ interface Props {
 
 export default function ImageLayerEditor({
   activeLayer,
-  t,
-  imageFitOptions,
   onLayerChange,
   onImageFileInputChange,
   showImageCompressedNote = false,
 }: Props) {
+  const { t } = useT();
   return (
     <>
       <input type="file" accept="image/*" id={`img-upload-${activeLayer.id}`} style={{ display: 'none' }} onChange={onImageFileInputChange} />
@@ -37,7 +42,7 @@ export default function ImageLayerEditor({
           label={t('imageFit')}
           value={activeLayer.fit ?? 'contain'}
           onChange={(value) => onLayerChange(activeLayer.id, { fit: value as Layer['fit'] })}
-          options={imageFitOptions}
+          options={IMAGE_FIT_OPTIONS.map(o => ({ value: o.value, label: t(o.labelKey) }))}
         />
       </SidebarSection>
       <SidebarSection title={t('layerAnimation')}>

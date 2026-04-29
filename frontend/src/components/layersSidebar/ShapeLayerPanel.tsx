@@ -4,9 +4,7 @@ import ShapeLayerEditor from './ShapeLayerEditor.js';
 
 interface Props {
   activeLayer: Layer;
-  t: (key: any) => string;
   commonProps: LayerCommonProps;
-  defaultShapeSize: number;
   shapeAspectLocked: boolean;
   onToggleShapeAspectLock: (checked: boolean) => void;
   onShapeSizeChange: (dimension: 'width' | 'height', value: number) => void;
@@ -15,15 +13,13 @@ interface Props {
 }
 
 export default function ShapeLayerPanel({
-  activeLayer, t, commonProps, defaultShapeSize, shapeAspectLocked, onToggleShapeAspectLock, onShapeSizeChange, onShapeSizeReset, onLayerChange,
+  activeLayer, commonProps, shapeAspectLocked, onToggleShapeAspectLock, onShapeSizeChange, onShapeSizeReset, onLayerChange,
 }: Props) {
   return (
     <LayerEditorFrame
       specific={(
         <ShapeLayerEditor
           activeLayer={activeLayer}
-          t={t}
-          defaultShapeSize={defaultShapeSize}
           shapeAspectLocked={shapeAspectLocked}
           onToggleShapeAspectLock={onToggleShapeAspectLock}
           onShapeSizeChange={onShapeSizeChange}

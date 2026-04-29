@@ -1,12 +1,13 @@
 import SidebarSection from '../SidebarSection.js';
 import ToggleSwitch from '../ToggleSwitch.js';
 import { SliderRange, SliderSelect, SliderValueWithReset } from '../Sidebar.js';
+import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
+
+const DEFAULT_SHAPE_SIZE = 200;
 
 interface Props {
   activeLayer: Layer;
-  t: (key: any) => string;
-  defaultShapeSize: number;
   shapeAspectLocked: boolean;
   onToggleShapeAspectLock: (checked: boolean) => void;
   onShapeSizeChange: (dimension: 'width' | 'height', value: number) => void;
@@ -16,14 +17,13 @@ interface Props {
 
 export default function ShapeLayerEditor({
   activeLayer,
-  t,
-  defaultShapeSize,
   shapeAspectLocked,
   onToggleShapeAspectLock,
   onShapeSizeChange,
   onShapeSizeReset,
   onLayerChange,
 }: Props) {
+  const { t } = useT();
   return (
     <>
       <SidebarSection title={t('shapeKind')}>
@@ -154,8 +154,8 @@ export default function ShapeLayerEditor({
         <div className="sb-slider-row">
           <span className="sb-slider-label">
             <span>{t('shapeWidth')}</span>
-            <SliderValueWithReset
-              value={`${Math.round(activeLayer.shapeGeometry?.width ?? defaultShapeSize)}`}
+              <SliderValueWithReset
+                value={`${Math.round(activeLayer.shapeGeometry?.width ?? DEFAULT_SHAPE_SIZE)}`}
               title={t('resetTransform')}
               onReset={() => onShapeSizeReset('width')}
             />
@@ -166,7 +166,7 @@ export default function ShapeLayerEditor({
             min={1}
             max={5000}
             step={1}
-            value={Math.round(activeLayer.shapeGeometry?.width ?? defaultShapeSize)}
+            value={Math.round(activeLayer.shapeGeometry?.width ?? DEFAULT_SHAPE_SIZE)}
             onChange={(e) => {
               const next = Number.parseInt(e.target.value, 10);
               if (!Number.isFinite(next)) return;
@@ -179,7 +179,7 @@ export default function ShapeLayerEditor({
             <span className="sb-slider-label">
               <span>{t('shapeHeight')}</span>
               <SliderValueWithReset
-                value={`${Math.round(activeLayer.shapeGeometry?.height ?? defaultShapeSize)}`}
+                value={`${Math.round(activeLayer.shapeGeometry?.height ?? DEFAULT_SHAPE_SIZE)}`}
                 title={t('resetTransform')}
                 onReset={() => onShapeSizeReset('height')}
               />
@@ -190,7 +190,7 @@ export default function ShapeLayerEditor({
               min={1}
               max={5000}
               step={1}
-              value={Math.round(activeLayer.shapeGeometry?.height ?? defaultShapeSize)}
+              value={Math.round(activeLayer.shapeGeometry?.height ?? DEFAULT_SHAPE_SIZE)}
               onChange={(e) => {
                 const next = Number.parseInt(e.target.value, 10);
                 if (!Number.isFinite(next)) return;

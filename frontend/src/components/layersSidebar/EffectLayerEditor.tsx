@@ -1,22 +1,20 @@
 import LayerPickerTriggerButton from './LayerPickerTriggerButton.js';
+import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
 import type { EffectLayerPreviewData } from '../Sidebar.js';
 
 interface Props {
   activeLayer: Layer;
-  lang: 'ru' | 'en';
-  t: (key: any) => string;
   effectLayerPreviewData: EffectLayerPreviewData;
   onOpenEffectPicker: () => void;
 }
 
 export default function EffectLayerEditor({
   activeLayer,
-  lang,
-  t,
   effectLayerPreviewData,
   onOpenEffectPicker,
 }: Props) {
+  const { t, lang } = useT();
   return (
     <LayerPickerTriggerButton
       icon={effectLayerPreviewData[activeLayer.effect ?? 'waveform']?.icon ?? '?'}
