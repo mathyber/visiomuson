@@ -1,0 +1,182 @@
+import SidebarSection from '../SidebarSection.js';
+import { SliderRange, SliderSelect, SliderValueWithReset } from '../Sidebar.js';
+import { AudioSidebarSection } from '../AudioSettings.js';
+import { TransformSidebarSection, CropSidebarSection } from '../Transform.js';
+import { DEFAULT_TRANSFORM, type EffectTransform } from '../../visualizer/transform.js';
+import { DEFAULT_PALETTE, getPalette, getPaletteNames } from '../../visualizer/palettes.js';
+import type { Layer } from '../../api/client.js';
+
+type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
+
+interface Props {
+  activeLayer: Layer;
+  t: (key: any) => string;
+  paletteEnabled: boolean;
+  blendModes: Array<{ value: string; label: string }>;
+  globalSensitivity: number;
+  globalSmoothing: number;
+  onLayerChange: (id: string, patch: LayerPatch) => void;
+}
+
+export default function LayerCommonSections({
+  activeLayer,
+  t,
+  paletteEnabled,
+  blendModes,
+  globalSensitivity,
+  globalSmoothing,
+  onLayerChange,
+}: Props) {
+  return (
+    <>
+      <SidebarSection title={t('layerAppearance')}>
+        {paletteEnabled && (
+          <>
+            <select
+              value={activeLayer.palette ?? 'neon'}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (value === 'custom') {
+                  const seeded = (activeLayer.customPalette && activeLayer.customPalette.length > 0)
+                    ? activeLayer.customPalette
+                    : getPalette(activeLayer.palette === 'custom' ? DEFAULT_PALETTE : (activeLayer.palette ?? DEFAULT_PALETTE));
+                  onLayerChange(activeLayer.id, { palette: 'custom', customPalette: seeded });
+                } else {
+                  onLayerChange(activeLayer.id, { palette: value });
+                }
+              }}
+            >
+              {getPaletteNames().map(name => (
+                <option key={name} value={name}>{name.charAt(0).toUpperCase() + name.slice(1)}</option>
+              ))}
+              <option value="custom">{t('customPalette')}</option>
+            </select>
+            {activeLayer.palette === 'custom' && (
+              <div className="custom-palette">
+                <div className="custom-palette-row">
+                  {(activeLayer.customPalette && activeLayer.customPalette.length > 0
+                    ? activeLayer.customPalette
+                    : getPalette(DEFAULT_PALETTE)
+                  ).map((color, colorIdx) => (
+                    <div key={`${activeLayer.id}-color-${colorIdx}`} className="custom-color">
+                      <input
+                        type="color"
+                        value={color}
+                        title={color}
+                        onChange={(e) => {
+                          const base = (activeLayer.customPalette && activeLayer.customPalette.length > 0) ? activeLayer.customPalette : getPalette(DEFAULT_PALETTE);
+                          const next = [...base];
+                          next[colorIdx] = e.target.value;
+                          onLayerChange(activeLayer.id, { customPalette: next });
+                        }}
+                      />
+                      <button
+                        className="color-remove"
+                        disabled={(activeLayer.customPalette?.length ?? 0) <= 1}
+                        onClick={() => {
+                          const base = activeLayer.customPalette ?? getPalette(DEFAULT_PALETTE);
+                          if (base.length <= 1) return;
+                          onLayerChange(activeLayer.id, { customPalette: base.filter((_, i) => i !== colorIdx) });
+                        }}
+                      >
+                        ?
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    className="color-add"
+                    onClick={() => {
+                      const base = activeLayer.customPalette ?? getPalette(DEFAULT_PALETTE);
+                      onLayerChange(activeLayer.id, { customPalette: [...base, '#ffffff'] });
+                    }}
+                  >
+                    + {t('addColor')}
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+        <SliderRange
+          label={t('opacity')}
+          valueDisplay={(
+            <SliderValueWithReset
+              value={`${Math.round(activeLayer.opacity * 100)}%`}
+              title={t('resetTransform')}
+              onReset={() => onLayerChange(activeLayer.id, { opacity: 1 })}
+            />
+          )}
+          min={0}
+          max={1}
+          step={0.05}
+          value={activeLayer.opacity}
+          onChange={(value) => onLayerChange(activeLayer.id, { opacity: value })}
+        />
+        <SliderSelect
+          label={t('blendMode')}
+          value={activeLayer.blendMode}
+          onChange={(value) => onLayerChange(activeLayer.id, { blendMode: value })}
+          options={blendModes.map(m => ({ value: m.value, label: m.label }))}
+        />
+      </SidebarSection>
+
+      <SidebarSection title={t('layerPostFx')}>
+        <SliderRange
+          label={t('postFxBlur')}
+          valueDisplay={(
+            <SliderValueWithReset
+              value={`${(activeLayer.postFx?.blurPx ?? 0).toFixed(1)}px`}
+              title={t('resetTransform')}
+              onReset={() => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), blurPx: 0 } })}
+            />
+          )}
+          min={0}
+          max={64}
+          step={0.5}
+          value={activeLayer.postFx?.blurPx ?? 0}
+          onChange={(value) => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), blurPx: value } })}
+        />
+        <SliderRange
+          label={t('postFxBrightness')}
+          valueDisplay={(
+            <SliderValueWithReset
+              value={`${Math.round((activeLayer.postFx?.brightness ?? 1) * 100)}%`}
+              title={t('resetTransform')}
+              onReset={() => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), brightness: 1 } })}
+            />
+          )}
+          min={0}
+          max={3}
+          step={0.05}
+          value={activeLayer.postFx?.brightness ?? 1}
+          onChange={(value) => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), brightness: value } })}
+        />
+      </SidebarSection>
+
+      <AudioSidebarSection
+        sensitivity={activeLayer.layerSensitivity ?? globalSensitivity}
+        smoothing={activeLayer.layerSmoothing ?? globalSmoothing}
+        defaultSensitivity={globalSensitivity}
+        defaultSmoothing={globalSmoothing}
+        onSensitivityChange={(value) => onLayerChange(activeLayer.id, {
+          layerSensitivity: Math.abs(value - globalSensitivity) <= 1e-6 ? undefined : value,
+        })}
+        onSmoothingChange={(value) => onLayerChange(activeLayer.id, {
+          layerSmoothing: Math.abs(value - globalSmoothing) <= 1e-6 ? undefined : value,
+        })}
+      />
+
+      <TransformSidebarSection
+        transform={{ ...DEFAULT_TRANSFORM, ...(activeLayer.transform ?? {}) } as EffectTransform}
+        onChange={(patch) => onLayerChange(activeLayer.id, { transform: { ...patch } })}
+        label='layerTransform'
+      />
+
+      <CropSidebarSection
+        crop={activeLayer}
+        onChange={(patch) => onLayerChange(activeLayer.id, { ...patch })}
+        label='layerCrop'
+      />
+    </>
+  );
+}

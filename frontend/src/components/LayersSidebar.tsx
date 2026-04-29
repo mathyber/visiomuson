@@ -2,43 +2,29 @@
 import imageCompression from 'browser-image-compression';
 import { FONTS } from '../visualizer/fonts.js';
 import { ensureFont } from '../visualizer/fontLoader.js';
-import { getPaletteNames, getPalette, DEFAULT_PALETTE } from '../visualizer/palettes.js';
+import { getPalette, DEFAULT_PALETTE } from '../visualizer/palettes.js';
 import { useT } from '../i18n/index.js';
 import { useToast } from './Toast.js';
-import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
-import SidebarSection from './SidebarSection.js';
-import SchemaParamsPanel from './SchemaParamsPanel.js';
-import EffectPickerModal from './EffectPickerModal.js';
-import SpectrumPickerModal, { type SpectrumStylePreviewData } from './SpectrumPickerModal.js';
+import type { EffectTransform } from '../visualizer/transform.js';
+import type { SpectrumStylePreviewData } from './SpectrumPickerModal.js';
 import type { Layer } from '../api/client.js';
 import {
   EFFECT_REGISTRY,
-  effectUsesSpectrum,
   effectNames,
-  getEffectDefaults,
   getEffectNamesForRole,
-  getEffectSchema,
-  getEffectSpectrumCommonDefaults,
-  getEffectSpectrumCommonSchema,
-  type EffectName,
 } from '@shared/effects/registry.js';
 import {
   SPECTRUM_REGISTRY,
-  getSpectrumCommonSchema,
-  getSpectrumDefaults,
-  getSpectrumStyleCommonDefaults,
-  getSpectrumSchema,
   spectrumStyles,
-  type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
-import { SliderRange, SliderSelect, SliderValueWithReset } from './Sidebar.js';
 import type { Bias, EffectLayerPreviewData } from './Sidebar.js';
-import { CropSidebarSection, TransformSidebarSection } from './Transform.js';
-import { AudioSidebarSection } from './AudioSettings.js';
 import LayersListSection from './layersSidebar/LayersListSection.js';
-import SpectrumProcessingPanel from './layersSidebar/SpectrumProcessingPanel.js';
-import LayerSpecificEditor from './layersSidebar/LayerSpecificEditor.js';
-import ShapeLayerEditor from './layersSidebar/ShapeLayerEditor.js';
+import { type LayerCommonProps } from './layersSidebar/LayerEditorFrame.js';
+import TextLayerPanel from './layersSidebar/TextLayerPanel.js';
+import ImageLayerPanel from './layersSidebar/ImageLayerPanel.js';
+import ShapeLayerPanel from './layersSidebar/ShapeLayerPanel.js';
+import EffectLayerPanel from './layersSidebar/EffectLayerPanel.js';
+import SpectrumLayerPanel from './layersSidebar/SpectrumLayerPanel.js';
 import { getLayerDisplayName, getLayerTypeLabel } from './layersSidebar/layerPresentation.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
@@ -161,88 +147,6 @@ function FontSelect({ value, onChange }: { value: string; onChange: (family: str
   );
 }
 
-function EffectParamsPanel({
-  layer,
-  onChange,
-}: {
-  layer: Layer;
-  onChange: (params: Record<string, unknown>) => void;
-}) {
-  const { t } = useT();
-  const effectName = (layer.effect ?? 'waveform') as EffectName;
-  const schema = getEffectSchema(effectName);
-  if (!schema || Object.keys(schema).length === 0) return null;
-
-  const current = { ...getEffectDefaults(effectName), ...layer.effectParams };
-  return <SchemaParamsPanel title={t('effectParameters')} schema={schema} current={current} onChange={onChange} resetTitle={t('resetTransform')} />;
-}
-
-function SpectrumParamsPanel({
-  layer,
-  onChange,
-}: {
-  layer: Layer;
-  onChange: (params: Record<string, unknown>) => void;
-}) {
-  const { t } = useT();
-  const style = (layer.spectrumStyle ?? 'bars') as SpectrumStyle;
-  const schema = getSpectrumSchema(style);
-  if (!schema || Object.keys(schema).length === 0) return null;
-
-  const current = { ...getSpectrumDefaults(style), ...layer.spectrumParams };
-  return <SchemaParamsPanel title={t('spectrumParameters')} schema={schema} current={current} onChange={onChange} resetTitle={t('resetTransform')} />;
-}
-
-function EffectSpectrumCommonPanel({
-  layer,
-  onChange,
-}: {
-  layer: Layer;
-  onChange: (params: NonNullable<Layer['effectSpectrumCommon']>) => void;
-}) {
-  const { lang, t } = useT();
-  const effectName = (layer.effect ?? 'waveform') as EffectName;
-  const schema = getEffectSpectrumCommonSchema(effectName);
-  if (!schema) return null;
-
-  const current = { ...getEffectSpectrumCommonDefaults(effectName), ...(layer.effectSpectrumCommon ?? {}) };
-  return (
-    <SpectrumProcessingPanel
-      lang={lang}
-      title={t('spectrumProcessing')}
-      resetTitle={t('resetTransform')}
-      schema={schema}
-      current={current}
-      onResetParam={(key, defaultValue) => onChange({ ...current, [key]: defaultValue })}
-      onChangeParam={(key, value) => onChange({ ...current, [key]: value })}
-    />
-  );
-}
-
-function SpectrumCommonPanel({
-  layer,
-  onChange,
-}: {
-  layer: Layer;
-  onChange: (params: NonNullable<Layer['spectrumCommon']>) => void;
-}) {
-  const { lang, t } = useT();
-  const style = (layer.spectrumStyle ?? 'bars') as SpectrumStyle;
-  const schema = getSpectrumCommonSchema();
-  const current = { ...getSpectrumStyleCommonDefaults(style), ...(layer.spectrumCommon ?? {}) };
-  return (
-    <SpectrumProcessingPanel
-      lang={lang}
-      title={t('spectrumProcessing')}
-      resetTitle={t('resetTransform')}
-      schema={schema}
-      current={current}
-      onResetParam={(key, defaultValue) => onChange({ ...current, [key]: defaultValue })}
-      onChangeParam={(key, value) => onChange({ ...current, [key]: value })}
-    />
-  );
-}
-
 interface Props {
   layers: Layer[];
   globalSensitivity: number;
@@ -270,8 +174,6 @@ export default function LayersSidebar({
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
   const compressNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [compressNoticeLayerId, setCompressNoticeLayerId] = useState<string | null>(null);
-  const [effectPickerLayerId, setEffectPickerLayerId] = useState<string | null>(null);
-  const [spectrumPickerLayerId, setSpectrumPickerLayerId] = useState<string | null>(null);
   const [shapeAspectLocks, setShapeAspectLocks] = useState<Record<string, boolean>>({});
   const addPendingRef = useRef(false);
   const [splitPercent, setSplitPercent] = useState<number>(() => {
@@ -380,6 +282,16 @@ export default function LayersSidebar({
     }
   }, [activeLayer, onImageUpload, showToast, t]);
 
+  const commonProps: LayerCommonProps | null = activeLayer ? {
+    activeLayer,
+    t,
+    paletteEnabled: ['effect', 'spectrum'].includes(activeLayer.layerType ?? ''),
+    blendModes: BLEND_MODES.map(m => ({ value: m.value, label: t(m.labelKey) })),
+    globalSensitivity,
+    globalSmoothing,
+    onLayerChange: (id, patch) => onLayerChange(id, patch),
+  } : null;
+
   return (
     <div id="right-sidebar" ref={containerRef} onMouseDown={e => e.stopPropagation()}>
 
@@ -423,11 +335,32 @@ export default function LayersSidebar({
           </span>
         </div>
         {activeLayer ? (
-          <div className="layer-body">
-            {activeLayer.layerType === 'shape' ? (
-              <ShapeLayerEditor
+          {
+            text: (
+              <TextLayerPanel
                 activeLayer={activeLayer}
                 t={t}
+                commonProps={commonProps!}
+                onLayerChange={(id, patch) => onLayerChange(id, patch)}
+                FontSelectComponent={({ value, onChange }) => <FontSelect value={value} onChange={onChange} />}
+              />
+            ),
+            image: (
+              <ImageLayerPanel
+                activeLayer={activeLayer}
+                t={t}
+                commonProps={commonProps!}
+                imageFitOptions={IMAGE_FIT_OPTIONS.map(o => ({ value: o.value, label: t(o.labelKey) }))}
+                onLayerChange={(id, patch) => onLayerChange(id, patch)}
+                onImageFileInputChange={handleImageLayerFileInputChange}
+                showImageCompressedNote={compressNoticeLayerId === activeLayer.id}
+              />
+            ),
+            shape: (
+              <ShapeLayerPanel
+                activeLayer={activeLayer}
+                t={t}
+                commonProps={commonProps!}
                 defaultShapeSize={DEFAULT_SHAPE_SIZE}
                 shapeAspectLocked={shapeAspectLocked}
                 onToggleShapeAspectLock={(checked) => setShapeAspectLocks(prev => ({ ...prev, [activeLayer.id]: checked }))}
@@ -435,240 +368,33 @@ export default function LayersSidebar({
                 onShapeSizeReset={handleShapeSizeReset}
                 onLayerChange={(id, patch) => onLayerChange(id, patch)}
               />
-            ) : (
-              <LayerSpecificEditor
+            ),
+            effect: (
+              <EffectLayerPanel
                 activeLayer={activeLayer}
                 lang={lang}
                 t={t}
+                commonProps={commonProps!}
                 effectLayerPreviewData={effectLayerPreviewData}
-                spectrumStylePreviewData={spectrumStylePreviewData}
-                imageFitOptions={IMAGE_FIT_OPTIONS.map(o => ({ value: o.value, label: t(o.labelKey) }))}
+                visibleEffectNames={visibleEffectNames}
                 onLayerChange={(id, patch) => onLayerChange(id, patch)}
-                onImageFileInputChange={handleImageLayerFileInputChange}
-                showImageCompressedNote={compressNoticeLayerId === activeLayer.id}
-                onOpenSpectrumPicker={() => setSpectrumPickerLayerId(activeLayer.id)}
-                onOpenEffectPicker={() => setEffectPickerLayerId(activeLayer.id)}
-                FontSelectComponent={({ value, onChange }) => <FontSelect value={value} onChange={onChange} />}
               />
-            )}
-
-            <SidebarSection title={t('layerAppearance')}>
-              {(activeLayer.layerType === 'effect' || activeLayer.layerType === 'spectrum') && (
-                <>
-                  <select value={activeLayer.palette ?? 'neon'} onChange={(e) => {
-                    const value = e.target.value;
-                    if (value === 'custom') {
-                      const seeded = (activeLayer.customPalette && activeLayer.customPalette.length > 0)
-                        ? activeLayer.customPalette
-                        : getPalette(activeLayer.palette === 'custom' ? DEFAULT_PALETTE : (activeLayer.palette ?? DEFAULT_PALETTE));
-                      onLayerChange(activeLayer.id, { palette: 'custom', customPalette: seeded });
-                    } else {
-                      onLayerChange(activeLayer.id, { palette: value });
-                    }
-                  }}>
-                    {getPaletteNames().map(name => (
-                      <option key={name} value={name}>{name.charAt(0).toUpperCase() + name.slice(1)}</option>
-                    ))}
-                    <option value="custom">{t('customPalette')}</option>
-                  </select>
-                  {activeLayer.palette === 'custom' && (
-                    <div className="custom-palette">
-                      <div className="custom-palette-row">
-                        {(activeLayer.customPalette && activeLayer.customPalette.length > 0
-                          ? activeLayer.customPalette
-                          : getPalette(DEFAULT_PALETTE)
-                        ).map((color, colorIdx) => (
-                          <div key={`${activeLayer.id}-color-${colorIdx}`} className="custom-color">
-                            <input type="color" value={color} title={color}
-                              onChange={(e) => {
-                                const base = (activeLayer.customPalette && activeLayer.customPalette.length > 0) ? activeLayer.customPalette : getPalette(DEFAULT_PALETTE);
-                                const next = [...base];
-                                next[colorIdx] = e.target.value;
-                                onLayerChange(activeLayer.id, { customPalette: next });
-                              }}
-                            />
-                            <button className="color-remove" disabled={(activeLayer.customPalette?.length ?? 0) <= 1}
-                              onClick={() => {
-                                const base = activeLayer.customPalette ?? getPalette(DEFAULT_PALETTE);
-                                if (base.length <= 1) return;
-                                onLayerChange(activeLayer.id, { customPalette: base.filter((_, i) => i !== colorIdx) });
-                              }}
-                            >?</button>
-                          </div>
-                        ))}
-                        <button className="color-add" onClick={() => {
-                          const base = activeLayer.customPalette ?? getPalette(DEFAULT_PALETTE);
-                          onLayerChange(activeLayer.id, { customPalette: [...base, '#ffffff'] });
-                        }}>+ {t('addColor')}</button>
-                      </div>
-                    </div>
-                  )}
-                </>
-              )}
-              <SliderRange label={t('opacity')} valueDisplay={
-                <SliderValueWithReset
-                  value={`${Math.round(activeLayer.opacity * 100)}%`}
-                  title={t('resetTransform')}
-                  onReset={() => onLayerChange(activeLayer.id, { opacity: 1 })}
-                />
-              }
-                min={0} max={1} step={0.05} value={activeLayer.opacity}
-                onChange={(value) => onLayerChange(activeLayer.id, { opacity: value })}
+            ),
+            spectrum: (
+              <SpectrumLayerPanel
+                activeLayer={activeLayer}
+                lang={lang}
+                t={t}
+                commonProps={commonProps!}
+                spectrumStylePreviewData={spectrumStylePreviewData}
+                onLayerChange={(id, patch) => onLayerChange(id, patch)}
               />
-              <SliderSelect label={t('blendMode')} value={activeLayer.blendMode}
-                onChange={(value) => onLayerChange(activeLayer.id, { blendMode: value })}
-                options={BLEND_MODES.map(m => ({ value: m.value, label: t(m.labelKey) }))}
-              />
-            </SidebarSection>
-
-            <SidebarSection title={t('layerPostFx')}>
-              <SliderRange
-                label={t('postFxBlur')}
-                valueDisplay={
-                  <SliderValueWithReset
-                    value={`${(activeLayer.postFx?.blurPx ?? 0).toFixed(1)}px`}
-                    title={t('resetTransform')}
-                    onReset={() =>
-                      onLayerChange(activeLayer.id, {
-                        postFx: { ...(activeLayer.postFx ?? {}), blurPx: 0 },
-                      })
-                    }
-                  />
-                }
-                min={0}
-                max={64}
-                step={0.5}
-                value={activeLayer.postFx?.blurPx ?? 0}
-                onChange={(value) =>
-                  onLayerChange(activeLayer.id, {
-                    postFx: { ...(activeLayer.postFx ?? {}), blurPx: value },
-                  })
-                }
-              />
-              <SliderRange
-                label={t('postFxBrightness')}
-                valueDisplay={
-                  <SliderValueWithReset
-                    value={`${Math.round((activeLayer.postFx?.brightness ?? 1) * 100)}%`}
-                    title={t('resetTransform')}
-                    onReset={() =>
-                      onLayerChange(activeLayer.id, {
-                        postFx: { ...(activeLayer.postFx ?? {}), brightness: 1 },
-                      })
-                    }
-                  />
-                }
-                min={0}
-                max={3}
-                step={0.05}
-                value={activeLayer.postFx?.brightness ?? 1}
-                onChange={(value) =>
-                  onLayerChange(activeLayer.id, {
-                    postFx: { ...(activeLayer.postFx ?? {}), brightness: value },
-                  })
-                }
-              />
-            </SidebarSection>
-
-            {activeLayer.layerType === 'effect' && (
-              effectUsesSpectrum((activeLayer.effect ?? 'waveform') as EffectName) && (
-                <EffectSpectrumCommonPanel
-                  layer={activeLayer}
-                  onChange={(params) => onLayerChange(activeLayer.id, { effectSpectrumCommon: params })}
-                />
-              )
-            )}
-
-            {activeLayer.layerType === 'effect' && (
-              <EffectParamsPanel
-                layer={activeLayer}
-                onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })}
-              />
-            )}
-
-            {activeLayer.layerType === 'spectrum' && (
-              <SpectrumCommonPanel
-                layer={activeLayer}
-                onChange={(params) => onLayerChange(activeLayer.id, { spectrumCommon: params })}
-              />
-            )}
-
-            {activeLayer.layerType === 'spectrum' && (
-              <SpectrumParamsPanel
-                layer={activeLayer}
-                onChange={(params) => onLayerChange(activeLayer.id, { spectrumParams: params })}
-              />
-            )}
-
-            <AudioSidebarSection
-              sensitivity={activeLayer.layerSensitivity ?? globalSensitivity}
-              smoothing={activeLayer.layerSmoothing ?? globalSmoothing}
-              defaultSensitivity={globalSensitivity}
-              defaultSmoothing={globalSmoothing}
-              onSensitivityChange={(value) => onLayerChange(activeLayer.id, {
-                layerSensitivity: Math.abs(value - globalSensitivity) <= 1e-6 ? undefined : value,
-              })}
-              onSmoothingChange={(value) => onLayerChange(activeLayer.id, {
-                layerSmoothing: Math.abs(value - globalSmoothing) <= 1e-6 ? undefined : value,
-              })}
-            />
-
-            <TransformSidebarSection
-              transform={activeLayer.transform ?? DEFAULT_TRANSFORM}
-              onChange={(patch) => onLayerChange(activeLayer.id, { transform: { ...patch } })}
-              label='layerTransform'
-            />
-
-            <CropSidebarSection
-              crop={activeLayer}
-              onChange={(patch) => onLayerChange(activeLayer.id, { ...patch })}
-              label='layerCrop'
-            />
-          </div>
+            ),
+          }[(activeLayer.layerType ?? 'effect') as 'text' | 'image' | 'shape' | 'effect' | 'spectrum']
         ) : (
           <div className="layers-empty-state">{t('selectLayerToEdit')}</div>
         )}
       </div>
-
-      {/* -- Effect picker modal -- */}
-      {effectPickerLayerId !== null && (() => {
-        const pickerLayer = layers.find(l => l.id === effectPickerLayerId);
-        if (!pickerLayer) return null;
-        return (
-          <EffectPickerModal
-            current={pickerLayer.effect ?? 'waveform'}
-            paletteName={pickerLayer.palette ?? 'neon'}
-            customPalette={pickerLayer.customPalette}
-            effectNames={visibleEffectNames}
-            onSelect={name => onLayerChange(effectPickerLayerId, {
-              effect: name,
-              effectSpectrumCommon: effectUsesSpectrum(name) ? getEffectSpectrumCommonDefaults(name) : undefined,
-              effectParams: getEffectDefaults(name),
-            })}
-            onClose={() => setEffectPickerLayerId(null)}
-            effectLayerPreviewData={effectLayerPreviewData}
-          />
-        );
-      })()}
-      {spectrumPickerLayerId !== null && (() => {
-        const pickerLayer = layers.find(l => l.id === spectrumPickerLayerId);
-        if (!pickerLayer) return null;
-        return (
-          <SpectrumPickerModal
-            current={pickerLayer.spectrumStyle ?? 'bars'}
-            paletteName={pickerLayer.palette ?? 'neon'}
-            customPalette={pickerLayer.customPalette}
-            spectrumStyles={spectrumStyles}
-            onSelect={style => onLayerChange(spectrumPickerLayerId, {
-              spectrumStyle: style,
-              spectrumCommon: getSpectrumStyleCommonDefaults(style),
-              spectrumParams: getSpectrumDefaults(style),
-            })}
-            onClose={() => setSpectrumPickerLayerId(null)}
-            spectrumPreviewData={spectrumStylePreviewData}
-          />
-        );
-      })()}
     </div>
   );
 }
