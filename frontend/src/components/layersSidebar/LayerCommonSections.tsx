@@ -81,9 +81,7 @@ export default function LayerCommonSections({
                           if (base.length <= 1) return;
                           onLayerChange(activeLayer.id, { customPalette: base.filter((_, i) => i !== colorIdx) });
                         }}
-                      >
-                        ?
-                      </button>
+                      >x</button>
                     </div>
                   ))}
                   <button

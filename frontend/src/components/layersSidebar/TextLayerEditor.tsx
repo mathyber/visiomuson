@@ -45,7 +45,7 @@ function FontSelect({ value, onChange }: { value: string; onChange: (family: str
       <button className="font-select-trigger" onClick={() => setOpen(o => !o)} style={{ fontFamily: value }}>
         <span className="sb-font-preview" style={{ fontFamily: value }}>Aa</span>
         <span className="font-select-trigger-label">{currentFont?.label ?? value}</span>
-        <span className="font-select-chevron">?</span>
+        <span className="font-select-chevron">▾</span>
       </button>
       {open && (
         <div className="font-select-dropdown">
