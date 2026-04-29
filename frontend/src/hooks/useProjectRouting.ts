@@ -65,6 +65,10 @@ export function useProjectRouting({
     if (authLoading) return;
     if (!user) return;
     if (!projectId) return;
+    if (currentProject?.id === projectId) {
+      urlProjectAttemptedRef.current = true;
+      return;
+    }
 
     urlProjectAttemptedRef.current = true;
     onProjectLoadingChange?.(true);
@@ -72,5 +76,5 @@ export function useProjectRouting({
       .then((project) => onProjectLoad(project))
       .catch(() => navigate('/new', { replace: true }))
       .finally(() => onProjectLoadingChange?.(false));
-  }, [authLoading, user, projectId, demoProjectId, canEditDemoProject, onProjectLoad, onProjectLoadingChange, onDemoModeChange, navigate]);
+  }, [authLoading, user, projectId, demoProjectId, canEditDemoProject, onProjectLoad, onProjectLoadingChange, onDemoModeChange, navigate, currentProject]);
 }

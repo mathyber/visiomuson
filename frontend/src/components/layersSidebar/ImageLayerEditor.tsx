@@ -1,8 +1,10 @@
+import { useRef } from 'react';
 import SidebarSection from '../SidebarSection.js';
 import ToggleSwitch from '../ToggleSwitch.js';
 import { SliderRange, SliderSelect } from '../Sidebar.js';
 import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
+import Loader from '../Loader.js';
 
 const IMAGE_FIT_OPTIONS = [
   { value: 'contain', labelKey: 'fitContain' },
@@ -16,6 +18,7 @@ interface Props {
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
   onImageFileInputChange: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
   showImageCompressedNote?: boolean;
+  isImageProcessing?: boolean;
 }
 
 export default function ImageLayerEditor({
@@ -23,19 +26,35 @@ export default function ImageLayerEditor({
   onLayerChange,
   onImageFileInputChange,
   showImageCompressedNote = false,
+  isImageProcessing = false,
 }: Props) {
   const { t } = useT();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   return (
     <>
-      <input type="file" accept="image/*" id={`img-upload-${activeLayer.id}`} style={{ display: 'none' }} onChange={onImageFileInputChange} />
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        id={`img-upload-${activeLayer.id}`}
+        style={{ display: 'none' }}
+        onChange={onImageFileInputChange}
+      />
       {activeLayer.imageDataUrl && (
         <div className="sb-image-preview-wrap">
           <img src={activeLayer.imageDataUrl} alt={activeLayer.imageName ?? ''} className="sb-image-preview" />
         </div>
       )}
-      <label htmlFor={`img-upload-${activeLayer.id}`} className="btn-full sb-upload-label">
-        {activeLayer.imageName ?? t('uploadImage')}
-      </label>
+      <button
+        type="button"
+        className="btn-full sb-upload-label"
+        disabled={isImageProcessing}
+        onClick={() => fileInputRef.current?.click()}
+      >
+        {isImageProcessing
+          ? <Loader compact label={t('loading')} />
+          : (activeLayer.imageName ?? t('uploadImage'))}
+      </button>
       {showImageCompressedNote && <div className="image-compress-note">{t('imageCompressed')}</div>}
       <SidebarSection title={t('imageDisplay')}>
         <SliderSelect
