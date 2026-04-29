@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type RefObject } from 'react';
+import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
 import type { Layer, RenderSettings, User } from '../api/client.js';
 import type { EffectTransform } from '../visualizer/transform.js';
 import type { AudioSourceManager } from '../audio/AudioSourceManager.js';
@@ -323,27 +323,41 @@ export function useRenderAndRecording(params: Params) {
     }
   }, [stopRecording, startRecording, recorderRef]);
 
-  const { width, height } = buildRenderSize(aspectRatio, exportResolution);
-  const renderLayers = layers.filter((layer) => layer.visible !== false);
-  const serverVideoBitrate = recordQuality !== 'auto'
-    ? (QUALITY_BITRATES[exportResolution]?.[recordQuality] ?? 8_000_000)
-    : 8_000_000;
+  const renderSettings: RenderSettings = useMemo(() => {
+    const { width, height } = buildRenderSize(aspectRatio, exportResolution);
+    const renderLayers = layers.filter((layer) => layer.visible !== false);
+    const serverVideoBitrate = recordQuality !== 'auto'
+      ? (QUALITY_BITRATES[exportResolution]?.[recordQuality] ?? 8_000_000)
+      : 8_000_000;
 
-  const renderSettings: RenderSettings = {
-    layers: renderLayers,
-    transform: transform as unknown as Record<string, unknown>,
+    return {
+      layers: renderLayers,
+      transform: transform as unknown as Record<string, unknown>,
+      backgroundColor,
+      sensitivity,
+      smoothing,
+      beatMinLevel,
+      resolution: exportResolution,
+      fps: serverExportFps,
+      quality: recordQuality,
+      videoBitrate: serverVideoBitrate,
+      width,
+      height,
+      timelineMode,
+    };
+  }, [
+    aspectRatio,
+    exportResolution,
+    layers,
+    transform,
     backgroundColor,
     sensitivity,
     smoothing,
     beatMinLevel,
-    resolution: exportResolution,
-    fps: serverExportFps,
-    quality: recordQuality,
-    videoBitrate: serverVideoBitrate,
-    width,
-    height,
+    serverExportFps,
+    recordQuality,
     timelineMode,
-  };
+  ]);
 
   return {
     isRecording,

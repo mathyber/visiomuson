@@ -1,4 +1,4 @@
-﻿import { useRef, useState, useCallback, useEffect } from 'react';
+﻿import { memo, useRef, useState, useCallback, useEffect } from 'react';
 import { getPalette, DEFAULT_PALETTE } from '../visualizer/palettes.js';
 import { useT } from '../i18n/index.js';
 import type { EffectTransform } from '../visualizer/transform.js';
@@ -60,7 +60,7 @@ interface Props {
   onImageUpload: (layerId: string, file: File, originalName: string) => Promise<void>;
 }
 
-export default function LayersSidebar({
+function LayersSidebar({
   layers, globalSensitivity, globalSmoothing, userRole = 'user', activeLayerId, onLayerSelect,
   onLayerAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder,
   onImageUpload,
@@ -224,4 +224,6 @@ export default function LayersSidebar({
     </div>
   );
 }
+
+export default memo(LayersSidebar);
 

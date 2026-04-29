@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from 'react';
+import { memo, useRef, useState, useEffect } from 'react';
 import {
   FolderOpen, Mic, Monitor,
   RotateCcw, Circle, Square,
@@ -177,7 +177,7 @@ interface Props {
   onTimelineModeChange: (v: boolean) => void;
 }
 
-export default function Sidebar({
+function Sidebar({
   sourceType, isMicActive, isRecording,
   sensitivity, smoothing, beatMinLevel, backgroundColor, aspectRatio, transform,
   exportResolution, onExportResolutionChange,
@@ -407,5 +407,7 @@ export default function Sidebar({
     </div>
   );
 }
+
+export default memo(Sidebar);
 
 

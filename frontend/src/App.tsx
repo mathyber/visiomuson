@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { AudioSourceManager } from './audio/AudioSourceManager.js';
 import type { RenderPreflightCapabilities } from '@shared/renderPreflight.js';
@@ -10,7 +10,6 @@ import type { AudioSourceType } from './audio/types.js';
 import { useT } from './i18n/index.js';
 import Sidebar from './components/Sidebar.js';
 import LayersSidebar from './components/LayersSidebar.js';
-import PlayerBar from './components/PlayerBar.js';
 import CanvasArea, { type AspectRatio, type PreviewWidth } from './components/CanvasArea.js';
 import { useAuth } from './auth/AuthContext.js';
 import { api, type Project, type Layer } from './api/client.js';
@@ -18,7 +17,7 @@ import { useToast } from './components/Toast.js';
 import ProjectTopBarActions from './components/ProjectTopBarActions.js';
 import { TopBarSlot } from './components/TopBarSlotContext.js';
 import { useRenderStatus } from './components/RenderStatusContext.js';
-import LayerTimeline from './components/LayerTimeline.js';
+import PlaybackPanels from './components/PlaybackPanels.js';
 import SidebarToggle from './components/SidebarToggle.js';
 import Loader from './components/Loader.js';
 import { usePersistentSidebarState } from './hooks/usePersistentSidebarState.js';
@@ -72,8 +71,8 @@ export default function App() {
   // Playback state
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMicActive, setIsMicActive] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [audioManager, setAudioManager] = useState<AudioSourceManager | null>(null);
   const [renderPreflightCapabilities, setRenderPreflightCapabilities] = useState<RenderPreflightCapabilities | null>(null);
   const [trackName, setTrackName] = useState('');
   const [sourceType, setSourceType] = useState<AudioSourceType>('none');
@@ -208,13 +207,13 @@ export default function App() {
   useEffect(() => {
     const am = new AudioSourceManager();
     audioManagerRef.current = am;
+    setAudioManager(am);
 
     const savedVolume = localStorage.getItem('ml_volume');
     if (savedVolume !== null) am.setVolume(parseFloat(savedVolume));
 
     am.on('statechange', (state) => {
       setIsPlaying(state.isPlaying);
-      setCurrentTime(state.currentTime);
       currentTimeRef.current = state.currentTime;
       setDuration(state.duration);
       setSourceType(prev => {
@@ -225,7 +224,6 @@ export default function App() {
       });
     });
     am.on('timeupdate', (state) => {
-      setCurrentTime(state.currentTime);
       currentTimeRef.current = state.currentTime;
       visualizerRef.current?.setCurrentTime(state.currentTime);
     });
@@ -238,7 +236,10 @@ export default function App() {
       }
     });
 
-    return () => { am.destroy(); };
+    return () => {
+      am.destroy();
+      audioManagerRef.current = null;
+    };
   }, []);
 
   // Init visualizer once canvas is mounted
@@ -420,6 +421,10 @@ export default function App() {
     });
   }, [volume]);
 
+  const handleLoopToggle = useCallback(() => {
+    setLoop(l => !l);
+  }, []);
+
   const handleSensitivityChange = useCallback((v: number) => {
     audioManagerRef.current?.setSensitivity(v);
     setSensitivity(v);
@@ -433,6 +438,10 @@ export default function App() {
   const handleBeatMinLevelChange = useCallback((v: number) => {
     audioManagerRef.current?.setBeatMinLevel(v);
     setBeatMinLevel(v);
+  }, []);
+
+  const handleTransformChange = useCallback((patch: Partial<EffectTransform>) => {
+    setTransform(prev => ({ ...prev, ...patch }));
   }, []);
 
   const handleSeek = useCallback((time: number) => {
@@ -471,6 +480,21 @@ export default function App() {
       return next;
     }));
   }, []);
+
+  const activeLayer = useMemo(
+    () => layers.find(l => l.id === activeLayerId) ?? null,
+    [layers, activeLayerId],
+  );
+
+  const handleActiveLayerTransformChange = useCallback((patch: Partial<EffectTransform>) => {
+    if (activeLayerId) handleLayerChange(activeLayerId, { transform: patch });
+  }, [activeLayerId, handleLayerChange]);
+
+  const handleActiveLayerChange = useCallback((patch: Partial<Layer>) => {
+    if (activeLayerId) {
+      handleLayerChange(activeLayerId, patch as Parameters<typeof handleLayerChange>[1]);
+    }
+  }, [activeLayerId, handleLayerChange]);
 
   const buildProjectSettings = useCallback((layersOverride?: Layer[]) => {
     const s = visualSettingsRef.current;
@@ -807,6 +831,7 @@ export default function App() {
     setTrackName('');
     setIsPlaying(false);
     setIsMicActive(false);
+    currentTimeRef.current = 0;
     setCurrentProject(null);
     setProjectName('');
     setIsDemoMode(false);
@@ -881,7 +906,7 @@ export default function App() {
             onBackgroundColorChange={setBackgroundColor}
             onAspectRatioChange={setAspectRatio}
             transform={transform}
-            onTransformChange={(t) => setTransform(prev => ({ ...prev, ...t }))}
+            onTransformChange={handleTransformChange}
             exportResolution={exportResolution}
             onExportResolutionChange={setExportResolution}
             recordFps={recordFps}
@@ -913,26 +938,20 @@ export default function App() {
             isDragOver={isDragOver}
             aspectRatio={aspectRatio}
             globalTransform={transform}
-            activeLayer={layers.find(l => l.id === activeLayerId) ?? null}
-            onActiveLayerTransformChange={(patch) => activeLayerId && handleLayerChange(activeLayerId, { transform: patch })}
-            onActiveLayerChange={(patch) => activeLayerId && handleLayerChange(activeLayerId, patch as Parameters<typeof handleLayerChange>[1])}
+            activeLayer={activeLayer}
+            onActiveLayerTransformChange={handleActiveLayerTransformChange}
+            onActiveLayerChange={handleActiveLayerChange}
           />
-          {timelineMode && sourceType === 'file' && (
-            <LayerTimeline
-              layers={layers}
-              activeLayerId={activeLayerId}
-              onLayerSelect={setActiveLayerId}
-              onLayerChange={(id, patch) => handleLayerChange(id, patch)}
-              currentTime={currentTime}
-              duration={duration}
-              onSeek={handleSeek}
-            />
-          )}
-          <PlayerBar
+          <PlaybackPanels
+            audioManager={audioManager}
+            timelineMode={timelineMode}
+            sourceType={sourceType}
+            layers={layers}
+            activeLayerId={activeLayerId}
+            onLayerSelect={setActiveLayerId}
+            onLayerChange={handleLayerChange}
             isPlaying={isPlaying}
-            isFileLoaded={sourceType === 'file' || sourceType === 'none'}
             isAudioLoading={isProjectAudioLoading}
-            currentTime={currentTime}
             duration={duration}
             volume={volume}
             isMuted={isMuted}
@@ -943,7 +962,7 @@ export default function App() {
             onSeek={handleSeek}
             onVolumeChange={handleVolumeChange}
             onMuteToggle={handleMuteToggle}
-            onLoopToggle={() => setLoop(l => !l)}
+            onLoopToggle={handleLoopToggle}
             onFullscreen={handleFullscreen}
             onPreviewWidthChange={setPreviewWidth}
           />
