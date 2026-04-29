@@ -251,12 +251,41 @@ export function applySpectrumPower(data: AudioData, power: number): AudioData {
   };
 }
 
+export function applySpectrumAmplitude(data: AudioData, amplitude: number): AudioData {
+  const clampedAmplitude = Math.max(0.1, Math.min(3, amplitude));
+  if (Math.abs(clampedAmplitude - 1) <= 1e-6) return data;
+
+  const scaleSpectrumValue = (value: number) => {
+    const unit = Math.max(0, Math.min(1, value));
+    if (clampedAmplitude <= 1) return unit * clampedAmplitude;
+    const boosted = unit * clampedAmplitude;
+    return Math.max(0, Math.min(1, boosted / (1 + boosted - unit)));
+  };
+
+  const transformF32 = (arr: Float32Array) => {
+    const out = new Float32Array(arr.length);
+    for (let i = 0; i < arr.length; i++) {
+      out[i] = scaleSpectrumValue(arr[i]);
+    }
+    return out;
+  };
+
+  return {
+    ...data,
+    frequencies: transformF32(data.frequencies),
+    octaveBands: transformF32(data.octaveBands),
+  };
+}
+
 export function applySpectrumCommonSettings(
   data: AudioData,
-  settings?: { floorCut?: number; power?: number },
+  settings?: { floorCut?: number; power?: number; amplitude?: number },
 ): AudioData {
   if (!settings) return data;
   let tuned = data;
+  if (typeof settings.amplitude === 'number') {
+    tuned = applySpectrumAmplitude(tuned, settings.amplitude);
+  }
   if (typeof settings.floorCut === 'number') {
     tuned = applySpectrumFloorCut(tuned, settings.floorCut);
   }

@@ -3,11 +3,13 @@ import type { ParamSchema } from '../effects/definitions.js';
 export type SpectrumCommonSettings = {
   floorCut?: number;
   power?: number;
+  amplitude?: number;
 };
 
 export const DEFAULT_SPECTRUM_COMMON: Required<SpectrumCommonSettings> = {
   floorCut: 0.5,
   power: 2.2,
+  amplitude: 1,
 };
 
 export const SPECTRUM_COMMON_SCHEMA: ParamSchema = {
@@ -27,6 +29,14 @@ export const SPECTRUM_COMMON_SCHEMA: ParamSchema = {
     max: 4,
     step: 0.1,
   },
+  amplitude: {
+    type: 'number',
+    label: { en: 'Amplitude', ru: 'Амплитуда' },
+    default: DEFAULT_SPECTRUM_COMMON.amplitude,
+    min: 0.1,
+    max: 3,
+    step: 0.05,
+  },
 };
 
 export function getSpectrumCommonDefaults(
@@ -35,5 +45,6 @@ export function getSpectrumCommonDefaults(
   return {
     floorCut: typeof overrides?.floorCut === 'number' ? overrides.floorCut : DEFAULT_SPECTRUM_COMMON.floorCut,
     power: typeof overrides?.power === 'number' ? overrides.power : DEFAULT_SPECTRUM_COMMON.power,
+    amplitude: typeof overrides?.amplitude === 'number' ? overrides.amplitude : DEFAULT_SPECTRUM_COMMON.amplitude,
   };
 }

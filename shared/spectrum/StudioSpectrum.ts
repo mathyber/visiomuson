@@ -16,7 +16,6 @@ type ResolvedParams = {
   startAngleDeg: number;
   arcSpanDeg: number;
   radiusRatio: number;
-  amplitudeRatio: number;
   yOffsetRatio: number;
   lineWidth: number;
   dotSize: number;
@@ -50,6 +49,7 @@ type ResolvedParams = {
 
 type Point = { x: number; y: number; value: number; t: number };
 
+const DEFAULT_STUDIO_AMPLITUDE_RATIO = 0.32;
 const TWO_PI = Math.PI * 2;
 
 export class StudioSpectrum extends BaseSpectrumRenderer {
@@ -129,7 +129,7 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
       const t = values.length <= 1 ? 0 : i / (values.length - 1);
       const raw = values[i];
       const value = applyTaper(raw, t, p.taper);
-      const amp = value * height * p.amplitudeRatio;
+      const amp = value * height * DEFAULT_STUDIO_AMPLITUDE_RATIO;
       const x = i * step + step * 0.5;
       const color = this.mappedColorAt(palette, t, value, data, p);
 
@@ -180,7 +180,7 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
 
       if (p.peakHoldEnabled && (p.renderMode === 'bars' || p.renderMode === 'bars+line')) {
         const peakValue = applyTaper(this.peakValues[i] ?? value, t, p.taper);
-        const peakAmp = peakValue * height * p.amplitudeRatio;
+        const peakAmp = peakValue * height * DEFAULT_STUDIO_AMPLITUDE_RATIO;
         const peakY = p.verticalAlign === 'top'
           ? peakAmp
           : p.verticalAlign === 'center'
@@ -251,7 +251,7 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
     const cy = height / 2;
     const minDim = Math.min(width, height);
     const baseRadius = minDim * p.radiusRatio;
-    const amplitude = minDim * p.amplitudeRatio;
+    const amplitude = minDim * DEFAULT_STUDIO_AMPLITUDE_RATIO;
     const startAngle = (p.startAngleDeg * Math.PI) / 180 + this.rotation;
     const arcSpan = (Math.max(15, Math.min(360, p.arcSpanDeg)) * Math.PI) / 180;
     const pointsOut: Point[] = [];
@@ -577,7 +577,6 @@ function resolveParams(params: SpectrumParams): ResolvedParams {
     startAngleDeg: readNumber(params, 'startAngleDeg', -90, -360, 360),
     arcSpanDeg: readNumber(params, 'arcSpanDeg', 360, 15, 360),
     radiusRatio: readNumber(params, 'radiusRatio', 0.23, 0.05, 0.45),
-    amplitudeRatio: readNumber(params, 'amplitudeRatio', 0.32, 0.05, 0.6),
     yOffsetRatio: readNumber(params, 'yOffsetRatio', 0, -0.45, 0.45),
     lineWidth: readNumber(params, 'lineWidth', 3, 1, 24),
     dotSize: readNumber(params, 'dotSize', 5, 1, 24),
@@ -845,14 +844,6 @@ export const studioSpectrumDefinition = {
       max: 0.45,
       step: 0.01,
     },
-    amplitudeRatio: {
-      type: 'number',
-      label: { en: 'Amplitude', ru: 'Амплитуда' },
-      default: 0.32,
-      min: 0.05,
-      max: 0.6,
-      step: 0.01,
-    },
     yOffsetRatio: {
       type: 'number',
       label: { en: 'Vertical Offset', ru: 'Вертикальный сдвиг' },
@@ -1092,3 +1083,4 @@ export const studioSpectrumDefinition = {
     },
   },
 } satisfies SpectrumDefinition;
+

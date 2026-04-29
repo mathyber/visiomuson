@@ -60,9 +60,15 @@ export function renderSpectrum(
   params: SpectrumParams = {},
 ): void {
   const resolvedParams = { ...getSpectrumDefaults(style), ...params };
+  const commonWithLegacyAmplitude = {
+    ...common,
+    ...(style === 'studio' && typeof common?.amplitude !== 'number' && typeof params.amplitudeRatio === 'number'
+      ? { amplitude: Math.max(0.1, Math.min(3, params.amplitudeRatio / 0.32)) }
+      : {}),
+  };
   const tunedData = applySpectrumCommonSettings(
     data,
-    { ...getSpectrumStyleCommonDefaults(style), ...common },
+    { ...getSpectrumStyleCommonDefaults(style), ...commonWithLegacyAmplitude },
   );
   spectrumInstances[style]?.draw(ctx, tunedData, width, height, palette, resolvedParams);
 }

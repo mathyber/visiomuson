@@ -261,6 +261,9 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
               power: typeof (l.spectrumCommon as { power?: unknown }).power === 'number'
                 ? Math.max(1, Math.min(4, (l.spectrumCommon as { power: number }).power))
                 : undefined,
+              amplitude: typeof (l.spectrumCommon as { amplitude?: unknown }).amplitude === 'number'
+                ? Math.max(0.1, Math.min(3, (l.spectrumCommon as { amplitude: number }).amplitude))
+                : undefined,
             }
             : undefined,
           spectrumParams: l.spectrumParams !== null && typeof l.spectrumParams === 'object' && !Array.isArray(l.spectrumParams)
@@ -285,6 +288,9 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
               : undefined,
             power: typeof (l.effectSpectrumCommon as { power?: unknown }).power === 'number'
               ? Math.max(1, Math.min(4, (l.effectSpectrumCommon as { power: number }).power))
+              : undefined,
+            amplitude: typeof (l.effectSpectrumCommon as { amplitude?: unknown }).amplitude === 'number'
+              ? Math.max(0.1, Math.min(3, (l.effectSpectrumCommon as { amplitude: number }).amplitude))
               : undefined,
           }
           : undefined,
