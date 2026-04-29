@@ -272,11 +272,25 @@ export class VisualizerEngine {
       const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
       const hasCrop = cl > 0 || cr > 0 || ct > 0 || cb > 0;
       const needsPulseCrop = !!(layer.pulse && hasCrop && (layer.layerType === 'image' || layer.layerType === 'text' || layer.text !== undefined));
+      const usesBuiltinPulse =
+        layer.layerType === 'image'
+        || layer.layerType === 'text'
+        || layer.text !== undefined
+        || layer.layerType === 'shape';
+      const applyGenericPulse = !!(layer.pulse && !needsPulseCrop && !usesBuiltinPulse);
 
       if (hasCrop && !needsPulseCrop) {
         targetCtx.beginPath();
         targetCtx.rect(cl * LW, ct * lh, (1 - cl - cr) * LW, (1 - ct - cb) * lh);
         targetCtx.clip();
+      }
+      if (applyGenericPulse) {
+        const pulseScale = computePulseScale(layerData ?? null, layer.pulseIntensity ?? 0.3, true);
+        if (pulseScale !== 1) {
+          targetCtx.translate(LW / 2, lh / 2);
+          targetCtx.scale(pulseScale, pulseScale);
+          targetCtx.translate(-LW / 2, -lh / 2);
+        }
       }
 
       if (needsPulseCrop) {

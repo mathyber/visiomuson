@@ -1,4 +1,5 @@
 import SidebarSection from '../SidebarSection.js';
+import ToggleSwitch from '../ToggleSwitch.js';
 import { SliderRange, SliderSelect, SliderValueWithReset } from '../Sidebar.js';
 import { AudioSidebarSection } from '../AudioSettings.js';
 import { TransformSidebarSection, CropSidebarSection } from '../Transform.js';
@@ -30,6 +31,7 @@ export default function LayerCommonSections({
 }: Props) {
   const { t } = useT();
   const paletteEnabled = activeLayer.layerType === 'effect' || activeLayer.layerType === 'spectrum';
+  const showPulseAnimation = activeLayer.layerType !== 'shape';
   return (
     <>
       <SidebarSection title={t('layerAppearance')}>
@@ -166,6 +168,26 @@ export default function LayerCommonSections({
           layerSmoothing: Math.abs(value - globalSmoothing) <= 1e-6 ? undefined : value,
         })}
       />
+
+      {showPulseAnimation && (
+        <SidebarSection title={t('layerAnimation')}>
+          <div className="sb-row">
+            <span className="sb-slider-label sb-slider-label--full"><span>{t('imagePulse')}</span></span>
+            <ToggleSwitch checked={!!activeLayer.pulse} onChange={v => onLayerChange(activeLayer.id, { pulse: v })} />
+          </div>
+          {activeLayer.pulse && (
+            <SliderRange
+              label={t('pulseIntensity')}
+              valueDisplay={`${((activeLayer.pulseIntensity ?? 0.3) * 100).toFixed(0)}%`}
+              min={0}
+              max={1}
+              step={0.05}
+              value={activeLayer.pulseIntensity ?? 0.3}
+              onChange={(value) => onLayerChange(activeLayer.id, { pulseIntensity: value })}
+            />
+          )}
+        </SidebarSection>
+      )}
 
       <TransformSidebarSection
         transform={{ ...DEFAULT_TRANSFORM, ...(activeLayer.transform ?? {}) } as EffectTransform}

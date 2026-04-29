@@ -266,6 +266,8 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
           spectrumParams: l.spectrumParams !== null && typeof l.spectrumParams === 'object' && !Array.isArray(l.spectrumParams)
             ? l.spectrumParams as Record<string, unknown>
             : undefined,
+          pulse: typeof l.pulse === 'boolean' ? l.pulse : false,
+          pulseIntensity: typeof l.pulseIntensity === 'number' ? Math.max(0, Math.min(1, l.pulseIntensity)) : 0.3,
         };
       }
       return {
@@ -289,6 +291,8 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
         effectParams: l.effectParams !== null && typeof l.effectParams === 'object' && !Array.isArray(l.effectParams)
           ? l.effectParams as Record<string, unknown>
           : undefined,
+        pulse: typeof l.pulse === 'boolean' ? l.pulse : false,
+        pulseIntensity: typeof l.pulseIntensity === 'number' ? Math.max(0, Math.min(1, l.pulseIntensity)) : 0.3,
       };
     });
   } else {

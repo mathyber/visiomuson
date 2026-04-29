@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { AlignLeft, AlignCenter, AlignRight } from 'lucide-react';
 import SidebarSection from '../SidebarSection.js';
 import ToggleSwitch from '../ToggleSwitch.js';
-import { SliderRange } from '../Sidebar.js';
 import { useT } from '../../i18n/index.js';
 import { FONTS } from '../../visualizer/fonts.js';
 import { ensureFont } from '../../visualizer/fontLoader.js';
@@ -119,23 +118,6 @@ export default function TextLayerEditor({ activeLayer, onLayerChange }: Props) {
               <input type="range" min="1" max="30" step="1" value={activeLayer.textStrokeWidth ?? 3} onChange={e => onLayerChange(activeLayer.id, { textStrokeWidth: parseInt(e.target.value) })} />
             </div>
           </>
-        )}
-      </SidebarSection>
-      <SidebarSection title={t('layerAnimation')}>
-        <div className="sb-row">
-          <span className="sb-slider-label sb-slider-label--full"><span>{t('imagePulse')}</span></span>
-          <ToggleSwitch checked={!!activeLayer.pulse} onChange={v => onLayerChange(activeLayer.id, { pulse: v })} />
-        </div>
-        {activeLayer.pulse && (
-          <SliderRange
-            label={t('pulseIntensity')}
-            valueDisplay={`${((activeLayer.pulseIntensity ?? 0.3) * 100).toFixed(0)}%`}
-            min={0}
-            max={1}
-            step={0.05}
-            value={activeLayer.pulseIntensity ?? 0.3}
-            onChange={(value) => onLayerChange(activeLayer.id, { pulseIntensity: value })}
-          />
         )}
       </SidebarSection>
     </>

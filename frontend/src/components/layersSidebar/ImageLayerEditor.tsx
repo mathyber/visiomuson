@@ -1,7 +1,6 @@
 import { useRef } from 'react';
 import SidebarSection from '../SidebarSection.js';
-import ToggleSwitch from '../ToggleSwitch.js';
-import { SliderRange, SliderSelect } from '../Sidebar.js';
+import { SliderSelect } from '../Sidebar.js';
 import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
 import Loader from '../Loader.js';
@@ -63,23 +62,6 @@ export default function ImageLayerEditor({
           onChange={(value) => onLayerChange(activeLayer.id, { fit: value as Layer['fit'] })}
           options={IMAGE_FIT_OPTIONS.map(o => ({ value: o.value, label: t(o.labelKey) }))}
         />
-      </SidebarSection>
-      <SidebarSection title={t('layerAnimation')}>
-        <div className="sb-row">
-          <span className="sb-slider-label sb-slider-label--full"><span>{t('imagePulse')}</span></span>
-          <ToggleSwitch checked={!!activeLayer.pulse} onChange={v => onLayerChange(activeLayer.id, { pulse: v })} />
-        </div>
-        {activeLayer.pulse && (
-          <SliderRange
-            label={t('pulseIntensity')}
-            valueDisplay={`${((activeLayer.pulseIntensity ?? 0.3) * 100).toFixed(0)}%`}
-            min={0}
-            max={1}
-            step={0.05}
-            value={activeLayer.pulseIntensity ?? 0.3}
-            onChange={(value) => onLayerChange(activeLayer.id, { pulseIntensity: value })}
-          />
-        )}
       </SidebarSection>
     </>
   );
