@@ -69,7 +69,7 @@ export function SpectrumCommonSection({
 }) {
   const { lang, t } = useT();
   const style = (layer.spectrumStyle ?? 'bars') as SpectrumStyle;
-  const schema = getSpectrumCommonSchema();
+  const schema = getSpectrumCommonSchema(style);
   const current = { ...getSpectrumStyleCommonDefaults(style), ...(layer.spectrumCommon ?? {}) };
   return (
     <SpectrumProcessingPanel

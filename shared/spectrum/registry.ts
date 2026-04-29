@@ -4,7 +4,7 @@ import { applySpectrumCommonSettings } from '../renderUtils.js';
 import { spectrumBarsDefinition } from './SpectrumBars.js';
 import { circularSpectrumDefinition } from './CircularSpectrum.js';
 import { studioSpectrumDefinition } from './StudioSpectrum.js';
-import type { BaseSpectrumRenderer, SpectrumParams } from './BaseSpectrumRenderer.js';
+import { BaseSpectrumRenderer, type SpectrumParams } from './BaseSpectrumRenderer.js';
 import type { SpectrumDefinition } from './definitions.js';
 import type { ParamSchema } from '../effects/definitions.js';
 import { getSpectrumCommonDefaults, SPECTRUM_COMMON_SCHEMA, type SpectrumCommonSettings } from './common.js';
@@ -17,6 +17,97 @@ export const SPECTRUM_REGISTRY = reg({
   bars: spectrumBarsDefinition,
   circular: circularSpectrumDefinition,
   studio: studioSpectrumDefinition,
+  studioLine: {
+    ...studioSpectrumDefinition,
+    baseStyle: 'studio',
+    icon: '~',
+    label: { en: 'Studio Line', ru: 'Студийная линия' },
+    audioBias: { bassBoost: 0.9, trebleBoost: 1.2, speed: 1.1 },
+    spectrumCommonDefaults: {
+      floorCut: 0.35,
+      power: 1.9,
+      amplitude: 1.15,
+    },
+    paramsDefaults: {
+      layout: 'cartesian',
+      renderMode: 'line',
+      verticalAlign: 'center',
+      sampleCount: 144,
+      mirror: true,
+      lineWidth: 5,
+      glow: 0.65,
+      strokeOpacity: 0.95,
+      colorSource: 'position',
+      sampleSmoothing: 0.65,
+      beatBoost: 0.85,
+      peakHoldEnabled: false,
+      spatialSmoothingAmount: 0.6,
+    },
+    hiddenParams: ['layout', 'renderMode', 'verticalAlign', 'peakHoldEnabled', 'peakHoldFrames', 'peakFallSpeed', 'peakOpacity'],
+  },
+  studioOrbit: {
+    ...studioSpectrumDefinition,
+    baseStyle: 'studio',
+    icon: 'o',
+    label: { en: 'Studio Orbit', ru: 'Студийная орбита' },
+    audioBias: { bassBoost: 1.2, trebleBoost: 0.95, speed: 0.85 },
+    spectrumCommonDefaults: {
+      floorCut: 0.42,
+      power: 2.25,
+      amplitude: 0.95,
+    },
+    paramsDefaults: {
+      layout: 'radial',
+      renderMode: 'bars+line',
+      radialDirection: 'both',
+      rotate: true,
+      rotationSpeed: 1.25,
+      radiusRatio: 0.19,
+      sampleCount: 128,
+      barWidthRatio: 0.52,
+      gapRatio: 0.24,
+      cornerRadius: 12,
+      lineWidth: 2.5,
+      glow: 0.55,
+      closeShape: true,
+      colorMirror: true,
+      beatBoost: 1.35,
+      taper: 0.25,
+    },
+    hiddenParams: ['layout', 'renderMode', 'radialDirection', 'closeShape'],
+  },
+  studioDots: {
+    ...studioSpectrumDefinition,
+    baseStyle: 'studio',
+    icon: '.',
+    label: { en: 'Studio Dots', ru: 'Студийные точки' },
+    audioBias: { bassBoost: 0.75, trebleBoost: 1.35, speed: 1.25 },
+    spectrumCommonDefaults: {
+      floorCut: 0.3,
+      power: 1.75,
+      amplitude: 1.35,
+    },
+    paramsDefaults: {
+      layout: 'radial',
+      renderMode: 'dots',
+      radialDirection: 'out',
+      closeShape: false,
+      rotate: true,
+      rotationSpeed: 0.7,
+      sampleCount: 160,
+      dotSize: 6,
+      radiusRatio: 0.24,
+      glow: 0.85,
+      strokeOpacity: 0.9,
+      colorSource: 'energy',
+      sampleSmoothing: 0.25,
+      beatBoost: 1.7,
+      taper: -0.2,
+      inertiaEnabled: false,
+      spatialSmoothingEnabled: false,
+    },
+    hiddenParams: ['layout', 'renderMode', 'radialDirection', 'closeShape', 'lineWidth', 'barWidthRatio', 'gapRatio', 'cornerRadius'],
+  },
 });
 
 export type SpectrumStyle = keyof typeof SPECTRUM_REGISTRY;
@@ -24,29 +115,158 @@ export type SpectrumStyle = keyof typeof SPECTRUM_REGISTRY;
 export const spectrumStyles = Object.keys(SPECTRUM_REGISTRY) as SpectrumStyle[];
 
 export const spectrumInstances: Record<SpectrumStyle, BaseSpectrumRenderer> = Object.fromEntries(
-  spectrumStyles.map((style) => [style, new SPECTRUM_REGISTRY[style].ctor()]),
+  spectrumStyles.map((style) => {
+    const Renderer = getRenderDefinition(style).ctor;
+    return [style, new Renderer()];
+  }),
 ) as Record<SpectrumStyle, BaseSpectrumRenderer>;
 
+class ConfiguredSpectrumRenderer extends BaseSpectrumRenderer {
+  readonly name: string;
+
+  constructor(
+    private readonly style: SpectrumStyle,
+    private readonly inner: BaseSpectrumRenderer,
+  ) {
+    super();
+    this.name = inner.name;
+  }
+
+  draw(
+    ctx: Ctx2D,
+    data: AudioData,
+    width: number,
+    height: number,
+    palette: string[],
+    params: SpectrumParams = {},
+  ): void {
+    const resolvedCommon = getResolvedSpectrumCommon(this.style, undefined, params);
+    const resolvedParams = {
+      ...getSpectrumRenderDefaults(this.style),
+      ...getUnlockedSpectrumParams(this.style, params),
+      __amplitudeScale: resolvedCommon.amplitude,
+    };
+    const tunedData = applySpectrumCommonSettings(
+      data,
+      {
+        floorCut: resolvedCommon.floorCut,
+        power: resolvedCommon.power,
+      },
+    );
+    this.inner.draw(ctx, tunedData, width, height, palette, resolvedParams);
+  }
+}
+
 export function createSpectrumRenderer(style: SpectrumStyle): BaseSpectrumRenderer {
-  return new SPECTRUM_REGISTRY[style].ctor();
+  const Renderer = getRenderDefinition(style).ctor;
+  return new ConfiguredSpectrumRenderer(style, new Renderer());
 }
 
 export function getSpectrumDefaults(style: SpectrumStyle): SpectrumParams {
-  const schema = SPECTRUM_REGISTRY[style].params;
+  const schema = getSpectrumSchema(style);
   if (!schema) return {};
   return Object.fromEntries(Object.entries(schema).map(([key, def]) => [key, def.default]));
 }
 
 export function getSpectrumSchema(style: SpectrumStyle): ParamSchema | undefined {
-  return SPECTRUM_REGISTRY[style].params;
+  const definition = SPECTRUM_REGISTRY[style];
+  const baseDefinition = getRenderDefinition(style);
+  const schema = {
+    ...(baseDefinition.params ?? {}),
+    ...(definition.baseStyle ? (definition.params ?? {}) : {}),
+  };
+  if (Object.keys(schema).length === 0) return undefined;
+
+  const defaults = definition.paramsDefaults ?? {};
+  const hidden = new Set(definition.hiddenParams ?? []);
+  return Object.fromEntries(
+    Object.entries(schema)
+      .map(([key, def]) => [
+        key,
+        {
+          ...def,
+          ...(Object.prototype.hasOwnProperty.call(defaults, key) ? { default: defaults[key] as never } : {}),
+          ...(hidden.has(key) ? { hidden: true } : {}),
+        },
+      ]),
+  );
 }
 
-export function getSpectrumCommonSchema(): ParamSchema {
-  return SPECTRUM_COMMON_SCHEMA;
+export function getSpectrumCommonSchema(style?: SpectrumStyle): ParamSchema {
+  const defaults = style ? getSpectrumStyleCommonDefaults(style) : undefined;
+  const hidden = new Set(style ? SPECTRUM_REGISTRY[style].hiddenCommonParams ?? [] : []);
+  return Object.fromEntries(
+    Object.entries(SPECTRUM_COMMON_SCHEMA)
+      .filter(([key]) => !hidden.has(key as keyof SpectrumCommonSettings))
+      .map(([key, def]) => [
+        key,
+        defaults && Object.prototype.hasOwnProperty.call(defaults, key)
+          ? { ...def, default: defaults[key as keyof SpectrumCommonSettings] as never }
+          : { ...def },
+      ]),
+  );
 }
 
 export function getSpectrumStyleCommonDefaults(style: SpectrumStyle): Required<SpectrumCommonSettings> {
   return getSpectrumCommonDefaults(SPECTRUM_REGISTRY[style].spectrumCommonDefaults);
+}
+
+function getRenderDefinition(style: SpectrumStyle): SpectrumDefinition {
+  const definition = SPECTRUM_REGISTRY[style];
+  const baseStyle = definition.baseStyle;
+  if (baseStyle && Object.prototype.hasOwnProperty.call(SPECTRUM_REGISTRY, baseStyle)) {
+    return SPECTRUM_REGISTRY[baseStyle as SpectrumStyle];
+  }
+  return definition;
+}
+
+function getSpectrumRenderDefaults(style: SpectrumStyle): SpectrumParams {
+  const definition = SPECTRUM_REGISTRY[style];
+  const baseDefinition = getRenderDefinition(style);
+  const baseDefaults = baseDefinition.params
+    ? Object.fromEntries(Object.entries(baseDefinition.params).map(([key, def]) => [key, def.default]))
+    : {};
+  const ownDefaults = !definition.baseStyle && definition.params
+    ? Object.fromEntries(Object.entries(definition.params).map(([key, def]) => [key, def.default]))
+    : {};
+  return {
+    ...baseDefaults,
+    ...ownDefaults,
+    ...(definition.paramsDefaults ?? {}),
+  };
+}
+
+function getUnlockedSpectrumParams(style: SpectrumStyle, params: SpectrumParams = {}): SpectrumParams {
+  const hidden = new Set(SPECTRUM_REGISTRY[style].hiddenParams ?? []);
+  return Object.fromEntries(Object.entries(params).filter(([key]) => !hidden.has(key)));
+}
+
+function getUnlockedSpectrumCommon(
+  style: SpectrumStyle,
+  common: SpectrumCommonSettings | undefined,
+): SpectrumCommonSettings {
+  if (!common) return {};
+  const hidden = new Set(SPECTRUM_REGISTRY[style].hiddenCommonParams ?? []);
+  return Object.fromEntries(
+    Object.entries(common).filter(([key]) => !hidden.has(key as keyof SpectrumCommonSettings)),
+  ) as SpectrumCommonSettings;
+}
+
+function getResolvedSpectrumCommon(
+  style: SpectrumStyle,
+  common: SpectrumCommonSettings | undefined,
+  params: SpectrumParams = {},
+): Required<SpectrumCommonSettings> {
+  const commonWithLegacyAmplitude = {
+    ...common,
+    ...(getRenderDefinition(style) === studioSpectrumDefinition && typeof common?.amplitude !== 'number' && typeof params.amplitudeRatio === 'number'
+      ? { amplitude: Math.max(0.1, Math.min(3, params.amplitudeRatio / 0.32)) }
+      : {}),
+  };
+  return {
+    ...getSpectrumStyleCommonDefaults(style),
+    ...getUnlockedSpectrumCommon(style, commonWithLegacyAmplitude),
+  };
 }
 
 export function renderSpectrum(
@@ -59,16 +279,10 @@ export function renderSpectrum(
   common: SpectrumCommonSettings | undefined,
   params: SpectrumParams = {},
 ): void {
-  const commonWithLegacyAmplitude = {
-    ...common,
-    ...(style === 'studio' && typeof common?.amplitude !== 'number' && typeof params.amplitudeRatio === 'number'
-      ? { amplitude: Math.max(0.1, Math.min(3, params.amplitudeRatio / 0.32)) }
-      : {}),
-  };
-  const resolvedCommon = { ...getSpectrumStyleCommonDefaults(style), ...commonWithLegacyAmplitude };
+  const resolvedCommon = getResolvedSpectrumCommon(style, common, params);
   const resolvedParams = {
-    ...getSpectrumDefaults(style),
-    ...params,
+    ...getSpectrumRenderDefaults(style),
+    ...getUnlockedSpectrumParams(style, params),
     __amplitudeScale: resolvedCommon.amplitude,
   };
   const tunedData = applySpectrumCommonSettings(

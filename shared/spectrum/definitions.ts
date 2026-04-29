@@ -8,5 +8,9 @@ export type SpectrumDefinition = {
   label: L10n;
   audioBias: Bias;
   spectrumCommonDefaults?: SpectrumCommonSettings;
+  baseStyle?: string;
+  paramsDefaults?: Record<string, unknown>;
+  hiddenParams?: string[];
+  hiddenCommonParams?: Array<keyof SpectrumCommonSettings>;
   params?: ParamSchema;
 };

@@ -18,10 +18,39 @@ function matchesVisibilityValue(actual: unknown, expected: ParamPrimitive | Para
 }
 
 function getVisibleParamEntries(schema: ParamSchema, current: Record<string, unknown>): [string, ParamDef][] {
-  return Object.entries(schema).filter(([, def]) => {
-    if (!def.visibleWhen) return true;
-    return matchesVisibilityValue(current[def.visibleWhen.field], def.visibleWhen.equals);
+  const retainedKeys = getRetainedParamKeys(schema, current);
+  return Object.entries(schema).filter(([key, def]) => {
+    if (!retainedKeys.has(key)) return false;
+    if (def.hidden) return false;
+    return true;
   });
+}
+
+function getRetainedParamKeys(schema: ParamSchema, current: Record<string, unknown>): Set<string> {
+  let retained = new Set(Object.keys(schema));
+
+  while (true) {
+    const next = new Set<string>();
+    for (const [key, def] of Object.entries(schema)) {
+      if (def.hidden) {
+        next.add(key);
+        continue;
+      }
+      if (!def.visibleWhen) {
+        next.add(key);
+        continue;
+      }
+      if (
+        retained.has(def.visibleWhen.field)
+        && matchesVisibilityValue(current[def.visibleWhen.field], def.visibleWhen.equals)
+      ) {
+        next.add(key);
+      }
+    }
+
+    if (next.size === retained.size && [...next].every(key => retained.has(key))) return next;
+    retained = next;
+  }
 }
 
 function pruneHiddenParams(schema: ParamSchema, params: Record<string, unknown>): Record<string, unknown> {
@@ -32,10 +61,10 @@ function pruneHiddenParams(schema: ParamSchema, params: Record<string, unknown>)
 
   // Resolve transitive visibility constraints, e.g. `A` hides `B`, and `B` controls `C`.
   while (true) {
-    const visibleKeys = new Set(getVisibleParamEntries(schema, next).map(([key]) => key));
+    const retainedKeys = getRetainedParamKeys(schema, next);
     let removedAny = false;
     for (const key of Object.keys(next)) {
-      if (!visibleKeys.has(key)) {
+      if (!retainedKeys.has(key)) {
         delete next[key];
         removedAny = true;
       }
