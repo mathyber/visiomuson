@@ -1,17 +1,10 @@
-import { useRef, useState, useCallback, useEffect, useMemo } from 'react';
-import {
-  BarChart2, ImagePlus, Type, Copy, X,
-  Eye, EyeOff,
-  AlignLeft, AlignCenter, AlignRight,
-  Pentagon, Square, Circle, Minus, Heart, Star,
-  Sparkle,
-} from 'lucide-react';
-import { IconWithPlus } from './IconWithPlus.js';
+﻿import { useRef, useState, useCallback, useEffect, useMemo } from 'react';
+import { AlignLeft, AlignCenter, AlignRight } from 'lucide-react';
 import imageCompression from 'browser-image-compression';
 import { FONTS } from '../visualizer/fonts.js';
 import { ensureFont } from '../visualizer/fontLoader.js';
 import { getPaletteNames, getPalette, DEFAULT_PALETTE } from '../visualizer/palettes.js';
-import { useT, type TranslationKey } from '../i18n/index.js';
+import { useT } from '../i18n/index.js';
 import { useToast } from './Toast.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
 import SidebarSection from './SidebarSection.js';
@@ -44,6 +37,10 @@ import { SliderRange, SliderSelect, SliderValueWithReset } from './Sidebar.js';
 import type { Bias, EffectLayerPreviewData } from './Sidebar.js';
 import { CropSidebarSection, TransformSidebarSection } from './Transform.js';
 import { AudioSidebarSection } from './AudioSettings.js';
+import LayersListSection from './layersSidebar/LayersListSection.js';
+import SpectrumProcessingPanel from './layersSidebar/SpectrumProcessingPanel.js';
+import LayerPickerTriggerButton from './layersSidebar/LayerPickerTriggerButton.js';
+import { getLayerDisplayName, getLayerTypeLabel } from './layersSidebar/layerPresentation.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 
@@ -81,38 +78,6 @@ const spectrumStylePreviewData: SpectrumStylePreviewData = Object.fromEntries(
     audioBias: SPECTRUM_REGISTRY[n].audioBias,
   }]),
 ) as SpectrumStylePreviewData;
-
-function getShapeLayerName(layer: Layer, t: (key: TranslationKey) => string): string {
-  switch (layer.shapeKind) {
-    case 'ellipse': return t('shapeEllipse');
-    case 'line': return t('shapeLine');
-    case 'polygon': return t('shapePolygon');
-    case 'heart': return t('shapeHeart');
-    case 'star': return t('shapeStar');
-    case 'rect':
-    default:
-      return t('shapeRect');
-  }
-}
-
-function getShapeLayerIcon(layer: Layer): React.ReactNode {
-  const color = layer.shapeStyle?.strokeColor ?? '#fff';
-  switch (layer.shapeKind) {
-    case 'ellipse':
-      return <Circle size={15} color={color} strokeWidth={2} />;
-    case 'line':
-      return <Minus size={16} color={color} strokeWidth={2} />;
-    case 'polygon':
-      return <Pentagon size={15} color={color} strokeWidth={2} />;
-    case 'heart':
-      return <Heart size={15} color={color} strokeWidth={2} />;
-    case 'star':
-      return <Star size={15} color={color} strokeWidth={2} />;
-    case 'rect':
-    default:
-      return <Square size={15} color={color} strokeWidth={2} />;
-  }
-}
 
 async function compressImageToLimit(file: File): Promise<{ file: File; compressed: boolean }> {
   if (file.size <= MAX_IMAGE_BYTES) return { file, compressed: false };
@@ -172,7 +137,7 @@ function FontSelect({ value, onChange }: { value: string; onChange: (family: str
       <button className="font-select-trigger" onClick={() => setOpen(o => !o)} style={{ fontFamily: value }}>
         <span className="sb-font-preview" style={{ fontFamily: value }}>Aa</span>
         <span className="font-select-trigger-label">{currentFont?.label ?? value}</span>
-        <span className="font-select-chevron">▾</span>
+        <span className="font-select-chevron">?</span>
       </button>
       {open && (
         <div className="font-select-dropdown">
@@ -236,41 +201,22 @@ function EffectSpectrumCommonPanel({
   layer: Layer;
   onChange: (params: NonNullable<Layer['effectSpectrumCommon']>) => void;
 }) {
-  const { lang } = useT();
+  const { lang, t } = useT();
   const effectName = (layer.effect ?? 'waveform') as EffectName;
   const schema = getEffectSpectrumCommonSchema(effectName);
   if (!schema) return null;
 
   const current = { ...getEffectSpectrumCommonDefaults(effectName), ...(layer.effectSpectrumCommon ?? {}) };
-  const set = (key: 'floorCut' | 'power', value: number) => onChange({ ...current, [key]: value });
-
   return (
-    <SidebarSection title={lang === 'ru' ? 'Общие настройки спектра' : 'Spectrum Processing'}>
-      {Object.entries(schema).map(([key, def]) => {
-        if (def.type !== 'number') return null;
-        const numericValue = typeof current[key as keyof typeof current] === 'number'
-          ? current[key as keyof typeof current] as number
-          : def.default;
-        return (
-          <SliderRange
-            key={key}
-            label={def.label[lang]}
-            valueDisplay={
-              <SliderValueWithReset
-                value={String(numericValue)}
-                title={lang === 'ru' ? 'Сбросить' : 'Reset'}
-                onReset={() => set(key as 'floorCut' | 'power', def.default)}
-              />
-            }
-            min={def.min}
-            max={def.max}
-            step={def.step ?? 1}
-            value={numericValue}
-            onChange={(value) => set(key as 'floorCut' | 'power', value)}
-          />
-        );
-      })}
-    </SidebarSection>
+    <SpectrumProcessingPanel
+      lang={lang}
+      title={t('spectrumProcessing')}
+      resetTitle={t('resetTransform')}
+      schema={schema}
+      current={current}
+      onResetParam={(key, defaultValue) => onChange({ ...current, [key]: defaultValue })}
+      onChangeParam={(key, value) => onChange({ ...current, [key]: value })}
+    />
   );
 }
 
@@ -281,39 +227,20 @@ function SpectrumCommonPanel({
   layer: Layer;
   onChange: (params: NonNullable<Layer['spectrumCommon']>) => void;
 }) {
-  const { lang } = useT();
+  const { lang, t } = useT();
   const style = (layer.spectrumStyle ?? 'bars') as SpectrumStyle;
   const schema = getSpectrumCommonSchema();
   const current = { ...getSpectrumStyleCommonDefaults(style), ...(layer.spectrumCommon ?? {}) };
-  const set = (key: 'floorCut' | 'power', value: number) => onChange({ ...current, [key]: value });
-
   return (
-    <SidebarSection title={lang === 'ru' ? 'Общие настройки спектра' : 'Spectrum Processing'}>
-      {Object.entries(schema).map(([key, def]) => {
-        if (def.type !== 'number') return null;
-        const numericValue = typeof current[key as keyof typeof current] === 'number'
-          ? current[key as keyof typeof current] as number
-          : def.default;
-        return (
-          <SliderRange
-            key={key}
-            label={def.label[lang]}
-            valueDisplay={
-              <SliderValueWithReset
-                value={String(numericValue)}
-                title={lang === 'ru' ? 'Сбросить' : 'Reset'}
-                onReset={() => set(key as 'floorCut' | 'power', def.default)}
-              />
-            }
-            min={def.min}
-            max={def.max}
-            step={def.step ?? 1}
-            value={numericValue}
-            onChange={(value) => set(key as 'floorCut' | 'power', value)}
-          />
-        );
-      })}
-    </SidebarSection>
+    <SpectrumProcessingPanel
+      lang={lang}
+      title={t('spectrumProcessing')}
+      resetTitle={t('resetTransform')}
+      schema={schema}
+      current={current}
+      onResetParam={(key, defaultValue) => onChange({ ...current, [key]: defaultValue })}
+      onChangeParam={(key, value) => onChange({ ...current, [key]: value })}
+    />
   );
 }
 
@@ -436,137 +363,43 @@ export default function LayersSidebar({
   return (
     <div id="right-sidebar" ref={containerRef} onMouseDown={e => e.stopPropagation()}>
 
-      {/* ── Top panel: layer list ── */}
+      {/* -- Top panel: layer list -- */}
       <div className="scroll-pane scroll-pane--top" style={{ height: `${splitPercent}%` }}>
-        <SidebarSection title={t('layers')} noCollapse actions={
-          <div className="sb-section-actions">
-            <button className="sb-reset-btn btn-icon" title={t('addSpectrumLayer')} onClick={() => { addPendingRef.current = true; onLayerAdd('spectrum'); }}>
-              <IconWithPlus icon={<BarChart2 size={13} />} />
-            </button>
-            <button className="sb-reset-btn btn-icon" title={t('addEffectLayer')} onClick={() => { addPendingRef.current = true; onLayerAdd('effect'); }}>
-              <IconWithPlus icon={<Sparkle size={13} />} />
-            </button>
-            <button className="sb-reset-btn btn-icon" title={t('addImageLayer')} onClick={() => { addPendingRef.current = true; onLayerAdd('image'); }}>
-              <ImagePlus size={13} />
-            </button>
-            <button className="sb-reset-btn btn-icon" title={t('addTextLayer')} onClick={() => { addPendingRef.current = true; onLayerAdd('text'); }}>
-              <IconWithPlus icon={<Type size={13} />} />
-            </button>
-            <button className="sb-reset-btn btn-icon" title={t('addShapeLayer')} onClick={() => { addPendingRef.current = true; onLayerAdd('shape'); }}>
-              <IconWithPlus icon={<Pentagon size={13} />} />
-            </button>
-          </div>
-        }>
-          {reversedLayers.map((layer, index) => {
-            const idx = layers.length - 1 - index;
-            const isVisible = layer.visible !== false;
-            const isActive = layer.id === activeLayerId;
-            return (
-              <div
-                key={layer.id}
-                className={`layer-item${dragOverIdx === idx ? ' layer-drag-over' : ''}${isVisible ? '' : ' layer-hidden'}${isActive ? ' layer-active' : ''}`}
-                onDragOver={(e) => { e.preventDefault(); setDragOverIdx(idx); }}
-                onDrop={(e) => { e.preventDefault(); if (dragIdxRef.current !== null && dragIdxRef.current !== idx) { onLayerReorder(dragIdxRef.current, idx); } dragIdxRef.current = null; setDragOverIdx(null); }}
-                onDragEnd={() => { dragIdxRef.current = null; setDragOverIdx(null); }}
-              >
-                <div
-                  className="layer-row"
-                  draggable
-                  onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; dragIdxRef.current = idx; }}
-                  onMouseDown={(e) => e.stopPropagation()}
-                  onClick={() => onLayerSelect?.(layer.id)}
-                >
-                  <div className="layer-drag-handle" onClick={e => e.stopPropagation()}>⠿</div>
-
-                  {layer.layerType === 'image' ? (
-                    layer.imageDataUrl
-                      ? <img className="layer-preview" src={layer.imageDataUrl} alt="" />
-                      : <div className="layer-preview layer-preview--empty">?</div>
-                  ) : layer.layerType === 'text' ? (
-                    <div className="layer-preview" style={{ background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <span style={{ color: layer.textColor ?? '#fff', fontSize: 15, fontWeight: 700, fontFamily: layer.fontFamily ?? 'serif', lineHeight: 1 }}>T</span>
-                    </div>
-                  ) : layer.layerType === 'shape' ? (
-                    <div className="layer-preview" style={{ background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      {getShapeLayerIcon(layer)}
-                    </div>
-                  ) : layer.layerType === 'spectrum' ? (
-                    <div className="layer-preview" style={{ background: `linear-gradient(90deg, ${(layer.palette === 'custom' && layer.customPalette?.length ? layer.customPalette : getPalette(layer.palette === 'custom' ? DEFAULT_PALETTE : (layer.palette ?? DEFAULT_PALETTE))).join(', ')})` }}>
-                      <span className="layer-preview-icon">{spectrumStylePreviewData[layer.spectrumStyle ?? 'bars']?.icon || '?'}</span>
-                    </div>
-                  ) : (
-                    <div className="layer-preview" style={{ background: `linear-gradient(90deg, ${(layer.palette === 'custom' && layer.customPalette?.length ? layer.customPalette : getPalette(layer.palette === 'custom' ? DEFAULT_PALETTE : (layer.palette ?? DEFAULT_PALETTE))).join(', ')})` }}>
-                      <span className="layer-preview-icon">{layer.effect && effectLayerPreviewData[layer.effect]?.icon || '?'}</span>
-                    </div>
-                  )}
-
-                  <div className="layer-info">
-                    <span className="layer-name">
-                      {layer.layerType === 'image'
-                        ? (layer.imageName ?? t('imageLayer'))
-                        : layer.layerType === 'text'
-                          ? (layer.text ? layer.text.split('\n')[0].slice(0, 18) || t('textLayer') : t('textLayer'))
-                          : layer.layerType === 'shape'
-                            ? getShapeLayerName(layer, t)
-                            : layer.layerType === 'spectrum'
-                              ? spectrumStylePreviewData[layer.spectrumStyle ?? 'bars']?.label[lang] || t('spectrumLayer')
-                          : (!!layer.effect && effectLayerPreviewData[layer.effect]?.label[lang]) || t('effectLayer')}
-                    </span>
-                    <span className="layer-meta">{Math.round(layer.opacity * 100)}%</span>
-                  </div>
-
-                  <button className="layer-chevron" title={isVisible ? t('hideLayer') : t('showLayer')}
-                    onClick={(e) => { e.stopPropagation(); onLayerChange(layer.id, { visible: !isVisible }); }}>
-                    {isVisible ? <Eye size={13} /> : <EyeOff size={13} />}
-                  </button>
-                  <button className="layer-chevron" title={t('copyLayer')}
-                    onClick={(e) => { e.stopPropagation(); onLayerCopy(layer); }}>
-                    <Copy size={13} />
-                  </button>
-                  {layers.length > 1 && (
-                    <button className="layer-remove" title={t('removeLayer')}
-                      onClick={(e) => { e.stopPropagation(); onLayerRemove(layer.id); }}>
-                      <X size={13} />
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </SidebarSection>
+        <LayersListSection
+          layers={layers}
+          reversedLayers={reversedLayers}
+          activeLayerId={activeLayerId}
+          dragOverIdx={dragOverIdx}
+          lang={lang}
+          t={t}
+          effectLayerPreviewData={effectLayerPreviewData}
+          spectrumStylePreviewData={spectrumStylePreviewData}
+          resolvePalette={(layer) => layer.palette === 'custom' && layer.customPalette?.length
+            ? layer.customPalette
+            : getPalette(layer.palette === 'custom' ? DEFAULT_PALETTE : (layer.palette ?? DEFAULT_PALETTE))}
+          onLayerAdd={onLayerAdd}
+          onLayerSelect={onLayerSelect}
+          onLayerChange={(id, patch) => onLayerChange(id, patch)}
+          onLayerCopy={onLayerCopy}
+          onLayerRemove={onLayerRemove}
+          onLayerReorder={onLayerReorder}
+          dragIdxRef={dragIdxRef}
+          setDragOverIdx={setDragOverIdx}
+          markAddPending={() => { addPendingRef.current = true; }}
+        />
       </div>
-
-      {/* ── Divider ── */}
       <div className="layers-divider" onMouseDown={handleDividerMouseDown} />
 
-      {/* ── Bottom panel: layer settings ── */}
+      {/* -- Bottom panel: layer settings -- */}
       <div className="scroll-pane scroll-pane--bottom">
         <div className="layers-bottom-header">
           {activeLayer && (
             <span className="layers-bottom-type">
-              {activeLayer.layerType === 'image'
-                ? t('imageLayer')
-                : activeLayer.layerType === 'text'
-                  ? t('textLayer')
-                  : activeLayer.layerType === 'shape'
-                    ? getShapeLayerName(activeLayer, t)
-                    : activeLayer.layerType === 'spectrum'
-                      ? t('spectrumLayer')
-                    : t('effectLayer')}
+              {getLayerTypeLabel(activeLayer, t)}
             </span>
           )}
           <span className="sb-label">
-            {activeLayer
-              ? activeLayer.layerType === 'image'
-                ? (activeLayer.imageName ?? t('imageLayer'))
-                : activeLayer.layerType === 'text'
-                  ? (activeLayer.text?.split('\n')[0].slice(0, 24) || t('textLayer'))
-                  : activeLayer.layerType === 'shape'
-                    ? getShapeLayerName(activeLayer, t)
-                  : activeLayer.layerType === 'spectrum'
-                    ? spectrumStylePreviewData[activeLayer.spectrumStyle ?? 'bars']?.label[lang] || t('spectrumLayer')
-                  : (!!activeLayer.effect && effectLayerPreviewData[activeLayer.effect]?.label[lang]) || t('effectLayer')
-              : '—'}
+            {activeLayer ? getLayerDisplayName(activeLayer, t, lang, effectLayerPreviewData, spectrumStylePreviewData, 24) : '—'}
           </span>
         </div>
         {activeLayer ? (
@@ -1132,17 +965,19 @@ export default function LayersSidebar({
               </>
             ) : activeLayer.layerType === 'spectrum' ? (
               <>
-                <button className="effect-trigger-btn" onClick={() => setSpectrumPickerLayerId(activeLayer.id)}>
-                  <span className="effect-trigger-btn-icon">{spectrumStylePreviewData[activeLayer.spectrumStyle ?? 'bars']?.icon}</span>
-                  <span className="effect-trigger-btn-name">{spectrumStylePreviewData[activeLayer.spectrumStyle ?? 'bars']?.label[lang]}</span>
-                </button>
+                <LayerPickerTriggerButton
+                  icon={spectrumStylePreviewData[activeLayer.spectrumStyle ?? 'bars']?.icon ?? '?'}
+                  label={spectrumStylePreviewData[activeLayer.spectrumStyle ?? 'bars']?.label[lang] ?? t('spectrumLayer')}
+                  onClick={() => setSpectrumPickerLayerId(activeLayer.id)}
+                />
               </>
             ) : (
               <>
-                <button className="effect-trigger-btn" onClick={() => setEffectPickerLayerId(activeLayer.id)}>
-                  <span className="effect-trigger-btn-icon">{effectLayerPreviewData[activeLayer.effect ?? 'waveform']?.icon}</span>
-                  <span className="effect-trigger-btn-name">{effectLayerPreviewData[activeLayer.effect ?? 'waveform']?.label[lang]}</span>
-                </button>
+                <LayerPickerTriggerButton
+                  icon={effectLayerPreviewData[activeLayer.effect ?? 'waveform']?.icon ?? '?'}
+                  label={effectLayerPreviewData[activeLayer.effect ?? 'waveform']?.label[lang] ?? t('effectLayer')}
+                  onClick={() => setEffectPickerLayerId(activeLayer.id)}
+                />
               </>
             )}
 
@@ -1187,7 +1022,7 @@ export default function LayersSidebar({
                                 if (base.length <= 1) return;
                                 onLayerChange(activeLayer.id, { customPalette: base.filter((_, i) => i !== colorIdx) });
                               }}
-                            >×</button>
+                            >?</button>
                           </div>
                         ))}
                         <button className="color-add" onClick={() => {
@@ -1324,7 +1159,7 @@ export default function LayersSidebar({
         )}
       </div>
 
-      {/* ── Effect picker modal ── */}
+      {/* -- Effect picker modal -- */}
       {effectPickerLayerId !== null && (() => {
         const pickerLayer = layers.find(l => l.id === effectPickerLayerId);
         if (!pickerLayer) return null;
@@ -1366,3 +1201,6 @@ export default function LayersSidebar({
     </div>
   );
 }
+
+
+

@@ -1,0 +1,123 @@
+import { BarChart2, Copy, Eye, EyeOff, ImagePlus, Pentagon, Sparkle, Type, X } from 'lucide-react';
+import type { Layer } from '../../api/client.js';
+import type { TranslationKey } from '../../i18n/index.js';
+import type { EffectLayerPreviewData } from '../Sidebar.js';
+import type { SpectrumStylePreviewData } from '../SpectrumPickerModal.js';
+import SidebarSection from '../SidebarSection.js';
+import { IconWithPlus } from '../IconWithPlus.js';
+import { getLayerDisplayName, renderLayerPreview } from './layerPresentation.js';
+
+type Translate = (key: TranslationKey) => string;
+
+interface Props {
+  layers: Layer[];
+  reversedLayers: Layer[];
+  activeLayerId?: string | null;
+  dragOverIdx: number | null;
+  lang: 'ru' | 'en';
+  t: Translate;
+  effectLayerPreviewData: EffectLayerPreviewData;
+  spectrumStylePreviewData: SpectrumStylePreviewData;
+  resolvePalette: (layer: Layer) => string[];
+  onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape') => void;
+  onLayerSelect?: (id: string) => void;
+  onLayerChange: (id: string, patch: Partial<Layer>) => void;
+  onLayerCopy: (layer: Layer) => void;
+  onLayerRemove: (id: string) => void;
+  onLayerReorder: (from: number, to: number) => void;
+  dragIdxRef: React.MutableRefObject<number | null>;
+  setDragOverIdx: (value: number | null) => void;
+  markAddPending: () => void;
+}
+
+export default function LayersListSection({
+  layers,
+  reversedLayers,
+  activeLayerId,
+  dragOverIdx,
+  lang,
+  t,
+  effectLayerPreviewData,
+  spectrumStylePreviewData,
+  resolvePalette,
+  onLayerAdd,
+  onLayerSelect,
+  onLayerChange,
+  onLayerCopy,
+  onLayerRemove,
+  onLayerReorder,
+  dragIdxRef,
+  setDragOverIdx,
+  markAddPending,
+}: Props) {
+  return (
+    <SidebarSection title={t('layers')} noCollapse actions={
+      <div className="sb-section-actions">
+        <button className="sb-reset-btn btn-icon" title={t('addSpectrumLayer')} onClick={() => { markAddPending(); onLayerAdd('spectrum'); }}>
+          <IconWithPlus icon={<BarChart2 size={13} />} />
+        </button>
+        <button className="sb-reset-btn btn-icon" title={t('addEffectLayer')} onClick={() => { markAddPending(); onLayerAdd('effect'); }}>
+          <IconWithPlus icon={<Sparkle size={13} />} />
+        </button>
+        <button className="sb-reset-btn btn-icon" title={t('addImageLayer')} onClick={() => { markAddPending(); onLayerAdd('image'); }}>
+          <ImagePlus size={13} />
+        </button>
+        <button className="sb-reset-btn btn-icon" title={t('addTextLayer')} onClick={() => { markAddPending(); onLayerAdd('text'); }}>
+          <IconWithPlus icon={<Type size={13} />} />
+        </button>
+        <button className="sb-reset-btn btn-icon" title={t('addShapeLayer')} onClick={() => { markAddPending(); onLayerAdd('shape'); }}>
+          <IconWithPlus icon={<Pentagon size={13} />} />
+        </button>
+      </div>
+    }>
+      {reversedLayers.map((layer, index) => {
+        const idx = layers.length - 1 - index;
+        const isVisible = layer.visible !== false;
+        const isActive = layer.id === activeLayerId;
+        return (
+          <div
+            key={layer.id}
+            className={`layer-item${dragOverIdx === idx ? ' layer-drag-over' : ''}${isVisible ? '' : ' layer-hidden'}${isActive ? ' layer-active' : ''}`}
+            onDragOver={(e) => { e.preventDefault(); setDragOverIdx(idx); }}
+            onDrop={(e) => { e.preventDefault(); if (dragIdxRef.current !== null && dragIdxRef.current !== idx) { onLayerReorder(dragIdxRef.current, idx); } dragIdxRef.current = null; setDragOverIdx(null); }}
+            onDragEnd={() => { dragIdxRef.current = null; setDragOverIdx(null); }}
+          >
+            <div
+              className="layer-row"
+              draggable
+              onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; dragIdxRef.current = idx; }}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={() => onLayerSelect?.(layer.id)}
+            >
+              <div className="layer-drag-handle" onClick={e => e.stopPropagation()}>⠿</div>
+
+              {renderLayerPreview(layer, effectLayerPreviewData, spectrumStylePreviewData, resolvePalette)}
+
+              <div className="layer-info">
+                <span className="layer-name">
+                  {getLayerDisplayName(layer, t, lang, effectLayerPreviewData, spectrumStylePreviewData)}
+                </span>
+                <span className="layer-meta">{Math.round(layer.opacity * 100)}%</span>
+              </div>
+
+              <button className="layer-chevron" title={isVisible ? t('hideLayer') : t('showLayer')}
+                onClick={(e) => { e.stopPropagation(); onLayerChange(layer.id, { visible: !isVisible }); }}>
+                {isVisible ? <Eye size={13} /> : <EyeOff size={13} />}
+              </button>
+              <button className="layer-chevron" title={t('copyLayer')}
+                onClick={(e) => { e.stopPropagation(); onLayerCopy(layer); }}>
+                <Copy size={13} />
+              </button>
+              {layers.length > 1 && (
+                <button className="layer-remove" title={t('removeLayer')}
+                  onClick={(e) => { e.stopPropagation(); onLayerRemove(layer.id); }}>
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </SidebarSection>
+  );
+}
