@@ -2486,6 +2486,53 @@ select:focus {
   pointer-events: none;
 }
 
+.effect-picker-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  padding: 24px;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.layer-template-thumb {
+  height: auto;
+  object-fit: cover;
+  background: var(--surface);
+}
+
+.layer-template-thumb--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
+}
+
+.layer-template-card {
+  position: relative;
+}
+
+.layer-template-card--disabled {
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.layer-template-delete {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  background: rgba(0, 0, 0, 0.72);
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.layer-template-delete:hover:not(:disabled) {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
 .effect-card-label {
   padding: 6px 9px;
   font-size: 11px;
@@ -3849,6 +3896,23 @@ select:focus {
   object-fit: cover;
   display: block;
   border-bottom: 1px solid var(--border);
+}
+
+.admin-template-card {
+  cursor: default;
+}
+
+.admin-template-card:hover {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.admin-template-thumb-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-dim);
+  background: var(--bg);
 }
 
 .renders-list {

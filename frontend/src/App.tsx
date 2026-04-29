@@ -20,6 +20,7 @@ import { useRenderStatus } from './components/RenderStatusContext.js';
 import PlaybackPanels from './components/PlaybackPanels.js';
 import SidebarToggle from './components/SidebarToggle.js';
 import Loader from './components/Loader.js';
+import LayerTemplatePickerModal from './components/LayerTemplatePickerModal.js';
 import { usePersistentSidebarState } from './hooks/usePersistentSidebarState.js';
 import { useEditorHotkeys } from './hooks/useEditorHotkeys.js';
 import { useAudioFileDrop } from './hooks/useAudioFileDrop.js';
@@ -119,6 +120,7 @@ export default function App() {
   const [isProjectLoading, setIsProjectLoading] = useState(false);
   const [isProjectAudioLoading, setIsProjectAudioLoading] = useState(false);
   const [isDemoMode, setIsDemoMode] = useState(false);
+  const [layerTemplatePickerOpen, setLayerTemplatePickerOpen] = useState(false);
   const isDemoModeRef = useRef(false);
   useEffect(() => { isDemoModeRef.current = isDemoMode; }, [isDemoMode]);
 
@@ -452,6 +454,31 @@ export default function App() {
     setLayers(prev => [...prev, createLayerByType(type)]);
   }, []);
 
+  const handleLayerTemplateApply = useCallback(async (templateSummary: { id: string }) => {
+    try {
+      const template = await api.layerTemplates.get(templateSummary.id);
+      const clonedLayers = template.layers.map((layer) => {
+        const next: Layer = {
+          ...layer,
+          id: crypto.randomUUID(),
+          transform: layer.transform ?? { ...DEFAULT_TRANSFORM },
+          visible: layer.visible ?? true,
+          opacity: typeof layer.opacity === 'number' ? layer.opacity : 1,
+          blendMode: layer.blendMode ?? 'source-over',
+        };
+        delete next.startTime;
+        delete next.endTime;
+        return next;
+      });
+      if (clonedLayers.length === 0) return;
+      setLayers(prev => [...prev, ...clonedLayers]);
+      setActiveLayerId(clonedLayers[clonedLayers.length - 1]?.id ?? null);
+      markDirty();
+    } catch {
+      showToast(t('layerTemplateLoadFailed'), 'error');
+    }
+  }, [markDirty, showToast, t]);
+
   const handleLayerRemove = useCallback((id: string) => {
     setLayers(prev => prev.length > 1 ? prev.filter(l => l.id !== id) : prev);
   }, []);
@@ -741,10 +768,10 @@ export default function App() {
 
   const uploadInlineImages = useInlineImageUpload(api.projects.uploadImage);
 
-  const handleProjectSave = useCallback(async (name: string) => {
+  const handleProjectSave = useCallback(async (name: string, options?: { awaitThumbnail?: boolean }): Promise<Project | null> => {
     if (!user) {
       showToast(t('loginToSave'));
-      return;
+      return null;
     }
     const baseSettings = buildProjectSettings();
     const project = await ensureProjectForSave(name, baseSettings);
@@ -760,10 +787,28 @@ export default function App() {
     markPristine();
 
     // Fire-and-forget thumbnail upload — non-blocking
-    visualizerRef.current?.snapshotAsync()
+    const thumbnailUpload = visualizerRef.current?.snapshotAsync()
       .then(blob => api.projects.uploadThumbnail(project.id, blob))
       .catch(() => {});
+    if (options?.awaitThumbnail && thumbnailUpload) {
+      await thumbnailUpload;
+    }
+    return updated;
   }, [user, buildProjectSettings, ensureProjectForSave, uploadInlineImages, showToast, t, markPristine]);
+
+  const handleCreateLayerTemplate = useCallback(async () => {
+    if (!user || user.role !== 'admin') return;
+    try {
+      const name = projectName || currentProject?.name || t('untitledProject');
+      const saved = await handleProjectSave(name, { awaitThumbnail: true });
+      const projectIdForTemplate = saved?.id ?? currentProject?.id;
+      if (!projectIdForTemplate) return;
+      await api.layerTemplates.createFromProject(projectIdForTemplate, saved?.name ?? name);
+      showToast(t('layerTemplateSaved'), 'success');
+    } catch {
+      showToast(t('layerTemplateSaveFailed'), 'error');
+    }
+  }, [currentProject, handleProjectSave, projectName, showToast, t, user]);
 
   const handleToggleDemoProject = useCallback(async () => {
     if (!user || user.role !== 'admin' || !currentProject?.id) return;
@@ -884,6 +929,8 @@ export default function App() {
           canToggleDemoProject={Boolean(user && user.role === 'admin' && currentProject?.id)}
           isPublishedDemo={Boolean(currentProject?.isDemoProject)}
           onToggleDemoProject={handleToggleDemoProject}
+          canCreateLayerTemplate={Boolean(user && user.role === 'admin')}
+          onCreateLayerTemplate={handleCreateLayerTemplate}
         />
       </TopBarSlot>
       <div id="main">
@@ -983,6 +1030,7 @@ export default function App() {
             activeLayerId={activeLayerId}
             onLayerSelect={setActiveLayerId}
             onLayerAdd={handleLayerAdd}
+            onLayerTemplateAdd={() => setLayerTemplatePickerOpen(true)}
             onLayerRemove={handleLayerRemove}
             onLayerCopy={handleLayerCopy}
             onLayerChange={handleLayerChange}
@@ -992,6 +1040,12 @@ export default function App() {
         </div>
         {isProjectLoading && (
           <Loader variant="overlay" label={t('loading')} />
+        )}
+        {layerTemplatePickerOpen && (
+          <LayerTemplatePickerModal
+            onClose={() => setLayerTemplatePickerOpen(false)}
+            onSelect={handleLayerTemplateApply}
+          />
         )}
       </div>
     </div>

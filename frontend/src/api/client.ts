@@ -321,6 +321,16 @@ export const api = {
       });
     },
   },
+  layerTemplates: {
+    list: () => request<LayerTemplateListResponse>('/api/layer-templates').then(data => data.items),
+    get: (id: string) => request<LayerTemplate>(`/api/layer-templates/${id}`),
+    createFromProject: (projectId: string, name?: string) =>
+      request<LayerTemplate>(`/api/layer-templates/from-project/${projectId}`, {
+        method: 'POST',
+        body: JSON.stringify({ name }),
+      }),
+    delete: (id: string) => request<void>(`/api/layer-templates/${id}`, { method: 'DELETE' }),
+  },
   demoProjects: {
     list: () => request<ProjectListResponse>('/api/demo-projects').then(data => data.items),
     get: (id: string) => request<Project>(`/api/demo-projects/${id}`),
@@ -612,6 +622,14 @@ export interface ProjectSummary {
   updatedAt: number;
 }
 
+export interface LayerTemplateSummary {
+  id: string;
+  name: string;
+  thumbnailUrl?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface PaginationParams {
   cursor?: string | null;
   limit?: number;
@@ -656,12 +674,17 @@ export type AdminRenderListItem = {
 };
 
 export type ProjectListResponse = PaginatedResponse<ProjectSummary>;
+export type LayerTemplateListResponse = PaginatedResponse<LayerTemplateSummary>;
 export type RenderListResponse = PaginatedResponse<RenderListItem>;
 export type AdminRenderListResponse = PaginatedResponse<AdminRenderListItem>;
 
 export interface Project extends ProjectSummary {
   audioUrl?: string;
   settings: ProjectSettings;
+}
+
+export interface LayerTemplate extends LayerTemplateSummary {
+  layers: Layer[];
 }
 
 export interface ProjectSettings {

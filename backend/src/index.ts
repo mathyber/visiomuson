@@ -126,6 +126,7 @@ app.get('/api/config', async () => ({
 await app.register((await import('./auth/routes.js')).default, { prefix: '/api/auth' });
 await app.register((await import('./admin/routes.js')).default, { prefix: '/api/admin' });
 await app.register((await import('./projects/routes.js')).default, { prefix: '/api/projects' });
+await app.register((await import('./layerTemplates/routes.js')).default, { prefix: '/api/layer-templates' });
 await app.register((await import('./demoProjects/routes.js')).default, { prefix: '/api/demo-projects' });
 await app.register((await import('./render/routes.js')).default, { prefix: '/api/render' });
 await app.register((await import('./storage/routes.js')).default, { prefix: '/api/storage' });

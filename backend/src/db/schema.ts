@@ -37,6 +37,17 @@ export const projects = sqliteTable('projects', {
   updatedAt: integer('updated_at').notNull(),
 });
 
+export const layerTemplates = sqliteTable('layer_templates', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().default('Untitled'),
+  sourceProjectId: text('source_project_id'),
+  createdByUserId: text('created_by_user_id').references(() => users.id),
+  layers: text('layers').notNull().default('[]'),
+  thumbnailPath: text('thumbnail_path'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
 export const renderJobs = sqliteTable('render_jobs', {
   id: text('id').primaryKey(),
   projectId: text('project_id'),

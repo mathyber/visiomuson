@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect, useRef } from 'react';
-import { FilePlus, FolderOpenDot, Save, X } from 'lucide-react';
+import { FilePlus, FolderOpenDot, Layers, Save, X } from 'lucide-react';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import { api, type Project, type ProjectSummary } from '../api/client.js';
 import { useT } from '../i18n/index.js';
@@ -14,7 +14,7 @@ interface Props {
   projectName: string;
   onProjectNameChange: (name: string) => void;
   onProjectNavigate: (id: string) => void;
-  onProjectSave: (name: string) => Promise<void>;
+  onProjectSave: (name: string) => Promise<unknown>;
   onProjectClear: () => void;
   isDemo?: boolean;
   isRecording: boolean;
@@ -22,6 +22,8 @@ interface Props {
   canToggleDemoProject?: boolean;
   isPublishedDemo?: boolean;
   onToggleDemoProject?: () => Promise<void>;
+  canCreateLayerTemplate?: boolean;
+  onCreateLayerTemplate?: () => Promise<void>;
 }
 
 function formatRecDuration(ms: number): string {
@@ -44,6 +46,8 @@ export default function ProjectTopBarActions({
   canToggleDemoProject,
   isPublishedDemo,
   onToggleDemoProject,
+  canCreateLayerTemplate,
+  onCreateLayerTemplate,
 }: Props) {
   const { t } = useT();
   const { user } = useAuth();
@@ -112,6 +116,16 @@ export default function ProjectTopBarActions({
     setSaving(true);
     try {
       await onToggleDemoProject();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCreateLayerTemplate = async () => {
+    if (!onCreateLayerTemplate) return;
+    setSaving(true);
+    try {
+      await onCreateLayerTemplate();
     } finally {
       setSaving(false);
     }
@@ -206,6 +220,16 @@ export default function ProjectTopBarActions({
             onClick={handleToggleDemo}
           >
             {isPublishedDemo ? 'D-' : 'D+'}
+          </button>
+        )}
+        {canCreateLayerTemplate && (
+          <button
+            className="btn-icon"
+            disabled={saving}
+            title={t('saveAsLayerTemplate')}
+            onClick={handleCreateLayerTemplate}
+          >
+            <Layers size={15} />
           </button>
         )}
         <button
