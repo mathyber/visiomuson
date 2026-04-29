@@ -157,10 +157,8 @@ async function processAlert(
   const entry = state[key];
 
   if (payload.active) {
-    const shouldNotify =
-      !entry.active ||
-      (entry.fingerprint !== payload.fingerprint && now - entry.lastSentAt >= 60_000) ||
-      now - entry.lastSentAt >= config.alertsCooldownMs;
+    // Notify once per incident; don't resend while the incident stays active.
+    const shouldNotify = !entry.active;
     if (shouldNotify) {
       await sendToAdmins(subject, payload.message, log);
       entry.lastSentAt = now;
