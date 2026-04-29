@@ -16,6 +16,7 @@ type ResolvedParams = {
   startAngleDeg: number;
   arcSpanDeg: number;
   radiusRatio: number;
+  amplitudeScale: number;
   yOffsetRatio: number;
   lineWidth: number;
   dotSize: number;
@@ -129,7 +130,7 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
       const t = values.length <= 1 ? 0 : i / (values.length - 1);
       const raw = values[i];
       const value = applyTaper(raw, t, p.taper);
-      const amp = value * height * DEFAULT_STUDIO_AMPLITUDE_RATIO;
+      const amp = value * height * DEFAULT_STUDIO_AMPLITUDE_RATIO * p.amplitudeScale;
       const x = i * step + step * 0.5;
       const color = this.mappedColorAt(palette, t, value, data, p);
 
@@ -180,7 +181,7 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
 
       if (p.peakHoldEnabled && (p.renderMode === 'bars' || p.renderMode === 'bars+line')) {
         const peakValue = applyTaper(this.peakValues[i] ?? value, t, p.taper);
-        const peakAmp = peakValue * height * DEFAULT_STUDIO_AMPLITUDE_RATIO;
+        const peakAmp = peakValue * height * DEFAULT_STUDIO_AMPLITUDE_RATIO * p.amplitudeScale;
         const peakY = p.verticalAlign === 'top'
           ? peakAmp
           : p.verticalAlign === 'center'
@@ -251,7 +252,7 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
     const cy = height / 2;
     const minDim = Math.min(width, height);
     const baseRadius = minDim * p.radiusRatio;
-    const amplitude = minDim * DEFAULT_STUDIO_AMPLITUDE_RATIO;
+    const amplitude = minDim * DEFAULT_STUDIO_AMPLITUDE_RATIO * p.amplitudeScale;
     const startAngle = (p.startAngleDeg * Math.PI) / 180 + this.rotation;
     const arcSpan = (Math.max(15, Math.min(360, p.arcSpanDeg)) * Math.PI) / 180;
     const pointsOut: Point[] = [];
@@ -577,6 +578,7 @@ function resolveParams(params: SpectrumParams): ResolvedParams {
     startAngleDeg: readNumber(params, 'startAngleDeg', -90, -360, 360),
     arcSpanDeg: readNumber(params, 'arcSpanDeg', 360, 15, 360),
     radiusRatio: readNumber(params, 'radiusRatio', 0.23, 0.05, 0.45),
+    amplitudeScale: readNumber(params, '__amplitudeScale', 1, 0.1, 3),
     yOffsetRatio: readNumber(params, 'yOffsetRatio', 0, -0.45, 0.45),
     lineWidth: readNumber(params, 'lineWidth', 3, 1, 24),
     dotSize: readNumber(params, 'dotSize', 5, 1, 24),

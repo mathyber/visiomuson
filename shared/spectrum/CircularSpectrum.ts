@@ -20,12 +20,13 @@ export class CircularSpectrum extends BaseSpectrumRenderer {
     params: SpectrumParams = {},
   ): void {
     const rotate = typeof params.rotate === 'boolean' ? params.rotate : true;
+    const amplitudeScale = typeof params.__amplitudeScale === 'number' ? Math.max(0.1, Math.min(3, params.__amplitudeScale)) : 1;
     const sourceData = data.octaveBands;
     const cx = width / 2;
     const cy = height / 2;
     const minDim = Math.min(width, height);
     const baseRadius = minDim * BASE_RADIUS_RATIO;
-    const maxAmp = minDim * AMPLITUDE_RATIO;
+    const maxAmp = minDim * AMPLITUDE_RATIO * amplitudeScale;
 
     if (rotate) {
       this.rotation += data.isBeat ? 0.008 : 0.004;

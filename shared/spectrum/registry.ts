@@ -59,16 +59,24 @@ export function renderSpectrum(
   common: SpectrumCommonSettings | undefined,
   params: SpectrumParams = {},
 ): void {
-  const resolvedParams = { ...getSpectrumDefaults(style), ...params };
   const commonWithLegacyAmplitude = {
     ...common,
     ...(style === 'studio' && typeof common?.amplitude !== 'number' && typeof params.amplitudeRatio === 'number'
       ? { amplitude: Math.max(0.1, Math.min(3, params.amplitudeRatio / 0.32)) }
       : {}),
   };
+  const resolvedCommon = { ...getSpectrumStyleCommonDefaults(style), ...commonWithLegacyAmplitude };
+  const resolvedParams = {
+    ...getSpectrumDefaults(style),
+    ...params,
+    __amplitudeScale: resolvedCommon.amplitude,
+  };
   const tunedData = applySpectrumCommonSettings(
     data,
-    { ...getSpectrumStyleCommonDefaults(style), ...commonWithLegacyAmplitude },
+    {
+      floorCut: resolvedCommon.floorCut,
+      power: resolvedCommon.power,
+    },
   );
   spectrumInstances[style]?.draw(ctx, tunedData, width, height, palette, resolvedParams);
 }

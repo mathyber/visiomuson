@@ -21,6 +21,7 @@ export class SpectrumBars extends BaseSpectrumRenderer {
     const barDensity = typeof params.barDensity === 'number' ? params.barDensity : DEFAULT_BAR_DENSITY;
     const mirrorBars = typeof params.mirrorBars === 'boolean' ? params.mirrorBars : false;
     const cornerRadius = typeof params.cornerRadius === 'number' ? params.cornerRadius : DEFAULT_CORNER_RADIUS;
+    const amplitudeScale = typeof params.__amplitudeScale === 'number' ? Math.max(0.1, Math.min(3, params.__amplitudeScale)) : 1;
     const sourceData = data.octaveBands;
 
     const barCount = Math.max(10, Math.min(512, Math.round(width / barDensity)));
@@ -46,7 +47,7 @@ export class SpectrumBars extends BaseSpectrumRenderer {
       const x = i * totalWidth + gap / 2;
 
       if (mirrorBars) {
-        const barHeight = value * height * 0.45;
+        const barHeight = value * height * 0.45 * amplitudeScale;
         const centerY = height / 2;
         const gradientUp = ctx.createLinearGradient(x, centerY, x, centerY - barHeight);
         gradientUp.addColorStop(0, this.interpolateColor(palette, 0));
@@ -63,7 +64,7 @@ export class SpectrumBars extends BaseSpectrumRenderer {
         this.roundedRectBottom(ctx, x, centerY, barWidth, barHeight, cornerRadius);
         ctx.fill();
       } else {
-        const barHeight = value * height * 0.9;
+        const barHeight = value * height * 0.9 * amplitudeScale;
         const y = height - barHeight;
         const gradient = ctx.createLinearGradient(x, height, x, y);
         gradient.addColorStop(0, this.interpolateColor(palette, 0));
