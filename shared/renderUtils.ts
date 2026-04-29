@@ -376,6 +376,67 @@ export function applyTransform(c: Ctx2D, t: TransformData, w: number, h: number)
   c.translate(-w / 2, -h / 2);
 }
 
+type TextRun = {
+  text: string;
+  family: string;
+};
+
+function forcedSymbolFamilyForChar(ch: string): string | null {
+  const cp = ch.codePointAt(0) ?? 0;
+  // Miscellaneous Symbols block: includes ☯ (U+262F), ☭ (U+262D), etc.
+  if (cp >= 0x2600 && cp <= 0x26ff) return 'Segoe UI Symbol';
+  return null;
+}
+
+function buildTextRuns(line: string, baseFamily: string): TextRun[] {
+  const chars = Array.from(line);
+  if (chars.length === 0) return [{ text: '', family: baseFamily }];
+  const runs: TextRun[] = [];
+  for (const ch of chars) {
+    const family = forcedSymbolFamilyForChar(ch) ?? baseFamily;
+    const last = runs[runs.length - 1];
+    if (last && last.family === family) {
+      last.text += ch;
+    } else {
+      runs.push({ text: ch, family });
+    }
+  }
+  return runs;
+}
+
+function buildFontSpec(prefix: string, family: string): string {
+  return `${prefix} "${family}", "Segoe UI Symbol", "Roboto", "Noto Sans Symbols", "Noto Sans Symbols 2", sans-serif`;
+}
+
+function drawLineWithRuns(
+  c: Ctx2D,
+  line: string,
+  x: number,
+  y: number,
+  textAlign: 'left' | 'center' | 'right',
+  fontPrefix: string,
+  baseFamily: string,
+  mode: 'fill' | 'stroke',
+): void {
+  const runs = buildTextRuns(line, baseFamily);
+  const widths = runs.map((run) => {
+    c.font = buildFontSpec(fontPrefix, run.family);
+    return c.measureText(run.text).width;
+  });
+  const totalWidth = widths.reduce((sum, width) => sum + width, 0);
+  let cursorX = x;
+  if (textAlign === 'center') cursorX = x - totalWidth / 2;
+  else if (textAlign === 'right') cursorX = x - totalWidth;
+
+  c.textAlign = 'left';
+  for (let i = 0; i < runs.length; i += 1) {
+    c.font = buildFontSpec(fontPrefix, runs[i].family);
+    if (mode === 'stroke') c.strokeText(runs[i].text, cursorX, y);
+    else c.fillText(runs[i].text, cursorX, y);
+    cursorX += widths[i];
+  }
+}
+
 /**
  * Render a text layer into any compatible 2D canvas context.
  * When `audioData` is null (e.g. for static cache rendering) pulse is disabled.
@@ -395,10 +456,8 @@ export function drawText(
   const fontParts: string[] = [];
   if (layer.fontStyle === 'italic') fontParts.push('italic');
   if (layer.fontWeight === 'bold') fontParts.push('bold');
-  // Include Roboto as a Cyrillic fallback. On the server Roboto is always
-  // pre-registered; in the browser it's skipped if not loaded and the browser
-  // falls through to system fonts — same behaviour as before.
-  fontParts.push(`${fontSize}px`, `"${fontFamily}", "Roboto", sans-serif`);
+  fontParts.push(`${fontSize}px`);
+  const fontPrefix = fontParts.join(' ');
 
   const lines = text.split('\n');
   const lineHeight = fontSize * 1.25;
@@ -415,7 +474,6 @@ export function drawText(
     c.translate(-x, -y);
   }
 
-  c.font = fontParts.join(' ');
   c.textAlign = textAlign;
   c.textBaseline = 'middle';
 
@@ -426,13 +484,13 @@ export function drawText(
     c.lineWidth = Math.max(1, (layer.textStrokeWidth ?? 3) * (h / 1080));
     c.lineJoin = 'round';
     for (let i = 0; i < lines.length; i++) {
-      c.strokeText(lines[i], x, startY + i * lineHeight);
+      drawLineWithRuns(c, lines[i], x, startY + i * lineHeight, textAlign, fontPrefix, fontFamily, 'stroke');
     }
   }
 
   c.fillStyle = layer.textColor ?? '#ffffff';
   for (let i = 0; i < lines.length; i++) {
-    c.fillText(lines[i], x, startY + i * lineHeight);
+    drawLineWithRuns(c, lines[i], x, startY + i * lineHeight, textAlign, fontPrefix, fontFamily, 'fill');
   }
 
   const textDecoration = layer.textDecoration ?? 'none';
@@ -440,7 +498,12 @@ export function drawText(
     const decorLineWidth = Math.max(1, fontSize * 0.05);
     for (let i = 0; i < lines.length; i++) {
       const lineY = startY + i * lineHeight;
-      const tw = c.measureText(lines[i]).width;
+      const lineRuns = buildTextRuns(lines[i], fontFamily);
+      let tw = 0;
+      for (const run of lineRuns) {
+        c.font = buildFontSpec(fontPrefix, run.family);
+        tw += c.measureText(run.text).width;
+      }
       let lx = x;
       if (textAlign === 'center') lx = x - tw / 2;
       else if (textAlign === 'right') lx = x - tw;

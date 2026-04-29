@@ -3,6 +3,7 @@ import { getPalette } from './palettes.js';
 import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
+import { collectLayerText, RENDER_FALLBACK_FONTS } from './fonts.js';
 import { effectInstances, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
@@ -95,6 +96,8 @@ export class VisualizerEngine {
       : 1080;
 
     const tasks: Promise<void>[] = [];
+    const textHint = collectLayerText(layers);
+    const families = new Set<string>(RENDER_FALLBACK_FONTS);
 
     for (const layer of layers) {
       if (layer.layerType === 'image') {
@@ -102,19 +105,24 @@ export class VisualizerEngine {
         if (img) tasks.push(img.decode().catch(() => {}));
       }
       if (layer.layerType === 'text' && layer.fontFamily) {
-        const l = layer;
-        tasks.push(
-          ensureFont(l.fontFamily!).then(() => {
-            // Pre-render text into OffscreenCanvas while font is guaranteed ready.
-            // fontReady=true will be baked into the cache key, so the first RAF
-            // frame hits the cache instead of re-rendering.
-            if (!l.pulse) this.getOrRenderTextLayer(l, lw, lh);
-          }).catch(() => {})
-        );
+        families.add(layer.fontFamily);
       }
     }
 
+    for (const family of families) {
+      tasks.push(ensureFont(family, textHint).catch(() => {}));
+    }
+
     await Promise.all(tasks);
+
+    for (const layer of layers) {
+      if (layer.layerType !== 'text') continue;
+      if (layer.pulse) continue;
+      // Pre-render text into OffscreenCanvas while fonts are guaranteed ready.
+      // fontReady=true will be baked into the cache key, so the first RAF
+      // frame hits the cache instead of re-rendering.
+      this.getOrRenderTextLayer(layer, lw, lh);
+    }
   }
 
   setTransform(t: Partial<EffectTransform>): void {

@@ -5,7 +5,8 @@ import type { EffectTransform } from './transform.js';
 import { DEFAULT_TRANSFORM } from './transform.js';
 import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
-import { getFontDef, parseWoff2Url } from './fonts.js';
+import { buildGoogleFontCssRequestUrl, collectLayerText, getFontDef, parseWoff2Url, RENDER_FALLBACK_FONTS } from './fonts.js';
+import { buildFontTextHint } from '@shared/fontTextHint.js';
 import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
@@ -35,6 +36,7 @@ const pulseCropCache = new Map<string, { canvas: OffscreenCanvas; ctx: Offscreen
 
 const imageBitmapCache = new Map<string, ImageBitmap>();
 const loadedFonts = new Set<string>();
+const loadedCharsByFamily = new Map<string, Set<string>>();
 const textCache = new Map<string, { canvas: OffscreenCanvas; key: string }>();
 const layerPrevAudio = new Map<string, AudioData>();
 let globalPrevAudio: AudioData | null = null;
@@ -89,19 +91,46 @@ async function preloadTextCache(newLayers: Layer[]): Promise<void> {
 }
 
 async function syncFonts(newLayers: Layer[]): Promise<void> {
+  const textHint = buildFontTextHint(collectLayerText(newLayers));
+  const families = new Set<string>(RENDER_FALLBACK_FONTS);
   for (const layer of newLayers) {
-    if (layer.layerType !== 'text' || !layer.fontFamily) continue;
-    const family = layer.fontFamily;
-    if (loadedFonts.has(family)) continue;
+    if (layer.layerType === 'text' && layer.fontFamily) families.add(layer.fontFamily);
+  }
+
+  const hasAllChars = (family: string): boolean => {
+    const set = loadedCharsByFamily.get(family);
+    if (!set) return false;
+    for (const ch of textHint) {
+      if (!set.has(ch)) return false;
+    }
+    return true;
+  };
+
+  const markCharsLoaded = (family: string): void => {
+    let set = loadedCharsByFamily.get(family);
+    if (!set) {
+      set = new Set<string>();
+      loadedCharsByFamily.set(family, set);
+    }
+    for (const ch of textHint) set.add(ch);
+  };
+
+  for (const family of families) {
+    if (loadedFonts.has(family) && hasAllChars(family)) continue;
     const font = getFontDef(family);
-    if (!font || font.source === 'system') { loadedFonts.add(family); continue; }
+    if (!font || font.source === 'system') {
+      loadedFonts.add(family);
+      markCharsLoaded(family);
+      continue;
+    }
     try {
       let src: string | null = null;
       if (font.source === 'builtin' && font.builtinFile) {
         src = `/fonts/${font.builtinFile}`;
       } else if (font.source === 'google' && font.googleCssUrl) {
-        const css = await fetch(font.googleCssUrl).then(r => r.text());
-        src = parseWoff2Url(css);
+        const cssUrl = buildGoogleFontCssRequestUrl(font.googleCssUrl, textHint);
+        const css = await fetch(cssUrl).then(r => r.text());
+        src = parseWoff2Url(css, family);
       }
       if (src) {
         const face = new FontFace(family, `url(${src})`);
@@ -110,8 +139,10 @@ async function syncFonts(newLayers: Layer[]): Promise<void> {
         (self as unknown as { fonts: FontFaceSet }).fonts.add(face);
       }
       loadedFonts.add(family);
+      markCharsLoaded(family);
     } catch {
       loadedFonts.add(family); // mark as attempted, use fallback
+      markCharsLoaded(family);
     }
   }
 }

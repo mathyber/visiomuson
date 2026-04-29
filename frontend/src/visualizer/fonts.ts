@@ -1,3 +1,5 @@
+import { buildFontTextHint } from '@shared/fontTextHint.js';
+
 export interface FontDef {
   label: string;
   family: string;
@@ -34,18 +36,44 @@ export const FONTS: FontDef[] = [
   { label: 'Orbitron',         family: 'Orbitron',         source: 'google', googleCssUrl: 'https://fonts.googleapis.com/css2?family=Orbitron&display=swap' },
   { label: 'Press Start 2P',   family: 'Press Start 2P',   source: 'google', googleCssUrl: 'https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap' },
   { label: 'Dancing Script',   family: 'Dancing Script',   source: 'google', googleCssUrl: 'https://fonts.googleapis.com/css2?family=Dancing+Script&display=swap' },
+  { label: 'Noto Sans Symbols', family: 'Noto Sans Symbols', source: 'google', googleCssUrl: 'https://fonts.googleapis.com/css2?family=Noto+Sans+Symbols&display=swap' },
+  { label: 'Noto Sans Symbols 2', family: 'Noto Sans Symbols 2', source: 'google', googleCssUrl: 'https://fonts.googleapis.com/css2?family=Noto+Sans+Symbols+2&display=swap' },
 ];
 
 export function getFontDef(family: string): FontDef | undefined {
   return FONTS.find(f => f.family === family);
 }
 
-/** Extract the latin-subset woff2 URL from a Google Fonts CSS response.
- *  Google Fonts returns multiple @font-face blocks (cyrillic-ext, cyrillic,
- *  latin-ext, latin). We want latin; falling back to the first URL found. */
-export function parseWoff2Url(css: string): string | null {
-  const latinMatch = css.match(/\/\* latin \*\/[\s\S]*?url\((https:\/\/fonts\.gstatic\.com\/[^)]+\.woff2)\)/);
-  if (latinMatch) return latinMatch[1];
+export const RENDER_FALLBACK_FONTS = ['Segoe UI Symbol', 'Roboto', 'Noto Sans Symbols', 'Noto Sans Symbols 2'] as const;
+
+export function collectLayerText(layers: Array<{ layerType?: string; text?: string }>): string {
+  let out = '';
+  for (const layer of layers) {
+    if (layer.layerType !== 'text') continue;
+    if (typeof layer.text !== 'string' || layer.text.length === 0) continue;
+    out += layer.text;
+  }
+  return out;
+}
+
+export function buildGoogleFontCssRequestUrl(baseUrl: string, textHint = ''): string {
+  const mergedText = buildFontTextHint(textHint);
+  return `${baseUrl}&text=${encodeURIComponent(mergedText)}`;
+}
+
+/** Extract the first woff2 URL for a requested family from Google Fonts CSS. */
+export function parseWoff2Url(css: string, family?: string): string | null {
+  if (family) {
+    const blocks = css.split('@font-face');
+    for (const block of blocks) {
+      const braceEnd = block.indexOf('}');
+      if (braceEnd === -1) continue;
+      const content = block.slice(0, braceEnd);
+      if (!content.includes(`'${family}'`) && !content.includes(`"${family}"`)) continue;
+      const m = content.match(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+\.woff2)\)/);
+      if (m) return m[1];
+    }
+  }
   const match = css.match(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+\.woff2)\)/);
   return match ? match[1] : null;
 }
