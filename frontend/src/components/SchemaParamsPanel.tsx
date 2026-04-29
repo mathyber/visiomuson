@@ -24,9 +24,31 @@ function getVisibleParamEntries(schema: ParamSchema, current: Record<string, unk
   });
 }
 
+function pruneHiddenParams(schema: ParamSchema, params: Record<string, unknown>): Record<string, unknown> {
+  const keys = new Set(Object.keys(schema));
+  const next: Record<string, unknown> = Object.fromEntries(
+    Object.entries(params).filter(([key]) => keys.has(key)),
+  );
+
+  // Resolve transitive visibility constraints, e.g. `A` hides `B`, and `B` controls `C`.
+  while (true) {
+    const visibleKeys = new Set(getVisibleParamEntries(schema, next).map(([key]) => key));
+    let removedAny = false;
+    for (const key of Object.keys(next)) {
+      if (!visibleKeys.has(key)) {
+        delete next[key];
+        removedAny = true;
+      }
+    }
+    if (!removedAny) break;
+  }
+
+  return next;
+}
+
 export default function SchemaParamsPanel({ title, schema, current, onChange, resetTitle }: Props) {
   const { lang } = useT();
-  const set = (key: string, value: unknown) => onChange({ ...current, [key]: value });
+  const set = (key: string, value: unknown) => onChange(pruneHiddenParams(schema, { ...current, [key]: value }));
 
   return (
     <SidebarSection title={title}>
