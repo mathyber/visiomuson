@@ -17,23 +17,6 @@ export const SPECTRUM_REGISTRY = reg({
   bars: spectrumBarsDefinition,
   circular: circularSpectrumDefinition,
   studio: studioSpectrumDefinition,
-  studioPresetwwwwwwww: {
-  ...studioSpectrumDefinition,
-  baseStyle: "studio",
-  icon: "✦",
-  label: {
-    en: "Studio Presetwwwwwwww",
-    ru: "Studio Presetwwwwwwww"
-  },
-  paramsDefaults: {
-    renderMode: "area",
-    sampleCount: 256
-  },
-  hiddenParams: [
-    "renderMode",
-    "sampleCount"
-  ],
-},
   studioLine: {
     ...studioSpectrumDefinition,
     baseStyle: 'studio',
