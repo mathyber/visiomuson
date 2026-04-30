@@ -30,7 +30,6 @@ export class VisualizerEngine {
   private imageCache = new Map<string, HTMLImageElement>();
   private textCache = new Map<string, { canvas: OffscreenCanvas; key: string }>();
   private pulseCropCache = new Map<string, { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D; w: number; h: number }>();
-  private logicalCtxCache = new WeakMap<OffscreenCanvasRenderingContext2D, { scale: number; proxy: Ctx2D }>();
   private lastFrameTime = 0;
   private previewWidth = 1280;
   private preloadPromise: Promise<void> | null = null;
@@ -229,33 +228,6 @@ export class VisualizerEngine {
     return offscreen;
   }
 
-  private getLogicalRenderCtx(ctx: OffscreenCanvasRenderingContext2D, scale: number): Ctx2D {
-    if (Math.abs(scale - 1) <= 1e-6) return ctx as unknown as Ctx2D;
-
-    const cached = this.logicalCtxCache.get(ctx);
-    if (cached && Math.abs(cached.scale - scale) <= 1e-6) return cached.proxy;
-
-    const scaledProperties = new Set<PropertyKey>(['shadowBlur', 'shadowOffsetX', 'shadowOffsetY']);
-    const proxy = new Proxy(ctx, {
-      get(target, prop) {
-        const value = Reflect.get(target, prop, target);
-        if (scaledProperties.has(prop) && typeof value === 'number') {
-          return value / scale;
-        }
-        return typeof value === 'function' ? value.bind(target) : value;
-      },
-      set(target, prop, value) {
-        if (scaledProperties.has(prop) && typeof value === 'number') {
-          return Reflect.set(target, prop, value * scale, target);
-        }
-        return Reflect.set(target, prop, value, target);
-      },
-    }) as unknown as Ctx2D;
-
-    this.logicalCtxCache.set(ctx, { scale, proxy });
-    return proxy;
-  }
-
   private loop = (timestamp: number): void => {
     if (!this.realtime) {
       this.rafId = null;
@@ -271,35 +243,31 @@ export class VisualizerEngine {
     if (timestamp - this.lastFrameTime < 1000 / 30) return;
     this.lastFrameTime = timestamp;
 
-    // Effects always see a 1920px logical scene, so composition stays stable.
-    // The actual offscreen buffer follows the preview canvas size; drawing is
-    // scaled into logical coordinates to reduce pixel work without moving layers.
+    // Always render at 1920px logical width — effects keep correct proportions.
+    // Buffer resolution is controlled by previewWidth in handleResize().
     const LW = 1920;
-    const renderScale = this.canvas.width / LW;
-    const lh = Math.round(this.canvas.height / renderScale);
-    const bufferW = Math.max(1, this.canvas.width);
-    const bufferH = Math.max(1, this.canvas.height);
+    const scale = this.canvas.width / LW;
+    const lh = Math.round(this.canvas.height / scale);
 
     // Ensure working canvas exists and matches current logical dimensions.
     // The working canvas accumulates the trail; layers are drawn here WITHOUT
     // the global transform so that all layers composite identically.
-    if (!this.workingCanvas || this.workingCanvas.width !== bufferW || this.workingCanvas.height !== bufferH) {
-      this.workingCanvas = new OffscreenCanvas(bufferW, bufferH);
+    if (!this.workingCanvas || this.workingCanvas.width !== LW || this.workingCanvas.height !== lh) {
+      this.workingCanvas = new OffscreenCanvas(LW, lh);
       this.workingCtx = this.workingCanvas.getContext('2d')!;
       this.workingCtx.imageSmoothingQuality = 'high';
     }
     const wCtx = this.workingCtx!;
-    if (!this.postFxCanvas || this.postFxCanvas.width !== bufferW || this.postFxCanvas.height !== bufferH) {
-      this.postFxCanvas = new OffscreenCanvas(bufferW, bufferH);
+    if (!this.postFxCanvas || this.postFxCanvas.width !== LW || this.postFxCanvas.height !== lh) {
+      this.postFxCanvas = new OffscreenCanvas(LW, lh);
       this.postFxCtx = this.postFxCanvas.getContext('2d')!;
       this.postFxCtx.imageSmoothingQuality = 'high';
     }
     const postFxCtx = this.postFxCtx!;
 
     // 1. Render background trail + all layers into working canvas (per-layer transforms only)
-    wCtx.setTransform(1, 0, 0, 1, 0, 0);
     wCtx.fillStyle = toRgba(this.backgroundColor, trailAlpha(30));
-    wCtx.fillRect(0, 0, bufferW, bufferH);
+    wCtx.fillRect(0, 0, LW, lh);
 
     const rawData = this.getAudioData?.() ?? null;
     const data = rawData
@@ -332,19 +300,16 @@ export class VisualizerEngine {
       const postFxFilter = buildLayerPostFxFilter(layer);
       const targetCtx = postFxFilter ? postFxCtx : wCtx;
       if (postFxFilter) {
-        targetCtx.setTransform(1, 0, 0, 1, 0, 0);
-        targetCtx.clearRect(0, 0, bufferW, bufferH);
+        targetCtx.clearRect(0, 0, LW, lh);
       }
 
       targetCtx.save();
-      targetCtx.scale(renderScale, renderScale);
-      const renderCtx = this.getLogicalRenderCtx(targetCtx, renderScale);
       if (!postFxFilter) {
         targetCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
         targetCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
       }
       const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
-      applyTransform(renderCtx, layerTransform, LW, lh);
+      applyTransform(targetCtx as unknown as Ctx2D, layerTransform, LW, lh);
 
       const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
       const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
@@ -411,7 +376,7 @@ export class VisualizerEngine {
           ? layer.customPalette
           : getPalette(layer.palette ?? 'neon');
         renderSpectrum(
-          renderCtx,
+          targetCtx as unknown as Ctx2D,
           layerData,
           LW,
           lh,
@@ -421,7 +386,7 @@ export class VisualizerEngine {
           layer.spectrumParams,
         );
       } else if (layer.layerType === 'shape') {
-        drawShape(renderCtx, layer, LW, lh, layerData ?? null);
+        drawShape(targetCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
       } else if (layer.layerType === 'image') {
         const img = this.imageCache.get(layer.id);
         if (img && img.complete && img.naturalWidth > 0) {
@@ -436,7 +401,7 @@ export class VisualizerEngine {
         }
       } else if (layer.layerType === 'text' || layer.text !== undefined) {
         if (layer.pulse) {
-          drawText(renderCtx, layer, LW, lh, layerData ?? null);
+          drawText(targetCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
         } else {
           targetCtx.drawImage(this.getOrRenderTextLayer(layer, LW, lh), 0, 0);
         }
@@ -450,14 +415,13 @@ export class VisualizerEngine {
           layerData,
           { ...getEffectSpectrumCommonDefaults(effectName), ...layer.effectSpectrumCommon },
         );
-        EFFECTS[effectName]?.draw(renderCtx, tunedData, LW, lh, palette, effectParams);
+        EFFECTS[effectName]?.draw(targetCtx as unknown as Ctx2D, tunedData, LW, lh, palette, effectParams);
       }
 
       targetCtx.restore();
 
       if (postFxFilter) {
         wCtx.save();
-        wCtx.setTransform(1, 0, 0, 1, 0, 0);
         wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
         wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
         wCtx.filter = postFxFilter;
@@ -470,10 +434,10 @@ export class VisualizerEngine {
     // 2. Blit working canvas onto display canvas with global transform applied.
     // Clear first so previous frame content doesn't bleed (trail lives on workingCanvas).
     this.ctx.save();
-    this.ctx.scale(renderScale, renderScale);
+    this.ctx.scale(scale, scale);
     this.ctx.clearRect(0, 0, LW, lh);
     applyTransform(this.ctx as unknown as Ctx2D, this.globalTransform, LW, lh);
-    this.ctx.drawImage(this.workingCanvas, 0, 0, LW, lh);
+    this.ctx.drawImage(this.workingCanvas, 0, 0);
     this.ctx.restore();
   }
 
