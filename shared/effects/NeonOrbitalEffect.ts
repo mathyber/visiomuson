@@ -1,4 +1,4 @@
-import { BaseEffect, type EffectState } from './BaseEffect.js';
+import { BaseEffect, type EffectParams, type EffectState } from './BaseEffect.js';
 import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
@@ -32,7 +32,14 @@ export class NeonOrbitalEffect extends BaseEffect {
     this.beatFlash = state.beatFlash as number;
   }
 
-  draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[]): void {
+  draw(
+    ctx: Ctx2D,
+    data: AudioData,
+    width: number,
+    height: number,
+    palette: string[],
+    params: EffectParams = {},
+  ): void {
     // Advance state (mirrors tick)
     this.phase += 0.004 + data.energySmoothed * 0.012;
     if (data.isBeat) {
@@ -55,7 +62,8 @@ export class NeonOrbitalEffect extends BaseEffect {
     // Slow tilt rotation of the whole disc (diagonal orientation like in reference)
     const tiltAngle = -0.28 + Math.sin(this.phase * 0.05) * 0.06;
 
-    const numRings = 9;
+    const rawRings = typeof params.rings === 'number' ? params.rings : 4;
+    const numRings = Math.max(1, Math.min(16, Math.round(rawRings)));
     const minRx = baseSize * 0.07;
     const maxRx = baseSize * 0.44;
 
@@ -183,4 +191,14 @@ export const neonOrbitalEffectDefinition = {
   label: { en: 'Neon Orbital', ru: 'Неон-орбита' },
   audioBias: { bassBoost: 1.3, trebleBoost: 0.5, speed: 0.6 },
   stateful: true,
+  params: {
+    rings: {
+      type: 'number',
+      label: { en: 'Rings count', ru: 'Количество колец' },
+      default: 4,
+      min: 1,
+      max: 16,
+      step: 1,
+    },
+  },
 } satisfies EffectDefinition;
