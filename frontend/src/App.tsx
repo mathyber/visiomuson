@@ -8,6 +8,7 @@ import { initPalettes } from './visualizer/palettes.js';
 import { VideoRecorder } from './recorder/VideoRecorder.js';
 import type { AudioSourceType } from './audio/types.js';
 import { useT } from './i18n/index.js';
+import VisualizerWorkerCtor from './visualizer/VisualizerWorker?worker';
 import Sidebar from './components/Sidebar.js';
 import LayersSidebar from './components/LayersSidebar.js';
 import CanvasArea, { type AspectRatio, type PreviewWidth } from './components/CanvasArea.js';
@@ -39,6 +40,19 @@ import {
 import { createDefaultSpectrumLayer, createLayerByType, type LayerKind } from './layers/layerFactories.js';
 
 const HISTORY_MAX = 50;
+
+function computePreviewBufferSize(canvas: HTMLCanvasElement, previewWidth: number): { width: number; height: number } {
+  const parent = canvas.parentElement;
+  if (!parent) return { width: previewWidth, height: Math.round(previewWidth * 9 / 16) };
+  const { width, height } = parent.getBoundingClientRect();
+  const physDpr = window.devicePixelRatio || 1;
+  const bufW = Math.max(1, Math.min(Math.floor(width * physDpr), previewWidth));
+  const dpr = bufW / Math.max(1, width);
+  return {
+    width: bufW,
+    height: Math.max(1, Math.floor(height * dpr)),
+  };
+}
 
 // Bitrates in bps per resolution × quality
 
@@ -98,6 +112,7 @@ export default function App() {
   const audioManagerRef = useRef<AudioSourceManager | null>(null);
   const visualizerRef = useRef<VisualizerEngine | null>(null);  // fallback (Safari)
   const previewWorkerRef = useRef<Worker | null>(null);
+  const previewAudioRafRef = useRef<number | null>(null);
   const recWorkerRef = useRef<Worker | null>(null);
   const recorderRef = useRef<VideoRecorder | null>(null);         // display canvas recorder (screen mode)
   const loopRef = useRef(false);
@@ -126,6 +141,7 @@ export default function App() {
   const [backgroundColor, setBackgroundColor] = useState('#0a0a0f');
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
   const [previewWidth, setPreviewWidth] = useState<PreviewWidth>(1280);
+  const previewWidthRef = useRef<PreviewWidth>(1280);
   const [transform, setTransform] = useState<EffectTransform>({ ...DEFAULT_TRANSFORM });
   const [exportResolution, setExportResolution] = useState<ExportResolution>('1080p');
   const [recordFps, setRecordFps] = useState<RecordFps>(60);
@@ -297,6 +313,56 @@ export default function App() {
 
     recorderRef.current = new VideoRecorder(canvas);
 
+    if ('transferControlToOffscreen' in canvas) {
+      const offscreen = canvas.transferControlToOffscreen();
+      const worker = new VisualizerWorkerCtor();
+      previewWorkerRef.current = worker;
+
+      const resize = () => {
+        const size = computePreviewBufferSize(canvas, previewWidthRef.current);
+        canvas.style.width = `${canvas.parentElement?.getBoundingClientRect().width ?? size.width}px`;
+        canvas.style.height = `${canvas.parentElement?.getBoundingClientRect().height ?? size.height}px`;
+        worker.postMessage({ type: 'resize', ...size });
+      };
+      const size = computePreviewBufferSize(canvas, previewWidth);
+      worker.postMessage({
+        type: 'init',
+        canvas: offscreen,
+        width: size.width,
+        height: size.height,
+        fps: 30,
+        layers,
+        transform,
+        backgroundColor,
+        sensitivity,
+        smoothing,
+        timelineMode,
+      }, [offscreen]);
+      resize();
+
+      const ro = new ResizeObserver(resize);
+      if (canvas.parentElement) ro.observe(canvas.parentElement);
+      let lastAudioPost = 0;
+      const pumpAudio = (timestamp: number) => {
+        if (timestamp - lastAudioPost >= 1000 / 30) {
+          lastAudioPost = timestamp;
+          const data = audioManagerRef.current?.getAnalyser()?.getRawAudioData(30) ?? null;
+          if (data) worker.postMessage({ type: 'audioData', data, currentTime: currentTimeRef.current });
+        }
+        previewAudioRafRef.current = requestAnimationFrame(pumpAudio);
+      };
+      previewAudioRafRef.current = requestAnimationFrame(pumpAudio);
+
+      return () => {
+        ro.disconnect();
+        if (previewAudioRafRef.current !== null) cancelAnimationFrame(previewAudioRafRef.current);
+        previewAudioRafRef.current = null;
+        worker.postMessage({ type: 'stop' });
+        worker.terminate();
+        previewWorkerRef.current = null;
+      };
+    }
+
     const viz = new VisualizerEngine(canvas);
     visualizerRef.current = viz;
     viz.setAudioDataSource(() => audioManagerRef.current?.getAnalyser()?.getRawAudioData(30) ?? null);
@@ -322,7 +388,15 @@ export default function App() {
     recWorkerRef.current?.postMessage({ type: 'setBackground', backgroundColor });
   }, [backgroundColor]);
   useEffect(() => {
+    previewWidthRef.current = previewWidth;
     visualizerRef.current?.setPreviewWidth(previewWidth);
+    const canvas = canvasRef.current;
+    if (canvas && previewWorkerRef.current) {
+      const size = computePreviewBufferSize(canvas, previewWidth);
+      canvas.style.width = `${canvas.parentElement?.getBoundingClientRect().width ?? size.width}px`;
+      canvas.style.height = `${canvas.parentElement?.getBoundingClientRect().height ?? size.height}px`;
+      previewWorkerRef.current.postMessage({ type: 'resize', ...size });
+    }
   }, [previewWidth]);
   useEffect(() => {
     visualizerRef.current?.setAudioSettings(sensitivity, smoothing);
@@ -1215,3 +1289,4 @@ export default function App() {
     </div>
   );
 }
+
