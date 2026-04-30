@@ -54,6 +54,15 @@ function computePreviewBufferSize(canvas: HTMLCanvasElement, previewWidth: numbe
   };
 }
 
+function canvasSnapshot(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error('Canvas snapshot failed'));
+    }, 'image/jpeg', 0.82);
+  });
+}
+
 // Bitrates in bps per resolution × quality
 
 function audioExtensionFromMime(mimeType: string): string {
@@ -113,6 +122,7 @@ export default function App() {
   const visualizerRef = useRef<VisualizerEngine | null>(null);  // fallback (Safari)
   const previewWorkerRef = useRef<Worker | null>(null);
   const previewAudioRafRef = useRef<number | null>(null);
+  const previewRunningRef = useRef(false);
   const recWorkerRef = useRef<Worker | null>(null);
   const recorderRef = useRef<VideoRecorder | null>(null);         // display canvas recorder (screen mode)
   const loopRef = useRef(false);
@@ -277,6 +287,10 @@ export default function App() {
     if (savedVolume !== null) am.setVolume(parseFloat(savedVolume));
 
     am.on('statechange', (state) => {
+      previewRunningRef.current = state.isPlaying;
+      if (state.isPlaying) visualizerRef.current?.start();
+      else visualizerRef.current?.stop();
+      previewWorkerRef.current?.postMessage({ type: 'setRunning', running: state.isPlaying });
       setIsPlaying(state.isPlaying);
       currentTimeRef.current = state.currentTime;
       setDuration(state.duration);
@@ -313,61 +327,86 @@ export default function App() {
 
     recorderRef.current = new VideoRecorder(canvas);
 
-    if ('transferControlToOffscreen' in canvas) {
-      const offscreen = canvas.transferControlToOffscreen();
-      const worker = new VisualizerWorkerCtor();
-      previewWorkerRef.current = worker;
+    const canUseWorkerPreview =
+      typeof OffscreenCanvas !== 'undefined'
+      && typeof createImageBitmap !== 'undefined'
+      && typeof OffscreenCanvas.prototype.transferToImageBitmap === 'function';
 
-      const resize = () => {
+    if (canUseWorkerPreview) {
+      const displayCtx = canvas.getContext('2d');
+      if (displayCtx) {
+        displayCtx.imageSmoothingEnabled = true;
+        displayCtx.imageSmoothingQuality = 'high';
+
+        const worker = new VisualizerWorkerCtor();
+        previewWorkerRef.current = worker;
+        worker.onmessage = (event: MessageEvent<{ type: 'frame'; bitmap: ImageBitmap }>) => {
+          if (event.data.type !== 'frame') return;
+          const bitmap = event.data.bitmap;
+          displayCtx.clearRect(0, 0, canvas.width, canvas.height);
+          displayCtx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          bitmap.close();
+          worker.postMessage({ type: 'frameAck' });
+        };
+
+        const resize = () => {
+          const size = computePreviewBufferSize(canvas, previewWidthRef.current);
+          canvas.width = size.width;
+          canvas.height = size.height;
+          displayCtx.imageSmoothingEnabled = true;
+          displayCtx.imageSmoothingQuality = 'high';
+          canvas.style.width = `${canvas.parentElement?.getBoundingClientRect().width ?? size.width}px`;
+          canvas.style.height = `${canvas.parentElement?.getBoundingClientRect().height ?? size.height}px`;
+          worker.postMessage({ type: 'resize', ...size });
+        };
+
         const size = computePreviewBufferSize(canvas, previewWidthRef.current);
-        canvas.style.width = `${canvas.parentElement?.getBoundingClientRect().width ?? size.width}px`;
-        canvas.style.height = `${canvas.parentElement?.getBoundingClientRect().height ?? size.height}px`;
-        worker.postMessage({ type: 'resize', ...size });
-      };
-      const size = computePreviewBufferSize(canvas, previewWidth);
-      worker.postMessage({
-        type: 'init',
-        canvas: offscreen,
-        width: size.width,
-        height: size.height,
-        fps: 30,
-        layers,
-        transform,
-        backgroundColor,
-        sensitivity,
-        smoothing,
-        timelineMode,
-      }, [offscreen]);
-      resize();
+        canvas.width = size.width;
+        canvas.height = size.height;
+        worker.postMessage({
+          type: 'init',
+          width: size.width,
+          height: size.height,
+          fps: 30,
+          layers,
+          transform,
+          backgroundColor,
+          sensitivity,
+          smoothing,
+          timelineMode,
+          running: audioManagerRef.current?.getState().isPlaying ?? false,
+        });
+        resize();
 
-      const ro = new ResizeObserver(resize);
-      if (canvas.parentElement) ro.observe(canvas.parentElement);
-      let lastAudioPost = 0;
-      const pumpAudio = (timestamp: number) => {
-        if (timestamp - lastAudioPost >= 1000 / 30) {
-          lastAudioPost = timestamp;
-          const data = audioManagerRef.current?.getAnalyser()?.getRawAudioData(30) ?? null;
-          if (data) worker.postMessage({ type: 'audioData', data, currentTime: currentTimeRef.current });
-        }
+        const ro = new ResizeObserver(resize);
+        if (canvas.parentElement) ro.observe(canvas.parentElement);
+        let lastAudioPost = 0;
+        const pumpAudio = (timestamp: number) => {
+          if (previewRunningRef.current && timestamp - lastAudioPost >= 1000 / 30) {
+            lastAudioPost = timestamp;
+            const data = audioManagerRef.current?.getAnalyser()?.getRawAudioData(30) ?? null;
+            if (data) worker.postMessage({ type: 'audioData', data, currentTime: currentTimeRef.current });
+          }
+          previewAudioRafRef.current = requestAnimationFrame(pumpAudio);
+        };
         previewAudioRafRef.current = requestAnimationFrame(pumpAudio);
-      };
-      previewAudioRafRef.current = requestAnimationFrame(pumpAudio);
 
-      return () => {
-        ro.disconnect();
-        if (previewAudioRafRef.current !== null) cancelAnimationFrame(previewAudioRafRef.current);
-        previewAudioRafRef.current = null;
-        worker.postMessage({ type: 'stop' });
-        worker.terminate();
-        previewWorkerRef.current = null;
-      };
+        return () => {
+          ro.disconnect();
+          if (previewAudioRafRef.current !== null) cancelAnimationFrame(previewAudioRafRef.current);
+          previewAudioRafRef.current = null;
+          worker.postMessage({ type: 'stop' });
+          worker.terminate();
+          previewWorkerRef.current = null;
+        };
+      }
     }
 
     const viz = new VisualizerEngine(canvas);
     visualizerRef.current = viz;
     viz.setAudioDataSource(() => audioManagerRef.current?.getAnalyser()?.getRawAudioData(30) ?? null);
     viz.setAudioSettings(sensitivity, smoothing);
-    viz.start();
+    if (previewRunningRef.current) viz.start();
     return () => { viz.destroy(); visualizerRef.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -392,7 +431,14 @@ export default function App() {
     visualizerRef.current?.setPreviewWidth(previewWidth);
     const canvas = canvasRef.current;
     if (canvas && previewWorkerRef.current) {
+      const displayCtx = canvas.getContext('2d');
       const size = computePreviewBufferSize(canvas, previewWidth);
+      canvas.width = size.width;
+      canvas.height = size.height;
+      if (displayCtx) {
+        displayCtx.imageSmoothingEnabled = true;
+        displayCtx.imageSmoothingQuality = 'high';
+      }
       canvas.style.width = `${canvas.parentElement?.getBoundingClientRect().width ?? size.width}px`;
       canvas.style.height = `${canvas.parentElement?.getBoundingClientRect().height ?? size.height}px`;
       previewWorkerRef.current.postMessage({ type: 'resize', ...size });
@@ -907,8 +953,10 @@ export default function App() {
     markPristine();
 
     // Fire-and-forget thumbnail upload — non-blocking
-    const thumbnailUpload = visualizerRef.current?.snapshotAsync()
-      .then(blob => api.projects.uploadThumbnail(project.id, blob))
+    const snapshotPromise = visualizerRef.current?.snapshotAsync()
+      ?? (canvasRef.current ? canvasSnapshot(canvasRef.current) : null);
+    const thumbnailUpload = snapshotPromise
+      ?.then(blob => api.projects.uploadThumbnail(project.id, blob))
       .catch(() => {});
     if (options?.awaitThumbnail && thumbnailUpload) {
       await thumbnailUpload;
