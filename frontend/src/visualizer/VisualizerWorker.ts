@@ -33,6 +33,7 @@ let workingCtx: OffscreenCanvasRenderingContext2D | null = null;
 let postFxCanvas: OffscreenCanvas | null = null;
 let postFxCtx: OffscreenCanvasRenderingContext2D | null = null;
 const pulseCropCache = new Map<string, { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D; w: number; h: number }>();
+const logicalCtxCache = new WeakMap<OffscreenCanvasRenderingContext2D, { scale: number; proxy: Ctx2D }>();
 
 const imageBitmapCache = new Map<string, ImageBitmap>();
 const loadedFonts = new Set<string>();
@@ -40,6 +41,36 @@ const loadedCharsByFamily = new Map<string, Set<string>>();
 const textCache = new Map<string, { canvas: OffscreenCanvas; key: string }>();
 const layerPrevAudio = new Map<string, AudioData>();
 let globalPrevAudio: AudioData | null = null;
+let postsImageBitmaps = false;
+let frameInFlight = false;
+let running = false;
+
+function getLogicalRenderCtx(ctx: OffscreenCanvasRenderingContext2D, scale: number): Ctx2D {
+  if (Math.abs(scale - 1) <= 1e-6) return ctx as unknown as Ctx2D;
+
+  const cached = logicalCtxCache.get(ctx);
+  if (cached && Math.abs(cached.scale - scale) <= 1e-6) return cached.proxy;
+
+  const scaledProperties = new Set<PropertyKey>(['shadowBlur', 'shadowOffsetX', 'shadowOffsetY']);
+  const proxy = new Proxy(ctx, {
+    get(target, prop) {
+      const value = Reflect.get(target, prop, target);
+      if (scaledProperties.has(prop) && typeof value === 'number') {
+        return value / scale;
+      }
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+    set(target, prop, value) {
+      if (scaledProperties.has(prop) && typeof value === 'number') {
+        return Reflect.set(target, prop, value * scale, target);
+      }
+      return Reflect.set(target, prop, value, target);
+    },
+  }) as unknown as Ctx2D;
+
+  logicalCtxCache.set(ctx, { scale, proxy });
+  return proxy;
+}
 
 function textCacheKey(layer: Layer, lh: number): string {
   const fontFamily = layer.fontFamily ?? 'Roboto';
@@ -149,27 +180,30 @@ async function syncFonts(newLayers: Layer[]): Promise<void> {
 
 function renderFrame(): void {
   if (!ctx) return;
-  const scale = width / 1920;
   const lw = 1920;
+  const scale = width / lw;
   const lh = Math.round(height / scale);
+  const bufferW = Math.max(1, width);
+  const bufferH = Math.max(1, height);
 
-  // Ensure working canvas matches current logical dimensions.
-  if (!workingCanvas || workingCanvas.width !== lw || workingCanvas.height !== lh) {
-    workingCanvas = new OffscreenCanvas(lw, lh);
+  // Effects see a stable 1920px logical scene while the buffer follows preview size.
+  if (!workingCanvas || workingCanvas.width !== bufferW || workingCanvas.height !== bufferH) {
+    workingCanvas = new OffscreenCanvas(bufferW, bufferH);
     workingCtx = workingCanvas.getContext('2d')!;
     workingCtx.imageSmoothingQuality = 'high';
   }
   const wCtx = workingCtx!;
-  if (!postFxCanvas || postFxCanvas.width !== lw || postFxCanvas.height !== lh) {
-    postFxCanvas = new OffscreenCanvas(lw, lh);
+  if (!postFxCanvas || postFxCanvas.width !== bufferW || postFxCanvas.height !== bufferH) {
+    postFxCanvas = new OffscreenCanvas(bufferW, bufferH);
     postFxCtx = postFxCanvas.getContext('2d')!;
     postFxCtx.imageSmoothingQuality = 'high';
   }
   const fxCtx = postFxCtx!;
 
   // 1. Render background trail + all layers into working canvas (per-layer transforms only)
+  wCtx.setTransform(1, 0, 0, 1, 0, 0);
   wCtx.fillStyle = toRgba(backgroundColor, bgAlpha);
-  wCtx.fillRect(0, 0, lw, lh);
+  wCtx.fillRect(0, 0, bufferW, bufferH);
   const globalAudioData = latestAudioData
     ? applyAudioSettings(latestAudioData, globalSensitivity, globalSmoothing, globalPrevAudio ?? undefined)
     : null;
@@ -198,16 +232,19 @@ function renderFrame(): void {
     const postFxFilter = buildLayerPostFxFilter(layer);
     const targetCtx = postFxFilter ? fxCtx : wCtx;
     if (postFxFilter) {
-      targetCtx.clearRect(0, 0, lw, lh);
+      targetCtx.setTransform(1, 0, 0, 1, 0, 0);
+      targetCtx.clearRect(0, 0, bufferW, bufferH);
     }
 
     targetCtx.save();
+    targetCtx.scale(scale, scale);
+    const renderCtx = getLogicalRenderCtx(targetCtx, scale);
     if (!postFxFilter) {
       targetCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
       targetCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
     }
     const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
-    applyTransform(targetCtx as unknown as Ctx2D, layerTransform, lw, lh);
+    applyTransform(renderCtx, layerTransform, lw, lh);
 
     const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
     const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
@@ -285,7 +322,7 @@ function renderFrame(): void {
         ? layer.customPalette
         : getPalette(layer.palette ?? 'neon');
       renderSpectrum(
-        targetCtx as unknown as Ctx2D,
+        renderCtx,
         layerAudioData,
         lw,
         lh,
@@ -295,7 +332,7 @@ function renderFrame(): void {
         layer.spectrumParams,
       );
     } else if (layer.layerType === 'shape') {
-      drawShape(targetCtx as unknown as Ctx2D, layer, lw, lh, layerAudioData);
+      drawShape(renderCtx, layer, lw, lh, layerAudioData);
     } else if (layer.layerType === 'image') {
       const bmp = imageBitmapCache.get(layer.id);
       if (bmp) {
@@ -310,7 +347,7 @@ function renderFrame(): void {
       }
     } else if (layer.layerType === 'text' || layer.text !== undefined) {
       if (layer.pulse) {
-        drawText(targetCtx as unknown as Ctx2D, layer, lw, lh, layerAudioData);
+        drawText(renderCtx, layer, lw, lh, layerAudioData);
       } else {
         const key = textCacheKey(layer, lh);
         const cached = textCache.get(layer.id);
@@ -336,13 +373,14 @@ function renderFrame(): void {
         layerAudioData,
         { ...getEffectSpectrumCommonDefaults(effectName), ...layer.effectSpectrumCommon },
       );
-      EFFECTS[effectName]?.draw(targetCtx as unknown as Ctx2D, tunedData, lw, lh, palette, effectParams);
+      EFFECTS[effectName]?.draw(renderCtx, tunedData, lw, lh, palette, effectParams);
     }
 
     targetCtx.restore();
 
     if (postFxFilter) {
       wCtx.save();
+      wCtx.setTransform(1, 0, 0, 1, 0, 0);
       wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
       wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
       wCtx.filter = postFxFilter;
@@ -357,29 +395,49 @@ function renderFrame(): void {
   ctx.scale(scale, scale);
   ctx.clearRect(0, 0, lw, lh);
   applyTransform(ctx as unknown as Ctx2D, globalTransform, lw, lh);
-  ctx.drawImage(workingCanvas, 0, 0);
+  ctx.drawImage(workingCanvas, 0, 0, lw, lh);
   ctx.restore();
+
+  if (postsImageBitmaps && offscreenCanvas && !frameInFlight) {
+    const bitmap = offscreenCanvas.transferToImageBitmap();
+    frameInFlight = true;
+    (self as unknown as { postMessage: (message: unknown, transfer: Transferable[]) => void })
+      .postMessage({ type: 'frame', bitmap }, [bitmap]);
+  }
 }
 
 function startLoop(): void {
+  stopLoop();
+  running = true;
   function loop() {
+    if (!running) return;
     renderFrame();
     timerId = setTimeout(loop, frameMs) as unknown as ReturnType<typeof setTimeout>;
   }
   loop();
 }
 
+function stopLoop(): void {
+  running = false;
+  if (timerId !== null) {
+    clearTimeout(timerId);
+    timerId = null;
+  }
+}
+
 type WorkerMsg =
   // canvas present → recording mode: render directly into the transferred OffscreenCanvas
   // canvas absent  → preview mode:   render into an internal OffscreenCanvas and post ImageBitmaps back
-  | { type: 'init'; canvas?: OffscreenCanvas; width: number; height: number; fps: number; layers: Layer[]; transform: EffectTransform; backgroundColor: string; sensitivity?: number; smoothing?: number; timelineMode?: boolean }
+  | { type: 'init'; canvas?: OffscreenCanvas; width: number; height: number; fps: number; layers: Layer[]; transform: EffectTransform; backgroundColor: string; sensitivity?: number; smoothing?: number; timelineMode?: boolean; running?: boolean }
   | { type: 'audioData'; data: AudioData; currentTime?: number }
   | { type: 'setAudioSettings'; sensitivity: number; smoothing: number }
   | { type: 'setLayers'; layers: Layer[] }
   | { type: 'setTransform'; transform: EffectTransform }
   | { type: 'setBackground'; backgroundColor: string }
   | { type: 'setTimelineMode'; timelineMode: boolean }
+  | { type: 'setRunning'; running: boolean }
   | { type: 'resize'; width: number; height: number }
+  | { type: 'frameAck' }
   | { type: 'stop' };
 
 self.onmessage = (e: MessageEvent<WorkerMsg>) => {
@@ -390,8 +448,10 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       height = msg.height;
       frameMs = 1000 / msg.fps;
       bgAlpha = trailAlpha(msg.fps);
-      offscreenCanvas = msg.canvas ?? null;
-      ctx = msg.canvas ? msg.canvas.getContext('2d') : null;
+      postsImageBitmaps = !msg.canvas;
+      frameInFlight = false;
+      offscreenCanvas = msg.canvas ?? new OffscreenCanvas(width, height);
+      ctx = offscreenCanvas.getContext('2d');
       if (ctx) ctx.imageSmoothingQuality = 'high';
       layers = msg.layers;
       globalTransform = msg.transform;
@@ -405,7 +465,8 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       postFxCtx = null;
       syncImageBitmaps(msg.layers).catch(() => {});
       preloadTextCache(msg.layers).catch(() => {});
-      startLoop();
+      if (msg.running) startLoop();
+      else stopLoop();
       break;
     case 'audioData':
       latestAudioData = msg.data;
@@ -444,6 +505,10 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
     case 'setTimelineMode':
       timelineMode = msg.timelineMode;
       break;
+    case 'setRunning':
+      if (msg.running) startLoop();
+      else stopLoop();
+      break;
     case 'resize':
       width = msg.width;
       height = msg.height;
@@ -457,10 +522,17 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
         offscreenCanvas.height = msg.height;
       }
       textCache.clear();
+      frameInFlight = false;
+      break;
+    case 'frameAck':
+      frameInFlight = false;
       break;
     case 'stop':
-      if (timerId !== null) { clearTimeout(timerId); timerId = null; }
+      stopLoop();
       ctx = null;
+      offscreenCanvas = null;
+      postsImageBitmaps = false;
+      frameInFlight = false;
       postFxCanvas = null;
       postFxCtx = null;
       for (const bmp of imageBitmapCache.values()) bmp.close();

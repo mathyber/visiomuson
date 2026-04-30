@@ -130,6 +130,7 @@ await app.register((await import('./layerTemplates/routes.js')).default, { prefi
 await app.register((await import('./demoProjects/routes.js')).default, { prefix: '/api/demo-projects' });
 await app.register((await import('./render/routes.js')).default, { prefix: '/api/render' });
 await app.register((await import('./storage/routes.js')).default, { prefix: '/api/storage' });
+await app.register((await import('./aiProjectGeneration/routes.js')).default, { prefix: '/api/ai' });
 
 startOperationalAlerts(app.log);
 

@@ -1,7 +1,7 @@
 import { memo, useRef, useState, useEffect } from 'react';
 import {
   FolderOpen, Mic, Monitor,
-  RotateCcw, Circle, Square,
+  RotateCcw, Circle, Square, Sparkles,
 } from 'lucide-react';
 import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
@@ -13,6 +13,7 @@ import VideoSettingsControls from './VideoSettingsControls.js';
 import LabeledToggle from './LabeledToggle.js';
 import SidebarSection from './SidebarSection.js';
 import type { RenderSettings } from '../api/client.js';
+import type { AiProjectGenerationUsage } from '../api/client.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import { TransformSidebarSection } from './Transform.js';
 import { AudioSidebarSection } from './AudioSettings.js';
@@ -146,6 +147,7 @@ interface Props {
   transform: EffectTransform;
   // Handlers
   onFileLoad: (file: File) => void;
+  onAiProjectGenerate: () => void;
   onMicToggle: () => void;
   onDisplayToggle: () => void;
   onSensitivityChange: (v: number) => void;
@@ -175,6 +177,9 @@ interface Props {
   ) => void;
   timelineMode: boolean;
   onTimelineModeChange: (v: boolean) => void;
+  aiGenerationUsage?: AiProjectGenerationUsage | null;
+  aiGenerationLoading?: boolean;
+  aiGenerationDisabledReason?: string | null;
 }
 
 function Sidebar({
@@ -183,6 +188,7 @@ function Sidebar({
   exportResolution, onExportResolutionChange,
   recordFps, onRecordFpsChange, serverExportFps, onServerExportFpsChange, recordQuality, onRecordQualityChange,
   onFileLoad, onMicToggle, onDisplayToggle, onSensitivityChange, onSmoothingChange, onBeatMinLevelChange,
+  onAiProjectGenerate,
   onBackgroundColorChange, onAspectRatioChange, onTransformChange,
   onRecordToggle,
   renderSettings,
@@ -192,6 +198,9 @@ function Sidebar({
   onLocalExport,
   timelineMode,
   onTimelineModeChange,
+  aiGenerationUsage,
+  aiGenerationLoading = false,
+  aiGenerationDisabledReason,
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { t } = useT();
@@ -270,6 +279,25 @@ function Sidebar({
             e.target.value = '';
           }}
         />
+      </SidebarSection>
+
+      <SidebarSection title="AI">
+        <button
+          className="btn-right ai-generate-btn"
+          title={aiGenerationDisabledReason ?? t('aiGenerateProjectTitle')}
+          disabled={Boolean(aiGenerationDisabledReason) || aiGenerationLoading}
+          onClick={onAiProjectGenerate}
+        >
+          <Sparkles size={13} />
+          {aiGenerationLoading ? t('aiGeneratingProject') : t('aiGenerateProject')}
+        </button>
+        <div className={`ai-generation-hint${aiGenerationDisabledReason ? ' ai-generation-hint--warn' : ''}`}>
+          {aiGenerationDisabledReason
+            ? aiGenerationDisabledReason
+            : aiGenerationUsage
+              ? t('aiGenerationLimit').replace('{count}', String(aiGenerationUsage.remaining))
+              : t('aiGenerationLimitFailed')}
+        </div>
       </SidebarSection>
 
       {/* Audio */}
