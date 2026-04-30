@@ -1650,44 +1650,6 @@ select:focus {
   color: var(--text);
 }
 
-.ai-debug-modal {
-  width: min(1120px, calc(100vw - 32px));
-  height: min(760px, calc(100vh - 32px));
-}
-
-.ai-debug-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  color: var(--text-dim);
-  font-size: 11px;
-}
-
-.ai-debug-summary span {
-  border: 1px solid var(--border);
-  padding: 4px 6px;
-  background: var(--surface2);
-}
-
-.ai-debug-copy {
-  align-self: flex-start;
-}
-
-.ai-debug-pre {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  margin: 0;
-  padding: 10px;
-  border: 1px solid var(--border);
-  background: #05070b;
-  color: var(--text);
-  font-family: "JetBrains Mono", "Fira Code", Consolas, monospace;
-  font-size: 11px;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
 
 .auth-tabs {
   display: flex;
@@ -2787,24 +2749,6 @@ select:focus {
   gap: 5px;
 }
 
-.ai-generate-btn {
-  width: 100%;
-  justify-content: center;
-  gap: 6px;
-  background: linear-gradient(135deg, rgba(0, 255, 200, 0.18), rgba(255, 180, 0, 0.16));
-  border-color: rgba(0, 255, 200, 0.38);
-}
-
-.ai-generation-hint {
-  margin-top: 6px;
-  font-size: 11px;
-  line-height: 1.35;
-  color: var(--text-dim);
-}
-
-.ai-generation-hint--warn {
-  color: var(--warning, #ffbf47);
-}
 
 /* ── Text format buttons ── */
 .btn-format {

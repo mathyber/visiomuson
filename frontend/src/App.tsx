@@ -13,7 +13,7 @@ import Sidebar from './components/Sidebar.js';
 import LayersSidebar from './components/LayersSidebar.js';
 import CanvasArea, { type AspectRatio, type PreviewWidth } from './components/CanvasArea.js';
 import { useAuth } from './auth/AuthContext.js';
-import { api, type Project, type Layer, type AiProjectGenerationDebugReport, type AiProjectGenerationUsage } from './api/client.js';
+import { api, type Project, type Layer } from './api/client.js';
 import { useToast } from './components/Toast.js';
 import ProjectTopBarActions from './components/ProjectTopBarActions.js';
 import { TopBarSlot } from './components/TopBarSlotContext.js';
@@ -21,7 +21,6 @@ import { useRenderStatus } from './components/RenderStatusContext.js';
 import PlaybackPanels from './components/PlaybackPanels.js';
 import SidebarToggle from './components/SidebarToggle.js';
 import Loader from './components/Loader.js';
-import Modal from './components/Modal.js';
 import LayerTemplatePickerModal from './components/LayerTemplatePickerModal.js';
 import { usePersistentSidebarState } from './hooks/usePersistentSidebarState.js';
 import { useEditorHotkeys } from './hooks/useEditorHotkeys.js';
@@ -73,38 +72,6 @@ function audioExtensionFromMime(mimeType: string): string {
   if (mime.includes('aac')) return 'aac';
   if (mime.includes('mp4') || mime.includes('m4a')) return 'm4a';
   return 'mp3';
-}
-
-function compactAiDebugReport(report: AiProjectGenerationDebugReport): Record<string, unknown> {
-  const track = report.trackAnalysis as {
-    durationSec?: number;
-    global?: unknown;
-    timeline?: { sections?: unknown[]; beats?: unknown[]; downbeats?: unknown[]; events?: unknown[] };
-    quality?: unknown;
-  };
-  return {
-    trackSummary: {
-      durationSec: track.durationSec,
-      global: track.global,
-      sectionCount: track.timeline?.sections?.length ?? 0,
-      beatCount: track.timeline?.beats?.length ?? 0,
-      downbeatCount: track.timeline?.downbeats?.length ?? 0,
-      eventCount: track.timeline?.events?.length ?? 0,
-      quality: track.quality,
-    },
-    llm: {
-      endpoint: report.llm.endpoint,
-      model: report.llm.model,
-      startedAt: report.llm.startedAt,
-      completedAt: report.llm.completedAt,
-      durationMs: report.llm.durationMs,
-      responseStatus: report.llm.responseStatus,
-      requestBody: report.llm.requestBody,
-      rawContentPreview: report.llm.rawContent.slice(0, 8000),
-    },
-    parsedResponse: report.parsedResponse,
-    normalizedSettings: report.normalizedSettings,
-  };
 }
 
 export default function App() {
@@ -178,9 +145,6 @@ export default function App() {
   const [projectName, setProjectName] = useState<string>('');
   const [isProjectLoading, setIsProjectLoading] = useState(false);
   const [isProjectAudioLoading, setIsProjectAudioLoading] = useState(false);
-  const [aiGenerationUsage, setAiGenerationUsage] = useState<AiProjectGenerationUsage | null>(null);
-  const [isAiGenerating, setIsAiGenerating] = useState(false);
-  const [aiGenerationDebugReport, setAiGenerationDebugReport] = useState<AiProjectGenerationDebugReport | null>(null);
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [layerTemplatePickerOpen, setLayerTemplatePickerOpen] = useState(false);
   const isDemoModeRef = useRef(false);
@@ -227,16 +191,6 @@ export default function App() {
 
   const { user, loading: authLoading } = useAuth();
   const canEditDemoProject = user?.role === 'admin';
-
-  useEffect(() => {
-    if (!user || user.emailVerified === false) {
-      setAiGenerationUsage(null);
-      return;
-    }
-    api.aiProjectGeneration.usage()
-      .then(setAiGenerationUsage)
-      .catch(() => setAiGenerationUsage(null));
-  }, [user]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -969,82 +923,6 @@ export default function App() {
     return updated;
   }, [user, buildProjectSettings, ensureProjectForSave, uploadInlineImages, showToast, t, markPristine]);
 
-  const handleAiProjectGenerate = useCallback(async () => {
-    if (!user) {
-      showToast(t('aiGenerationLoginRequired'), 'error');
-      return;
-    }
-    if (sourceType !== 'file') {
-      showToast(t('aiGenerationAudioRequired'), 'error');
-      return;
-    }
-    if (aiGenerationUsage && (!aiGenerationUsage.configured || aiGenerationUsage.remaining <= 0)) {
-      showToast(aiGenerationUsage.configured ? t('aiGenerationLimitExceeded') : t('aiGenerationUnavailable'), 'error');
-      return;
-    }
-    if (layers.length > 0 && !window.confirm(t('aiGenerationConfirmReplace'))) return;
-
-    setIsAiGenerating(true);
-    setAiGenerationDebugReport(null);
-    try {
-      const baseSettings = buildProjectSettings();
-      const project = await ensureProjectForSave(projectName || currentProject?.name || trackName || t('untitledProject'), baseSettings);
-      if (pendingAudioUploadRef.current) {
-        await api.projects.uploadAudio(project.id, pendingAudioUploadRef.current);
-        pendingAudioUploadRef.current = null;
-      }
-      const result = await api.aiProjectGeneration.generate(project.id, 'Auto');
-      const s = result.project.settings;
-      applyVisualSnapshot({
-        layers: Array.isArray(s.layers) ? s.layers : [],
-        backgroundColor: typeof s.backgroundColor === 'string' ? s.backgroundColor : '#0a0a0f',
-        sensitivity: typeof s.sensitivity === 'number' ? s.sensitivity : DEFAULT_AUDIO_SENSITIVITY,
-        smoothing: typeof s.smoothing === 'number' ? s.smoothing : DEFAULT_AUDIO_SMOOTHING,
-        beatMinLevel: typeof s.beatMinLevel === 'number' ? s.beatMinLevel : DEFAULT_BEAT_MIN_LEVEL,
-        aspectRatio: typeof s.aspectRatio === 'string' ? s.aspectRatio : '16:9',
-        transform: { ...DEFAULT_TRANSFORM, ...(s.transform as Partial<EffectTransform>) },
-      });
-      setTimelineMode(typeof s.timelineMode === 'boolean' ? s.timelineMode : true);
-      setCurrentProject(result.project);
-      setProjectName(result.project.name);
-      setAiGenerationUsage(result.usage);
-      setActiveLayerId(null);
-      resetForExternalState();
-      markPristine();
-      if (user.role === 'admin' && result.debugReport) {
-        setAiGenerationDebugReport(result.debugReport);
-      }
-      showToast(t('aiGenerationDone'), 'success');
-    } catch (err) {
-      const message = err instanceof Error ? err.message : '';
-      if (message === 'AI_LLM_NOT_CONFIGURED' || message.includes('not configured')) {
-        showToast(t('aiGenerationUnavailable'), 'error');
-      } else if (message === 'AI_GENERATION_DAILY_LIMIT_EXCEEDED' || message.includes('limit')) {
-        showToast(t('aiGenerationLimitExceeded'), 'error');
-        api.aiProjectGeneration.usage().then(setAiGenerationUsage).catch(() => {});
-      } else {
-        showToast(t('aiGenerationFailed'), 'error');
-      }
-    } finally {
-      setIsAiGenerating(false);
-    }
-  }, [
-    aiGenerationUsage,
-    applyVisualSnapshot,
-    buildProjectSettings,
-    currentProject?.name,
-    ensureProjectForSave,
-    layers.length,
-    markPristine,
-    projectName,
-    resetForExternalState,
-    showToast,
-    sourceType,
-    t,
-    trackName,
-    user,
-  ]);
-
   const handleCreateLayerTemplate = useCallback(async () => {
     if (!user || user.role !== 'admin') return;
     try {
@@ -1193,7 +1071,6 @@ export default function App() {
             beatMinLevel={beatMinLevel}
             aspectRatio={aspectRatio}
             onFileLoad={handleFileLoad}
-            onAiProjectGenerate={handleAiProjectGenerate}
             onMicToggle={handleMicToggle}
             onDisplayToggle={handleDisplayToggle}
             onSensitivityChange={handleSensitivityChange}
@@ -1220,19 +1097,6 @@ export default function App() {
             onLocalExport={handleLocalExport}
             timelineMode={timelineMode}
             onTimelineModeChange={setTimelineMode}
-            aiGenerationUsage={aiGenerationUsage}
-            aiGenerationLoading={isAiGenerating}
-            aiGenerationDisabledReason={
-              !user
-                ? t('aiGenerationLoginRequired')
-                : sourceType !== 'file'
-                  ? t('aiGenerationAudioRequired')
-                  : aiGenerationUsage && !aiGenerationUsage.configured
-                    ? t('aiGenerationUnavailable')
-                    : aiGenerationUsage && aiGenerationUsage.remaining <= 0
-                      ? t('aiGenerationLimitExceeded')
-                      : null
-            }
           />
         </div>
         <SidebarToggle
@@ -1309,34 +1173,6 @@ export default function App() {
             onClose={() => setLayerTemplatePickerOpen(false)}
             onSelect={handleLayerTemplateApply}
           />
-        )}
-        {aiGenerationDebugReport && user?.role === 'admin' && (
-          <Modal
-            title="AI generation debug report"
-            className="ai-debug-modal"
-            onClose={() => setAiGenerationDebugReport(null)}
-          >
-            <div className="ai-debug-summary">
-              <span>Model: {aiGenerationDebugReport.llm.model}</span>
-              <span>Status: {aiGenerationDebugReport.llm.responseStatus}</span>
-              <span>Duration: {aiGenerationDebugReport.llm.durationMs} ms</span>
-            </div>
-            <button
-              type="button"
-              className="btn-right ai-debug-copy"
-              onClick={() => {
-                navigator.clipboard
-                  .writeText(JSON.stringify(aiGenerationDebugReport, null, 2))
-                  .then(() => showToast('AI debug report copied', 'success'))
-                  .catch(() => showToast('Could not copy AI debug report', 'error'));
-              }}
-            >
-              Copy JSON
-            </button>
-            <pre className="ai-debug-pre">
-              {JSON.stringify(compactAiDebugReport(aiGenerationDebugReport), null, 2)}
-            </pre>
-          </Modal>
         )}
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, primaryKey } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
 
 export const users = sqliteTable('users', {
   id: text('id').primaryKey(),
@@ -111,14 +111,3 @@ export const userStorageStats = sqliteTable('user_storage_stats', {
   recalculatedAt: integer('recalculated_at').notNull(),
 });
 
-export const userFeatureUsage = sqliteTable('user_feature_usage', {
-  userId: text('user_id')
-    .notNull()
-    .references(() => users.id),
-  feature: text('feature').notNull(),
-  date: text('date').notNull(),
-  usedCount: integer('used_count').notNull().default(0),
-  updatedAt: integer('updated_at').notNull(),
-}, (table) => ({
-  pk: primaryKey({ columns: [table.userId, table.feature, table.date] }),
-}));
