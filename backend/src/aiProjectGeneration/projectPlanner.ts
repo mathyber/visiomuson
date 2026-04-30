@@ -113,6 +113,9 @@ const allowedEffects = new Set<string>(aiEffectNames);
 const allowedSpectrumStyles = new Set<string>(spectrumStyles);
 const MAX_AI_LAYERS = 5;
 const MAX_AI_SHAPE_REPEATS = 32;
+const REFERENCE_CANVAS_WIDTH = 1920;
+const REFERENCE_CANVAS_HEIGHT = 1080;
+const SAFE_AREA_RATIO = 0.07;
 
 const effectVisualDescriptions: Partial<Record<EffectName, string>> = {
   waveform: 'audio waveform lines and oscilloscopes; good as thin structural detail or foreground accent',
@@ -193,6 +196,10 @@ function buildSystemPrompt(): string {
     'Be a creative visual director, not a preset picker. Use custom palettes, asymmetry, cropping, transforms, timeline changes, and negative space.',
     'Prefer customPalette over stock palettes when it improves the mood. A custom palette is 2 to 8 hex colors with palette set to "custom".',
     'Do not stack every layer centered full-screen. Use scale, offsetX/offsetY, rotation, mirrorX/mirrorY, crop fields, blend modes, and section timing to compose depth.',
+    'Treat composition as intentional, not random. First decide roles: background base, primary focal layer, and supporting accent layers.',
+    'Use a safe layout area. Keep all layer centers inside a 7% inset frame from each canvas edge unless crop is deliberately used for strip/panel framing.',
+    'Avoid chaotic transforms. Keep most rotations moderate, avoid extreme offset jumps, and keep offsets coherent across sections.',
+    'Before returning JSON, run a strict self-check: no layer should be accidentally out of frame, no unreadable text placement, and no full overlap of all layers in the same center.',
     'Keep the project renderable: 3 to 5 layers, no images, no external assets.',
     'Use a conservative realtime performance budget: avoid dense shape repeats, post-processing blur, and multiple full-screen heavy layers.',
     'For studioOrbit spectrum, prefer sampleCount <= 48, renderMode "bars", low glow, no peak hold, no inertia, and no spatial smoothing.',
@@ -478,13 +485,23 @@ function pickDefaultEffect(): EffectName {
 
 function normalizeTransform(input: unknown): Record<string, unknown> {
   const raw = isRecord(input) ? input : {};
+  const baseScale = clampNumber(raw.scale, 0.1, 5, 1);
+  const scaleX = clampNumber(raw.scaleX, 0.1, 5, 1);
+  const scaleY = clampNumber(raw.scaleY, 0.1, 5, 1);
+  const effectiveScaleX = Math.max(1, baseScale * scaleX);
+  const effectiveScaleY = Math.max(1, baseScale * scaleY);
+  const safeHalfWidth = REFERENCE_CANVAS_WIDTH * (0.5 - SAFE_AREA_RATIO);
+  const safeHalfHeight = REFERENCE_CANVAS_HEIGHT * (0.5 - SAFE_AREA_RATIO);
+  const offsetXLimit = Math.max(80, safeHalfWidth / effectiveScaleX);
+  const offsetYLimit = Math.max(60, safeHalfHeight / effectiveScaleY);
+
   return {
-    scale: clampNumber(raw.scale, 0.1, 5, 1),
-    scaleX: clampNumber(raw.scaleX, 0.1, 5, 1),
-    scaleY: clampNumber(raw.scaleY, 0.1, 5, 1),
-    rotation: clampNumber(raw.rotation, -360, 360, 0),
-    offsetX: clampNumber(raw.offsetX, -1600, 1600, 0),
-    offsetY: clampNumber(raw.offsetY, -900, 900, 0),
+    scale: baseScale,
+    scaleX,
+    scaleY,
+    rotation: clampNumber(raw.rotation, -120, 120, 0),
+    offsetX: clampNumber(raw.offsetX, -offsetXLimit, offsetXLimit, 0),
+    offsetY: clampNumber(raw.offsetY, -offsetYLimit, offsetYLimit, 0),
     mirrorX: typeof raw.mirrorX === 'boolean' ? raw.mirrorX : false,
     mirrorY: typeof raw.mirrorY === 'boolean' ? raw.mirrorY : false,
   };
