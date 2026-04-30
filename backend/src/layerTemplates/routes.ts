@@ -13,9 +13,6 @@ interface CreateFromProjectBody {
 }
 
 export default async function layerTemplateRoutes(app: FastifyInstance): Promise<void> {
-  app.addHook('preHandler', authenticate);
-  app.addHook('preHandler', requireVerifiedEmail);
-
   app.get('/', async (_request, reply) => {
     const rows = db
       .select()
@@ -48,7 +45,7 @@ export default async function layerTemplateRoutes(app: FastifyInstance): Promise
 
   app.post<{ Params: { projectId: string }; Body: CreateFromProjectBody }>(
     '/from-project/:projectId',
-    { preHandler: requireAdmin },
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
     async (request, reply) => {
       const userId = request.userId!;
       const project = db
@@ -96,7 +93,7 @@ export default async function layerTemplateRoutes(app: FastifyInstance): Promise
 
   app.delete<{ Params: { id: string } }>(
     '/:id',
-    { preHandler: requireAdmin },
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
     async (request, reply) => {
       const existing = db
         .select()
