@@ -252,11 +252,12 @@ export const api = {
     me: () => request<{ usage: StorageUsage }>('/api/storage/me').then(data => data.usage),
   },
   projects: {
-    list: () => request<ProjectListResponse>(withQuery('/api/projects', { limit: 500 })).then(data => data.items),
+    list: () => request<ProjectListResponse>(withQuery('/api/projects', { limit: 500, hideLayerTemplateSources: 'true' })).then(data => data.items),
     listPage: (params?: PaginationParams) =>
       request<ProjectListResponse>(withQuery('/api/projects', {
         cursor: params?.cursor,
         limit: params?.limit,
+        hideLayerTemplateSources: params?.hideLayerTemplateSources === false ? undefined : 'true',
       })),
     get: (id: string) => request<Project>(`/api/projects/${id}`),
     create: (data: Partial<Project>) =>
@@ -626,6 +627,7 @@ export interface LayerTemplateSummary {
   id: string;
   name: string;
   thumbnailUrl?: string;
+  sourceProjectId?: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -633,6 +635,7 @@ export interface LayerTemplateSummary {
 export interface PaginationParams {
   cursor?: string | null;
   limit?: number;
+  hideLayerTemplateSources?: boolean;
 }
 
 export interface PaginatedResponse<T> {

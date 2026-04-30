@@ -1,13 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
-import { eq, and, sql, desc, lt, or } from 'drizzle-orm';
+import { eq, and, sql, desc, lt, or, isNotNull, notInArray } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { mkdirSync, unlinkSync, existsSync, rmSync, createReadStream, readdirSync, statSync, renameSync, copyFileSync } from 'fs';
 import { join, extname, basename } from 'path';
 import { pipeline } from 'stream/promises';
 import { createWriteStream } from 'fs';
 import { db } from '../db/client.js';
-import { projects } from '../db/schema.js';
+import { layerTemplates, projects } from '../db/schema.js';
 import { authenticate, requireVerifiedEmail } from '../auth/middleware.js';
 import { config } from '../config.js';
 import {
@@ -30,6 +30,7 @@ interface ProjectBody {
 interface ProjectListQuery {
   cursor?: string;
   limit?: string;
+  hideLayerTemplateSources?: string;
 }
 
 export default async function projectRoutes(app: FastifyInstance): Promise<void> {
@@ -44,15 +45,30 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     const userId = request.userId!;
     const limit = normalizePageLimit(request.query.limit, 24, 500);
     const cursor = parseCursor(request.query.cursor);
+    const hiddenTemplateSourceIds = request.query.hideLayerTemplateSources === 'true'
+      ? db
+        .select({ sourceProjectId: layerTemplates.sourceProjectId })
+        .from(layerTemplates)
+        .where(and(
+          eq(layerTemplates.createdByUserId, userId),
+          isNotNull(layerTemplates.sourceProjectId),
+        ))
+        .all()
+        .map((row) => row.sourceProjectId)
+        .filter((id): id is string => Boolean(id))
+      : [];
+    const baseWhere = hiddenTemplateSourceIds.length > 0
+      ? and(eq(projects.userId, userId), notInArray(projects.id, hiddenTemplateSourceIds))
+      : eq(projects.userId, userId);
     const where = cursor
       ? and(
-        eq(projects.userId, userId),
+        baseWhere,
         or(
           lt(projects.updatedAt, cursor.ts),
           and(eq(projects.updatedAt, cursor.ts), lt(projects.id, cursor.id)),
         ),
       )
-      : eq(projects.userId, userId);
+      : baseWhere;
     const rows = db
       .select()
       .from(projects)

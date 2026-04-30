@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { Clock, Layers, Trash2 } from 'lucide-react';
+﻿import { lazy, Suspense, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Clock, ExternalLink, Layers, Trash2 } from 'lucide-react';
 import { api, type LayerTemplateSummary } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
@@ -13,6 +14,7 @@ function formatDateTime(ts: number): string {
 
 export default function AdminLayerTemplatesTab() {
   const { t } = useT();
+  const navigate = useNavigate();
   const [templates, setTemplates] = useState<LayerTemplateSummary[]>([]);
   const [layerCounts, setLayerCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
@@ -48,11 +50,6 @@ export default function AdminLayerTemplatesTab() {
     void loadTemplates();
   }, []);
 
-  const totalLayers = useMemo(
-    () => templates.reduce((sum, item) => sum + (layerCounts[item.id] ?? 0), 0),
-    [layerCounts, templates],
-  );
-
   const handleDeleteConfirm = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
@@ -80,7 +77,7 @@ export default function AdminLayerTemplatesTab() {
       noData={templates.length === 0 && t('adminLayerTemplatesNoItems')}
       onClickButton={() => void loadTemplates()}
       buttonLabel="adminLayerTemplatesRefresh"
-      description={`${t('adminLayerTemplatesTotal')}: ${templates.length} · ${t('adminLayerTemplatesTotalLayers')}: ${totalLayers}`}
+      description={`${t('adminLayerTemplatesTotal')}: ${templates.length}`}
       error={error}
     >
       <div className="dashboard-grid">
@@ -112,6 +109,15 @@ export default function AdminLayerTemplatesTab() {
                 <span>{formatDateTime(template.updatedAt)}</span>
               </div>
               <div className="project-card-actions">
+                {template.sourceProjectId && (
+                  <button
+                    className="project-card-delete project-card-copy btn-icon"
+                    title={t('adminLayerTemplatesOpenProject')}
+                    onClick={() => navigate(`/projects/${template.sourceProjectId}`)}
+                  >
+                    <ExternalLink size={14} />
+                  </button>
+                )}
                 <button
                   className="project-card-delete btn-icon"
                   title={t('deleteLayerTemplateTitle')}
@@ -143,3 +149,4 @@ export default function AdminLayerTemplatesTab() {
     </TabContentBlock>
   );
 }
+

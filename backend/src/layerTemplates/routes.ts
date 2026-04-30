@@ -5,7 +5,7 @@ import { copyFileSync, createReadStream, existsSync, mkdirSync, rmSync } from 'f
 import { join } from 'path';
 import { db } from '../db/client.js';
 import { layerTemplates, projects } from '../db/schema.js';
-import { authenticate, requireAdmin, requireVerifiedEmail } from '../auth/middleware.js';
+import { authenticate, optionalAuth, requireAdmin, requireVerifiedEmail } from '../auth/middleware.js';
 import { config } from '../config.js';
 
 interface CreateFromProjectBody {
@@ -13,7 +13,7 @@ interface CreateFromProjectBody {
 }
 
 export default async function layerTemplateRoutes(app: FastifyInstance): Promise<void> {
-  app.get('/', async (_request, reply) => {
+  app.get('/', { preHandler: optionalAuth }, async (request, reply) => {
     const rows = db
       .select()
       .from(layerTemplates)
@@ -21,12 +21,12 @@ export default async function layerTemplateRoutes(app: FastifyInstance): Promise
       .all();
 
     return reply.send({
-      items: rows.map((row) => toSummary(row)),
+      items: rows.map((row) => toSummary(row, request.userRole === 'admin')),
       nextCursor: null,
     });
   });
 
-  app.get<{ Params: { id: string } }>('/:id', async (request, reply) => {
+  app.get<{ Params: { id: string } }>('/:id', { preHandler: optionalAuth }, async (request, reply) => {
     const template = db
       .select()
       .from(layerTemplates)
@@ -38,7 +38,7 @@ export default async function layerTemplateRoutes(app: FastifyInstance): Promise
     }
 
     return reply.send({
-      ...toSummary(template),
+      ...toSummary(template, request.userRole === 'admin'),
       layers: safeParseLayers(template.layers),
     });
   });
@@ -136,14 +136,25 @@ export default async function layerTemplateRoutes(app: FastifyInstance): Promise
 
 type LayerTemplateRow = typeof layerTemplates.$inferSelect;
 
-function toSummary(row: LayerTemplateRow) {
-  return {
+function toSummary(row: LayerTemplateRow, includeAdminFields = false) {
+  const summary: {
+    id: string;
+    name: string;
+    thumbnailUrl?: string;
+    createdAt: number;
+    updatedAt: number;
+    sourceProjectId?: string | null;
+  } = {
     id: row.id,
     name: row.name,
     thumbnailUrl: row.thumbnailPath ? `/api/layer-templates/${row.id}/thumbnail` : undefined,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+  if (includeAdminFields) {
+    summary.sourceProjectId = row.sourceProjectId;
+  }
+  return summary;
 }
 
 function safeParseJson(value: string | null | undefined): unknown {
