@@ -251,6 +251,14 @@ export const api = {
   storage: {
     me: () => request<{ usage: StorageUsage }>('/api/storage/me').then(data => data.usage),
   },
+  aiProjectGeneration: {
+    usage: () => request<{ usage: AiProjectGenerationUsage }>('/api/ai/project-generation/usage').then(data => data.usage),
+    generate: (projectId: string, styleIntent?: string) =>
+      request<AiProjectGenerationResponse>(`/api/ai/project-generation/${projectId}`, {
+        method: 'POST',
+        body: JSON.stringify({ styleIntent }),
+      }),
+  },
   projects: {
     list: () => request<ProjectListResponse>(withQuery('/api/projects', { limit: 500, hideLayerTemplateSources: 'true' })).then(data => data.items),
     listPage: (params?: PaginationParams) =>
@@ -611,6 +619,27 @@ export interface StorageUsage {
   availableBytes: number;
   nearLimit: boolean;
   exceeded: boolean;
+}
+
+export interface AiProjectGenerationUsage {
+  feature: string;
+  used: number;
+  limit: number;
+  remaining: number;
+  resetAt: string;
+  configured: boolean;
+}
+
+export interface AiProjectGenerationResponse {
+  project: Project;
+  usage: AiProjectGenerationUsage;
+  analysisSummary: {
+    durationSec: number;
+    bpm: number;
+    sections: number;
+    confidence: number;
+    warnings: string[];
+  };
 }
 
 export interface ProjectSummary {

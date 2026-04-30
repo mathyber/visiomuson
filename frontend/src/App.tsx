@@ -12,7 +12,7 @@ import Sidebar from './components/Sidebar.js';
 import LayersSidebar from './components/LayersSidebar.js';
 import CanvasArea, { type AspectRatio, type PreviewWidth } from './components/CanvasArea.js';
 import { useAuth } from './auth/AuthContext.js';
-import { api, type Project, type Layer } from './api/client.js';
+import { api, type Project, type Layer, type AiProjectGenerationUsage } from './api/client.js';
 import { useToast } from './components/Toast.js';
 import ProjectTopBarActions from './components/ProjectTopBarActions.js';
 import { TopBarSlot } from './components/TopBarSlotContext.js';
@@ -119,6 +119,8 @@ export default function App() {
   const [projectName, setProjectName] = useState<string>('');
   const [isProjectLoading, setIsProjectLoading] = useState(false);
   const [isProjectAudioLoading, setIsProjectAudioLoading] = useState(false);
+  const [aiGenerationUsage, setAiGenerationUsage] = useState<AiProjectGenerationUsage | null>(null);
+  const [isAiGenerating, setIsAiGenerating] = useState(false);
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [layerTemplatePickerOpen, setLayerTemplatePickerOpen] = useState(false);
   const isDemoModeRef = useRef(false);
@@ -165,6 +167,16 @@ export default function App() {
 
   const { user, loading: authLoading } = useAuth();
   const canEditDemoProject = user?.role === 'admin';
+
+  useEffect(() => {
+    if (!user || user.emailVerified === false) {
+      setAiGenerationUsage(null);
+      return;
+    }
+    api.aiProjectGeneration.usage()
+      .then(setAiGenerationUsage)
+      .catch(() => setAiGenerationUsage(null));
+  }, [user]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -796,6 +808,78 @@ export default function App() {
     return updated;
   }, [user, buildProjectSettings, ensureProjectForSave, uploadInlineImages, showToast, t, markPristine]);
 
+  const handleAiProjectGenerate = useCallback(async () => {
+    if (!user) {
+      showToast(t('aiGenerationLoginRequired'), 'error');
+      return;
+    }
+    if (sourceType !== 'file') {
+      showToast(t('aiGenerationAudioRequired'), 'error');
+      return;
+    }
+    if (aiGenerationUsage && (!aiGenerationUsage.configured || aiGenerationUsage.remaining <= 0)) {
+      showToast(aiGenerationUsage.configured ? t('aiGenerationLimitExceeded') : t('aiGenerationUnavailable'), 'error');
+      return;
+    }
+    if (layers.length > 0 && !window.confirm(t('aiGenerationConfirmReplace'))) return;
+
+    setIsAiGenerating(true);
+    try {
+      const baseSettings = buildProjectSettings();
+      const project = await ensureProjectForSave(projectName || currentProject?.name || trackName || t('untitledProject'), baseSettings);
+      if (pendingAudioUploadRef.current) {
+        await api.projects.uploadAudio(project.id, pendingAudioUploadRef.current);
+        pendingAudioUploadRef.current = null;
+      }
+      const result = await api.aiProjectGeneration.generate(project.id, 'Auto');
+      const s = result.project.settings;
+      applyVisualSnapshot({
+        layers: Array.isArray(s.layers) ? s.layers : [],
+        backgroundColor: typeof s.backgroundColor === 'string' ? s.backgroundColor : '#0a0a0f',
+        sensitivity: typeof s.sensitivity === 'number' ? s.sensitivity : DEFAULT_AUDIO_SENSITIVITY,
+        smoothing: typeof s.smoothing === 'number' ? s.smoothing : DEFAULT_AUDIO_SMOOTHING,
+        beatMinLevel: typeof s.beatMinLevel === 'number' ? s.beatMinLevel : DEFAULT_BEAT_MIN_LEVEL,
+        aspectRatio: typeof s.aspectRatio === 'string' ? s.aspectRatio : '16:9',
+        transform: { ...DEFAULT_TRANSFORM, ...(s.transform as Partial<EffectTransform>) },
+      });
+      setTimelineMode(typeof s.timelineMode === 'boolean' ? s.timelineMode : true);
+      setCurrentProject(result.project);
+      setProjectName(result.project.name);
+      setAiGenerationUsage(result.usage);
+      setActiveLayerId(null);
+      resetForExternalState();
+      markPristine();
+      showToast(t('aiGenerationDone'), 'success');
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '';
+      if (message === 'AI_LLM_NOT_CONFIGURED' || message.includes('not configured')) {
+        showToast(t('aiGenerationUnavailable'), 'error');
+      } else if (message === 'AI_GENERATION_DAILY_LIMIT_EXCEEDED' || message.includes('limit')) {
+        showToast(t('aiGenerationLimitExceeded'), 'error');
+        api.aiProjectGeneration.usage().then(setAiGenerationUsage).catch(() => {});
+      } else {
+        showToast(t('aiGenerationFailed'), 'error');
+      }
+    } finally {
+      setIsAiGenerating(false);
+    }
+  }, [
+    aiGenerationUsage,
+    applyVisualSnapshot,
+    buildProjectSettings,
+    currentProject?.name,
+    ensureProjectForSave,
+    layers.length,
+    markPristine,
+    projectName,
+    resetForExternalState,
+    showToast,
+    sourceType,
+    t,
+    trackName,
+    user,
+  ]);
+
   const handleCreateLayerTemplate = useCallback(async () => {
     if (!user || user.role !== 'admin') return;
     try {
@@ -944,6 +1028,7 @@ export default function App() {
             beatMinLevel={beatMinLevel}
             aspectRatio={aspectRatio}
             onFileLoad={handleFileLoad}
+            onAiProjectGenerate={handleAiProjectGenerate}
             onMicToggle={handleMicToggle}
             onDisplayToggle={handleDisplayToggle}
             onSensitivityChange={handleSensitivityChange}
@@ -970,6 +1055,19 @@ export default function App() {
             onLocalExport={handleLocalExport}
             timelineMode={timelineMode}
             onTimelineModeChange={setTimelineMode}
+            aiGenerationUsage={aiGenerationUsage}
+            aiGenerationLoading={isAiGenerating}
+            aiGenerationDisabledReason={
+              !user
+                ? t('aiGenerationLoginRequired')
+                : sourceType !== 'file'
+                  ? t('aiGenerationAudioRequired')
+                  : aiGenerationUsage && !aiGenerationUsage.configured
+                    ? t('aiGenerationUnavailable')
+                    : aiGenerationUsage && aiGenerationUsage.remaining <= 0
+                      ? t('aiGenerationLimitExceeded')
+                      : null
+            }
           />
         </div>
         <SidebarToggle
