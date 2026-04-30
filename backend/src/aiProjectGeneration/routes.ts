@@ -54,10 +54,11 @@ export default async function aiProjectGenerationRoutes(app: FastifyInstance): P
 
       try {
         const analysis = await analyzeTrackForProjectGeneration(project.audioPath);
-        const settings = await planProjectWithLlm(analysis, {
+        const plan = await planProjectWithLlm(analysis, {
           trackName: project.audioFileName,
           styleIntent: request.body?.styleIntent,
         });
+        const { settings } = plan;
         const now = Date.now();
         db
           .update(projects)
@@ -88,6 +89,7 @@ export default async function aiProjectGenerationRoutes(app: FastifyInstance): P
             confidence: analysis.quality.overallConfidence,
             warnings: analysis.quality.warnings,
           },
+          debugReport: request.userRole === 'admin' ? plan.debugReport : undefined,
         });
       } catch (err) {
         if ((err as Error & { code?: string }).code === 'AI_LLM_NOT_CONFIGURED') {

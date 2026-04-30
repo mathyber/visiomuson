@@ -1,7 +1,20 @@
 import { nanoid } from 'nanoid';
-import { EFFECT_REGISTRY, effectNames, type EffectName } from '@shared/effects/registry.js';
-import { SPECTRUM_REGISTRY, spectrumStyles, type SpectrumStyle } from '@shared/spectrum/registry.js';
-import { getSpectrumStyleCommonDefaults } from '@shared/spectrum/registry.js';
+import {
+  EFFECT_REGISTRY,
+  effectNames,
+  getEffectDefaults,
+  getEffectSchema,
+  type EffectName,
+} from '@shared/effects/registry.js';
+import {
+  SPECTRUM_REGISTRY,
+  spectrumStyles,
+  getSpectrumDefaults,
+  getSpectrumSchema,
+  getSpectrumStyleCommonDefaults,
+  type SpectrumStyle,
+} from '@shared/spectrum/registry.js';
+import type { ParamSchema } from '@shared/effects/definitions.js';
 import type { TrackAnalysis } from './audioAnalysis.js';
 import { PALETTES, type PaletteName } from '../render/palettes.js';
 import { config } from '../config.js';
@@ -29,6 +42,10 @@ interface GeneratedLayer {
   opacity?: unknown;
   blendMode?: unknown;
   transform?: unknown;
+  cropLeft?: unknown;
+  cropRight?: unknown;
+  cropTop?: unknown;
+  cropBottom?: unknown;
   visible?: unknown;
   startTime?: unknown;
   endTime?: unknown;
@@ -66,27 +83,84 @@ export interface GenerateProjectOptions {
   styleIntent?: string | null;
 }
 
+export interface AiProjectGenerationDebugReport {
+  trackAnalysis: TrackAnalysis;
+  llm: {
+    endpoint: string;
+    model: string;
+    startedAt: string;
+    completedAt: string;
+    durationMs: number;
+    requestBody: Record<string, unknown>;
+    responseStatus: number;
+    responseBody: unknown;
+    rawContent: string;
+  };
+  parsedResponse: unknown;
+  normalizedSettings: ProjectSettings;
+}
+
+export interface ProjectPlanResult {
+  settings: ProjectSettings;
+  debugReport: AiProjectGenerationDebugReport;
+}
+
 const allowedLayerTypes = new Set<LayerType>(['effect', 'spectrum', 'text', 'shape']);
 const allowedBlendModes = new Set(['source-over', 'screen', 'lighter', 'multiply']);
 const allowedPalettes = new Set(Object.keys(PALETTES));
-const allowedEffects = new Set<string>(effectNames);
+const aiEffectNames = effectNames.filter((name) => !EFFECT_REGISTRY[name].adminOnly);
+const allowedEffects = new Set<string>(aiEffectNames);
 const allowedSpectrumStyles = new Set<string>(spectrumStyles);
+const MAX_AI_LAYERS = 5;
+const MAX_AI_SHAPE_REPEATS = 32;
+
+const effectVisualDescriptions: Partial<Record<EffectName, string>> = {
+  waveform: 'audio waveform lines and oscilloscopes; good as thin structural detail or foreground accent',
+  neongrid: 'perspective neon grid / retro floor; good for depth, horizon, cyber/club scenes',
+  hypnovortex: 'radial hypnotic spiral vortex; good for intros, build-ups, tunnel motion',
+  colorsmoke: 'soft drifting smoke clouds; good for atmosphere, background haze, calm sections',
+  fire: 'flame-like turbulent energy; intense and warm, use sparingly for drops',
+  tunnelribbons: 'moving ribbon tunnel; good for forward motion and high-energy transitions',
+  pulseprism: 'geometric prism pulses; sharp synthetic accents and rhythmic flashes',
+  aurorabloom: 'large soft aurora ribbons and bloom; cinematic atmospheric background',
+  neonorbital: 'glowing orbital rings / sci-fi planet; central hero visual',
+  heartpulse: 'heart-shaped pulse visual; melodic, romantic, emotional tracks',
+  pulsehalo: 'circular halo ripples reacting to beats; strong centered drop accent',
+  beatgradientmirror: 'mirrored beat-driven gradient flashes; good for wide symmetrical layouts',
+  kineticsigil: 'animated geometric sigil / symbol; good for mystical or techno identity',
+  paletteblink: 'full-frame palette color flashes and patterns; good for short beat hits only',
+};
+
+const spectrumVisualDescriptions: Partial<Record<SpectrumStyle, string>> = {
+  bars: 'classic horizontal/vertical spectrum bars; cheap, clear, reliable foreground',
+  circular: 'circular radial spectrum around the center; good for logos and central compositions',
+  studioOrbit: 'advanced radial/linear studio spectrum with bars, line, glow, motion and peak options; expressive but more expensive',
+};
 
 export async function planProjectWithLlm(
   analysis: TrackAnalysis,
   options: GenerateProjectOptions,
-): Promise<ProjectSettings> {
-  const content = await callChatCompletions([
+): Promise<ProjectPlanResult> {
+  const llm = await callChatCompletions([
     { role: 'system', content: buildSystemPrompt() },
     { role: 'user', content: buildUserPrompt(analysis, options) },
   ]);
-  const parsed = parseJsonObject(content);
-  return normalizeGeneratedProject(parsed, analysis);
+  const parsed = parseJsonObject(llm.rawContent);
+  const settings = normalizeGeneratedProject(parsed, analysis);
+  return {
+    settings,
+    debugReport: {
+      trackAnalysis: analysis,
+      llm,
+      parsedResponse: parsed,
+      normalizedSettings: settings,
+    },
+  };
 }
 
 export function normalizeGeneratedProject(input: unknown, analysis: TrackAnalysis): ProjectSettings {
   const raw = isRecord(input) ? input as GeneratedProject : {};
-  const layersInput = Array.isArray(raw.layers) ? raw.layers.slice(0, 8) : [];
+  const layersInput = Array.isArray(raw.layers) ? raw.layers.slice(0, MAX_AI_LAYERS) : [];
   const layers = layersInput
     .map((layer) => normalizeLayer(layer, analysis.durationSec))
     .filter((layer): layer is Record<string, unknown> => Boolean(layer));
@@ -116,20 +190,28 @@ function buildSystemPrompt(): string {
     'Do not invent unavailable effects, spectrum styles, palettes, fields, or asset URLs.',
     'The audio file is not available to you. Use only the supplied track_analysis JSON.',
     'Major changes should align to section starts and downbeats. Beats are for short accents.',
-    'Keep the project renderable: 3 to 7 layers, no images, no external assets.',
+    'Be a creative visual director, not a preset picker. Use custom palettes, asymmetry, cropping, transforms, timeline changes, and negative space.',
+    'Prefer customPalette over stock palettes when it improves the mood. A custom palette is 2 to 8 hex colors with palette set to "custom".',
+    'Do not stack every layer centered full-screen. Use scale, offsetX/offsetY, rotation, mirrorX/mirrorY, crop fields, blend modes, and section timing to compose depth.',
+    'Keep the project renderable: 3 to 5 layers, no images, no external assets.',
+    'Use a conservative realtime performance budget: avoid dense shape repeats, post-processing blur, and multiple full-screen heavy layers.',
+    'For studioOrbit spectrum, prefer sampleCount <= 48, renderMode "bars", low glow, no peak hold, no inertia, and no spatial smoothing.',
   ].join('\n');
 }
 
 function buildUserPrompt(analysis: TrackAnalysis, options: GenerateProjectOptions): string {
-  const effectCatalog = effectNames.map((name) => ({
+  const effectCatalog = aiEffectNames.map((name) => ({
     name,
     label: EFFECT_REGISTRY[name].label.en,
+    visual: effectVisualDescriptions[name] ?? EFFECT_REGISTRY[name].label.en,
     goodFor: EFFECT_REGISTRY[name].audioBias,
   }));
   const spectrumCatalog = spectrumStyles.map((name) => ({
     name,
     label: SPECTRUM_REGISTRY[name].label.en,
+    visual: spectrumVisualDescriptions[name] ?? SPECTRUM_REGISTRY[name].label.en,
   }));
+  const stockPalettes = Object.entries(PALETTES).map(([name, colors]) => ({ name, colors }));
   const schemaHint = {
     backgroundColor: '#050712',
     aspectRatio: '16:9',
@@ -143,14 +225,24 @@ function buildUserPrompt(analysis: TrackAnalysis, options: GenerateProjectOption
         layerType: 'spectrum | effect | text | shape',
         effect: 'only for effect layers',
         spectrumStyle: 'only for spectrum layers',
-        palette: 'neon | ocean | fire | forest | synthwave | mono',
+        palette: 'custom | neon | ocean | fire | forest | synthwave | mono',
+        customPalette: ['#050712', '#f72585', '#4cc9f0', '#f9c74f'],
         opacity: 0.85,
         blendMode: 'source-over | screen | lighter | multiply',
         startTime: 0,
         endTime: null,
         transform: { scale: 1, scaleX: 1, scaleY: 1, rotation: 0, offsetX: 0, offsetY: 0, mirrorX: false, mirrorY: false },
+        cropLeft: 0,
+        cropRight: 0,
+        cropTop: 0,
+        cropBottom: 0,
       },
     ],
+    performanceBudget: {
+      maxLayers: MAX_AI_LAYERS,
+      maxShapeRepeatCount: MAX_AI_SHAPE_REPEATS,
+      avoidPostFxBlur: true,
+    },
   };
 
   return JSON.stringify({
@@ -160,51 +252,68 @@ function buildUserPrompt(analysis: TrackAnalysis, options: GenerateProjectOption
     allowed: {
       effects: effectCatalog,
       spectrumStyles: spectrumCatalog,
-      palettes: Object.keys(PALETTES),
+      stockPalettes,
+      customPalette: {
+        supported: true,
+        instruction: 'Set palette to "custom" and provide customPalette hex colors. Prefer this for distinctive generated projects.',
+        minColors: 2,
+        maxColors: 8,
+      },
       layerTypes: [...allowedLayerTypes],
       blendModes: [...allowedBlendModes],
+      layoutFields: {
+        transform: 'scale, scaleX, scaleY, rotation degrees, offsetX/offsetY pixels in 1080p canvas coordinates, mirrorX, mirrorY',
+        crop: 'cropLeft/cropRight/cropTop/cropBottom are 0..0.85 fractions of canvas; use to reveal partial strips/panels and avoid all layers covering the full frame',
+        timeline: 'startTime/endTime can activate layers for sections; leave null for full track',
+      },
     },
     outputShape: schemaHint,
     track_analysis: trimAnalysisForPrompt(analysis),
   });
 }
 
-async function callChatCompletions(messages: Array<{ role: 'system' | 'user'; content: string }>): Promise<string> {
+async function callChatCompletions(
+  messages: Array<{ role: 'system' | 'user'; content: string }>,
+): Promise<AiProjectGenerationDebugReport['llm']> {
   if (!config.aiLlmApiKey) {
     const err = new Error('AI project generation is not configured');
     (err as Error & { code?: string }).code = 'AI_LLM_NOT_CONFIGURED';
     throw err;
   }
 
+  const endpoint = `${config.aiLlmBaseUrl.replace(/\/+$/, '')}/chat/completions`;
+  const requestBody = {
+    model: config.aiLlmModel,
+    messages,
+    temperature: 0.55,
+    max_tokens: config.aiLlmMaxTokens,
+    stream: false,
+    response_format: { type: 'json_object' },
+  };
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), config.aiLlmTimeoutMs);
+  const startedAtDate = new Date();
+  const startedAtMs = Date.now();
   try {
-    const response = await fetch(`${config.aiLlmBaseUrl.replace(/\/+$/, '')}/chat/completions`, {
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${config.aiLlmApiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        model: config.aiLlmModel,
-        messages,
-        temperature: 0.55,
-        max_tokens: config.aiLlmMaxTokens,
-        stream: false,
-        response_format: { type: 'json_object' },
-      }),
+      body: JSON.stringify(requestBody),
       signal: controller.signal,
     });
 
+    const responseText = await response.text();
     if (!response.ok) {
-      const body = await response.text().catch(() => '');
       const err = new Error(`LLM request failed: ${response.status}`);
       (err as Error & { code?: string; details?: string }).code = 'AI_LLM_REQUEST_FAILED';
-      (err as Error & { code?: string; details?: string }).details = body.slice(0, 1000);
+      (err as Error & { code?: string; details?: string }).details = responseText.slice(0, 1000);
       throw err;
     }
 
-    const data = await response.json() as {
+    const data = JSON.parse(responseText) as {
       choices?: Array<{ message?: { content?: string | null } }>;
     };
     const content = data.choices?.[0]?.message?.content;
@@ -213,7 +322,17 @@ async function callChatCompletions(messages: Array<{ role: 'system' | 'user'; co
       (err as Error & { code?: string }).code = 'AI_LLM_EMPTY_RESPONSE';
       throw err;
     }
-    return content;
+    return {
+      endpoint,
+      model: config.aiLlmModel,
+      startedAt: startedAtDate.toISOString(),
+      completedAt: new Date().toISOString(),
+      durationMs: Date.now() - startedAtMs,
+      requestBody,
+      responseStatus: response.status,
+      responseBody: data,
+      rawContent: content,
+    };
   } finally {
     clearTimeout(timeout);
   }
@@ -267,6 +386,7 @@ function normalizeLayer(input: unknown, durationSec: number): Record<string, unk
     blendMode: typeof raw.blendMode === 'string' && allowedBlendModes.has(raw.blendMode) ? raw.blendMode : 'source-over',
     transform: normalizeTransform(raw.transform),
   };
+  applyCrop(base, raw);
 
   const startTime = raw.startTime === null ? null : clampNullableNumber(raw.startTime, 0, durationSec);
   const endTime = raw.endTime === null ? null : clampNullableNumber(raw.endTime, 0, durationSec);
@@ -278,11 +398,9 @@ function normalizeLayer(input: unknown, durationSec: number): Record<string, unk
       ? raw.spectrumStyle as SpectrumStyle
       : 'studioOrbit';
     base.spectrumStyle = style;
-    base.spectrumCommon = isRecord(raw.spectrumCommon)
-      ? sanitizeNumberRecord(raw.spectrumCommon, 0, 4)
-      : getSpectrumStyleCommonDefaults(style);
-    base.spectrumParams = isRecord(raw.spectrumParams) ? sanitizeNumberRecord(raw.spectrumParams, -360, 360) : {};
-    base.palette = normalizePalette(raw.palette);
+    base.spectrumCommon = sanitizeSpectrumCommon(raw.spectrumCommon, style);
+    base.spectrumParams = sanitizeSpectrumParams(raw.spectrumParams, style);
+    applyPalette(base, raw.palette, raw.customPalette);
     return base;
   }
 
@@ -300,17 +418,10 @@ function normalizeLayer(input: unknown, durationSec: number): Record<string, unk
 
   if (requestedType === 'shape') {
     base.shapeKind = normalizeEnum(raw.shapeKind, ['rect', 'ellipse', 'line', 'polygon', 'heart', 'star'], 'ellipse');
-    base.shapeStyle = isRecord(raw.shapeStyle) ? raw.shapeStyle : {
-      renderMode: 'fill+stroke',
-      fillColor: '#ffffff',
-      fillOpacity: 0.12,
-      strokeColor: '#ffffff',
-      strokeOpacity: 0.72,
-      strokeWidth: 4,
-    };
-    base.shapeGeometry = isRecord(raw.shapeGeometry) ? raw.shapeGeometry : { width: 300, height: 300, sides: 6 };
-    base.shapeRepeat = isRecord(raw.shapeRepeat) ? raw.shapeRepeat : { distributionMode: 'single', repeatCount: 1 };
-    base.shapeAudio = isRecord(raw.shapeAudio) ? raw.shapeAudio : { pulseMode: 'scale', pulseAmount: 0.35 };
+    base.shapeStyle = sanitizeShapeStyle(raw.shapeStyle);
+    base.shapeGeometry = sanitizeShapeGeometry(raw.shapeGeometry);
+    base.shapeRepeat = sanitizeShapeRepeat(raw.shapeRepeat);
+    base.shapeAudio = sanitizeShapeAudio(raw.shapeAudio);
     return base;
   }
 
@@ -318,8 +429,8 @@ function normalizeLayer(input: unknown, durationSec: number): Record<string, unk
     ? raw.effect as EffectName
     : pickDefaultEffect();
   base.effect = effect;
-  base.palette = normalizePalette(raw.palette);
-  base.effectParams = isRecord(raw.effectParams) ? sanitizeNumberRecord(raw.effectParams, -360, 360) : {};
+  applyPalette(base, raw.palette, raw.customPalette);
+  base.effectParams = sanitizeParams(raw.effectParams, getEffectDefaults(effect), getEffectSchema(effect));
   return base;
 }
 
@@ -372,8 +483,8 @@ function normalizeTransform(input: unknown): Record<string, unknown> {
     scaleX: clampNumber(raw.scaleX, 0.1, 5, 1),
     scaleY: clampNumber(raw.scaleY, 0.1, 5, 1),
     rotation: clampNumber(raw.rotation, -360, 360, 0),
-    offsetX: clampNumber(raw.offsetX, -1000, 1000, 0),
-    offsetY: clampNumber(raw.offsetY, -1000, 1000, 0),
+    offsetX: clampNumber(raw.offsetX, -1600, 1600, 0),
+    offsetY: clampNumber(raw.offsetY, -900, 900, 0),
     mirrorX: typeof raw.mirrorX === 'boolean' ? raw.mirrorX : false,
     mirrorY: typeof raw.mirrorY === 'boolean' ? raw.mirrorY : false,
   };
@@ -383,14 +494,148 @@ function normalizePalette(value: unknown): PaletteName {
   return typeof value === 'string' && allowedPalettes.has(value) ? value as PaletteName : 'neon';
 }
 
-function sanitizeNumberRecord(input: Record<string, unknown>, min: number, max: number): Record<string, unknown> {
+function applyPalette(base: Record<string, unknown>, palette: unknown, customPalette: unknown): void {
+  const colors = normalizeCustomPalette(customPalette);
+  if ((palette === 'custom' || colors.length >= 2) && colors.length >= 2) {
+    base.palette = 'custom';
+    base.customPalette = colors;
+    return;
+  }
+  base.palette = normalizePalette(palette);
+}
+
+function normalizeCustomPalette(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const colors = value
+    .filter((color): color is string => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color))
+    .slice(0, 8);
+  return colors.length >= 2 ? colors : [];
+}
+
+function applyCrop(base: Record<string, unknown>, raw: GeneratedLayer): void {
+  const cropLeft = clampNumber(raw.cropLeft, 0, 0.85, 0);
+  const cropRight = clampNumber(raw.cropRight, 0, 0.85, 0);
+  const cropTop = clampNumber(raw.cropTop, 0, 0.85, 0);
+  const cropBottom = clampNumber(raw.cropBottom, 0, 0.85, 0);
+  if (cropLeft + cropRight < 0.95) {
+    if (cropLeft > 0) base.cropLeft = cropLeft;
+    if (cropRight > 0) base.cropRight = cropRight;
+  }
+  if (cropTop + cropBottom < 0.95) {
+    if (cropTop > 0) base.cropTop = cropTop;
+    if (cropBottom > 0) base.cropBottom = cropBottom;
+  }
+}
+
+function sanitizeSpectrumCommon(input: unknown, style: SpectrumStyle): Record<string, unknown> {
+  const defaults = getSpectrumStyleCommonDefaults(style);
+  const raw = isRecord(input) ? input : {};
+  return {
+    floorCut: clampNumber(raw.floorCut, 0, 0.85, defaults.floorCut),
+    power: clampNumber(raw.power, 1, 3.2, defaults.power),
+    amplitude: clampNumber(raw.amplitude, 0.1, 2, defaults.amplitude),
+  };
+}
+
+function sanitizeSpectrumParams(input: unknown, style: SpectrumStyle): Record<string, unknown> {
+  const params = sanitizeParams(input, getSpectrumDefaults(style), getSpectrumSchema(style));
+  if (style === 'studioOrbit') {
+    return {
+      ...params,
+      sampleCount: clampNumber(params.sampleCount, 16, 48, 48),
+      renderMode: params.renderMode === 'area' || params.renderMode === 'line' || params.renderMode === 'dots'
+        ? params.renderMode
+        : 'bars',
+      glow: clampNumber(params.glow, 0, 0.25, 0.15),
+      peakHoldEnabled: false,
+      inertiaEnabled: false,
+      spatialSmoothingEnabled: false,
+      spatialSmoothingPasses: 0,
+    };
+  }
+  return params;
+}
+
+function sanitizeParams(input: unknown, defaults: Record<string, unknown>, schema?: ParamSchema): Record<string, unknown> {
+  if (!schema) return {};
+  const raw = isRecord(input) ? input : {};
   const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(input)) {
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
-    if (typeof value === 'number') out[key] = clampNumber(value, min, max, value);
-    else if (typeof value === 'boolean' || typeof value === 'string') out[key] = value;
+  for (const [key, def] of Object.entries(schema)) {
+    const value = raw[key];
+    const fallback = defaults[key] ?? def.default;
+    if (def.type === 'number') {
+      const max = Math.min(def.max, softAiParamMax(key, def.max));
+      out[key] = clampNumber(value, def.min, max, typeof fallback === 'number' ? fallback : def.default);
+    } else if (def.type === 'boolean') {
+      out[key] = typeof value === 'boolean' ? value : fallback === true;
+    } else if (def.type === 'select') {
+      const allowed = def.options.map((option) => option.value);
+      out[key] = typeof value === 'string' && allowed.includes(value)
+        ? value
+        : typeof fallback === 'string' && allowed.includes(fallback)
+          ? fallback
+          : def.default;
+    } else if (def.type === 'color') {
+      out[key] = normalizeHex(value, typeof fallback === 'string' ? fallback : def.default);
+    }
   }
   return out;
+}
+
+function softAiParamMax(key: string, schemaMax: number): number {
+  const lower = key.toLowerCase();
+  if (lower.includes('glow')) return Math.min(schemaMax, 1.2);
+  if (lower.includes('count') || lower.includes('density')) return Math.min(schemaMax, 64);
+  if (lower.includes('blur')) return Math.min(schemaMax, 4);
+  return schemaMax;
+}
+
+function sanitizeShapeStyle(input: unknown): Record<string, unknown> {
+  const raw = isRecord(input) ? input : {};
+  return {
+    renderMode: normalizeEnum(raw.renderMode, ['fill', 'stroke', 'fill+stroke'], 'fill+stroke'),
+    fillColor: normalizeHex(raw.fillColor, '#ffffff'),
+    fillOpacity: clampNumber(raw.fillOpacity, 0, 0.45, 0.12),
+    strokeColor: normalizeHex(raw.strokeColor, '#ffffff'),
+    strokeOpacity: clampNumber(raw.strokeOpacity, 0, 1, 0.72),
+    strokeWidth: clampNumber(raw.strokeWidth, 0, 16, 4),
+  };
+}
+
+function sanitizeShapeGeometry(input: unknown): Record<string, unknown> {
+  const raw = isRecord(input) ? input : {};
+  return {
+    width: clampNumber(raw.width, 8, 720, 300),
+    height: clampNumber(raw.height, 8, 720, 300),
+    cornerRadius: clampNumber(raw.cornerRadius, 0, 240, 0),
+    sides: Math.round(clampNumber(raw.sides, 3, 12, 6)),
+    lineCap: normalizeEnum(raw.lineCap, ['butt', 'round', 'square'], 'round'),
+  };
+}
+
+function sanitizeShapeRepeat(input: unknown): Record<string, unknown> {
+  const raw = isRecord(input) ? input : {};
+  const repeatCount = Math.round(clampNumber(raw.repeatCount, 1, MAX_AI_SHAPE_REPEATS, 1));
+  return {
+    distributionMode: repeatCount > 1 ? 'repeat' : 'single',
+    repeatCount,
+    layout: normalizeEnum(raw.layout, ['grid', 'radial'], 'grid'),
+    gapX: clampNumber(raw.gapX, 0, 160, 12),
+    gapY: clampNumber(raw.gapY, 0, 160, 12),
+    radialRadius: clampNumber(raw.radialRadius, 0, 420, 25),
+    radialStartAngle: clampNumber(raw.radialStartAngle, -360, 360, 0),
+    jitter: clampNumber(raw.jitter, 0, 80, 0),
+    autoFitToCanvas: raw.autoFitToCanvas === true,
+    seed: Math.round(clampNumber(raw.seed, 1, 9999, 1)),
+  };
+}
+
+function sanitizeShapeAudio(input: unknown): Record<string, unknown> {
+  const raw = isRecord(input) ? input : {};
+  return {
+    pulseMode: normalizeEnum(raw.pulseMode, ['none', 'scale', 'strokeWidth', 'fillOpacity'], 'scale'),
+    pulseAmount: clampNumber(raw.pulseAmount, 0, 0.8, 0.35),
+  };
 }
 
 function normalizeHex(value: unknown, fallback: string): string {

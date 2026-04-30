@@ -12,7 +12,7 @@ import Sidebar from './components/Sidebar.js';
 import LayersSidebar from './components/LayersSidebar.js';
 import CanvasArea, { type AspectRatio, type PreviewWidth } from './components/CanvasArea.js';
 import { useAuth } from './auth/AuthContext.js';
-import { api, type Project, type Layer, type AiProjectGenerationUsage } from './api/client.js';
+import { api, type Project, type Layer, type AiProjectGenerationDebugReport, type AiProjectGenerationUsage } from './api/client.js';
 import { useToast } from './components/Toast.js';
 import ProjectTopBarActions from './components/ProjectTopBarActions.js';
 import { TopBarSlot } from './components/TopBarSlotContext.js';
@@ -20,6 +20,7 @@ import { useRenderStatus } from './components/RenderStatusContext.js';
 import PlaybackPanels from './components/PlaybackPanels.js';
 import SidebarToggle from './components/SidebarToggle.js';
 import Loader from './components/Loader.js';
+import Modal from './components/Modal.js';
 import LayerTemplatePickerModal from './components/LayerTemplatePickerModal.js';
 import { usePersistentSidebarState } from './hooks/usePersistentSidebarState.js';
 import { useEditorHotkeys } from './hooks/useEditorHotkeys.js';
@@ -49,6 +50,38 @@ function audioExtensionFromMime(mimeType: string): string {
   if (mime.includes('aac')) return 'aac';
   if (mime.includes('mp4') || mime.includes('m4a')) return 'm4a';
   return 'mp3';
+}
+
+function compactAiDebugReport(report: AiProjectGenerationDebugReport): Record<string, unknown> {
+  const track = report.trackAnalysis as {
+    durationSec?: number;
+    global?: unknown;
+    timeline?: { sections?: unknown[]; beats?: unknown[]; downbeats?: unknown[]; events?: unknown[] };
+    quality?: unknown;
+  };
+  return {
+    trackSummary: {
+      durationSec: track.durationSec,
+      global: track.global,
+      sectionCount: track.timeline?.sections?.length ?? 0,
+      beatCount: track.timeline?.beats?.length ?? 0,
+      downbeatCount: track.timeline?.downbeats?.length ?? 0,
+      eventCount: track.timeline?.events?.length ?? 0,
+      quality: track.quality,
+    },
+    llm: {
+      endpoint: report.llm.endpoint,
+      model: report.llm.model,
+      startedAt: report.llm.startedAt,
+      completedAt: report.llm.completedAt,
+      durationMs: report.llm.durationMs,
+      responseStatus: report.llm.responseStatus,
+      requestBody: report.llm.requestBody,
+      rawContentPreview: report.llm.rawContent.slice(0, 8000),
+    },
+    parsedResponse: report.parsedResponse,
+    normalizedSettings: report.normalizedSettings,
+  };
 }
 
 export default function App() {
@@ -121,6 +154,7 @@ export default function App() {
   const [isProjectAudioLoading, setIsProjectAudioLoading] = useState(false);
   const [aiGenerationUsage, setAiGenerationUsage] = useState<AiProjectGenerationUsage | null>(null);
   const [isAiGenerating, setIsAiGenerating] = useState(false);
+  const [aiGenerationDebugReport, setAiGenerationDebugReport] = useState<AiProjectGenerationDebugReport | null>(null);
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [layerTemplatePickerOpen, setLayerTemplatePickerOpen] = useState(false);
   const isDemoModeRef = useRef(false);
@@ -824,6 +858,7 @@ export default function App() {
     if (layers.length > 0 && !window.confirm(t('aiGenerationConfirmReplace'))) return;
 
     setIsAiGenerating(true);
+    setAiGenerationDebugReport(null);
     try {
       const baseSettings = buildProjectSettings();
       const project = await ensureProjectForSave(projectName || currentProject?.name || trackName || t('untitledProject'), baseSettings);
@@ -849,6 +884,9 @@ export default function App() {
       setActiveLayerId(null);
       resetForExternalState();
       markPristine();
+      if (user.role === 'admin' && result.debugReport) {
+        setAiGenerationDebugReport(result.debugReport);
+      }
       showToast(t('aiGenerationDone'), 'success');
     } catch (err) {
       const message = err instanceof Error ? err.message : '';
@@ -1144,6 +1182,34 @@ export default function App() {
             onClose={() => setLayerTemplatePickerOpen(false)}
             onSelect={handleLayerTemplateApply}
           />
+        )}
+        {aiGenerationDebugReport && user?.role === 'admin' && (
+          <Modal
+            title="AI generation debug report"
+            className="ai-debug-modal"
+            onClose={() => setAiGenerationDebugReport(null)}
+          >
+            <div className="ai-debug-summary">
+              <span>Model: {aiGenerationDebugReport.llm.model}</span>
+              <span>Status: {aiGenerationDebugReport.llm.responseStatus}</span>
+              <span>Duration: {aiGenerationDebugReport.llm.durationMs} ms</span>
+            </div>
+            <button
+              type="button"
+              className="btn-right ai-debug-copy"
+              onClick={() => {
+                navigator.clipboard
+                  .writeText(JSON.stringify(aiGenerationDebugReport, null, 2))
+                  .then(() => showToast('AI debug report copied', 'success'))
+                  .catch(() => showToast('Could not copy AI debug report', 'error'));
+              }}
+            >
+              Copy JSON
+            </button>
+            <pre className="ai-debug-pre">
+              {JSON.stringify(compactAiDebugReport(aiGenerationDebugReport), null, 2)}
+            </pre>
+          </Modal>
         )}
       </div>
     </div>

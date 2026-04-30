@@ -640,6 +640,24 @@ export interface AiProjectGenerationResponse {
     confidence: number;
     warnings: string[];
   };
+  debugReport?: AiProjectGenerationDebugReport;
+}
+
+export interface AiProjectGenerationDebugReport {
+  trackAnalysis: unknown;
+  llm: {
+    endpoint: string;
+    model: string;
+    startedAt: string;
+    completedAt: string;
+    durationMs: number;
+    requestBody: unknown;
+    responseStatus: number;
+    responseBody: unknown;
+    rawContent: string;
+  };
+  parsedResponse: unknown;
+  normalizedSettings: ProjectSettings;
 }
 
 export interface ProjectSummary {
