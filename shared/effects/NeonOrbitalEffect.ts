@@ -72,7 +72,7 @@ export class NeonOrbitalEffect extends BaseEffect {
     ctx.rotate(tiltAngle);
 
     for (let i = 0; i < numRings; i++) {
-      const t = i / (numRings - 1); // 0 = innermost, 1 = outermost
+      const t = numRings === 1 ? 0.5 : i / (numRings - 1); // 0 = innermost, 1 = outermost
 
       // Ellipse radii
       const rx = minRx + (maxRx - minRx) * t;
