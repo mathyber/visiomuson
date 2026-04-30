@@ -255,9 +255,14 @@ export default function App() {
     visualizerRef.current = viz;
     viz.setAudioDataSource(() => audioManagerRef.current?.getAnalyser()?.getRawAudioData(30) ?? null);
     viz.setAudioSettings(sensitivity, smoothing);
-    viz.start();
+    viz.setRealtime(false);
     return () => { viz.destroy(); visualizerRef.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const liveInput = sourceType === 'microphone' || sourceType === 'display';
+    visualizerRef.current?.setRealtime(isPlaying || liveInput);
+  }, [isPlaying, sourceType]);
 
   // Sync visual settings to preview (worker or fallback engine) + recording worker
   useEffect(() => {

@@ -40,6 +40,7 @@ export class VisualizerEngine {
   private globalSmoothing = DEFAULT_AUDIO_SMOOTHING;
   private timelineMode = false;
   private currentTimeSec = 0;
+  private realtime = true;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -55,8 +56,14 @@ export class VisualizerEngine {
     this.handleResize();
   }
 
-  setTimelineMode(enabled: boolean): void { this.timelineMode = enabled; }
-  setCurrentTime(t: number): void { this.currentTimeSec = t; }
+  setTimelineMode(enabled: boolean): void {
+    this.timelineMode = enabled;
+    this.requestRender();
+  }
+  setCurrentTime(t: number): void {
+    this.currentTimeSec = t;
+    if (!this.realtime) this.requestRender();
+  }
 
   setLayers(layers: Layer[]): void {
     this.layers = layers;
@@ -82,6 +89,7 @@ export class VisualizerEngine {
       }
     }
     this.preloadPromise = this.runPreload(layers);
+    this.requestRender();
   }
 
   /** Resolves when fonts are loaded, images decoded, and text caches pre-rendered. */
@@ -127,10 +135,12 @@ export class VisualizerEngine {
 
   setTransform(t: Partial<EffectTransform>): void {
     this.globalTransform = { ...this.globalTransform, ...t };
+    this.requestRender();
   }
 
   setBackgroundColor(color: string): void {
     this.backgroundColor = color;
+    this.requestRender();
   }
 
   setAudioDataSource(getter: () => AudioData | null): void {
@@ -142,6 +152,7 @@ export class VisualizerEngine {
     this.globalSmoothing = smoothing;
     this.globalPrevAudio = null;
     this.layerPrevAudio.clear();
+    this.requestRender();
   }
 
   setPreviewWidth(lw: number): void {
@@ -164,6 +175,22 @@ export class VisualizerEngine {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+  }
+
+  setRealtime(enabled: boolean): void {
+    if (this.realtime === enabled) return;
+    this.realtime = enabled;
+    if (enabled) {
+      this.start();
+      return;
+    }
+    this.stop();
+    this.requestRender();
+  }
+
+  private requestRender(): void {
+    if (this.realtime) return;
+    this.drawFrame(performance.now());
   }
 
   get logicalWidth(): number {
@@ -202,7 +229,15 @@ export class VisualizerEngine {
   }
 
   private loop = (timestamp: number): void => {
+    if (!this.realtime) {
+      this.rafId = null;
+      return;
+    }
     this.rafId = requestAnimationFrame(this.loop);
+    this.drawFrame(timestamp);
+  }
+
+  private drawFrame(timestamp: number): void {
 
     // Cap preview at 30 fps — halves render work vs 60 fps monitor
     if (timestamp - this.lastFrameTime < 1000 / 30) return;
@@ -417,6 +452,7 @@ export class VisualizerEngine {
       this.canvas.height = Math.max(1, Math.floor(this.fixedSize.height));
       this.canvas.style.width = `${width}px`;
       this.canvas.style.height = `${height}px`;
+      this.requestRender();
       return;
     }
 
@@ -429,6 +465,7 @@ export class VisualizerEngine {
     this.canvas.height = Math.max(1, Math.floor(height * this.dpr));
     this.canvas.style.width = `${width}px`;
     this.canvas.style.height = `${height}px`;
+    this.requestRender();
   }
 
   /**
