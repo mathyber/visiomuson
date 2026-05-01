@@ -1,3 +1,5 @@
+import { Palette } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import SidebarSection from '../SidebarSection.js';
 import ToggleSwitch from '../ToggleSwitch.js';
 import { SliderRange, SliderSelect, SliderValueWithReset } from '../Sidebar.js';
@@ -30,6 +32,8 @@ export default function LayerCommonSections({
   onLayerChange,
 }: Props) {
   const { t } = useT();
+  const [showPalettePresets, setShowPalettePresets] = useState(false);
+  const palettePopupRef = useRef<HTMLDivElement | null>(null);
   const paletteEnabled = activeLayer.layerType === 'effect' || activeLayer.layerType === 'spectrum';
   const showPulseAnimation = activeLayer.layerType !== 'shape';
   const presetNames = getPaletteNames();
@@ -38,12 +42,66 @@ export default function LayerCommonSections({
       ? activeLayer.customPalette
       : getPalette(activeLayer.palette ?? DEFAULT_PALETTE)
   );
+
+  useEffect(() => {
+    if (!showPalettePresets) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (!palettePopupRef.current) return;
+      if (!palettePopupRef.current.contains(event.target as Node)) {
+        setShowPalettePresets(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, [showPalettePresets]);
+
   return (
     <>
       <SidebarSection title={t('layerAppearance')}>
         {paletteEnabled && (
           <>
             <div className="custom-palette">
+              <div className="custom-palette-header">
+                <span className="custom-palette-title">{t('paletteColorsTitle')}</span>
+                <div className="palette-picker-anchor" ref={palettePopupRef}>
+                  <button
+                    type="button"
+                    className={`sb-reset-btn btn-icon palette-choose-button-icon${showPalettePresets ? ' active' : ''}`}
+                    onClick={() => setShowPalettePresets((v) => !v)}
+                    aria-expanded={showPalettePresets}
+                    title={t('choosePalette')}
+                    aria-label={t('choosePalette')}
+                  >
+                    <Palette size={12} />
+                  </button>
+                  {showPalettePresets && (
+                    <div className="palette-presets-popup">
+                      <div className="palette-presets-inline-grid">
+                        {presetNames.map((name) => {
+                          const colors = getPalette(name);
+                          const gradient = `linear-gradient(90deg, ${colors.join(', ')})`;
+                          const displayName = name.charAt(0).toUpperCase() + name.slice(1);
+                          return (
+                            <button
+                              key={name}
+                              type="button"
+                              className="palette-preset-option"
+                              title={displayName}
+                              onClick={() => {
+                                onLayerChange(activeLayer.id, { palette: 'custom', customPalette: colors });
+                                setShowPalettePresets(false);
+                              }}
+                            >
+                              <span className="palette-preset-swatch" style={{ background: gradient }} />
+                              <span className="palette-preset-name">{displayName}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
               <div className="custom-palette-row">
                 {resolvedPalette.map((color, colorIdx) => (
                   <div key={`${activeLayer.id}-color-${colorIdx}`} className="custom-color">
@@ -81,25 +139,6 @@ export default function LayerCommonSections({
                 >
                   + {t('addColor')}
                 </button>
-              </div>
-              <div className="palette-presets-inline">
-                <span className="palette-presets-inline-label">{t('palettePresets')}</span>
-                <div className="palette-presets-inline-grid">
-                  {presetNames.map((name) => {
-                    const colors = getPalette(name);
-                    const gradient = `linear-gradient(90deg, ${colors.join(', ')})`;
-                    return (
-                      <button
-                        key={name}
-                        type="button"
-                        className="palette-preset-swatch"
-                        title={name.charAt(0).toUpperCase() + name.slice(1)}
-                        style={{ background: gradient }}
-                        onClick={() => onLayerChange(activeLayer.id, { palette: 'custom', customPalette: colors })}
-                      />
-                    );
-                  })}
-                </div>
               </div>
             </div>
           </>
