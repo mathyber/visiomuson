@@ -7,6 +7,8 @@ import type { Bias } from './Sidebar.js';
 
 const CARD_W = 180;
 const CARD_H = 100;
+const PREVIEW_W = 854;
+const PREVIEW_H = 480;
 const FREQ_BINS = 128;
 const WAVE_BINS = 256;
 const STATIC_T = 1.8;
@@ -127,15 +129,29 @@ function PickerCard<T extends string>({
   const startRef = useRef<number>(0);
   const hoveredRef = useRef(false);
   const rendererRef = useRef(createRenderer(item));
+  const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const drawFrame = (time: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    if (!previewCanvasRef.current) {
+      const preview = document.createElement('canvas');
+      preview.width = PREVIEW_W;
+      preview.height = PREVIEW_H;
+      previewCanvasRef.current = preview;
+    }
+    const previewCanvas = previewCanvasRef.current;
+    const previewCtx = previewCanvas.getContext('2d');
+    if (!previewCtx) return;
     const data = makeFakeAudioData(time, bias);
+    previewCtx.clearRect(0, 0, PREVIEW_W, PREVIEW_H);
+    rendererRef.current.draw(previewCtx as unknown as Ctx2D, data, PREVIEW_W, PREVIEW_H, palette);
     ctx.clearRect(0, 0, CARD_W, CARD_H);
-    rendererRef.current.draw(ctx as unknown as Ctx2D, data, CARD_W, CARD_H, palette);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(previewCanvas, 0, 0, CARD_W, CARD_H);
   };
 
   useEffect(() => {
