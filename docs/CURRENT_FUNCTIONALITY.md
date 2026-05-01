@@ -240,23 +240,39 @@ Visiomuson — веб-приложение для создания аудиор�
 
 ---
 
-## 4. Эффекты (14 штук)
+## 4. Визуальные слои: эффекты и спектры
+
+Спектры (`layerType: 'spectrum'`) вынесены отдельно от эффектов (`layerType: 'effect'`). Общие настройки частотной обработки живут в `spectrumCommon` / `effectSpectrumCommon`, а параметры конкретной реализации — в `spectrumParams` / `effectParams`.
+
+### 4.1 Spectrum styles
 
 | ID | Название | Реагирует на | Stateful | Параметры |
 |---|---|---|---|---|
-| `spectrum` | Spectrum Bars | octaveBands (по умолчанию), optional frequencies, bass/mid/treble | нет | spectrumFloorCut, useOctaveBands, barDensity, mirrorBars, cornerRadius |
+| `bars` | Spectrum Bars | octaveBands, bass/mid/treble | нет | `spectrumCommon`; `spectrumParams`: barDensity, mirrorBars, cornerRadius |
+| `circular` | Circular Spectrum | octaveBands (radial, mirrored) | нет | `spectrumCommon`; `spectrumParams`: rotate |
+| `studio` | Spectrum | octaveBands, spectralCentroid, energy, beat | частично stateful внутри renderer instance | `spectrumCommon`; `spectrumParams`: layout, renderMode, sampleCount, mirror, glow, peak hold, smoothing, color mapping |
+| `radialLineSpectrum` | Radial Line Spectrum | octaveBands | частично stateful через `studio` | preset на базе `studio`: настройки зафиксированы через `paramsDefaults` / `hiddenParams` |
+| `radialAreaSpectrum` | Radial Area Spectrum | octaveBands | частично stateful через `studio` | preset на базе `studio`: настройки зафиксированы через `paramsDefaults` / `hiddenParams` |
+| `radialPointSpectrum` | Radial Point Spectrum | octaveBands | частично stateful через `studio` | preset на базе `studio`: настройки зафиксированы через `paramsDefaults` / `hiddenParams` |
+
+### 4.2 Effects
+
+| ID | Название | Реагирует на | Stateful | Параметры |
+|---|---|---|---|---|
 | `waveform` | Waveform | waveform array | нет | lineWidth |
-| `circular` | Circular Spectrum | octaveBands (radial, mirrored), optional frequencies | нет | rotate, useOctaveBands, spectrumFloorCut |
 | `neongrid` | Neon Grid | energy, beat | нет | — |
 | `hypnovortex` | Hypno Vortex | spectralCentroid, beatStrength | да | rotationSpeed |
-| `colorsmoke` | Color Smoke | spectralFlux, energy | да | — |
+| `colorsmoke` | Color Smoke | spectralFlux, energy | да | seed |
 | `fire` | Fire | energy, bass | да | — |
 | `tunnelribbons` | Tunnel Ribbons | energy, presence | да | — |
 | `aurorabloom` | Aurora Bloom | energy, spectral | да | — |
-| `neonorbital` | Neon Orbital | energy, beat | да | — |
+| `neonorbital` | Neon Orbital | energy, beat | да | ringsCount |
 | `pulseprism` | Pulse Prism | energy, frequencies | нет | — |
-| `heartpulse` | Heart Pulse | feltImpact, beat/front impulse | да | — |
-| `pulsehalo` | Pulse Halo | octaveBands (mirrored radial halo) | да | spectrumFloorCut, diskSize, glowStrength, colorSplit |
+| `heartpulse` | Heart Pulse | feltImpact, beat/front impulse, octaveBands | да | `effectSpectrumCommon`; `effectParams`: lineWidth, glowStrength, minSize, spectrumMass, beatStrength |
+| `pulsehalo` | Pulse Halo | octaveBands (mirrored radial halo) | да | `effectSpectrumCommon`; `effectParams`: diskSize, glowStrength, colorSplit |
+| `beatgradientmirror` | Beat Gradient Mirror | beatStrength, beatPhase | да | angle |
+| `kineticsigil` | Kinetic Sigil | energy, beat, spectral descriptors | нет | complexity, radius, rotationSpeed, pulseAmount, lineWidth, glow, symmetry, dots |
+| `paletteblink` | Palette Blink | beat / hit events | да | style, angle, flashDurationMs, cycleColors |
 | `renderdiagnostics` | Render Diagnostics | все поля | нет | — |
 | `testeffect` | Test Effect | все поля | нет | — |
 | `audiofields` | Audio Fields Demo | все поля (отладочный) | нет | — |

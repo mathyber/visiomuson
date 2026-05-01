@@ -343,7 +343,7 @@ timeSinceLastBeat  — ms с последнего удара
 - `octaveBands` и `frequencies` приходят в каждый эффект одновременно.
 - Для новых спектральных эффектов по умолчанию используй `octaveBands`.
 - `frequencies` оставляй только там, где реально нужна детализация по FFT-bin-ам.
-- `layerSensitivity`, `layerSmoothing` и эффектный `spectrumFloorCut` применяются в общем preprocessing до вызова `draw()`.
+- `layerSensitivity`, `layerSmoothing` и `spectrumCommon` / `effectSpectrumCommon` применяются в общем preprocessing до вызова `draw()`.
 
 ---
 
