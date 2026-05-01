@@ -19,6 +19,34 @@ export const SPECTRUM_REGISTRY = reg({
   circular: circularSpectrumDefinition,
   studio: studioSpectrumDefinition,
   customizable: customizableSpectrumDefinition,
+  BarsSpectrum: {
+    ...customizableSpectrumDefinition,
+    baseStyle: "customizable",
+    icon: "≋",
+    label: {
+      en: "Bars Spectrum",
+      ru: "Bars Spectrum"
+    },
+    spectrumCommonDefaults: {
+      amplitude: 3,
+      floorCut: 0,
+      power: 4
+    },
+    paramsDefaults: {
+      barCount: 70,
+      colorMode: "spectral",
+      cornerRadius: 0,
+      inertia: 0.35,
+      mirror: true,
+      peakDecay: 0.014,
+      peakHold: true
+    },
+    hiddenParams: [
+      "barCount",
+      "cornerRadius",
+      "inertia"
+    ],
+  },
   radialLineSpectrum: {
     ...studioSpectrumDefinition,
     baseStyle: "studio",

@@ -60,7 +60,6 @@ export class CustomizableSpectrum extends BaseSpectrumRenderer {
     const lineWidth    = typeof params.lineWidth   === 'number'  ? params.lineWidth   : 3;
     const fillOpacity  = typeof params.fillOpacity === 'number'  ? params.fillOpacity : 0.3;
     const dotSize      = typeof params.dotSize     === 'number'  ? params.dotSize     : 6;
-    const anchor       = typeof params.anchor      === 'string'  ? params.anchor      : 'bottom';
     const beatReact    = typeof params.beatReact   === 'number'  ? params.beatReact   : 0.15;
 
     const spectrum = data.octaveBands;
@@ -143,11 +142,11 @@ export class CustomizableSpectrum extends BaseSpectrumRenderer {
 
     // ── draw modes ───────────────────────────────────────────────────────────
     switch (renderMode) {
-      case 'bars':  this._drawBars(ctx, width, height, N, barGap, cornerRadius, anchor, mirror, getColor, peakHold, color2); break;
-      case 'line':  this._drawLine(ctx, width, height, N, lineWidth, anchor, mirror, color1, color2, gradientAngle, colorMode); break;
-      case 'fill':  this._drawFill(ctx, width, height, N, fillOpacity, anchor, mirror, color1, color2, gradientAngle, colorMode); break;
-      case 'dots':  this._drawDots(ctx, width, height, N, dotSize, anchor, mirror, getColor); break;
-      default:      this._drawBars(ctx, width, height, N, barGap, cornerRadius, anchor, mirror, getColor, peakHold, color2);
+      case 'bars':  this._drawBars(ctx, width, height, N, barGap, cornerRadius, mirror, getColor, peakHold, color2); break;
+      case 'line':  this._drawLine(ctx, width, height, N, lineWidth, mirror, color1, color2, gradientAngle, colorMode); break;
+      case 'fill':  this._drawFill(ctx, width, height, N, fillOpacity, mirror, color1, color2, gradientAngle, colorMode); break;
+      case 'dots':  this._drawDots(ctx, width, height, N, dotSize, mirror, getColor); break;
+      default:      this._drawBars(ctx, width, height, N, barGap, cornerRadius, mirror, getColor, peakHold, color2);
     }
 
     ctx.shadowBlur = 0;
@@ -162,15 +161,14 @@ export class CustomizableSpectrum extends BaseSpectrumRenderer {
     N: number,
     gap: number,
     radius: number,
-    anchor: string,
     mirror: boolean,
     getColor: (t: number, v: number) => string,
     peakHold: boolean,
     peakColor: string,
   ): void {
     const drawHeight = mirror ? height / 2 : height;
-    const centerY    = mirror ? height / 2 : (anchor === 'top' ? 0 : height);
-    const direction  = (anchor === 'top' && !mirror) ? 1 : -1;
+    const centerY    = mirror ? height / 2 : height;
+    const direction  = -1; // всегда снизу вверх
 
     const totalGap = gap * (N - 1);
     const barW = Math.max(1, (width - totalGap) / N);
@@ -220,7 +218,6 @@ export class CustomizableSpectrum extends BaseSpectrumRenderer {
     height: number,
     N: number,
     lineW: number,
-    anchor: string,
     mirror: boolean,
     color1: string,
     color2: string,
@@ -228,9 +225,8 @@ export class CustomizableSpectrum extends BaseSpectrumRenderer {
     colorMode: string,
   ): void {
     const drawHeight = mirror ? height / 2 : height;
-    const baseY = anchor === 'top' ? 0 : (mirror ? height / 2 : height);
+    const baseY = mirror ? height / 2 : height;
 
-    // gradient stroke
     const angleRad = (gradientAngle * Math.PI) / 180;
     const gx1 = width / 2 - Math.cos(angleRad) * width / 2;
     const gy1 = height / 2 - Math.sin(angleRad) * height / 2;
@@ -245,38 +241,33 @@ export class CustomizableSpectrum extends BaseSpectrumRenderer {
       strokeStyle = grad;
     }
 
-    const buildPath = (ySign: number): void => {
+    const buildPath = (): void => {
       ctx.beginPath();
       for (let i = 0; i < N; i++) {
         const x = (i / Math.max(1, N - 1)) * width;
         const v = this.smoothed[i]!;
-        const y = baseY + ySign * v * drawHeight * (anchor === 'top' ? 1 : -1);
+        const y = baseY - v * drawHeight;
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
     };
 
-    // stroke only — заливка вынесена в отдельный режим 'fill'
     ctx.strokeStyle = strokeStyle;
     ctx.lineWidth = lineW;
     ctx.lineJoin = 'round';
-    buildPath(1);
+    buildPath();
     ctx.stroke();
 
     if (mirror) {
-      // зеркальная линия симметрична относительно baseY
-      const buildMirrorPath = (): void => {
-        ctx.beginPath();
-        for (let i = 0; i < N; i++) {
-          const x = (i / Math.max(1, N - 1)) * width;
-          const v = this.smoothed[i]!;
-          const y = baseY + v * drawHeight * (anchor === 'top' ? 1 : -1);
-          const yMirrored = 2 * baseY - y;
-          if (i === 0) ctx.moveTo(x, yMirrored);
-          else ctx.lineTo(x, yMirrored);
-        }
-      };
-      buildMirrorPath();
+      ctx.beginPath();
+      for (let i = 0; i < N; i++) {
+        const x = (i / Math.max(1, N - 1)) * width;
+        const v = this.smoothed[i]!;
+        const y = baseY - v * drawHeight;
+        const yMirrored = 2 * baseY - y;
+        if (i === 0) ctx.moveTo(x, yMirrored);
+        else ctx.lineTo(x, yMirrored);
+      }
       ctx.stroke();
     }
   }
@@ -289,7 +280,6 @@ export class CustomizableSpectrum extends BaseSpectrumRenderer {
     height: number,
     N: number,
     fillOpacity: number,
-    anchor: string,
     mirror: boolean,
     color1: string,
     color2: string,
@@ -297,8 +287,7 @@ export class CustomizableSpectrum extends BaseSpectrumRenderer {
     colorMode: string,
   ): void {
     const drawHeight = mirror ? height / 2 : height;
-    const baseY = anchor === 'top' ? 0 : (mirror ? height / 2 : height);
-    const dir = anchor === 'top' ? 1 : -1;
+    const baseY = mirror ? height / 2 : height;
 
     const angleRad = (gradientAngle * Math.PI) / 180;
     const gx1 = width / 2 - Math.cos(angleRad) * width / 2;
@@ -320,7 +309,7 @@ export class CustomizableSpectrum extends BaseSpectrumRenderer {
       for (let i = 0; i < N; i++) {
         const x = (i / Math.max(1, N - 1)) * width;
         const v = this.smoothed[i]!;
-        const y = baseY + ySign * dir * v * drawHeight;
+        const y = baseY - ySign * v * drawHeight;
         ctx.lineTo(x, y);
       }
       ctx.lineTo(width, baseY);
@@ -350,19 +339,17 @@ export class CustomizableSpectrum extends BaseSpectrumRenderer {
     height: number,
     N: number,
     dotR: number,
-    anchor: string,
     mirror: boolean,
     getColor: (t: number, v: number) => string,
   ): void {
     const drawHeight = mirror ? height / 2 : height;
-    const baseY = anchor === 'top' ? 0 : (mirror ? height / 2 : height);
-    const dir = anchor === 'top' ? 1 : -1;
+    const baseY = mirror ? height / 2 : height;
 
     for (let i = 0; i < N; i++) {
       const t = N > 1 ? i / (N - 1) : 0;
       const v = this.smoothed[i]!;
       const x = t * width;
-      const y = baseY + dir * v * drawHeight;
+      const y = baseY - v * drawHeight;
 
       ctx.fillStyle = getColor(t, v);
       ctx.beginPath();
@@ -370,7 +357,6 @@ export class CustomizableSpectrum extends BaseSpectrumRenderer {
       ctx.fill();
 
       if (mirror) {
-        // зеркало симметрично относительно baseY
         const yMirrored = 2 * baseY - y;
         ctx.beginPath();
         ctx.arc(x, yMirrored, dotR * (0.5 + v * 0.5), 0, Math.PI * 2);
@@ -406,15 +392,6 @@ export const customizableSpectrumDefinition = {
         { value: 'line', label: { en: 'Line',  ru: 'Линия'   } },
         { value: 'fill', label: { en: 'Fill',  ru: 'Заливка' } },
         { value: 'dots', label: { en: 'Dots',  ru: 'Точки'   } },
-      ],
-    },
-    anchor: {
-      type: 'select',
-      label: { en: 'Anchor', ru: 'Привязка' },
-      default: 'bottom',
-      options: [
-        { value: 'bottom', label: { en: 'Bottom', ru: 'Снизу' } },
-        { value: 'top',    label: { en: 'Top',    ru: 'Сверху' } },
       ],
     },
     mirror: {
