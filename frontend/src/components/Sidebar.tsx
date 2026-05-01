@@ -1,4 +1,4 @@
-import { memo, useRef, useState, useEffect } from 'react';
+import { memo, useRef, useState, useEffect, useLayoutEffect } from 'react';
 import {
   FolderOpen, Mic, Monitor,
   RotateCcw, Circle, Square,
@@ -29,7 +29,14 @@ export type EffectLayerPreviewData = Record<EffectName, { label: { en: string; r
 
 function SliderResetButton({ title, onClick }: { title: string; onClick: () => void }) {
   return (
-    <button className="slider-reset" title={title} onClick={onClick}>
+    <button
+      className="slider-reset"
+      title={title}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+    >
       <RotateCcw size={SLIDER_RESET_ICON_SIZE} />
     </button>
   );
@@ -89,17 +96,125 @@ export function SliderRange({
   value: number;
   onChange: (value: number) => void;
 }) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [draftValue, setDraftValue] = useState(String(value));
+  const triggerRef = useRef<HTMLSpanElement | null>(null);
+  const [popupPos, setPopupPos] = useState<{ top: number; left: number } | null>(null);
+
+  useEffect(() => {
+    if (!isEditing) setDraftValue(String(value));
+  }, [isEditing, value]);
+
+  useLayoutEffect(() => {
+    if (!isEditing) return;
+
+    const updatePopupPosition = () => {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const popupWidth = 70;
+      const viewportPadding = 8;
+      const targetTop = rect.top + (rect.height - 25) / 2;
+      const targetLeft = rect.right - popupWidth;
+      setPopupPos({
+        top: Math.max(viewportPadding, targetTop),
+        left: Math.max(
+          viewportPadding,
+          Math.min(window.innerWidth - popupWidth - viewportPadding, targetLeft),
+        ),
+      });
+    };
+
+    updatePopupPosition();
+    window.addEventListener('resize', updatePopupPosition);
+    window.addEventListener('scroll', updatePopupPosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePopupPosition);
+      window.removeEventListener('scroll', updatePopupPosition, true);
+    };
+  }, [isEditing]);
+
+  const getStepPrecision = (stepValue: number) => {
+    const stepText = String(stepValue);
+    if (stepText.includes('e-')) {
+      const [, exponent = '0'] = stepText.split('e-');
+      return Number.parseInt(exponent, 10) || 0;
+    }
+    const [, decimals = ''] = stepText.split('.');
+    return decimals.length;
+  };
+
+  const normalizeValue = (nextValue: number) => {
+    const clamped = Math.max(min, Math.min(max, nextValue));
+    if (step <= 0) return clamped;
+    const snapped = min + Math.round((clamped - min) / step) * step;
+    const precision = getStepPrecision(step);
+    return Number(snapped.toFixed(precision));
+  };
+
+  const commitDraft = () => {
+    const parsed = Number.parseFloat(draftValue);
+    if (Number.isFinite(parsed)) onChange(normalizeValue(parsed));
+    setIsEditing(false);
+  };
+
+  const cancelDraft = () => {
+    setDraftValue(String(value));
+    setIsEditing(false);
+  };
+
+  const valueNode = (
+    <span
+      ref={triggerRef}
+      className="slider-value-click-target"
+      role="button"
+      tabIndex={0}
+      onClick={() => setIsEditing(true)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          setIsEditing(true);
+        }
+      }}
+    >
+      {valueDisplay ?? value}
+    </span>
+  );
+
   return (
-    <SliderRow label={label} value={valueDisplay}>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(parseFloat(e.target.value))}
-      />
-    </SliderRow>
+    <>
+      <SliderRow label={label} value={valueNode}>
+        <input
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={(e) => onChange(parseFloat(e.target.value))}
+        />
+      </SliderRow>
+      {isEditing && popupPos && (
+        <div
+          className="slider-value-popup"
+          style={{ top: popupPos.top, left: popupPos.left }}
+        >
+          <input
+            type="number"
+            min={min}
+            max={max}
+            step={step}
+            value={draftValue}
+            autoFocus
+            className="sb-param-number-input"
+            onChange={(e) => setDraftValue(e.target.value)}
+            onBlur={commitDraft}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') commitDraft();
+              if (e.key === 'Escape') cancelDraft();
+            }}
+          />
+        </div>
+      )}
+    </>
   );
 }
 

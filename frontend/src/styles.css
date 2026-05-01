@@ -2228,6 +2228,28 @@ select:focus {
   gap: 6px;
 }
 
+.slider-value-click-target {
+  display: inline-flex;
+  align-items: center;
+  cursor: text;
+}
+
+.slider-value-click-target:hover {
+  color: var(--text);
+}
+
+.slider-value-popup {
+  position: fixed;
+  z-index: 2200;
+  width: 70px;
+  padding: 0;
+  background: var(--surface);
+}
+
+.slider-value-popup .sb-param-number-input {
+  width: 100%;
+}
+
 .sb-slider-row:hover .slider-reset {
   opacity: 0.8;
 }
