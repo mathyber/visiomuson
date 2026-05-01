@@ -8,6 +8,7 @@ import { BaseSpectrumRenderer, type SpectrumParams } from './BaseSpectrumRendere
 import type { SpectrumDefinition } from './definitions.js';
 import type { ParamSchema } from '../effects/definitions.js';
 import { getSpectrumCommonDefaults, SPECTRUM_COMMON_SCHEMA, type SpectrumCommonSettings } from './common.js';
+import { customizableSpectrumDefinition } from './CustomizableSpectrum.js';
 
 function reg<const T extends Record<string, SpectrumDefinition>>(r: T): { [K in keyof T]: SpectrumDefinition } {
   return r;
@@ -17,6 +18,7 @@ export const SPECTRUM_REGISTRY = reg({
   bars: spectrumBarsDefinition,
   circular: circularSpectrumDefinition,
   studio: studioSpectrumDefinition,
+  customizable: customizableSpectrumDefinition,
   radialLineSpectrum: {
     ...studioSpectrumDefinition,
     baseStyle: "studio",

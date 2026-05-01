@@ -13,8 +13,30 @@ type Props = {
 };
 
 function matchesVisibilityValue(actual: unknown, expected: ParamPrimitive | ParamPrimitive[]): boolean {
-  if (Array.isArray(expected)) return expected.some((candidate) => actual === candidate);
+  if (Array.isArray(actual)) {
+    if (Array.isArray(expected)) {
+      return actual.some((item) => expected.includes(item));
+    }
+    return actual.includes(expected);
+  }
+  if (Array.isArray(expected)) {
+    return expected.some((candidate) => actual === candidate);
+  }
   return actual === expected;
+}
+
+function resolveVisibilityRule(visibleWhen: ParamDef['visibleWhen']): { field: string; equals: ParamPrimitive | ParamPrimitive[] } | null {
+  if (!visibleWhen || typeof visibleWhen !== 'object') return null;
+  if ('field' in visibleWhen && 'equals' in visibleWhen) {
+    return visibleWhen as { field: string; equals: ParamPrimitive | ParamPrimitive[] };
+  }
+
+  const entries = Object.entries(visibleWhen);
+  if (entries.length !== 1) return null;
+
+  const [field, equals] = entries[0];
+  if (typeof field !== 'string') return null;
+  return { field, equals: equals as ParamPrimitive | ParamPrimitive[] };
 }
 
 function getVisibleParamEntries(schema: ParamSchema, current: Record<string, unknown>): [string, ParamDef][] {
@@ -40,15 +62,19 @@ function getRetainedParamKeys(schema: ParamSchema, current: Record<string, unkno
         next.add(key);
         continue;
       }
+
+      const rule = resolveVisibilityRule(def.visibleWhen);
+      if (!rule) continue;
+
       if (
-        retained.has(def.visibleWhen.field)
-        && matchesVisibilityValue(current[def.visibleWhen.field], def.visibleWhen.equals)
+        retained.has(rule.field)
+        && matchesVisibilityValue(current[rule.field], rule.equals)
       ) {
         next.add(key);
       }
     }
 
-    if (next.size === retained.size && [...next].every(key => retained.has(key))) return next;
+    if (next.size === retained.size && [...next].every((key) => retained.has(key))) return next;
     retained = next;
   }
 }
