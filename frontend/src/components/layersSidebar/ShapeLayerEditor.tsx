@@ -1,8 +1,8 @@
 import SidebarSection from '../SidebarSection.js';
-import ToggleSwitch from '../ToggleSwitch.js';
 import { SliderRange, SliderSelect, SliderValueWithReset } from '../Sidebar.js';
 import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
+import LabeledToggle from '../LabeledToggle.js';
 
 const DEFAULT_SHAPE_SIZE = 200;
 
@@ -146,16 +146,17 @@ export default function ShapeLayerEditor({
       </SidebarSection>
       <SidebarSection title={t('shapeGeometry')}>
         {activeLayer.shapeKind !== 'line' && (
-          <div className="sb-row">
-            <span className="sb-slider-label sb-slider-label--full"><span>{t('shapeLockAspect')}</span></span>
-            <ToggleSwitch checked={shapeAspectLocked} onChange={onToggleShapeAspectLock} />
-          </div>
+          <LabeledToggle
+            label={t('shapeLockAspect')}
+            checked={shapeAspectLocked}
+            onChange={onToggleShapeAspectLock}
+          />
         )}
         <div className="sb-slider-row">
           <span className="sb-slider-label">
             <span>{t('shapeWidth')}</span>
-              <SliderValueWithReset
-                value={`${Math.round(activeLayer.shapeGeometry?.width ?? DEFAULT_SHAPE_SIZE)}`}
+            <SliderValueWithReset
+              value={`${Math.round(activeLayer.shapeGeometry?.width ?? DEFAULT_SHAPE_SIZE)}`}
               title={t('resetTransform')}
               onReset={() => onShapeSizeReset('width')}
             />

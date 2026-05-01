@@ -1,7 +1,6 @@
 import { Palette } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import SidebarSection from '../SidebarSection.js';
-import ToggleSwitch from '../ToggleSwitch.js';
 import { SliderRange, SliderSelect, SliderValueWithReset } from '../Sidebar.js';
 import { AudioSidebarSection } from '../AudioSettings.js';
 import { TransformSidebarSection, CropSidebarSection } from '../Transform.js';
@@ -9,6 +8,7 @@ import { DEFAULT_TRANSFORM, type EffectTransform } from '../../visualizer/transf
 import { DEFAULT_PALETTE, getPalette, getPaletteNames } from '../../visualizer/palettes.js';
 import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
+import LabeledToggle from '../LabeledToggle.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 const BLEND_MODES = [
@@ -214,10 +214,11 @@ export default function LayerCommonSections({
 
       {showPulseAnimation && (
         <SidebarSection title={t('layerAnimation')}>
-          <div className="sb-row">
-            <span className="sb-slider-label sb-slider-label--full"><span>{t('imagePulse')}</span></span>
-            <ToggleSwitch checked={!!activeLayer.pulse} onChange={v => onLayerChange(activeLayer.id, { pulse: v })} />
-          </div>
+          <LabeledToggle
+            label={t('imagePulse')}
+            checked={!!activeLayer.pulse}
+            onChange={v => onLayerChange(activeLayer.id, { pulse: v })}
+          />
           {activeLayer.pulse && (
             <SliderRange
               label={t('pulseIntensity')}

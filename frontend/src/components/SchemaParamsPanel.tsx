@@ -1,8 +1,8 @@
 import SidebarSection from './SidebarSection.js';
-import ToggleSwitch from './ToggleSwitch.js';
 import { SliderRange, SliderSelect, SliderValueWithReset } from './Sidebar.js';
 import { useT } from '../i18n/index.js';
 import type { ParamDef, ParamPrimitive, ParamSchema } from '@shared/effects/definitions.js';
+import LabeledToggle from './LabeledToggle.js';
 
 type Props = {
   title: string;
@@ -160,13 +160,12 @@ export default function SchemaParamsPanel({ title, schema, current, onChange, re
         }
         if (def.type === 'boolean') {
           return (
-            <div key={key} className="sb-row">
-              <span className="sb-slider-label sb-slider-label--full"><span>{def.label[lang]}</span></span>
-              <ToggleSwitch
-                checked={typeof value === 'boolean' ? value : def.default}
-                onChange={(nextValue) => set(key, nextValue)}
-              />
-            </div>
+            <LabeledToggle
+              key={key}
+              label={def.label[lang]}
+              checked={typeof value === 'boolean' ? value : def.default}
+              onChange={(nextValue) => set(key, nextValue)}
+            />
           );
         }
         if (def.type === 'color') {

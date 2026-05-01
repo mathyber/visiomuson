@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { AlignLeft, AlignCenter, AlignRight } from 'lucide-react';
 import SidebarSection from '../SidebarSection.js';
-import ToggleSwitch from '../ToggleSwitch.js';
 import { useT } from '../../i18n/index.js';
 import { FONTS } from '../../visualizer/fonts.js';
 import { ensureFont } from '../../visualizer/fontLoader.js';
 import type { Layer } from '../../api/client.js';
+import LabeledToggle from '../LabeledToggle.js';
 
 interface Props {
   activeLayer: Layer;
@@ -98,10 +98,11 @@ export default function TextLayerEditor({ activeLayer, onLayerChange }: Props) {
         </div>
       </SidebarSection>
       <SidebarSection title={t('textStroke')}>
-        <div className="sb-row">
-          <span className="sb-slider-label sb-slider-label--full"><span>{t('textStroke')}</span></span>
-          <ToggleSwitch checked={!!activeLayer.textStrokeEnabled} onChange={v => onLayerChange(activeLayer.id, { textStrokeEnabled: v })} />
-        </div>
+        <LabeledToggle
+          label={t('textStroke')}
+          checked={!!activeLayer.textStrokeEnabled}
+          onChange={v => onLayerChange(activeLayer.id, { textStrokeEnabled: v })}
+        />
         {activeLayer.textStrokeEnabled && (
           <>
             <div className="sb-row">
