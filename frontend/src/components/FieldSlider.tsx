@@ -30,7 +30,7 @@ export function FieldSlider({
     step: number;
     value: number;
     defaultValue: number;
-    resetLabel: TranslationKey;
+    resetLabel?: TranslationKey;
     onChange: (value: number) => void;
     getValueString?: GetValueString;
 }) {
@@ -41,7 +41,7 @@ export function FieldSlider({
             valueDisplay={
                 <SliderValueWithReset
                     value={getValueString ? getValueString(value) : String(value)}
-                    title={t(resetLabel)}
+                    title={t(resetLabel ?? 'resetTransform')}
                     onReset={() => onChange(defaultValue)}
                 />
             }

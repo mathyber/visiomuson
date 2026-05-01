@@ -6,6 +6,8 @@ import { FONTS } from '../../visualizer/fonts.js';
 import { ensureFont } from '../../visualizer/fontLoader.js';
 import type { Layer } from '../../api/client.js';
 import LabeledToggle from '../LabeledToggle.js';
+import { SliderRange } from '../Sidebar.js';
+import { FieldSlider } from '../FieldSlider.js';
 
 interface Props {
   activeLayer: Layer;
@@ -78,10 +80,16 @@ export default function TextLayerEditor({ activeLayer, onLayerChange }: Props) {
           <span className="sb-slider-label"><span>{t('textFont')}</span></span>
           <FontSelect value={activeLayer.fontFamily ?? 'Roboto'} onChange={v => onLayerChange(activeLayer.id, { fontFamily: v })} />
         </div>
-        <div className="sb-slider-row">
-          <span className="sb-slider-label"><span>{t('textSize')}</span><span>{activeLayer.fontSize ?? 64}px</span></span>
-          <input type="range" min="8" max="300" step="1" value={activeLayer.fontSize ?? 64} onChange={e => onLayerChange(activeLayer.id, { fontSize: parseInt(e.target.value) })} />
-        </div>
+        <FieldSlider
+          label={'textSize'}
+          min={8}
+          max={300}
+          step={1}
+          defaultValue={64}
+          value={activeLayer.fontSize ?? 64}
+          onChange={v => onLayerChange(activeLayer.id, { fontSize: v })}
+          getValueString={v => `${v}px`}
+        />
         <div className="sb-row">
           <button className={`btn-full btn-format${activeLayer.fontWeight === 'bold' ? ' active' : ''}`} title={t('textBold')} style={{ fontWeight: 'bold' }} onClick={() => onLayerChange(activeLayer.id, { fontWeight: activeLayer.fontWeight === 'bold' ? 'normal' : 'bold' })}>B</button>
           <button className={`btn-full btn-format${activeLayer.fontStyle === 'italic' ? ' active' : ''}`} title={t('textItalic')} style={{ fontStyle: 'italic' }} onClick={() => onLayerChange(activeLayer.id, { fontStyle: activeLayer.fontStyle === 'italic' ? 'normal' : 'italic' })}>I</button>
@@ -109,14 +117,26 @@ export default function TextLayerEditor({ activeLayer, onLayerChange }: Props) {
               <span className="sb-slider-label sb-slider-label--full">{t('textStrokeColor')}</span>
               <input type="color" value={activeLayer.textStrokeColor ?? '#000000'} onChange={e => onLayerChange(activeLayer.id, { textStrokeColor: e.target.value })} title={t('textStrokeColor')} className="sb-color-input" style={{ width: 48 }} />
             </div>
-            <div className="sb-slider-row">
-              <span className="sb-slider-label"><span>{t('textStrokeOpacity')}</span><span>{Math.round((activeLayer.textStrokeOpacity ?? 1) * 100)}%</span></span>
-              <input type="range" min="0" max="1" step="0.05" value={activeLayer.textStrokeOpacity ?? 1} onChange={e => onLayerChange(activeLayer.id, { textStrokeOpacity: parseFloat(e.target.value) })} />
-            </div>
-            <div className="sb-slider-row">
-              <span className="sb-slider-label"><span>{t('textStrokeWidth')}</span><span>{activeLayer.textStrokeWidth ?? 3}px</span></span>
-              <input type="range" min="1" max="30" step="1" value={activeLayer.textStrokeWidth ?? 3} onChange={e => onLayerChange(activeLayer.id, { textStrokeWidth: parseInt(e.target.value) })} />
-            </div>
+            <FieldSlider
+              label={'textStrokeOpacity'}
+              min={0}
+              max={1}
+              step={0.05}
+              value={activeLayer.textStrokeOpacity ?? 1}
+              onChange={v => onLayerChange(activeLayer.id, { textStrokeOpacity: v })}
+              getValueString={v => `${Math.round(v * 100)}%`}
+              defaultValue={1}
+            />
+            <FieldSlider
+              label={'textStrokeWidth'}
+              min={1}
+              max={30}
+              step={1}
+              value={activeLayer.textStrokeWidth ?? 3}
+              onChange={v => onLayerChange(activeLayer.id, { textStrokeWidth: v })}
+              getValueString={v => `${v}px`}
+              defaultValue={3}
+            />
           </>
         )}
       </SidebarSection>
