@@ -3,6 +3,7 @@ export interface Gradient {
 }
 
 export interface Ctx2D {
+  roundRect(x: number, y: number, w: number, actualH: number, clampedR: number): unknown;
   strokeRect(arg0: number, arg1: number, arg2: number, arg3: number): unknown;
   save(): void;
   restore(): void;

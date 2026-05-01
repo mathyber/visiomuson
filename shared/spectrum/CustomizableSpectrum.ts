@@ -406,7 +406,7 @@ export const customizableSpectrumDefinition = {
       min: 4,
       max: 128,
       step: 1,
-      visibleWhen: { renderMode: ['bars', 'line', 'fill', 'dots'] },
+      visibleWhen: { field: 'renderMode', equals: ['bars', 'line', 'fill', 'dots'] },
     },
     barGap: {
       type: 'number',
@@ -415,7 +415,7 @@ export const customizableSpectrumDefinition = {
       min: 0,
       max: 24,
       step: 0.5,
-      visibleWhen: { renderMode: 'bars' },
+      visibleWhen: { field: 'renderMode', equals: 'bars' },
     },
     cornerRadius: {
       type: 'number',
@@ -424,13 +424,13 @@ export const customizableSpectrumDefinition = {
       min: 0,
       max: 32,
       step: 1,
-      visibleWhen: { renderMode: 'bars' },
+      visibleWhen: { field: 'renderMode', equals: 'bars'},
     },
     peakHold: {
       type: 'boolean',
       label: { en: 'Peak Hold', ru: 'Удержание пиков' },
       default: false,
-      visibleWhen: { renderMode: 'bars' },
+      visibleWhen: { field: 'renderMode', equals: 'bars' },
     },
     peakDecay: {
       type: 'number',
@@ -439,7 +439,7 @@ export const customizableSpectrumDefinition = {
       min: 0.0005,
       max: 0.05,
       step: 0.0005,
-      visibleWhen: { renderMode: 'bars' },
+      visibleWhen: { field: 'renderMode', equals: 'bars' },
     },
 
     // ── line ──────────────────────────────────────────────────────────────
@@ -450,7 +450,7 @@ export const customizableSpectrumDefinition = {
       min: 1,
       max: 20,
       step: 0.5,
-      visibleWhen: { renderMode: 'line' },
+      visibleWhen: { field: 'renderMode', equals: 'line' },
     },
     fillOpacity: {
       type: 'number',
@@ -459,7 +459,7 @@ export const customizableSpectrumDefinition = {
       min: 0,
       max: 1,
       step: 0.01,
-      visibleWhen: { renderMode: 'fill' },
+      visibleWhen: { field: 'renderMode', equals: 'fill' },
     },
 
     // ── dots ──────────────────────────────────────────────────────────────
@@ -470,7 +470,7 @@ export const customizableSpectrumDefinition = {
       min: 1,
       max: 32,
       step: 0.5,
-      visibleWhen: { renderMode: 'dots' },
+      visibleWhen: { field: 'renderMode', equals: 'dots' },
     },
 
     // ── animation ─────────────────────────────────────────────────────────
@@ -511,7 +511,7 @@ export const customizableSpectrumDefinition = {
       min: 0,
       max: 360,
       step: 1,
-      visibleWhen: { colorMode: ['gradient-h', 'gradient-v'] },
+      visibleWhen: { field: 'colorMode', equals: ['gradient-h', 'gradient-v'] },
     },
     glowStrength: {
       type: 'number',
