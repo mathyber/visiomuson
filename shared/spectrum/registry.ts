@@ -195,7 +195,6 @@ export const SPECTRUM_REGISTRY = reg({
   //   paramsDefaults: {
   //     layout: 'cartesian',
   //     renderMode: 'line',
-  //     verticalAlign: 'center',
   //     sampleCount: 144,
   //     mirror: true,
   //     lineWidth: 5,
@@ -207,7 +206,7 @@ export const SPECTRUM_REGISTRY = reg({
   //     peakHoldEnabled: false,
   //     spatialSmoothingAmount: 0.6,
   //   },
-  //   hiddenParams: ['layout', 'renderMode', 'verticalAlign', 'peakHoldEnabled', 'peakHoldFrames', 'peakFallSpeed', 'peakOpacity'],
+  //   hiddenParams: ['layout', 'renderMode', 'peakHoldEnabled', 'peakHoldFrames', 'peakFallSpeed', 'peakOpacity'],
   // },
   // studioOrbit: {
   //   ...studioSpectrumDefinition,

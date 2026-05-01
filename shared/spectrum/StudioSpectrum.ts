@@ -6,7 +6,6 @@ import type { AudioData } from '../audioData.js';
 type ResolvedParams = {
   layout: 'cartesian' | 'radial';
   renderMode: 'bars' | 'line' | 'area' | 'dots' | 'bars+line';
-  verticalAlign: 'bottom' | 'center' | 'top';
   radialDirection: 'out' | 'in' | 'both';
   sampleCount: number;
   mirror: boolean;
@@ -23,7 +22,6 @@ type ResolvedParams = {
   barWidthRatio: number;
   gapRatio: number;
   cornerRadius: number;
-  opacity: number;
   glow: number;
   fillOpacity: number;
   strokeOpacity: number;
@@ -95,8 +93,6 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
     this.updatePeaks(values, p);
 
     ctx.save();
-    ctx.globalAlpha = p.opacity;
-
     if (p.glow > 0) {
       ctx.shadowBlur = p.glow * Math.min(width, height) * 0.04;
       ctx.shadowColor = this.colorAt(palette, 0.5, p.colorOffset, p.colorRange, p.colorMirror);
@@ -134,15 +130,8 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
       const x = i * step + step * 0.5;
       const color = this.mappedColorAt(palette, t, value, data, p);
 
-      let topY = height - amp;
-      let bottomY = height;
-      if (p.verticalAlign === 'top') {
-        topY = 0;
-        bottomY = amp;
-      } else if (p.verticalAlign === 'center') {
-        topY = centerY - amp * 0.5;
-        bottomY = centerY + amp * 0.5;
-      }
+      const topY = centerY - amp * 0.5;
+      const bottomY = centerY + amp * 0.5;
 
       points.push({ x, y: topY, value, t });
 
@@ -160,33 +149,12 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
           p.cornerRadius,
         );
         ctx.fill();
-        if (p.mirror && p.verticalAlign !== 'center') {
-          const mirroredTop = p.verticalAlign === 'bottom'
-            ? centerY - (bottomY - topY) * 0.5
-            : centerY;
-          const mirroredBottom = p.verticalAlign === 'bottom'
-            ? centerY
-            : centerY + (bottomY - topY) * 0.5;
-          this.roundedRect(
-            ctx,
-            x - barWidth * 0.5 + gapOffset * p.gapRatio,
-            mirroredTop,
-            Math.max(1, barWidth * (1 - p.gapRatio)),
-            Math.max(1, mirroredBottom - mirroredTop),
-            p.cornerRadius,
-          );
-          ctx.fill();
-        }
       }
 
       if (p.peakHoldEnabled && (p.renderMode === 'bars' || p.renderMode === 'bars+line')) {
         const peakValue = applyTaper(this.peakValues[i] ?? value, t, p.taper);
         const peakAmp = peakValue * height * DEFAULT_STUDIO_AMPLITUDE_RATIO * p.amplitudeScale;
-        const peakY = p.verticalAlign === 'top'
-          ? peakAmp
-          : p.verticalAlign === 'center'
-            ? centerY - peakAmp * 0.5
-            : height - peakAmp;
+        const peakY = centerY - peakAmp * 0.5;
         const markerHeight = Math.max(2, Math.min(8, height * 0.008));
         ctx.fillStyle = withAlpha(color, p.strokeOpacity * p.peakOpacity);
         this.roundedRect(
@@ -198,17 +166,6 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
           Math.min(p.cornerRadius, markerHeight * 0.5),
         );
         ctx.fill();
-        if (p.mirror && p.verticalAlign !== 'center') {
-          this.roundedRect(
-            ctx,
-            x - barWidth * 0.5 + gapOffset * p.gapRatio,
-            mirrorY(peakY, centerY) - markerHeight * 0.5,
-            Math.max(1, barWidth * (1 - p.gapRatio)),
-            markerHeight,
-            Math.min(p.cornerRadius, markerHeight * 0.5),
-          );
-          ctx.fill();
-        }
       }
 
       if (p.renderMode === 'dots') {
@@ -396,7 +353,7 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
     p: ResolvedParams,
   ): void {
     if (points.length < 2) return;
-    const baseline = p.verticalAlign === 'top' ? 0 : p.verticalAlign === 'center' ? height * (0.5 + p.yOffsetRatio) : height;
+    const baseline = height * (0.5 + p.yOffsetRatio);
     const gradient = ctx.createLinearGradient(0, 0, 0, height);
     gradient.addColorStop(0, withAlpha(this.colorAt(palette, 0.25, p.colorOffset, p.colorRange, p.colorMirror), p.fillOpacity));
     gradient.addColorStop(1, withAlpha(this.dim(this.colorAt(palette, 0.75, p.colorOffset, p.colorRange, p.colorMirror), 0.35), p.fillOpacity * 0.2));
@@ -568,7 +525,6 @@ function resolveParams(params: SpectrumParams): ResolvedParams {
   return {
     layout: readSelect(params, 'layout', ['cartesian', 'radial'], 'cartesian'),
     renderMode: readSelect(params, 'renderMode', ['bars', 'line', 'area', 'dots', 'bars+line'], 'bars+line'),
-    verticalAlign: readSelect(params, 'verticalAlign', ['bottom', 'center', 'top'], 'center'),
     radialDirection: readSelect(params, 'radialDirection', ['out', 'in', 'both'], 'out'),
     sampleCount: readNumber(params, 'sampleCount', 96, 24, 256),
     mirror: readBoolean(params, 'mirror', false),
@@ -585,7 +541,6 @@ function resolveParams(params: SpectrumParams): ResolvedParams {
     barWidthRatio: readNumber(params, 'barWidthRatio', 0.72, 0.1, 1),
     gapRatio: readNumber(params, 'gapRatio', 0.15, 0, 0.75),
     cornerRadius: readNumber(params, 'cornerRadius', 4, 0, 40),
-    opacity: readNumber(params, 'opacity', 1, 0.05, 1),
     glow: readNumber(params, 'glow', 0.35, 0, 2),
     fillOpacity: readNumber(params, 'fillOpacity', 0.26, 0, 1),
     strokeOpacity: readNumber(params, 'strokeOpacity', 0.95, 0, 1),
@@ -771,17 +726,6 @@ export const studioSpectrumDefinition = {
         { value: 'bars+line', label: { en: 'Bars + Line', ru: 'Столбцы + линия' } },
       ],
     },
-    verticalAlign: {
-      type: 'select',
-      label: { en: 'Vertical Align', ru: 'Вертикальная привязка' },
-      default: 'center',
-      visibleWhen: { field: 'layout', equals: 'cartesian' },
-      options: [
-        { value: 'bottom', label: { en: 'Bottom', ru: 'Снизу' } },
-        { value: 'center', label: { en: 'Center', ru: 'По центру' } },
-        { value: 'top', label: { en: 'Top', ru: 'Сверху' } },
-      ],
-    },
     radialDirection: {
       type: 'select',
       label: { en: 'Radial Direction', ru: 'Направление радиуса' },
@@ -900,14 +844,6 @@ export const studioSpectrumDefinition = {
       max: 40,
       step: 1,
     },
-    opacity: {
-      type: 'number',
-      label: { en: 'Opacity', ru: 'Прозрачность' },
-      default: 1,
-      min: 0.05,
-      max: 1,
-      step: 0.01,
-    },
     glow: {
       type: 'number',
       label: { en: 'Glow', ru: 'Свечение' },
@@ -918,7 +854,7 @@ export const studioSpectrumDefinition = {
     },
     fillOpacity: {
       type: 'number',
-      label: { en: 'Fill Opacity', ru: 'Прозрачность заливки' },
+      label: { en: 'Fill Opacity', ru: 'Непрозрачность заливки' },
       default: 0.26,
       visibleWhen: { field: 'renderMode', equals: 'area' },
       min: 0,
@@ -927,7 +863,7 @@ export const studioSpectrumDefinition = {
     },
     strokeOpacity: {
       type: 'number',
-      label: { en: 'Stroke Opacity', ru: 'Прозрачность контура' },
+      label: { en: 'Stroke Opacity', ru: 'Непрозрачность контура' },
       default: 0.95,
       min: 0,
       max: 1,
