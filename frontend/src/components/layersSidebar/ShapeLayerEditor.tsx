@@ -1,5 +1,5 @@
 import SidebarSection from '../SidebarSection.js';
-import { SliderRange, SliderSelect, SliderValueWithReset } from '../Sidebar.js';
+import { SliderSelect, SliderValueWithReset } from '../Sidebar.js';
 import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
 import LabeledToggle from '../LabeledToggle.js';
@@ -175,42 +175,26 @@ export default function ShapeLayerEditor({
           </div>
         )}
         {activeLayer.shapeKind === 'rect' && (
-          <SliderRange
-            label={t('shapeCornerRadius')}
-            valueDisplay={(
-              <SliderValueWithReset
-                value={`${Math.round(activeLayer.shapeGeometry?.cornerRadius ?? 0)}`}
-                title={t('resetTransform')}
-                onReset={() => onLayerChange(activeLayer.id, {
-                  shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), cornerRadius: 0 },
-                })}
-              />
-            )}
+          <FieldSlider
+            label={'shapeCornerRadius'}
             min={0}
             max={100}
             step={1}
             value={activeLayer.shapeGeometry?.cornerRadius ?? 0}
+            defaultValue={0}
             onChange={(value) => onLayerChange(activeLayer.id, {
               shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), cornerRadius: value },
             })}
           />
         )}
         {activeLayer.shapeKind === 'polygon' && (
-          <SliderRange
-            label={t('shapeSides')}
-            valueDisplay={(
-              <SliderValueWithReset
-                value={`${Math.round(activeLayer.shapeGeometry?.sides ?? 5)}`}
-                title={t('resetTransform')}
-                onReset={() => onLayerChange(activeLayer.id, {
-                  shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), sides: 5 },
-                })}
-              />
-            )}
+          <FieldSlider
+            label={'shapeSides'}
             min={3}
             max={16}
             step={1}
             value={activeLayer.shapeGeometry?.sides ?? 5}
+            defaultValue={5}
             onChange={(value) => onLayerChange(activeLayer.id, {
               shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), sides: value },
             })}
@@ -275,40 +259,24 @@ export default function ShapeLayerEditor({
             />
             {(activeLayer.shapeRepeat?.layout ?? 'grid') === 'grid' ? (
               <>
-                <SliderRange
-                  label={t('shapeGapX')}
-                  valueDisplay={(
-                    <SliderValueWithReset
-                      value={`${Math.round(activeLayer.shapeRepeat?.gapX ?? 12)}`}
-                      title={t('resetTransform')}
-                      onReset={() => onLayerChange(activeLayer.id, {
-                        shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), gapX: 12 },
-                      })}
-                    />
-                  )}
+                <FieldSlider
+                  label={'shapeGapX'}
                   min={0}
                   max={200}
                   step={1}
                   value={activeLayer.shapeRepeat?.gapX ?? 12}
+                  defaultValue={12}
                   onChange={(value) => onLayerChange(activeLayer.id, {
                     shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), gapX: value },
                   })}
                 />
-                <SliderRange
-                  label={t('shapeGapY')}
-                  valueDisplay={(
-                    <SliderValueWithReset
-                      value={`${Math.round(activeLayer.shapeRepeat?.gapY ?? 12)}`}
-                      title={t('resetTransform')}
-                      onReset={() => onLayerChange(activeLayer.id, {
-                        shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), gapY: 12 },
-                      })}
-                    />
-                  )}
+                <FieldSlider
+                  label={'shapeGapY'}
                   min={0}
                   max={200}
                   step={1}
                   value={activeLayer.shapeRepeat?.gapY ?? 12}
+                  defaultValue={12}
                   onChange={(value) => onLayerChange(activeLayer.id, {
                     shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), gapY: value },
                   })}
@@ -316,40 +284,25 @@ export default function ShapeLayerEditor({
               </>
             ) : (
               <>
-                <SliderRange
-                  label={t('shapeRadialRadius')}
-                  valueDisplay={(
-                    <SliderValueWithReset
-                      value={`${Math.round(activeLayer.shapeRepeat?.radialRadius ?? 25)}`}
-                      title={t('resetTransform')}
-                      onReset={() => onLayerChange(activeLayer.id, {
-                        shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), radialRadius: 25 },
-                      })}
-                    />
-                  )}
+                <FieldSlider
+                  label={'shapeRadialRadius'}
                   min={0}
                   max={300}
                   step={1}
                   value={activeLayer.shapeRepeat?.radialRadius ?? 25}
+                  defaultValue={25}
                   onChange={(value) => onLayerChange(activeLayer.id, {
                     shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), radialRadius: value },
                   })}
                 />
-                <SliderRange
-                  label={t('shapeRadialStartAngle')}
-                  valueDisplay={(
-                    <SliderValueWithReset
-                      value={`${Math.round(activeLayer.shapeRepeat?.radialStartAngle ?? 0)}°`}
-                      title={t('resetTransform')}
-                      onReset={() => onLayerChange(activeLayer.id, {
-                        shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), radialStartAngle: 0 },
-                      })}
-                    />
-                  )}
+                <FieldSlider
+                  label={'shapeRadialStartAngle'}
                   min={-360}
                   max={360}
                   step={1}
                   value={activeLayer.shapeRepeat?.radialStartAngle ?? 0}
+                  defaultValue={0}
+                  getValueString={v => `${Math.round(v)}°`}
                   onChange={(value) => onLayerChange(activeLayer.id, {
                     shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), radialStartAngle: value },
                   })}
@@ -374,21 +327,14 @@ export default function ShapeLayerEditor({
           ]}
         />
         {(activeLayer.shapeAudio?.pulseMode ?? 'scale') !== 'none' && (
-          <SliderRange
-            label={t('shapePulseAmount')}
-            valueDisplay={(
-              <SliderValueWithReset
-                value={`${Math.round((activeLayer.shapeAudio?.pulseAmount ?? 0.3) * 100)}%`}
-                title={t('resetTransform')}
-                onReset={() => onLayerChange(activeLayer.id, {
-                  shapeAudio: { ...(activeLayer.shapeAudio ?? {}), pulseAmount: 0.3 },
-                })}
-              />
-            )}
+          <FieldSlider
+            label={'shapePulseAmount'}
             min={0}
             max={1}
             step={0.05}
             value={activeLayer.shapeAudio?.pulseAmount ?? 0.3}
+            defaultValue={0.3}
+            getValueString={v => `${Math.round(v * 100)}%`}
             onChange={(value) => onLayerChange(activeLayer.id, {
               shapeAudio: { ...(activeLayer.shapeAudio ?? {}), pulseAmount: value },
             })}
