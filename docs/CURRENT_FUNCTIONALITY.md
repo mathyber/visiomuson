@@ -102,7 +102,7 @@ Visiomuson — веб-приложение для создания аудиор�
 - Preflight в UI носит предупредительный характер и не блокирует кнопку старта сам по себе
 
 ### 2.8 EffectPickerModal
-- Карточки всех 14 эффектов с анимированным превью
+- Карточки всех 12 эффектов с анимированным превью
 - Selector palette при создании
 - Описание каждого эффекта
 
@@ -262,16 +262,14 @@ Visiomuson — веб-приложение для создания аудиор�
 | `waveform` | Waveform | waveform array | нет | lineWidth |
 | `neongrid` | Neon Grid | energy, beat | нет | — |
 | `hypnovortex` | Hypno Vortex | spectralCentroid, beatStrength | да | rotationSpeed |
-| `colorsmoke` | Color Smoke | spectralFlux, energy | да | seed |
+| `colorsmoke` | Color Glints | spectralFlux, energy | да | seed |
 | `fire` | Fire | energy, bass | да | — |
 | `tunnelribbons` | Tunnel Ribbons | energy, presence | да | — |
 | `aurorabloom` | Aurora Bloom | energy, spectral | да | — |
 | `neonorbital` | Neon Orbital | energy, beat | да | ringsCount |
-| `pulseprism` | Pulse Prism | energy, frequencies | нет | — |
 | `heartpulse` | Heart Pulse | feltImpact, beat/front impulse, octaveBands | да | `effectSpectrumCommon`; `effectParams`: lineWidth, glowStrength, minSize, spectrumMass, beatStrength |
 | `pulsehalo` | Pulse Halo | octaveBands (mirrored radial halo) | да | `effectSpectrumCommon`; `effectParams`: diskSize, glowStrength, colorSplit |
 | `beatgradientmirror` | Beat Gradient Mirror | beatStrength, beatPhase | да | angle |
-| `kineticsigil` | Kinetic Sigil | energy, beat, spectral descriptors | нет | complexity, radius, rotationSpeed, pulseAmount, lineWidth, glow, symmetry, dots |
 | `paletteblink` | Palette Blink | beat / hit events | да | style, angle, flashDurationMs, cycleColors |
 | `renderdiagnostics` | Render Diagnostics | все поля | нет | — |
 | `testeffect` | Test Effect | все поля | нет | — |

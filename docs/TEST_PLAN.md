@@ -24,7 +24,7 @@
 | Проекты CRUD | Создание, чтение, обновление, удаление, загрузка аудио, загрузка/скачивание изображений и миниатюр |
 | Источники аудио | Файл, микрофон, системный звук, drag & drop |
 | Слои | Effect, Image, Text — все поля, CRUD операции, per-layer audio, layer timeline |
-| Эффекты и палитры | 14 эффектов (включая aurorabloom, neonorbital, pulseprism, renderdiagnostics), 6 палитр, custom palette, effectParams |
+| Эффекты и палитры | 12 эффектов (включая aurorabloom, neonorbital, renderdiagnostics), 6 палитр, custom palette, effectParams |
 | Transform | Глобальный и per-layer (rotation, scale, mirror, offset) |
 | Crop overlay | Интерактивные handles, граничные значения |
 | Экспорт | Live recording, local WebCodecs, server render, отмена задания |
@@ -614,7 +614,7 @@ ffmpeg: в PATH
 - Предусловия: Есть effect-слой
 - Шаги:
   1. Нажать на иконку эффекта в слое
-  2. Открывается EffectPickerModal с 14 карточками
+  2. Открывается EffectPickerModal с 12 карточками
   3. Выбрать "Fire"
 - Ожидаемый результат: Слой переключается на эффект `fire`, live preview мгновенно обновляется, анимированное превью в модале работает
 
@@ -623,7 +623,7 @@ ffmpeg: в PATH
 - Тип: Позитивный
 - Предусловия: Аудио загружено и играет
 - Шаги:
-  1. Последовательно выбрать каждый эффект из текущего реестра: spectrum, waveform, circular, neongrid, hypnovortex, colorsmoke, fire, tunnelribbons, aurorabloom, neonorbital, pulseprism, heartpulse, pulsehalo, renderdiagnostics, testeffect, audiofields
+  1. Последовательно выбрать каждый эффект из текущего реестра: spectrum, waveform, circular, neongrid, hypnovortex, colorsmoke, fire, tunnelribbons, aurorabloom, neonorbital, heartpulse, pulsehalo, renderdiagnostics, testeffect, audiofields
   2. При каждом — проверить live preview
 - Ожидаемый результат: Каждый эффект отображается и реагирует на аудио без ошибок в консоли
 
@@ -694,14 +694,14 @@ ffmpeg: в PATH
   3. Наблюдать результат
 - Ожидаемый результат: Все 3 эффекта рендерятся одновременно, смешиваются согласно blend mode
 
-**TC-EFF-010: GET /api/config возвращает 14 эффектов**
+**TC-EFF-010: GET /api/config возвращает 12 эффектов**
 - Приоритет: Medium
 - Тип: Позитивный
 - Предусловия: Backend запущен
 - Шаги:
   1. Открыть приложение
   2. Перехватить GET /api/config в DevTools Network
-- Ожидаемый результат: Ответ содержит `palettes` (объект) и `effects` (массив из 14 строк включая aurorabloom, neonorbital, pulseprism, renderdiagnostics), EffectPickerModal показывает ровно 14 карточек
+- Ожидаемый результат: Ответ содержит `palettes` (объект) и `effects` (массив из 12 строк включая aurorabloom, neonorbital, renderdiagnostics), EffectPickerModal показывает ровно 12 карточек
 
 **TC-EFF-011: Новый эффект aurorabloom — live preview**
 - Приоритет: High
@@ -720,15 +720,6 @@ ffmpeg: в PATH
   1. Добавить effect-слой, выбрать `neonorbital`
   2. Проверить реакцию на beat-события (energy, isBeat)
 - Ожидаемый результат: Эффект отображается, анимированные орбиты реагируют на биты
-
-**TC-EFF-013: Новый эффект pulseprism — live preview**
-- Приоритет: High
-- Тип: Позитивный
-- Предусловия: Аудио загружено и играет
-- Шаги:
-  1. Добавить effect-слой, выбрать `pulseprism`
-  2. Наблюдать реакцию при изменении frequencies и energy
-- Ожидаемый результат: Эффект отображается и реагирует на частотный спектр
 
 **TC-EFF-014: Новый эффект renderdiagnostics — информационный вывод**
 - Приоритет: Medium
@@ -1842,7 +1833,7 @@ ffmpeg: в PATH
   2. Извлечь кадры t=3s, t=7s, t=12s
 - Ожидаемый результат: При t=3s слой отсутствует, при t=7s — присутствует, при t=12s — отсутствует
 
-**TC-REND-011: Новые эффекты (aurorabloom, neonorbital, pulseprism) — server export**
+**TC-REND-011: Новые эффекты (aurorabloom, neonorbital) — server export**
 - Приоритет: High
 - Тип: Позитивный
 - Предусловия: Аудио загружено, backend запущен
@@ -1869,7 +1860,7 @@ ffmpeg: в PATH
 - Предусловия: Backend запущен
 - Шаги:
   1. Выполнить `GET /api/config`
-- Ожидаемый результат: HTTP 200, тело содержит `palettes` (объект с hex-массивами) и `effects` (массив из 14 строк)
+- Ожидаемый результат: HTTP 200, тело содержит `palettes` (объект с hex-массивами) и `effects` (массив из 12 строк)
 
 **TC-API-003: POST /api/render без audio field**
 - Приоритет: High
@@ -2298,7 +2289,7 @@ ffmpeg: в PATH
 1. TC-AUTH-004, TC-AUTH-005, TC-AUTH-009, TC-AUTH-010, TC-AUTH-016, TC-AUTH-018, TC-AUTH-020, TC-AUTH-023
 2. TC-PROJ-003, TC-PROJ-005, TC-PROJ-006, TC-PROJ-009, TC-PROJ-009A, TC-PROJ-012, TC-PROJ-013
 3. TC-AUDIO-001, TC-AUDIO-002, TC-AUDIO-003, TC-AUDIO-004
-4. TC-EFF-001, TC-EFF-002, TC-EFF-006, TC-EFF-008, TC-EFF-011, TC-EFF-012, TC-EFF-013, TC-EFF-015, TC-EFF-016, TC-EFF-018, TC-EFF-019, TC-EFF-020
+4. TC-EFF-001, TC-EFF-002, TC-EFF-006, TC-EFF-008, TC-EFF-011, TC-EFF-012, TC-EFF-015, TC-EFF-016, TC-EFF-018, TC-EFF-019, TC-EFF-020
 5. TC-LAY-007, TC-LAY-014, TC-LAY-017, TC-LAY-023, TC-LAY-025, TC-LAY-027, TC-LAY-030, TC-LAY-031, TC-LAY-032, TC-LAY-035
 6. TC-TR-001, TC-TR-002, TC-TR-008
 7. TC-CROP-001, TC-CROP-006

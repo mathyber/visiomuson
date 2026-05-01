@@ -225,7 +225,6 @@ spectrumParams: {
 - `colorsmoke`;
 - `fire`;
 - `tunnelribbons`;
-- `pulseprism`;
 - `aurorabloom`;
 - `neonorbital`;
 - `beatgradientmirror`;

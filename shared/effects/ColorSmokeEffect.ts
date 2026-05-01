@@ -20,7 +20,7 @@ function toUint32(value: number): number {
 }
 
 export class ColorSmokeEffect extends BaseEffect {
-  readonly name = 'Color Smoke';
+  readonly name = 'Color Glints';
 
   private particles: SmokeParticle[] = [];
   private textures: CanvasLike[] = [];
@@ -208,7 +208,7 @@ export class ColorSmokeEffect extends BaseEffect {
 export const colorSmokeEffectDefinition = {
   ctor: ColorSmokeEffect,
   icon: '💨',
-  label: { en: 'Color Smoke', ru: 'Цветной дым' },
+  label: { en: 'Color Glints', ru: 'Цветные блики' },
   audioBias: { bassBoost: 0.7, trebleBoost: 0.3, speed: 0.6 },
   stateful: true,
   params: {
