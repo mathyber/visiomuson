@@ -2413,6 +2413,43 @@ select:focus {
   font-size: 12px;
 }
 
+.palette-presets-inline {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.palette-presets-inline-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+
+.palette-presets-inline-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.palette-preset-swatch {
+  width: 30px;
+  height: 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.palette-preset-swatch:hover,
+.palette-preset-swatch:focus-visible {
+  opacity: 1;
+  border-color: var(--text-dim);
+}
+
 /* ============================================================
    EFFECT PICKER MODAL
    ============================================================ */

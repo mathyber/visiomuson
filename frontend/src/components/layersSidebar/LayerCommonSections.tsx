@@ -32,72 +32,76 @@ export default function LayerCommonSections({
   const { t } = useT();
   const paletteEnabled = activeLayer.layerType === 'effect' || activeLayer.layerType === 'spectrum';
   const showPulseAnimation = activeLayer.layerType !== 'shape';
+  const presetNames = getPaletteNames();
+  const resolvedPalette = (
+    activeLayer.customPalette && activeLayer.customPalette.length > 0
+      ? activeLayer.customPalette
+      : getPalette(activeLayer.palette ?? DEFAULT_PALETTE)
+  );
   return (
     <>
       <SidebarSection title={t('layerAppearance')}>
         {paletteEnabled && (
           <>
-            <select
-              value={activeLayer.palette ?? 'neon'}
-              onChange={(e) => {
-                const value = e.target.value;
-                if (value === 'custom') {
-                  const seeded = (activeLayer.customPalette && activeLayer.customPalette.length > 0)
-                    ? activeLayer.customPalette
-                    : getPalette(activeLayer.palette === 'custom' ? DEFAULT_PALETTE : (activeLayer.palette ?? DEFAULT_PALETTE));
-                  onLayerChange(activeLayer.id, { palette: 'custom', customPalette: seeded });
-                } else {
-                  onLayerChange(activeLayer.id, { palette: value });
-                }
-              }}
-            >
-              {getPaletteNames().map(name => (
-                <option key={name} value={name}>{name.charAt(0).toUpperCase() + name.slice(1)}</option>
-              ))}
-              <option value="custom">{t('customPalette')}</option>
-            </select>
-            {activeLayer.palette === 'custom' && (
-              <div className="custom-palette">
-                <div className="custom-palette-row">
-                  {(activeLayer.customPalette && activeLayer.customPalette.length > 0
-                    ? activeLayer.customPalette
-                    : getPalette(DEFAULT_PALETTE)
-                  ).map((color, colorIdx) => (
-                    <div key={`${activeLayer.id}-color-${colorIdx}`} className="custom-color">
-                      <input
-                        type="color"
-                        value={color}
-                        title={color}
-                        onChange={(e) => {
-                          const base = (activeLayer.customPalette && activeLayer.customPalette.length > 0) ? activeLayer.customPalette : getPalette(DEFAULT_PALETTE);
-                          const next = [...base];
-                          next[colorIdx] = e.target.value;
-                          onLayerChange(activeLayer.id, { customPalette: next });
-                        }}
-                      />
+            <div className="custom-palette">
+              <div className="custom-palette-row">
+                {resolvedPalette.map((color, colorIdx) => (
+                  <div key={`${activeLayer.id}-color-${colorIdx}`} className="custom-color">
+                    <input
+                      type="color"
+                      value={color}
+                      title={color}
+                      onChange={(e) => {
+                        const next = [...resolvedPalette];
+                        next[colorIdx] = e.target.value;
+                        onLayerChange(activeLayer.id, { palette: 'custom', customPalette: next });
+                      }}
+                    />
+                    <button
+                      className="color-remove"
+                      disabled={resolvedPalette.length <= 1}
+                      onClick={() => {
+                        if (resolvedPalette.length <= 1) return;
+                        onLayerChange(activeLayer.id, {
+                          palette: 'custom',
+                          customPalette: resolvedPalette.filter((_, i) => i !== colorIdx),
+                        });
+                      }}
+                    >×</button>
+                  </div>
+                ))}
+                <button
+                  className="color-add"
+                  onClick={() => {
+                    onLayerChange(activeLayer.id, {
+                      palette: 'custom',
+                      customPalette: [...resolvedPalette, '#ffffff'],
+                    });
+                  }}
+                >
+                  + {t('addColor')}
+                </button>
+              </div>
+              <div className="palette-presets-inline">
+                <span className="palette-presets-inline-label">{t('palettePresets')}</span>
+                <div className="palette-presets-inline-grid">
+                  {presetNames.map((name) => {
+                    const colors = getPalette(name);
+                    const gradient = `linear-gradient(90deg, ${colors.join(', ')})`;
+                    return (
                       <button
-                        className="color-remove"
-                        disabled={(activeLayer.customPalette?.length ?? 0) <= 1}
-                        onClick={() => {
-                          const base = activeLayer.customPalette ?? getPalette(DEFAULT_PALETTE);
-                          if (base.length <= 1) return;
-                          onLayerChange(activeLayer.id, { customPalette: base.filter((_, i) => i !== colorIdx) });
-                        }}
-                      >x</button>
-                    </div>
-                  ))}
-                  <button
-                    className="color-add"
-                    onClick={() => {
-                      const base = activeLayer.customPalette ?? getPalette(DEFAULT_PALETTE);
-                      onLayerChange(activeLayer.id, { customPalette: [...base, '#ffffff'] });
-                    }}
-                  >
-                    + {t('addColor')}
-                  </button>
+                        key={name}
+                        type="button"
+                        className="palette-preset-swatch"
+                        title={name.charAt(0).toUpperCase() + name.slice(1)}
+                        style={{ background: gradient }}
+                        onClick={() => onLayerChange(activeLayer.id, { palette: 'custom', customPalette: colors })}
+                      />
+                    );
+                  })}
                 </div>
               </div>
-            )}
+            </div>
           </>
         )}
         <SliderRange
