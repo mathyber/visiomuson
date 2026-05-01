@@ -3,6 +3,7 @@ import { SliderRange, SliderSelect, SliderValueWithReset } from '../Sidebar.js';
 import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
 import LabeledToggle from '../LabeledToggle.js';
+import { FieldSlider } from '../FieldSlider.js';
 
 const DEFAULT_SHAPE_SIZE = 200;
 
@@ -68,24 +69,15 @@ export default function ShapeLayerEditor({
                 style={{ width: 48 }}
               />
             </div>
-            <SliderRange
-              label={t('shapeFillOpacity')}
-              valueDisplay={(
-                <SliderValueWithReset
-                  value={`${Math.round((activeLayer.shapeStyle?.fillOpacity ?? 0.18) * 100)}%`}
-                  title={t('resetTransform')}
-                  onReset={() => onLayerChange(activeLayer.id, {
-                    shapeStyle: { ...(activeLayer.shapeStyle ?? {}), fillOpacity: 0.18 },
-                  })}
-                />
-              )}
+            <FieldSlider
+              label={'shapeFillOpacity'}
               min={0}
               max={1}
               step={0.05}
               value={activeLayer.shapeStyle?.fillOpacity ?? 0.18}
-              onChange={(value) => onLayerChange(activeLayer.id, {
-                shapeStyle: { ...(activeLayer.shapeStyle ?? {}), fillOpacity: value },
-              })}
+              onChange={v => onLayerChange(activeLayer.id, { shapeStyle: { ...(activeLayer.shapeStyle ?? {}), fillOpacity: v } })}
+              getValueString={v => `${Math.round(v * 100)}%`}
+              defaultValue={0.18}
             />
           </>
         )}
@@ -103,43 +95,25 @@ export default function ShapeLayerEditor({
                 style={{ width: 48 }}
               />
             </div>
-            <SliderRange
-              label={t('shapeStrokeOpacity')}
-              valueDisplay={(
-                <SliderValueWithReset
-                  value={`${Math.round((activeLayer.shapeStyle?.strokeOpacity ?? 1) * 100)}%`}
-                  title={t('resetTransform')}
-                  onReset={() => onLayerChange(activeLayer.id, {
-                    shapeStyle: { ...(activeLayer.shapeStyle ?? {}), strokeOpacity: 1 },
-                  })}
-                />
-              )}
+            <FieldSlider
+              label={'shapeStrokeOpacity'}
               min={0}
               max={1}
               step={0.05}
               value={activeLayer.shapeStyle?.strokeOpacity ?? 1}
-              onChange={(value) => onLayerChange(activeLayer.id, {
-                shapeStyle: { ...(activeLayer.shapeStyle ?? {}), strokeOpacity: value },
-              })}
+              onChange={v => onLayerChange(activeLayer.id, { shapeStyle: { ...(activeLayer.shapeStyle ?? {}), strokeOpacity: v } })}
+              getValueString={v => `${Math.round(v * 100)}%`}
+              defaultValue={1}
             />
-            <SliderRange
-              label={t('shapeStrokeWidth')}
-              valueDisplay={(
-                <SliderValueWithReset
-                  value={`${Math.round(activeLayer.shapeStyle?.strokeWidth ?? 4)}px`}
-                  title={t('resetTransform')}
-                  onReset={() => onLayerChange(activeLayer.id, {
-                    shapeStyle: { ...(activeLayer.shapeStyle ?? {}), strokeWidth: 4 },
-                  })}
-                />
-              )}
+            <FieldSlider
+              label={'shapeStrokeWidth'}
               min={1}
               max={60}
               step={1}
               value={activeLayer.shapeStyle?.strokeWidth ?? 4}
-              onChange={(value) => onLayerChange(activeLayer.id, {
-                shapeStyle: { ...(activeLayer.shapeStyle ?? {}), strokeWidth: value },
-              })}
+              onChange={v => onLayerChange(activeLayer.id, { shapeStyle: { ...(activeLayer.shapeStyle ?? {}), strokeWidth: v } })}
+              getValueString={v => `${v}px`}
+              defaultValue={4}
             />
           </>
         )}

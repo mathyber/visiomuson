@@ -9,6 +9,7 @@ import { DEFAULT_PALETTE, getPalette, getPaletteNames } from '../../visualizer/p
 import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
 import LabeledToggle from '../LabeledToggle.js';
+import { FieldSlider } from '../FieldSlider.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 const BLEND_MODES = [
@@ -143,20 +144,15 @@ export default function LayerCommonSections({
             </div>
           </>
         )}
-        <SliderRange
-          label={t('opacity')}
-          valueDisplay={(
-            <SliderValueWithReset
-              value={`${Math.round(activeLayer.opacity * 100)}%`}
-              title={t('resetTransform')}
-              onReset={() => onLayerChange(activeLayer.id, { opacity: 1 })}
-            />
-          )}
+        <FieldSlider
+          label={'opacity'}
           min={0}
           max={1}
           step={0.05}
           value={activeLayer.opacity}
-          onChange={(value) => onLayerChange(activeLayer.id, { opacity: value })}
+          onChange={v => onLayerChange(activeLayer.id, { opacity: v })}
+          getValueString={v => `${Math.round(v * 100)}%`}
+          defaultValue={1}
         />
         <SliderSelect
           label={t('blendMode')}
@@ -167,35 +163,25 @@ export default function LayerCommonSections({
       </SidebarSection>
 
       <SidebarSection title={t('layerPostFx')}>
-        <SliderRange
-          label={t('postFxBlur')}
-          valueDisplay={(
-            <SliderValueWithReset
-              value={`${(activeLayer.postFx?.blurPx ?? 0).toFixed(1)}px`}
-              title={t('resetTransform')}
-              onReset={() => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), blurPx: 0 } })}
-            />
-          )}
+        <FieldSlider
+          label={'postFxBlur'}
           min={0}
           max={64}
           step={0.5}
           value={activeLayer.postFx?.blurPx ?? 0}
-          onChange={(value) => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), blurPx: value } })}
+          onChange={v => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), blurPx: v } })}
+          getValueString={v => `${v.toFixed(1)}px`}
+          defaultValue={0}
         />
-        <SliderRange
-          label={t('postFxBrightness')}
-          valueDisplay={(
-            <SliderValueWithReset
-              value={`${Math.round((activeLayer.postFx?.brightness ?? 1) * 100)}%`}
-              title={t('resetTransform')}
-              onReset={() => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), brightness: 1 } })}
-            />
-          )}
+        <FieldSlider
+          label={'postFxBrightness'}
           min={0}
           max={3}
           step={0.05}
           value={activeLayer.postFx?.brightness ?? 1}
-          onChange={(value) => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), brightness: value } })}
+          onChange={v => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), brightness: v } })}
+          getValueString={v => `${(v * 100).toFixed(0)}%`}
+          defaultValue={1}
         />
       </SidebarSection>
 
@@ -220,14 +206,15 @@ export default function LayerCommonSections({
             onChange={v => onLayerChange(activeLayer.id, { pulse: v })}
           />
           {activeLayer.pulse && (
-            <SliderRange
-              label={t('pulseIntensity')}
-              valueDisplay={`${((activeLayer.pulseIntensity ?? 0.3) * 100).toFixed(0)}%`}
+            <FieldSlider
+              label={'pulseIntensity'}
               min={0}
               max={1}
               step={0.05}
               value={activeLayer.pulseIntensity ?? 0.3}
-              onChange={(value) => onLayerChange(activeLayer.id, { pulseIntensity: value })}
+              onChange={v => onLayerChange(activeLayer.id, { pulseIntensity: v })}
+              getValueString={v => `${Math.round(v * 100)}%`}
+              defaultValue={0.3}
             />
           )}
         </SidebarSection>
