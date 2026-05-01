@@ -98,12 +98,37 @@ export class CustomizableSpectrum extends BaseSpectrumRenderer {
     const color1 = palette[0] ?? '#ffffff';
     const color2 = palette[1] ?? color1;
 
+    // Проекция позиции элемента на ось градиента с учётом угла.
+    // t — горизонтальная позиция [0,1], v — амплитуда [0,1].
+    const angleRad = (gradientAngle * Math.PI) / 180;
+    const cosA = Math.cos(angleRad);
+    const sinA = Math.sin(angleRad);
+    const getGradientT = (t: number, v: number): number => {
+      const nx = t - 0.5;   // горизонталь [-0.5, 0.5]
+      const ny = 0.5 - v;   // вертикаль: v=1 → верх, v=0 → низ
+      const projected = nx * cosA + ny * sinA;
+      return Math.max(0, Math.min(1, projected + 0.5));
+    };
+
     const getColor = (t: number, v: number): string => {
       switch (colorMode) {
-        case 'gradient-h': return blendColors(color1, color2, t);
-        case 'gradient-v': return blendColors(color1, color2, v);
+        case 'gradient-h':
+        case 'gradient-v': return blendColors(color1, color2, getGradientT(t, v));
         case 'energy':     return blendColors(color1, color2, data.energySmoothed);
-        case 'spectral':   return blendColors(color1, color2, data.spectralCentroid);
+        case 'spectral': {
+          // Весь спектр единого тона, который меняется со временем по centroid.
+          // centroid низкий (бас) → color1, высокий (треблы) → color2.
+          // Яркость каждого элемента зависит от его амплитуды v.
+          const centroidT = Math.max(0, Math.min(1, data.spectralCentroid));
+          const [r1, g1, b1] = hexToRgb(color1.startsWith('#') ? color1 : '#888888');
+          const [r2, g2, b2] = hexToRgb(color2.startsWith('#') ? color2 : '#ffffff');
+          const r = Math.round(lerp(r1, r2, centroidT));
+          const g = Math.round(lerp(g1, g2, centroidT));
+          const b = Math.round(lerp(b1, b2, centroidT));
+          // v затемняет тихие элементы чтобы форма спектра читалась
+          const brightness = 0.3 + v * 0.7;
+          return `rgb(${Math.round(r * brightness)},${Math.round(g * brightness)},${Math.round(b * brightness)})`;
+        }
         default:           return color1; // 'palette'
       }
     };
@@ -424,7 +449,7 @@ export const customizableSpectrumDefinition = {
       min: 0,
       max: 32,
       step: 1,
-      visibleWhen: { field: 'renderMode', equals: 'bars'},
+      visibleWhen: { field: 'renderMode', equals: 'bars' },
     },
     peakHold: {
       type: 'boolean',
@@ -439,7 +464,7 @@ export const customizableSpectrumDefinition = {
       min: 0.0005,
       max: 0.05,
       step: 0.0005,
-      visibleWhen: { field: 'renderMode', equals: 'bars' },
+      visibleWhen: { field: 'peakHold', equals: true },
     },
 
     // ── line ──────────────────────────────────────────────────────────────
