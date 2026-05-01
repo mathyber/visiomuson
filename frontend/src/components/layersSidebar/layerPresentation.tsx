@@ -1,3 +1,4 @@
+import { DEFAULT_SPECTRUM_STYLE } from '@shared/spectrum/registry.js';
 import {
   Circle,
   Heart,
@@ -60,7 +61,7 @@ export function getLayerDisplayName(
   }
   if (layer.layerType === 'shape') return getShapeLayerName(layer, t);
   if (layer.layerType === 'spectrum') {
-    return spectrumStylePreviewData[layer.spectrumStyle ?? 'bars']?.label[lang] || t('spectrumLayer');
+    return spectrumStylePreviewData[layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE]?.label[lang] || t('spectrumLayer');
   }
   return (!!layer.effect && effectLayerPreviewData[layer.effect]?.label[lang]) || t('effectLayer');
 }
@@ -101,7 +102,7 @@ export function renderLayerPreview(
   if (layer.layerType === 'spectrum') {
     return (
       <div className="layer-preview" style={{ background: `linear-gradient(90deg, ${resolvePalette(layer).join(', ')})` }}>
-        <span className="layer-preview-icon">{spectrumStylePreviewData[layer.spectrumStyle ?? 'bars']?.icon || '?'}</span>
+        <span className="layer-preview-icon">{spectrumStylePreviewData[layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE]?.icon || '?'}</span>
       </div>
     );
   }
@@ -111,3 +112,4 @@ export function renderLayerPreview(
     </div>
   );
 }
+

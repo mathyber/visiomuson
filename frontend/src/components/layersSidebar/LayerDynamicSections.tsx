@@ -10,6 +10,7 @@ import {
   type EffectName,
 } from '@shared/effects/registry.js';
 import {
+  DEFAULT_SPECTRUM_STYLE,
   getSpectrumCommonSchema,
   getSpectrumDefaults,
   getSpectrumStyleCommonDefaults,
@@ -28,7 +29,7 @@ export function EffectParamsSection({ layer, onChange }: { layer: Layer; onChang
 
 export function SpectrumParamsSection({ layer, onChange }: { layer: Layer; onChange: (params: Record<string, unknown>) => void }) {
   const { t } = useT();
-  const style = (layer.spectrumStyle ?? 'bars') as SpectrumStyle;
+  const style = (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle;
   const schema = getSpectrumSchema(style);
   if (!schema || Object.keys(schema).length === 0) return null;
   const current = { ...getSpectrumDefaults(style), ...layer.spectrumParams };
@@ -68,7 +69,7 @@ export function SpectrumCommonSection({
   onChange: (params: NonNullable<Layer['spectrumCommon']>) => void;
 }) {
   const { lang, t } = useT();
-  const style = (layer.spectrumStyle ?? 'bars') as SpectrumStyle;
+  const style = (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle;
   const schema = getSpectrumCommonSchema(style);
   const current = { ...getSpectrumStyleCommonDefaults(style), ...(layer.spectrumCommon ?? {}) };
   return (
@@ -83,3 +84,4 @@ export function SpectrumCommonSection({
     />
   );
 }
+

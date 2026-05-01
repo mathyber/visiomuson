@@ -2,7 +2,7 @@ import { useRef, useState, useCallback, useEffect } from 'react';
 import { ChevronDown, ChevronUp, LocateFixed, LocateOff } from 'lucide-react';
 import type { Layer } from '../api/client.js';
 import { EFFECT_REGISTRY, type EffectName } from '@shared/effects/registry.js';
-import { SPECTRUM_REGISTRY, type SpectrumStyle } from '@shared/spectrum/registry.js';
+import { DEFAULT_SPECTRUM_STYLE, SPECTRUM_REGISTRY, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import { useT, type TranslationKey } from '../i18n/index.js';
 
 const ROW_HEIGHT = 28;
@@ -52,7 +52,7 @@ function getLayerName(layer: Layer, lang: string, t: (k: TranslationKey) => stri
     }
   }
   if (layer.layerType === 'spectrum') {
-    const style = (layer.spectrumStyle ?? 'bars') as SpectrumStyle;
+    const style = (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle;
     return SPECTRUM_REGISTRY[style]?.label[lang as 'en' | 'ru'] ?? t('spectrumLayer');
   }
   const effect = (layer.effect ?? 'waveform') as EffectName;

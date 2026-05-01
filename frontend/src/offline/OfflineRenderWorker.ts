@@ -1,7 +1,7 @@
 import { Muxer, ArrayBufferTarget } from 'webm-muxer';
 import { getPalette } from '../visualizer/palettes.js';
 import { effectInstances, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
-import { renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
+import { DEFAULT_SPECTRUM_STYLE, renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { EffectTransform } from '../visualizer/transform.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import type { AudioData } from '../audio/types.js';
@@ -284,7 +284,7 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
         LW,
         lh,
         palette,
-        (layer.spectrumStyle ?? 'bars') as SpectrumStyle,
+        (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle,
         layer.spectrumCommon,
         layer.spectrumParams,
       );

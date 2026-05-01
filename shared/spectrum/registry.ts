@@ -275,6 +275,7 @@ export const SPECTRUM_REGISTRY = reg({
 });
 
 export type SpectrumStyle = keyof typeof SPECTRUM_REGISTRY;
+export const DEFAULT_SPECTRUM_STYLE: SpectrumStyle = 'studio';
 
 export const spectrumStyles = Object.keys(SPECTRUM_REGISTRY) as SpectrumStyle[];
 

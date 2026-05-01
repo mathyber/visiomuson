@@ -5,7 +5,7 @@ import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
 import { collectLayerText, RENDER_FALLBACK_FONTS } from './fonts.js';
 import { effectInstances, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
-import { renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
+import { DEFAULT_SPECTRUM_STYLE, renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
@@ -381,7 +381,7 @@ export class VisualizerEngine {
           LW,
           lh,
           palette,
-          (layer.spectrumStyle ?? 'bars') as SpectrumStyle,
+          (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle,
           layer.spectrumCommon,
           layer.spectrumParams,
         );
@@ -518,7 +518,7 @@ export class VisualizerEngine {
           THUMB_W,
           THUMB_H,
           palette,
-          (layer.spectrumStyle ?? 'bars') as SpectrumStyle,
+          (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle,
           layer.spectrumCommon,
           layer.spectrumParams,
         );

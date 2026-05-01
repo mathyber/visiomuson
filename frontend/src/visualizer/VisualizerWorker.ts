@@ -1,6 +1,6 @@
 import { getPalette } from './palettes.js';
 import { effectInstances, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
-import { renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
+import { DEFAULT_SPECTRUM_STYLE, renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { EffectTransform } from './transform.js';
 import { DEFAULT_TRANSFORM } from './transform.js';
 import type { AudioData } from '../audio/types.js';
@@ -290,7 +290,7 @@ function renderFrame(): void {
         lw,
         lh,
         palette,
-        (layer.spectrumStyle ?? 'bars') as SpectrumStyle,
+        (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle,
         layer.spectrumCommon,
         layer.spectrumParams,
       );

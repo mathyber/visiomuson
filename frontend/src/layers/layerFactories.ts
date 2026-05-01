@@ -1,6 +1,6 @@
 import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
-import { getSpectrumStyleCommonDefaults } from '@shared/spectrum/registry.js';
+import { DEFAULT_SPECTRUM_STYLE, getSpectrumStyleCommonDefaults } from '@shared/spectrum/registry.js';
 
 export type LayerKind = 'effect' | 'spectrum' | 'image' | 'text' | 'shape';
 
@@ -8,8 +8,8 @@ export function createDefaultSpectrumLayer(id = 'default'): Layer {
   return {
     id,
     layerType: 'spectrum',
-    spectrumStyle: 'bars',
-    spectrumCommon: getSpectrumStyleCommonDefaults('bars'),
+    spectrumStyle: DEFAULT_SPECTRUM_STYLE,
+    spectrumCommon: getSpectrumStyleCommonDefaults(DEFAULT_SPECTRUM_STYLE),
     palette: 'neon',
     opacity: 1,
     blendMode: 'source-over',
@@ -25,8 +25,8 @@ export function createLayerByType(type: LayerKind): Layer {
       ...base,
       layerType: 'spectrum',
       blendMode: 'source-over',
-      spectrumStyle: 'bars',
-      spectrumCommon: getSpectrumStyleCommonDefaults('bars'),
+      spectrumStyle: DEFAULT_SPECTRUM_STYLE,
+      spectrumCommon: getSpectrumStyleCommonDefaults(DEFAULT_SPECTRUM_STYLE),
       palette: 'neon',
     };
   }
