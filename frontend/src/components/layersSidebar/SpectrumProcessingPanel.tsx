@@ -1,5 +1,5 @@
 import SidebarSection from '../SidebarSection.js';
-import { SliderRange, SliderValueWithReset } from '../Sidebar.js';
+import { FieldSlider } from '../FieldSlider.js';
 
 interface NumericSchemaEntry {
   type: string;
@@ -36,20 +36,17 @@ export default function SpectrumProcessingPanel({
         const fallback = typeof def.default === 'number' ? def.default : 0;
         const numericValue = typeof current[key] === 'number' ? current[key] : fallback;
         return (
-          <SliderRange
+          <FieldSlider
             key={key}
             label={def.label[lang]}
-            valueDisplay={(
-              <SliderValueWithReset
-                value={String(numericValue)}
-                title={resetTitle}
-                onReset={() => onResetParam(key, fallback)}
-              />
-            )}
+            translateLabel={false}
             min={def.min ?? 0}
             max={def.max ?? 1}
             step={def.step ?? 1}
             value={numericValue}
+            defaultValue={fallback}
+            resetLabel={resetTitle}
+            translateResetLabel={false}
             onChange={(value) => onChangeParam(key, value)}
           />
         );

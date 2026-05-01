@@ -1,8 +1,9 @@
 import SidebarSection from './SidebarSection.js';
-import { SliderRange, SliderSelect, SliderValueWithReset } from './Sidebar.js';
+import { SliderSelect, SliderValueWithReset } from './Sidebar.js';
 import { useT } from '../i18n/index.js';
 import type { ParamDef, ParamPrimitive, ParamSchema } from '@shared/effects/definitions.js';
 import LabeledToggle from './LabeledToggle.js';
+import { FieldSlider } from './FieldSlider.js';
 
 type Props = {
   title: string;
@@ -140,20 +141,17 @@ export default function SchemaParamsPanel({ title, schema, current, onChange, re
             );
           }
           return (
-            <SliderRange
+            <FieldSlider
               key={key}
               label={def.label[lang]}
-              valueDisplay={(
-                <SliderValueWithReset
-                  value={String(numericValue)}
-                  title={resetTitle}
-                  onReset={() => set(key, def.default)}
-                />
-              )}
+              translateLabel={false}
               min={def.min}
               max={def.max}
               step={def.step ?? 1}
               value={numericValue}
+              defaultValue={def.default}
+              resetLabel={resetTitle}
+              translateResetLabel={false}
               onChange={(nextValue) => set(key, nextValue)}
             />
           );

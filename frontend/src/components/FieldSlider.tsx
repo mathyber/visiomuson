@@ -4,7 +4,7 @@ import { SliderRange, SliderValueWithReset } from "./Sidebar";
 export type GetValueString = (value: number) => string;
 
 export type NumericFieldDef = {
-    label: TranslationKey;
+    label: TranslationKey | string;
     min: number;
     max: number;
     step: number;
@@ -23,25 +23,32 @@ export function FieldSlider({
     resetLabel,
     onChange,
     getValueString,
+    translateLabel = true,
+    translateResetLabel = true,
 }: {
-    label: TranslationKey;
+    label: TranslationKey | string;
     min: number;
     max: number;
     step: number;
     value: number;
     defaultValue: number;
-    resetLabel?: TranslationKey;
+    resetLabel?: TranslationKey | string;
     onChange: (value: number) => void;
     getValueString?: GetValueString;
+    translateLabel?: boolean;
+    translateResetLabel?: boolean;
 }) {
     const { t } = useT();
+    const resolvedLabel = translateLabel ? t(label as TranslationKey) : label;
+    const resolvedResetLabel = resetLabel ?? 'resetTransform';
+    const resolvedResetTitle = translateResetLabel ? t(resolvedResetLabel as TranslationKey) : resolvedResetLabel;
     return (
         <SliderRange
-            label={t(label)}
+            label={resolvedLabel}
             valueDisplay={
                 <SliderValueWithReset
                     value={getValueString ? getValueString(value) : String(value)}
-                    title={t(resetLabel ?? 'resetTransform')}
+                    title={resolvedResetTitle}
                     onReset={() => onChange(defaultValue)}
                 />
             }
