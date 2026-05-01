@@ -2456,6 +2456,35 @@ select:focus {
   overflow-y: auto;
 }
 
+.effect-picker-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.effect-picker-content > .effect-picker-grid {
+  overflow-y: visible;
+}
+
+.effect-picker-secondary {
+  border-top: 1px solid var(--border);
+  padding-bottom: 6px;
+}
+
+.effect-picker-section-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  padding: 10px 14px 0;
+}
+
+.effect-picker-grid--secondary {
+  padding-top: 10px;
+}
+
 .effect-card {
   display: flex;
   flex-direction: column;

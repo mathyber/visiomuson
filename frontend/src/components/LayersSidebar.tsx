@@ -34,6 +34,7 @@ const effectLayerPreviewData: EffectLayerPreviewData = Object.fromEntries(
     label: EFFECT_REGISTRY[n].label,
     icon: EFFECT_REGISTRY[n].icon,
     audioBias: EFFECT_REGISTRY[n].audioBias,
+    adminOnly: EFFECT_REGISTRY[n].adminOnly,
   }]),
 ) as EffectLayerPreviewData;
 

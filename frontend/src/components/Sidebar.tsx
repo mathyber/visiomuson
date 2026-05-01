@@ -24,7 +24,7 @@ const RECORD_FPS_OPTIONS: RecordFps[] = [30, 60];
 const SLIDER_RESET_ICON_SIZE = 10;
 
 export type Bias = { bassBoost: number; trebleBoost: number; speed: number };
-export type EffectLayerPreviewData = Record<EffectName, { label: { en: string; ru: string }; icon: string; audioBias: Bias }>;
+export type EffectLayerPreviewData = Record<EffectName, { label: { en: string; ru: string }; icon: string; audioBias: Bias; adminOnly?: true }>;
 
 
 function SliderResetButton({ title, onClick }: { title: string; onClick: () => void }) {

@@ -35,6 +35,8 @@ export default function EffectPickerModal({
       previewData={effectLayerPreviewData}
       lang={lang}
       createRenderer={createEffectInstance}
+      isSecondaryItem={(name) => effectLayerPreviewData[name].adminOnly === true}
+      secondarySectionTitle={lang === 'ru' ? 'Админские эффекты' : 'Admin effects'}
     />
   );
 }

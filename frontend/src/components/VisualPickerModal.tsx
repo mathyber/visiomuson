@@ -206,6 +206,8 @@ interface Props<T extends string> {
   previewData: PickerPreviewData<T>;
   lang: 'en' | 'ru';
   createRenderer: (item: T) => PreviewRenderer;
+  isSecondaryItem?: (item: T) => boolean;
+  secondarySectionTitle?: string;
 }
 
 export default function VisualPickerModal<T extends string>({
@@ -219,6 +221,8 @@ export default function VisualPickerModal<T extends string>({
   previewData,
   lang,
   createRenderer,
+  isSecondaryItem,
+  secondarySectionTitle,
 }: Props<T>) {
   const palette = useMemo(
     () => paletteName === 'custom' && customPalette?.length ? customPalette : getPalette(paletteName),
@@ -231,6 +235,28 @@ export default function VisualPickerModal<T extends string>({
     return () => window.removeEventListener('keydown', handler);
   }, [onClose]);
 
+  const primaryItems = useMemo(
+    () => items.filter((item) => !(isSecondaryItem?.(item) ?? false)),
+    [items, isSecondaryItem],
+  );
+  const secondaryItems = useMemo(
+    () => items.filter((item) => isSecondaryItem?.(item) ?? false),
+    [items, isSecondaryItem],
+  );
+
+  const renderCards = (list: T[]) => list.map((item) => (
+    <PickerCard
+      key={item}
+      item={item}
+      palette={palette}
+      selected={item === current}
+      label={previewData[item].label[lang]}
+      bias={previewData[item].audioBias}
+      createRenderer={createRenderer}
+      onClick={() => { onSelect(item); onClose(); }}
+    />
+  ));
+
   return (
     <div className="effect-picker-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="effect-picker-modal">
@@ -238,19 +264,18 @@ export default function VisualPickerModal<T extends string>({
           <span className="effect-picker-title">{title}</span>
           <button className="effect-picker-close" onClick={onClose}><X size={16} /></button>
         </div>
-        <div className="effect-picker-grid">
-          {items.map(item => (
-            <PickerCard
-              key={item}
-              item={item}
-              palette={palette}
-              selected={item === current}
-              label={previewData[item].label[lang]}
-              bias={previewData[item].audioBias}
-              createRenderer={createRenderer}
-              onClick={() => { onSelect(item); onClose(); }}
-            />
-          ))}
+        <div className="effect-picker-content">
+          <div className="effect-picker-grid">
+            {renderCards(primaryItems)}
+          </div>
+          {secondaryItems.length > 0 && (
+            <div className="effect-picker-secondary">
+              <div className="effect-picker-section-title">{secondarySectionTitle ?? 'Admin'}</div>
+              <div className="effect-picker-grid effect-picker-grid--secondary">
+                {renderCards(secondaryItems)}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
