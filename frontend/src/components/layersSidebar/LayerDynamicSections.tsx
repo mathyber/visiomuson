@@ -55,7 +55,6 @@ export function EffectSpectrumCommonSection({
       resetTitle={t('resetTransform')}
       schema={schema}
       current={current}
-      onResetParam={(key, defaultValue) => onChange({ ...current, [key]: defaultValue })}
       onChangeParam={(key, value) => onChange({ ...current, [key]: value })}
     />
   );
@@ -79,7 +78,6 @@ export function SpectrumCommonSection({
       resetTitle={t('resetTransform')}
       schema={schema}
       current={current}
-      onResetParam={(key, defaultValue) => onChange({ ...current, [key]: defaultValue })}
       onChangeParam={(key, value) => onChange({ ...current, [key]: value })}
     />
   );
