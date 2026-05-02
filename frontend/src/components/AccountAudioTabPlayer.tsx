@@ -4,7 +4,12 @@ import { useT } from '../i18n/index.js';
 import TimelineBar from './TimelineBar.js';
 
 export type AccountAudioTabPlayerProps = {
-  audioRef: RefObject<HTMLAudioElement | null>;
+  /** Omit when `renderAudioElement` is false (Web Audio preview). */
+  audioRef?: RefObject<HTMLAudioElement | null>;
+  /** When false, no `<audio>` — parent drives playback (e.g. `AudioSourceManager`). Default true. */
+  renderAudioElement?: boolean;
+  /** Disables play + timeline while a buffer is loading, etc. */
+  playbackDisabled?: boolean;
   activeFileName: string | null;
   currentTime: number;
   duration: number;
@@ -17,11 +22,15 @@ export type AccountAudioTabPlayerProps = {
   onTogglePlay: () => void;
   onVolumeChange: (volume01: number) => void;
   onMuteToggle: () => void;
-  onSeek: (timeSec: number) => void;
+  onSeek?: (timeSec: number) => void;
+  onSeekFromRatio?: (ratio: number) => void;
+  getSeekDuration?: () => number;
 };
 
 export default function AccountAudioTabPlayer({
   audioRef,
+  renderAudioElement = true,
+  playbackDisabled = false,
   activeFileName,
   currentTime,
   duration,
@@ -34,20 +43,25 @@ export default function AccountAudioTabPlayer({
   onVolumeChange,
   onMuteToggle,
   onSeek,
+  onSeekFromRatio,
+  getSeekDuration,
 }: AccountAudioTabPlayerProps) {
   const { t } = useT();
 
   /** Match `PlayerBar`: only gate on having a track; duration/seek math lives in `TimelineBar` + parent `onSeek`. */
-  const timelineDisabled = !hasTrack;
+  const timelineDisabled = !hasTrack || playbackDisabled;
+  const playDisabled = !hasTrack || playbackDisabled;
 
   return (
     <div className="account-audio-player-bar">
-      <audio ref={audioRef} className="account-audio-element" preload="metadata" playsInline />
+      {renderAudioElement && audioRef ? (
+        <audio ref={audioRef} className="account-audio-element" preload="metadata" playsInline />
+      ) : null}
 
       <button
         type="button"
         className={`player-btn${isPlaying ? ' active' : ''}`}
-        disabled={!hasTrack}
+        disabled={playDisabled}
         title={isPlaying ? t('pause') : t('play')}
         aria-label={isPlaying ? t('pause') : t('play')}
         onClick={() => void onTogglePlay()}
@@ -67,6 +81,8 @@ export default function AccountAudioTabPlayer({
           duration={duration}
           disabled={timelineDisabled}
           onSeek={onSeek}
+          onSeekFromRatio={onSeekFromRatio}
+          getSeekDuration={getSeekDuration}
         />
       </div>
 

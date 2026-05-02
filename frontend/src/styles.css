@@ -1125,7 +1125,7 @@ body {
   min-width: 0;
 }
 
-.player-timeline #timeline {
+.player-timeline .timeline {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1369,7 +1369,7 @@ select:focus {
 }
 
 /* Timeline */
-#timeline {
+.timeline {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1395,6 +1395,7 @@ select:focus {
   display: flex;
   align-items: center;
   position: relative;
+  user-select: none;
 }
 
 .timeline-track-bg {
