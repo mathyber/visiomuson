@@ -151,6 +151,12 @@ export class RandomShapesEffect extends BaseEffect {
     this.spawnCredit += dt * spawnRate * audioBoost;
     if (this.spawnCredit > 6) this.spawnCredit = 6;
 
+    // Single-frame callers (e.g. effect picker thumbnail) use real dt (~1/60s), so credit
+    // often stays < 1 and the canvas stays empty until RAF hover — boost cold start only.
+    if (this.shapes.length === 0 && this.spawnCredit < 1) {
+      this.spawnCredit = 1;
+    }
+
     while (this.spawnCredit >= 1 && this.shapes.length < maxShapes) {
       this.spawnShape(width, height, paletteLen, params);
       this.spawnCredit -= 1;
