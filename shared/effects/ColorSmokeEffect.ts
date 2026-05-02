@@ -15,8 +15,15 @@ type SmokeParticle = {
 
 const DEFAULT_SEED = 1337;
 
+/** Below this, particle coords degenerate to a corner — wait for a real layout. */
+const MIN_LAYOUT_DIM = 24;
+
 function toUint32(value: number): number {
   return (Math.floor(value) >>> 0);
+}
+
+function isFinitePositiveDim(value: number): boolean {
+  return Number.isFinite(value) && value >= MIN_LAYOUT_DIM;
 }
 
 export class ColorSmokeEffect extends BaseEffect {
@@ -27,6 +34,10 @@ export class ColorSmokeEffect extends BaseEffect {
   private particlesReady = false;
   private texturesReady = false;
   private lastPaletteKey = '';
+
+  /** Canvas size used for the current particle layout (0 = unknown / restored checkpoint). */
+  private particleLayoutW = 0;
+  private particleLayoutH = 0;
 
   private seed = toUint32(DEFAULT_SEED);
   private rng = this.seed;
@@ -51,6 +62,8 @@ export class ColorSmokeEffect extends BaseEffect {
     this.rng = nextSeed;
     this.particles = [];
     this.particlesReady = false;
+    this.particleLayoutW = 0;
+    this.particleLayoutH = 0;
   }
 
   private initParticles(width: number, height: number, palette: string[]): void {
@@ -64,7 +77,8 @@ export class ColorSmokeEffect extends BaseEffect {
       colorIndex: Math.floor(this.rand() * colorCount),
     }));
     this.particlesReady = true;
-    this.lastPaletteKey = palette.join(',');
+    this.particleLayoutW = width;
+    this.particleLayoutH = height;
   }
 
   private initTextures(palette: string[]): void {
@@ -96,20 +110,62 @@ export class ColorSmokeEffect extends BaseEffect {
     return canvas;
   }
 
-  private advanceParticles(data: AudioData, width: number, height: number, palette: string[]): void {
-    if (!this.particlesReady) {
+  /**
+   * Re-spawn layout after a bad first layout (tiny canvas) or when preview/export resolution changes.
+   * Does not wipe checkpoint-restored particles until we know the canvas really resized (>5%).
+   */
+  private ensureParticleLayout(width: number, height: number, palette: string[]): boolean {
+    if (!isFinitePositiveDim(width) || !isFinitePositiveDim(height)) {
+      return false;
+    }
+
+    let layoutStale = false;
+    if (this.particleLayoutW > 0 && this.particleLayoutH > 0) {
+      const rw = Math.abs(width - this.particleLayoutW) / this.particleLayoutW;
+      const rh = Math.abs(height - this.particleLayoutH) / this.particleLayoutH;
+      layoutStale = rw >= 0.05 || rh >= 0.05;
+    }
+
+    if (!this.particlesReady || layoutStale) {
       this.initParticles(width, height, palette);
+      return true;
+    }
+
+    if (this.particlesReady && this.particleLayoutW === 0 && this.particleLayoutH === 0) {
+      this.particleLayoutW = width;
+      this.particleLayoutH = height;
+    }
+
+    return true;
+  }
+
+  private advanceParticles(data: AudioData, width: number, height: number, palette: string[]): void {
+    if (!this.ensureParticleLayout(width, height, palette)) {
+      return;
     }
     const energy = data.energy;
     const dt = (data.deltaTime ?? 1 / 30) * 30;
     const speed = 1 + energy * 2;
+    const e = Math.min(1, Math.max(0, energy));
+    // Extra diffusion when motion is slow so blobs don't freeze into one corner forever.
+    const turbulence = 0.035 * dt * (0.35 + (1 - e) * 0.65);
     for (const p of this.particles) {
       p.x += p.vx * speed * dt;
       p.y += p.vy * speed * dt;
-      p.vx += (this.rand() - 0.5) * 0.02 * dt;
-      p.vy += (this.rand() - 0.5) * 0.02 * dt;
-      p.vx *= Math.pow(0.98, dt);
-      p.vy *= Math.pow(0.98, dt);
+      p.vx += (this.rand() - 0.5) * turbulence;
+      p.vy += (this.rand() - 0.5) * turbulence;
+      p.vx *= Math.pow(0.985, dt);
+      p.vy *= Math.pow(0.985, dt);
+      const vmin = 0.018 * (0.5 + e);
+      const spd = Math.hypot(p.vx, p.vy);
+      if (spd < vmin && spd > 1e-8) {
+        const s = vmin / spd;
+        p.vx *= s;
+        p.vy *= s;
+      } else if (spd <= 1e-8) {
+        p.vx = (this.rand() - 0.5) * 0.12;
+        p.vy = (this.rand() - 0.5) * 0.12;
+      }
       if (p.x < -150 || p.x > width + 150 || p.y < -150 || p.y > height + 150) {
         p.x = this.rand() * width;
         p.y = this.rand() * height;
@@ -127,6 +183,8 @@ export class ColorSmokeEffect extends BaseEffect {
       particles: this.particles.map(p => ({ ...p })),
       seed: this.seed,
       rng: this.rng,
+      particleCanvasW: this.particleLayoutW,
+      particleCanvasH: this.particleLayoutH,
     };
   }
 
@@ -143,6 +201,15 @@ export class ColorSmokeEffect extends BaseEffect {
       this.particles = incoming.map(p => ({ ...p }));
       this.particlesReady = incoming.length > 0;
       this.texturesReady = false;
+      const cw = state.particleCanvasW as number | undefined;
+      const ch = state.particleCanvasH as number | undefined;
+      if (typeof cw === 'number' && typeof ch === 'number' && Number.isFinite(cw) && Number.isFinite(ch)) {
+        this.particleLayoutW = cw;
+        this.particleLayoutH = ch;
+      } else {
+        this.particleLayoutW = 0;
+        this.particleLayoutH = 0;
+      }
     }
   }
 
@@ -157,9 +224,6 @@ export class ColorSmokeEffect extends BaseEffect {
     this.ensureSeed(params);
 
     const paletteKey = palette.join(',');
-    if (!this.particlesReady) {
-      this.initParticles(width, height, palette);
-    }
     if (!this.texturesReady || paletteKey !== this.lastPaletteKey) {
       this.initTextures(palette);
       this.lastPaletteKey = paletteKey;
