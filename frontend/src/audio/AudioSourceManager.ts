@@ -71,30 +71,41 @@ export class AudioSourceManager {
     return this.context;
   }
 
+  /** Reject so callers do not commit refs/UI after a superseding `loadUrl` / `loadFile` / `stopAll`. */
+  private rejectIfStale(seq: number): void {
+    if (seq !== this.loadSeq) {
+      throw new DOMException('Audio load superseded', 'AbortError');
+    }
+  }
+
   async loadUrl(url: string): Promise<void> {
     const seq = ++this.loadSeq;
     await this.privateClearOutput();
-    if (seq !== this.loadSeq) return;
+    this.rejectIfStale(seq);
     const ctx = this.ensureContext();
-    if (seq !== this.loadSeq) return;
+    this.rejectIfStale(seq);
     let response: Response;
     try {
-      response = await fetch(url);
+      response = await fetch(url, { credentials: 'same-origin' });
     } catch (e) {
-      if (seq !== this.loadSeq) return;
+      this.rejectIfStale(seq);
       throw e;
     }
-    if (seq !== this.loadSeq) return;
+    this.rejectIfStale(seq);
+    if (!response.ok) {
+      this.rejectIfStale(seq);
+      throw new Error(`Audio fetch failed: ${response.status}`);
+    }
     const arrayBuffer = await response.arrayBuffer();
-    if (seq !== this.loadSeq) return;
+    this.rejectIfStale(seq);
     let decoded: AudioBuffer;
     try {
       decoded = await ctx.decodeAudioData(arrayBuffer);
     } catch (e) {
-      if (seq !== this.loadSeq) return;
+      this.rejectIfStale(seq);
       throw e;
     }
-    if (seq !== this.loadSeq) return;
+    this.rejectIfStale(seq);
     this.audioBuffer = decoded;
     this.pauseOffset = 0;
     this.state = {
@@ -110,26 +121,26 @@ export class AudioSourceManager {
   async loadFile(file: File): Promise<void> {
     const seq = ++this.loadSeq;
     await this.privateClearOutput();
-    if (seq !== this.loadSeq) return;
+    this.rejectIfStale(seq);
     const ctx = this.ensureContext();
-    if (seq !== this.loadSeq) return;
+    this.rejectIfStale(seq);
 
     let arrayBuffer: ArrayBuffer;
     try {
       arrayBuffer = await file.arrayBuffer();
     } catch (e) {
-      if (seq !== this.loadSeq) return;
+      this.rejectIfStale(seq);
       throw e;
     }
-    if (seq !== this.loadSeq) return;
+    this.rejectIfStale(seq);
     let decoded: AudioBuffer;
     try {
       decoded = await ctx.decodeAudioData(arrayBuffer);
     } catch (e) {
-      if (seq !== this.loadSeq) return;
+      this.rejectIfStale(seq);
       throw e;
     }
-    if (seq !== this.loadSeq) return;
+    this.rejectIfStale(seq);
     this.audioBuffer = decoded;
 
     this.pauseOffset = 0;

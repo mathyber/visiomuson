@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type UserAudioListItem } from '../../api/client.js';
 import { AudioSourceManager } from '../../audio/AudioSourceManager.js';
+import { isSupersededAudioLoad } from '../../audio/audioLoadAbort.js';
 import { useT } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
@@ -19,6 +20,7 @@ export default function MyAudioTab() {
   const [loading, setLoading] = useState(true);
 
   const audioManagerRef = useRef<AudioSourceManager | null>(null);
+  const previewLoadGenRef = useRef(0);
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
   const [activeFileName, setActiveFileName] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
@@ -107,18 +109,22 @@ export default function MyAudioTab() {
       setActiveFileName(item.fileName);
       setCurrentTime(0);
       setDuration(0);
+      const gen = ++previewLoadGenRef.current;
       setIsPreviewLoading(true);
       try {
         await am.loadUrl(url);
         am.setVolume(isMuted ? 0 : Math.min(1, volume));
         am.play();
-      } catch {
+      } catch (e) {
+        if (isSupersededAudioLoad(e)) return;
         showToast(t('failedToLoadAudio'), 'error');
         setActiveItemId(null);
         setActiveFileName(null);
         await am.stopAll();
       } finally {
-        setIsPreviewLoading(false);
+        if (gen === previewLoadGenRef.current) {
+          setIsPreviewLoading(false);
+        }
       }
     },
     [activeItemId, volume, isMuted, showToast, t],

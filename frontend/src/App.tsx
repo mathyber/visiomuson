@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { AudioSourceManager } from './audio/AudioSourceManager.js';
+import { isSupersededAudioLoad } from './audio/audioLoadAbort.js';
 import type { RenderPreflightCapabilities } from '@shared/renderPreflight.js';
 import { VisualizerEngine } from './visualizer/VisualizerEngine.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './visualizer/transform.js';
@@ -69,6 +70,8 @@ export default function App() {
   const loadedUrlTrackNameRef = useRef<string>('');
   const pendingAudioUploadRef = useRef<File | null>(null);
   const demoAudioUrl = useRef<string | null>(null);
+  /** Bumped when starting a project `loadUrl` so stale loads do not clear `isProjectAudioLoading` or overwrite UI. */
+  const projectAudioLoadGenerationRef = useRef(0);
   const audioManagerRef = useRef<AudioSourceManager | null>(null);
   const visualizerRef = useRef<VisualizerEngine | null>(null);  // fallback (Safari)
   const previewWorkerRef = useRef<Worker | null>(null);
@@ -131,6 +134,8 @@ export default function App() {
   const [accountAudioListLoading, setAccountAudioListLoading] = useState(false);
   const accountAudioListFetchedRef = useRef(false);
   const accountAudioLoadInFlightRef = useRef(false);
+  /** Bumped when `projectId` / `demoProjectId` changes so a stale list response cannot overwrite UI. */
+  const accountAudioListGenRef = useRef(0);
   /** Picked from account library but not yet written to the project on the server (cleared on load / save / reset). */
   const [pendingAccountAudioAssetId, setPendingAccountAudioAssetId] = useState<string | null>(null);
   const isDemoModeRef = useRef(false);
@@ -191,10 +196,12 @@ export default function App() {
     if (accountAudioListFetchedRef.current || accountAudioLoadInFlightRef.current) return;
     accountAudioLoadInFlightRef.current = true;
     setAccountAudioListLoading(true);
+    const listGen = accountAudioListGenRef.current;
     const omitProjectId = currentProjectRef.current?.id;
     void api.audioAssets
       .list(omitProjectId)
       .then((res) => {
+        if (listGen !== accountAudioListGenRef.current) return;
         setAccountAudioItems(res.items);
         accountAudioListFetchedRef.current = true;
       })
@@ -208,6 +215,7 @@ export default function App() {
   }, [user, isDemoMode]);
 
   useEffect(() => {
+    accountAudioListGenRef.current += 1;
     accountAudioListFetchedRef.current = false;
     setAccountAudioItems([]);
   }, [projectId, demoProjectId]);
@@ -359,7 +367,8 @@ export default function App() {
       demoAudioUrl.current = null;
       setTrackName(file.name.replace(/\.[^/.]+$/, ''));
       setIsPlaying(false);
-    } catch {
+    } catch (e) {
+      if (isSupersededAudioLoad(e)) return;
       showToast(t('failedToLoadAudio'));
     }
   }, [t, showToast, markDirty]);
@@ -402,11 +411,24 @@ export default function App() {
       if (!hadSourceBefore) {
         const demoUrl = '/demo.mp3';
         demoAudioUrl.current = demoUrl;
-        await am.loadUrl(demoUrl);
+        try {
+          await am.loadUrl(demoUrl);
+        } catch (e) {
+          if (isSupersededAudioLoad(e)) return;
+          demoAudioUrl.current = null;
+          showToast(t('failedToLoadAudio'), 'error');
+          return;
+        }
         if (!trackName) setTrackName(t('demoTrackName'));
         return;
       }
-      await restorePrimaryAudioSource(am);
+      try {
+        await restorePrimaryAudioSource(am);
+      } catch (e) {
+        if (isSupersededAudioLoad(e)) return;
+        showToast(t('failedToLoadAudio'), 'error');
+        return;
+      }
     } else {
       try {
         await am.startDisplayAudio();
@@ -429,7 +451,13 @@ export default function App() {
     if (isMicActive) {
       await am.stopAll();
       setIsMicActive(false);
-      await restorePrimaryAudioSource(am, { setTrackNameFromFile: true, clearTrackNameIfNone: true });
+      try {
+        await restorePrimaryAudioSource(am, { setTrackNameFromFile: true, clearTrackNameIfNone: true });
+      } catch (e) {
+        if (isSupersededAudioLoad(e)) return;
+        showToast(t('failedToLoadAudio'), 'error');
+        return;
+      }
     } else {
       try {
         await am.startMicrophone();
@@ -451,7 +479,8 @@ export default function App() {
         try {
           await restorePrimaryAudioSource(am, { setTrackNameFromFile: true, clearTrackNameIfNone: true });
           am.play();
-        } catch {
+        } catch (e) {
+          if (isSupersededAudioLoad(e)) return;
           showToast(t('failedToLoadAudio'), 'error');
         }
         return;
@@ -461,7 +490,8 @@ export default function App() {
         demoAudioUrl.current = '/demo.mp3';
         setTrackName(t('demoTrackName'));
         am.play();
-      } catch {
+      } catch (e) {
+        if (isSupersededAudioLoad(e)) return;
         // demo not available
       }
     } else {
@@ -788,16 +818,21 @@ export default function App() {
         loadedUrlRef.current = url;
         loadedUrlTrackNameRef.current = name;
         setTrackName('');
+        const loadGen = ++projectAudioLoadGenerationRef.current;
         setIsProjectAudioLoading(true);
         void am.loadUrl(url)
           .then(() => {
+            if (loadGen !== projectAudioLoadGenerationRef.current) return;
             setTrackName(name);
             setIsPlaying(false);
           })
-          .catch(() => {
+          .catch((e) => {
+            if (loadGen !== projectAudioLoadGenerationRef.current) return;
+            if (isSupersededAudioLoad(e)) return;
             // Audio file unavailable - non-fatal
           })
           .finally(() => {
+            if (loadGen !== projectAudioLoadGenerationRef.current) return;
             setIsProjectAudioLoading(false);
           });
       } else {
@@ -836,7 +871,8 @@ export default function App() {
       setTrackName(loadedUrlTrackNameRef.current);
       setIsPlaying(false);
       markDirty();
-    } catch {
+    } catch (e) {
+      if (isSupersededAudioLoad(e)) return;
       showToast(t('attachAccountAudioFailed'), 'error');
     }
   }, [
@@ -897,13 +933,9 @@ export default function App() {
       if (up.audioUrl) {
         loadedUrlRef.current = up.audioUrl;
         loadedUrlTrackNameRef.current = (up.audioFileName ?? 'track').replace(/\.[^/.]+$/, '');
-        const am = audioManagerRef.current;
-        if (am) {
-          void am.loadUrl(up.audioUrl).then(() => {
-            setTrackName(loadedUrlTrackNameRef.current);
-            setIsPlaying(false);
-          }).catch(() => {});
-        }
+        setTrackName(loadedUrlTrackNameRef.current);
+        // Do not call `loadUrl` here: the engine already holds the decoded buffer from `loadFile`.
+        // Re-loading would clear output (stop playback) and re-decode the same audio from the network.
       }
     }
     const { layers: uploadedLayers, changed } = await uploadInlineImages(project.id, baseSettings.layers);
