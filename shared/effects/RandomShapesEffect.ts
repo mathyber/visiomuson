@@ -285,7 +285,8 @@ export class RandomShapesEffect extends BaseEffect {
       const fill = colors[((sh.colorIndex % colors.length) + colors.length) % colors.length] ?? '#ffffff';
 
       ctx.save();
-      ctx.globalAlpha = a;
+      // Multiply fade into the layer opacity already set by the renderer (assigning `= a` overwrote it).
+      ctx.globalAlpha *= a;
       ctx.fillStyle = fill;
       this.drawBlob(ctx, sh);
       ctx.restore();
