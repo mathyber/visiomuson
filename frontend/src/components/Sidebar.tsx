@@ -294,7 +294,7 @@ interface Props {
   /** Logged-in editor: list of account / legacy project audio to attach to the current project */
   accountAudioItems?: UserAudioListItem[];
   accountAudioListLoading?: boolean;
-  /** Fetches `accountAudioItems` (lazy, e.g. on hover over File). */
+  /** Fetches `accountAudioItems` once per session (lazy, e.g. on hover over File). */
   onRequestAccountAudioList?: () => void;
   selectedAccountAudioKey?: string | null;
   onSelectAccountAudio?: (item: UserAudioListItem) => void;

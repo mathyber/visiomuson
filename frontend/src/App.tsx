@@ -120,6 +120,8 @@ export default function App() {
 
   // Project
   const [currentProject, setCurrentProject] = useState<Project | null>(null);
+  const currentProjectRef = useRef<Project | null>(null);
+  currentProjectRef.current = currentProject;
   const [projectName, setProjectName] = useState<string>('');
   const [isProjectLoading, setIsProjectLoading] = useState(false);
   const [isProjectAudioLoading, setIsProjectAudioLoading] = useState(false);
@@ -183,13 +185,15 @@ export default function App() {
     }
   }, [user, isDemoMode]);
 
+  /** One fetch per session (hover); server omits assets linked to the open project. */
   const requestAccountAudioList = useCallback(() => {
     if (!user || isDemoMode) return;
     if (accountAudioListFetchedRef.current || accountAudioLoadInFlightRef.current) return;
     accountAudioLoadInFlightRef.current = true;
     setAccountAudioListLoading(true);
+    const omitProjectId = currentProjectRef.current?.id;
     void api.audioAssets
-      .list()
+      .list(omitProjectId)
       .then((res) => {
         setAccountAudioItems(res.items);
         accountAudioListFetchedRef.current = true;
@@ -202,6 +206,11 @@ export default function App() {
         setAccountAudioListLoading(false);
       });
   }, [user, isDemoMode]);
+
+  useEffect(() => {
+    accountAudioListFetchedRef.current = false;
+    setAccountAudioItems([]);
+  }, [projectId, demoProjectId]);
 
   useEffect(() => {
     if (authLoading) return;

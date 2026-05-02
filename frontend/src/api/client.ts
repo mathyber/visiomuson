@@ -336,7 +336,13 @@ export const api = {
     },
   },
   audioAssets: {
-    list: () => request<{ items: UserAudioListItem[] }>('/api/audio-assets'),
+    /** Omit assets already linked to this project (editor “recent” picker). */
+    list: (omitProjectId?: string) => {
+      const q = omitProjectId
+        ? `?omitProjectId=${encodeURIComponent(omitProjectId)}`
+        : '';
+      return request<{ items: UserAudioListItem[] }>(`/api/audio-assets${q}`);
+    },
   },
   layerTemplates: {
     list: () => request<LayerTemplateListResponse>('/api/layer-templates').then(data => data.items),

@@ -13,7 +13,7 @@ export default async function audioAssetRoutes(app: FastifyInstance): Promise<vo
   app.addHook('preHandler', requireVerifiedEmail);
 
   // GET / — account audio assets referenced by at least one project
-  app.get('/', async (request, reply) => {
+  app.get<{ Querystring: { omitProjectId?: string } }>('/', async (request, reply) => {
     const userId = request.userId!;
 
     const assetProjectRows = db
@@ -71,7 +71,20 @@ export default async function audioAssetRoutes(app: FastifyInstance): Promise<vo
 
     items.sort((a, b) => b.createdAt - a.createdAt);
 
-    return reply.send({ items });
+    const omitRaw = request.query?.omitProjectId?.trim();
+    let out = items;
+    if (omitRaw) {
+      const owned = db
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(eq(projects.id, omitRaw), eq(projects.userId, userId)))
+        .get();
+      if (owned) {
+        out = items.filter((item) => !item.linkedProjectIds.includes(omitRaw));
+      }
+    }
+
+    return reply.send({ items: out });
   });
 
   // GET /:id/stream — account audio file
