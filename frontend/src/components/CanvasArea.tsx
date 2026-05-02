@@ -25,6 +25,8 @@ interface Props {
   aspectRatio: AspectRatio;
   globalTransform?: EffectTransform;
   activeLayer?: Layer | null;
+  /** All layers — used for smart snap guides to other layers / text boxes. */
+  layers?: Layer[];
   onActiveLayerTransformChange?: (patch: Partial<EffectTransform>) => void;
   onActiveLayerChange?: (patch: Partial<Layer>) => void;
 }
@@ -35,7 +37,7 @@ export function parseRatio(ar: string): [number, number] | null {
   return [parts[0], parts[1]];
 }
 
-export default function CanvasArea({ canvasRef, isDragOver, aspectRatio, globalTransform, activeLayer, onActiveLayerTransformChange, onActiveLayerChange }: Props) {
+export default function CanvasArea({ canvasRef, isDragOver, aspectRatio, globalTransform, activeLayer, layers = [], onActiveLayerTransformChange, onActiveLayerChange }: Props) {
   const { t } = useT();
   const outerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -81,6 +83,7 @@ export default function CanvasArea({ canvasRef, isDragOver, aspectRatio, globalT
         {activeLayer && onActiveLayerTransformChange && onActiveLayerChange && (
           <LayerOverlay
             layer={activeLayer}
+            allLayers={layers}
             canvasSize={size}
             aspectRatio={aspectRatio}
             globalTransform={globalTransform ?? DEFAULT_TRANSFORM}

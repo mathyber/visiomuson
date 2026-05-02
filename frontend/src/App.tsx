@@ -997,6 +997,7 @@ export default function App() {
             aspectRatio={aspectRatio}
             globalTransform={transform}
             activeLayer={activeLayer}
+            layers={layers}
             onActiveLayerTransformChange={handleActiveLayerTransformChange}
             onActiveLayerChange={handleActiveLayerChange}
           />

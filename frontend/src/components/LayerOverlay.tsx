@@ -5,9 +5,18 @@ import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import { parseRatio } from './CanvasArea.js';
 import { useT } from '../i18n/index.js';
 import { resolveTextFrame } from '@shared/renderUtils.js';
+import {
+  SNAP_PX,
+  buildHorizontalSnapGuides,
+  buildVerticalSnapGuides,
+  pickBestSnapFromPositions,
+  textFrameBoundsOverlay,
+} from './layerOverlaySnap.js';
 
 interface Props {
   layer: Layer;
+  /** All project layers for smart guides (crop + text boxes). */
+  allLayers?: Layer[];
   canvasSize: { width: number; height: number };
   aspectRatio: string;
   globalTransform: EffectTransform;
@@ -15,7 +24,15 @@ interface Props {
   onLayerChange: (patch: Partial<Layer>) => void;
 }
 
-export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTransform, onTransformChange, onLayerChange }: Props) {
+export default function LayerOverlay({
+  layer,
+  allLayers = [],
+  canvasSize,
+  aspectRatio,
+  globalTransform,
+  onTransformChange,
+  onLayerChange,
+}: Props) {
   const { t } = useT();
   const tr = layer.transform ?? DEFAULT_TRANSFORM;
   const gt = globalTransform;
@@ -54,8 +71,8 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
   const isTextLayer = layer.layerType === 'text' || layer.text !== undefined;
   const textFrameResolved = isTextLayer ? resolveTextFrame(layer.textFrame) : null;
   const TF_MIN = 0.03;
-  const [snapX, setSnapX] = useState(false);
-  const [snapY, setSnapY] = useState(false);
+  const [snapGuideX, setSnapGuideX] = useState<number | null>(null);
+  const [snapGuideY, setSnapGuideY] = useState<number | null>(null);
   const cropBoxRef = useRef<HTMLDivElement | null>(null);
 
   const handleMoveMouseDown = useCallback((e: React.MouseEvent) => {
@@ -68,9 +85,11 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     const startOffY = tr.offsetY;
     const w = canvasSize.width;
     const h = canvasSize.height;
-    const SNAP_PX = 8;
-    const canvasCx = w / 2;
-    const canvasCy = h / 2;
+    const snapLayers = allLayers.length > 0 ? allLayers : [layer];
+    const guidesX = buildVerticalSnapGuides(snapLayers, w, h, LW, lh);
+    const guidesY = buildHorizontalSnapGuides(snapLayers, w, h, LW, lh);
+    const dOffPerCropX = (scaleF * LW) / 200;
+    const dOffPerCropY = (scaleF * lh) / 200;
 
     const onMove = (ev: MouseEvent) => {
       let nextOffX = startOffX + ((ev.clientX - startX) * 200) / w;
@@ -84,27 +103,43 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
       const nextBoxTop = nextCy - elH / 2;
       const cropCenterX = nextBoxLeft + cropCenterLocalX;
       const cropCenterY = nextBoxTop + cropCenterLocalY;
+      const cropVisLeftLocal = tr.mirrorX ? elW - cropL - cropW : cropL;
+      const cropVisRightLocal = tr.mirrorX ? elW - cropL : cropL + cropW;
+      const cropVisTopLocal = tr.mirrorY ? elH - cropT - cropH : cropT;
+      const cropVisBotLocal = tr.mirrorY ? elH - cropT : cropT + cropH;
+      const cropLeftX = nextBoxLeft + cropVisLeftLocal;
+      const cropRightX = nextBoxLeft + cropVisRightLocal;
+      const cropTopY = nextBoxTop + cropVisTopLocal;
+      const cropBottomY = nextBoxTop + cropVisBotLocal;
 
-      const deltaX = canvasCx - cropCenterX;
-      const deltaY = canvasCy - cropCenterY;
-      const doSnapX = Math.abs(deltaX) <= SNAP_PX;
-      const doSnapY = Math.abs(deltaY) <= SNAP_PX;
-      if (doSnapX) nextOffX += (deltaX * 200) / w;
-      if (doSnapY) nextOffY += (deltaY * 200) / h;
-      setSnapX(doSnapX);
-      setSnapY(doSnapY);
+      const spx = pickBestSnapFromPositions(
+        [cropCenterX, cropLeftX, cropRightX],
+        guidesX,
+        SNAP_PX,
+        adj => adj / dOffPerCropX,
+      );
+      const spy = pickBestSnapFromPositions(
+        [cropCenterY, cropTopY, cropBottomY],
+        guidesY,
+        SNAP_PX,
+        adj => adj / dOffPerCropY,
+      );
+      if (spx.controlDelta !== 0) nextOffX += spx.controlDelta;
+      if (spy.controlDelta !== 0) nextOffY += spy.controlDelta;
+      setSnapGuideX(spx.guideAt);
+      setSnapGuideY(spy.guideAt);
 
       onTransformChange({ offsetX: nextOffX, offsetY: nextOffY });
     };
     const onUp = () => {
-      setSnapX(false);
-      setSnapY(false);
+      setSnapGuideX(null);
+      setSnapGuideY(null);
       document.removeEventListener('mousemove', onMove);
       document.removeEventListener('mouseup', onUp);
     };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
-  }, [tr.offsetX, tr.offsetY, canvasSize.width, canvasSize.height, elW, elH, cropCenterLocalX, cropCenterLocalY, onTransformChange]);
+  }, [allLayers, layer, tr.offsetX, tr.offsetY, tr.mirrorX, tr.mirrorY, canvasSize.width, canvasSize.height, elW, elH, cropL, cropT, cropW, cropH, cropCenterLocalX, cropCenterLocalY, scaleF, LW, lh, onTransformChange]);
 
   const handleCropMouseDown = useCallback((e: React.MouseEvent, side: 'left' | 'right' | 'top' | 'bottom') => {
     if (e.button !== 0) return;
@@ -228,6 +263,11 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     const rot = (tr.rotation * Math.PI) / 180;
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
+    const w = canvasSize.width;
+    const h = canvasSize.height;
+    const snapLayers = allLayers.length > 0 ? allLayers : [layer];
+    const guidesX = buildVerticalSnapGuides(snapLayers, w, h, LW, lh, { skipTextFrameOnLayerId: layer.id });
+    const guidesY = buildHorizontalSnapGuides(snapLayers, w, h, LW, lh, { skipTextFrameOnLayerId: layer.id });
 
     const onMove = (ev: MouseEvent) => {
       const dx = ev.clientX - startMx;
@@ -236,17 +276,71 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
       const localDy = (-dx * sin + dy * cos) * mirrorSignY;
       const dnx = localDx / elW;
       const dny = localDy / elH;
-      const nx = Math.max(0, Math.min(1 - startTf.w, startTf.x + dnx));
-      const ny = Math.max(0, Math.min(1 - startTf.h, startTf.y + dny));
+      let nx = Math.max(0, Math.min(1 - startTf.w, startTf.x + dnx));
+      let ny = Math.max(0, Math.min(1 - startTf.h, startTf.y + dny));
+      const b = textFrameBoundsOverlay(
+        boxLeft,
+        boxTop,
+        elW,
+        elH,
+        !!tr.mirrorX,
+        !!tr.mirrorY,
+        nx,
+        ny,
+        startTf.w,
+        startTf.h,
+      );
+      const spx = pickBestSnapFromPositions(
+        [b.cx, b.leftX, b.rightX],
+        guidesX,
+        SNAP_PX,
+        adj => adj / (mirrorSignX * elW),
+      );
+      const spy = pickBestSnapFromPositions(
+        [b.cy, b.topY, b.bottomY],
+        guidesY,
+        SNAP_PX,
+        adj => adj / (mirrorSignY * elH),
+      );
+      if (spx.controlDelta !== 0) {
+        nx = Math.max(0, Math.min(1 - startTf.w, nx + spx.controlDelta));
+      }
+      if (spy.controlDelta !== 0) {
+        ny = Math.max(0, Math.min(1 - startTf.h, ny + spy.controlDelta));
+      }
+      setSnapGuideX(spx.guideAt);
+      setSnapGuideY(spy.guideAt);
       onLayerChange({ textFrame: { ...startTf, x: nx, y: ny } });
     };
     const onUp = () => {
+      setSnapGuideX(null);
+      setSnapGuideY(null);
       document.removeEventListener('mousemove', onMove);
       document.removeEventListener('mouseup', onUp);
     };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
-  }, [isTextLayer, layer.textFrame, elW, elH, tr.rotation, mirrorSignX, mirrorSignY, onLayerChange]);
+  }, [
+    isTextLayer,
+    layer.id,
+    layer.textFrame,
+    allLayers,
+    layer,
+    elW,
+    elH,
+    tr.rotation,
+    tr.mirrorX,
+    tr.mirrorY,
+    mirrorSignX,
+    mirrorSignY,
+    boxLeft,
+    boxTop,
+    canvasSize.width,
+    canvasSize.height,
+    LW,
+    lh,
+    onLayerChange,
+  ]);
 
   const handleTextFrameEdgeMouseDown = useCallback((e: React.MouseEvent, side: 'left' | 'right' | 'top' | 'bottom') => {
     if (e.button !== 0 || !isTextLayer) return;
@@ -453,8 +547,12 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
 
   return (
     <div className="overlay-root">
-      {snapX && <div className="overlay-snap-line overlay-snap-line--v" />}
-      {snapY && <div className="overlay-snap-line overlay-snap-line--h" />}
+      {snapGuideX != null && (
+        <div className="overlay-snap-line overlay-snap-line--v" style={{ left: snapGuideX }} />
+      )}
+      {snapGuideY != null && (
+        <div className="overlay-snap-line overlay-snap-line--h" style={{ top: snapGuideY }} />
+      )}
       {/* Mirror the canvas global transform so the overlay tracks the transformed content */}
       <div
         style={{
