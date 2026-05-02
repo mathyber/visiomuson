@@ -28,6 +28,8 @@ export class VisualizerEngine {
   private postFxCtx: OffscreenCanvasRenderingContext2D | null = null;
   private fixedSize: { width: number; height: number } | null = null;
   private imageCache = new Map<string, HTMLImageElement>();
+  /** Source URL last wired into `imageCache` per layer (detect same-id image swaps). */
+  private imageLoadedUrlById = new Map<string, string>();
   private textCache = new Map<string, { canvas: OffscreenCanvas; key: string }>();
   private pulseCropCache = new Map<string, { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D; w: number; h: number }>();
   private lastFrameTime = 0;
@@ -70,7 +72,10 @@ export class VisualizerEngine {
 
     const activeIds = new Set(layers.map(l => l.id));
     for (const id of this.imageCache.keys()) {
-      if (!activeIds.has(id)) this.imageCache.delete(id);
+      if (!activeIds.has(id)) {
+        this.imageCache.delete(id);
+        this.imageLoadedUrlById.delete(id);
+      }
     }
     for (const id of this.textCache.keys()) {
       if (!activeIds.has(id)) this.textCache.delete(id);
@@ -82,11 +87,19 @@ export class VisualizerEngine {
       if (!activeIds.has(id)) this.layerPrevAudio.delete(id);
     }
     for (const layer of layers) {
-      if (layer.layerType === 'image' && layer.imageDataUrl && !this.imageCache.has(layer.id)) {
-        const img = new Image();
-        img.src = layer.imageDataUrl;
-        this.imageCache.set(layer.id, img);
+      if (layer.layerType !== 'image') continue;
+      if (!layer.imageDataUrl) {
+        this.imageCache.delete(layer.id);
+        this.imageLoadedUrlById.delete(layer.id);
+        continue;
       }
+      if (this.imageLoadedUrlById.get(layer.id) === layer.imageDataUrl && this.imageCache.has(layer.id)) {
+        continue;
+      }
+      this.imageLoadedUrlById.set(layer.id, layer.imageDataUrl);
+      const img = new Image();
+      img.src = layer.imageDataUrl;
+      this.imageCache.set(layer.id, img);
     }
     this.preloadPromise = this.runPreload(layers);
     this.requestRender();

@@ -81,19 +81,41 @@ let globalPrevAudio: AudioData | null = null;
 
 // ── Helpers ───────────────────────────────────────────────────
 
+const imageLoadedUrlById = new Map<string, string>();
+
 async function syncImageBitmaps(newLayers: Layer[]): Promise<void> {
   const activeIds = new Set(newLayers.map(l => l.id));
   for (const [id, bmp] of imageBitmapCache) {
-    if (!activeIds.has(id)) { bmp.close(); imageBitmapCache.delete(id); }
+    if (!activeIds.has(id)) {
+      bmp.close();
+      imageBitmapCache.delete(id);
+      imageLoadedUrlById.delete(id);
+    }
   }
   for (const layer of newLayers) {
-    if (layer.layerType !== 'image' || !layer.imageDataUrl) continue;
-    if (imageBitmapCache.has(layer.id)) continue;
+    if (layer.layerType !== 'image' || !layer.imageDataUrl) {
+      const bmp = imageBitmapCache.get(layer.id);
+      if (bmp) {
+        bmp.close();
+        imageBitmapCache.delete(layer.id);
+      }
+      imageLoadedUrlById.delete(layer.id);
+      continue;
+    }
+    if (imageLoadedUrlById.get(layer.id) === layer.imageDataUrl && imageBitmapCache.has(layer.id)) {
+      continue;
+    }
+    const old = imageBitmapCache.get(layer.id);
+    if (old) {
+      old.close();
+      imageBitmapCache.delete(layer.id);
+    }
     try {
       const resp = await fetch(layer.imageDataUrl);
       const blob = await resp.blob();
       const bmp = await createImageBitmap(blob);
       imageBitmapCache.set(layer.id, bmp);
+      imageLoadedUrlById.set(layer.id, layer.imageDataUrl);
     } catch { /* skip if image fails to load */ }
   }
 }

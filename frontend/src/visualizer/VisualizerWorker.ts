@@ -35,6 +35,7 @@ let postFxCtx: OffscreenCanvasRenderingContext2D | null = null;
 const pulseCropCache = new Map<string, { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D; w: number; h: number }>();
 
 const imageBitmapCache = new Map<string, ImageBitmap>();
+const imageLoadedUrlById = new Map<string, string>();
 const loadedFonts = new Set<string>();
 const loadedCharsByFamily = new Map<string, Set<string>>();
 const textCache = new Map<string, { canvas: OffscreenCanvas; key: string }>();
@@ -57,17 +58,36 @@ async function syncImageBitmaps(newLayers: Layer[]): Promise<void> {
   const activeIds = new Set(newLayers.map(l => l.id));
   // Clean up bitmaps for removed layers
   for (const [id, bmp] of imageBitmapCache) {
-    if (!activeIds.has(id)) { bmp.close(); imageBitmapCache.delete(id); }
+    if (!activeIds.has(id)) {
+      bmp.close();
+      imageBitmapCache.delete(id);
+      imageLoadedUrlById.delete(id);
+    }
   }
-  // Load bitmaps for new image layers
   for (const layer of newLayers) {
-    if (layer.layerType !== 'image' || !layer.imageDataUrl) continue;
-    if (imageBitmapCache.has(layer.id)) continue;
+    if (layer.layerType !== 'image' || !layer.imageDataUrl) {
+      const bmp = imageBitmapCache.get(layer.id);
+      if (bmp) {
+        bmp.close();
+        imageBitmapCache.delete(layer.id);
+      }
+      imageLoadedUrlById.delete(layer.id);
+      continue;
+    }
+    if (imageLoadedUrlById.get(layer.id) === layer.imageDataUrl && imageBitmapCache.has(layer.id)) {
+      continue;
+    }
+    const old = imageBitmapCache.get(layer.id);
+    if (old) {
+      old.close();
+      imageBitmapCache.delete(layer.id);
+    }
     try {
       const resp = await fetch(layer.imageDataUrl);
       const blob = await resp.blob();
       const bmp = await createImageBitmap(blob);
       imageBitmapCache.set(layer.id, bmp);
+      imageLoadedUrlById.set(layer.id, layer.imageDataUrl);
     } catch { /* skip if image fails to load */ }
   }
 }
