@@ -558,35 +558,47 @@ function wrapParagraphToLines(
   return lines.length > 0 ? lines : [''];
 }
 
-function drawLineWithRuns(
+/** Tight vertical ink extents for one line (for top-aligning in the text frame). */
+function measureLineVerticalExtents(
   c: Ctx2D,
   line: string,
-  x: number,
-  y: number,
-  textAlign: 'left' | 'center' | 'right',
   fontPrefix: string,
-  fontSize: number,
   baseFamily: string,
-  mode: 'fill' | 'stroke',
-): void {
+  fontSize: number,
+): { maxAscent: number; maxDescent: number } {
   const runs = buildTextRuns(line, baseFamily);
-  const widths: number[] = [];
   let maxAscent = 0;
   let maxDescent = 0;
-
   for (const run of runs) {
     c.font = buildFontSpec(fontPrefix, run.family);
     const m = c.measureText(run.text) as TextMetricsLike;
-    widths.push(m.width);
     const ascent = typeof m.actualBoundingBoxAscent === 'number' ? m.actualBoundingBoxAscent : 0;
     const descent = typeof m.actualBoundingBoxDescent === 'number' ? m.actualBoundingBoxDescent : 0;
     if (Number.isFinite(ascent)) maxAscent = Math.max(maxAscent, ascent);
     if (Number.isFinite(descent)) maxDescent = Math.max(maxDescent, descent);
   }
   if (maxAscent <= 0 && maxDescent <= 0) {
-    // Fallback when renderer does not expose actual bounding boxes.
     maxAscent = fontSize * 0.8;
     maxDescent = fontSize * 0.2;
+  }
+  return { maxAscent, maxDescent };
+}
+
+function drawLineWithRuns(
+  c: Ctx2D,
+  line: string,
+  x: number,
+  baselineY: number,
+  textAlign: 'left' | 'center' | 'right',
+  fontPrefix: string,
+  baseFamily: string,
+  mode: 'fill' | 'stroke',
+): void {
+  const runs = buildTextRuns(line, baseFamily);
+  const widths: number[] = [];
+  for (const run of runs) {
+    c.font = buildFontSpec(fontPrefix, run.family);
+    widths.push(c.measureText(run.text).width);
   }
 
   const totalWidth = widths.reduce((sum, width) => sum + width, 0);
@@ -596,7 +608,6 @@ function drawLineWithRuns(
 
   c.textAlign = 'left';
   c.textBaseline = 'alphabetic';
-  const baselineY = y + (maxAscent - maxDescent) / 2;
   for (let i = 0; i < runs.length; i += 1) {
     c.font = buildFontSpec(fontPrefix, runs[i].family);
     if (mode === 'stroke') c.strokeText(runs[i].text, cursorX, baselineY);
@@ -635,9 +646,8 @@ export function drawText(
   fontParts.push(`${fontSize}px`);
   const fontPrefix = fontParts.join(' ');
 
-  const pad = Math.min(fw * 0.04, Math.max(2, fontSize * 0.12));
-  const innerW = Math.max(1, fw - 2 * pad);
-  const innerFx = fx + pad;
+  const innerW = Math.max(1, fw);
+  const innerFx = fx;
   const textAlign = layer.textAlign ?? 'center';
   const anchorX = textAlign === 'left'
     ? innerFx
@@ -654,7 +664,12 @@ export function drawText(
 
   const lineHeight = fontSize * resolveTextLineHeight(layer);
   const x = anchorX;
-  const y = fy + fh / 2;
+  const lineBaselines: number[] = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const { maxAscent } = measureLineVerticalExtents(c, lines[i]!, fontPrefix, fontFamily, fontSize);
+    if (i === 0) lineBaselines.push(fy + maxAscent);
+    else lineBaselines.push(lineBaselines[i - 1]! + lineHeight);
+  }
 
   c.save();
   c.beginPath();
@@ -671,27 +686,25 @@ export function drawText(
 
   c.textAlign = textAlign;
 
-  const startY = y - ((lines.length - 1) * lineHeight) / 2;
-
   if (layer.textStrokeEnabled) {
     c.strokeStyle = toRgba(layer.textStrokeColor ?? '#000000', layer.textStrokeOpacity ?? 1);
     c.lineWidth = Math.max(1, (layer.textStrokeWidth ?? 3) * (h / 1080));
     c.lineJoin = 'round';
     for (let i = 0; i < lines.length; i++) {
-      drawLineWithRuns(c, lines[i], x, startY + i * lineHeight, textAlign, fontPrefix, fontSize, fontFamily, 'stroke');
+      drawLineWithRuns(c, lines[i], x, lineBaselines[i]!, textAlign, fontPrefix, fontFamily, 'stroke');
     }
   }
 
   c.fillStyle = layer.textColor ?? '#ffffff';
   for (let i = 0; i < lines.length; i++) {
-    drawLineWithRuns(c, lines[i], x, startY + i * lineHeight, textAlign, fontPrefix, fontSize, fontFamily, 'fill');
+    drawLineWithRuns(c, lines[i], x, lineBaselines[i]!, textAlign, fontPrefix, fontFamily, 'fill');
   }
 
   const textDecoration = layer.textDecoration ?? 'none';
   if (textDecoration !== 'none') {
     const decorLineWidth = Math.max(1, fontSize * 0.05);
     for (let i = 0; i < lines.length; i++) {
-      const lineY = startY + i * lineHeight;
+      const baseline = lineBaselines[i]!;
       const lineRuns = buildTextRuns(lines[i], fontFamily);
       let tw = 0;
       for (const run of lineRuns) {
@@ -701,7 +714,9 @@ export function drawText(
       let lx = x;
       if (textAlign === 'center') lx = x - tw / 2;
       else if (textAlign === 'right') lx = x - tw;
-      const decorY = textDecoration === 'underline' ? lineY + fontSize * 0.55 : lineY;
+      const decorY = textDecoration === 'underline'
+        ? baseline + fontSize * 0.15
+        : baseline - fontSize * 0.35;
       if (layer.textStrokeEnabled) {
         c.strokeStyle = toRgba(layer.textStrokeColor ?? '#000000', layer.textStrokeOpacity ?? 1);
         c.lineWidth = decorLineWidth + Math.max(1, (layer.textStrokeWidth ?? 3) * (h / 1080));
