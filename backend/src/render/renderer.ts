@@ -6,7 +6,14 @@ import type { AudioData } from './analyzer.js';
 import type { PaletteName } from './palettes.js';
 import { getPalette } from './palettes.js';
 import type { Layer, Transform } from './types.js';
-import { effectInstances, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
+import type { BaseEffect, EffectState } from '@shared/effects/BaseEffect.js';
+import {
+  STATEFUL_EFFECT_NAMES,
+  getEffectDefaults,
+  getEffectSpectrumCommonDefaults,
+  type EffectName,
+} from '@shared/effects/registry.js';
+import { pruneStatefulEffectCache, resolveEffectInstanceForDraw } from '@shared/effects/perLayerStatefulEffects.js';
 import { renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
@@ -48,6 +55,26 @@ const WATERMARK_PATHS = [
 ];
 
 const pulseCropCache = new Map<string, { canvas: Canvas; ctx: SKRSContext2D; w: number; h: number }>();
+const statefulEffectDrawCache = new Map<string, BaseEffect>();
+
+/**
+ * Restore captured JS state for stateful effects before warmup / chunk starts.
+ * Keys are layer ids (legacy checkpoints may still use effect-name keys for a single layer).
+ */
+export function applyCapturedStatefulEffectStates(
+  states: Record<string, EffectState> | undefined,
+  layers: Layer[],
+): void {
+  if (!states) return;
+  for (const layer of layers) {
+    const eName = (layer.effect ?? '') as EffectName;
+    if (!STATEFUL_EFFECT_NAMES.has(eName)) continue;
+    const st = states[layer.id] ?? states[eName];
+    if (st) {
+      resolveEffectInstanceForDraw(statefulEffectDrawCache, layer.id, eName).setState(st);
+    }
+  }
+}
 const layerPrevAudio = new Map<string, AudioData>();
 let globalPrevAudio: AudioData | null = null;
 let postFxCanvas: Canvas | null = null;
@@ -102,6 +129,8 @@ export function renderFrame(
   const scale = width / 1920;
   const lw = 1920;
   const lh = Math.round(height / scale);
+
+  pruneStatefulEffectCache(statefulEffectDrawCache, layers);
 
   // Working canvas (lw×lh, logical pixels) accumulates the trail and composites all layers
   // with their per-layer transforms only. The output ctx then blits the working canvas with
@@ -246,7 +275,7 @@ export function renderFrame(
         ? layer.customPalette
         : getPalette(layer.palette as PaletteName);
       const effectName = (layer.effect ?? 'waveform') as EffectName;
-      const effectInstance = effectInstances[effectName] ?? effectInstances.waveform;
+      const effectInstance = resolveEffectInstanceForDraw(statefulEffectDrawCache, layer.id, effectName);
       const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
       const tunedData = applySpectrumCommonSettings(
         layerFrameData,

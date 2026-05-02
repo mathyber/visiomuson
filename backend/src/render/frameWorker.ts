@@ -1,11 +1,10 @@
 import { parentPort } from 'worker_threads';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import type { Canvas, SKRSContext2D, Image } from '@napi-rs/canvas';
-import { renderFrame } from './renderer.js';
+import { applyCapturedStatefulEffectStates, renderFrame } from './renderer.js';
 import { preloadFonts } from './fonts.js';
 import type { Layer, Transform } from './types.js';
 import type { AudioData } from './analyzer.js';
-import { effectInstances, type EffectName } from '@shared/effects/registry.js';
 import type { EffectState } from '@shared/effects/BaseEffect.js';
 
 type InitMsg = {
@@ -110,10 +109,7 @@ parentPort!.on('message', async (msg: InitMsg | ChunkMsg | ClearCanvasMsg | { ty
   // Apply initial effect states before warmup so the canvas trail is built
   // using the correct effect appearance (fire at correct density, smoke at correct positions).
   const applyEffectStates = (states: Record<string, EffectState> | undefined): void => {
-    if (!states) return;
-    for (const [name, state] of Object.entries(states)) {
-      effectInstances[name as EffectName]?.setState(state);
-    }
+    applyCapturedStatefulEffectStates(states, cfg.layers);
   };
 
   // Apply warmup-origin state before warmup. This is the pre-simulation's state at the

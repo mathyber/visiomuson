@@ -4,13 +4,13 @@ import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
 import { collectLayerText, RENDER_FALLBACK_FONTS } from './fonts.js';
-import { effectInstances, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
+import type { BaseEffect } from '@shared/effects/BaseEffect.js';
+import { getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
+import { pruneStatefulEffectCache, resolveEffectInstanceForDraw } from '@shared/effects/perLayerStatefulEffects.js';
 import { DEFAULT_SPECTRUM_STYLE, renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
-
-const EFFECTS = effectInstances;
 
 export class VisualizerEngine {
   private canvas: HTMLCanvasElement;
@@ -43,6 +43,7 @@ export class VisualizerEngine {
   private timelineMode = false;
   private currentTimeSec = 0;
   private realtime = true;
+  private readonly statefulEffectCache = new Map<string, BaseEffect>();
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -69,6 +70,7 @@ export class VisualizerEngine {
 
   setLayers(layers: Layer[]): void {
     this.layers = layers;
+    pruneStatefulEffectCache(this.statefulEffectCache, layers);
 
     const activeIds = new Set(layers.map(l => l.id));
     for (const id of this.imageCache.keys()) {
@@ -428,7 +430,14 @@ export class VisualizerEngine {
           layerData,
           { ...getEffectSpectrumCommonDefaults(effectName), ...layer.effectSpectrumCommon },
         );
-        EFFECTS[effectName]?.draw(targetCtx as unknown as Ctx2D, tunedData, LW, lh, palette, effectParams);
+        resolveEffectInstanceForDraw(this.statefulEffectCache, layer.id, effectName).draw(
+          targetCtx as unknown as Ctx2D,
+          tunedData,
+          LW,
+          lh,
+          palette,
+          effectParams,
+        );
       }
 
       targetCtx.restore();
@@ -545,7 +554,14 @@ export class VisualizerEngine {
           data,
           { ...getEffectSpectrumCommonDefaults(effectName), ...layer.effectSpectrumCommon },
         );
-        EFFECTS[effectName]?.draw(mCtx as unknown as Ctx2D, tunedData, THUMB_W, THUMB_H, palette, effectParams);
+        resolveEffectInstanceForDraw(this.statefulEffectCache, layer.id, effectName).draw(
+          mCtx as unknown as Ctx2D,
+          tunedData,
+          THUMB_W,
+          THUMB_H,
+          palette,
+          effectParams,
+        );
       }
       mCtx.restore();
     }

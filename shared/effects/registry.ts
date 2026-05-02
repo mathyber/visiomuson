@@ -74,12 +74,15 @@ export const STATEFUL_EFFECT_NAMES: ReadonlySet<EffectName> = new Set(
   effectNames.filter((name) => EFFECT_REGISTRY[name].stateful),
 );
 
-/** Single instances per runtime (main thread / worker / server process). */
+/**
+ * One shared instance per effect type (stateless draws).
+ * Stateful effects must use `createEffectInstance` per layer — see `perLayerStatefulEffects.ts`.
+ */
 export const effectInstances: Record<EffectName, BaseEffect> = Object.fromEntries(
   effectNames.map((name) => [name, new EFFECT_REGISTRY[name].ctor()]),
 ) as Record<EffectName, BaseEffect>;
 
-/** Creates a fresh, isolated effect instance (for previews that must not share state). */
+/** Creates a fresh, isolated effect instance (previews and per-layer stateful draws). */
 export function createEffectInstance(name: EffectName): BaseEffect {
   return new EFFECT_REGISTRY[name].ctor();
 }

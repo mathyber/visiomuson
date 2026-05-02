@@ -1,5 +1,7 @@
 import { getPalette } from './palettes.js';
-import { effectInstances, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
+import type { BaseEffect } from '@shared/effects/BaseEffect.js';
+import { getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
+import { pruneStatefulEffectCache, resolveEffectInstanceForDraw } from '@shared/effects/perLayerStatefulEffects.js';
 import { DEFAULT_SPECTRUM_STYLE, renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { EffectTransform } from './transform.js';
 import { DEFAULT_TRANSFORM } from './transform.js';
@@ -11,7 +13,7 @@ import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransfor
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 
-const EFFECTS = effectInstances;
+const statefulEffectCache = new Map<string, BaseEffect>();
 
 let offscreenCanvas: OffscreenCanvas | null = null;
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
@@ -187,6 +189,8 @@ function renderFrame(): void {
   }
   const fxCtx = postFxCtx!;
 
+  pruneStatefulEffectCache(statefulEffectCache, layers);
+
   // 1. Render background trail + all layers into working canvas (per-layer transforms only)
   wCtx.fillStyle = toRgba(backgroundColor, bgAlpha);
   wCtx.fillRect(0, 0, lw, lh);
@@ -356,7 +360,14 @@ function renderFrame(): void {
         layerAudioData,
         { ...getEffectSpectrumCommonDefaults(effectName), ...layer.effectSpectrumCommon },
       );
-      EFFECTS[effectName]?.draw(targetCtx as unknown as Ctx2D, tunedData, lw, lh, palette, effectParams);
+      resolveEffectInstanceForDraw(statefulEffectCache, layer.id, effectName).draw(
+        targetCtx as unknown as Ctx2D,
+        tunedData,
+        lw,
+        lh,
+        palette,
+        effectParams,
+      );
     }
 
     targetCtx.restore();

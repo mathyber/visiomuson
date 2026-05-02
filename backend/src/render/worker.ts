@@ -209,15 +209,15 @@ function runPreSimulation(
     Array.from({ length: chunks.length }, (): Record<string, EffectState> => ({}))
   );
 
-  // Build sim instances
-  const simInstances = new Map<EffectName, ReturnType<typeof createEffectInstance>>();
+  // One simulation instance per layer so multiple stateful effects of the same type stay isolated.
+  const simInstances = new Map<string, ReturnType<typeof createEffectInstance>>();
   const layerPrevAudio = new Map<string, AudioData>();
   let globalPrevAudio: AudioData | null = null;
   for (const layer of layers) {
     if (layer.layerType !== 'effect' && layer.effect === undefined) continue;
     const eName = (layer.effect ?? '') as EffectName;
-    if (STATEFUL_EFFECT_NAMES.has(eName) && !simInstances.has(eName)) {
-      simInstances.set(eName, createEffectInstance(eName));
+    if (STATEFUL_EFFECT_NAMES.has(eName)) {
+      simInstances.set(layer.id, createEffectInstance(eName));
     }
   }
 
@@ -225,9 +225,14 @@ function runPreSimulation(
     for (const t of targets) {
       if (t.kind !== kind || t.frame !== frame) continue;
       const dst = kind === 'boundary' ? boundaryStates[t.segIdx][t.chunkIdx] : warmupStartStates[t.segIdx][t.chunkIdx];
-      for (const [eName, inst] of simInstances) {
+      for (const layer of layers) {
+        if (layer.layerType !== 'effect' && layer.effect === undefined) continue;
+        const eName = (layer.effect ?? '') as EffectName;
+        if (!STATEFUL_EFFECT_NAMES.has(eName)) continue;
+        const inst = simInstances.get(layer.id);
+        if (!inst) continue;
         const state = inst.getState();
-        if (state) dst[eName] = state;
+        if (state) dst[layer.id] = state;
       }
     }
   };
@@ -244,7 +249,7 @@ function runPreSimulation(
     for (const layer of layers) {
       if (layer.layerType !== 'effect' && layer.effect === undefined) continue;
       const eName = (layer.effect ?? '') as EffectName;
-      const inst = simInstances.get(eName);
+      const inst = simInstances.get(layer.id);
       if (inst) {
         const layerFrameData = hasDistinctLayerAudioSettings(layer, sensitivity, smoothing)
           ? applyAudioSettings(

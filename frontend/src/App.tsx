@@ -489,7 +489,13 @@ export default function App() {
   }, []);
 
   const handleLayerCopy = useCallback((layer: Layer) => {
-    const layerCopy = { ...layer, id: crypto.randomUUID() };
+    const layerCopy: Layer = {
+      ...layer,
+      id: crypto.randomUUID(),
+      customPalette: layer.customPalette ? [...layer.customPalette] : undefined,
+      effectParams: layer.effectParams ? { ...layer.effectParams } : undefined,
+      effectSpectrumCommon: layer.effectSpectrumCommon ? { ...layer.effectSpectrumCommon } : undefined,
+    };
     setLayers(prev => [...prev, layerCopy]);
   }, []);
 

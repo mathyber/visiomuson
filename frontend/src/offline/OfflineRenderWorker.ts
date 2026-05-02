@@ -1,6 +1,8 @@
 import { Muxer, ArrayBufferTarget } from 'webm-muxer';
 import { getPalette } from '../visualizer/palettes.js';
-import { effectInstances, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
+import type { BaseEffect } from '@shared/effects/BaseEffect.js';
+import { getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
+import { pruneStatefulEffectCache, resolveEffectInstanceForDraw } from '@shared/effects/perLayerStatefulEffects.js';
 import { DEFAULT_SPECTRUM_STYLE, renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { EffectTransform } from '../visualizer/transform.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
@@ -48,7 +50,7 @@ type WorkerInMsg = InitMsg | PrerollMsg | FrameMsg | AudioPCMMsg;
 
 // ── Render state ──────────────────────────────────────────────
 
-const EFFECTS = effectInstances;
+const statefulEffectCache = new Map<string, BaseEffect>();
 
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
 let canvas: OffscreenCanvas | null = null;
@@ -197,6 +199,8 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
   }
   const fxCtx = postFxCtx!;
 
+  pruneStatefulEffectCache(statefulEffectCache, layers);
+
   // 1. Render background trail + all layers into working canvas (per-layer transforms only)
   wCtx.fillStyle = toRgba(backgroundColor, bgAlpha);
   wCtx.fillRect(0, 0, LW, lh);
@@ -336,7 +340,14 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
         layerData,
         { ...getEffectSpectrumCommonDefaults(effectName), ...layer.effectSpectrumCommon },
       );
-      EFFECTS[effectName]?.draw(targetCtx as unknown as Ctx2D, tunedData, LW, lh, palette, effectParams);
+      resolveEffectInstanceForDraw(statefulEffectCache, layer.id, effectName).draw(
+        targetCtx as unknown as Ctx2D,
+        tunedData,
+        LW,
+        lh,
+        palette,
+        effectParams,
+      );
     }
 
     targetCtx.restore();
