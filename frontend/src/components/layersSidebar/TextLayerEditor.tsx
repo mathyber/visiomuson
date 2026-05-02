@@ -6,7 +6,6 @@ import { FONTS } from '../../visualizer/fonts.js';
 import { ensureFont } from '../../visualizer/fontLoader.js';
 import type { Layer } from '../../api/client.js';
 import LabeledToggle from '../LabeledToggle.js';
-import { SliderRange } from '../Sidebar.js';
 import { FieldSlider } from '../FieldSlider.js';
 
 interface Props {

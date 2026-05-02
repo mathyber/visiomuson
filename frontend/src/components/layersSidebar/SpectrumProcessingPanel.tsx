@@ -16,7 +16,6 @@ interface Props {
   resetTitle: string;
   schema: Record<string, NumericSchemaEntry>;
   current: Record<string, number>;
-  onResetParam: (key: string, defaultValue: number) => void;
   onChangeParam: (key: string, value: number) => void;
 }
 
@@ -26,7 +25,6 @@ export default function SpectrumProcessingPanel({
   resetTitle,
   schema,
   current,
-  onResetParam,
   onChangeParam,
 }: Props) {
   return (

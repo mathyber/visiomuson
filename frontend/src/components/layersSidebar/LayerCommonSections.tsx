@@ -1,7 +1,7 @@
 import { Palette } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import SidebarSection from '../SidebarSection.js';
-import { SliderRange, SliderSelect, SliderValueWithReset } from '../Sidebar.js';
+import { SliderSelect } from '../Sidebar.js';
 import { AudioSidebarSection } from '../AudioSettings.js';
 import { TransformSidebarSection, CropSidebarSection } from '../Transform.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../../visualizer/transform.js';
