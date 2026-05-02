@@ -21,6 +21,8 @@ export default function MyAudioTab() {
 
   const audioManagerRef = useRef<AudioSourceManager | null>(null);
   const previewLoadGenRef = useRef(0);
+  /** Same track: ignore extra play clicks while `loadUrl`+decode is in flight (`sourceType` is still `none`). */
+  const loadingPreviewIdRef = useRef<string | null>(null);
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
   const [activeFileName, setActiveFileName] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
@@ -79,6 +81,7 @@ export default function MyAudioTab() {
     if (!activeItemId) return;
     if (!items.some((i) => i.id === activeItemId)) {
       void audioManagerRef.current?.stopAll();
+      loadingPreviewIdRef.current = null;
       setActiveItemId(null);
       setActiveFileName(null);
       setCurrentTime(0);
@@ -105,6 +108,12 @@ export default function MyAudioTab() {
         return;
       }
 
+      const previewLoadId = item.id;
+      if (loadingPreviewIdRef.current === previewLoadId) {
+        return;
+      }
+      loadingPreviewIdRef.current = previewLoadId;
+
       setActiveItemId(item.id);
       setActiveFileName(item.fileName);
       setCurrentTime(0);
@@ -122,6 +131,9 @@ export default function MyAudioTab() {
         setActiveFileName(null);
         await am.stopAll();
       } finally {
+        if (loadingPreviewIdRef.current === previewLoadId) {
+          loadingPreviewIdRef.current = null;
+        }
         if (gen === previewLoadGenRef.current) {
           setIsPreviewLoading(false);
         }
