@@ -437,6 +437,16 @@ export default function App() {
     if (am.getState().isPlaying) {
       am.pause();
     } else if (am.getState().sourceType === 'none') {
+      // After a superseded `loadUrl`/`stopAll`, the engine can be `none` while refs still point at project/file audio — do not jump to demo.
+      if (loadedFileRef.current || loadedUrlRef.current || pendingAudioUploadRef.current) {
+        try {
+          await restorePrimaryAudioSource(am, { setTrackNameFromFile: true, clearTrackNameIfNone: true });
+          am.play();
+        } catch {
+          showToast(t('failedToLoadAudio'), 'error');
+        }
+        return;
+      }
       try {
         await am.loadUrl('/demo.mp3');
         demoAudioUrl.current = '/demo.mp3';
@@ -448,7 +458,7 @@ export default function App() {
     } else {
       am.play();
     }
-  }, [t]);
+  }, [t, restorePrimaryAudioSource, showToast]);
 
   const handleVolumeChange = useCallback((v: number) => {
     setIsMuted(false);

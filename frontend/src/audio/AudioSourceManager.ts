@@ -21,6 +21,8 @@ export class AudioSourceManager {
   private sensitivity = DEFAULT_AUDIO_SENSITIVITY;
   private smoothing = DEFAULT_AUDIO_SMOOTHING;
   private beatMinLevel = DEFAULT_BEAT_MIN_LEVEL;
+  /** Bumped on every new file/URL intent and on `stopAll()` so stale async loads cannot commit after a superseding load. */
+  private loadSeq = 0;
 
   private state: PlaybackState = {
     isPlaying: false,
@@ -70,11 +72,30 @@ export class AudioSourceManager {
   }
 
   async loadUrl(url: string): Promise<void> {
-    await this.stopAll();
+    const seq = ++this.loadSeq;
+    await this.privateClearOutput();
+    if (seq !== this.loadSeq) return;
     const ctx = this.ensureContext();
-    const response = await fetch(url);
+    if (seq !== this.loadSeq) return;
+    let response: Response;
+    try {
+      response = await fetch(url);
+    } catch (e) {
+      if (seq !== this.loadSeq) return;
+      throw e;
+    }
+    if (seq !== this.loadSeq) return;
     const arrayBuffer = await response.arrayBuffer();
-    this.audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+    if (seq !== this.loadSeq) return;
+    let decoded: AudioBuffer;
+    try {
+      decoded = await ctx.decodeAudioData(arrayBuffer);
+    } catch (e) {
+      if (seq !== this.loadSeq) return;
+      throw e;
+    }
+    if (seq !== this.loadSeq) return;
+    this.audioBuffer = decoded;
     this.pauseOffset = 0;
     this.state = {
       ...this.state,
@@ -87,11 +108,29 @@ export class AudioSourceManager {
   }
 
   async loadFile(file: File): Promise<void> {
-    await this.stopAll();
+    const seq = ++this.loadSeq;
+    await this.privateClearOutput();
+    if (seq !== this.loadSeq) return;
     const ctx = this.ensureContext();
+    if (seq !== this.loadSeq) return;
 
-    const arrayBuffer = await file.arrayBuffer();
-    this.audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+    let arrayBuffer: ArrayBuffer;
+    try {
+      arrayBuffer = await file.arrayBuffer();
+    } catch (e) {
+      if (seq !== this.loadSeq) return;
+      throw e;
+    }
+    if (seq !== this.loadSeq) return;
+    let decoded: AudioBuffer;
+    try {
+      decoded = await ctx.decodeAudioData(arrayBuffer);
+    } catch (e) {
+      if (seq !== this.loadSeq) return;
+      throw e;
+    }
+    if (seq !== this.loadSeq) return;
+    this.audioBuffer = decoded;
 
     this.pauseOffset = 0;
     this.state = {
@@ -232,6 +271,11 @@ export class AudioSourceManager {
   }
 
   async stopAll(): Promise<void> {
+    this.loadSeq++;
+    await this.privateClearOutput();
+  }
+
+  private async privateClearOutput(): Promise<void> {
     this.stopSourceNode();
     this.stopMicrophone();
     this.stopDisplayAudio();
@@ -317,7 +361,7 @@ export class AudioSourceManager {
   }
 
   destroy(): void {
-    this.stopAll();
+    void this.stopAll();
     this.analyser?.disconnect();
     this.context?.close();
     this.context = null;
