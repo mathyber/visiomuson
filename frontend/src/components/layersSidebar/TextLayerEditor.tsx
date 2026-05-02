@@ -89,6 +89,16 @@ export default function TextLayerEditor({ activeLayer, onLayerChange }: Props) {
           onChange={v => onLayerChange(activeLayer.id, { fontSize: v })}
           getValueString={v => `${v}px`}
         />
+        <FieldSlider
+          label={'textLineHeight'}
+          min={1}
+          max={3}
+          step={0.05}
+          defaultValue={1.25}
+          value={activeLayer.textLineHeight ?? 1.25}
+          onChange={v => onLayerChange(activeLayer.id, { textLineHeight: v })}
+          getValueString={v => `${v.toFixed(2)}×`}
+        />
         <div className="sb-row">
           <button className={`btn-full btn-format${activeLayer.fontWeight === 'bold' ? ' active' : ''}`} title={t('textBold')} style={{ fontWeight: 'bold' }} onClick={() => onLayerChange(activeLayer.id, { fontWeight: activeLayer.fontWeight === 'bold' ? 'normal' : 'bold' })}>B</button>
           <button className={`btn-full btn-format${activeLayer.fontStyle === 'italic' ? ' active' : ''}`} title={t('textItalic')} style={{ fontStyle: 'italic' }} onClick={() => onLayerChange(activeLayer.id, { fontStyle: activeLayer.fontStyle === 'italic' ? 'normal' : 'italic' })}>I</button>

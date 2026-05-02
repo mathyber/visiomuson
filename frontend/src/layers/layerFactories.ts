@@ -1,4 +1,5 @@
 import type { Layer } from '../api/client.js';
+import { DEFAULT_TEXT_FRAME } from '@shared/renderUtils.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import { DEFAULT_SPECTRUM_STYLE, getSpectrumStyleCommonDefaults } from '@shared/spectrum/registry.js';
 
@@ -90,6 +91,7 @@ export function createLayerByType(type: LayerKind): Layer {
       fontWeight: 'normal',
       textColor: '#ffffff',
       textAlign: 'center',
+      textFrame: { ...DEFAULT_TEXT_FRAME },
       pulse: false,
       pulseIntensity: 0.3,
     };

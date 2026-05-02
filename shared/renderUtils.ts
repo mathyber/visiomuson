@@ -3,6 +3,64 @@ import type { AudioData } from './audioData.js';
 
 // ── Minimal layer types ───────────────────────────────────────────────────────
 
+/** Normalized text box within the layer canvas (0..1 on each axis). */
+export interface TextFrame {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+const TEXT_FRAME_MIN = 0.03;
+
+/** Half logical layer width (960/1920 ≈ half Full HD frame width). */
+const DEFAULT_TEXT_FRAME_W = 0.5;
+/** ~3 lines at default editor font 64px and line-height 1.25, normalized like drawText (ref height 1080). */
+const DEFAULT_TEXT_FRAME_H = (3 * 64 * 1.25) / 1080;
+
+/** Centered default: half width, ~three lines tall. */
+export const DEFAULT_TEXT_FRAME: TextFrame = {
+  x: (1 - DEFAULT_TEXT_FRAME_W) / 2,
+  y: (1 - DEFAULT_TEXT_FRAME_H) / 2,
+  w: DEFAULT_TEXT_FRAME_W,
+  h: DEFAULT_TEXT_FRAME_H,
+};
+
+/**
+ * Sanitize optional `textFrame` from API/storage.
+ * Returns `undefined` when absent or unusable.
+ */
+export function normalizeTextFrame(raw: unknown): TextFrame | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const o = raw as Record<string, unknown>;
+  const x = typeof o.x === 'number' && Number.isFinite(o.x) ? o.x : 0;
+  const y = typeof o.y === 'number' && Number.isFinite(o.y) ? o.y : 0;
+  let w = typeof o.w === 'number' && Number.isFinite(o.w) ? o.w : 1;
+  let h = typeof o.h === 'number' && Number.isFinite(o.h) ? o.h : 1;
+  let nx = Math.max(0, Math.min(1, x));
+  let ny = Math.max(0, Math.min(1, y));
+  w = Math.max(TEXT_FRAME_MIN, Math.min(1, w));
+  h = Math.max(TEXT_FRAME_MIN, Math.min(1, h));
+  if (nx + w > 1) nx = Math.max(0, 1 - w);
+  if (ny + h > 1) ny = Math.max(0, 1 - h);
+  return { x: nx, y: ny, w, h };
+}
+
+/** Always returns a valid text box; missing/invalid input → centered default frame. */
+export function resolveTextFrame(raw: unknown): TextFrame {
+  return normalizeTextFrame(raw) ?? DEFAULT_TEXT_FRAME;
+}
+
+const TEXT_LINE_HEIGHT_MIN = 1;
+const TEXT_LINE_HEIGHT_MAX = 3;
+const DEFAULT_TEXT_LINE_HEIGHT = 1.25;
+
+export function resolveTextLineHeight(layer: TextLayerData): number {
+  const v = layer.textLineHeight;
+  if (typeof v !== 'number' || !Number.isFinite(v)) return DEFAULT_TEXT_LINE_HEIGHT;
+  return Math.max(TEXT_LINE_HEIGHT_MIN, Math.min(TEXT_LINE_HEIGHT_MAX, v));
+}
+
 /** Fields used by drawText — structural subset of any Layer type. */
 export interface TextLayerData {
   text?: string;
@@ -17,6 +75,9 @@ export interface TextLayerData {
   textStrokeOpacity?: number;
   textStrokeWidth?: number;
   textAlign?: 'left' | 'center' | 'right';
+  /** Line height as multiple of font size (1 = tight, 1.25 = default, up to ~3). */
+  textLineHeight?: number;
+  textFrame?: TextFrame;
   pulse?: boolean;
   pulseIntensity?: number;
 }
@@ -420,6 +481,83 @@ function buildFontSpec(prefix: string, family: string): string {
   return `${prefix} "${family}", "Roboto", "Noto Sans Symbols", "Noto Sans Symbols 2", sans-serif`;
 }
 
+function measureRunsWidth(c: Ctx2D, line: string, fontPrefix: string, baseFamily: string): number {
+  if (!line) return 0;
+  const runs = buildTextRuns(line, baseFamily);
+  let total = 0;
+  for (const run of runs) {
+    c.font = buildFontSpec(fontPrefix, run.family);
+    total += c.measureText(run.text).width;
+  }
+  return total;
+}
+
+/** Greedy character breaks so each piece fits in `maxWidth` when rendered alone. */
+function breakWordToFittingSegments(
+  c: Ctx2D,
+  word: string,
+  maxWidth: number,
+  fontPrefix: string,
+  fontFamily: string,
+): string[] {
+  const chars = Array.from(word);
+  if (chars.length === 0) return [];
+  const segs: string[] = [];
+  let buf = '';
+  for (const ch of chars) {
+    const next = buf + ch;
+    const wid = measureRunsWidth(c, next, fontPrefix, fontFamily);
+    if (wid <= maxWidth || buf.length === 0) buf = next;
+    else {
+      segs.push(buf);
+      buf = ch;
+    }
+  }
+  if (buf) segs.push(buf);
+  return segs;
+}
+
+/** Split a single-line segment into lines that fit within `maxWidth` (px). */
+function wrapParagraphToLines(
+  c: Ctx2D,
+  paragraph: string,
+  maxWidth: number,
+  fontPrefix: string,
+  fontFamily: string,
+): string[] {
+  if (paragraph === '') return [''];
+  if (!Number.isFinite(maxWidth) || maxWidth <= 4) return [paragraph];
+
+  const words = paragraph.split(/\s+/).filter(w => w.length > 0);
+  if (words.length === 0) return [''];
+
+  const lines: string[] = [];
+  let current = '';
+
+  for (const word of words) {
+    const test = current ? `${current} ${word}` : word;
+    if (measureRunsWidth(c, test, fontPrefix, fontFamily) <= maxWidth) {
+      current = test;
+      continue;
+    }
+    if (current) {
+      lines.push(current);
+      current = '';
+    }
+    if (measureRunsWidth(c, word, fontPrefix, fontFamily) <= maxWidth) {
+      current = word;
+    } else {
+      const segs = breakWordToFittingSegments(c, word, maxWidth, fontPrefix, fontFamily);
+      for (let i = 0; i < segs.length - 1; i += 1) {
+        lines.push(segs[i]!);
+      }
+      current = segs[segs.length - 1] ?? '';
+    }
+  }
+  if (current) lines.push(current);
+  return lines.length > 0 ? lines : [''];
+}
+
 function drawLineWithRuns(
   c: Ctx2D,
   line: string,
@@ -481,6 +619,14 @@ export function drawText(
   const text = layer.text ?? '';
   if (!text) return;
 
+  const tf = resolveTextFrame(layer.textFrame);
+  const fx = tf.x * w;
+  const fy = tf.y * h;
+  const fw = tf.w * w;
+  const fh = tf.h * h;
+  const pulseCx = fx + fw / 2;
+  const pulseCy = fy + fh / 2;
+
   const fontSize = Math.round((layer.fontSize ?? 64) * (h / 1080));
   const fontFamily = resolveRenderableFontFamily(layer.fontFamily);
   const fontParts: string[] = [];
@@ -489,19 +635,38 @@ export function drawText(
   fontParts.push(`${fontSize}px`);
   const fontPrefix = fontParts.join(' ');
 
-  const lines = text.split('\n');
-  const lineHeight = fontSize * 1.25;
+  const pad = Math.min(fw * 0.04, Math.max(2, fontSize * 0.12));
+  const innerW = Math.max(1, fw - 2 * pad);
+  const innerFx = fx + pad;
   const textAlign = layer.textAlign ?? 'center';
+  const anchorX = textAlign === 'left'
+    ? innerFx
+    : textAlign === 'right'
+      ? innerFx + innerW
+      : innerFx + innerW / 2;
 
-  const x = w / 2;
-  const y = h / 2;
+  const paragraphs = text.split('\n');
+  const lines: string[] = [];
+  for (const p of paragraphs) {
+    const wrapped = wrapParagraphToLines(c, p, innerW, fontPrefix, fontFamily);
+    lines.push(...wrapped);
+  }
+
+  const lineHeight = fontSize * resolveTextLineHeight(layer);
+  const x = anchorX;
+  const y = fy + fh / 2;
+
+  c.save();
+  c.beginPath();
+  c.rect(fx, fy, fw, fh);
+  c.clip();
 
   const pulseScale = computePulseScale(audioData, layer.pulseIntensity ?? 0.3, layer.pulse);
   if (pulseScale !== 1) {
     c.save();
-    c.translate(x, y);
+    c.translate(pulseCx, pulseCy);
     c.scale(pulseScale, pulseScale);
-    c.translate(-x, -y);
+    c.translate(-pulseCx, -pulseCy);
   }
 
   c.textAlign = textAlign;
@@ -557,6 +722,8 @@ export function drawText(
   }
 
   if (pulseScale !== 1) c.restore();
+
+  c.restore();
 }
 
 const SHAPE_REPEAT_MAX = 1000;

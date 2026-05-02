@@ -3097,6 +3097,11 @@ select:focus {
   height: 1px;
 }
 
+.overlay-text-frame {
+  border: 2px dashed rgba(94, 234, 212, 0.9);
+  background: rgba(94, 234, 212, 0.06);
+}
+
 /* ── sb-slider-label full width ── */
 .sb-slider-label--full {
   flex: 1;

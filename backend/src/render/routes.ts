@@ -25,6 +25,7 @@ import {
 import { evaluateServerRenderPreflight } from '@shared/renderPreflight.js';
 import { normalizeRenderRange } from '@shared/renderRange.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_MIN_LEVEL } from '@shared/audioDefaults.js';
+import { resolveTextFrame } from '@shared/renderUtils.js';
 import { applyStorageDelta, checkStorageQuota, estimateRenderOutputBytes, getFileSizeBytes } from '../storage/stats.js';
 
 const OUTPUT_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -183,6 +184,10 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
           textAlign: (['left', 'center', 'right'] as const).includes(l.textAlign as 'left')
             ? l.textAlign as 'left' | 'center' | 'right'
             : 'center' as const,
+          textLineHeight: typeof l.textLineHeight === 'number' && Number.isFinite(l.textLineHeight)
+            ? Math.max(1, Math.min(3, l.textLineHeight))
+            : 1.25,
+          textFrame: resolveTextFrame(l.textFrame),
           pulse: typeof l.pulse === 'boolean' ? l.pulse : false,
           pulseIntensity: typeof l.pulseIntensity === 'number' ? l.pulseIntensity : 0.3,
         };

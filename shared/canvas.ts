@@ -43,5 +43,6 @@ export interface Ctx2D {
   textBaseline: string;
   font: string;
   rect(x: number, y: number, w: number, h: number): void;
+  clip(): void;
   drawImage: any;
 }

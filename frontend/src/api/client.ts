@@ -452,6 +452,10 @@ export interface Layer {
   textStrokeOpacity?: number;  // 0..1, default 1
   textStrokeWidth?: number;    // in "1080p units", default 3
   textAlign?: 'left' | 'center' | 'right';
+  /** Line height as multiple of font size (1–3, default 1.25). */
+  textLineHeight?: number;
+  /** Optional box for text layout (fractions of layer width/height, 0..1). Omit for legacy full-canvas text. */
+  textFrame?: { x: number; y: number; w: number; h: number };
   // Shape fields
   shapeKind?: 'rect' | 'ellipse' | 'line' | 'polygon' | 'heart' | 'star';
   shapeStyle?: {

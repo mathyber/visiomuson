@@ -3,6 +3,8 @@ import type { Layer } from '../api/client.js';
 import type { EffectTransform } from '../visualizer/transform.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import { parseRatio } from './CanvasArea.js';
+import { useT } from '../i18n/index.js';
+import { resolveTextFrame } from '@shared/renderUtils.js';
 
 interface Props {
   layer: Layer;
@@ -14,7 +16,8 @@ interface Props {
 }
 
 export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTransform, onTransformChange, onLayerChange }: Props) {
-  const t = layer.transform ?? DEFAULT_TRANSFORM;
+  const { t } = useT();
+  const tr = layer.transform ?? DEFAULT_TRANSFORM;
   const gt = globalTransform;
   const [rW, rH] = parseRatio(aspectRatio) ?? [16, 9];
 
@@ -22,10 +25,10 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
   const lh = Math.round(LW * rH / rW);
   const scaleF = canvasSize.width / LW;
 
-  const ox = (t.offsetX / 100) * (LW / 2);
-  const oy = (t.offsetY / 100) * (lh / 2);
-  const sx = Math.abs(t.scale * t.scaleX);
-  const sy = Math.abs(t.scale * t.scaleY);
+  const ox = (tr.offsetX / 100) * (LW / 2);
+  const oy = (tr.offsetY / 100) * (lh / 2);
+  const sx = Math.abs(tr.scale * tr.scaleX);
+  const sy = Math.abs(tr.scale * tr.scaleY);
 
   const cx = (LW / 2 + ox) * scaleF;
   const cy = (lh / 2 + oy) * scaleF;
@@ -43,10 +46,14 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
   const cropT = ct * elH;
   const cropW = (1 - cl - cr) * elW;
   const cropH = (1 - ct - cb) * elH;
-  const mirrorSignX = t.mirrorX ? -1 : 1;
-  const mirrorSignY = t.mirrorY ? -1 : 1;
-  const cropCenterLocalX = t.mirrorX ? elW - (cropL + cropW / 2) : cropL + cropW / 2;
-  const cropCenterLocalY = t.mirrorY ? elH - (cropT + cropH / 2) : cropT + cropH / 2;
+  const mirrorSignX = tr.mirrorX ? -1 : 1;
+  const mirrorSignY = tr.mirrorY ? -1 : 1;
+  const cropCenterLocalX = tr.mirrorX ? elW - (cropL + cropW / 2) : cropL + cropW / 2;
+  const cropCenterLocalY = tr.mirrorY ? elH - (cropT + cropH / 2) : cropT + cropH / 2;
+
+  const isTextLayer = layer.layerType === 'text' || layer.text !== undefined;
+  const textFrameResolved = isTextLayer ? resolveTextFrame(layer.textFrame) : null;
+  const TF_MIN = 0.03;
   const [snapX, setSnapX] = useState(false);
   const [snapY, setSnapY] = useState(false);
   const cropBoxRef = useRef<HTMLDivElement | null>(null);
@@ -57,8 +64,8 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     e.stopPropagation();
     const startX = e.clientX;
     const startY = e.clientY;
-    const startOffX = t.offsetX;
-    const startOffY = t.offsetY;
+    const startOffX = tr.offsetX;
+    const startOffY = tr.offsetY;
     const w = canvasSize.width;
     const h = canvasSize.height;
     const SNAP_PX = 8;
@@ -97,7 +104,7 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
-  }, [t.offsetX, t.offsetY, canvasSize.width, canvasSize.height, elW, elH, cropCenterLocalX, cropCenterLocalY, onTransformChange]);
+  }, [tr.offsetX, tr.offsetY, canvasSize.width, canvasSize.height, elW, elH, cropCenterLocalX, cropCenterLocalY, onTransformChange]);
 
   const handleCropMouseDown = useCallback((e: React.MouseEvent, side: 'left' | 'right' | 'top' | 'bottom') => {
     if (e.button !== 0) return;
@@ -107,7 +114,7 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     const startY = e.clientY;
     const startCl = cl, startCr = cr, startCt = ct, startCb = cb;
     const w = elW, h = elH;
-    const rot = (t.rotation * Math.PI) / 180;
+    const rot = (tr.rotation * Math.PI) / 180;
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
 
@@ -132,7 +139,7 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
-  }, [cl, cr, ct, cb, elW, elH, t.rotation, mirrorSignX, mirrorSignY, onLayerChange]);
+  }, [cl, cr, ct, cb, elW, elH, tr.rotation, mirrorSignX, mirrorSignY, onLayerChange]);
 
   const handleScaleCornerMouseDown = useCallback((e: React.MouseEvent, hSide: 'left' | 'right', vSide: 'top' | 'bottom') => {
     if (e.button !== 0) return;
@@ -140,11 +147,11 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     e.stopPropagation();
     const startX = e.clientX;
     const startY = e.clientY;
-    const startScaleX = t.scaleX;
-    const startScaleY = t.scaleY;
+    const startScaleX = tr.scaleX;
+    const startScaleY = tr.scaleY;
     const w = elW;
     const h = elH;
-    const rot = (t.rotation * Math.PI) / 180;
+    const rot = (tr.rotation * Math.PI) / 180;
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
     const clampScale = (v: number) => Math.max(0.01, Math.min(4, v));
@@ -179,7 +186,7 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
-  }, [t.scaleX, t.scaleY, t.rotation, elW, elH, mirrorSignX, mirrorSignY, onTransformChange]);
+  }, [tr.scaleX, tr.scaleY, tr.rotation, elW, elH, mirrorSignX, mirrorSignY, onTransformChange]);
 
   const handleRotateMouseDown = useCallback((e: React.MouseEvent) => {
     if (e.button !== 0) return;
@@ -190,7 +197,7 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
     const startAngle = Math.atan2(e.clientY - cy, e.clientX - cx);
-    const startRot = t.rotation;
+    const startRot = tr.rotation;
 
     const onMove = (ev: MouseEvent) => {
       const angle = Math.atan2(ev.clientY - cy, ev.clientX - cx);
@@ -203,13 +210,183 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
-  }, [t.rotation, onTransformChange]);
+  }, [tr.rotation, onTransformChange]);
 
   const handleCropReset = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     onLayerChange({ cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 });
   }, [onLayerChange]);
+
+  const handleTextFrameMoveMouseDown = useCallback((e: React.MouseEvent) => {
+    if (e.button !== 0 || !isTextLayer) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startMx = e.clientX;
+    const startMy = e.clientY;
+    const startTf = { ...resolveTextFrame(layer.textFrame) };
+    const rot = (tr.rotation * Math.PI) / 180;
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+
+    const onMove = (ev: MouseEvent) => {
+      const dx = ev.clientX - startMx;
+      const dy = ev.clientY - startMy;
+      const localDx = (dx * cos + dy * sin) * mirrorSignX;
+      const localDy = (-dx * sin + dy * cos) * mirrorSignY;
+      const dnx = localDx / elW;
+      const dny = localDy / elH;
+      const nx = Math.max(0, Math.min(1 - startTf.w, startTf.x + dnx));
+      const ny = Math.max(0, Math.min(1 - startTf.h, startTf.y + dny));
+      onLayerChange({ textFrame: { ...startTf, x: nx, y: ny } });
+    };
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }, [isTextLayer, layer.textFrame, elW, elH, tr.rotation, mirrorSignX, mirrorSignY, onLayerChange]);
+
+  const handleTextFrameEdgeMouseDown = useCallback((e: React.MouseEvent, side: 'left' | 'right' | 'top' | 'bottom') => {
+    if (e.button !== 0 || !isTextLayer) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startMx = e.clientX;
+    const startMy = e.clientY;
+    const startTf = { ...resolveTextFrame(layer.textFrame) };
+    const rot = (tr.rotation * Math.PI) / 180;
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+
+    const onMove = (ev: MouseEvent) => {
+      const dx = ev.clientX - startMx;
+      const dy = ev.clientY - startMy;
+      const localDx = (dx * cos + dy * sin) * mirrorSignX;
+      const localDy = (-dx * sin + dy * cos) * mirrorSignY;
+      const dnx = localDx / elW;
+      const dny = localDy / elH;
+      let { x, y, w, h } = startTf;
+      if (side === 'left') {
+        let nx = x + dnx;
+        let nw = w - dnx;
+        if (nw < TF_MIN) {
+          nx = x + w - TF_MIN;
+          nw = TF_MIN;
+        }
+        if (nx < 0) {
+          nw += nx;
+          nx = 0;
+        }
+        onLayerChange({ textFrame: { x: nx, y, w: nw, h } });
+      } else if (side === 'right') {
+        let nw = Math.max(TF_MIN, Math.min(1 - x, w + dnx));
+        onLayerChange({ textFrame: { x, y, w: nw, h } });
+      } else if (side === 'top') {
+        let ny = y + dny;
+        let nh = h - dny;
+        if (nh < TF_MIN) {
+          ny = y + h - TF_MIN;
+          nh = TF_MIN;
+        }
+        if (ny < 0) {
+          nh += ny;
+          ny = 0;
+        }
+        onLayerChange({ textFrame: { x, y, w, h: nh } });
+      } else {
+        let nh = Math.max(TF_MIN, Math.min(1 - y, h + dny));
+        onLayerChange({ textFrame: { x, y, w, h: nh } });
+      }
+    };
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }, [isTextLayer, layer.textFrame, elW, elH, tr.rotation, mirrorSignX, mirrorSignY, onLayerChange, TF_MIN]);
+
+  const handleTextFrameCornerMouseDown = useCallback((e: React.MouseEvent, hSide: 'left' | 'right', vSide: 'top' | 'bottom') => {
+    if (e.button !== 0 || !isTextLayer) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startMx = e.clientX;
+    const startMy = e.clientY;
+    const startTf = { ...resolveTextFrame(layer.textFrame) };
+    const rot = (tr.rotation * Math.PI) / 180;
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+
+    const onMove = (ev: MouseEvent) => {
+      const dx = ev.clientX - startMx;
+      const dy = ev.clientY - startMy;
+      const localDx = (dx * cos + dy * sin) * mirrorSignX;
+      const localDy = (-dx * sin + dy * cos) * mirrorSignY;
+      const dnx = localDx / elW;
+      const dny = localDy / elH;
+      const { x: sx, y: sy, w: sw, h: sh } = startTf;
+      if (hSide === 'right' && vSide === 'bottom') {
+        const nw = Math.max(TF_MIN, Math.min(1 - sx, sw + dnx));
+        const nh = Math.max(TF_MIN, Math.min(1 - sy, sh + dny));
+        onLayerChange({ textFrame: { x: sx, y: sy, w: nw, h: nh } });
+      } else if (hSide === 'left' && vSide === 'bottom') {
+        let nx = sx + dnx;
+        let nw = sw - dnx;
+        let nh = Math.max(TF_MIN, Math.min(1 - sy, sh + dny));
+        if (nw < TF_MIN) {
+          nx = sx + sw - TF_MIN;
+          nw = TF_MIN;
+        }
+        if (nx < 0) {
+          nw += nx;
+          nx = 0;
+        }
+        onLayerChange({ textFrame: { x: nx, y: sy, w: nw, h: nh } });
+      } else if (hSide === 'right' && vSide === 'top') {
+        let ny = sy + dny;
+        let nh = sh - dny;
+        let nw = Math.max(TF_MIN, Math.min(1 - sx, sw + dnx));
+        if (nh < TF_MIN) {
+          ny = sy + sh - TF_MIN;
+          nh = TF_MIN;
+        }
+        if (ny < 0) {
+          nh += ny;
+          ny = 0;
+        }
+        onLayerChange({ textFrame: { x: sx, y: ny, w: nw, h: nh } });
+      } else {
+        let nx = sx + dnx;
+        let ny = sy + dny;
+        let nw = sw - dnx;
+        let nh = sh - dny;
+        if (nw < TF_MIN) {
+          nx = sx + sw - TF_MIN;
+          nw = TF_MIN;
+        }
+        if (nh < TF_MIN) {
+          ny = sy + sh - TF_MIN;
+          nh = TF_MIN;
+        }
+        if (nx < 0) {
+          nw += nx;
+          nx = 0;
+        }
+        if (ny < 0) {
+          nh += ny;
+          ny = 0;
+        }
+        onLayerChange({ textFrame: { x: nx, y: ny, w: nw, h: nh } });
+      }
+    };
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }, [isTextLayer, layer.textFrame, elW, elH, tr.rotation, mirrorSignX, mirrorSignY, onLayerChange, TF_MIN]);
 
   if (canvasSize.width === 0 || canvasSize.height === 0) return null;
 
@@ -227,6 +404,19 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
   const HANDLE_CORNER = 12;
   const ROTATE_SIZE = 12;
   const ROTATE_OFFSET = 18;
+  const TF_CORNER = 10;
+  const TF_LONG = 22;
+  const TF_SHORT = 7;
+  const TF_OFF = 3;
+
+  const tfPx = textFrameResolved
+    ? {
+        left: textFrameResolved.x * elW,
+        top: textFrameResolved.y * elH,
+        w: textFrameResolved.w * elW,
+        h: textFrameResolved.h * elH,
+      }
+    : null;
 
   const handleStyle = (cursor: string): React.CSSProperties => ({
     position: 'absolute',
@@ -250,6 +440,17 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
     zIndex: 2,
   };
 
+  const textFrameHandleStyle = (cursor: string): React.CSSProperties => ({
+    position: 'absolute',
+    background: 'rgba(94, 234, 212, 0.95)',
+    borderRadius: 2,
+    cursor,
+    pointerEvents: 'auto',
+    boxShadow: '0 1px 4px rgba(0,0,0,0.55)',
+    zIndex: 4,
+    border: '1px solid rgba(15, 23, 42, 0.35)',
+  });
+
   return (
     <div className="overlay-root">
       {snapX && <div className="overlay-snap-line overlay-snap-line--v" />}
@@ -271,7 +472,7 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
           top: boxTop,
           width: elW,
           height: elH,
-          transform: `rotate(${t.rotation}deg) scaleX(${mirrorSignX}) scaleY(${mirrorSignY})`,
+          transform: `rotate(${tr.rotation}deg) scaleX(${mirrorSignX}) scaleY(${mirrorSignY})`,
           transformOrigin: 'center center',
           boxSizing: 'border-box',
           pointerEvents: 'auto',
@@ -443,6 +644,115 @@ export default function LayerOverlay({ layer, canvasSize, aspectRatio, globalTra
           onMouseDown={(e) => handleCropMouseDown(e, 'bottom')}
           title="Crop bottom"
         />
+
+        {tfPx && (
+          <>
+            <div
+              className="overlay-text-frame"
+              style={{
+                position: 'absolute',
+                left: tfPx.left,
+                top: tfPx.top,
+                width: tfPx.w,
+                height: tfPx.h,
+                boxSizing: 'border-box',
+                cursor: 'move',
+                pointerEvents: 'auto',
+                zIndex: 3,
+              }}
+              onMouseDown={handleTextFrameMoveMouseDown}
+              title={t('textFrameOverlayMove')}
+            />
+            <div
+              style={{
+                ...textFrameHandleStyle('nwse-resize'),
+                left: tfPx.left - TF_CORNER / 2,
+                top: tfPx.top - TF_CORNER / 2,
+                width: TF_CORNER,
+                height: TF_CORNER,
+              }}
+              onMouseDown={(e) => handleTextFrameCornerMouseDown(e, 'left', 'top')}
+              title={t('textFrameOverlayResize')}
+            />
+            <div
+              style={{
+                ...textFrameHandleStyle('nesw-resize'),
+                left: tfPx.left + tfPx.w - TF_CORNER / 2,
+                top: tfPx.top - TF_CORNER / 2,
+                width: TF_CORNER,
+                height: TF_CORNER,
+              }}
+              onMouseDown={(e) => handleTextFrameCornerMouseDown(e, 'right', 'top')}
+              title={t('textFrameOverlayResize')}
+            />
+            <div
+              style={{
+                ...textFrameHandleStyle('nesw-resize'),
+                left: tfPx.left - TF_CORNER / 2,
+                top: tfPx.top + tfPx.h - TF_CORNER / 2,
+                width: TF_CORNER,
+                height: TF_CORNER,
+              }}
+              onMouseDown={(e) => handleTextFrameCornerMouseDown(e, 'left', 'bottom')}
+              title={t('textFrameOverlayResize')}
+            />
+            <div
+              style={{
+                ...textFrameHandleStyle('nwse-resize'),
+                left: tfPx.left + tfPx.w - TF_CORNER / 2,
+                top: tfPx.top + tfPx.h - TF_CORNER / 2,
+                width: TF_CORNER,
+                height: TF_CORNER,
+              }}
+              onMouseDown={(e) => handleTextFrameCornerMouseDown(e, 'right', 'bottom')}
+              title={t('textFrameOverlayResize')}
+            />
+            <div
+              style={{
+                ...textFrameHandleStyle('ew-resize'),
+                left: tfPx.left - TF_OFF,
+                top: tfPx.top + tfPx.h / 2 - TF_LONG / 2,
+                width: TF_SHORT,
+                height: TF_LONG,
+              }}
+              onMouseDown={(e) => handleTextFrameEdgeMouseDown(e, 'left')}
+              title={t('textFrameOverlayResize')}
+            />
+            <div
+              style={{
+                ...textFrameHandleStyle('ew-resize'),
+                left: tfPx.left + tfPx.w - TF_OFF,
+                top: tfPx.top + tfPx.h / 2 - TF_LONG / 2,
+                width: TF_SHORT,
+                height: TF_LONG,
+              }}
+              onMouseDown={(e) => handleTextFrameEdgeMouseDown(e, 'right')}
+              title={t('textFrameOverlayResize')}
+            />
+            <div
+              style={{
+                ...textFrameHandleStyle('ns-resize'),
+                left: tfPx.left + tfPx.w / 2 - TF_LONG / 2,
+                top: tfPx.top - TF_OFF,
+                width: TF_LONG,
+                height: TF_SHORT,
+              }}
+              onMouseDown={(e) => handleTextFrameEdgeMouseDown(e, 'top')}
+              title={t('textFrameOverlayResize')}
+            />
+            <div
+              style={{
+                ...textFrameHandleStyle('ns-resize'),
+                left: tfPx.left + tfPx.w / 2 - TF_LONG / 2,
+                top: tfPx.top + tfPx.h - TF_OFF,
+                width: TF_LONG,
+                height: TF_SHORT,
+              }}
+              onMouseDown={(e) => handleTextFrameEdgeMouseDown(e, 'bottom')}
+              title={t('textFrameOverlayResize')}
+            />
+          </>
+        )}
       </div>
       </div>
     </div>

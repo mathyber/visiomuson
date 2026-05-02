@@ -38,6 +38,8 @@ export interface Layer {
   textStrokeOpacity?: number;  // 0..1, default 1
   textStrokeWidth?: number;    // in "1080p units", default 3
   textAlign?: 'left' | 'center' | 'right';
+  textLineHeight?: number;
+  textFrame?: { x: number; y: number; w: number; h: number };
   // Shape fields
   shapeKind?: 'rect' | 'ellipse' | 'line' | 'polygon' | 'heart' | 'star';
   shapeStyle?: {

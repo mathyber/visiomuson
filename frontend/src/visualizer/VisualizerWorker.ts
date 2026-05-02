@@ -9,7 +9,7 @@ import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { buildGoogleFontCssRequestUrl, collectLayerText, getFontDef, parseWoff2Url, RENDER_FALLBACK_FONTS } from './fonts.js';
 import { buildFontTextHint } from '@shared/fontTextHint.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, resolveTextFrame, resolveTextLineHeight } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 
@@ -52,7 +52,7 @@ function textCacheKey(layer: Layer, lh: number): string {
     layer.textColor, layer.textDecoration,
     layer.textStrokeEnabled, layer.textStrokeColor,
     layer.textStrokeOpacity, layer.textStrokeWidth,
-    layer.textAlign, loadedFonts.has(fontFamily), lh,
+    layer.textAlign, resolveTextLineHeight(layer), resolveTextFrame(layer.textFrame), loadedFonts.has(fontFamily), lh,
   ]);
 }
 
