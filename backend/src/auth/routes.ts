@@ -13,6 +13,7 @@ import { deleteUserAccountData } from './userDeletion.js';
 import { formatBanErrorMessage, isUserBlockedNow, normalizeBanState } from './userAccess.js';
 import { config } from '../config.js';
 import { audioContentTypeForExt } from '../uploads/audioValidation.js';
+import { resolveProjectAudioDiskPath } from '../projects/projectAudio.js';
 
 const TOKEN_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
 const ONE_MINUTE_MS = 60 * 1000;
@@ -407,7 +408,7 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
         id: projects.id,
         name: projects.name,
         audioFileName: projects.audioFileName,
-        audioPath: projects.audioPath,
+        audioAssetId: projects.audioAssetId,
         thumbnailPath: projects.thumbnailPath,
         settings: projects.settings,
         createdAt: projects.createdAt,
@@ -418,11 +419,18 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
       .all();
 
     const projectsPayload: ExportProjectPayload[] = userProjects.map((project) => {
-      const audioSize = safeFileSize(project.audioPath);
+      const audioDiskPath = resolveProjectAudioDiskPath({
+        audioAssetId: project.audioAssetId,
+      });
+      const audioSize = safeFileSize(audioDiskPath);
       const thumbnailSize = safeFileSize(project.thumbnailPath);
-      const audioExt = extname(project.audioPath ?? '');
+      const audioExt = extname(audioDiskPath ?? '');
       const audioFileName = project.audioFileName
         ?? (audioExt ? `audio${audioExt}` : 'audio.bin');
+
+      const audioDownloadPath = project.audioAssetId
+        ? `/api/audio-assets/${project.audioAssetId}/stream`
+        : '';
 
       return {
         id: project.id,
@@ -434,7 +442,7 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
           fileName: audioFileName,
           sizeBytes: audioSize,
           contentType: audioContentTypeForExt(audioExt),
-          downloadPath: `/api/projects/${project.id}/audio`,
+          downloadPath: audioDownloadPath,
         },
         thumbnail: thumbnailSize === null ? null : {
           fileName: 'thumbnail.jpg',

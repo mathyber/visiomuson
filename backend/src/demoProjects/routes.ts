@@ -5,6 +5,7 @@ import { basename, extname, join } from 'path';
 import { db } from '../db/client.js';
 import { projects, users } from '../db/schema.js';
 import { config } from '../config.js';
+import { resolveProjectAudioDiskPath } from '../projects/projectAudio.js';
 
 interface DemoProjectSettings {
   layers?: Array<Record<string, unknown>>;
@@ -50,7 +51,7 @@ export default async function demoProjectRoutes(app: FastifyInstance): Promise<v
       id: project.id,
       name: project.name,
       audioFileName: project.audioFileName,
-      audioUrl: project.audioPath ? `/api/demo-projects/${project.id}/audio` : undefined,
+      audioUrl: project.audioAssetId ? `/api/demo-projects/${project.id}/audio` : undefined,
       thumbnailUrl: project.thumbnailPath ? `/api/demo-projects/${project.id}/thumbnail` : undefined,
       settings,
       createdAt: project.createdAt,
@@ -61,12 +62,13 @@ export default async function demoProjectRoutes(app: FastifyInstance): Promise<v
   app.get<{ Params: { id: string } }>('/:id/audio', async (request, reply) => {
     const project = findDemoProject(request.params.id);
     if (!project) return reply.status(404).send({ error: 'Project not found' });
-    if (!project.audioPath || !existsSync(project.audioPath)) return reply.status(404).send({ error: 'Audio not found' });
+    const diskPath = resolveProjectAudioDiskPath({ audioAssetId: project.audioAssetId });
+    if (!diskPath || !existsSync(diskPath)) return reply.status(404).send({ error: 'Audio not found' });
 
-    const stream = createReadStream(project.audioPath);
+    const stream = createReadStream(diskPath);
     stream.on('error', () => {});
     return reply
-      .header('Content-Type', audioContentTypeForExt(extname(project.audioPath)))
+      .header('Content-Type', audioContentTypeForExt(extname(diskPath)))
       .header('Cache-Control', 'public, max-age=600')
       .send(stream);
   });
@@ -109,7 +111,7 @@ function findDemoProject(id: string) {
       userId: projects.userId,
       name: projects.name,
       audioFileName: projects.audioFileName,
-      audioPath: projects.audioPath,
+      audioAssetId: projects.audioAssetId,
       thumbnailPath: projects.thumbnailPath,
       settings: projects.settings,
       createdAt: projects.createdAt,

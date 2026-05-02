@@ -12,7 +12,13 @@ import Sidebar from './components/Sidebar.js';
 import LayersSidebar from './components/LayersSidebar.js';
 import CanvasArea, { type AspectRatio, type PreviewWidth } from './components/CanvasArea.js';
 import { useAuth } from './auth/AuthContext.js';
-import { api, type Project, type Layer } from './api/client.js';
+import {
+  api,
+  type Project,
+  type Layer,
+  type UserAudioListItem,
+  projectAudioSelectionKey,
+} from './api/client.js';
 import { useToast } from './components/Toast.js';
 import ProjectTopBarActions from './components/ProjectTopBarActions.js';
 import { TopBarSlot } from './components/TopBarSlotContext.js';
@@ -36,6 +42,7 @@ import {
   type RecordQuality,
 } from './render/exportOptions.js';
 import { createDefaultSpectrumLayer, createLayerByType, type LayerKind } from './layers/layerFactories.js';
+import { readMlVolume, writeMlVolume } from './utils/mlVolumeStorage.js';
 
 const HISTORY_MAX = 50;
 
@@ -82,10 +89,7 @@ export default function App() {
   const { isOpen: rightSidebarOpen, toggle: toggleRightSidebar } = usePersistentSidebarState('sidebar-right');
   // Visual settings
   const [layers, setLayers] = useState<Layer[]>([createDefaultSpectrumLayer()]);
-  const [volume, setVolume] = useState(() => {
-    const saved = localStorage.getItem('ml_volume');
-    return saved !== null ? parseFloat(saved) : 1;
-  });
+  const [volume, setVolume] = useState(() => readMlVolume());
   const [isMuted, setIsMuted] = useState(false);
   const [sensitivity, setSensitivity] = useState(DEFAULT_AUDIO_SENSITIVITY);
   const [smoothing, setSmoothing] = useState(DEFAULT_AUDIO_SMOOTHING);
@@ -121,6 +125,12 @@ export default function App() {
   const [isProjectAudioLoading, setIsProjectAudioLoading] = useState(false);
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [layerTemplatePickerOpen, setLayerTemplatePickerOpen] = useState(false);
+  const [accountAudioItems, setAccountAudioItems] = useState<UserAudioListItem[]>([]);
+  const [accountAudioListLoading, setAccountAudioListLoading] = useState(false);
+  const accountAudioListFetchedRef = useRef(false);
+  const accountAudioLoadInFlightRef = useRef(false);
+  /** Picked from account library but not yet written to the project on the server (cleared on load / save / reset). */
+  const [pendingAccountAudioAssetId, setPendingAccountAudioAssetId] = useState<string | null>(null);
   const isDemoModeRef = useRef(false);
   useEffect(() => { isDemoModeRef.current = isDemoMode; }, [isDemoMode]);
 
@@ -167,6 +177,33 @@ export default function App() {
   const canEditDemoProject = user?.role === 'admin';
 
   useEffect(() => {
+    if (!user || isDemoMode) {
+      setAccountAudioItems([]);
+      accountAudioListFetchedRef.current = false;
+    }
+  }, [user, isDemoMode]);
+
+  const requestAccountAudioList = useCallback(() => {
+    if (!user || isDemoMode) return;
+    if (accountAudioListFetchedRef.current || accountAudioLoadInFlightRef.current) return;
+    accountAudioLoadInFlightRef.current = true;
+    setAccountAudioListLoading(true);
+    void api.audioAssets
+      .list()
+      .then((res) => {
+        setAccountAudioItems(res.items);
+        accountAudioListFetchedRef.current = true;
+      })
+      .catch(() => {
+        setAccountAudioItems([]);
+      })
+      .finally(() => {
+        accountAudioLoadInFlightRef.current = false;
+        setAccountAudioListLoading(false);
+      });
+  }, [user, isDemoMode]);
+
+  useEffect(() => {
     if (authLoading) return;
     if (user?.emailVerified === false && user.role !== 'admin') {
       navigate('/app?tab=profile', { replace: true });
@@ -211,8 +248,7 @@ export default function App() {
     audioManagerRef.current = am;
     setAudioManager(am);
 
-    const savedVolume = localStorage.getItem('ml_volume');
-    if (savedVolume !== null) am.setVolume(parseFloat(savedVolume));
+    am.setVolume(readMlVolume());
 
     am.on('statechange', (state) => {
       setIsPlaying(state.isPlaying);
@@ -309,6 +345,7 @@ export default function App() {
       loadedUrlRef.current = null;
       loadedUrlTrackNameRef.current = '';
       pendingAudioUploadRef.current = file;
+      setPendingAccountAudioAssetId(null);
       markDirty();
       demoAudioUrl.current = null;
       setTrackName(file.name.replace(/\.[^/.]+$/, ''));
@@ -417,7 +454,7 @@ export default function App() {
     setIsMuted(false);
     audioManagerRef.current?.setVolume(v);
     setVolume(v);
-    localStorage.setItem('ml_volume', String(v));
+    writeMlVolume(v);
   }, []);
 
   const handleMuteToggle = useCallback(() => {
@@ -629,7 +666,8 @@ export default function App() {
       currentProject?.id &&
       currentProject.audioFileName &&
       !pendingAudioUploadRef.current &&
-      !demoAudioUrl.current
+      !demoAudioUrl.current &&
+      !(pendingAccountAudioAssetId && pendingAccountAudioAssetId !== currentProject.audioAssetId)
     ),
     projectName,
     untitledProjectName: t('untitledProject'),
@@ -718,14 +756,15 @@ export default function App() {
     resetForExternalState();
     // Restore audio from server if available
     pendingAudioUploadRef.current = null;
+    setPendingAccountAudioAssetId(null);
     loadedFileRef.current = null;
     loadedUrlRef.current = null;
     loadedUrlTrackNameRef.current = '';
     setIsProjectAudioLoading(false);
     if (project.audioFileName) {
       const am = audioManagerRef.current;
-      if (am) {
-        const url = project.audioUrl ?? `/api/projects/${project.id}/audio`;
+      const url = project.audioUrl;
+      if (am && url) {
         const name = project.audioFileName.replace(/\.[^/.]+$/, '');
         loadedUrlRef.current = url;
         loadedUrlTrackNameRef.current = name;
@@ -742,6 +781,10 @@ export default function App() {
           .finally(() => {
             setIsProjectAudioLoading(false);
           });
+      } else {
+        demoAudioUrl.current = null;
+        setTrackName('');
+        setIsProjectAudioLoading(false);
       }
     } else {
       demoAudioUrl.current = null;
@@ -749,6 +792,42 @@ export default function App() {
       setIsProjectAudioLoading(false);
     }
   }, [applyVisualSnapshot, resetForExternalState]);
+
+  const handleSelectAccountAudio = useCallback(async (item: UserAudioListItem) => {
+    if (!user) {
+      showToast(t('loginToSave'));
+      return;
+    }
+    if (isDemoModeRef.current) return;
+    const effectiveId = pendingAccountAudioAssetId ?? currentProject?.audioAssetId;
+    if (item.id === effectiveId) return;
+
+    const am = audioManagerRef.current;
+    if (!am) return;
+    try {
+      setIsMicActive(false);
+      const url = `/api/audio-assets/${item.id}/stream`;
+      await am.loadUrl(url);
+      loadedFileRef.current = null;
+      loadedUrlRef.current = url;
+      loadedUrlTrackNameRef.current = item.fileName.replace(/\.[^/.]+$/, '') || item.fileName;
+      pendingAudioUploadRef.current = null;
+      setPendingAccountAudioAssetId(item.id);
+      demoAudioUrl.current = null;
+      setTrackName(loadedUrlTrackNameRef.current);
+      setIsPlaying(false);
+      markDirty();
+    } catch {
+      showToast(t('attachAccountAudioFailed'), 'error');
+    }
+  }, [
+    user,
+    currentProject?.audioAssetId,
+    pendingAccountAudioAssetId,
+    showToast,
+    t,
+    markDirty,
+  ]);
 
   const handleProjectNavigate = useCallback(async (id: string) => {
     navigate(`/projects/${id}`);
@@ -786,15 +865,40 @@ export default function App() {
     }
     const baseSettings = buildProjectSettings();
     const project = await ensureProjectForSave(name, baseSettings);
+    let uploadAudioPatch: Partial<Project> = {};
     if (pendingAudioUploadRef.current) {
-      await api.projects.uploadAudio(project.id, pendingAudioUploadRef.current);
+      const up = await api.projects.uploadAudio(project.id, pendingAudioUploadRef.current);
       pendingAudioUploadRef.current = null;
+      uploadAudioPatch = {
+        audioFileName: up.audioFileName,
+        ...(up.audioAssetId ? { audioAssetId: up.audioAssetId } : {}),
+        ...(up.audioUrl ? { audioUrl: up.audioUrl } : {}),
+      };
+      loadedFileRef.current = null;
+      if (up.audioUrl) {
+        loadedUrlRef.current = up.audioUrl;
+        loadedUrlTrackNameRef.current = (up.audioFileName ?? 'track').replace(/\.[^/.]+$/, '');
+        const am = audioManagerRef.current;
+        if (am) {
+          void am.loadUrl(up.audioUrl).then(() => {
+            setTrackName(loadedUrlTrackNameRef.current);
+            setIsPlaying(false);
+          }).catch(() => {});
+        }
+      }
     }
     const { layers: uploadedLayers, changed } = await uploadInlineImages(project.id, baseSettings.layers);
     if (changed) setLayers(uploadedLayers);
     const settings = buildProjectSettings(uploadedLayers);
-    const updated = await api.projects.update(project.id, { name, settings });
-    setCurrentProject(updated);
+    const updated = await api.projects.update(project.id, {
+      name,
+      settings,
+      ...(pendingAccountAudioAssetId ? { audioAssetId: pendingAccountAudioAssetId } : {}),
+    });
+    if (pendingAccountAudioAssetId) {
+      setPendingAccountAudioAssetId(null);
+    }
+    setCurrentProject({ ...updated, ...uploadAudioPatch });
     markPristine();
 
     // Fire-and-forget thumbnail upload — non-blocking
@@ -805,7 +909,7 @@ export default function App() {
       await thumbnailUpload;
     }
     return updated;
-  }, [user, buildProjectSettings, ensureProjectForSave, uploadInlineImages, showToast, t, markPristine]);
+  }, [user, buildProjectSettings, ensureProjectForSave, uploadInlineImages, showToast, t, markPristine, pendingAccountAudioAssetId]);
 
   const handleCreateLayerTemplate = useCallback(async () => {
     if (!user || user.role !== 'admin') return;
@@ -883,6 +987,7 @@ export default function App() {
     loadedUrlRef.current = null;
     loadedUrlTrackNameRef.current = '';
     pendingAudioUploadRef.current = null;
+    setPendingAccountAudioAssetId(null);
     demoAudioUrl.current = null;
     setTrackName('');
     setIsPlaying(false);
@@ -981,6 +1086,16 @@ export default function App() {
             onLocalExport={handleLocalExport}
             timelineMode={timelineMode}
             onTimelineModeChange={setTimelineMode}
+            accountAudioItems={accountAudioItems}
+            accountAudioListLoading={accountAudioListLoading}
+            onRequestAccountAudioList={requestAccountAudioList}
+            selectedAccountAudioKey={
+              pendingAccountAudioAssetId
+                ? `asset:${pendingAccountAudioAssetId}`
+                : projectAudioSelectionKey(currentProject)
+            }
+            onSelectAccountAudio={handleSelectAccountAudio}
+            accountAudioPickerEnabled={Boolean(user && !isDemoMode)}
           />
         </div>
         <SidebarToggle

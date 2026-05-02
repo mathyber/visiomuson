@@ -27,6 +27,7 @@ import { normalizeRenderRange } from '@shared/renderRange.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_MIN_LEVEL } from '@shared/audioDefaults.js';
 import { resolveTextFrame } from '@shared/renderUtils.js';
 import { applyStorageDelta, checkStorageQuota, estimateRenderOutputBytes, getFileSizeBytes } from '../storage/stats.js';
+import { resolveProjectAudioDiskPath } from '../projects/projectAudio.js';
 
 const OUTPUT_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
@@ -576,12 +577,19 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
     if (!audioFilePath) {
       if (requestedProjectId && userId) {
         const projectWithAudio = db
-          .select({ audioPath: projects.audioPath })
+          .select({
+            audioAssetId: projects.audioAssetId,
+          })
           .from(projects)
           .where(and(eq(projects.id, requestedProjectId), eq(projects.userId, userId)))
           .get();
-        if (projectWithAudio?.audioPath && existsSync(projectWithAudio.audioPath)) {
-          audioFilePath = projectWithAudio.audioPath;
+        const resolved = projectWithAudio
+          ? resolveProjectAudioDiskPath({
+            audioAssetId: projectWithAudio.audioAssetId,
+          })
+          : null;
+        if (resolved && existsSync(resolved)) {
+          audioFilePath = resolved;
         }
       }
       if (!audioFilePath) {

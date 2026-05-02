@@ -6,22 +6,11 @@ import { useT } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
 import Loader from '../../components/Loader.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
+import { formatDashboardDate, formatDashboardTime } from '../../utils/dashboardLocaleDates.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
 const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
 const PAGE_SIZE = 24;
-
-function formatDate(ts: number) {
-  return new Date(ts).toLocaleDateString(undefined, {
-    day: 'numeric', month: 'short', year: 'numeric',
-  });
-}
-
-function formatTime(ts: number) {
-  return new Date(ts).toLocaleTimeString(undefined, {
-    hour: '2-digit', minute: '2-digit',
-  });
-}
 
 export default function ProjectsTab() {
   const { t } = useT();
@@ -151,7 +140,7 @@ export default function ProjectsTab() {
               <div className="project-card-footer">
                 <div className="project-card-meta">
                   <Clock size={12} />
-                  <span>{formatDate(p.updatedAt)}, {formatTime(p.updatedAt)}</span>
+                  <span>{formatDashboardDate(p.updatedAt)}, {formatDashboardTime(p.updatedAt)}</span>
                 </div>
                 <div className="project-card-actions">
                   <button

@@ -22,6 +22,17 @@ export const users = sqliteTable('users', {
   adminBackupCodeAttempts: integer('admin_backup_code_attempts').notNull().default(0),
 });
 
+export const userAudioAssets = sqliteTable('user_audio_assets', {
+  id: text('id').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id),
+  filePath: text('file_path').notNull(),
+  fileName: text('file_name').notNull(),
+  byteSize: integer('byte_size').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
+});
+
 export const projects = sqliteTable('projects', {
   id: text('id').primaryKey(),
   userId: text('user_id')
@@ -31,6 +42,7 @@ export const projects = sqliteTable('projects', {
   name: text('name').notNull().default('Untitled'),
   audioFileName: text('audio_file_name'),
   audioPath: text('audio_path'),
+  audioAssetId: text('audio_asset_id').references(() => userAudioAssets.id),
   thumbnailPath: text('thumbnail_path'),
   settings: text('settings').notNull().default('{}'),
   createdAt: integer('created_at').notNull(),

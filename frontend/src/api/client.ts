@@ -262,8 +262,13 @@ export const api = {
     get: (id: string) => request<Project>(`/api/projects/${id}`),
     create: (data: Partial<Project>) =>
       request<Project>('/api/projects', { method: 'POST', body: JSON.stringify(data) }),
-    update: (id: string, data: Partial<Project>) =>
-      request<Project>(`/api/projects/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    update: (
+      id: string,
+      data: Partial<Pick<Project, 'name' | 'settings' | 'isDemoProject'>> & {
+        audioAssetId?: string | null;
+        linkAudioFromProjectId?: string | null;
+      },
+    ) => request<Project>(`/api/projects/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
     copy: (id: string) =>
       request<Project>(`/api/projects/${id}/copy`, { method: 'POST' }),
     delete: (id: string) => request<void>(`/api/projects/${id}`, { method: 'DELETE' }),
@@ -278,10 +283,18 @@ export const api = {
         credentials: 'include',
         headers,
       }).then(async r => {
-        const body = await r.json().catch(() => ({})) as { error?: string; message?: string; errorCode?: string };
+        const body = await r.json().catch(() => ({})) as {
+          error?: string;
+          message?: string;
+          errorCode?: string;
+          ok?: boolean;
+          audioFileName?: string;
+          audioAssetId?: string;
+          audioUrl?: string;
+        };
         if (!r.ok) throw new Error(errorMessageFromPayload(body, r.status));
-        return body;
-      }) as Promise<unknown>;
+        return body as { ok: boolean; audioFileName: string; audioAssetId?: string; audioUrl?: string };
+      });
     },
     uploadImage: (id: string, file: File) => {
       const form = new FormData();
@@ -321,6 +334,9 @@ export const api = {
         return body as { ok: boolean };
       });
     },
+  },
+  audioAssets: {
+    list: () => request<{ items: UserAudioListItem[] }>('/api/audio-assets'),
   },
   layerTemplates: {
     list: () => request<LayerTemplateListResponse>('/api/layer-templates').then(data => data.items),
@@ -617,10 +633,19 @@ export interface StorageUsage {
   exceeded: boolean;
 }
 
+export type UserAudioListItem = {
+  id: string;
+  fileName: string;
+  createdAt: number;
+  linkedProjectIds: string[];
+  linkedProjectNames: string[];
+};
+
 export interface ProjectSummary {
   id: string;
   name: string;
   audioFileName?: string;
+  audioAssetId?: string;
   isDemoProject?: boolean;
   thumbnailUrl?: string;
   createdAt: number;
@@ -688,6 +713,11 @@ export type AdminRenderListResponse = PaginatedResponse<AdminRenderListItem>;
 export interface Project extends ProjectSummary {
   audioUrl?: string;
   settings: ProjectSettings;
+}
+
+export function projectAudioSelectionKey(project: Project | ProjectSummary | null): string | null {
+  if (!project?.audioAssetId) return null;
+  return `asset:${project.audioAssetId}`;
 }
 
 export interface LayerTemplate extends LayerTemplateSummary {

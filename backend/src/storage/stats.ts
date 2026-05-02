@@ -2,7 +2,7 @@ import { existsSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
 import { and, eq, or, sql } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { projects, renderJobs, userStorageStats, users } from '../db/schema.js';
+import { projects, renderJobs, userAudioAssets, userStorageStats, users } from '../db/schema.js';
 import { config } from '../config.js';
 import { getStoragePolicySnapshot } from './policy.js';
 
@@ -115,15 +115,28 @@ export function recalculateUserStorageStats(userId: string): { projectMediaBytes
   const userProjects = db
     .select({
       id: projects.id,
-      audioPath: projects.audioPath,
+      audioAssetId: projects.audioAssetId,
       thumbnailPath: projects.thumbnailPath,
     })
     .from(projects)
     .where(eq(projects.userId, userId))
     .all();
 
+  const countedAudioAssetPaths = new Set<string>();
+
   for (const project of userProjects) {
-    projectMediaBytes += fileSizeBytes(project.audioPath);
+    if (project.audioAssetId) {
+      const asset = db
+        .select({ filePath: userAudioAssets.filePath })
+        .from(userAudioAssets)
+        .where(eq(userAudioAssets.id, project.audioAssetId))
+        .get();
+      const fp = asset?.filePath;
+      if (fp && !countedAudioAssetPaths.has(fp)) {
+        countedAudioAssetPaths.add(fp);
+        projectMediaBytes += fileSizeBytes(fp);
+      }
+    }
     projectMediaBytes += fileSizeBytes(project.thumbnailPath);
     projectMediaBytes += directoryFilesBytes(join(config.uploadsDir, userId, project.id, 'images'));
   }

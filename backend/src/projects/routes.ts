@@ -2,17 +2,23 @@ import type { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
 import { eq, and, sql, desc, lt, or, isNotNull, notInArray } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
-import { mkdirSync, unlinkSync, existsSync, rmSync, createReadStream, readdirSync, statSync, renameSync, copyFileSync } from 'fs';
+import { mkdirSync, existsSync, rmSync, createReadStream, readdirSync, statSync, renameSync, copyFileSync } from 'fs';
 import { join, extname, basename } from 'path';
 import { pipeline } from 'stream/promises';
 import { createWriteStream } from 'fs';
 import { db } from '../db/client.js';
-import { layerTemplates, projects } from '../db/schema.js';
+import { layerTemplates, projects, userAudioAssets } from '../db/schema.js';
+import { recalculateUserStorageStats } from '../storage/stats.js';
+import {
+  ensureUserAudioDir,
+  resolveProjectAudioDiskPath,
+  tryDeleteAudioAssetIfOrphaned,
+  userAudioUploadDir,
+} from './projectAudio.js';
 import { authenticate, requireVerifiedEmail } from '../auth/middleware.js';
 import { config } from '../config.js';
 import {
   MAX_AUDIO_FILE_SIZE_BYTES,
-  audioContentTypeForExt,
   validateAudioUploadMeta,
 } from '../uploads/audioValidation.js';
 import {
@@ -25,12 +31,21 @@ interface ProjectBody {
   name?: string;
   settings?: Record<string, unknown>;
   isDemoProject?: boolean;
+  /** Link project to an existing account audio asset, or `null` to clear audio. */
+  audioAssetId?: string | null;
+  /** Use another of the user's projects as the audio source (same account audio asset). */
+  linkAudioFromProjectId?: string | null;
 }
 
 interface ProjectListQuery {
   cursor?: string;
   limit?: string;
   hideLayerTemplateSources?: string;
+}
+
+function buildProjectAudioUrl(_projectId: string, row: { audioAssetId: string | null }): string | undefined {
+  if (row.audioAssetId) return `/api/audio-assets/${row.audioAssetId}/stream`;
+  return undefined;
 }
 
 export default async function projectRoutes(app: FastifyInstance): Promise<void> {
@@ -82,6 +97,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       id: p.id,
       name: p.name,
       audioFileName: p.audioFileName,
+      audioAssetId: p.audioAssetId ?? undefined,
       isDemoProject: p.isDemoProject,
       thumbnailUrl: p.thumbnailPath ? `/api/projects/${p.id}/thumbnail` : undefined,
       createdAt: p.createdAt,
@@ -138,6 +154,8 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       id: project.id,
       name: project.name,
       audioFileName: project.audioFileName,
+      audioAssetId: project.audioAssetId ?? undefined,
+      audioUrl: buildProjectAudioUrl(project.id, project),
       isDemoProject: project.isDemoProject,
       settings: safeParseJson(project.settings),
       createdAt: project.createdAt,
@@ -162,6 +180,8 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       id: project.id,
       name: project.name,
       audioFileName: project.audioFileName,
+      audioAssetId: project.audioAssetId ?? undefined,
+      audioUrl: buildProjectAudioUrl(project.id, project),
       isDemoProject: project.isDemoProject,
       settings: safeParseJson(project.settings),
       createdAt: project.createdAt,
@@ -194,9 +214,22 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       });
     }
 
-    const sourceMediaBytes = estimateProjectMediaBytes(userId, source.id, source.audioPath, source.thumbnailPath);
-    if (sourceMediaBytes > 0) {
-      const quota = checkStorageQuota(userId, sourceMediaBytes);
+    let storageIncreaseBytes = estimateProjectMediaBytes(
+      userId,
+      source.id,
+      source.audioAssetId,
+      source.thumbnailPath,
+    );
+    if (source.audioAssetId) {
+      const shared = db
+        .select()
+        .from(userAudioAssets)
+        .where(eq(userAudioAssets.id, source.audioAssetId))
+        .get();
+      storageIncreaseBytes -= getFileSizeBytes(shared?.filePath);
+    }
+    if (storageIncreaseBytes > 0) {
+      const quota = checkStorageQuota(userId, storageIncreaseBytes);
       if (!quota.ok) {
         return sendStorageQuotaExceeded(reply, quota);
       }
@@ -206,7 +239,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     const now = Date.now();
     const copiedName = buildCopiedProjectName(source.name);
     const copiedSettings = rewriteProjectImageUrls(safeParseJson(source.settings), source.id, id);
-    const nextAudioPath = source.audioPath ? mapProjectFilePath(userId, source.id, id, source.audioPath) : null;
+    const nextAudioPath = null;
     const nextThumbnailPath = source.thumbnailPath ? mapProjectFilePath(userId, source.id, id, source.thumbnailPath) : null;
 
     const sourceDir = projectUploadsDir(userId, source.id);
@@ -223,6 +256,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
         name: copiedName,
         audioFileName: source.audioFileName,
         audioPath: nextAudioPath,
+        audioAssetId: source.audioAssetId,
         thumbnailPath: nextThumbnailPath,
         settings: JSON.stringify(copiedSettings),
         createdAt: now,
@@ -230,8 +264,10 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       })
       .run();
 
-    if (sourceMediaBytes > 0) {
-      applyStorageDelta(userId, { projectMediaBytes: sourceMediaBytes });
+    if (storageIncreaseBytes > 0) {
+      applyStorageDelta(userId, { projectMediaBytes: storageIncreaseBytes });
+    } else {
+      recalculateUserStorageStats(userId);
     }
 
     const project = db.select().from(projects).where(eq(projects.id, id)).get()!;
@@ -239,6 +275,8 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       id: project.id,
       name: project.name,
       audioFileName: project.audioFileName,
+      audioAssetId: project.audioAssetId ?? undefined,
+      audioUrl: buildProjectAudioUrl(project.id, project),
       isDemoProject: project.isDemoProject,
       settings: safeParseJson(project.settings),
       createdAt: project.createdAt,
@@ -271,10 +309,70 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       patch.isDemoProject = request.body.isDemoProject;
     }
 
+    const body = request.body ?? {};
+    let audioTouched = false;
+
+    const linkSrc =
+      typeof body.linkAudioFromProjectId === 'string' ? body.linkAudioFromProjectId.trim() : '';
+    if (linkSrc) {
+      if (linkSrc === request.params.id) {
+        return reply.status(400).send({ error: 'Invalid linkAudioFromProjectId' });
+      }
+      const source = db
+        .select()
+        .from(projects)
+        .where(and(eq(projects.id, linkSrc), eq(projects.userId, userId)))
+        .get();
+      if (!source) {
+        return reply.status(404).send({ error: 'Source project not found' });
+      }
+      if (!source.audioAssetId) {
+        return reply.status(400).send({ error: 'Source project has no attached audio' });
+      }
+      const disk = resolveProjectAudioDiskPath(source);
+      if (!disk || !existsSync(disk)) {
+        return reply.status(400).send({ error: 'Source project has no audio' });
+      }
+      patch.audioAssetId = source.audioAssetId;
+      patch.audioFileName = source.audioFileName ?? basename(disk);
+      patch.audioPath = null;
+      audioTouched = true;
+    } else if ('audioAssetId' in body && body.audioAssetId !== undefined) {
+      const rawId = body.audioAssetId;
+      if (rawId === null) {
+        patch.audioAssetId = null;
+        patch.audioPath = null;
+        patch.audioFileName = null;
+      } else if (typeof rawId === 'string' && rawId.trim()) {
+        const asset = db
+          .select()
+          .from(userAudioAssets)
+          .where(and(eq(userAudioAssets.id, rawId.trim()), eq(userAudioAssets.userId, userId)))
+          .get();
+        if (!asset) {
+          return reply.status(400).send({ error: 'Audio asset not found' });
+        }
+        patch.audioAssetId = asset.id;
+        patch.audioFileName = asset.fileName;
+        patch.audioPath = null;
+      } else {
+        return reply.status(400).send({ error: 'Invalid audioAssetId' });
+      }
+      audioTouched = true;
+    }
+
     db.update(projects)
       .set(patch)
       .where(eq(projects.id, request.params.id))
       .run();
+
+    if (audioTouched) {
+      const after = db.select().from(projects).where(eq(projects.id, request.params.id)).get()!;
+      if (existing.audioAssetId && existing.audioAssetId !== after.audioAssetId) {
+        tryDeleteAudioAssetIfOrphaned(existing.audioAssetId, userId);
+      }
+      recalculateUserStorageStats(userId);
+    }
 
     if (settings !== undefined) {
       const nextImages = collectProjectImageFiles(settings, request.params.id);
@@ -300,6 +398,8 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       id: updated.id,
       name: updated.name,
       audioFileName: updated.audioFileName,
+      audioAssetId: updated.audioAssetId ?? undefined,
+      audioUrl: buildProjectAudioUrl(updated.id, updated),
       isDemoProject: updated.isDemoProject,
       settings: safeParseJson(updated.settings),
       createdAt: updated.createdAt,
@@ -320,57 +420,21 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       return reply.status(404).send({ error: 'Project not found' });
     }
 
-    const projectBytesToRemove = estimateProjectMediaBytes(
-      userId,
-      request.params.id,
-      project.audioPath,
-      project.thumbnailPath,
-    );
+    const oldAssetId = project.audioAssetId;
 
     const projectDir = projectUploadsDir(userId, request.params.id);
     if (existsSync(projectDir)) {
       try { rmSync(projectDir, { recursive: true, force: true }); } catch { /* ignore */ }
-    } else if (project.audioPath && existsSync(project.audioPath)) {
-      // Backward compat: audio stored directly
-      try { unlinkSync(project.audioPath); } catch { /* ignore */ }
     }
 
     db.delete(projects).where(eq(projects.id, request.params.id)).run();
-    if (projectBytesToRemove > 0) {
-      applyStorageDelta(userId, { projectMediaBytes: -projectBytesToRemove });
+
+    if (oldAssetId) {
+      tryDeleteAudioAssetIfOrphaned(oldAssetId, userId);
     }
+    recalculateUserStorageStats(userId);
 
     return reply.send({ ok: true });
-  });
-
-  // GET /:id/audio — serve audio file
-  app.get<{ Params: { id: string } }>('/:id/audio', async (request, reply) => {
-    const userId = request.userId!;
-    const project = db
-      .select()
-      .from(projects)
-      .where(and(eq(projects.id, request.params.id), eq(projects.userId, userId)))
-      .get();
-
-    if (!project) {
-      return reply.status(404).send({ error: 'Project not found' });
-    }
-
-    const audioPath = project.audioPath;
-    if (!audioPath || !existsSync(audioPath)) {
-      return reply.status(404).send({ error: 'Audio not found' });
-    }
-
-    const ext = extname(audioPath);
-    const contentType = audioContentTypeForExt(ext);
-    const stream = createReadStream(audioPath);
-    stream.on('error', () => { /* client disconnected */ });
-    const fileName = project.audioFileName ?? `audio${ext}`;
-    return reply
-      .header('Content-Type', contentType)
-      .header('Content-Disposition', buildSafeInlineContentDisposition(fileName))
-      .header('Cache-Control', 'private, max-age=3600')
-      .send(stream);
   });
 
   // POST /:id/audio — upload audio file
@@ -400,12 +464,13 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     }
 
     const ext = audioMeta.ext;
-    const dir = projectUploadsDir(userId, request.params.id);
-    mkdirSync(dir, { recursive: true });
-
-    const audioPath = join(dir, `audio${ext}`);
-    const tempAudioPath = join(dir, `audio-upload-${nanoid()}${ext}`);
-    const oldAudioSize = getFileSizeBytes(project.audioPath);
+    const assetId = nanoid();
+    ensureUserAudioDir(userId);
+    const audioDir = userAudioUploadDir(userId);
+    const finalPath = join(audioDir, `${assetId}${ext}`);
+    const tempAudioPath = join(audioDir, `upload-${nanoid()}${ext}`);
+    const oldAssetId = project.audioAssetId;
+    const oldExclusiveLegacyBytes = oldAssetId ? 0 : getFileSizeBytes(project.audioPath);
 
     try {
       await pipeline(data.file, createWriteStream(tempAudioPath));
@@ -420,7 +485,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     }
 
     const newAudioSize = getFileSizeBytes(tempAudioPath);
-    const storageDelta = newAudioSize - oldAudioSize;
+    const storageDelta = newAudioSize - oldExclusiveLegacyBytes;
     if (storageDelta > 0) {
       const quota = checkStorageQuota(userId, storageDelta);
       if (!quota.ok) {
@@ -430,31 +495,48 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     }
 
     try {
-      if (existsSync(audioPath)) {
-        rmSync(audioPath, { force: true });
+      if (existsSync(finalPath)) {
+        rmSync(finalPath, { force: true });
       }
-      renameSync(tempAudioPath, audioPath);
-      if (project.audioPath && project.audioPath !== audioPath && existsSync(project.audioPath)) {
-        unlinkSync(project.audioPath);
-      }
+      renameSync(tempAudioPath, finalPath);
     } catch {
       try { rmSync(tempAudioPath, { force: true }); } catch { /* ignore */ }
       return reply.status(500).send({ error: 'Failed to store audio file' });
     }
 
+    const now = Date.now();
+    db.insert(userAudioAssets)
+      .values({
+        id: assetId,
+        userId,
+        filePath: finalPath,
+        fileName: data.filename,
+        byteSize: newAudioSize,
+        createdAt: now,
+      })
+      .run();
+
     db.update(projects)
       .set({
         audioFileName: data.filename,
-        audioPath,
-        updatedAt: Date.now(),
+        audioPath: null,
+        audioAssetId: assetId,
+        updatedAt: now,
       })
       .where(eq(projects.id, request.params.id))
       .run();
-    if (storageDelta !== 0) {
-      applyStorageDelta(userId, { projectMediaBytes: storageDelta });
-    }
 
-    return reply.send({ ok: true, audioFileName: data.filename });
+    if (oldAssetId) {
+      tryDeleteAudioAssetIfOrphaned(oldAssetId, userId);
+    }
+    recalculateUserStorageStats(userId);
+
+    return reply.send({
+      ok: true,
+      audioFileName: data.filename,
+      audioAssetId: assetId,
+      audioUrl: `/api/audio-assets/${assetId}/stream`,
+    });
   });
 
   // POST /:id/images — upload image file
@@ -647,11 +729,14 @@ function projectImagesDir(userId: string, projectId: string): string {
 function estimateProjectMediaBytes(
   userId: string,
   projectId: string,
-  audioPath: string | null,
+  audioAssetId: string | null,
   thumbnailPath: string | null,
 ): number {
   let total = 0;
-  total += getFileSizeBytes(audioPath);
+  if (audioAssetId) {
+    const asset = db.select().from(userAudioAssets).where(eq(userAudioAssets.id, audioAssetId)).get();
+    total += getFileSizeBytes(asset?.filePath);
+  }
   total += getFileSizeBytes(thumbnailPath);
   const imagesDir = projectImagesDir(userId, projectId);
   if (existsSync(imagesDir)) {
@@ -736,19 +821,6 @@ function parseCursor(raw: string | undefined): { ts: number; id: string } | null
 function encodeCursor(ts: number | null, id: string | null): string | null {
   if (!ts || !id) return null;
   return `${ts}:${id}`;
-}
-
-function buildSafeInlineContentDisposition(filename: string): string {
-  // RFC 5987: UTF-8 filename for modern clients + ASCII fallback for strict parsers.
-  const asciiFallback = filename
-    .replace(/[\u0000-\u001F\u007F]/g, '')
-    .replace(/["\\]/g, '')
-    .replace(/[^\x20-\x7E]/g, '_')
-    .replace(/\s+/g, ' ')
-    .trim() || 'audio.bin';
-
-  const encodedUtf8 = encodeURIComponent(filename);
-  return `inline; filename="${asciiFallback}"; filename*=UTF-8''${encodedUtf8}`;
 }
 
 function buildCopiedProjectName(name: string): string {
