@@ -5,8 +5,10 @@ import { AuthProvider } from './auth/AuthContext.js';
 import { ToastProvider } from './components/Toast.js';
 import Router from './router.js';
 import { initTheme } from './theme.js';
+import { installChunkLoadRecovery } from './chunkLoadRecovery.js';
 import './styles.css';
 
+installChunkLoadRecovery();
 initTheme();
 
 const rootEl = document.getElementById('root');

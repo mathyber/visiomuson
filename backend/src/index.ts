@@ -5,7 +5,7 @@ import fastifyStatic from '@fastify/static';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'fs';
-import { join } from 'path';
+import { join, relative } from 'path';
 import { spawnSync } from 'child_process';
 import { sql } from 'drizzle-orm';
 import { config } from './config.js';
@@ -162,10 +162,19 @@ if (hasFrontendBuild) {
   await app.register(fastifyStatic, {
     root: distDir,
     prefix: '/',
+    setHeaders(res, filePath) {
+      const rel = relative(distDir, filePath).replace(/\\/g, '/');
+      if (rel === 'index.html') {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      } else if (rel.startsWith('assets/')) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+    },
   });
 
   app.setNotFoundHandler((request, reply) => {
     if (request.method === 'GET' && !request.url.startsWith('/api')) {
+      reply.header('Cache-Control', 'no-cache, no-store, must-revalidate');
       return reply.sendFile('index.html');
     }
     return reply.status(404).send({ error: 'Not found' });
