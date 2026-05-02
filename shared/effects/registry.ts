@@ -17,6 +17,7 @@ import type { EffectDefinition, ParamSchema } from './definitions.js';
 import { beatGradientMirrorEffectDefinition } from './BeatGradientMirrorEffect.js';
 import { getSpectrumCommonDefaults, SPECTRUM_COMMON_SCHEMA, type SpectrumCommonSettings } from '../spectrum/common.js';
 import { paletteBlinkEffectDefinition } from './PaletteBlinkEffect.js';
+import { randomShapesEffectDefinition } from './RandomShapesEffect.js';
 export type { Bias, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -54,6 +55,7 @@ export const EFFECT_REGISTRY = reg({
   pulsehalo: pulseHaloEffectDefinition,
   beatgradientmirror: beatGradientMirrorEffectDefinition,
   paletteblink: paletteBlinkEffectDefinition,
+  randomshapes: randomShapesEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
