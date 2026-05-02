@@ -137,15 +137,27 @@ export class VisualizerEngine {
     }
 
     await Promise.all(tasks);
+    try {
+      await document.fonts.ready;
+    } catch {
+      /* ignore */
+    }
+
+    // Drop bitmaps drawn before fonts settled (same cache key as post-load would
+    // otherwise keep a fallback-font render).
+    for (const layer of layers) {
+      if (layer.layerType === 'text' || layer.text !== undefined) {
+        this.textCache.delete(layer.id);
+      }
+    }
 
     for (const layer of layers) {
       if (layer.layerType !== 'text') continue;
       if (layer.pulse) continue;
-      // Pre-render text into OffscreenCanvas while fonts are guaranteed ready.
-      // fontReady=true will be baked into the cache key, so the first RAF
-      // frame hits the cache instead of re-rendering.
       this.getOrRenderTextLayer(layer, lw, lh);
     }
+
+    this.requestRender();
   }
 
   setTransform(t: Partial<EffectTransform>): void {
@@ -219,14 +231,13 @@ export class VisualizerEngine {
   private textCacheKey(layer: Layer, lh: number): string {
     const fontFamily = layer.fontFamily ?? 'Roboto';
     const fontSize = Math.round((layer.fontSize ?? 64) * (lh / 1080));
-    const fontReady = document.fonts.check(`${fontSize}px "${fontFamily}"`);
     return JSON.stringify([
       layer.text, fontFamily, fontSize,
       layer.fontWeight, layer.fontStyle,
       layer.textColor, layer.textDecoration,
       layer.textStrokeEnabled, layer.textStrokeColor,
       layer.textStrokeOpacity, layer.textStrokeWidth,
-      layer.textAlign, resolveTextLineHeight(layer), resolveTextFrame(layer.textFrame), fontReady, lh,
+      layer.textAlign, resolveTextLineHeight(layer), resolveTextFrame(layer.textFrame), lh,
     ]);
   }
 

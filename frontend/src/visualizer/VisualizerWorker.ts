@@ -52,7 +52,7 @@ function textCacheKey(layer: Layer, lh: number): string {
     layer.textColor, layer.textDecoration,
     layer.textStrokeEnabled, layer.textStrokeColor,
     layer.textStrokeOpacity, layer.textStrokeWidth,
-    layer.textAlign, resolveTextLineHeight(layer), resolveTextFrame(layer.textFrame), loadedFonts.has(fontFamily), lh,
+    layer.textAlign, resolveTextLineHeight(layer), resolveTextFrame(layer.textFrame), lh,
   ]);
 }
 
@@ -99,6 +99,16 @@ async function preloadTextCache(newLayers: Layer[]): Promise<void> {
   const lw = 1920;
   const lh = Math.round(height / (width / lw));
   await syncFonts(newLayers);
+  try {
+    await (self as unknown as { fonts?: FontFaceSet }).fonts?.ready;
+  } catch {
+    /* ignore */
+  }
+  for (const layer of newLayers) {
+    if (layer.layerType === 'text' || layer.text !== undefined) {
+      textCache.delete(layer.id);
+    }
+  }
   for (const layer of newLayers) {
     if ((layer.layerType !== 'text' && layer.text === undefined) || layer.pulse) continue;
     const key = textCacheKey(layer, lh);
