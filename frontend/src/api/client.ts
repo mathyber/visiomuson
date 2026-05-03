@@ -3,6 +3,7 @@ import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { SpectrumCommonSettings } from '@shared/spectrum/common.js';
 import type { RenderPreflightCapabilities } from '@shared/renderPreflight.js';
+import type { ShapeKind, ShapeLayerData } from '@shared/renderUtils.js';
 
 const BASE = '';
 const DEV_BACKEND_DIRECT_URL = 'http://localhost:43119';
@@ -466,6 +467,18 @@ export interface Layer {
   imageDataUrl?: string; // data URL or /api/projects/:id/images/:file
   imageName?: string;
   fit?: 'contain' | 'cover' | 'fill' | 'none';
+  /** When `false`, mask is off. Omitted with `imageClipShapeKind` set = legacy “on”. */
+  imageClipMaskEnabled?: boolean;
+  /** When set, the image bitmap is clipped to this mask (same model as a shape layer). */
+  imageClipShapeKind?: ShapeKind;
+  imageClipGeometry?: ShapeLayerData['shapeGeometry'];
+  imageClipStyle?: ShapeLayerData['shapeStyle'];
+  imageClipRepeat?: ShapeLayerData['shapeRepeat'];
+  imageClipAudio?: ShapeLayerData['shapeAudio'];
+  /** -1..1: pan fitted image under the clip mask (horizontal). */
+  imageClipPanX?: number;
+  /** -1..1: pan fitted image under the clip mask (vertical). */
+  imageClipPanY?: number;
   // Text fields
   text?: string;
   fontFamily?: string;
@@ -484,7 +497,7 @@ export interface Layer {
   /** Optional box for text layout (fractions of layer width/height, 0..1). Omit for legacy full-canvas text. */
   textFrame?: { x: number; y: number; w: number; h: number };
   // Shape fields
-  shapeKind?: 'rect' | 'ellipse' | 'line' | 'polygon' | 'heart' | 'star';
+  shapeKind?: ShapeKind;
   shapeStyle?: {
     renderMode?: 'fill' | 'stroke' | 'fill+stroke';
     fillColor?: string;

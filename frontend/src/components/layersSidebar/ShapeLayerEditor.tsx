@@ -4,6 +4,8 @@ import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
 import LabeledToggle from '../LabeledToggle.js';
 import { FieldSlider } from '../FieldSlider.js';
+import { SHAPE_KINDS } from '@shared/renderUtils.js';
+import { SHAPE_KIND_LABEL_KEY } from '../../layers/shapeKindLabels.js';
 
 const DEFAULT_SHAPE_SIZE = 200;
 
@@ -32,14 +34,7 @@ export default function ShapeLayerEditor({
           label={t('shapeKind')}
           value={activeLayer.shapeKind ?? 'rect'}
           onChange={(value) => onLayerChange(activeLayer.id, { shapeKind: value as Layer['shapeKind'] })}
-          options={[
-            { value: 'rect', label: t('shapeRect') },
-            { value: 'ellipse', label: t('shapeEllipse') },
-            { value: 'line', label: t('shapeLine') },
-            { value: 'polygon', label: t('shapePolygon') },
-            { value: 'heart', label: t('shapeHeart') },
-            { value: 'star', label: t('shapeStar') },
-          ]}
+          options={SHAPE_KINDS.map((value) => ({ value, label: t(SHAPE_KIND_LABEL_KEY[value]) }))}
         />
       </SidebarSection>
       <SidebarSection title={t('shapeStyle')}>

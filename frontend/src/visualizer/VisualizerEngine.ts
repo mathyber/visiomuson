@@ -14,7 +14,7 @@ import {
   renderSpectrum,
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, resolveTextFrame, resolveTextLineHeight } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, resolveTextFrame, resolveTextLineHeight, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 
@@ -389,8 +389,20 @@ export class VisualizerEngine {
         if (layer.layerType === 'image') {
           const img = this.imageCache.get(layer.id);
           if (img && img.complete && img.naturalWidth > 0) {
+            if (isImageClipMaskActive(layer)) {
+              applyImageShapeClip(
+                cCtx as unknown as Ctx2D,
+                layer,
+                LW,
+                lh,
+                layerData ?? null,
+                LW / 2 - cl * LW,
+                lh / 2 - ct * lh,
+              );
+            }
             const { dx, dy, dw, dh } = computeDrawRect(img.naturalWidth, img.naturalHeight, LW, lh, layer.fit);
-            cCtx.drawImage(img, dx, dy, dw, dh);
+            const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
+            cCtx.drawImage(img, dx + px, dy + py, dw, dh);
           }
         } else {
           const bitmap = this.getOrRenderTextLayer(layer, LW, lh);
@@ -425,14 +437,18 @@ export class VisualizerEngine {
       } else if (layer.layerType === 'image') {
         const img = this.imageCache.get(layer.id);
         if (img && img.complete && img.naturalWidth > 0) {
+          if (isImageClipMaskActive(layer)) {
+            applyImageShapeClip(targetCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
+          }
           const pulseScale = computePulseScale(layerData ?? null, layer.pulseIntensity ?? 0.3, layer.pulse);
           const { dx, dy, dw, dh } = computeDrawRect(img.naturalWidth, img.naturalHeight, LW, lh, layer.fit);
+          const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
           if (pulseScale !== 1) {
             targetCtx.translate(LW / 2, lh / 2);
             targetCtx.scale(pulseScale, pulseScale);
             targetCtx.translate(-LW / 2, -lh / 2);
           }
-          targetCtx.drawImage(img, dx, dy, dw, dh);
+          targetCtx.drawImage(img, dx + px, dy + py, dw, dh);
         }
       } else if (layer.layerType === 'text' || layer.text !== undefined) {
         if (layer.pulse) {

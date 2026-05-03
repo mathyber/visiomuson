@@ -83,6 +83,79 @@ export interface TextLayerData {
 }
 
 export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'polygon' | 'heart' | 'star';
+
+/** Same ordered set as the "shape" layer type — reuse for image clip UI and validation. */
+export const SHAPE_KINDS: readonly ShapeKind[] = ['rect', 'ellipse', 'line', 'polygon', 'heart', 'star'];
+
+export function isShapeKind(v: unknown): v is ShapeKind {
+  return typeof v === 'string' && (SHAPE_KINDS as readonly string[]).includes(v);
+}
+
+/** Image clip mask: same nested fields as a shape layer (`shapeGeometry` → `imageClipGeometry`, etc.). */
+export type ImageClipMaskLayerData = {
+  /** When `false`, mask is off but other `imageClip*` fields may remain for the editor. Omitted/`true` with a kind = on (legacy: kind set, flag omitted = on). */
+  imageClipMaskEnabled?: boolean;
+  imageClipShapeKind?: ShapeKind;
+  imageClipGeometry?: ShapeLayerData['shapeGeometry'];
+  imageClipStyle?: ShapeLayerData['shapeStyle'];
+  imageClipRepeat?: ShapeLayerData['shapeRepeat'];
+  imageClipAudio?: ShapeLayerData['shapeAudio'];
+  /** Pan fitted image under mask: -1..1 maps to max legal shift along each axis (0 = centered on mask). */
+  imageClipPanX?: number;
+  imageClipPanY?: number;
+};
+
+/** Whether the image bitmap should be clipped by the figure mask (preview + all renders). */
+export function isImageClipMaskActive(layer: ImageClipMaskLayerData): boolean {
+  if (layer.imageClipMaskEnabled === false) return false;
+  const k = layer.imageClipShapeKind;
+  if (!k || k === 'line') return false;
+  return true;
+}
+
+/** Half-axes of the clip mask in layer pixels (same box as `applyImageShapeClip` single cell). */
+export function getImageClipMaskHalfAxes(layer: ImageClipMaskLayerData, lh: number): { hx: number; hy: number } {
+  const unit = lh / 1080;
+  const geometry = layer.imageClipGeometry ?? {};
+  const baseWidthPx = Math.max(1, (geometry.width ?? 200) * unit);
+  const baseHeightPx = Math.max(1, (geometry.height ?? 200) * unit);
+  return { hx: baseWidthPx * 0.5, hy: baseHeightPx * 0.5 };
+}
+
+/** Pixel offset to add to `computeDrawRect`'s `dx`/`dy` so another region of the bitmap shows through the mask. */
+export function computeImageClipPanPixelShift(
+  layer: ImageClipMaskLayerData,
+  lw: number,
+  lh: number,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number,
+): { px: number; py: number } {
+  if (!isImageClipMaskActive(layer)) return { px: 0, py: 0 };
+  const nx = typeof layer.imageClipPanX === 'number' && Number.isFinite(layer.imageClipPanX)
+    ? clamp(layer.imageClipPanX, -1, 1)
+    : 0;
+  const ny = typeof layer.imageClipPanY === 'number' && Number.isFinite(layer.imageClipPanY)
+    ? clamp(layer.imageClipPanY, -1, 1)
+    : 0;
+  const { hx, hy } = getImageClipMaskHalfAxes(layer, lh);
+  const cx = lw * 0.5;
+  const cy = lh * 0.5;
+  const minPanX = cx + hx - dx - dw;
+  const maxPanX = cx - hx - dx;
+  const minPanY = cy + hy - dy - dh;
+  const maxPanY = cy - hy - dy;
+  let px = 0;
+  let py = 0;
+  if (minPanX <= maxPanX) {
+    px = minPanX + (maxPanX - minPanX) * ((nx + 1) * 0.5);
+  }
+  if (minPanY <= maxPanY) {
+    py = minPanY + (maxPanY - minPanY) * ((ny + 1) * 0.5);
+  }
+  return { px, py };
+}
 export type ShapeRenderMode = 'fill' | 'stroke' | 'fill+stroke';
 export type ShapeDistributionMode = 'single' | 'repeat';
 export type ShapeLayout = 'grid' | 'radial';
@@ -114,6 +187,9 @@ export interface ShapeLayerData {
     gapY?: number;
     radialRadius?: number;
     radialStartAngle?: number;
+    jitter?: number;
+    autoFitToCanvas?: boolean;
+    seed?: number;
   };
   shapeAudio?: {
     pulseMode?: ShapePulseMode;
@@ -845,6 +921,80 @@ function drawShapePath(
       drawRoundedRectPath(c, -hw, -hh, widthPx, heightPx, cornerRadiusPx);
       break;
   }
+}
+
+/**
+ * Intersects the current clipping region with a shape mask in layer space (origin top-left).
+ * Uses geometry / repeat / stroke width like the shape layer, but the mask never reacts to
+ * audio — clip bounds stay fixed frame-to-frame.
+ * Caller must already have `save()`'d; pair with `restore()` after drawing the image.
+ * For pulse+crop offscreen drawing, pass the layer-center in the current coordinate system
+ * (after `translate(-cropLeft*lw, -cropTop*lh)` that is `(lw/2 - cropLeft*lw, lh/2 - cropTop*lh)`).
+ * @param _audioData kept for call-site compatibility; ignored.
+ */
+export function applyImageShapeClip(
+  c: Ctx2D,
+  layer: ImageClipMaskLayerData,
+  lw: number,
+  lh: number,
+  _audioData: AudioData | null,
+  centerX: number = lw / 2,
+  centerY: number = lh / 2,
+): void {
+  if (!isImageClipMaskActive(layer)) return;
+  const kind = layer.imageClipShapeKind;
+  if (!kind || !isShapeKind(kind)) return;
+
+  const unit = lh / 1080;
+  const geometry = layer.imageClipGeometry ?? {};
+  const style = layer.imageClipStyle ?? {};
+  const repeat = layer.imageClipRepeat ?? {};
+
+  const baseWidthPx = Math.max(1, (geometry.width ?? 200) * unit);
+  const baseHeightPx = Math.max(1, (geometry.height ?? 200) * unit);
+  const baseCornerRadiusPx = Math.max(0, (geometry.cornerRadius ?? 0) * unit);
+  const polygonSides = geometry.sides ?? 5;
+
+  const repeatCount = clamp(Math.round(repeat.repeatCount ?? 1), 1, SHAPE_REPEAT_MAX);
+  const layout: ShapeLayout = repeat.layout ?? 'grid';
+  const gapXPx = (repeat.gapX ?? 12) * unit;
+  const gapYPx = (repeat.gapY ?? 12) * unit;
+  const radialRadiusPx = (repeat.radialRadius ?? 25) * unit;
+  const radialStartAngleDeg = repeat.radialStartAngle ?? 0;
+  const offsets = buildShapeOffsets(
+    repeatCount,
+    layout,
+    baseWidthPx,
+    baseHeightPx,
+    gapXPx,
+    gapYPx,
+    radialRadiusPx,
+    radialStartAngleDeg,
+  );
+
+  const isLine = kind === 'line';
+
+  const widthPx = baseWidthPx;
+  const heightPx = baseHeightPx;
+  const cornerRadiusPx = baseCornerRadiusPx;
+  const strokeWidthPx = Math.max(0.5, (style.strokeWidth ?? 4) * unit);
+
+  c.translate(centerX, centerY);
+  c.beginPath();
+  for (const offset of offsets) {
+    c.save();
+    c.translate(offset.x, offset.y);
+    if (isLine) {
+      const bandH = Math.max(2, strokeWidthPx);
+      const bandW = Math.max(2, widthPx);
+      drawRoundedRectPath(c, -bandW / 2, -bandH / 2, bandW, bandH, 0);
+    } else {
+      drawShapePath(c, kind, widthPx, heightPx, cornerRadiusPx, polygonSides);
+    }
+    c.restore();
+  }
+  c.clip();
+  c.translate(-centerX, -centerY);
 }
 
 function buildShapeOffsets(

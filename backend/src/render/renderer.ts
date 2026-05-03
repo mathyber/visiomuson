@@ -16,7 +16,7 @@ import {
 import { pruneStatefulEffectCache, resolveEffectInstanceForDraw } from '@shared/effects/perLayerStatefulEffects.js';
 import type { BaseSpectrumRenderer } from '@shared/spectrum/BaseSpectrumRenderer.js';
 import { pruneStatefulSpectrumCache, renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 export type { Layer };
@@ -91,16 +91,20 @@ function drawImageLayer(
   height: number,
 ): void {
   const { dx, dy, dw, dh } = computeDrawRect(img.width, img.height, width, height, layer.fit);
+  const { px, py } = computeImageClipPanPixelShift(layer, width, height, dx, dy, dw, dh);
 
   const pulseScale = computePulseScale(audioData, layer.pulseIntensity ?? 0.3, layer.pulse);
 
+  if (isImageClipMaskActive(layer)) {
+    applyImageShapeClip(ctx as unknown as Ctx2D, layer, width, height, audioData);
+  }
   if (pulseScale !== 1) {
     ctx.save();
     ctx.translate(width / 2, height / 2);
     ctx.scale(pulseScale, pulseScale);
     ctx.translate(-width / 2, -height / 2);
   }
-  ctx.drawImage(img, dx, dy, dw, dh);
+  ctx.drawImage(img, dx + px, dy + py, dw, dh);
   if (pulseScale !== 1) ctx.restore();
 }
 
@@ -233,6 +237,17 @@ export function renderFrame(
       if (layer.layerType === 'image') {
         const img = preloadedImages?.get(layer.id);
         if (img) {
+          if (isImageClipMaskActive(layer)) {
+            applyImageShapeClip(
+              cCtx as unknown as Ctx2D,
+              layer,
+              lw,
+              lh,
+              layerFrameData,
+              lw / 2 - cl * lw,
+              lh / 2 - ct * lh,
+            );
+          }
           const { dx, dy, dw, dh } = computeDrawRect(img.width, img.height, lw, lh, layer.fit);
           cCtx.drawImage(img, dx, dy, dw, dh);
         }

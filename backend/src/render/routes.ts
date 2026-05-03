@@ -25,7 +25,7 @@ import {
 import { evaluateServerRenderPreflight } from '@shared/renderPreflight.js';
 import { normalizeRenderRange } from '@shared/renderRange.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_MIN_LEVEL } from '@shared/audioDefaults.js';
-import { resolveTextFrame } from '@shared/renderUtils.js';
+import { resolveTextFrame, isShapeKind } from '@shared/renderUtils.js';
 import { applyStorageDelta, checkStorageQuota, estimateRenderOutputBytes, getFileSizeBytes } from '../storage/stats.js';
 import { resolveProjectAudioDiskPath } from '../projects/projectAudio.js';
 
@@ -153,6 +153,92 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
         endTime: typeof l.endTime === 'number' ? l.endTime : null,
       };
       if (l.layerType === 'image') {
+        const imageClipMaskEnabled = typeof l.imageClipMaskEnabled === 'boolean' ? l.imageClipMaskEnabled : undefined;
+        let imageClipShapeKind = isShapeKind(l.imageClipShapeKind) ? l.imageClipShapeKind : undefined;
+        if (imageClipShapeKind === 'line') imageClipShapeKind = 'rect';
+
+        const clipExtra: Record<string, unknown> = {};
+        if (imageClipMaskEnabled !== undefined) {
+          clipExtra.imageClipMaskEnabled = imageClipMaskEnabled;
+        }
+
+        const wantMaskData =
+          (imageClipMaskEnabled !== false && (imageClipShapeKind || imageClipMaskEnabled === true))
+          || (l.imageClipGeometry && typeof l.imageClipGeometry === 'object')
+          || (l.imageClipStyle && typeof l.imageClipStyle === 'object')
+          || (l.imageClipRepeat && typeof l.imageClipRepeat === 'object')
+          || (l.imageClipAudio && typeof l.imageClipAudio === 'object')
+          || typeof l.imageClipPanX === 'number'
+          || typeof l.imageClipPanY === 'number';
+
+        if (wantMaskData) {
+          const kind = imageClipShapeKind ?? 'rect';
+          const g = (l.imageClipGeometry && typeof l.imageClipGeometry === 'object')
+            ? (l.imageClipGeometry as Record<string, unknown>)
+            : {};
+          const legacyLineTh = typeof g.lineThickness === 'number' ? Math.max(1, Math.min(100, g.lineThickness)) : undefined;
+          const st = (l.imageClipStyle && typeof l.imageClipStyle === 'object')
+            ? (l.imageClipStyle as Record<string, unknown>)
+            : {};
+          const clipRenderMode = (['fill', 'stroke', 'fill+stroke'] as const).includes(st.renderMode as 'fill')
+            ? st.renderMode as 'fill' | 'stroke' | 'fill+stroke'
+            : 'fill+stroke';
+          const clipStrokeW = typeof st.strokeWidth === 'number'
+            ? Math.max(1, Math.min(100, st.strokeWidth))
+            : (legacyLineTh ?? 4);
+          const rp = (l.imageClipRepeat && typeof l.imageClipRepeat === 'object')
+            ? (l.imageClipRepeat as Record<string, unknown>)
+            : {};
+          const clipDistributionMode = (['single', 'repeat'] as const).includes(rp.distributionMode as 'single')
+            ? rp.distributionMode as 'single' | 'repeat'
+            : 'single';
+          const clipLayout = (['grid', 'radial'] as const).includes(rp.layout as 'grid')
+            ? rp.layout as 'grid' | 'radial'
+            : 'grid';
+          const clipLineCap = (['butt', 'round', 'square'] as const).includes(g.lineCap as 'round')
+            ? g.lineCap as 'butt' | 'round' | 'square'
+            : 'round';
+          const aud = (l.imageClipAudio && typeof l.imageClipAudio === 'object')
+            ? (l.imageClipAudio as Record<string, unknown>)
+            : {};
+          const clipPulseMode = (['none', 'scale', 'strokeWidth', 'fillOpacity'] as const).includes(aud.pulseMode as 'none')
+            ? aud.pulseMode as 'none' | 'scale' | 'strokeWidth' | 'fillOpacity'
+            : 'scale';
+          clipExtra.imageClipShapeKind = kind;
+          clipExtra.imageClipGeometry = {
+            width: typeof g.width === 'number' ? Math.max(1, Math.min(5000, g.width)) : 200,
+            height: typeof g.height === 'number' ? Math.max(1, Math.min(5000, g.height)) : 200,
+            cornerRadius: typeof g.cornerRadius === 'number' ? Math.max(0, Math.min(200, g.cornerRadius)) : 0,
+            sides: typeof g.sides === 'number' ? Math.max(3, Math.min(16, Math.round(g.sides))) : 5,
+            lineCap: clipLineCap,
+          };
+          clipExtra.imageClipStyle = {
+            renderMode: clipRenderMode,
+            fillColor: typeof st.fillColor === 'string' ? st.fillColor : '#ffffff',
+            fillOpacity: typeof st.fillOpacity === 'number' ? Math.max(0, Math.min(1, st.fillOpacity)) : 0.18,
+            strokeColor: typeof st.strokeColor === 'string' ? st.strokeColor : '#ffffff',
+            strokeOpacity: typeof st.strokeOpacity === 'number' ? Math.max(0, Math.min(1, st.strokeOpacity)) : 1,
+            strokeWidth: clipStrokeW,
+          };
+          clipExtra.imageClipRepeat = {
+            distributionMode: clipDistributionMode,
+            repeatCount: typeof rp.repeatCount === 'number' ? Math.max(1, Math.min(1000, Math.round(rp.repeatCount))) : 1,
+            layout: clipLayout,
+            gapX: typeof rp.gapX === 'number' ? Math.max(0, Math.min(400, rp.gapX)) : 12,
+            gapY: typeof rp.gapY === 'number' ? Math.max(0, Math.min(400, rp.gapY)) : 12,
+            radialRadius: typeof rp.radialRadius === 'number' ? Math.max(0, Math.min(400, rp.radialRadius)) : 25,
+            radialStartAngle: typeof rp.radialStartAngle === 'number' ? Math.max(-360, Math.min(360, rp.radialStartAngle)) : 0,
+            jitter: typeof rp.jitter === 'number' ? Math.max(0, Math.min(1, rp.jitter)) : 0,
+            autoFitToCanvas: typeof rp.autoFitToCanvas === 'boolean' ? rp.autoFitToCanvas : false,
+            seed: typeof rp.seed === 'number' ? Math.max(1, Math.min(999_999, Math.round(rp.seed))) : 1,
+          };
+          clipExtra.imageClipAudio = {
+            pulseMode: clipPulseMode,
+            pulseAmount: typeof aud.pulseAmount === 'number' ? Math.max(0, Math.min(1, aud.pulseAmount)) : 0.3,
+          };
+          clipExtra.imageClipPanX = typeof l.imageClipPanX === 'number' ? Math.max(-1, Math.min(1, l.imageClipPanX)) : 0;
+          clipExtra.imageClipPanY = typeof l.imageClipPanY === 'number' ? Math.max(-1, Math.min(1, l.imageClipPanY)) : 0;
+        }
         return {
           ...base,
           layerType: 'image' as const,
@@ -163,6 +249,7 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
             : 'contain' as const,
           pulse: typeof l.pulse === 'boolean' ? l.pulse : false,
           pulseIntensity: typeof l.pulseIntensity === 'number' ? l.pulseIntensity : 0.3,
+          ...clipExtra,
         };
       }
       if (l.layerType === 'text') {
@@ -194,9 +281,7 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
         };
       }
       if (l.layerType === 'shape') {
-        const shapeKind = (['rect', 'ellipse', 'line', 'polygon', 'heart', 'star'] as const).includes(l.shapeKind as 'rect')
-          ? l.shapeKind as 'rect' | 'ellipse' | 'line' | 'polygon' | 'heart' | 'star'
-          : 'rect';
+        const shapeKind = isShapeKind(l.shapeKind) ? l.shapeKind : 'rect';
         const shapeRenderMode = (['fill', 'stroke', 'fill+stroke'] as const).includes(l.shapeStyle?.renderMode as 'fill')
           ? l.shapeStyle?.renderMode as 'fill' | 'stroke' | 'fill+stroke'
           : 'fill+stroke';

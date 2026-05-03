@@ -1,9 +1,49 @@
 import type { Layer } from '../api/client.js';
+import type { ShapeKind } from '@shared/renderUtils.js';
 import { DEFAULT_TEXT_FRAME } from '@shared/renderUtils.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import { DEFAULT_SPECTRUM_STYLE, getSpectrumStyleCommonDefaults } from '@shared/spectrum/registry.js';
 
 export type LayerKind = 'effect' | 'spectrum' | 'image' | 'text' | 'shape';
+
+/** Defaults for image clip mask — aligned with new shape layers (geometry in 1080p units). */
+export function defaultImageClipMaskPatch(imageClipShapeKind: ShapeKind): Pick<Layer,
+  'imageClipMaskEnabled' | 'imageClipShapeKind' | 'imageClipGeometry' | 'imageClipStyle' | 'imageClipRepeat' | 'imageClipPanX' | 'imageClipPanY'
+> {
+  return {
+    imageClipMaskEnabled: true,
+    imageClipShapeKind,
+    imageClipPanX: 0,
+    imageClipPanY: 0,
+    imageClipGeometry: {
+      width: 200,
+      height: 200,
+      cornerRadius: 0,
+      sides: 5,
+      lineCap: 'round',
+    },
+    imageClipStyle: {
+      renderMode: 'fill+stroke',
+      fillColor: '#ffffff',
+      fillOpacity: 0.18,
+      strokeColor: '#ffffff',
+      strokeOpacity: 1,
+      strokeWidth: 4,
+    },
+    imageClipRepeat: {
+      distributionMode: 'single',
+      repeatCount: 1,
+      layout: 'grid',
+      gapX: 12,
+      gapY: 12,
+      radialRadius: 25,
+      radialStartAngle: 0,
+      jitter: 0,
+      autoFitToCanvas: false,
+      seed: 1,
+    },
+  };
+}
 
 export function createDefaultSpectrumLayer(id = 'default'): Layer {
   return {

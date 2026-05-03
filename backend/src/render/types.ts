@@ -1,6 +1,7 @@
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { SpectrumCommonSettings } from '@shared/spectrum/common.js';
+import type { ShapeKind, ShapeLayerData } from '@shared/renderUtils.js';
 
 export interface Layer {
   id: string;
@@ -23,6 +24,14 @@ export interface Layer {
   imageDataUrl?: string;    // data URL or /api/projects/:id/images/:file (resolved server-side)
   imageName?: string;
   fit?: 'contain' | 'cover' | 'fill' | 'none';
+  imageClipMaskEnabled?: boolean;
+  imageClipShapeKind?: ShapeKind;
+  imageClipGeometry?: ShapeLayerData['shapeGeometry'];
+  imageClipStyle?: ShapeLayerData['shapeStyle'];
+  imageClipRepeat?: ShapeLayerData['shapeRepeat'];
+  imageClipAudio?: ShapeLayerData['shapeAudio'];
+  imageClipPanX?: number;
+  imageClipPanY?: number;
   pulse?: boolean;
   pulseIntensity?: number;  // 0..1
   // Text fields
@@ -41,7 +50,7 @@ export interface Layer {
   textLineHeight?: number;
   textFrame?: { x: number; y: number; w: number; h: number };
   // Shape fields
-  shapeKind?: 'rect' | 'ellipse' | 'line' | 'polygon' | 'heart' | 'star';
+  shapeKind?: ShapeKind;
   shapeStyle?: {
     renderMode?: 'fill' | 'stroke' | 'fill+stroke';
     fillColor?: string;

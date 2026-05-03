@@ -17,7 +17,7 @@ import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { buildGoogleFontCssRequestUrl, collectLayerText, getFontDef, parseWoff2Url, RENDER_FALLBACK_FONTS } from '../visualizer/fonts.js';
 import { buildFontTextHint } from '@shared/fontTextHint.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 
@@ -301,8 +301,20 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
       if (layer.layerType === 'image') {
         const bmp = imageBitmapCache.get(layer.id);
         if (bmp) {
+          if (isImageClipMaskActive(layer)) {
+            applyImageShapeClip(
+              cCtx as unknown as Ctx2D,
+              layer,
+              LW,
+              lh,
+              layerData,
+              LW / 2 - cl * LW,
+              lh / 2 - ct * lh,
+            );
+          }
           const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, LW, lh, layer.fit);
-          cCtx.drawImage(bmp, dx, dy, dw, dh);
+          const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
+          cCtx.drawImage(bmp, dx + px, dy + py, dw, dh);
         }
       } else {
         drawText(cCtx as unknown as Ctx2D, layer, LW, lh, null);
@@ -336,14 +348,18 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
     } else if (layer.layerType === 'image') {
       const bmp = imageBitmapCache.get(layer.id);
       if (bmp) {
+        if (isImageClipMaskActive(layer)) {
+          applyImageShapeClip(targetCtx as unknown as Ctx2D, layer, LW, lh, layerData);
+        }
         const pulseScale = computePulseScale(layerData, layer.pulseIntensity ?? 0.3, layer.pulse);
         const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, LW, lh, layer.fit);
+        const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
         if (pulseScale !== 1) {
           targetCtx.translate(LW / 2, lh / 2);
           targetCtx.scale(pulseScale, pulseScale);
           targetCtx.translate(-LW / 2, -lh / 2);
         }
-        targetCtx.drawImage(bmp, dx, dy, dw, dh);
+        targetCtx.drawImage(bmp, dx + px, dy + py, dw, dh);
       }
     } else if (layer.layerType === 'text' || layer.text !== undefined) {
       drawText(targetCtx as unknown as Ctx2D, layer, LW, lh, layerData);

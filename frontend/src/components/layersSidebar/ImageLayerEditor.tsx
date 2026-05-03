@@ -4,6 +4,7 @@ import { SliderSelect } from '../Sidebar.js';
 import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
 import Loader from '../Loader.js';
+import ImageClipMaskEditor from './ImageClipMaskEditor.js';
 
 const IMAGE_FIT_OPTIONS = [
   { value: 'contain', labelKey: 'fitContain' },
@@ -63,6 +64,7 @@ export default function ImageLayerEditor({
           options={IMAGE_FIT_OPTIONS.map(o => ({ value: o.value, label: t(o.labelKey) }))}
         />
       </SidebarSection>
+      <ImageClipMaskEditor activeLayer={activeLayer} onLayerChange={onLayerChange} />
     </>
   );
 }
