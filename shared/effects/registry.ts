@@ -20,6 +20,7 @@ import { paletteBlinkEffectDefinition } from './PaletteBlinkEffect.js';
 import { randomShapesEffectDefinition } from './RandomShapesEffect.js';
 import { snowEffectDefinition } from './SnowEffect.js';
 import { laserFanEffectDefinition } from './LaserFanEffect.js';
+import { laserBeamsEffectDefinition } from './LaserBeamsEffect.js';
 export type { Bias, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -60,6 +61,7 @@ export const EFFECT_REGISTRY = reg({
   snow: snowEffectDefinition,
   randomshapes: randomShapesEffectDefinition,
   laserfan: laserFanEffectDefinition,
+  laserbeams: laserBeamsEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
