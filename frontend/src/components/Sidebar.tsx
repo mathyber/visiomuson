@@ -220,38 +220,6 @@ export function SliderRange({
   );
 }
 
-export function SliderSelect({
-  label,
-  value,
-  onChange,
-  disabled,
-  options,
-  children,
-}: {
-  label: React.ReactNode;
-  value: string;
-  onChange: (value: string) => void;
-  disabled?: boolean;
-  options?: { value: string; label: React.ReactNode }[];
-  children?: React.ReactNode;
-}) {
-  return (
-    <div className="sb-ctrl-row sb-layer-inline-select-row">
-      <span className="sb-ctrl-label">{label}</span>
-      <select
-        className="sb-inline-select"
-        value={value}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {options
-          ? options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)
-          : children}
-      </select>
-    </div>
-  );
-}
-
 interface Props {
   // State
   sourceType: AudioSourceType;
@@ -673,4 +641,4 @@ function Sidebar({
 
 export default Sidebar;
 
-
+export { InlineLabeledSelect, InlineLabeledSelect as SliderSelect, InlineLabeledRow } from './InlineLabeledSelect.js';

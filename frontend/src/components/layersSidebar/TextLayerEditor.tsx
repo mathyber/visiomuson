@@ -7,6 +7,7 @@ import { ensureFont } from '../../visualizer/fontLoader.js';
 import type { Layer } from '../../api/client.js';
 import LabeledToggle from '../LabeledToggle.js';
 import { FieldSlider } from '../FieldSlider.js';
+import { InlineLabeledRow } from '../InlineLabeledSelect.js';
 
 interface Props {
   activeLayer: Layer;
@@ -75,10 +76,9 @@ export default function TextLayerEditor({ activeLayer, onLayerChange }: Props) {
     <>
       <textarea rows={3} placeholder={t('textContent')} value={activeLayer.text ?? ''} onChange={e => onLayerChange(activeLayer.id, { text: e.target.value })} className="sb-textarea" />
       <SidebarSection title={t('textStyle')}>
-        <div className="sb-ctrl-row sb-layer-inline-select-row">
-          <span className="sb-ctrl-label">{t('textFont')}</span>
+        <InlineLabeledRow label={t('textFont')}>
           <FontSelect value={activeLayer.fontFamily ?? 'Roboto'} onChange={v => onLayerChange(activeLayer.id, { fontFamily: v })} />
-        </div>
+        </InlineLabeledRow>
         <FieldSlider
           label={'textSize'}
           min={8}
