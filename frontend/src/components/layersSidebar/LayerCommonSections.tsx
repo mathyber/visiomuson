@@ -1,15 +1,14 @@
-import { Palette } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
 import SidebarSection from '../SidebarSection.js';
 import { SliderSelect } from '../Sidebar.js';
 import { AudioSidebarSection } from '../AudioSettings.js';
 import { TransformSidebarSection, CropSidebarSection } from '../Transform.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../../visualizer/transform.js';
-import { DEFAULT_PALETTE, getPalette, getPaletteNames } from '../../visualizer/palettes.js';
+import { DEFAULT_PALETTE, getPalette } from '../../visualizer/palettes.js';
 import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
 import LabeledToggle from '../LabeledToggle.js';
 import { FieldSlider } from '../FieldSlider.js';
+import PaletteColorsBlock from '../PaletteColorsBlock.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 const BLEND_MODES = [
@@ -33,116 +32,43 @@ export default function LayerCommonSections({
   onLayerChange,
 }: Props) {
   const { t } = useT();
-  const [showPalettePresets, setShowPalettePresets] = useState(false);
-  const palettePopupRef = useRef<HTMLDivElement | null>(null);
   const paletteEnabled = activeLayer.layerType === 'effect' || activeLayer.layerType === 'spectrum';
   const showPulseAnimation = activeLayer.layerType !== 'shape';
-  const presetNames = getPaletteNames();
   const resolvedPalette = (
     activeLayer.customPalette && activeLayer.customPalette.length > 0
       ? activeLayer.customPalette
       : getPalette(activeLayer.palette ?? DEFAULT_PALETTE)
   );
 
-  useEffect(() => {
-    if (!showPalettePresets) return;
-    const handlePointerDown = (event: MouseEvent) => {
-      if (!palettePopupRef.current) return;
-      if (!palettePopupRef.current.contains(event.target as Node)) {
-        setShowPalettePresets(false);
-      }
-    };
-    document.addEventListener('mousedown', handlePointerDown);
-    return () => document.removeEventListener('mousedown', handlePointerDown);
-  }, [showPalettePresets]);
-
   return (
     <>
       <SidebarSection title={t('layerAppearance')}>
         {paletteEnabled && (
-          <>
-            <div className="custom-palette">
-              <div className="custom-palette-header">
-                <span className="custom-palette-title">{t('paletteColorsTitle')}</span>
-                <div className="palette-picker-anchor" ref={palettePopupRef}>
-                  <button
-                    type="button"
-                    className={`sb-reset-btn btn-icon palette-choose-button-icon${showPalettePresets ? ' active' : ''}`}
-                    onClick={() => setShowPalettePresets((v) => !v)}
-                    aria-expanded={showPalettePresets}
-                    title={t('choosePalette')}
-                    aria-label={t('choosePalette')}
-                  >
-                    <Palette size={12} />
-                  </button>
-                  {showPalettePresets && (
-                    <div className="palette-presets-popup">
-                      <div className="palette-presets-inline-grid">
-                        {presetNames.map((name) => {
-                          const colors = getPalette(name);
-                          const gradient = `linear-gradient(90deg, ${colors.join(', ')})`;
-                          const displayName = name.charAt(0).toUpperCase() + name.slice(1);
-                          return (
-                            <button
-                              key={name}
-                              type="button"
-                              className="palette-preset-option"
-                              title={displayName}
-                              onClick={() => {
-                                onLayerChange(activeLayer.id, { palette: 'custom', customPalette: colors });
-                                setShowPalettePresets(false);
-                              }}
-                            >
-                              <span className="palette-preset-swatch" style={{ background: gradient }} />
-                              <span className="palette-preset-name">{displayName}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-              <div className="custom-palette-row">
-                {resolvedPalette.map((color, colorIdx) => (
-                  <div key={`${activeLayer.id}-color-${colorIdx}`} className="custom-color">
-                    <input
-                      type="color"
-                      value={color}
-                      title={color}
-                      onChange={(e) => {
-                        const next = [...resolvedPalette];
-                        next[colorIdx] = e.target.value;
-                        onLayerChange(activeLayer.id, { palette: 'custom', customPalette: next });
-                      }}
-                    />
-                    <button
-                      className="color-remove"
-                      disabled={resolvedPalette.length <= 1}
-                      onClick={() => {
-                        if (resolvedPalette.length <= 1) return;
-                        onLayerChange(activeLayer.id, {
-                          palette: 'custom',
-                          customPalette: resolvedPalette.filter((_, i) => i !== colorIdx),
-                        });
-                      }}
-                    >×</button>
-                  </div>
-                ))}
-                <button
-                  className="color-add"
-                  onClick={() => {
-                    onLayerChange(activeLayer.id, {
-                      palette: 'custom',
-                      customPalette: [...resolvedPalette, '#ffffff'],
-                    });
-                  }}
-                >
-                  + {t('addColor')}
-                </button>
-              </div>
-            </div>
-          </>
+          <PaletteColorsBlock
+            reactKeyPrefix={activeLayer.id}
+            colors={resolvedPalette}
+            onPresetSelect={(name) => {
+              onLayerChange(activeLayer.id, { palette: 'custom', customPalette: getPalette(name) });
+            }}
+            onColorChange={(colorIdx, hex) => {
+              const next = [...resolvedPalette];
+              next[colorIdx] = hex;
+              onLayerChange(activeLayer.id, { palette: 'custom', customPalette: next });
+            }}
+            onColorRemove={(colorIdx) => {
+              if (resolvedPalette.length <= 1) return;
+              onLayerChange(activeLayer.id, {
+                palette: 'custom',
+                customPalette: resolvedPalette.filter((_, i) => i !== colorIdx),
+              });
+            }}
+            onColorAdd={() => {
+              onLayerChange(activeLayer.id, {
+                palette: 'custom',
+                customPalette: [...resolvedPalette, '#ffffff'],
+              });
+            }}
+          />
         )}
         <FieldSlider
           label={'opacity'}

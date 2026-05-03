@@ -13,7 +13,8 @@ import ExportPanel from './ExportPanel.js';
 import VideoSettingsControls from './VideoSettingsControls.js';
 import LabeledToggle from './LabeledToggle.js';
 import SidebarSection from './SidebarSection.js';
-import type { RenderSettings, UserAudioListItem } from '../api/client.js';
+import type { Layer, RenderSettings, UserAudioListItem } from '../api/client.js';
+import ProjectLayerColorsSection from './ProjectLayerColorsSection.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import { TransformSidebarSection } from './Transform.js';
 import { AudioSidebarSection } from './AudioSettings.js';
@@ -301,6 +302,11 @@ interface Props {
   accountAudioPickerEnabled?: boolean;
   /** Project / library audio is decoding — block recent-audio row clicks (same UX as main play). */
   accountAudioDecodeLoading?: boolean;
+  layers: Layer[];
+  onProjectLayerColorChange: (index: number, newHex: string) => void;
+  onProjectLayerColorRemove: (index: number) => void;
+  onProjectLayerColorAdd: () => void;
+  onProjectPalettePresetSelect: (presetName: string) => void;
 }
 
 function Sidebar({
@@ -325,6 +331,11 @@ function Sidebar({
   onSelectAccountAudio,
   accountAudioPickerEnabled = false,
   accountAudioDecodeLoading = false,
+  layers,
+  onProjectLayerColorChange,
+  onProjectLayerColorRemove,
+  onProjectLayerColorAdd,
+  onProjectPalettePresetSelect,
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recentAudioTitleId = useId();
@@ -570,8 +581,15 @@ function Sidebar({
           disabled={sourceType !== 'file'}
           hint={sourceType !== 'file' ? t('timelineModeHint') : undefined}
         />
-      </SidebarSection>
 
+        <ProjectLayerColorsSection
+          layers={layers}
+          onProjectLayerColorChange={onProjectLayerColorChange}
+          onProjectLayerColorRemove={onProjectLayerColorRemove}
+          onProjectLayerColorAdd={onProjectLayerColorAdd}
+          onProjectPalettePresetSelect={onProjectPalettePresetSelect}
+        />
+      </SidebarSection>
 
       {/* ── Transform ── */}
       <TransformSidebarSection 

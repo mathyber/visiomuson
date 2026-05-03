@@ -43,6 +43,14 @@ import {
   type RecordQuality,
 } from './render/exportOptions.js';
 import { createDefaultSpectrumLayer, createLayerByType, type LayerKind } from './layers/layerFactories.js';
+import {
+  appendHexToAllPaletteLayers,
+  collectOrderedUniqueLayerColors,
+  normalizeHexColor,
+  remapColorInAllLayers,
+  removeColorFromAllLayers,
+  applyPresetToAllLayers,
+} from './layerColorRemap.js';
 import { readMlVolume, writeMlVolume } from './utils/mlVolumeStorage.js';
 
 const HISTORY_MAX = 50;
@@ -614,6 +622,40 @@ export default function App() {
       }
       return next;
     }));
+  }, []);
+
+  const handleProjectLayerColorChangeByIndex = useCallback((index: number, newHex: string) => {
+    setLayers(prev => {
+      const ordered = collectOrderedUniqueLayerColors(prev);
+      const oldC = ordered[index];
+      const next = normalizeHexColor(newHex) ?? newHex;
+      if (oldC === undefined) return prev;
+      const oldN = normalizeHexColor(oldC);
+      if (!oldN || oldN === next) return prev;
+      return remapColorInAllLayers(prev, oldN, next);
+    });
+  }, []);
+
+  const handleProjectLayerColorRemoveByIndex = useCallback((index: number) => {
+    setLayers(prev => {
+      const ordered = collectOrderedUniqueLayerColors(prev);
+      const removed = ordered[index];
+      if (removed === undefined) return prev;
+      const others = ordered.filter((_, i) => i !== index);
+      const fallbackRaw = others[0] ?? '#ffffff';
+      const from = normalizeHexColor(removed);
+      const fallback = normalizeHexColor(fallbackRaw) ?? '#ffffff';
+      if (!from || from === fallback) return prev;
+      return removeColorFromAllLayers(prev, from, fallback);
+    });
+  }, []);
+
+  const handleProjectLayerColorAdd = useCallback(() => {
+    setLayers(prev => appendHexToAllPaletteLayers(prev));
+  }, []);
+
+  const handleProjectPalettePresetSelect = useCallback((presetName: string) => {
+    setLayers(prev => applyPresetToAllLayers(prev, presetName));
   }, []);
 
   const activeLayer = useMemo(
@@ -1200,6 +1242,11 @@ export default function App() {
             onSelectAccountAudio={handleSelectAccountAudio}
             accountAudioPickerEnabled={Boolean(user && !isDemoMode)}
             accountAudioDecodeLoading={isProjectAudioLoading}
+            layers={layers}
+            onProjectLayerColorChange={handleProjectLayerColorChangeByIndex}
+            onProjectLayerColorRemove={handleProjectLayerColorRemoveByIndex}
+            onProjectLayerColorAdd={handleProjectLayerColorAdd}
+            onProjectPalettePresetSelect={handleProjectPalettePresetSelect}
           />
         </div>
         <SidebarToggle
