@@ -302,6 +302,10 @@ interface Props {
   accountAudioPickerEnabled?: boolean;
   /** Project / library audio is decoding — block recent-audio row clicks (same UX as main play). */
   accountAudioDecodeLoading?: boolean;
+  /** Clear project / editor audio (popover footer; only wired when account library hover is enabled). */
+  onRemoveProjectAudio?: () => void | Promise<void>;
+  /** Whether the footer action is shown (parent derives from project + pending + local file). */
+  showRemoveProjectAudio?: boolean;
   layers: Layer[];
   onProjectLayerColorChange: (index: number, newHex: string) => void;
   onProjectLayerColorRemove: (index: number) => void;
@@ -331,6 +335,8 @@ function Sidebar({
   onSelectAccountAudio,
   accountAudioPickerEnabled = false,
   accountAudioDecodeLoading = false,
+  onRemoveProjectAudio,
+  showRemoveProjectAudio = false,
   layers,
   onProjectLayerColorChange,
   onProjectLayerColorRemove,
@@ -467,6 +473,21 @@ function Sidebar({
                       </div>
                     );
                   })}
+                {onRemoveProjectAudio && showRemoveProjectAudio && (
+                  <div className="sb-file-audio-popover-footer">
+                    <button
+                      type="button"
+                      className="sb-remove-project-audio-btn"
+                      disabled={accountAudioDecodeLoading}
+                      onClick={() => {
+                        setFileLibraryPopoverOpen(false);
+                        void onRemoveProjectAudio();
+                      }}
+                    >
+                      {t('sidebarRemoveProjectAudio')}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>

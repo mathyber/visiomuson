@@ -2956,6 +2956,36 @@ select:focus {
   color: var(--text-dim);
 }
 
+.sb-file-audio-popover-footer {
+  flex-shrink: 0;
+  padding: 2px 15px 4px;
+}
+
+.sb-remove-project-audio-btn {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-dim);
+  text-align: left;
+  cursor: pointer;
+  line-height: 1.35;
+}
+
+.sb-remove-project-audio-btn:hover:not(:disabled) {
+  color: var(--text-muted, rgba(255, 255, 255, 0.72));
+}
+
+.sb-remove-project-audio-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 /* ── /app My audio tab (preview bar matches #player-bar / TimelineBar) ── */
 .account-audio-element {
   position: absolute;

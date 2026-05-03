@@ -158,6 +158,8 @@ export default function App() {
   const accountAudioListGenRef = useRef(0);
   /** Picked from account library but not yet written to the project on the server (cleared on load / save / reset). */
   const [pendingAccountAudioAssetId, setPendingAccountAudioAssetId] = useState<string | null>(null);
+  /** Bumped when the user loads a local file so the sidebar can offer "detach" without reading refs on render. */
+  const [localAudioPickNonce, setLocalAudioPickNonce] = useState(0);
   const isDemoModeRef = useRef(false);
   useEffect(() => { isDemoModeRef.current = isDemoMode; }, [isDemoMode]);
 
@@ -387,6 +389,7 @@ export default function App() {
       demoAudioUrl.current = null;
       setTrackName(file.name.replace(/\.[^/.]+$/, ''));
       setIsPlaying(false);
+      setLocalAudioPickNonce((n) => n + 1);
     } catch (e) {
       if (isSupersededAudioLoad(e)) return;
       showToast(t('failedToLoadAudio'));
@@ -867,6 +870,7 @@ export default function App() {
     loadedUrlRef.current = null;
     loadedUrlTrackNameRef.current = '';
     setIsProjectAudioLoading(false);
+    setLocalAudioPickNonce(0);
     if (project.audioFileName) {
       const am = audioManagerRef.current;
       const url = project.audioUrl;
@@ -931,6 +935,7 @@ export default function App() {
       demoAudioUrl.current = null;
       setTrackName(loadedUrlTrackNameRef.current);
       setIsPlaying(false);
+      setLocalAudioPickNonce(0);
       markDirty();
     } catch (e) {
       if (isSupersededAudioLoad(e)) return;
@@ -947,6 +952,91 @@ export default function App() {
     t,
     markDirty,
   ]);
+
+  const handleRemoveProjectAudio = useCallback(async () => {
+    const am = audioManagerRef.current;
+    projectAudioLoadGenerationRef.current += 1;
+    if (am) {
+      try {
+        await am.stopAll();
+      } catch {
+        /* ignore */
+      }
+    }
+    setIsMicActive(false);
+    setIsPlaying(false);
+    setIsProjectAudioLoading(false);
+
+    const prevProj = currentProjectRef.current;
+    const pid = prevProj?.id;
+    const hadPersistedAudio = Boolean(prevProj?.audioFileName || prevProj?.audioAssetId);
+
+    loadedFileRef.current = null;
+    loadedUrlRef.current = null;
+    loadedUrlTrackNameRef.current = '';
+    pendingAudioUploadRef.current = null;
+    setPendingAccountAudioAssetId(null);
+    demoAudioUrl.current = null;
+    setTrackName('');
+    setLocalAudioPickNonce(0);
+
+    setCurrentProject((prev) => {
+      if (!prev) return prev;
+      return { ...prev, audioFileName: undefined, audioAssetId: undefined, audioUrl: undefined };
+    });
+
+    if (user && pid && !isDemoModeRef.current && hadPersistedAudio) {
+      try {
+        const updated = await api.projects.update(pid, { audioAssetId: null });
+        setCurrentProject((prev) => {
+          if (!prev || prev.id !== pid) return prev;
+          return {
+            ...prev,
+            audioFileName: updated.audioFileName,
+            audioAssetId: updated.audioAssetId,
+            audioUrl: updated.audioUrl,
+            updatedAt: updated.updatedAt,
+          };
+        });
+      } catch {
+        showToast(t('removeProjectAudioFailed'), 'error');
+        markDirty();
+        try {
+          const fresh = await api.projects.get(pid);
+          setCurrentProject((prev) =>
+            prev && prev.id === pid ? { ...fresh, settings: prev.settings } : fresh,
+          );
+          const url = fresh.audioUrl;
+          const nameBase = fresh.audioFileName?.replace(/\.[^/.]+$/, '') ?? '';
+          if (am && url && fresh.audioFileName) {
+            loadedUrlRef.current = url;
+            loadedUrlTrackNameRef.current = nameBase;
+            const loadGen = ++projectAudioLoadGenerationRef.current;
+            setIsProjectAudioLoading(true);
+            void am
+              .loadUrl(url)
+              .then(() => {
+                if (loadGen !== projectAudioLoadGenerationRef.current) return;
+                setTrackName(nameBase);
+              })
+              .catch((e) => {
+                if (loadGen !== projectAudioLoadGenerationRef.current) return;
+                if (isSupersededAudioLoad(e)) return;
+              })
+              .finally(() => {
+                if (loadGen !== projectAudioLoadGenerationRef.current) return;
+                setIsProjectAudioLoading(false);
+              });
+          }
+        } catch {
+          /* ignore */
+        }
+        return;
+      }
+    } else {
+      markDirty();
+    }
+  }, [user, showToast, t, markDirty]);
 
   const handleProjectNavigate = useCallback(async (id: string) => {
     navigate(`/projects/${id}`);
@@ -1139,6 +1229,7 @@ export default function App() {
     setPendingAccountAudioAssetId(null);
     demoAudioUrl.current = null;
     setTrackName('');
+    setLocalAudioPickNonce(0);
     setIsPlaying(false);
     setIsMicActive(false);
     currentTimeRef.current = 0;
@@ -1251,6 +1342,12 @@ export default function App() {
             onProjectLayerColorRemove={handleProjectLayerColorRemoveByIndex}
             onProjectLayerColorAdd={handleProjectLayerColorAdd}
             onProjectPalettePresetSelect={handleProjectPalettePresetSelect}
+            onRemoveProjectAudio={handleRemoveProjectAudio}
+            showRemoveProjectAudio={
+              Boolean(currentProject?.audioFileName || currentProject?.audioAssetId) ||
+              Boolean(pendingAccountAudioAssetId) ||
+              localAudioPickNonce > 0
+            }
           />
         </div>
         <SidebarToggle
