@@ -75,8 +75,8 @@ export default function TextLayerEditor({ activeLayer, onLayerChange }: Props) {
     <>
       <textarea rows={3} placeholder={t('textContent')} value={activeLayer.text ?? ''} onChange={e => onLayerChange(activeLayer.id, { text: e.target.value })} className="sb-textarea" />
       <SidebarSection title={t('textStyle')}>
-        <div className="sb-slider-row">
-          <span className="sb-slider-label"><span>{t('textFont')}</span></span>
+        <div className="sb-ctrl-row sb-layer-inline-select-row">
+          <span className="sb-ctrl-label">{t('textFont')}</span>
           <FontSelect value={activeLayer.fontFamily ?? 'Roboto'} onChange={v => onLayerChange(activeLayer.id, { fontFamily: v })} />
         </div>
         <FieldSlider

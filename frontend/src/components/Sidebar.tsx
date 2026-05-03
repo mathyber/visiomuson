@@ -236,8 +236,10 @@ export function SliderSelect({
   children?: React.ReactNode;
 }) {
   return (
-    <SliderRow label={label}>
+    <div className="sb-ctrl-row sb-layer-inline-select-row">
+      <span className="sb-ctrl-label">{label}</span>
       <select
+        className="sb-inline-select"
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
@@ -246,7 +248,7 @@ export function SliderSelect({
           ? options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)
           : children}
       </select>
-    </SliderRow>
+    </div>
   );
 }
 

@@ -1293,9 +1293,22 @@ button.recording {
 }
 
 .sb-ctrl-row select,
-.sb-ctrl-row .btn-group {
+.sb-ctrl-row .btn-group,
+.sb-ctrl-row .font-select {
   flex: 1;
   min-width: 0;
+}
+
+/* Inline labeled selects in layers / schema (label left, flat control right — same rhythm as export Quality) */
+.sb-layer-inline-select-row .sb-ctrl-label {
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+select.sb-inline-select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .btn-play {
@@ -3270,7 +3283,9 @@ a.account-audio-pill--link:hover {
 .font-select-chevron {
   flex-shrink: 0;
   font-size: 10px;
-  opacity: 0.6;
+  line-height: 1;
+  color: var(--text);
+  opacity: 0.85;
   font-family: sans-serif;
 }
 
