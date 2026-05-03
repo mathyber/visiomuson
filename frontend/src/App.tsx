@@ -1140,15 +1140,16 @@ export default function App() {
     setCurrentProject({ ...updated, ...uploadAudioPatch });
     markPristine();
 
-    // Fire-and-forget thumbnail upload — non-blocking
-    const thumbnailUpload = visualizerRef.current?.snapshotAsync()
-      .then(blob => api.projects.uploadThumbnail(project.id, blob))
-      .catch(() => {});
+    // Fire-and-forget thumbnail upload — non-blocking (JPEG aspect matches project canvas)
+    const viz = visualizerRef.current;
+    const thumbnailUpload = viz
+      ? viz.snapshotAsync(aspectRatio).then(blob => api.projects.uploadThumbnail(project.id, blob)).catch(() => {})
+      : undefined;
     if (options?.awaitThumbnail && thumbnailUpload) {
       await thumbnailUpload;
     }
     return updated;
-  }, [user, buildProjectSettings, ensureProjectForSave, uploadInlineImages, showToast, t, markPristine, pendingAccountAudioAssetId, currentProject]);
+  }, [user, buildProjectSettings, ensureProjectForSave, uploadInlineImages, showToast, t, markPristine, pendingAccountAudioAssetId, currentProject, aspectRatio]);
 
   const handleCreateLayerTemplate = useCallback(async () => {
     if (!user || user.role !== 'admin') return;

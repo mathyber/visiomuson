@@ -507,10 +507,11 @@ export class VisualizerEngine {
    * If a recent frame exists in the working canvas (audio was playing),
    * downscale it directly — zero extra rendering.
    * Otherwise render one synthetic frame into a dedicated offscreen canvas.
+   *
+   * @param aspectRatio e.g. `16:9`, `9:16` — output JPEG matches canvas aspect (long edge ≈480px).
    */
-  snapshotAsync(): Promise<Blob> {
-    const THUMB_W = 480;
-    const THUMB_H = 270;
+  snapshotAsync(aspectRatio: string): Promise<Blob> {
+    const { w: THUMB_W, h: THUMB_H } = thumbnailPixelsForAspect(aspectRatio);
 
     const thumb = new OffscreenCanvas(THUMB_W, THUMB_H);
     const tCtx = thumb.getContext('2d')!;
@@ -592,6 +593,18 @@ export class VisualizerEngine {
     this.postFxCanvas = null;
     this.postFxCtx = null;
   }
+}
+
+/** ~same pixel count as legacy 480×270 for 16:9; preserves canvas AR for 9:16 etc. */
+function thumbnailPixelsForAspect(aspectRatio: string, maxLongEdge = 480): { w: number; h: number } {
+  const parts = aspectRatio.split(':').map(s => Number(String(s).trim()));
+  const ok = parts.length === 2 && parts.every(n => Number.isFinite(n) && n > 0);
+  const rw = ok ? parts[0]! : 16;
+  const rh = ok ? parts[1]! : 9;
+  if (rw >= rh) {
+    return { w: maxLongEdge, h: Math.max(1, Math.round(maxLongEdge * rh / rw)) };
+  }
+  return { w: Math.max(1, Math.round(maxLongEdge * rw / rh)), h: maxLongEdge };
 }
 
 function makeDemoAudioData(): AudioData {

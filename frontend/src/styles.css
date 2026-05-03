@@ -4654,7 +4654,8 @@ a.account-audio-pill--link:hover {
 .project-card-thumb {
   width: 100%;
   aspect-ratio: 16 / 9;
-  object-fit: cover;
+  object-fit: contain;
+  background: var(--bg-dark);
   display: block;
   border-bottom: 1px solid var(--border);
 }
