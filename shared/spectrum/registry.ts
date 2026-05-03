@@ -503,7 +503,11 @@ export function resolveSpectrumRendererForDraw(
   const key = `${layerId}:${style}`;
   let inst = cache.get(key);
   if (!inst) {
-    inst = createSpectrumRenderer(style);
+    // Must match `spectrumInstances`: raw ctor only. `createSpectrumRenderer` wraps
+    // `ConfiguredSpectrumRenderer`, whose draw() re-resolves common as `undefined` and
+    // replaces the tuned AudioData from `renderSpectrum` — layer spectrumCommon is lost.
+    const Renderer = getRenderDefinition(style).ctor;
+    inst = new Renderer();
     cache.set(key, inst);
   }
   return inst;
