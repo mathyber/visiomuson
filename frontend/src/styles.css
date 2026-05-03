@@ -5340,6 +5340,28 @@ a.account-audio-pill--link:hover {
   color: var(--text);
 }
 
+.guide-bullets {
+  margin: 0 0 14px;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: disc;
+}
+
+.guide-bullets li {
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.guide-note {
+  margin: 0 0 14px;
+  max-width: 760px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+
 .guide-card-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
