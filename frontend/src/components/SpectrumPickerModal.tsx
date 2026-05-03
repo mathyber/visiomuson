@@ -37,6 +37,7 @@ export default function SpectrumPickerModal({
       previewData={spectrumPreviewData}
       lang={lang}
       createRenderer={createSpectrumRenderer}
+      sensitivity={6}
     />
   );
 }
