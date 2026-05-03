@@ -59,6 +59,17 @@ function audioExtensionFromMime(mimeType: string): string {
   return 'mp3';
 }
 
+const MAX_PROJECT_NAME_LEN = 255;
+
+/** Base name of an audio file without extension (for default project title). */
+function stemFromAudioFileName(fileName: string): string {
+  const trimmed = fileName.trim();
+  if (!trimmed) return '';
+  const noExt = trimmed.replace(/\.[^/.]+$/, '');
+  const stem = noExt.trim();
+  return stem || trimmed;
+}
+
 export default function App() {
   const { showToast } = useToast();
   const { projectId, demoProjectId } = useParams<{ projectId: string; demoProjectId: string }>();
@@ -918,8 +929,42 @@ export default function App() {
       showToast(t('loginToSave'));
       return null;
     }
+    const untitledLabel = t('untitledProject');
+    const trimmedIncoming = name.trim();
+    const isUnsetName =
+      !trimmedIncoming ||
+      trimmedIncoming === untitledLabel ||
+      trimmedIncoming === 'Untitled';
+
+    const audioStem = ((): string | null => {
+      const clip = (s: string) => stemFromAudioFileName(s).slice(0, MAX_PROJECT_NAME_LEN);
+      const pendingOrLocal = pendingAudioUploadRef.current ?? loadedFileRef.current;
+      if (pendingOrLocal?.name) {
+        const s = clip(pendingOrLocal.name);
+        if (s) return s;
+      }
+      if (currentProject?.audioFileName) {
+        const s = clip(currentProject.audioFileName);
+        if (s) return s;
+      }
+      if (pendingAccountAudioAssetId && loadedUrlTrackNameRef.current.trim()) {
+        const s = clip(loadedUrlTrackNameRef.current);
+        if (s) return s;
+      }
+      if (loadedUrlRef.current && loadedUrlTrackNameRef.current.trim()) {
+        const s = clip(loadedUrlTrackNameRef.current);
+        if (s) return s;
+      }
+      return null;
+    })();
+
+    const effectiveName =
+      isUnsetName && audioStem
+        ? audioStem
+        : trimmedIncoming || untitledLabel;
+
     const baseSettings = buildProjectSettings();
-    const project = await ensureProjectForSave(name, baseSettings);
+    const project = await ensureProjectForSave(effectiveName, baseSettings);
     let uploadAudioPatch: Partial<Project> = {};
     if (pendingAudioUploadRef.current) {
       const up = await api.projects.uploadAudio(project.id, pendingAudioUploadRef.current);
@@ -942,7 +987,7 @@ export default function App() {
     if (changed) setLayers(uploadedLayers);
     const settings = buildProjectSettings(uploadedLayers);
     const updated = await api.projects.update(project.id, {
-      name,
+      name: effectiveName,
       settings,
       ...(pendingAccountAudioAssetId ? { audioAssetId: pendingAccountAudioAssetId } : {}),
     });
@@ -960,7 +1005,7 @@ export default function App() {
       await thumbnailUpload;
     }
     return updated;
-  }, [user, buildProjectSettings, ensureProjectForSave, uploadInlineImages, showToast, t, markPristine, pendingAccountAudioAssetId]);
+  }, [user, buildProjectSettings, ensureProjectForSave, uploadInlineImages, showToast, t, markPristine, pendingAccountAudioAssetId, currentProject]);
 
   const handleCreateLayerTemplate = useCallback(async () => {
     if (!user || user.role !== 'admin') return;
