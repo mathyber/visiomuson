@@ -237,6 +237,50 @@ export function removeColorFromAllLayers(layers: Layer[], removedN: string, fall
 
 const DEFAULT_ADD_HEX = '#ffffff';
 
+function rgbToHex(r: number, g: number, b: number): string {
+  const c = (x: number) => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0');
+  return `#${c(r)}${c(g)}${c(b)}`;
+}
+
+/**
+ * Pick a hex to append from the project "+" control: use `desired` if it is not already among
+ * project-wide unique layer colors; otherwise a tiny nudge so the result is new.
+ */
+export function pickNewProjectAddColor(layers: Layer[], desired: string = DEFAULT_ADD_HEX): string {
+  const desiredN = normalizeHexColor(desired) ?? desired;
+  const existing = new Set(collectOrderedUniqueLayerColors(layers));
+  if (!existing.has(desiredN)) return desiredN;
+
+  const m = /^#([0-9a-f]{6})$/i.exec(desiredN);
+  const baseR = m ? parseInt(m[1].slice(0, 2), 16) : 255;
+  const baseG = m ? parseInt(m[1].slice(2, 4), 16) : 255;
+  const baseB = m ? parseInt(m[1].slice(4, 6), 16) : 255;
+
+  for (let d = 1; d <= 64; d++) {
+    const candidates = [
+      rgbToHex(baseR - d, baseG, baseB),
+      rgbToHex(baseR, baseG - d, baseB),
+      rgbToHex(baseR, baseG, baseB - d),
+      rgbToHex(baseR - d, baseG - d, baseB),
+      rgbToHex(baseR - d, baseG, baseB - d),
+      rgbToHex(baseR, baseG - d, baseB - d),
+    ];
+    for (const c of candidates) {
+      const n = normalizeHexColor(c);
+      if (n && !existing.has(n)) return n;
+    }
+  }
+
+  for (let salt = 0; salt < 32768; salt += 1) {
+    const r = 200 + ((salt * 13) % 56);
+    const g = 200 + ((salt * 7) % 56);
+    const b = 200 + ((salt * 3) % 56);
+    const n = normalizeHexColor(rgbToHex(r, g, b));
+    if (n && !existing.has(n)) return n;
+  }
+  return '#fefefe';
+}
+
 /** Append a color to every effect/spectrum layer palette (as custom). */
 export function appendHexToAllPaletteLayers(layers: Layer[], hex: string = DEFAULT_ADD_HEX): Layer[] {
   const h = normalizeHexColor(hex) ?? hex;

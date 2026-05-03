@@ -45,11 +45,12 @@ import {
 import { createDefaultSpectrumLayer, createLayerByType, type LayerKind } from './layers/layerFactories.js';
 import {
   appendHexToAllPaletteLayers,
+  applyPresetToAllLayers,
   collectOrderedUniqueLayerColors,
   normalizeHexColor,
+  pickNewProjectAddColor,
   remapColorInAllLayers,
   removeColorFromAllLayers,
-  applyPresetToAllLayers,
 } from './layerColorRemap.js';
 import { readMlVolume, writeMlVolume } from './utils/mlVolumeStorage.js';
 
@@ -651,7 +652,10 @@ export default function App() {
   }, []);
 
   const handleProjectLayerColorAdd = useCallback(() => {
-    setLayers(prev => appendHexToAllPaletteLayers(prev));
+    setLayers(prev => {
+      const hex = pickNewProjectAddColor(prev);
+      return appendHexToAllPaletteLayers(prev, hex);
+    });
   }, []);
 
   const handleProjectPalettePresetSelect = useCallback((presetName: string) => {
