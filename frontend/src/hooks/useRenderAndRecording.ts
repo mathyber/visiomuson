@@ -128,8 +128,13 @@ export function useRenderAndRecording(params: Params) {
     removeWatermark: boolean,
     range?: { renderStartSec?: number | null; renderEndSec?: number | null },
   ) => {
-    const file = await resolveAudioFile();
-    if (!file) return;
+    const am = audioManagerRef.current;
+    let source: File | AudioBuffer | null = am?.getAudioBufferSnapshot() ?? null;
+    if (!source) {
+      const file = await resolveAudioFile();
+      if (!file) return;
+      source = file;
+    }
     const bitrate = recordQuality === 'ultra'
       ? (QUALITY_BITRATES[exportResolution]?.ultra ?? 16_000_000)
       : (QUALITY_BITRATES[exportResolution]?.high ?? 8_000_000);
@@ -137,7 +142,7 @@ export function useRenderAndRecording(params: Params) {
     const visibleLayers = layers.filter((l) => l.visible !== false);
     setLocalRenderState({ phase: 'rendering', framesEncoded: 0, totalFrames: 0 });
     startOfflineRender(
-      file,
+      source,
       {
         layers: visibleLayers,
         transform,
@@ -178,6 +183,7 @@ export function useRenderAndRecording(params: Params) {
     );
   }, [
     resolveAudioFile,
+    audioManagerRef,
     recordQuality,
     exportResolution,
     aspectRatio,
@@ -190,6 +196,8 @@ export function useRenderAndRecording(params: Params) {
     timelineMode,
     setLocalRenderState,
     brandSuffix,
+    projectName,
+    untitledProjectName,
   ]);
 
   const startRecording = useCallback(() => {

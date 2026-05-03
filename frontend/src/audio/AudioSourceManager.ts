@@ -46,6 +46,24 @@ export class AudioSourceManager {
     return { ...this.state };
   }
 
+  /**
+   * Deep copy of decoded PCM for local export — avoids re-fetching stream/project URLs
+   * or re-reading `File` when the engine already holds `AudioBuffer`.
+   */
+  getAudioBufferSnapshot(): AudioBuffer | null {
+    if (this.state.sourceType !== 'file' || !this.audioBuffer) return null;
+    const src = this.audioBuffer;
+    const copy = new AudioBuffer({
+      length: src.length,
+      numberOfChannels: src.numberOfChannels,
+      sampleRate: src.sampleRate,
+    });
+    for (let ch = 0; ch < src.numberOfChannels; ch++) {
+      copy.copyToChannel(new Float32Array(src.getChannelData(ch)), ch);
+    }
+    return copy;
+  }
+
   on(event: PlaybackEventType, listener: PlaybackListener): void {
     if (!this.listeners.has(event)) {
       this.listeners.set(event, new Set());

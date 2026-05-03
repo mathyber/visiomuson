@@ -82,7 +82,7 @@ async function resampleTo48k(buf: AudioBuffer): Promise<AudioBuffer> {
 }
 
 export async function startOfflineRender(
-  file: File,
+  source: File | AudioBuffer,
   settings: OfflineRenderSettings,
   cbs: OfflineRenderCallbacks,
 ): Promise<void> {
@@ -92,11 +92,16 @@ export async function startOfflineRender(
       return;
     }
 
-    // 1. Decode audio
-    const ab = await file.arrayBuffer();
-    const tmpCtx = new AudioContext();
-    const audioBuf = await tmpCtx.decodeAudioData(ab);
-    await tmpCtx.close();
+    // 1. Decode audio (or reuse already-decoded buffer from the editor engine)
+    let audioBuf: AudioBuffer;
+    if (source instanceof AudioBuffer) {
+      audioBuf = source;
+    } else {
+      const ab = await source.arrayBuffer();
+      const tmpCtx = new AudioContext();
+      audioBuf = await tmpCtx.decodeAudioData(ab);
+      await tmpCtx.close();
+    }
 
     // 2. Resample audio to 48kHz for Opus encoder + analysis parity with server
     const resampled = await resampleTo48k(audioBuf);
