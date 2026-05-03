@@ -517,6 +517,14 @@ function Sidebar({
 
       {/* ── Project settings ── */}
       <SidebarSection title={t('sectionProject')}>
+        <LabeledToggle
+          label={t('timelineMode')}
+          checked={timelineMode}
+          onChange={onTimelineModeChange}
+          disabled={sourceType !== 'file'}
+          hint={sourceType !== 'file' ? t('timelineModeHint') : undefined}
+        />
+        
         <ProjectLayerColorsSection
           layers={layers}
           onProjectLayerColorChange={onProjectLayerColorChange}
@@ -581,14 +589,6 @@ function Sidebar({
             </div>
           </>
         </SliderRow>
-
-        <LabeledToggle
-          label={t('timelineMode')}
-          checked={timelineMode}
-          onChange={onTimelineModeChange}
-          disabled={sourceType !== 'file'}
-          hint={sourceType !== 'file' ? t('timelineModeHint') : undefined}
-        />
       </SidebarSection>
 
       {/* ── Transform ── */}
