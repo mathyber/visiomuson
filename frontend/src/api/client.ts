@@ -155,6 +155,11 @@ export const api = {
       }),
     logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
     me: () => request<{ user: User }>('/api/auth/me'),
+    patchMe: (body: { adminOperationalEmails: boolean }) =>
+      request<{ user: User }>('/api/auth/me', {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }),
     refresh: () => request<{ accessToken: string }>('/api/auth/refresh', { method: 'POST' }),
     sendVerification: () =>
       request<{ ok: boolean }>('/api/auth/send-verification', { method: 'POST' }),
@@ -539,6 +544,8 @@ export interface User {
   role: 'user' | 'admin';
   bannedUntil?: number | null;
   banPermanent?: boolean;
+  /** Admin only: readiness / render-queue operational alert emails */
+  adminOperationalEmails?: boolean;
 }
 
 export interface AdminUser {

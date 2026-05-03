@@ -35,6 +35,9 @@ function loadCachedUser(): User | null {
       role: parsed.role === 'admin' ? 'admin' : 'user',
       bannedUntil: parsed.bannedUntil ?? null,
       banPermanent: parsed.banPermanent ?? false,
+      ...(parsed.role === 'admin' && typeof parsed.adminOperationalEmails === 'boolean'
+        ? { adminOperationalEmails: parsed.adminOperationalEmails }
+        : {}),
     };
   } catch {
     return null;

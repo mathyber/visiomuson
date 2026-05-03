@@ -1962,6 +1962,20 @@ select:focus {
   gap: 4px;
 }
 
+.profile-checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.profile-checkbox-row input[type='checkbox'] {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
 .profile-storage {
   display: flex;
   flex-direction: column;

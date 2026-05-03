@@ -20,6 +20,7 @@ export const users = sqliteTable('users', {
   adminBackupCodeExpiry: integer('admin_backup_code_expiry'),
   adminBackupCodeRequestedAt: integer('admin_backup_code_requested_at'),
   adminBackupCodeAttempts: integer('admin_backup_code_attempts').notNull().default(0),
+  adminOperationalEmails: integer('admin_operational_emails', { mode: 'boolean' }).notNull().default(true),
 });
 
 export const userAudioAssets = sqliteTable('user_audio_assets', {

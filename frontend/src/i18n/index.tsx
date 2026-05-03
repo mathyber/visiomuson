@@ -561,6 +561,11 @@ const translations = {
     profileDataExportAction: 'Download data export',
     profileDataExportSuccess: 'Data export downloaded.',
     profileDataExportFailed: 'Failed to export data.',
+    profileAdminAlertsSection: 'Operational alert emails',
+    profileAdminAlertsHint:
+      'When enabled, this address receives system emails such as degraded readiness, render queue stuck, and recovery notices. Backup OTP codes are always sent separately.',
+    profileAdminAlertsToggle: 'Send operational alert emails',
+    profileAdminAlertsSaved: 'Notification preference saved.',
   },
     [LANGS[1]]: {
     loadFile: 'Файл',
@@ -1085,6 +1090,11 @@ const translations = {
     profileDataExportAction: 'Скачать экспорт данных',
     profileDataExportSuccess: 'Экспорт данных скачан.',
     profileDataExportFailed: 'Не удалось выгрузить данные.',
+    profileAdminAlertsSection: 'Письма об операционных сигналах',
+    profileAdminAlertsHint:
+      'Если включено, на этот адрес приходят служебные письма: снижение готовности сервиса, залипшая очередь рендера и восстановление. Коды бэкапа отправляются отдельно и не отключаются.',
+    profileAdminAlertsToggle: 'Отправлять письма об операционных сигналах',
+    profileAdminAlertsSaved: 'Настройка уведомлений сохранена.',
     spectrumLayer: 'Спектр',
     spectrumParameters: 'Параметры спектра',
     spectrumPresetAdmin: 'Админ-пресет',

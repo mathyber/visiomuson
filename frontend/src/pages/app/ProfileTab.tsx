@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { UserRound, KeyRound, TriangleAlert, ShieldCheck, Mail, HardDrive, Download } from 'lucide-react';
+import { UserRound, KeyRound, TriangleAlert, ShieldCheck, Mail, HardDrive, Download, Bell } from 'lucide-react';
 import { useT } from '../../i18n/index.js';
 import { useAuth } from '../../auth/AuthContext.js';
 import { api, type StorageUsage } from '../../api/client.js';
@@ -36,6 +36,7 @@ export default function ProfileTab() {
   const [storageLoading, setStorageLoading] = useState(true);
   const [storageError, setStorageError] = useState('');
   const [exportingData, setExportingData] = useState(false);
+  const [adminAlertsSaving, setAdminAlertsSaving] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -189,6 +190,39 @@ export default function ProfileTab() {
               <button className="btn-full" onClick={handleResendVerification} disabled={resendingVerification}>
                 {resendingVerification ? '...' : t('resendVerification')}
               </button>
+            </div>
+          </section>
+        )}
+
+        {user.role === 'admin' && (
+          <section className="profile-section">
+            <div className="profile-section-header">
+              <Bell size={13} strokeWidth={2} />
+              <span>{t('profileAdminAlertsSection')}</span>
+            </div>
+            <div className="profile-form">
+              <div className="auth-notice">{t('profileAdminAlertsHint')}</div>
+              <label className="profile-checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={user.adminOperationalEmails !== false}
+                  disabled={adminAlertsSaving}
+                  onChange={async (e) => {
+                    const next = e.target.checked;
+                    setAdminAlertsSaving(true);
+                    try {
+                      await api.auth.patchMe({ adminOperationalEmails: next });
+                      await refreshUser();
+                      showToast(t('profileAdminAlertsSaved'), 'success');
+                    } catch (err) {
+                      showToast(err instanceof Error ? err.message : t('authError'), 'error');
+                    } finally {
+                      setAdminAlertsSaving(false);
+                    }
+                  }}
+                />
+                <span>{t('profileAdminAlertsToggle')}</span>
+              </label>
             </div>
           </section>
         )}

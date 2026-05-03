@@ -52,7 +52,13 @@ function getVerifiedAdminEmails(): string[] {
   const rows = db
     .select({ email: users.email })
     .from(users)
-    .where(and(eq(users.role, 'admin'), eq(users.emailVerified, true)))
+    .where(
+      and(
+        eq(users.role, 'admin'),
+        eq(users.emailVerified, true),
+        eq(users.adminOperationalEmails, true),
+      ),
+    )
     .all();
   return rows.map((r) => r.email).filter(Boolean);
 }

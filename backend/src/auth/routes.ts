@@ -28,6 +28,10 @@ interface LoginBody {
   password: string;
 }
 
+interface PatchMeBody {
+  adminOperationalEmails?: boolean;
+}
+
 interface ChangeEmailBody {
   newEmail: string;
   password: string;
@@ -230,6 +234,21 @@ const refreshRateLimit = createRateLimitPreHandler({
   },
 });
 
+function serializeSessionUser(user: typeof users.$inferSelect) {
+  const base = {
+    id: user.id,
+    email: user.email,
+    emailVerified: user.emailVerified,
+    pendingEmail: user.pendingEmail,
+    role: user.role,
+    bannedUntil: user.bannedUntil,
+  };
+  if (user.role === 'admin') {
+    return { ...base, adminOperationalEmails: user.adminOperationalEmails };
+  }
+  return base;
+}
+
 export default async function authRoutes(app: FastifyInstance): Promise<void> {
   // POST /register
   app.post<{ Body: RegisterBody }>('/register', { preHandler: [registerRateLimit] }, async (request, reply) => {
@@ -259,13 +278,17 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
     const role = adminCount === 0 ? 'admin' : 'user';
 
     db.insert(users).values({ id, email, passwordHash, role, createdAt: now }).run();
+    const created = db.select().from(users).where(eq(users.id, id)).get();
+    if (!created) {
+      return reply.status(500).send({ error: 'Registration failed' });
+    }
 
     const accessToken = await signAccessToken(id);
     const refreshToken = await signRefreshToken(id);
 
     reply.setCookie('refreshToken', refreshToken, COOKIE_OPTS);
     return reply.status(201).send({
-      user: { id, email, emailVerified: false, pendingEmail: null, role },
+      user: serializeSessionUser(created),
       accessToken,
     });
   });
@@ -305,14 +328,7 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
 
     reply.setCookie('refreshToken', refreshToken, COOKIE_OPTS);
     return reply.send({
-      user: {
-        id: user.id,
-        email: user.email,
-        emailVerified: user.emailVerified,
-        pendingEmail: user.pendingEmail,
-        role: user.role,
-        bannedUntil: user.bannedUntil,
-      },
+      user: serializeSessionUser(user),
       accessToken,
     });
   });
@@ -371,15 +387,32 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
       return reply.status(404).send({ error: 'User not found' });
     }
     return reply.send({
-      user: {
-        id: user.id,
-        email: user.email,
-        emailVerified: user.emailVerified,
-        pendingEmail: user.pendingEmail,
-        role: user.role,
-        bannedUntil: user.bannedUntil,
-      },
+      user: serializeSessionUser(user),
     });
+  });
+
+  // PATCH /me — admin-only preferences today (operational alert emails)
+  app.patch<{ Body: PatchMeBody }>('/me', { preHandler: [authenticate] }, async (request, reply) => {
+    const userId = request.userId!;
+    const body = request.body ?? {};
+    if (typeof body.adminOperationalEmails !== 'boolean') {
+      return reply.status(400).send({ error: 'adminOperationalEmails (boolean) is required' });
+    }
+
+    const user = db.select().from(users).where(eq(users.id, userId)).get();
+    if (!user) {
+      return reply.status(404).send({ error: 'User not found' });
+    }
+    if (user.role !== 'admin') {
+      return reply.status(403).send({ error: 'Only admins can update this setting' });
+    }
+
+    db.update(users).set({ adminOperationalEmails: body.adminOperationalEmails }).where(eq(users.id, userId)).run();
+    const updated = db.select().from(users).where(eq(users.id, userId)).get();
+    if (!updated) {
+      return reply.status(500).send({ error: 'Update failed' });
+    }
+    return reply.send({ user: serializeSessionUser(updated) });
   });
 
   // GET /export-data — structured user data export (without render jobs/files)
