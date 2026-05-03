@@ -19,6 +19,7 @@ import { getSpectrumCommonDefaults, SPECTRUM_COMMON_SCHEMA, type SpectrumCommonS
 import { paletteBlinkEffectDefinition } from './PaletteBlinkEffect.js';
 import { randomShapesEffectDefinition } from './RandomShapesEffect.js';
 import { snowEffectDefinition } from './SnowEffect.js';
+import { laserFanEffectDefinition } from './LaserFanEffect.js';
 export type { Bias, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -58,6 +59,7 @@ export const EFFECT_REGISTRY = reg({
   paletteblink: paletteBlinkEffectDefinition,
   snow: snowEffectDefinition,
   randomshapes: randomShapesEffectDefinition,
+  laserfan: laserFanEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
