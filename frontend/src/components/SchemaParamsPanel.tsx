@@ -1,5 +1,6 @@
 import SidebarSection from './SidebarSection.js';
-import { SliderSelect, SliderValueWithReset } from './Sidebar.js';
+import { SliderSelect } from './Sidebar.js';
+import { InlineLabeledNumberInput } from './InlineLabeledSelect.js';
 import { useT } from '../i18n/index.js';
 import type { ParamDef, ParamPrimitive, ParamSchema } from '@shared/effects/definitions.js';
 import LabeledToggle from './LabeledToggle.js';
@@ -114,30 +115,18 @@ export default function SchemaParamsPanel({ title, schema, current, onChange, re
           const numericValue = typeof value === 'number' && Number.isFinite(value) ? value : def.default;
           if (def.ui === 'input') {
             return (
-              <div key={key} className="sb-slider-row">
-                <span className="sb-slider-label">
-                  <span>{def.label[lang]}</span>
-                  <SliderValueWithReset
-                    value={String(numericValue)}
-                    title={resetTitle}
-                    onReset={() => set(key, def.default)}
-                  />
-                </span>
-                <input
-                  className="sb-param-number-input"
-                  type="number"
-                  min={def.min}
-                  max={def.max}
-                  step={def.step ?? 1}
-                  value={numericValue}
-                  onChange={(e) => {
-                    const next = parseFloat(e.target.value);
-                    if (!Number.isFinite(next)) return;
-                    const clamped = Math.max(def.min, Math.min(def.max, next));
-                    set(key, clamped);
-                  }}
-                />
-              </div>
+              <InlineLabeledNumberInput
+                key={key}
+                label={def.label[lang]}
+                value={numericValue}
+                min={def.min}
+                max={def.max}
+                step={def.step ?? 1}
+                integer={typeof def.step === 'number' && Number.isInteger(def.step)}
+                onChange={(next) => set(key, next)}
+                resetTitle={resetTitle}
+                onReset={() => set(key, def.default)}
+              />
             );
           }
           return (

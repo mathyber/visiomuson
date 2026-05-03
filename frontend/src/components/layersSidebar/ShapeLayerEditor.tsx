@@ -1,5 +1,6 @@
 import SidebarSection from '../SidebarSection.js';
-import { SliderSelect, SliderValueWithReset } from '../Sidebar.js';
+import { SliderSelect } from '../Sidebar.js';
+import { InlineLabeledNumberInput } from '../InlineLabeledSelect.js';
 import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
 import LabeledToggle from '../LabeledToggle.js';
@@ -121,53 +122,29 @@ export default function ShapeLayerEditor({
             onChange={onToggleShapeAspectLock}
           />
         )}
-        <div className="sb-slider-row">
-          <span className="sb-slider-label">
-            <span>{t('shapeWidth')}</span>
-            <SliderValueWithReset
-              value={`${Math.round(activeLayer.shapeGeometry?.width ?? DEFAULT_SHAPE_SIZE)}`}
-              title={t('resetTransform')}
-              onReset={() => onShapeSizeReset('width')}
-            />
-          </span>
-          <input
-            className="sb-param-number-input"
-            type="number"
+        <InlineLabeledNumberInput
+          label={t('shapeWidth')}
+          integer
+          value={Math.round(activeLayer.shapeGeometry?.width ?? DEFAULT_SHAPE_SIZE)}
+          min={1}
+          max={5000}
+          step={1}
+          onChange={(next) => onShapeSizeChange('width', next)}
+          resetTitle={t('resetTransform')}
+          onReset={() => onShapeSizeReset('width')}
+        />
+        {activeLayer.shapeKind !== 'line' && (
+          <InlineLabeledNumberInput
+            label={t('shapeHeight')}
+            integer
+            value={Math.round(activeLayer.shapeGeometry?.height ?? DEFAULT_SHAPE_SIZE)}
             min={1}
             max={5000}
             step={1}
-            value={Math.round(activeLayer.shapeGeometry?.width ?? DEFAULT_SHAPE_SIZE)}
-            onChange={(e) => {
-              const next = Number.parseInt(e.target.value, 10);
-              if (!Number.isFinite(next)) return;
-              onShapeSizeChange('width', next);
-            }}
+            onChange={(next) => onShapeSizeChange('height', next)}
+            resetTitle={t('resetTransform')}
+            onReset={() => onShapeSizeReset('height')}
           />
-        </div>
-        {activeLayer.shapeKind !== 'line' && (
-          <div className="sb-slider-row">
-            <span className="sb-slider-label">
-              <span>{t('shapeHeight')}</span>
-              <SliderValueWithReset
-                value={`${Math.round(activeLayer.shapeGeometry?.height ?? DEFAULT_SHAPE_SIZE)}`}
-                title={t('resetTransform')}
-                onReset={() => onShapeSizeReset('height')}
-              />
-            </span>
-            <input
-              className="sb-param-number-input"
-              type="number"
-              min={1}
-              max={5000}
-              step={1}
-              value={Math.round(activeLayer.shapeGeometry?.height ?? DEFAULT_SHAPE_SIZE)}
-              onChange={(e) => {
-                const next = Number.parseInt(e.target.value, 10);
-                if (!Number.isFinite(next)) return;
-                onShapeSizeChange('height', next);
-              }}
-            />
-          </div>
         )}
         {activeLayer.shapeKind === 'rect' && (
           <FieldSlider
@@ -211,34 +188,21 @@ export default function ShapeLayerEditor({
         )}
       </SidebarSection>
       <SidebarSection title={t('shapeDistribution')}>
-        <div className="sb-slider-row">
-          <span className="sb-slider-label">
-            <span>{t('shapeRepeatCount')}</span>
-            <SliderValueWithReset
-              value={`${Math.round(activeLayer.shapeRepeat?.repeatCount ?? 1)}`}
-              title={t('resetTransform')}
-              onReset={() => onLayerChange(activeLayer.id, {
-                shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), repeatCount: 1 },
-              })}
-            />
-          </span>
-          <input
-            className="sb-param-number-input"
-            type="number"
-            min={1}
-            max={1000}
-            step={1}
-            value={Math.round(activeLayer.shapeRepeat?.repeatCount ?? 1)}
-            onChange={(e) => {
-              const next = Number.parseInt(e.target.value, 10);
-              if (!Number.isFinite(next)) return;
-              const clamped = Math.max(1, Math.min(1000, next));
-              onLayerChange(activeLayer.id, {
-                shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), repeatCount: clamped },
-              });
-            }}
-          />
-        </div>
+        <InlineLabeledNumberInput
+          label={t('shapeRepeatCount')}
+          integer
+          value={Math.round(activeLayer.shapeRepeat?.repeatCount ?? 1)}
+          min={1}
+          max={1000}
+          step={1}
+          onChange={(clamped) => onLayerChange(activeLayer.id, {
+            shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), repeatCount: clamped },
+          })}
+          resetTitle={t('resetTransform')}
+          onReset={() => onLayerChange(activeLayer.id, {
+            shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), repeatCount: 1 },
+          })}
+        />
         {(activeLayer.shapeRepeat?.repeatCount ?? 1) > 1 && (
           <>
             <SliderSelect

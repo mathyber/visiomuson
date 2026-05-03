@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import SidebarSection from '../SidebarSection.js';
-import { SliderSelect, SliderValueWithReset } from '../Sidebar.js';
+import { SliderSelect } from '../Sidebar.js';
+import { InlineLabeledNumberInput } from '../InlineLabeledSelect.js';
 import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
 import LabeledToggle from '../LabeledToggle.js';
@@ -118,52 +119,28 @@ export default function ImageClipMaskEditor({ activeLayer, onLayerChange }: Prop
                 checked={aspectLocked}
                 onChange={setAspectLocked}
               />
-              <div className="sb-slider-row">
-                <span className="sb-slider-label">
-                  <span>{t('shapeWidth')}</span>
-                  <SliderValueWithReset
-                    value={`${Math.round(activeLayer.imageClipGeometry?.width ?? DEFAULT_CLIP_SIZE)}`}
-                    title={t('resetTransform')}
-                    onReset={() => onClipSizeReset('width')}
-                  />
-                </span>
-                <input
-                  className="sb-param-number-input"
-                  type="number"
-                  min={1}
-                  max={5000}
-                  step={1}
-                  value={Math.round(activeLayer.imageClipGeometry?.width ?? DEFAULT_CLIP_SIZE)}
-                  onChange={(e) => {
-                    const next = Number.parseInt(e.target.value, 10);
-                    if (!Number.isFinite(next)) return;
-                    onClipSizeChange('width', next);
-                  }}
-                />
-              </div>
-              <div className="sb-slider-row">
-                <span className="sb-slider-label">
-                  <span>{t('shapeHeight')}</span>
-                  <SliderValueWithReset
-                    value={`${Math.round(activeLayer.imageClipGeometry?.height ?? DEFAULT_CLIP_SIZE)}`}
-                    title={t('resetTransform')}
-                    onReset={() => onClipSizeReset('height')}
-                  />
-                </span>
-                <input
-                  className="sb-param-number-input"
-                  type="number"
-                  min={1}
-                  max={5000}
-                  step={1}
-                  value={Math.round(activeLayer.imageClipGeometry?.height ?? DEFAULT_CLIP_SIZE)}
-                  onChange={(e) => {
-                    const next = Number.parseInt(e.target.value, 10);
-                    if (!Number.isFinite(next)) return;
-                    onClipSizeChange('height', next);
-                  }}
-                />
-              </div>
+              <InlineLabeledNumberInput
+                label={t('shapeWidth')}
+                integer
+                value={Math.round(activeLayer.imageClipGeometry?.width ?? DEFAULT_CLIP_SIZE)}
+                min={1}
+                max={5000}
+                step={1}
+                onChange={(next) => onClipSizeChange('width', next)}
+                resetTitle={t('resetTransform')}
+                onReset={() => onClipSizeReset('width')}
+              />
+              <InlineLabeledNumberInput
+                label={t('shapeHeight')}
+                integer
+                value={Math.round(activeLayer.imageClipGeometry?.height ?? DEFAULT_CLIP_SIZE)}
+                min={1}
+                max={5000}
+                step={1}
+                onChange={(next) => onClipSizeChange('height', next)}
+                resetTitle={t('resetTransform')}
+                onReset={() => onClipSizeReset('height')}
+              />
               {effectiveKind === 'rect' && (
                 <FieldSlider
                   label={'shapeCornerRadius'}

@@ -1,7 +1,7 @@
 import { useId, useRef, useState, useEffect, useLayoutEffect } from 'react';
 import {
   FolderOpen, Mic, Monitor,
-  RotateCcw, Circle, Square,
+  Circle, Square,
 } from 'lucide-react';
 import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
@@ -20,29 +20,13 @@ import { TransformSidebarSection } from './Transform.js';
 import { AudioSidebarSection } from './AudioSettings.js';
 import { EffectTransform } from '../visualizer/transform.js';
 import type { RenderPreflightCapabilities } from '@shared/renderPreflight.js';
+import { SliderResetButton } from './SliderResetButton.js';
 
 const EXPORT_RESOLUTIONS: ExportResolution[] = ['screen', '720p', '1080p', '1440p', '4k'];
 const RECORD_FPS_OPTIONS: RecordFps[] = [30, 60];
-const SLIDER_RESET_ICON_SIZE = 10;
 
 export type Bias = { bassBoost: number; trebleBoost: number; speed: number };
 export type EffectLayerPreviewData = Record<EffectName, { label: { en: string; ru: string }; icon: string; audioBias: Bias; adminOnly?: true }>;
-
-
-function SliderResetButton({ title, onClick }: { title: string; onClick: () => void }) {
-  return (
-    <button
-      className="slider-reset"
-      title={title}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-    >
-      <RotateCcw size={SLIDER_RESET_ICON_SIZE} />
-    </button>
-  );
-}
 
 export function SliderValueWithReset({
   value,
@@ -641,4 +625,11 @@ function Sidebar({
 
 export default Sidebar;
 
-export { InlineLabeledSelect, InlineLabeledSelect as SliderSelect, InlineLabeledRow } from './InlineLabeledSelect.js';
+export {
+  InlineLabeledSelect,
+  InlineLabeledSelect as SliderSelect,
+  InlineLabeledRow,
+  InlineLabeledNumberInput,
+} from './InlineLabeledSelect.js';
+
+export { SliderResetButton } from './SliderResetButton.js';
