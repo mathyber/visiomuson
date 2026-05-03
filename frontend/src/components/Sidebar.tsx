@@ -357,7 +357,7 @@ function Sidebar({
     const [w, h] = splitAr(aspectRatio);
     setArW(w);
     setArH(h);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aspectRatio]);
 
   const handleArField = (w: number, h: number) => {
@@ -517,6 +517,14 @@ function Sidebar({
 
       {/* ── Project settings ── */}
       <SidebarSection title={t('sectionProject')}>
+        <ProjectLayerColorsSection
+          layers={layers}
+          onProjectLayerColorChange={onProjectLayerColorChange}
+          onProjectLayerColorRemove={onProjectLayerColorRemove}
+          onProjectLayerColorAdd={onProjectLayerColorAdd}
+          onProjectPalettePresetSelect={onProjectPalettePresetSelect}
+        />
+
         <div className="sb-ctrl-row">
           <span className="sb-ctrl-label">{t('background')}</span>
           <div className="sb-row" style={{ gap: '8px', flex: 1 }}>
@@ -581,18 +589,10 @@ function Sidebar({
           disabled={sourceType !== 'file'}
           hint={sourceType !== 'file' ? t('timelineModeHint') : undefined}
         />
-
-        <ProjectLayerColorsSection
-          layers={layers}
-          onProjectLayerColorChange={onProjectLayerColorChange}
-          onProjectLayerColorRemove={onProjectLayerColorRemove}
-          onProjectLayerColorAdd={onProjectLayerColorAdd}
-          onProjectPalettePresetSelect={onProjectPalettePresetSelect}
-        />
       </SidebarSection>
 
       {/* ── Transform ── */}
-      <TransformSidebarSection 
+      <TransformSidebarSection
         onChange={onTransformChange}
         transform={transform}
         label='sectionTransform'

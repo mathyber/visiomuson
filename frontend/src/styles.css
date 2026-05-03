@@ -2428,7 +2428,6 @@ select:focus {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 6px;
 }
 
 .custom-palette-title {
@@ -2436,6 +2435,7 @@ select:focus {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-dim);
+  margin-bottom: auto;
 }
 
 .palette-choose-button-icon {
@@ -2448,6 +2448,7 @@ select:focus {
 
 .palette-picker-anchor {
   position: relative;
+  top: -3px
 }
 
 .palette-presets-popup {
