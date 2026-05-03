@@ -3945,6 +3945,43 @@ a.account-audio-pill--link:hover {
   }
 }
 
+/* Demo projects list (/demo-projects) — matches app tab + project cards */
+.demo-projects-page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.demo-projects-page .tab-content-block {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+a.demo-project-card {
+  text-decoration: none;
+  color: inherit;
+}
+
+.demo-project-card-thumb-empty span {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text-dim);
+  line-height: 1;
+  user-select: none;
+}
+
+.demo-projects-loading {
+  display: flex;
+  justify-content: center;
+  padding: 24px 0 8px;
+}
+
+p.demo-projects-empty {
+  margin: 0;
+}
+
 .admin-users-tab {
   gap: 16px;
 }
