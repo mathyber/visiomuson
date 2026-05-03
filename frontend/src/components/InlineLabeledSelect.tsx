@@ -8,13 +8,16 @@ type InlineLabeledRowProps = {
   children: ReactNode;
   /** Appended to the row `className` */
   rowClassName?: string;
+  /** Appended to the label `span` (e.g. `sb-ctrl-label--with-reset`) */
+  labelClassName?: string;
 };
 
 /** Label on the left, control on the right — same layout as export «Quality» row. */
-export function InlineLabeledRow({ label, children, rowClassName }: InlineLabeledRowProps) {
+export function InlineLabeledRow({ label, children, rowClassName, labelClassName }: InlineLabeledRowProps) {
+  const labelCls = ['sb-ctrl-label', labelClassName].filter(Boolean).join(' ');
   return (
     <div className={`sb-ctrl-row sb-layer-inline-select-row${rowClassName ? ` ${rowClassName}` : ''}`}>
-      <span className="sb-ctrl-label">{label}</span>
+      <span className={labelCls}>{label}</span>
       {children}
     </div>
   );
@@ -90,12 +93,19 @@ export function InlineLabeledNumberInput({
   ...rest
 }: InlineLabeledNumberInputProps) {
   const inputClass = ['sb-param-number-input', 'sb-inline-field-input', className].filter(Boolean).join(' ');
+  const hasReset = Boolean(onReset && resetTitle);
+  const labelNode =
+    onReset && resetTitle ? (
+      <>
+        <span className="sb-ctrl-label-text">{label}</span>
+        <SliderResetButton title={resetTitle} onClick={onReset} />
+      </>
+    ) : (
+      label
+    );
   return (
-    <InlineLabeledRow label={label}>
+    <InlineLabeledRow label={labelNode} labelClassName={hasReset ? 'sb-ctrl-label--with-reset' : undefined}>
       <div className="sb-inline-field-cluster">
-        {onReset && resetTitle ? (
-          <SliderResetButton title={resetTitle} onClick={onReset} />
-        ) : null}
         <input
           {...rest}
           type="number"

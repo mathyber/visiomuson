@@ -1288,7 +1288,7 @@ button.recording {
   font-size: 11px;
   color: var(--text-dim);
   flex-shrink: 0;
-  width: 100px;
+  width: 120px;
   white-space: nowrap;
 }
 
@@ -1313,7 +1313,24 @@ button.recording {
   width: 0;
 }
 
-.sb-inline-field-cluster .slider-reset {
+/* Reset at the right edge of the 100px label column; caption truncates on the left */
+.sb-ctrl-label.sb-ctrl-label--with-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  white-space: normal;
+}
+
+.sb-ctrl-label.sb-ctrl-label--with-reset .sb-ctrl-label-text {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sb-ctrl-label.sb-ctrl-label--with-reset .slider-reset {
   flex-shrink: 0;
 }
 
