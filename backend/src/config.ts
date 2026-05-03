@@ -45,7 +45,7 @@ export const config = {
   dbPath: process.env.DB_PATH ?? './data/db.sqlite',
   ffmpegPath: process.env.FFMPEG_PATH ?? 'ffmpeg',
   frontendUrl: process.env.FRONTEND_URL ?? 'http://localhost:43117',
-  maxProjectsPerUser: Number(process.env.MAX_PROJECTS_PER_USER ?? 100),
+  maxProjectsPerUser: Number(process.env.MAX_PROJECTS_PER_USER ?? 5000),
   maxQueuedRenderJobsPerUser: Number(process.env.MAX_QUEUED_RENDER_JOBS_PER_USER ?? 20),
   maxProcessingRenderJobsPerUser: Number(process.env.MAX_PROCESSING_RENDER_JOBS_PER_USER ?? 2),
   maxRenderRetries: Number(process.env.MAX_RENDER_RETRIES ?? 2),

@@ -348,7 +348,15 @@ export class VisualizerEngine {
       const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
       const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
       const hasCrop = cl > 0 || cr > 0 || ct > 0 || cb > 0;
-      const needsPulseCrop = !!(layer.pulse && hasCrop && (layer.layerType === 'image' || layer.layerType === 'text' || layer.text !== undefined));
+      const pulseNeedsPrecomposite =
+        layer.layerType === 'image'
+          ? hasCrop || isImageClipMaskActive(layer)
+          : hasCrop;
+      const needsPulseCrop = !!(
+        layer.pulse
+        && pulseNeedsPrecomposite
+        && (layer.layerType === 'image' || layer.layerType === 'text' || layer.text !== undefined)
+      );
       const usesBuiltinPulse =
         layer.layerType === 'image'
         || layer.layerType === 'text'

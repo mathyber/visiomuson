@@ -823,6 +823,25 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
+/**
+ * Normalized rect (0–1 within layer width/height) for the image clip mask AABB when exactly
+ * one mask cell is shown — matches `applyImageShapeClip` centering. Used by the editor overlay.
+ */
+export function getImageClipMaskSingleCellNormRect(
+  layer: ImageClipMaskLayerData,
+  lw: number,
+  lh: number,
+): { nx: number; ny: number; nw: number; nh: number } | null {
+  if (!isImageClipMaskActive(layer)) return null;
+  const repeat = layer.imageClipRepeat ?? {};
+  const repeatCount = clamp(Math.round(repeat.repeatCount ?? 1), 1, SHAPE_REPEAT_MAX);
+  if (repeatCount !== 1) return null;
+  const { hx, hy } = getImageClipMaskHalfAxes(layer, lh);
+  const nw = (2 * hx) / lw;
+  const nh = (2 * hy) / lh;
+  return { nx: 0.5 - nw / 2, ny: 0.5 - nh / 2, nw, nh };
+}
+
 function drawRoundedRectPath(
   c: Ctx2D,
   x: number,

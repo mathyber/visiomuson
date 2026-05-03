@@ -4,7 +4,7 @@ import type { EffectTransform } from '../visualizer/transform.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import { parseRatio } from './CanvasArea.js';
 import { useT } from '../i18n/index.js';
-import { resolveTextFrame } from '@shared/renderUtils.js';
+import { getImageClipMaskSingleCellNormRect, resolveTextFrame } from '@shared/renderUtils.js';
 import {
   SNAP_PX,
   buildHorizontalSnapGuides,
@@ -12,6 +12,8 @@ import {
   pickBestSnapFromPositions,
   textFrameBoundsOverlay,
 } from './layerOverlaySnap.js';
+
+type ImageClipResizeMode = 'br' | 'tl' | 'tr' | 'bl' | 'e' | 'w' | 'n' | 's';
 
 interface Props {
   layer: Layer;
@@ -71,6 +73,8 @@ export default function LayerOverlay({
   const isTextLayer = layer.layerType === 'text' || layer.text !== undefined;
   const textFrameResolved = isTextLayer ? resolveTextFrame(layer.textFrame) : null;
   const TF_MIN = 0.03;
+  /** Min normalized width/height for image clip mask overlay (matches sidebar floor ~1 geometry unit). */
+  const IC_MASK_N_MIN = 0.03;
   const [snapGuideX, setSnapGuideX] = useState<number | null>(null);
   const [snapGuideY, setSnapGuideY] = useState<number | null>(null);
   const cropBoxRef = useRef<HTMLDivElement | null>(null);
@@ -482,6 +486,114 @@ export default function LayerOverlay({
     document.addEventListener('mouseup', onUp);
   }, [isTextLayer, layer.textFrame, elW, elH, tr.rotation, mirrorSignX, mirrorSignY, onLayerChange, TF_MIN]);
 
+  const handleImageClipMaskPanMouseDown = useCallback((e: React.MouseEvent) => {
+    if (e.button !== 0 || layer.layerType !== 'image') return;
+    e.preventDefault();
+    e.stopPropagation();
+    const norm = getImageClipMaskSingleCellNormRect(layer, LW, lh);
+    if (!norm) return;
+    const startMx = e.clientX;
+    const startMy = e.clientY;
+    const startPanX = layer.imageClipPanX ?? 0;
+    const startPanY = layer.imageClipPanY ?? 0;
+    const boxW = norm.nw * elW;
+    const boxH = norm.nh * elH;
+    const rot = (tr.rotation * Math.PI) / 180;
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+
+    const onMove = (ev: MouseEvent) => {
+      const dx = ev.clientX - startMx;
+      const dy = ev.clientY - startMy;
+      const localDx = (dx * cos + dy * sin) * mirrorSignX;
+      const localDy = (-dx * sin + dy * cos) * mirrorSignY;
+      const dPanX = (localDx / Math.max(1e-6, boxW)) * 2;
+      const dPanY = (localDy / Math.max(1e-6, boxH)) * 2;
+      onLayerChange({
+        imageClipPanX: Math.max(-1, Math.min(1, startPanX + dPanX)),
+        imageClipPanY: Math.max(-1, Math.min(1, startPanY + dPanY)),
+      });
+    };
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }, [layer.layerType, layer.imageClipPanX, layer.imageClipPanY, layer, LW, lh, elW, elH, tr.rotation, mirrorSignX, mirrorSignY, onLayerChange]);
+
+  const handleImageClipMaskResizeMouseDown = useCallback((e: React.MouseEvent, mode: ImageClipResizeMode) => {
+    if (e.button !== 0 || layer.layerType !== 'image') return;
+    e.preventDefault();
+    e.stopPropagation();
+    const norm = getImageClipMaskSingleCellNormRect(layer, LW, lh);
+    if (!norm) return;
+    const startMx = e.clientX;
+    const startMy = e.clientY;
+    const startSw = norm.nw;
+    const startSh = norm.nh;
+    const unit = lh / 1080;
+    const rot = (tr.rotation * Math.PI) / 180;
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+    const g0 = { ...(layer.imageClipGeometry ?? {}) };
+
+    const applyGeom = (nw: number, nh: number) => {
+      const nwCl = Math.max(IC_MASK_N_MIN, Math.min(1, nw));
+      const nhCl = Math.max(IC_MASK_N_MIN, Math.min(1, nh));
+      const gw = Math.max(1, Math.min(5000, Math.round((nwCl * LW) / unit)));
+      const gh = Math.max(1, Math.min(5000, Math.round((nhCl * lh) / unit)));
+      onLayerChange({ imageClipGeometry: { ...g0, width: gw, height: gh } });
+    };
+
+    const onMove = (ev: MouseEvent) => {
+      const dx = ev.clientX - startMx;
+      const dy = ev.clientY - startMy;
+      const localDx = (dx * cos + dy * sin) * mirrorSignX;
+      const localDy = (-dx * sin + dy * cos) * mirrorSignY;
+      const dnx = localDx / elW;
+      const dny = localDy / elH;
+      let nw = startSw;
+      let nh = startSh;
+      if (mode === 'br') {
+        nw = startSw + 2 * dnx;
+        nh = startSh + 2 * dny;
+      } else if (mode === 'tl') {
+        nw = startSw - 2 * dnx;
+        nh = startSh - 2 * dny;
+      } else if (mode === 'tr') {
+        nw = startSw + 2 * dnx;
+        nh = startSh - 2 * dny;
+      } else if (mode === 'bl') {
+        nw = startSw - 2 * dnx;
+        nh = startSh + 2 * dny;
+      } else if (mode === 'e') {
+        nw = startSw + 2 * dnx;
+      } else if (mode === 'w') {
+        nw = startSw - 2 * dnx;
+      } else if (mode === 'n') {
+        nh = startSh - 2 * dny;
+      } else {
+        nh = startSh + 2 * dny;
+      }
+      if (ev.shiftKey && (mode === 'br' || mode === 'tl' || mode === 'tr' || mode === 'bl')) {
+        const ar = startSw / Math.max(1e-9, startSh);
+        if (Math.abs(dnx) >= Math.abs(dny)) {
+          nh = nw / ar;
+        } else {
+          nw = nh * ar;
+        }
+      }
+      applyGeom(nw, nh);
+    };
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }, [layer, LW, lh, elW, elH, tr.rotation, mirrorSignX, mirrorSignY, onLayerChange, IC_MASK_N_MIN]);
+
   if (canvasSize.width === 0 || canvasSize.height === 0) return null;
 
   // CSS transform that mirrors the canvas global transform (applyTransform logic).
@@ -509,6 +621,16 @@ export default function LayerOverlay({
         top: textFrameResolved.y * elH,
         w: textFrameResolved.w * elW,
         h: textFrameResolved.h * elH,
+      }
+    : null;
+
+  const icNorm = layer.layerType === 'image' ? getImageClipMaskSingleCellNormRect(layer, LW, lh) : null;
+  const icPx = icNorm
+    ? {
+        left: icNorm.nx * elW,
+        top: icNorm.ny * elH,
+        w: icNorm.nw * elW,
+        h: icNorm.nh * elH,
       }
     : null;
 
@@ -848,6 +970,115 @@ export default function LayerOverlay({
               }}
               onMouseDown={(e) => handleTextFrameEdgeMouseDown(e, 'bottom')}
               title={t('textFrameOverlayResize')}
+            />
+          </>
+        )}
+
+        {icPx && (
+          <>
+            <div
+              className="overlay-text-frame"
+              style={{
+                position: 'absolute',
+                left: icPx.left,
+                top: icPx.top,
+                width: icPx.w,
+                height: icPx.h,
+                boxSizing: 'border-box',
+                cursor: 'move',
+                pointerEvents: 'auto',
+                zIndex: 3,
+              }}
+              onMouseDown={handleImageClipMaskPanMouseDown}
+              title={t('imageClipMaskOverlayPan')}
+            />
+            <div
+              style={{
+                ...textFrameHandleStyle('nwse-resize'),
+                left: icPx.left - TF_CORNER / 2,
+                top: icPx.top - TF_CORNER / 2,
+                width: TF_CORNER,
+                height: TF_CORNER,
+              }}
+              onMouseDown={(e) => handleImageClipMaskResizeMouseDown(e, 'tl')}
+              title={t('imageClipMaskOverlayResize')}
+            />
+            <div
+              style={{
+                ...textFrameHandleStyle('nesw-resize'),
+                left: icPx.left + icPx.w - TF_CORNER / 2,
+                top: icPx.top - TF_CORNER / 2,
+                width: TF_CORNER,
+                height: TF_CORNER,
+              }}
+              onMouseDown={(e) => handleImageClipMaskResizeMouseDown(e, 'tr')}
+              title={t('imageClipMaskOverlayResize')}
+            />
+            <div
+              style={{
+                ...textFrameHandleStyle('nesw-resize'),
+                left: icPx.left - TF_CORNER / 2,
+                top: icPx.top + icPx.h - TF_CORNER / 2,
+                width: TF_CORNER,
+                height: TF_CORNER,
+              }}
+              onMouseDown={(e) => handleImageClipMaskResizeMouseDown(e, 'bl')}
+              title={t('imageClipMaskOverlayResize')}
+            />
+            <div
+              style={{
+                ...textFrameHandleStyle('nwse-resize'),
+                left: icPx.left + icPx.w - TF_CORNER / 2,
+                top: icPx.top + icPx.h - TF_CORNER / 2,
+                width: TF_CORNER,
+                height: TF_CORNER,
+              }}
+              onMouseDown={(e) => handleImageClipMaskResizeMouseDown(e, 'br')}
+              title={t('imageClipMaskOverlayResize')}
+            />
+            <div
+              style={{
+                ...textFrameHandleStyle('ew-resize'),
+                left: icPx.left - TF_OFF,
+                top: icPx.top + icPx.h / 2 - TF_LONG / 2,
+                width: TF_SHORT,
+                height: TF_LONG,
+              }}
+              onMouseDown={(e) => handleImageClipMaskResizeMouseDown(e, 'w')}
+              title={t('imageClipMaskOverlayResize')}
+            />
+            <div
+              style={{
+                ...textFrameHandleStyle('ew-resize'),
+                left: icPx.left + icPx.w - TF_OFF,
+                top: icPx.top + icPx.h / 2 - TF_LONG / 2,
+                width: TF_SHORT,
+                height: TF_LONG,
+              }}
+              onMouseDown={(e) => handleImageClipMaskResizeMouseDown(e, 'e')}
+              title={t('imageClipMaskOverlayResize')}
+            />
+            <div
+              style={{
+                ...textFrameHandleStyle('ns-resize'),
+                left: icPx.left + icPx.w / 2 - TF_LONG / 2,
+                top: icPx.top - TF_OFF,
+                width: TF_LONG,
+                height: TF_SHORT,
+              }}
+              onMouseDown={(e) => handleImageClipMaskResizeMouseDown(e, 'n')}
+              title={t('imageClipMaskOverlayResize')}
+            />
+            <div
+              style={{
+                ...textFrameHandleStyle('ns-resize'),
+                left: icPx.left + icPx.w / 2 - TF_LONG / 2,
+                top: icPx.top + icPx.h - TF_OFF,
+                width: TF_LONG,
+                height: TF_SHORT,
+              }}
+              onMouseDown={(e) => handleImageClipMaskResizeMouseDown(e, 's')}
+              title={t('imageClipMaskOverlayResize')}
             />
           </>
         )}
