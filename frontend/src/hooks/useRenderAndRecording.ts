@@ -165,9 +165,10 @@ export function useRenderAndRecording(params: Params) {
         },
         onComplete: (blob) => {
           const url = URL.createObjectURL(blob);
+          const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
           triggerDownload(
             url,
-            buildExportFilename(projectName || untitledProjectName, Date.now(), 'local', 'webm', {
+            buildExportFilename(projectName || untitledProjectName, Date.now(), 'local', ext, {
               technical: [`${width}x${height}`, `${fps}fps`, recordQuality],
               brandSuffix,
             }),

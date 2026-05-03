@@ -30,6 +30,53 @@ export interface OfflineRenderCallbacks {
 
 const TARGET_SR = 48_000;
 
+const AVC_CODEC_CANDIDATES = [
+  'avc1.42001E',
+  'avc1.42001f',
+  'avc1.4d001f',
+  'avc1.640028',
+] as const;
+
+async function pickMp4ExportCodecs(
+  width: number,
+  height: number,
+  fps: number,
+  videoBitrate: number,
+  audioChannels: number,
+): Promise<{ useMp4: true; videoCodec: string } | { useMp4: false }> {
+  if (typeof VideoEncoder === 'undefined' || typeof AudioEncoder === 'undefined') {
+    return { useMp4: false };
+  }
+  const w = width % 2 === 0 ? width : width - 1;
+  const h = height % 2 === 0 ? height : height - 1;
+
+  let videoCodec: string | null = null;
+  for (const codec of AVC_CODEC_CANDIDATES) {
+    const { supported } = await VideoEncoder.isConfigSupported({
+      codec,
+      width: w,
+      height: h,
+      bitrate: videoBitrate,
+      framerate: fps,
+    });
+    if (supported) {
+      videoCodec = codec;
+      break;
+    }
+  }
+  if (!videoCodec) return { useMp4: false };
+
+  const { supported: aacOk } = await AudioEncoder.isConfigSupported({
+    codec: 'mp4a.40.2',
+    numberOfChannels: audioChannels,
+    sampleRate: TARGET_SR,
+    bitrate: 192_000,
+  });
+  if (!aacOk) return { useMp4: false };
+
+  return { useMp4: true, videoCodec };
+}
+
 function mixToMono(buf: AudioBuffer): Float32Array {
   const mono = new Float32Array(buf.length);
   const nch = buf.numberOfChannels;
@@ -103,7 +150,7 @@ export async function startOfflineRender(
       await tmpCtx.close();
     }
 
-    // 2. Resample audio to 48kHz for Opus encoder + analysis parity with server
+    // 2. Resample audio to 48kHz for Opus/AAC encoder + analysis parity with server
     const resampled = await resampleTo48k(audioBuf);
 
     // 3. Frame-by-frame audio analysis (shared implementation)
@@ -128,13 +175,24 @@ export async function startOfflineRender(
     // 5. Init worker
     const offCanvas = new OffscreenCanvas(settings.width, settings.height);
 
+    const evenW = settings.width % 2 === 0 ? settings.width : settings.width - 1;
+    const evenH = settings.height % 2 === 0 ? settings.height : settings.height - 1;
+    const mp4Codecs = await pickMp4ExportCodecs(
+      evenW,
+      evenH,
+      settings.fps,
+      settings.videoBitrate,
+      resampled.numberOfChannels,
+    );
+    const exportFormat: 'mp4' | 'webm' = mp4Codecs.useMp4 ? 'mp4' : 'webm';
+
     // Wait for 'ready' (images + fonts loaded) before sending frames
     const workerReady = new Promise<void>((resolve, reject) => {
       worker.onmessage = (e: MessageEvent) => {
         const msg = e.data as
           | { type: 'ready' }
           | { type: 'progress'; framesEncoded: number; totalFrames: number }
-          | { type: 'complete'; buffer: ArrayBuffer }
+          | { type: 'complete'; buffer: ArrayBuffer; format: 'mp4' | 'webm' }
           | { type: 'error'; message: string };
 
         if (msg.type === 'ready') {
@@ -143,7 +201,8 @@ export async function startOfflineRender(
           cbs.onProgress(msg.framesEncoded, msg.totalFrames);
         } else if (msg.type === 'complete') {
           worker.terminate();
-          cbs.onComplete(new Blob([msg.buffer], { type: 'video/webm' }));
+          const mime = msg.format === 'mp4' ? 'video/mp4' : 'video/webm';
+          cbs.onComplete(new Blob([msg.buffer], { type: mime }));
         } else {
           worker.terminate();
           reject(new Error(msg.message));
@@ -171,6 +230,8 @@ export async function startOfflineRender(
         smoothing: settings.smoothing,
         removeWatermark: settings.removeWatermark ?? false,
         timelineMode: settings.timelineMode ?? false,
+        format: exportFormat,
+        videoCodec: mp4Codecs.useMp4 ? mp4Codecs.videoCodec : undefined,
       },
       [offCanvas],
     );

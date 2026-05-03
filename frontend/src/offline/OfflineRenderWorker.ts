@@ -1,4 +1,5 @@
-import { Muxer, ArrayBufferTarget } from 'webm-muxer';
+import { Muxer as WebmMuxer, ArrayBufferTarget as WebmBufferTarget } from 'webm-muxer';
+import { Muxer as Mp4Muxer, ArrayBufferTarget as Mp4BufferTarget } from 'mp4-muxer';
 import { getPalette } from '../visualizer/palettes.js';
 import type { BaseEffect } from '@shared/effects/BaseEffect.js';
 import { getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
@@ -42,6 +43,10 @@ type InitMsg = {
   sensitivity: number; smoothing: number;
   removeWatermark?: boolean;
   timelineMode?: boolean;
+  /** MP4 (H.264+AAC) when supported on main thread; otherwise WebM (VP9+Opus). */
+  format: 'mp4' | 'webm';
+  /** Required when `format === 'mp4'` — from `VideoEncoder.isConfigSupported`. */
+  videoCodec?: string;
 };
 type PrerollMsg  = { type: 'preroll'; currentTimeSec: number; audioData: AudioData };
 type FrameMsg    = { type: 'frame'; frameIndex: number; currentTimeSec: number; audioData: AudioData };
@@ -68,7 +73,10 @@ let postFxCanvas: OffscreenCanvas | null = null;
 let postFxCtx: OffscreenCanvasRenderingContext2D | null = null;
 let videoEncoder: VideoEncoder | null = null;
 let audioEncoder: AudioEncoder | null = null;
-let muxer: Muxer<ArrayBufferTarget> | null = null;
+let muxer: WebmMuxer<WebmBufferTarget> | Mp4Muxer<Mp4BufferTarget> | null = null;
+let exportContainer: 'mp4' | 'webm' = 'webm';
+/** Opus: ~20 ms frames; AAC-LC: 1024 samples per frame @ any supported rate */
+let audioPcmChunkSamples = 960;
 let framesEncoded = 0;
 let audioReady = false;
 let videoReady = false;
@@ -397,8 +405,11 @@ function tryFinalize(): void {
   if (!audioReady || !videoReady || !muxer) return;
   try {
     muxer.finalize();
-    const buffer = (muxer.target as ArrayBufferTarget).buffer;
-    self.postMessage({ type: 'complete', buffer }, { transfer: [buffer] });
+    const buffer = muxer.target.buffer;
+    self.postMessage(
+      { type: 'complete', buffer, format: exportContainer },
+      { transfer: [buffer] },
+    );
   } catch (err) {
     self.postMessage({ type: 'error', message: `Muxer finalize failed: ${err}` });
   }
@@ -434,36 +445,69 @@ self.onmessage = async (e: MessageEvent<WorkerInMsg>) => {
       postFxCanvas = null;
       postFxCtx = null;
 
-      const target = new ArrayBufferTarget();
-      muxer = new Muxer({
-        target,
-        video: { codec: 'V_VP9', width, height, frameRate: msg.fps },
-        audio: { codec: 'A_OPUS', numberOfChannels: msg.audioChannels, sampleRate: msg.audioSampleRate },
-        firstTimestampBehavior: 'offset',
-      });
+      exportContainer = msg.format;
+      if (msg.format === 'mp4') {
+        const target = new Mp4BufferTarget();
+        muxer = new Mp4Muxer({
+          target,
+          fastStart: 'in-memory',
+          firstTimestampBehavior: 'offset',
+          video: { codec: 'avc', width, height, frameRate: msg.fps },
+          audio: { codec: 'aac', numberOfChannels: msg.audioChannels, sampleRate: msg.audioSampleRate },
+        });
+        audioPcmChunkSamples = 1024;
+      } else {
+        const target = new WebmBufferTarget();
+        muxer = new WebmMuxer({
+          target,
+          video: { codec: 'V_VP9', width, height, frameRate: msg.fps },
+          audio: { codec: 'A_OPUS', numberOfChannels: msg.audioChannels, sampleRate: msg.audioSampleRate },
+          firstTimestampBehavior: 'offset',
+        });
+        audioPcmChunkSamples = Math.round(msg.audioSampleRate * 0.02);
+      }
 
       videoEncoder = new VideoEncoder({
         output: (chunk, meta) => muxer!.addVideoChunk(chunk, meta),
         error: (err) => self.postMessage({ type: 'error', message: String(err) }),
       });
-      videoEncoder.configure({
-        codec: 'vp09.00.10.08',
-        width, height,
-        bitrate: msg.videoBitrate,
-        framerate: msg.fps,
-        hardwareAcceleration: 'prefer-software',
-      });
+      if (msg.format === 'mp4') {
+        const avc = msg.videoCodec ?? 'avc1.42001E';
+        videoEncoder.configure({
+          codec: avc,
+          width, height,
+          bitrate: msg.videoBitrate,
+          framerate: msg.fps,
+        });
+      } else {
+        videoEncoder.configure({
+          codec: 'vp09.00.10.08',
+          width, height,
+          bitrate: msg.videoBitrate,
+          framerate: msg.fps,
+          hardwareAcceleration: 'prefer-software',
+        });
+      }
 
       audioEncoder = new AudioEncoder({
         output: (chunk, meta) => muxer!.addAudioChunk(chunk, meta),
         error: (err) => self.postMessage({ type: 'error', message: String(err) }),
       });
-      audioEncoder.configure({
-        codec: 'opus',
-        numberOfChannels: msg.audioChannels,
-        sampleRate: msg.audioSampleRate,
-        bitrate: 192_000,
-      });
+      if (msg.format === 'mp4') {
+        audioEncoder.configure({
+          codec: 'mp4a.40.2',
+          numberOfChannels: msg.audioChannels,
+          sampleRate: msg.audioSampleRate,
+          bitrate: 192_000,
+        });
+      } else {
+        audioEncoder.configure({
+          codec: 'opus',
+          numberOfChannels: msg.audioChannels,
+          sampleRate: msg.audioSampleRate,
+          bitrate: 192_000,
+        });
+      }
 
       // Load images and fonts before signalling ready so frames render correctly
       await Promise.all([
@@ -481,7 +525,8 @@ self.onmessage = async (e: MessageEvent<WorkerInMsg>) => {
       const timestampUs = Math.round((msg.frameIndex / fps) * 1_000_000);
       const durationUs  = Math.round((1 / fps) * 1_000_000);
       const frame = new VideoFrame(canvas, { timestamp: timestampUs, duration: durationUs });
-      videoEncoder.encode(frame, { keyFrame: msg.frameIndex % (fps * 2) === 0 });
+      const keyEvery = fps * 2;
+      videoEncoder.encode(frame, { keyFrame: msg.frameIndex % keyEvery === 0 });
       frame.close();
 
       framesEncoded++;
@@ -510,19 +555,27 @@ self.onmessage = async (e: MessageEvent<WorkerInMsg>) => {
       if (!audioEncoder) break;
       const { left, right, sampleRate, numFrames } = msg;
       const channels = 2;
-      // Opus frame: 20ms = 960 samples @ 48kHz
-      const chunkSize = Math.round(sampleRate * 0.02);
+      const chunkSize = audioPcmChunkSamples;
 
       try {
         for (let i = 0; i < numFrames; i += chunkSize) {
-          const end    = Math.min(i + chunkSize, numFrames);
-          const frames = end - i;
+          const end = Math.min(i + chunkSize, numFrames);
+          let frames = end - i;
           const timestampUs = Math.round((i / sampleRate) * 1_000_000);
 
-          // f32-planar: all ch0 samples then all ch1 samples
-          const data = new Float32Array(frames * channels);
-          data.set(left.subarray(i, end), 0);
-          data.set(right.subarray(i, end), frames);
+          let data: Float32Array;
+          if (exportContainer === 'mp4' && frames < chunkSize && frames > 0) {
+            data = new Float32Array(chunkSize * channels);
+            data.set(left.subarray(i, end), 0);
+            data.set(right.subarray(i, end), chunkSize);
+            frames = chunkSize;
+          } else if (frames === 0) {
+            continue;
+          } else {
+            data = new Float32Array(frames * channels);
+            data.set(left.subarray(i, end), 0);
+            data.set(right.subarray(i, end), frames);
+          }
 
           const audioData = new AudioData({
             format: 'f32-planar',
@@ -530,7 +583,7 @@ self.onmessage = async (e: MessageEvent<WorkerInMsg>) => {
             numberOfFrames: frames,
             numberOfChannels: channels,
             timestamp: timestampUs,
-            data,
+            data: data as BufferSource,
           });
           audioEncoder.encode(audioData);
           audioData.close();
