@@ -308,6 +308,16 @@ export const DEFAULT_SPECTRUM_STYLE: SpectrumStyle = 'studio';
 
 export const spectrumStyles = Object.keys(SPECTRUM_REGISTRY) as SpectrumStyle[];
 
+/** Picker UI: the two studio-style customizable spectrums first, then the rest in registry order. */
+const SPECTRUM_PICKER_HEAD = ['studio', 'customizable'] as const satisfies readonly SpectrumStyle[];
+
+export function spectrumStylesForPicker(): SpectrumStyle[] {
+  const head = SPECTRUM_PICKER_HEAD.filter((k) => k in SPECTRUM_REGISTRY);
+  const headSet = new Set<string>(head);
+  const tail = spectrumStyles.filter((k) => !headSet.has(k));
+  return [...head, ...tail];
+}
+
 export const spectrumInstances: Record<SpectrumStyle, BaseSpectrumRenderer> = Object.fromEntries(
   spectrumStyles.map((style) => {
     const Renderer = getRenderDefinition(style).ctor;

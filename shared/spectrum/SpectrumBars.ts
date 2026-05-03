@@ -134,7 +134,7 @@ export class SpectrumBars extends BaseSpectrumRenderer {
 export const spectrumBarsDefinition = {
   ctor: SpectrumBars,
   icon: '▉',
-  label: { en: 'Spectrum Bars', ru: 'Спектр (столбцы)' },
+  label: { en: 'Spectrum', ru: 'Спектр' },
   audioBias: { bassBoost: 1.0, trebleBoost: 0.6, speed: 1.0 },
   spectrumCommonDefaults: {
     floorCut: 0.6,

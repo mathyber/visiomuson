@@ -374,7 +374,7 @@ export class CustomizableSpectrum extends BaseSpectrumRenderer {
 export const customizableSpectrumDefinition = {
   ctor: CustomizableSpectrum,
   icon: '≋',
-  label: { en: 'Customizable Spectrum', ru: 'Настраиваемый спектр' },
+  label: { en: 'Customizable Spectrum 2', ru: 'Настраиваемый спектр 2' },
   audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 },
   spectrumCommonDefaults: {
     floorCut: 0.45,

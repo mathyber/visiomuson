@@ -690,7 +690,7 @@ function hexToRgb(hex: string): { r: number; g: number; b: number } {
 export const studioSpectrumDefinition = {
   ctor: StudioSpectrum,
   icon: '✦',
-  label: { en: 'Spectrum', ru: 'Спектр' },
+  label: { en: 'Customizable Spectrum 1', ru: 'Настраиваемый спектр 1' },
   audioBias: { bassBoost: 1.1, trebleBoost: 0.9, speed: 1.0 },
   spectrumCommonDefaults: {
     floorCut: 0.45,

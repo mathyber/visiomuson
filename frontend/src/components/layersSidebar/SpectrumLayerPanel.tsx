@@ -6,7 +6,7 @@ import SpectrumLayerEditor from './SpectrumLayerEditor.js';
 import SpectrumPickerModal from '../SpectrumPickerModal.js';
 import { SpectrumCommonSection, SpectrumParamsSection } from './LayerDynamicSections.js';
 import SpectrumPresetExportSection from './SpectrumPresetExportSection.js';
-import { DEFAULT_SPECTRUM_STYLE, getSpectrumDefaults, getSpectrumStyleCommonDefaults, spectrumStyles } from '@shared/spectrum/registry.js';
+import { DEFAULT_SPECTRUM_STYLE, getSpectrumDefaults, getSpectrumStyleCommonDefaults, spectrumStylesForPicker } from '@shared/spectrum/registry.js';
 
 interface Props {
   activeLayer: Layer;
@@ -36,7 +36,7 @@ export default function SpectrumLayerPanel({ activeLayer, userRole, commonProps,
           current={activeLayer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE}
           paletteName={activeLayer.palette ?? 'neon'}
           customPalette={activeLayer.customPalette}
-          spectrumStyles={spectrumStyles}
+          spectrumStyles={spectrumStylesForPicker()}
           onSelect={style => onLayerChange(activeLayer.id, {
             spectrumStyle: style,
             spectrumCommon: getSpectrumStyleCommonDefaults(style),
