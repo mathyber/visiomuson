@@ -113,12 +113,10 @@ export default function LayersListSection({
                 onClick={(e) => { e.stopPropagation(); onLayerCopy(layer); }}>
                 <Copy size={13} />
               </button>
-              {layers.length > 1 && (
-                <button className="layer-remove" title={t('removeLayer')}
-                  onClick={(e) => { e.stopPropagation(); onLayerRemove(layer.id); }}>
-                  <X size={13} />
-                </button>
-              )}
+              <button className="layer-remove" title={t('removeLayer')}
+                onClick={(e) => { e.stopPropagation(); onLayerRemove(layer.id); }}>
+                <X size={13} />
+              </button>
             </div>
           </div>
         );

@@ -88,8 +88,8 @@ export function useEditorHotkeys({
           h.handleRecordToggle();
           break;
         case 'Delete': {
-          const { layers: ls, activeLayerId: aid } = activeLayerRef.current;
-          if (aid && ls.length > 1) h.handleLayerRemove(aid);
+          const { activeLayerId: aid } = activeLayerRef.current;
+          if (aid) h.handleLayerRemove(aid);
           break;
         }
       }

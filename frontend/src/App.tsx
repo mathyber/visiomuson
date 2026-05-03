@@ -112,6 +112,14 @@ export default function App() {
   const { isOpen: rightSidebarOpen, toggle: toggleRightSidebar } = usePersistentSidebarState('sidebar-right');
   // Visual settings
   const [layers, setLayers] = useState<Layer[]>([createDefaultSpectrumLayer()]);
+  /** Drop or re-point selection when the active id is no longer in the list (e.g. after delete or project load). */
+  useEffect(() => {
+    setActiveLayerId((aid) => {
+      if (!aid) return aid;
+      if (layers.some((l) => l.id === aid)) return aid;
+      return layers[0]?.id ?? null;
+    });
+  }, [layers]);
   const [volume, setVolume] = useState(() => readMlVolume());
   const [isMuted, setIsMuted] = useState(false);
   const [sensitivity, setSensitivity] = useState(DEFAULT_AUDIO_SENSITIVITY);
@@ -594,7 +602,7 @@ export default function App() {
   }, [markDirty, showToast, t]);
 
   const handleLayerRemove = useCallback((id: string) => {
-    setLayers(prev => prev.length > 1 ? prev.filter(l => l.id !== id) : prev);
+    setLayers(prev => prev.filter(l => l.id !== id));
   }, []);
 
   const handleLayerCopy = useCallback((layer: Layer) => {

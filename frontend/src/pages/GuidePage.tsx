@@ -179,7 +179,7 @@ const copy = {
       ['Ctrl + Z', 'Undo'],
       ['Ctrl + Y', 'Redo'],
       ['Ctrl + D', 'Duplicate active layer'],
-      ['Delete', 'Remove active layer (hidden if only one layer remains)'],
+      ['Delete', 'Remove active layer'],
       ['Ctrl + S', 'Save project (cloud when signed in)'],
     ],
     faqTitle: 'Frequently asked',
@@ -198,7 +198,7 @@ const copy = {
       },
       {
         q: 'Delete key does nothing',
-        a: 'The editor always keeps at least one layer. Add another layer first, then remove the one you do not need.',
+        a: 'A layer must be selected in the list (click its row). Delete removes that layer; you can have zero layers and still keep background, transform, and audio.',
       },
       {
         q: 'System capture is silent',
@@ -396,7 +396,7 @@ const copy = {
       ['Ctrl + Z', 'Отменить'],
       ['Ctrl + Y', 'Повторить'],
       ['Ctrl + D', 'Дублировать активный слой'],
-      ['Delete', 'Удалить активный слой (недоступно, если слой один)'],
+      ['Delete', 'Удалить активный слой'],
       ['Ctrl + S', 'Сохранить проект (в облаке при входе)'],
     ],
     faqTitle: 'Частые вопросы',
@@ -415,7 +415,7 @@ const copy = {
       },
       {
         q: 'Delete не удаляет слой',
-        a: 'В проекте всегда остаётся минимум один слой. Добавь новый, затем убери ненужный.',
+        a: 'Слой должен быть выбран в списке (клик по строке). Delete удаляет выбранный слой; слоёв может не быть — останутся фон, трансформ и аудио.',
       },
       {
         q: 'Захват системы без звука',

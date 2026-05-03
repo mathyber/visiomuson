@@ -42,16 +42,6 @@ const DEFAULT_TRANSFORM: Transform = {
   scaleY: 1,
 };
 
-const DEFAULT_LAYER: Layer = {
-  id: 'default',
-  layerType: 'spectrum',
-  spectrumStyle: 'bars',
-  palette: 'neon',
-  opacity: 1,
-  blendMode: 'source-over',
-  transform: { ...DEFAULT_TRANSFORM },
-};
-
 interface RenderListQuery {
   cursor?: string;
   limit?: string;
@@ -397,7 +387,7 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
       };
     });
   } else {
-    layers = [DEFAULT_LAYER];
+    layers = [];
   }
 
   const removeWatermark = typeof s.removeWatermark === 'boolean' ? s.removeWatermark : false;
