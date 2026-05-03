@@ -3009,6 +3009,10 @@ select:focus {
   border-color: var(--accent);
 }
 
+.account-audio-item--buffering {
+  opacity: 0.92;
+}
+
 .account-audio-play-cell {
   flex-shrink: 0;
   display: flex;

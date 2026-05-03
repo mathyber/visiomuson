@@ -9,6 +9,8 @@ export type AccountAudioCardProps = {
   usedInLabel: string;
   isActive: boolean;
   isPlaying: boolean;
+  /** Fetch + decode in progress for this row (Web Audio). */
+  isBuffering?: boolean;
   onPlayClick: () => void;
 };
 
@@ -17,6 +19,7 @@ export default function AccountAudioCard({
   usedInLabel,
   isActive,
   isPlaying,
+  isBuffering = false,
   onPlayClick,
 }: AccountAudioCardProps) {
   const { t } = useT();
@@ -29,19 +32,29 @@ export default function AccountAudioCard({
     key: ids[i] ?? `${item.id}-n-${i}`,
   }));
   const overflow = names.length - pairs.length;
-  const showPause = isActive && isPlaying;
+  const showPause = isActive && isPlaying && !isBuffering;
 
   return (
-    <div className={`account-audio-item${isActive ? ' account-audio-item--active' : ''}`}>
+    <div
+      className={`account-audio-item${isActive ? ' account-audio-item--active' : ''}${isBuffering ? ' account-audio-item--buffering' : ''}`}
+    >
       <div className="account-audio-play-cell">
         <button
           type="button"
           className="player-btn account-audio-row-play"
-          title={showPause ? t('pause') : t('play')}
-          aria-label={showPause ? t('pause') : t('play')}
+          disabled={isBuffering}
+          title={isBuffering ? t('myAudioTrackBuffering') : showPause ? t('pause') : t('play')}
+          aria-label={isBuffering ? t('myAudioTrackBuffering') : showPause ? t('pause') : t('play')}
+          aria-busy={isBuffering}
           onClick={() => void onPlayClick()}
         >
-          {showPause ? <Pause size={16} /> : <Play size={16} />}
+          {isBuffering ? (
+            <span className="player-btn-spinner" aria-hidden="true" />
+          ) : showPause ? (
+            <Pause size={16} />
+          ) : (
+            <Play size={16} />
+          )}
         </button>
       </div>
       <div className="account-audio-main">

@@ -209,6 +209,7 @@ export default function MyAudioTab() {
               usedInLabel={t('myAudioUsedIn')}
               isActive={activeItemId === item.id}
               isPlaying={isPlaying}
+              isBuffering={isPreviewLoading && activeItemId === item.id}
               onPlayClick={() => void playTrack(item)}
             />
           ))}

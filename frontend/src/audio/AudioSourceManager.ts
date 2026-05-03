@@ -23,6 +23,8 @@ export class AudioSourceManager {
   private beatMinLevel = DEFAULT_BEAT_MIN_LEVEL;
   /** Bumped on every new file/URL intent and on `stopAll()` so stale async loads cannot commit after a superseding load. */
   private loadSeq = 0;
+  /** Cancels in-flight `fetch` from the previous `loadUrl` when a new URL load or `stopAll` starts. */
+  private urlFetchAbort: AbortController | null = null;
 
   private state: PlaybackState = {
     isPlaying: false,
@@ -80,46 +82,61 @@ export class AudioSourceManager {
 
   async loadUrl(url: string): Promise<void> {
     const seq = ++this.loadSeq;
-    await this.privateClearOutput();
-    this.rejectIfStale(seq);
-    const ctx = this.ensureContext();
-    this.rejectIfStale(seq);
-    let response: Response;
+    this.urlFetchAbort?.abort();
+    const fetchCtl = new AbortController();
+    this.urlFetchAbort = fetchCtl;
+    const urlSignal = fetchCtl.signal;
+
     try {
-      response = await fetch(url, { credentials: 'same-origin' });
-    } catch (e) {
+      await this.privateClearOutput();
       this.rejectIfStale(seq);
-      throw e;
-    }
-    this.rejectIfStale(seq);
-    if (!response.ok) {
+      const ctx = this.ensureContext();
       this.rejectIfStale(seq);
-      throw new Error(`Audio fetch failed: ${response.status}`);
-    }
-    const arrayBuffer = await response.arrayBuffer();
-    this.rejectIfStale(seq);
-    let decoded: AudioBuffer;
-    try {
-      decoded = await ctx.decodeAudioData(arrayBuffer);
-    } catch (e) {
+      let response: Response;
+      try {
+        response = await fetch(url, { credentials: 'same-origin', signal: urlSignal });
+      } catch (e) {
+        this.rejectIfStale(seq);
+        if (e instanceof DOMException && e.name === 'AbortError') throw e;
+        if (urlSignal.aborted) throw new DOMException('Aborted', 'AbortError');
+        throw e;
+      }
       this.rejectIfStale(seq);
-      throw e;
+      if (!response.ok) {
+        this.rejectIfStale(seq);
+        throw new Error(`Audio fetch failed: ${response.status}`);
+      }
+      const arrayBuffer = await response.arrayBuffer();
+      this.rejectIfStale(seq);
+      let decoded: AudioBuffer;
+      try {
+        decoded = await ctx.decodeAudioData(arrayBuffer);
+      } catch (e) {
+        this.rejectIfStale(seq);
+        throw e;
+      }
+      this.rejectIfStale(seq);
+      this.audioBuffer = decoded;
+      this.pauseOffset = 0;
+      this.state = {
+        ...this.state,
+        isPlaying: false,
+        currentTime: 0,
+        duration: this.audioBuffer.duration,
+        sourceType: 'file',
+      };
+      this.emit('statechange');
+    } finally {
+      if (this.urlFetchAbort === fetchCtl) {
+        this.urlFetchAbort = null;
+      }
     }
-    this.rejectIfStale(seq);
-    this.audioBuffer = decoded;
-    this.pauseOffset = 0;
-    this.state = {
-      ...this.state,
-      isPlaying: false,
-      currentTime: 0,
-      duration: this.audioBuffer.duration,
-      sourceType: 'file',
-    };
-    this.emit('statechange');
   }
 
   async loadFile(file: File): Promise<void> {
     const seq = ++this.loadSeq;
+    this.urlFetchAbort?.abort();
+    this.urlFetchAbort = null;
     await this.privateClearOutput();
     this.rejectIfStale(seq);
     const ctx = this.ensureContext();
@@ -283,6 +300,8 @@ export class AudioSourceManager {
 
   async stopAll(): Promise<void> {
     this.loadSeq++;
+    this.urlFetchAbort?.abort();
+    this.urlFetchAbort = null;
     await this.privateClearOutput();
   }
 

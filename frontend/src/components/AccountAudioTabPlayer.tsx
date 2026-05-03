@@ -60,16 +60,28 @@ export default function AccountAudioTabPlayer({
 
       <button
         type="button"
-        className={`player-btn${isPlaying ? ' active' : ''}`}
+        className={`player-btn${isPlaying && !playbackDisabled ? ' active' : ''}`}
         disabled={playDisabled}
-        title={isPlaying ? t('pause') : t('play')}
-        aria-label={isPlaying ? t('pause') : t('play')}
+        title={playbackDisabled ? t('loading') : isPlaying ? t('pause') : t('play')}
+        aria-label={playbackDisabled ? t('loading') : isPlaying ? t('pause') : t('play')}
+        aria-busy={playbackDisabled}
         onClick={() => void onTogglePlay()}
       >
-        {isPlaying ? <Pause size={16} /> : <Play size={16} />}
+        {playbackDisabled ? (
+          <span className="player-btn-spinner" aria-hidden="true" />
+        ) : isPlaying ? (
+          <Pause size={16} />
+        ) : (
+          <Play size={16} />
+        )}
       </button>
 
-      {activeFileName && (
+      {playbackDisabled && (
+        <span className="player-track-name" title={t('loading')}>
+          {t('loading')}
+        </span>
+      )}
+      {!playbackDisabled && activeFileName && (
         <span className="player-track-name" title={activeFileName}>
           {activeFileName}
         </span>
