@@ -2,7 +2,13 @@ import { getPalette } from './palettes.js';
 import type { BaseEffect } from '@shared/effects/BaseEffect.js';
 import { getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { pruneStatefulEffectCache, resolveEffectInstanceForDraw } from '@shared/effects/perLayerStatefulEffects.js';
-import { DEFAULT_SPECTRUM_STYLE, renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
+import type { BaseSpectrumRenderer } from '@shared/spectrum/BaseSpectrumRenderer.js';
+import {
+  DEFAULT_SPECTRUM_STYLE,
+  pruneStatefulSpectrumCache,
+  renderSpectrum,
+  type SpectrumStyle,
+} from '@shared/spectrum/registry.js';
 import type { EffectTransform } from './transform.js';
 import { DEFAULT_TRANSFORM } from './transform.js';
 import type { AudioData } from '../audio/types.js';
@@ -14,6 +20,7 @@ import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 
 const statefulEffectCache = new Map<string, BaseEffect>();
+const statefulSpectrumCache = new Map<string, BaseSpectrumRenderer>();
 
 let offscreenCanvas: OffscreenCanvas | null = null;
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
@@ -200,6 +207,7 @@ function renderFrame(): void {
   const fxCtx = postFxCtx!;
 
   pruneStatefulEffectCache(statefulEffectCache, layers);
+  pruneStatefulSpectrumCache(statefulSpectrumCache, layers);
 
   // 1. Render background trail + all layers into working canvas (per-layer transforms only)
   wCtx.fillStyle = toRgba(backgroundColor, bgAlpha);
@@ -327,6 +335,7 @@ function renderFrame(): void {
         (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle,
         layer.spectrumCommon,
         layer.spectrumParams,
+        { cache: statefulSpectrumCache, layerId: layer.id },
       );
     } else if (layer.layerType === 'shape') {
       drawShape(targetCtx as unknown as Ctx2D, layer, lw, lh, layerAudioData);

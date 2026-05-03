@@ -14,7 +14,8 @@ import {
   type EffectName,
 } from '@shared/effects/registry.js';
 import { pruneStatefulEffectCache, resolveEffectInstanceForDraw } from '@shared/effects/perLayerStatefulEffects.js';
-import { renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
+import type { BaseSpectrumRenderer } from '@shared/spectrum/BaseSpectrumRenderer.js';
+import { pruneStatefulSpectrumCache, renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
@@ -56,6 +57,7 @@ const WATERMARK_PATHS = [
 
 const pulseCropCache = new Map<string, { canvas: Canvas; ctx: SKRSContext2D; w: number; h: number }>();
 const statefulEffectDrawCache = new Map<string, BaseEffect>();
+const statefulSpectrumDrawCache = new Map<string, BaseSpectrumRenderer>();
 
 /**
  * Restore captured JS state for stateful effects before warmup / chunk starts.
@@ -131,6 +133,7 @@ export function renderFrame(
   const lh = Math.round(height / scale);
 
   pruneStatefulEffectCache(statefulEffectDrawCache, layers);
+  pruneStatefulSpectrumCache(statefulSpectrumDrawCache, layers);
 
   // Working canvas (lw×lh, logical pixels) accumulates the trail and composites all layers
   // with their per-layer transforms only. The output ctx then blits the working canvas with
@@ -260,6 +263,7 @@ export function renderFrame(
         (layer.spectrumStyle ?? 'bars') as SpectrumStyle,
         layer.spectrumCommon,
         layer.spectrumParams,
+        { cache: statefulSpectrumDrawCache, layerId: layer.id },
       );
     } else if (layer.layerType === 'shape') {
       drawShape(targetCtx as unknown as Ctx2D, layer, lw, lh, layerFrameData);

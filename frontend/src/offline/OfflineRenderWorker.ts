@@ -4,7 +4,13 @@ import { getPalette } from '../visualizer/palettes.js';
 import type { BaseEffect } from '@shared/effects/BaseEffect.js';
 import { getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { pruneStatefulEffectCache, resolveEffectInstanceForDraw } from '@shared/effects/perLayerStatefulEffects.js';
-import { DEFAULT_SPECTRUM_STYLE, renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
+import type { BaseSpectrumRenderer } from '@shared/spectrum/BaseSpectrumRenderer.js';
+import {
+  DEFAULT_SPECTRUM_STYLE,
+  pruneStatefulSpectrumCache,
+  renderSpectrum,
+  type SpectrumStyle,
+} from '@shared/spectrum/registry.js';
 import type { EffectTransform } from '../visualizer/transform.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import type { AudioData } from '../audio/types.js';
@@ -56,6 +62,7 @@ type WorkerInMsg = InitMsg | PrerollMsg | FrameMsg | AudioPCMMsg;
 // ── Render state ──────────────────────────────────────────────
 
 const statefulEffectCache = new Map<string, BaseEffect>();
+const statefulSpectrumCache = new Map<string, BaseSpectrumRenderer>();
 
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
 let canvas: OffscreenCanvas | null = null;
@@ -208,6 +215,7 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
   const fxCtx = postFxCtx!;
 
   pruneStatefulEffectCache(statefulEffectCache, layers);
+  pruneStatefulSpectrumCache(statefulSpectrumCache, layers);
 
   // 1. Render background trail + all layers into working canvas (per-layer transforms only)
   wCtx.fillStyle = toRgba(backgroundColor, bgAlpha);
@@ -321,6 +329,7 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
         (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle,
         layer.spectrumCommon,
         layer.spectrumParams,
+        { cache: statefulSpectrumCache, layerId: layer.id },
       );
     } else if (layer.layerType === 'shape') {
       drawShape(targetCtx as unknown as Ctx2D, layer, LW, lh, layerData);

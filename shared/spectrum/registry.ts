@@ -473,6 +473,66 @@ function getResolvedSpectrumCommon(
   };
 }
 
+/**
+ * Studio / Circular / Customizable keep mutable state between frames (rotation, smoothing, peaks).
+ * `spectrumInstances[style]` is one shared instance per registry key — multiple layers with the same
+ * style must use per-layer renderers or they clobber each other's state.
+ */
+function spectrumStyleUsesStatefulRenderer(style: SpectrumStyle): boolean {
+  const ctor = getRenderDefinition(style).ctor;
+  return (
+    ctor === studioSpectrumDefinition.ctor ||
+    ctor === circularSpectrumDefinition.ctor ||
+    ctor === customizableSpectrumDefinition.ctor
+  );
+}
+
+export type SpectrumDrawLayerBinding = {
+  cache: Map<string, BaseSpectrumRenderer>;
+  layerId: string;
+};
+
+export function resolveSpectrumRendererForDraw(
+  cache: Map<string, BaseSpectrumRenderer>,
+  layerId: string,
+  style: SpectrumStyle,
+): BaseSpectrumRenderer {
+  if (!spectrumStyleUsesStatefulRenderer(style)) {
+    return spectrumInstances[style] ?? spectrumInstances[DEFAULT_SPECTRUM_STYLE];
+  }
+  const key = `${layerId}:${style}`;
+  let inst = cache.get(key);
+  if (!inst) {
+    inst = createSpectrumRenderer(style);
+    cache.set(key, inst);
+  }
+  return inst;
+}
+
+export function pruneStatefulSpectrumCache(
+  cache: Map<string, BaseSpectrumRenderer>,
+  layers: readonly {
+    id: string;
+    visible?: boolean;
+    opacity?: number;
+    layerType?: string;
+    spectrumStyle?: string;
+  }[],
+): void {
+  const allowed = new Set<string>();
+  for (const layer of layers) {
+    if (layer.visible === false || layer.opacity === 0) continue;
+    if (layer.layerType !== 'spectrum') continue;
+    const style = (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle;
+    if (spectrumStyleUsesStatefulRenderer(style)) {
+      allowed.add(`${layer.id}:${style}`);
+    }
+  }
+  for (const key of [...cache.keys()]) {
+    if (!allowed.has(key)) cache.delete(key);
+  }
+}
+
 export function renderSpectrum(
   ctx: Ctx2D,
   data: AudioData,
@@ -482,6 +542,7 @@ export function renderSpectrum(
   style: SpectrumStyle,
   common: SpectrumCommonSettings | undefined,
   params: SpectrumParams = {},
+  layerBinding?: SpectrumDrawLayerBinding,
 ): void {
   const resolvedCommon = getResolvedSpectrumCommon(style, common, params);
   const resolvedParams = {
@@ -496,5 +557,9 @@ export function renderSpectrum(
       power: resolvedCommon.power,
     },
   );
-  spectrumInstances[style]?.draw(ctx, tunedData, width, height, palette, resolvedParams);
+  const renderer =
+    layerBinding && spectrumStyleUsesStatefulRenderer(style)
+      ? resolveSpectrumRendererForDraw(layerBinding.cache, layerBinding.layerId, style)
+      : spectrumInstances[style];
+  renderer?.draw(ctx, tunedData, width, height, palette, resolvedParams);
 }
