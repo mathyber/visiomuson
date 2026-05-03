@@ -869,10 +869,14 @@ export default function App() {
 
     const am = audioManagerRef.current;
     if (!am) return;
+
+    const loadGen = ++projectAudioLoadGenerationRef.current;
+    setIsProjectAudioLoading(true);
     try {
       setIsMicActive(false);
       const url = `/api/audio-assets/${item.id}/stream`;
       await am.loadUrl(url);
+      if (loadGen !== projectAudioLoadGenerationRef.current) return;
       loadedFileRef.current = null;
       loadedUrlRef.current = url;
       loadedUrlTrackNameRef.current = item.fileName.replace(/\.[^/.]+$/, '') || item.fileName;
@@ -885,6 +889,9 @@ export default function App() {
     } catch (e) {
       if (isSupersededAudioLoad(e)) return;
       showToast(t('attachAccountAudioFailed'), 'error');
+    } finally {
+      if (loadGen !== projectAudioLoadGenerationRef.current) return;
+      setIsProjectAudioLoading(false);
     }
   }, [
     user,
@@ -1192,6 +1199,7 @@ export default function App() {
             }
             onSelectAccountAudio={handleSelectAccountAudio}
             accountAudioPickerEnabled={Boolean(user && !isDemoMode)}
+            accountAudioDecodeLoading={isProjectAudioLoading}
           />
         </div>
         <SidebarToggle

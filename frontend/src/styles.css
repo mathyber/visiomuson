@@ -415,6 +415,11 @@ body {
   min-width: 0;
 }
 
+.topbar-dropdown-item-load:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .topbar-dropdown-item:hover .topbar-dropdown-item-load {
   background: var(--bg);
 }

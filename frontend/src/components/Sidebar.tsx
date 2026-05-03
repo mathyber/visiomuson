@@ -299,6 +299,8 @@ interface Props {
   selectedAccountAudioKey?: string | null;
   onSelectAccountAudio?: (item: UserAudioListItem) => void;
   accountAudioPickerEnabled?: boolean;
+  /** Project / library audio is decoding — block recent-audio row clicks (same UX as main play). */
+  accountAudioDecodeLoading?: boolean;
 }
 
 function Sidebar({
@@ -322,6 +324,7 @@ function Sidebar({
   selectedAccountAudioKey = null,
   onSelectAccountAudio,
   accountAudioPickerEnabled = false,
+  accountAudioDecodeLoading = false,
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recentAudioTitleId = useId();
@@ -439,6 +442,7 @@ function Sidebar({
                           type="button"
                           className="topbar-dropdown-item-load"
                           title={item.fileName}
+                          disabled={accountAudioDecodeLoading}
                           onClick={() => {
                             onSelectAccountAudio!(item);
                             setFileLibraryPopoverOpen(false);

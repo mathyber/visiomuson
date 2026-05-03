@@ -53,7 +53,7 @@ export default function PlayerBar({
         <TimelineBar
           currentTime={currentTime}
           duration={duration}
-          disabled={!isFileLoaded}
+          disabled={!isFileLoaded || isAudioLoading}
           onSeek={onSeek}
         />
       </div>
