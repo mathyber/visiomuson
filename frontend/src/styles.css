@@ -1288,7 +1288,7 @@ button.recording {
   font-size: 11px;
   color: var(--text-dim);
   flex-shrink: 0;
-  width: 120px;
+  width: 100px;
   white-space: nowrap;
 }
 

@@ -371,7 +371,7 @@ export const randomShapesEffectDefinition = {
     },
     seed: {
       type: 'number',
-      label: { en: 'Random seed', ru: 'Сид случайности' },
+      label: { en: 'Seed', ru: 'Сид' },
       default: DEFAULT_SEED,
       min: 0,
       max: 999_999,
