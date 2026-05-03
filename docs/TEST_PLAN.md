@@ -1,6 +1,6 @@
 # Visiomuson — План тестирования
 
-> Версия: 2.1 | Дата: 2026-04-13 | Автор: QA Engineer
+> Версия: 2.2 | Дата: 2026-05-03 | Автор: QA Engineer
 > Приложение: Visiomuson (аудиореактивная визуализация + экспорт видео)
 > Стек: React + Fastify + SQLite | Три контекста рендеринга
 
@@ -23,15 +23,15 @@
 | Аутентификация | Регистрация, вход, выход, refresh, верификация email, смена/сброс пароля, удаление аккаунта |
 | Проекты CRUD | Создание, чтение, обновление, удаление, загрузка аудио, загрузка/скачивание изображений и миниатюр |
 | Источники аудио | Файл, микрофон, системный звук, drag & drop |
-| Слои | Effect, Image, Text — все поля, CRUD операции, per-layer audio, layer timeline |
-| Эффекты и палитры | 12 эффектов (включая aurorabloom, neonorbital, renderdiagnostics), 6 палитр, custom palette, effectParams |
+| Слои | Effect, Image, Text, Shape, Spectrum — все поля, CRUD операции, per-layer audio, layer timeline |
+| Эффекты и палитры | 16 имён в `GET /api/config` → `effects`; в пикере 13 карточек для user / 16 для admin (`adminOnly`: testeffect, audiofields, renderdiagnostics); 6 палитр, custom palette, effectParams |
 | Transform | Глобальный и per-layer (rotation, scale, mirror, offset) |
 | Crop overlay | Интерактивные handles, граничные значения |
 | Экспорт | Live recording, local WebCodecs, server render, отмена задания |
 | Storage quota/policy | Админ-настройки лимитов хранилища, near-limit/exceeded предупреждения, блокировки upload/render |
 | Горячие клавиши | Все 8 биндингов |
 | Темы | Все 4 темы, персистентность |
-| Локализация | EN / RU (237 ключей), автодетект, переключение |
+| Локализация | EN / RU (543 ключа в `translations.en` / `translations.ru`), автодетект, переключение |
 | Undo / Redo | История, граничные значения |
 | AudioData | Расширенные поля: спектральные дескрипторы, pitch, инструментальные полосы, novelty, deltaTime |
 | Rendering consistency | Сравнение трёх контекстов |
@@ -694,14 +694,14 @@ ffmpeg: в PATH
   3. Наблюдать результат
 - Ожидаемый результат: Все 3 эффекта рендерятся одновременно, смешиваются согласно blend mode
 
-**TC-EFF-010: GET /api/config возвращает 12 эффектов**
+**TC-EFF-010: GET /api/config возвращает полный список эффектов из реестра**
 - Приоритет: Medium
 - Тип: Позитивный
 - Предусловия: Backend запущен
 - Шаги:
   1. Открыть приложение
   2. Перехватить GET /api/config в DevTools Network
-- Ожидаемый результат: Ответ содержит `palettes` (объект) и `effects` (массив из 12 строк включая aurorabloom, neonorbital, renderdiagnostics), EffectPickerModal показывает ровно 12 карточек
+- Ожидаемый результат: Ответ содержит `palettes` (объект) и `effects` (массив из **16** строк, включая `randomshapes`, `aurorabloom`, `neonorbital`, `renderdiagnostics`). EffectPickerModal: **13** карточек у пользователя с ролью `user`, **16** у `admin` (см. `getEffectNamesForRole`)
 
 **TC-EFF-011: Новый эффект aurorabloom — live preview**
 - Приоритет: High
@@ -1579,14 +1579,14 @@ ffmpeg: в PATH
   2. Перезагрузить страницу
 - Ожидаемый результат: `ml_lang=ru` в localStorage, интерфейс на русском
 
-**TC-I18N-005: Полнота переводов — все 237 ключей присутствуют в RU**
+**TC-I18N-005: Полнота переводов — одинаковый набор ключей EN и RU**
 - Приоритет: High
 - Тип: Позитивный
 - Предусловия: нет
 - Шаги:
   1. Сравнить количество ключей в `translations.en` и `translations.ru`
   2. Найти отсутствующие ключи
-- Ожидаемый результат: Оба объекта содержат одинаковое количество ключей (237), отсутствующих ключей нет
+- Ожидаемый результат: Оба объекта содержат одинаковое количество ключей (**543** на 2026-05-03), отсутствующих ключей нет
 
 **TC-I18N-006: HotkeysModal на RU**
 - Приоритет: Low
@@ -2434,7 +2434,7 @@ fontStyle: (l.fontStyle === 'italic' ? 'italic' : 'normal') as 'normal' | 'itali
 
 **TC-ADMIN-007: Админ видит Storage Policy и helper для bytes**
 - Предусловие: пользователь с `role=admin`.
-- Шаги: открыть `/app?tab=admin`, перейти в `Storage Policy`, ввести `1073741824` в поле max bytes.
+- Шаги: открыть `/admin`, перейти в `Storage Policy`, ввести `1073741824` в поле max bytes.
 - Ожидаемо: рядом виден helper с преобразованием в человекочитаемый формат (включая GB и MB).
 
 **TC-ADMIN-008: Сохранение Storage Policy**

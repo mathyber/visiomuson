@@ -1,6 +1,6 @@
 # Visiomuson — Developer Onboarding
 
-> Актуально на: **апрель 2026**. Основано на анализе исходного кода + документов в `docs/`.
+> Актуально на: **май 2026**. Основано на анализе исходного кода + документов в `docs/`.
 
 ---
 
@@ -28,17 +28,17 @@
 ```
 musiclights/
 ├── frontend/src/
-│   ├── App.tsx                    # Редакторный orchestrator (state + wiring, ~900 строк)
+│   ├── App.tsx                    # Редакторный orchestrator (state + wiring, ~1300 строк)
 │   ├── api/client.ts              # Типы и fetch-обёртки для API
 │   ├── audio/                     # Web Audio API, AudioSourceManager
 │   ├── auth/                      # AuthContext, login/register потоки
 │   ├── components/                # Sidebar, CanvasArea, ExportPanel, модалки
 │   ├── hooks/useRenderAndRecording.ts # Экспорт/запись + render settings
 │   ├── hooks/useVisualHistory.ts  # Undo/Redo, dirty-state, debounced history
-│   ├── i18n/index.tsx             # 183 ключа, EN + RU
+│   ├── i18n/index.tsx             # ~540 ключей, EN + RU (одинаковый набор)
 │   ├── layers/layerFactories.ts   # Фабрики слоёв (effect/image/text/shape)
 │   ├── offline/OfflineRenderWorker.ts  # WebCodecs экспорт
-│   ├── pages/                     # Страницы роутера
+│   ├── pages/                     # Страницы роутера (`/app` — `app/tabs.ts`: projects, my-audio, renders, profile; `/admin` — отдельно)
 │   ├── render/exportOptions.ts    # Типы и битрейты export/record
 │   ├── visualizer/
 │   │   ├── VisualizerEngine.ts    # RAF рендеринг (main thread)
@@ -148,8 +148,8 @@ Server export now runs as **split services**:
 2. **Backend**
    - после загрузки multipart-а сам определяет длительность аудио через `ffmpeg -i`
    - если в export заданы `От` / `До`, сначала нормализует диапазон через `shared/renderRange.ts`, затем считает preflight и итоговую длительность уже по выбранному куску
-   - считает тот же preflight на сервере
-   - preflight не возвращает отдельную блокировку `RENDER_PREFLIGHT_BLOCKED`; жёсткие ограничения берутся из активной render policy и валидируются при `POST /api/render`
+   - считает тот же preflight на сервере (результат сейчас **не используется** для отказа в постановке job — см. комментарий в `routes.ts`: preflight advisory)
+   - жёсткие ограничения (разрешение, FPS, битрейт и т.д.) берутся из активной render policy и из `parseSettings()` при `POST /api/render`; отдельного кода `RENDER_PREFLIGHT_BLOCKED` нет
 
 ### Где лежит логика
 
@@ -232,7 +232,7 @@ RENDER_PREFLIGHT_TIER=baseline|standard|high
 
 ### Важное ограничение
 
-Preflight — это **эвристика для UX-подсказок**, а не математическая гарантия и не отдельный backend-stop. Он нужен, чтобы заранее предупредить о рисках. Даже после успешного старта render job может упасть из-за:
+Preflight — это **эвристика для UX-подсказок** на клиенте и зеркальный расчёт на сервере; в текущей политике сервер **не отклоняет** job только из‑за уровня `blocked` в preflight (см. `backend/src/render/routes.ts` после вызова `evaluateServerRenderPreflight`). Это не математическая гарантия. Даже после успешного старта render job может упасть из-за:
 
 - общего давления по памяти от нескольких параллельных job
 - рестарта worker-процесса
@@ -500,13 +500,13 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 ---
 
-### 6. `App.tsx` — всё ещё крупный orchestrator (~900 строк)
+### 6. `App.tsx` — всё ещё крупный orchestrator (~1300 строк)
 
 **Где:** `frontend/src/App.tsx`
 
 **Выглядит как:** всё ещё высокий уровень связности, но уже не "всё в одном".
 
-**Статус на апрель 2026:** из `App.tsx` уже вынесены:
+**Статус на май 2026:** из `App.tsx` уже вынесены:
 - `useRenderAndRecording` — серверный экспорт, локальный export, recording toggle и сборка `renderSettings`
 - `shared/renderRange.ts` — общая нормализация optional `От` / `До` для local/server export
 - `useVisualHistory` — debounced snapshots, `isDirty`, `undo/redo`, reset после внешней загрузки состояния
@@ -527,14 +527,14 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 ---
 
-## Текущий статус (апрель 2026)
+## Текущий статус (май 2026)
 
 ### Готово
 
 - Регистрация / вход / верификация email / сброс пароля / удаление аккаунта
-- 3 типа слоёв: effect, image, text — с трансформами, crop, blend mode
-- 10 эффектов, 6 встроенных палитр + custom palette
-- 4 темы UI, 2 языка (EN/RU, 183 ключа)
+- Слои: `effect`, `image`, `text`, `shape`, `spectrum` — с трансформами, crop, blend mode (где применимо)
+- В реестре **16** эффектов (`shared/effects/registry.ts`); для обычного пользователя в пикере **13** (без `adminOnly`: `testeffect`, `audiofields`, `renderdiagnostics`); 6 встроенных палитр + custom palette
+- 4 темы UI, 2 языка (EN/RU, ~540 ключей в `i18n/index.tsx`)
 - Живой превью (RAF), локальный WebM-экспорт (WebCodecs), серверный MP4-экспорт
 - Optional partial render через поля `От` / `До` для local/server export; поддерживаются форматы секунд, `m:ss`, `h:mm:ss`
 - Страница `/app?tab=renders`: история рендеров, скачивание, удаление файла, срок хранения
@@ -602,4 +602,4 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 Быстрый вход:
 - Документация: `docs/ADMIN_ROLES_AND_BANS.md`
 - Backend: `backend/src/admin/routes.ts`, `backend/src/auth/middleware.ts`, `backend/src/auth/routes.ts`
-- Frontend: `frontend/src/pages/app/AdminUsersTab.tsx`
+- Frontend: маршрут **`/admin`** (`frontend/src/pages/AdminPage.tsx`, `frontend/src/pages/app/AdminUsersTab.tsx` и др.) — не вкладка внутри `/app`

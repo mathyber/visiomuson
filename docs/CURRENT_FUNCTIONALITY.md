@@ -1,6 +1,6 @@
 # Visiomuson — Полный список функционала (для тестирования)
 
-> Документ описывает **текущее состояние** приложения на дату 2026-04-17.
+> Документ описывает **текущее состояние** приложения на дату 2026-05-03.
 > Используется как основа для регрессионного тестирования перед внесением новых изменений.
 
 ---
@@ -14,11 +14,12 @@ Visiomuson — веб-приложение для создания аудиор�
 - Backend: Fastify + SQLite
 - Shared: эффекты и утилиты, используются на клиенте и сервере
 
-**Три контекста рендеринга (все должны давать одинаковый результат):**
+**Контексты рендеринга (визуал должен совпадать между режимами):**
 | Контекст | Файл |
 |---|---|
 | Live preview (RAF, main thread) | `frontend/src/visualizer/VisualizerEngine.ts` |
 | Local recording (Web Worker) | `frontend/src/visualizer/VisualizerWorker.ts` |
+| Local WebCodecs export | `frontend/src/offline/OfflineRenderWorker.ts` |
 | Server export (napi-rs/canvas) | `backend/src/render/renderer.ts` |
 
 ---
@@ -61,7 +62,7 @@ Visiomuson — веб-приложение для создания аудиор�
 
 **Слои:**
 - Панель слоёв с drag-and-drop сортировкой
-- Добавление слоёв: Effect / Image / Text
+- Добавление слоёв: Effect / Image / Text / Shape / Spectrum; шаблоны композиций слоёв (если настроены)
 - Редактирование каждого слоя
 
 **Запись:**
@@ -102,7 +103,7 @@ Visiomuson — веб-приложение для создания аудиор�
 - Preflight в UI носит предупредительный характер и не блокирует кнопку старта сам по себе
 
 ### 2.8 EffectPickerModal
-- Карточки всех 12 эффектов с анимированным превью
+- Карточки эффектов из `getEffectNamesForRole(role)`: **16** имён в `GET /api/config` → `effects`; в UI для обычного пользователя **13** карточек (без `adminOnly`), для admin — все 16; анимированное превью
 - Selector palette при создании
 - Описание каждого эффекта
 
@@ -114,9 +115,11 @@ Visiomuson — веб-приложение для создания аудиор�
 
 ### 2.10 App `/app` tabs
 - `Мои проекты` (`projects`)
+- `My audio` / `Мои аудио` (`my-audio`, ключ `tabMyAudio`)
 - `Рендеры` (`renders`)
 - `Профиль` (`profile`)
-- `Admin` (`admin`) — только для `role = admin`
+
+Админ-панель: отдельный маршрут **`/admin`** (только `role = admin`), не вкладка внутри `/app`.
 
 ### 2.11 Renders page (`/app?tab=renders`)
 - Список активных (`queued`/`processing`) и готовых (`done + hasOutput`) рендеров пользователя
@@ -271,9 +274,10 @@ Visiomuson — веб-приложение для создания аудиор�
 | `pulsehalo` | Pulse Halo | octaveBands (mirrored radial halo) | да | `effectSpectrumCommon`; `effectParams`: diskSize, glowStrength, colorSplit |
 | `beatgradientmirror` | Beat Gradient Mirror | beatStrength, beatPhase | да | angle |
 | `paletteblink` | Palette Blink | beat / hit events | да | style, angle, flashDurationMs, cycleColors |
-| `renderdiagnostics` | Render Diagnostics | все поля | нет | — |
-| `testeffect` | Test Effect | все поля | нет | — |
-| `audiofields` | Audio Fields Demo | все поля (отладочный) | нет | — |
+| `randomshapes` | Random Shapes | energy, beat, onset / спектральные поля (параметризуется) | да | `effectParams` (см. схему в реестре) |
+| `renderdiagnostics` | Render Diagnostics | все поля | нет | — (`adminOnly`) |
+| `testeffect` | Test Effect | все поля | нет | — (`adminOnly`) |
+| `audiofields` | Audio Fields Demo | все поля (отладочный) | нет | — (`adminOnly`) |
 
 ---
 
@@ -574,7 +578,7 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 
 ## 13. Локализация
 
-- Языки: **EN**, **RU** (по 237 ключей)
+- Языки: **EN**, **RU** (по **543** ключей в `translations.en` / `translations.ru`, набор совпадает)
 - Автодетект: `navigator.language.startsWith('ru')`
 - Хранится в `localStorage` (`ml_lang`)
 - Переключение в TopBar
@@ -623,16 +627,16 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 
 ---
 
-*Документ обновлён 2026-04-17 на основе анализа кода. При изменении функционала — обновлять здесь.*
+*Документ обновлён 2026-05-03 на основе анализа кода. При изменении функционала — обновлять здесь.*
 
 ---
 
-## 17. Roles, Bans, Admin Panel (2026-04-17)
+## 17. Roles, Bans, Admin Panel (2026-05-03)
 
 Кратко:
 - Добавлены роли `user` и `admin`.
 - Добавлены временные и вечные баны пользователя.
-- Для admin добавлена вкладка `/app?tab=admin` со списком пользователей, баном (время/навсегда), разбаном и удалением пользователя.
+- Для admin добавлен маршрут **`/admin`** со списком пользователей, баном (время/навсегда), разбаном и удалением пользователя.
 - Для admin добавлена секция управления render policy: сохранение, откат к одной из 5 последних версий, отображение ENV caps.
 - Для admin добавлена секция управления storage policy: `maxStorageBytesPerUser` + `warnAtPercent`, история версий и rollback.
 - Для admin добавлена секция backup: запрос OTP-кода на email и ручной запуск backup snapshot (`db.sqlite + uploads`, без `outputs`).

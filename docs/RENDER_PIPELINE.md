@@ -1,6 +1,6 @@
 # Render Pipeline (Server Export)
 
-Last updated: 2026-04-09
+Last updated: 2026-05-03
 
 This document describes how server render works after the OOM-stability refactor
 (segmented render, backpressure, preflight hardening).
@@ -99,22 +99,15 @@ const NON_RETRIABLE_CODES = new Set([
 
 ---
 
-## 5. Preflight (pre-queue validation)
+## 5. Preflight (shared evaluation; server enqueue is not gated on `blocked`)
 
-Before inserting a job into the queue, `routes.ts` calls `evaluateServerRenderPreflight()`.
-A `blocked` result returns HTTP 422 immediately — no DB record is created.
+`routes.ts` calls `evaluateServerRenderPreflight()` before inserting a job, but **the result is currently advisory only** on the server (see comment `// Preflight is advisory only in current policy mode.` next to the call). A `blocked` preflight level does **not** by itself return HTTP 422 or prevent the job from being queued; hard limits are enforced elsewhere (`parseSettings()` against active render policy, storage quota, invalid range, etc.).
 
 Capabilities are tier-based (`baseline` / `standard` / `high`, auto-detected by RAM/CPU)
 and overridden at runtime via env vars. In **development** (`NODE_ENV !== 'production'`),
 all restrictions are lifted — use any resolution, quality, or duration.
 
-Checks in order:
-1. **ultra quality** — blocked unless `ALLOW_ULTRA_QUALITY=true` + high tier
-2. **resolution** — blocked if `width > maxWidth || height > maxHeight`
-3. **duration hard block** — blocked if selected render duration `durationSec > maxDurationSec`
-4. **duration warning** — `warning` level if selected render duration is above `warnDurationSec`
-5. **120 fps constraints** — blocked if tier doesn't support it or project is too complex
-6. **complexity score** — computed from `fps × width × height × quality × layers × duration`
+The same `evaluateServerRenderPreflight()` logic runs on the client for UX warnings. Check order and levels (`ok` / `warning` / `blocked`) are implemented in `shared/renderPreflight.ts` (e.g. ultra quality, resolution caps, duration vs `maxDurationSec` / `warnDurationSec`, 120 fps rules, complexity score).
 
 For partial render jobs, `durationSec` means the normalized export-range duration, not the full audio-file length.
 
@@ -123,7 +116,7 @@ the request is rejected with `RENDER_AUDIO_DURATION_UNKNOWN` (HTTP 422).
 Previously it defaulted to `durationSec = 0`, silently disabling duration checks.
 
 Relevant files: `shared/renderPreflight.ts`, `backend/src/render/preflightCapabilities.ts`,
-`backend/src/render/routes.ts:456-480`.
+`backend/src/render/routes.ts` (POST `/api/render` handler: preflight call + comment).
 
 ---
 
@@ -268,19 +261,15 @@ RENDER_PREFLIGHT_TIER=          # override auto-detect: baseline | standard | hi
 
 ## 10. Frontend integration
 
-`ExportPanel.tsx` runs `evaluateServerRenderPreflight()` client-side using the
-capabilities returned from `GET /api/render/capabilities` (or local `RENDER_PREFLIGHT_CAPABILITIES`).
-This gives instant UI feedback before the user even clicks Export.
+`ExportPanel.tsx` runs `evaluateServerRenderPreflight()` client-side using capabilities from **`GET /api/config`** (field `renderPreflight`, typed `RenderPreflightCapabilities`) or the static fallback `RENDER_PREFLIGHT_CAPABILITIES` when config is not yet loaded.
 
 The same panel also exposes optional `From` / `To` fields for partial render.
 The user may type `m:ss`, `h:mm:ss`, or plain seconds; the frontend converts that
 to numeric seconds before calling the API.
 
-Preflight result levels:
-- `ok` — Export button active
-- `warning` — Export button active, warning shown (`durationWarning`, `fpsAboveRecommended`, etc.)
-- `blocked` — Export button disabled, reason shown (`ultraDisabled`, `resolutionTooHigh`,
-  `durationTooLong`, `veryHighComplexity`, etc.)
+Preflight result levels (UI):
+- `ok` — no preflight hint
+- `warning` / `blocked` — hint text is shown (`export-hint--warning` vs `export-hint--danger`); the Export button is **not** disabled solely on preflight level (other flags such as range parse errors or an in-flight export still disable it)
 
 ---
 
