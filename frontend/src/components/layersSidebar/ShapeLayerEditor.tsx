@@ -335,6 +335,23 @@ export default function ShapeLayerEditor({
             })}
           />
         )}
+        <LabeledToggle
+          label={t('layerSpin')}
+          checked={!!activeLayer.spin}
+          onChange={v => onLayerChange(activeLayer.id, { spin: v })}
+        />
+        {activeLayer.spin && (
+          <FieldSlider
+            label={'layerSpinSpeed'}
+            min={-360}
+            max={360}
+            step={1}
+            value={activeLayer.spinSpeedDegPerSec ?? 45}
+            defaultValue={45}
+            getValueString={v => `${Math.round(v)}°/s`}
+            onChange={(value) => onLayerChange(activeLayer.id, { spinSpeedDegPerSec: value })}
+          />
+        )}
       </SidebarSection>
     </>
   );

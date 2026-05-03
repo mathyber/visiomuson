@@ -16,7 +16,7 @@ import {
 import { pruneStatefulEffectCache, resolveEffectInstanceForDraw } from '@shared/effects/perLayerStatefulEffects.js';
 import type { BaseSpectrumRenderer } from '@shared/spectrum/BaseSpectrumRenderer.js';
 import { pruneStatefulSpectrumCache, renderSpectrum, type SpectrumStyle } from '@shared/spectrum/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 
 export type { Layer };
@@ -193,7 +193,13 @@ export function renderFrame(
       targetCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
       targetCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
     }
-    if (layer.transform) applyTransform(targetCtx as unknown as Ctx2D, layer.transform, lw, lh);
+    applyLayerTransform(
+      targetCtx as unknown as Ctx2D,
+      layer,
+      lw,
+      lh,
+      typeof currentTimeSec === 'number' && Number.isFinite(currentTimeSec) ? currentTimeSec : 0,
+    );
 
     const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
     const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;

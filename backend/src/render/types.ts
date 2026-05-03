@@ -34,6 +34,8 @@ export interface Layer {
   imageClipPanY?: number;
   pulse?: boolean;
   pulseIntensity?: number;  // 0..1
+  spin?: boolean;
+  spinSpeedDegPerSec?: number;
   // Text fields
   text?: string;
   fontFamily?: string;

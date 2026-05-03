@@ -1,10 +1,10 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Layer } from '../api/client.js';
 import type { EffectTransform } from '../visualizer/transform.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import { parseRatio } from './CanvasArea.js';
 import { useT } from '../i18n/index.js';
-import { getImageClipMaskSingleCellNormRect, resolveTextFrame } from '@shared/renderUtils.js';
+import { computeLayerSpinRotationDeg, getImageClipMaskSingleCellNormRect, resolveTextFrame } from '@shared/renderUtils.js';
 import {
   SNAP_PX,
   buildHorizontalSnapGuides,
@@ -22,6 +22,8 @@ interface Props {
   canvasSize: { width: number; height: number };
   aspectRatio: string;
   globalTransform: EffectTransform;
+  /** For aligning handles with animated layer spin (same clock as the visualizer). */
+  getPlaybackTimeSec?: () => number;
   onTransformChange: (patch: Partial<EffectTransform>) => void;
   onLayerChange: (patch: Partial<Layer>) => void;
 }
@@ -32,11 +34,26 @@ export default function LayerOverlay({
   canvasSize,
   aspectRatio,
   globalTransform,
+  getPlaybackTimeSec,
   onTransformChange,
   onLayerChange,
 }: Props) {
   const { t } = useT();
   const tr = layer.transform ?? DEFAULT_TRANSFORM;
+  const [, spinRafTick] = useState(0);
+  useEffect(() => {
+    if (!layer.spin) return;
+    let id = 0;
+    const loop = () => {
+      spinRafTick(x => x + 1);
+      id = requestAnimationFrame(loop);
+    };
+    id = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(id);
+  }, [layer.spin]);
+  const playbackT = getPlaybackTimeSec?.() ?? 0;
+  const spinDeg = computeLayerSpinRotationDeg(layer, playbackT);
+  const displayRotation = tr.rotation + spinDeg;
   const gt = globalTransform;
   const [rW, rH] = parseRatio(aspectRatio) ?? [16, 9];
 
@@ -153,7 +170,7 @@ export default function LayerOverlay({
     const startY = e.clientY;
     const startCl = cl, startCr = cr, startCt = ct, startCb = cb;
     const w = elW, h = elH;
-    const rot = (tr.rotation * Math.PI) / 180;
+    const rot = (displayRotation * Math.PI) / 180;
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
 
@@ -178,7 +195,7 @@ export default function LayerOverlay({
     };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
-  }, [cl, cr, ct, cb, elW, elH, tr.rotation, mirrorSignX, mirrorSignY, onLayerChange]);
+  }, [cl, cr, ct, cb, elW, elH, displayRotation, mirrorSignX, mirrorSignY, onLayerChange]);
 
   const handleScaleCornerMouseDown = useCallback((e: React.MouseEvent, hSide: 'left' | 'right', vSide: 'top' | 'bottom') => {
     if (e.button !== 0) return;
@@ -190,7 +207,7 @@ export default function LayerOverlay({
     const startScaleY = tr.scaleY;
     const w = elW;
     const h = elH;
-    const rot = (tr.rotation * Math.PI) / 180;
+    const rot = (displayRotation * Math.PI) / 180;
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
     const clampScale = (v: number) => Math.max(0.01, Math.min(4, v));
@@ -225,7 +242,7 @@ export default function LayerOverlay({
     };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
-  }, [tr.scaleX, tr.scaleY, tr.rotation, elW, elH, mirrorSignX, mirrorSignY, onTransformChange]);
+  }, [tr.scaleX, tr.scaleY, displayRotation, elW, elH, mirrorSignX, mirrorSignY, onTransformChange]);
 
   const handleRotateMouseDown = useCallback((e: React.MouseEvent) => {
     if (e.button !== 0) return;
@@ -264,7 +281,7 @@ export default function LayerOverlay({
     const startMx = e.clientX;
     const startMy = e.clientY;
     const startTf = { ...resolveTextFrame(layer.textFrame) };
-    const rot = (tr.rotation * Math.PI) / 180;
+    const rot = (displayRotation * Math.PI) / 180;
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
     const w = canvasSize.width;
@@ -332,7 +349,7 @@ export default function LayerOverlay({
     layer,
     elW,
     elH,
-    tr.rotation,
+    displayRotation,
     tr.mirrorX,
     tr.mirrorY,
     mirrorSignX,
@@ -353,7 +370,7 @@ export default function LayerOverlay({
     const startMx = e.clientX;
     const startMy = e.clientY;
     const startTf = { ...resolveTextFrame(layer.textFrame) };
-    const rot = (tr.rotation * Math.PI) / 180;
+    const rot = (displayRotation * Math.PI) / 180;
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
 
@@ -403,7 +420,7 @@ export default function LayerOverlay({
     };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
-  }, [isTextLayer, layer.textFrame, elW, elH, tr.rotation, mirrorSignX, mirrorSignY, onLayerChange, TF_MIN]);
+  }, [isTextLayer, layer.textFrame, elW, elH, displayRotation, mirrorSignX, mirrorSignY, onLayerChange, TF_MIN]);
 
   const handleTextFrameCornerMouseDown = useCallback((e: React.MouseEvent, hSide: 'left' | 'right', vSide: 'top' | 'bottom') => {
     if (e.button !== 0 || !isTextLayer) return;
@@ -412,7 +429,7 @@ export default function LayerOverlay({
     const startMx = e.clientX;
     const startMy = e.clientY;
     const startTf = { ...resolveTextFrame(layer.textFrame) };
-    const rot = (tr.rotation * Math.PI) / 180;
+    const rot = (displayRotation * Math.PI) / 180;
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
 
@@ -484,7 +501,7 @@ export default function LayerOverlay({
     };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
-  }, [isTextLayer, layer.textFrame, elW, elH, tr.rotation, mirrorSignX, mirrorSignY, onLayerChange, TF_MIN]);
+  }, [isTextLayer, layer.textFrame, elW, elH, displayRotation, mirrorSignX, mirrorSignY, onLayerChange, TF_MIN]);
 
   const handleImageClipMaskPanMouseDown = useCallback((e: React.MouseEvent) => {
     if (e.button !== 0 || layer.layerType !== 'image') return;
@@ -498,7 +515,7 @@ export default function LayerOverlay({
     const startPanY = layer.imageClipPanY ?? 0;
     const boxW = norm.nw * elW;
     const boxH = norm.nh * elH;
-    const rot = (tr.rotation * Math.PI) / 180;
+    const rot = (displayRotation * Math.PI) / 180;
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
 
@@ -520,7 +537,7 @@ export default function LayerOverlay({
     };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
-  }, [layer.layerType, layer.imageClipPanX, layer.imageClipPanY, layer, LW, lh, elW, elH, tr.rotation, mirrorSignX, mirrorSignY, onLayerChange]);
+  }, [layer.layerType, layer.imageClipPanX, layer.imageClipPanY, layer, LW, lh, elW, elH, displayRotation, mirrorSignX, mirrorSignY, onLayerChange]);
 
   const handleImageClipMaskResizeMouseDown = useCallback((e: React.MouseEvent, mode: ImageClipResizeMode) => {
     if (e.button !== 0 || layer.layerType !== 'image') return;
@@ -533,7 +550,7 @@ export default function LayerOverlay({
     const startSw = norm.nw;
     const startSh = norm.nh;
     const unit = lh / 1080;
-    const rot = (tr.rotation * Math.PI) / 180;
+    const rot = (displayRotation * Math.PI) / 180;
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
     const g0 = { ...(layer.imageClipGeometry ?? {}) };
@@ -592,7 +609,7 @@ export default function LayerOverlay({
     };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
-  }, [layer, LW, lh, elW, elH, tr.rotation, mirrorSignX, mirrorSignY, onLayerChange, IC_MASK_N_MIN]);
+  }, [layer, LW, lh, elW, elH, displayRotation, mirrorSignX, mirrorSignY, onLayerChange, IC_MASK_N_MIN]);
 
   if (canvasSize.width === 0 || canvasSize.height === 0) return null;
 
@@ -692,7 +709,7 @@ export default function LayerOverlay({
           top: boxTop,
           width: elW,
           height: elH,
-          transform: `rotate(${tr.rotation}deg) scaleX(${mirrorSignX}) scaleY(${mirrorSignY})`,
+          transform: `rotate(${displayRotation}deg) scaleX(${mirrorSignX}) scaleY(${mirrorSignY})`,
           transformOrigin: 'center center',
           boxSizing: 'border-box',
           pointerEvents: 'auto',

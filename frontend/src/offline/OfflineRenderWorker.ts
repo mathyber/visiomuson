@@ -17,7 +17,7 @@ import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { buildGoogleFontCssRequestUrl, collectLayerText, getFontDef, parseWoff2Url, RENDER_FALLBACK_FONTS } from '../visualizer/fonts.js';
 import { buildFontTextHint } from '@shared/fontTextHint.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 
@@ -254,8 +254,7 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
       targetCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
       targetCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
     }
-    const layerTransform = layer.transform ?? DEFAULT_TRANSFORM;
-    applyTransform(targetCtx as unknown as Ctx2D, layerTransform, LW, lh);
+    applyLayerTransform(targetCtx as unknown as Ctx2D, layer, LW, lh, currentTimeSec);
 
     const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
     const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;

@@ -143,6 +143,23 @@ export default function LayerCommonSections({
               defaultValue={0.3}
             />
           )}
+          <LabeledToggle
+            label={t('layerSpin')}
+            checked={!!activeLayer.spin}
+            onChange={v => onLayerChange(activeLayer.id, { spin: v })}
+          />
+          {activeLayer.spin && (
+            <FieldSlider
+              label={'layerSpinSpeed'}
+              min={-360}
+              max={360}
+              step={1}
+              value={activeLayer.spinSpeedDegPerSec ?? 45}
+              onChange={v => onLayerChange(activeLayer.id, { spinSpeedDegPerSec: v })}
+              getValueString={v => `${Math.round(v)}°/s`}
+              defaultValue={45}
+            />
+          )}
         </SidebarSection>
       )}
 

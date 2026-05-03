@@ -1366,6 +1366,7 @@ export default function App() {
             globalTransform={transform}
             activeLayer={activeLayer}
             layers={layers}
+            getPlaybackTimeSec={() => currentTimeRef.current}
             onActiveLayerTransformChange={handleActiveLayerTransformChange}
             onActiveLayerChange={handleActiveLayerChange}
           />

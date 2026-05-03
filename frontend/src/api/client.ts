@@ -532,6 +532,9 @@ export interface Layer {
   // Shared (image + text)
   pulse?: boolean;
   pulseIntensity?: number;  // 0..1, default 0.3
+  /** Continuous rotation around layer center; speed in degrees per second of audio time. */
+  spin?: boolean;
+  spinSpeedDegPerSec?: number;
   // Crop (fraction of canvas to clip from each edge, 0..1)
   cropLeft?: number;
   cropRight?: number;

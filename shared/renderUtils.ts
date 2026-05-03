@@ -209,6 +209,48 @@ export interface TransformData {
   scaleY: number;
 }
 
+const DEFAULT_TRANSFORM_DATA: TransformData = {
+  rotation: 0,
+  mirrorX: false,
+  mirrorY: false,
+  offsetX: 0,
+  offsetY: 0,
+  scale: 1,
+  scaleX: 1,
+  scaleY: 1,
+};
+
+/** Layer subset: static transform + optional continuous spin (degrees per second of audio time). */
+export type LayerWithSpinAndTransform = {
+  transform?: Partial<TransformData> | TransformData | null;
+  spin?: boolean;
+  spinSpeedDegPerSec?: number;
+};
+
+export function computeLayerSpinRotationDeg(
+  layer: Pick<LayerWithSpinAndTransform, 'spin' | 'spinSpeedDegPerSec'>,
+  audioTimeSec: number,
+): number {
+  if (!layer.spin) return 0;
+  const t = typeof audioTimeSec === 'number' && Number.isFinite(audioTimeSec) ? audioTimeSec : 0;
+  const raw = layer.spinSpeedDegPerSec;
+  const speed = typeof raw === 'number' && Number.isFinite(raw) ? Math.max(-1080, Math.min(1080, raw)) : 45;
+  return t * speed;
+}
+
+/** Per-layer transform including time-based spin; `audioTimeSec` is timeline / playback time in seconds. */
+export function applyLayerTransform(
+  c: Ctx2D,
+  layer: LayerWithSpinAndTransform,
+  w: number,
+  h: number,
+  audioTimeSec: number,
+): void {
+  const t = { ...DEFAULT_TRANSFORM_DATA, ...(layer.transform ?? {}) };
+  const spinDeg = computeLayerSpinRotationDeg(layer, audioTimeSec);
+  applyTransform(c, { ...t, rotation: t.rotation + spinDeg }, w, h);
+}
+
 export type FitMode = 'contain' | 'cover' | 'fill' | 'none' | undefined;
 
 export interface LayerPostFxData {

@@ -151,6 +151,10 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
         layerSmoothing: typeof l.layerSmoothing === 'number' ? Math.max(0, Math.min(0.99, l.layerSmoothing)) : undefined,
         startTime: typeof l.startTime === 'number' ? l.startTime : null,
         endTime: typeof l.endTime === 'number' ? l.endTime : null,
+        spin: typeof l.spin === 'boolean' ? l.spin : false,
+        spinSpeedDegPerSec: typeof l.spinSpeedDegPerSec === 'number' && Number.isFinite(l.spinSpeedDegPerSec)
+          ? Math.max(-1080, Math.min(1080, l.spinSpeedDegPerSec))
+          : 45,
       };
       if (l.layerType === 'image') {
         const imageClipMaskEnabled = typeof l.imageClipMaskEnabled === 'boolean' ? l.imageClipMaskEnabled : undefined;
