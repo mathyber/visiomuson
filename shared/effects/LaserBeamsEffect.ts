@@ -10,6 +10,7 @@ type Beam = {
   y1: number;
   lineWidth: number;
   colorIndex: number;
+  alphaMul: number;
   age: number;
   life: number;
 };
@@ -140,6 +141,7 @@ export class LaserBeamsEffect extends BaseEffect {
     maxLifeSec: number;
     spawnRate: number;
     glow: number;
+    opacitySpread: number;
     blendLighter: boolean;
   } {
     const maxBeams = typeof params.maxBeams === 'number'
@@ -171,6 +173,9 @@ export class LaserBeamsEffect extends BaseEffect {
       : 12;
 
     const glow = typeof params.glow === 'number' ? clamp(params.glow, 0, 2.5) : 0;
+    const opacitySpread = typeof params.opacitySpread === 'number'
+      ? clamp(params.opacitySpread, 0, 1)
+      : 0;
     const blendLighter = params.blendLighter === true;
 
     return {
@@ -181,6 +186,7 @@ export class LaserBeamsEffect extends BaseEffect {
       maxLifeSec,
       spawnRate,
       glow,
+      opacitySpread,
       blendLighter,
     };
   }
@@ -226,8 +232,11 @@ export class LaserBeamsEffect extends BaseEffect {
     const lineWidth = minDim * (0.0014 + tScale * 0.0055);
     const ux = len > 1e-6 ? dx / len : 1;
     const uy = len > 1e-6 ? dy / len : 0;
-    // Push beam endpoints outside the viewport so rounded caps are never visible at frame edges.
-    const overscan = Math.max(lineWidth * 3.5, minDim * (0.02 + glow * 0.018));
+    // Intentionally large extension so beam ends stay far outside the frame.
+    const overscan = Math.max(
+      lineWidth * 12,
+      minDim * (0.14 + glow * 0.1),
+    );
     const x0 = p0.x - ux * overscan;
     const y0 = p0.y - uy * overscan;
     const x1 = p1.x + ux * overscan;
@@ -239,6 +248,8 @@ export class LaserBeamsEffect extends BaseEffect {
     })();
 
     const colorIndex = Math.floor(this.rand() * paletteLen);
+    const { opacitySpread } = this.readParams(params);
+    const alphaMul = 1 - this.rand() * opacitySpread;
 
     this.beams.push({
       x0,
@@ -247,6 +258,7 @@ export class LaserBeamsEffect extends BaseEffect {
       y1,
       lineWidth,
       colorIndex,
+      alphaMul,
       age: 0,
       life,
     });
@@ -343,6 +355,7 @@ export class LaserBeamsEffect extends BaseEffect {
           y1: b.y1,
           lineWidth: b.lineWidth,
           colorIndex: b.colorIndex,
+          alphaMul: typeof b.alphaMul === 'number' ? clamp(b.alphaMul, 0, 1) : 1,
           age: b.age,
           life: b.life,
         }));
@@ -371,7 +384,7 @@ export class LaserBeamsEffect extends BaseEffect {
     ctx.lineCap = 'round';
 
     for (const b of this.beams) {
-      const a = this.opacity(b);
+      const a = this.opacity(b) * clamp(b.alphaMul, 0, 1);
       if (a <= 0.001) continue;
 
       const color = colors[((b.colorIndex % colors.length) + colors.length) % colors.length] ?? '#ffffff';
@@ -475,6 +488,14 @@ export const laserBeamsEffectDefinition = {
       default: 0,
       min: 0,
       max: 2.5,
+      step: 0.05,
+    },
+    opacitySpread: {
+      type: 'number',
+      label: { en: 'Opacity spread', ru: 'Разброс прозрачности' },
+      default: 0,
+      min: 0,
+      max: 1,
       step: 0.05,
     },
     blendLighter: {
