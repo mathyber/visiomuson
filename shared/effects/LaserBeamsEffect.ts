@@ -32,6 +32,22 @@ function clamp01(value: number): number {
   return clamp(value, 0, 1);
 }
 
+function orientationWeight(dx: number, dy: number, width: number, height: number): number {
+  const absDx = Math.abs(dx);
+  const absDy = Math.abs(dy);
+  const total = absDx + absDy;
+  if (total < 1e-6) return 0;
+  const horizontal = absDx / total;
+  const aspect = width > 1e-6 ? height / width : 1;
+
+  // In portrait formats we slightly favor near-horizontal beams to avoid
+  // visually over-dense near-vertical bundles.
+  if (aspect <= 1.06) return 1;
+  const portraitStrength = clamp01((aspect - 1.06) / 0.88);
+  const minWeight = 0.38 + 0.22 * (1 - portraitStrength);
+  return clamp(minWeight + horizontal * (1 - minWeight), 0, 1);
+}
+
 /** Edge: 0 top, 1 right, 2 bottom, 3 left */
 function edgePoint(edge: number, u: number, w: number, h: number): { x: number; y: number } {
   const t = clamp01(u);
@@ -185,14 +201,37 @@ export class LaserBeamsEffect extends BaseEffect {
     }
     if (e1 === e0) e1 = (e0 + 2) & 3;
 
-    const p0 = edgePoint(e0, this.rand(), w, h);
-    const p1 = edgePoint(e1, this.rand(), w, h);
-    const len = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+    let p0 = edgePoint(e0, this.rand(), w, h);
+    let p1 = edgePoint(e1, this.rand(), w, h);
+    let dx = p1.x - p0.x;
+    let dy = p1.y - p0.y;
+    let len = Math.hypot(dx, dy);
+
+    let attempts = 0;
+    while (attempts++ < 8) {
+      if (len >= diag * 0.18) {
+        const weight = orientationWeight(dx, dy, w, h);
+        if (this.rand() <= weight) break;
+      }
+      p0 = edgePoint(e0, this.rand(), w, h);
+      p1 = edgePoint(e1, this.rand(), w, h);
+      dx = p1.x - p0.x;
+      dy = p1.y - p0.y;
+      len = Math.hypot(dx, dy);
+    }
     if (len < diag * 0.18) return;
 
-    const { minThickness, maxThickness } = this.readParams(params);
+    const { minThickness, maxThickness, glow } = this.readParams(params);
     const tScale = minThickness + this.rand() * (maxThickness - minThickness);
     const lineWidth = minDim * (0.0014 + tScale * 0.0055);
+    const ux = len > 1e-6 ? dx / len : 1;
+    const uy = len > 1e-6 ? dy / len : 0;
+    // Push beam endpoints outside the viewport so rounded caps are never visible at frame edges.
+    const overscan = Math.max(lineWidth * 3.5, minDim * (0.02 + glow * 0.018));
+    const x0 = p0.x - ux * overscan;
+    const y0 = p0.y - uy * overscan;
+    const x1 = p1.x + ux * overscan;
+    const y1 = p1.y + uy * overscan;
 
     const life = (() => {
       const { minLifeSec, maxLifeSec } = this.readParams(params);
@@ -202,10 +241,10 @@ export class LaserBeamsEffect extends BaseEffect {
     const colorIndex = Math.floor(this.rand() * paletteLen);
 
     this.beams.push({
-      x0: p0.x,
-      y0: p0.y,
-      x1: p1.x,
-      y1: p1.y,
+      x0,
+      y0,
+      x1,
+      y1,
       lineWidth,
       colorIndex,
       age: 0,
