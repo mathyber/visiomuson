@@ -95,8 +95,17 @@ type InitMsg = {
 
   videoBitrate: number;
   format: 'mp4' | 'webm';
-  /** Required when `format === 'mp4'` — from `VideoEncoder.isConfigSupported`. */
-  videoCodec?: string;
+  /**
+   * Encoder codec string for `VideoEncoder.configure({ codec })`. Required
+   * when `format === 'mp4'`. Examples: `avc1.640034`, `hvc1.1.6.L156.B0`,
+   * `av01.0.13M.08`.
+   */
+  encoderCodec?: string;
+  /**
+   * Muxer-level codec name for `mp4-muxer`. Required when `format === 'mp4'`.
+   * Determines how the video track is described in the MP4 metadata.
+   */
+  mp4MuxerCodec?: 'avc' | 'hevc' | 'av1';
 
   /**
    * Optional streaming output target. When provided, the worker calls
@@ -572,6 +581,7 @@ async function buildMuxer(
   videoFps: number,
   audioChannels: number,
   audioSampleRate: number,
+  mp4MuxerCodec: 'avc' | 'hevc' | 'av1',
 ): Promise<{ muxer: Mp4Muxer<Mp4FsTarget | Mp4BufferTarget> | WebmMuxer<WebmFsTarget | WebmBufferTarget>; setup: TargetSetup }> {
   // Open the writable stream INSIDE the worker — the stream is not
   // postMessage-cloneable, so the main thread can only ship the handle.
@@ -603,7 +613,7 @@ async function buildMuxer(
         // strictly interleaved — producing visible decoding artifacts.
         fastStart: false,
         firstTimestampBehavior: 'offset',
-        video: { codec: 'avc', width: videoWidth, height: videoHeight, frameRate: videoFps },
+        video: { codec: mp4MuxerCodec, width: videoWidth, height: videoHeight, frameRate: videoFps },
         audio: { codec: 'aac', numberOfChannels: audioChannels, sampleRate: audioSampleRate },
       });
       return { muxer, setup: { kind: 'fs', mp4Target: target, writable } };
@@ -613,7 +623,7 @@ async function buildMuxer(
       target,
       fastStart: 'in-memory',
       firstTimestampBehavior: 'offset',
-      video: { codec: 'avc', width: videoWidth, height: videoHeight, frameRate: videoFps },
+      video: { codec: mp4MuxerCodec, width: videoWidth, height: videoHeight, frameRate: videoFps },
       audio: { codec: 'aac', numberOfChannels: audioChannels, sampleRate: audioSampleRate },
     });
     return { muxer, setup: { kind: 'memory', mp4Target: target } };
@@ -666,6 +676,9 @@ async function runRender(msg: InitMsg): Promise<void> {
 
   if (showWatermark) prepareWatermark();
 
+  const muxerCodec: 'avc' | 'hevc' | 'av1' = msg.format === 'mp4'
+    ? (msg.mp4MuxerCodec ?? 'avc')
+    : 'avc'; // unused for webm
   const { muxer, setup } = await buildMuxer(
     msg.format,
     msg.fileHandle,
@@ -674,6 +687,7 @@ async function runRender(msg: InitMsg): Promise<void> {
     msg.fps,
     msg.audioChannels,
     msg.audioSampleRate,
+    muxerCodec,
   );
 
   const audioPcmChunkSamples = msg.format === 'mp4'
@@ -694,7 +708,7 @@ async function runRender(msg: InitMsg): Promise<void> {
   });
   if (msg.format === 'mp4') {
     videoEncoder.configure({
-      codec: msg.videoCodec ?? 'avc1.42001E',
+      codec: msg.encoderCodec ?? 'avc1.42001E',
       width,
       height,
       bitrate: msg.videoBitrate,

@@ -51,12 +51,69 @@ export interface OfflineRenderHandle {
 const TARGET_SR = 48_000;
 const OPFS_FILE_PREFIX = '__offline_export_';
 
+/**
+ * H.264 (AVC) codec strings, from highest profile/level to lowest.
+ * Each level caps the max width × height × framerate the encoder will accept.
+ * We probe from highest to lowest so the broadest-capable codec wins for
+ * heavy configurations (4K@120 needs Level 5.2, 1080p@60 needs Level 4.2,
+ * etc.) while still falling back to baseline for weak hardware.
+ */
 const AVC_CODEC_CANDIDATES = [
-  'avc1.42001E',
-  'avc1.42001f',
-  'avc1.4d001f',
-  'avc1.640028',
+  'avc1.640034', // High @ Level 5.2 — 4K@120 / 4K@60
+  'avc1.640033', // High @ Level 5.1 — 4K@30 / 1080p@120
+  'avc1.640032', // High @ Level 5.0
+  'avc1.64002a', // High @ Level 4.2 — 1080p@60
+  'avc1.640028', // High @ Level 4.0 — 1080p@30
+  'avc1.4d001f', // Main @ Level 3.1 — 720p@30
+  'avc1.42001f', // Baseline @ Level 3.1
+  'avc1.42001E', // Baseline @ Level 3.0
 ] as const;
+
+/** HEVC (H.265) codec strings — Main profile, ascending level. */
+const HEVC_CODEC_CANDIDATES = [
+  'hvc1.1.6.L156.B0', // Main @ Level 5.2 — 4K@120
+  'hvc1.1.6.L153.B0', // Main @ Level 5.1 — 4K@60
+  'hvc1.1.6.L150.B0', // Main @ Level 5.0
+  'hvc1.1.6.L120.B0', // Main @ Level 4.0 — 1080p
+  'hvc1.1.6.L93.B0',  // Main @ Level 3.1 — 720p
+] as const;
+
+/**
+ * AV1 codec strings — Main profile, 8-bit. Levels chosen to roughly mirror
+ * AVC equivalents (4.0 ≈ 1080p, 5.1 ≈ 4K@60, 5.3 ≈ 4K@120).
+ */
+const AV1_CODEC_CANDIDATES = [
+  'av01.0.13M.08', // Level 5.1 — 4K@60+
+  'av01.0.08M.08', // Level 4.0 — 1080p@60
+  'av01.0.04M.08', // Level 2.0 — 720p
+] as const;
+
+export type Mp4VideoCodec = 'avc' | 'hevc' | 'av1';
+
+async function probeVideoCodec(
+  candidates: readonly string[],
+  w: number,
+  h: number,
+  fps: number,
+  videoBitrate: number,
+): Promise<string | null> {
+  for (const codec of candidates) {
+    try {
+      const { supported } = await VideoEncoder.isConfigSupported({
+        codec,
+        width: w,
+        height: h,
+        bitrate: videoBitrate,
+        framerate: fps,
+      });
+      if (supported) return codec;
+    } catch {
+      // isConfigSupported can throw on malformed codec strings on some browsers
+      // — just move on to the next candidate.
+    }
+  }
+  return null;
+}
 
 async function pickMp4ExportCodecs(
   width: number,
@@ -64,29 +121,17 @@ async function pickMp4ExportCodecs(
   fps: number,
   videoBitrate: number,
   audioChannels: number,
-): Promise<{ useMp4: true; videoCodec: string } | { useMp4: false }> {
+): Promise<
+  | { useMp4: true; encoderCodec: string; muxerCodec: Mp4VideoCodec }
+  | { useMp4: false }
+> {
   if (typeof VideoEncoder === 'undefined' || typeof AudioEncoder === 'undefined') {
     return { useMp4: false };
   }
   const w = width % 2 === 0 ? width : width - 1;
   const h = height % 2 === 0 ? height : height - 1;
 
-  let videoCodec: string | null = null;
-  for (const codec of AVC_CODEC_CANDIDATES) {
-    const { supported } = await VideoEncoder.isConfigSupported({
-      codec,
-      width: w,
-      height: h,
-      bitrate: videoBitrate,
-      framerate: fps,
-    });
-    if (supported) {
-      videoCodec = codec;
-      break;
-    }
-  }
-  if (!videoCodec) return { useMp4: false };
-
+  // AAC must be supported regardless of which video codec we end up using.
   const { supported: aacOk } = await AudioEncoder.isConfigSupported({
     codec: 'mp4a.40.2',
     numberOfChannels: audioChannels,
@@ -95,7 +140,22 @@ async function pickMp4ExportCodecs(
   });
   if (!aacOk) return { useMp4: false };
 
-  return { useMp4: true, videoCodec };
+  // 1) Try AVC first — universal compatibility with every player out there.
+  const avc = await probeVideoCodec(AVC_CODEC_CANDIDATES, w, h, fps, videoBitrate);
+  if (avc) return { useMp4: true, encoderCodec: avc, muxerCodec: 'avc' };
+
+  // 2) Fall back to HEVC (H.265) — better compression, available in Safari and
+  //    Chromium with hardware encoder. mp4-muxer accepts `codec: 'hevc'`.
+  const hevc = await probeVideoCodec(HEVC_CODEC_CANDIDATES, w, h, fps, videoBitrate);
+  if (hevc) return { useMp4: true, encoderCodec: hevc, muxerCodec: 'hevc' };
+
+  // 3) Fall back to AV1 in MP4 — software encoder available in Chromium
+  //    everywhere; slow but produces a valid .mp4 file at any resolution.
+  const av1 = await probeVideoCodec(AV1_CODEC_CANDIDATES, w, h, fps, videoBitrate);
+  if (av1) return { useMp4: true, encoderCodec: av1, muxerCodec: 'av1' };
+
+  // 4) Give up on MP4 — caller will fall back to WebM (VP9 + Opus).
+  return { useMp4: false };
 }
 
 async function resampleTo48k(buf: AudioBuffer): Promise<AudioBuffer> {
@@ -385,7 +445,8 @@ async function runOfflineRender(
       timelineMode: settings.timelineMode ?? false,
       videoBitrate: settings.videoBitrate,
       format: exportFormat,
-      videoCodec: mp4Codecs.useMp4 ? mp4Codecs.videoCodec : undefined,
+      encoderCodec: mp4Codecs.useMp4 ? mp4Codecs.encoderCodec : undefined,
+      mp4MuxerCodec: mp4Codecs.useMp4 ? mp4Codecs.muxerCodec : undefined,
       fileHandle: opfs?.handle ?? null,
     },
     transfer,

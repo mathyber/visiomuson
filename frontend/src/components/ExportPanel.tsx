@@ -227,24 +227,30 @@ export default function ExportPanel({
     : (durationSec > 0 && !normalizedLocalRange ? t('exportRangeTooShort') : '');
   const effectiveServerDurationSec = normalizedServerRange?.durationSec ?? durationSec;
 
+  // Server-tier capability caps must NOT clamp local-export selections.
+  // Local export runs entirely in the user's browser via WebCodecs and is
+  // limited by the user's hardware, not by `RENDER_PREFLIGHT_CAPABILITIES`.
   useEffect(() => {
+    if (mode !== 'server') return;
     if (!serverResolutionOptions.includes(resolution)) {
       onResolutionChange(serverResolutionOptions[serverResolutionOptions.length - 1] ?? '720p');
     }
-  }, [onResolutionChange, resolution, serverResolutionOptions]);
+  }, [mode, onResolutionChange, resolution, serverResolutionOptions]);
 
   useEffect(() => {
+    if (mode !== 'server') return;
     if (!serverFpsOptions.includes(fps)) {
       onFpsChange(serverFpsOptions[serverFpsOptions.length - 1] ?? 30);
     }
-  }, [fps, onFpsChange, serverFpsOptions]);
+  }, [mode, fps, onFpsChange, serverFpsOptions]);
 
   useEffect(() => {
+    if (mode !== 'server') return;
     const allowed = serverQualityOptions.map((opt) => opt.value);
     if (!allowed.includes(quality)) {
       onQualityChange(allowed.includes('high') ? 'high' : allowed[0] ?? 'auto');
     }
-  }, [onQualityChange, quality, serverQualityOptions]);
+  }, [mode, onQualityChange, quality, serverQualityOptions]);
 
   const serverPreflight = evaluateServerRenderPreflight({
     width: currentSettings.width,
