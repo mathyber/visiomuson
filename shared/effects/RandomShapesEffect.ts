@@ -28,6 +28,17 @@ function clampDt(dt: number): number {
   return Math.max(1 / 240, Math.min(0.2, Number.isFinite(dt) ? dt : 1 / 30));
 }
 
+/**
+ * Scale user-facing size sliders by render height to keep portrait scenes
+ * from looking undersized compared to landscape.
+ *
+ * Baseline: 1080p height => factor 1.
+ */
+function shapeSizeScale(height: number): number {
+  const h = Number.isFinite(height) ? Math.max(1, height) : 1080;
+  return Math.max(0.7, Math.min(2.5, Math.sqrt(h / 1080)));
+}
+
 function toShapeMode(value: unknown): ShapeKind | 'mixed' {
   if (value === 'mixed') return 'mixed';
   if (value === 'square' || value === 'circle' || value === 'triangle' || value === 'diamond' || value === 'rounded') {
@@ -82,8 +93,8 @@ export class RandomShapesEffect extends BaseEffect {
     const maxShapes = typeof params.maxShapes === 'number'
       ? Math.max(1, Math.min(300, Math.round(params.maxShapes)))
       : 48;
-    let minSize = typeof params.minSize === 'number' ? Math.max(2, Math.min(200, params.minSize)) : 6;
-    let maxSize = typeof params.maxSize === 'number' ? Math.max(2, Math.min(400, params.maxSize)) : 72;
+    let minSize = typeof params.minSize === 'number' ? Math.max(2, Math.min(300, params.minSize)) : 6;
+    let maxSize = typeof params.maxSize === 'number' ? Math.max(2, Math.min(1200, params.maxSize)) : 72;
     if (maxSize < minSize) [minSize, maxSize] = [maxSize, minSize];
 
     let minLifeSec = typeof params.minLifeSec === 'number'
@@ -116,7 +127,10 @@ export class RandomShapesEffect extends BaseEffect {
     if (width < 2 || height < 2 || paletteLen < 1) return;
 
     const { minSize, maxSize, minLifeSec, maxLifeSec } = this.readParams(params);
-    const s = minSize + this.rand() * (maxSize - minSize);
+    const scale = shapeSizeScale(height);
+    const minPx = Math.max(2, minSize * scale);
+    const maxPx = Math.max(minPx, maxSize * scale);
+    const s = minPx + this.rand() * (maxPx - minPx);
     const maxX = Math.max(0, width - s);
     const maxY = Math.max(0, height - s);
     const x = maxX > 0 ? this.rand() * maxX : 0;
@@ -331,18 +345,18 @@ export const randomShapesEffectDefinition = {
     },
     minSize: {
       type: 'number',
-      label: { en: 'Min size (px)', ru: 'Мин. размер (px)' },
+      label: { en: 'Min size (px @1080h)', ru: 'Мин. размер (px @1080h)' },
       default: 6,
       min: 2,
-      max: 120,
+      max: 300,
       step: 1,
     },
     maxSize: {
       type: 'number',
-      label: { en: 'Max size (px)', ru: 'Макс. размер (px)' },
+      label: { en: 'Max size (px @1080h)', ru: 'Макс. размер (px @1080h)' },
       default: 72,
       min: 2,
-      max: 240,
+      max: 900,
       step: 1,
     },
     minLifeSec: {
