@@ -282,7 +282,11 @@ export default function ExportPanel({
   const serverPhase = renderState.phase === 'rendering' || renderState.phase === 'queued' || renderState.phase === 'done' || renderState.phase === 'error'
     ? renderState.phase
     : 'idle';
-  const localPhase = localRenderState.phase;
+  const localPhase = localRenderState.phase === 'rendering'
+    || localRenderState.phase === 'done'
+    || localRenderState.phase === 'error'
+    ? localRenderState.phase
+    : 'idle';
   const serverExportActionDisabled = serverExportDisabled || Boolean(serverRangeErrorText);
   const localExportActionDisabled = localExportDisabled || Boolean(localRangeErrorText);
   const handleRangeFromBlur = () => {

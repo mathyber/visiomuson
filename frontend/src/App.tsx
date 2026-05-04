@@ -208,6 +208,7 @@ export default function App() {
     notifyRenderStarted,
     notifyRenderFailed,
     setLocalRenderState,
+    registerLocalCancel,
   } = useRenderStatus();
 
   const { user, loading: authLoading } = useAuth();
@@ -793,6 +794,7 @@ export default function App() {
     notifyRenderStarted,
     notifyRenderFailed,
     setLocalRenderState,
+    registerLocalCancel,
     resolveAudioFile,
     layers,
     transform,

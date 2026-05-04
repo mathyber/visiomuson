@@ -9,10 +9,24 @@ export type RenderJobState =
   | { phase: 'done'; jobId: string }
   | { phase: 'error'; jobId: string; message: string };
 
+export type LocalRenderPhase =
+  | 'preparing'
+  | 'preroll'
+  | 'rendering'
+  | 'audio'
+  | 'finalizing';
+
 export type LocalRenderState =
   | { phase: 'idle' }
-  | { phase: 'rendering'; framesEncoded: number; totalFrames: number }
+  | {
+      phase: 'rendering';
+      framesEncoded: number;
+      totalFrames: number;
+      stage: LocalRenderPhase;
+      etaSec?: number;
+    }
   | { phase: 'done' }
+  | { phase: 'cancelled' }
   | { phase: 'error'; message: string };
 
 interface RenderStatusCtx {
@@ -25,6 +39,8 @@ interface RenderStatusCtx {
   resetLocalRender: () => void;
   resetRender: () => void;
   cancelRender: () => void;
+  registerLocalCancel: (cancel: (() => void) | null) => void;
+  cancelLocalRender: () => void;
 }
 
 type StatusResponse = { status: string; progress: number; error?: string; queuePosition?: number };
@@ -39,6 +55,8 @@ const RenderStatusContext = createContext<RenderStatusCtx>({
   resetLocalRender: () => {},
   resetRender: () => {},
   cancelRender: () => {},
+  registerLocalCancel: () => {},
+  cancelLocalRender: () => {},
 });
 
 const JOB_NAME_KEY = 'ml_render_job_name';
@@ -50,6 +68,17 @@ export function RenderStatusProvider({ children }: { children: ReactNode }) {
   const renderPollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeJobIdRef = useRef<string | null>(null);
   const downloadedDoneJobsRef = useRef<Set<string>>(new Set());
+  const localCancelRef = useRef<(() => void) | null>(null);
+
+  const registerLocalCancel = useCallback((cancel: (() => void) | null) => {
+    localCancelRef.current = cancel;
+  }, []);
+
+  const cancelLocalRender = useCallback(() => {
+    const cancel = localCancelRef.current;
+    if (!cancel) return;
+    cancel();
+  }, []);
 
   const clearPoll = useCallback(() => {
     if (renderPollRef.current !== null) {
@@ -203,6 +232,8 @@ export function RenderStatusProvider({ children }: { children: ReactNode }) {
       resetLocalRender,
       resetRender,
       cancelRender,
+      registerLocalCancel,
+      cancelLocalRender,
     }}>
       {children}
     </RenderStatusContext.Provider>

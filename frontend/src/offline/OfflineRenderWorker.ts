@@ -1,5 +1,13 @@
-import { Muxer as WebmMuxer, ArrayBufferTarget as WebmBufferTarget } from 'webm-muxer';
-import { Muxer as Mp4Muxer, ArrayBufferTarget as Mp4BufferTarget } from 'mp4-muxer';
+import {
+  Muxer as WebmMuxer,
+  ArrayBufferTarget as WebmBufferTarget,
+  FileSystemWritableFileStreamTarget as WebmFsTarget,
+} from 'webm-muxer';
+import {
+  Muxer as Mp4Muxer,
+  ArrayBufferTarget as Mp4BufferTarget,
+  FileSystemWritableFileStreamTarget as Mp4FsTarget,
+} from 'mp4-muxer';
 import { getPalette } from '../visualizer/palettes.js';
 import type { BaseEffect } from '@shared/effects/BaseEffect.js';
 import { getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
@@ -17,13 +25,29 @@ import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { buildGoogleFontCssRequestUrl, collectLayerText, getFontDef, parseWoff2Url, RENDER_FALLBACK_FONTS } from '../visualizer/fonts.js';
 import { buildFontTextHint } from '@shared/fontTextHint.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift } from '@shared/renderUtils.js';
+import {
+  toRgba,
+  trailAlpha,
+  computeDrawRect,
+  drawText,
+  drawShape,
+  applyTransform,
+  applyLayerTransform,
+  applyAudioSettings,
+  applySpectrumCommonSettings,
+  hasDistinctLayerAudioSettings,
+  buildLayerPostFxFilter,
+  computePulseScale,
+  applyImageShapeClip,
+  isImageClipMaskActive,
+  computeImageClipPanPixelShift,
+} from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
+import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE, type AnalyzerState } from '@shared/audioAnalysis.js';
 
 // ── Types ────────────────────────────────────────────────────
 
-// Full logo paths (viewBox 0 0 4137 455) for watermark overlay
 const WATERMARK_PATHS = [
   'M228.472 451.389L0 13.8888H134.028L199.306 147.917C205.324 159.491 210.88 171.065 215.972 182.639C221.065 193.75 226.157 206.482 231.25 220.833C236.343 206.482 241.435 193.75 246.528 182.639C251.62 171.065 257.176 159.491 263.194 147.917L328.472 13.8888H456.944L228.472 451.389Z',
   'M507.899 430.556V13.8888H628.733V430.556H507.899Z',
@@ -42,24 +66,67 @@ const WATERMARK_PATHS = [
 type InitMsg = {
   type: 'init';
   canvas: OffscreenCanvas;
-  width: number; height: number; fps: number; totalFrames: number;
-  videoBitrate: number;
-  audioSampleRate: number; audioChannels: number;
-  layers: Layer[]; transform: EffectTransform; backgroundColor: string;
-  sensitivity: number; smoothing: number;
+  width: number;
+  height: number;
+  fps: number;
+
+  /** Absolute frame index of the first encoded frame in the source track. */
+  startFrame: number;
+  /** Number of frames to encode (length of the export range). */
+  totalFrames: number;
+
+  /** Resampled-to-48 kHz audio (transferred). `right === left` for mono. */
+  audioLeft: Float32Array;
+  audioRight: Float32Array;
+  audioSampleRate: number;
+  audioChannels: number;
+  /** Sample range in the resampled buffer that corresponds to the export range. */
+  audioStartSample: number;
+  audioEndSample: number;
+  beatMinLevel: number;
+
+  layers: Layer[];
+  transform: EffectTransform;
+  backgroundColor: string;
+  sensitivity: number;
+  smoothing: number;
   removeWatermark?: boolean;
   timelineMode?: boolean;
-  /** MP4 (H.264+AAC) when supported on main thread; otherwise WebM (VP9+Opus). */
+
+  videoBitrate: number;
   format: 'mp4' | 'webm';
   /** Required when `format === 'mp4'` — from `VideoEncoder.isConfigSupported`. */
   videoCodec?: string;
-};
-type PrerollMsg  = { type: 'preroll'; currentTimeSec: number; audioData: AudioData };
-type FrameMsg    = { type: 'frame'; frameIndex: number; currentTimeSec: number; audioData: AudioData };
-type AudioPCMMsg = { type: 'audioPCM'; left: Float32Array; right: Float32Array; sampleRate: number; numFrames: number };
-type WorkerInMsg = InitMsg | PrerollMsg | FrameMsg | AudioPCMMsg;
 
-// ── Render state ──────────────────────────────────────────────
+  /**
+   * Optional streaming output target. When provided, the worker calls
+   * `createWritable()` on the handle and writes encoded data straight to disk
+   * (OPFS) so the file never accumulates in RAM.  When `null`, the muxer
+   * falls back to an in-memory `ArrayBufferTarget` and the final buffer is
+   * posted back to the main thread.
+   *
+   * IMPORTANT: We pass the handle (cloneable across `postMessage`), not a
+   * `FileSystemWritableFileStream` — the stream object is neither
+   * structured-cloneable nor reliably transferable in current browsers.
+   */
+  fileHandle: FileSystemFileHandle | null;
+};
+
+type CancelMsg = { type: 'cancel' };
+type WorkerInMsg = InitMsg | CancelMsg;
+
+// ── Tunables ──────────────────────────────────────────────────
+
+/** Cap the WebCodecs video encoder queue to keep memory bounded. */
+const MAX_VIDEO_QUEUE = 8;
+/** Audio encoder queue can be deeper (chunks are smaller). */
+const MAX_AUDIO_QUEUE = 32;
+/** Throttle progress messages to ≤10 Hz. */
+const PROGRESS_THROTTLE_MS = 100;
+/** Periodically yield to the event loop while in long synchronous-ish loops. */
+const YIELD_EVERY_FRAMES = 30;
+
+// ── Render state (module-scoped — single render per worker) ──
 
 const statefulEffectCache = new Map<string, BaseEffect>();
 const statefulSpectrumCache = new Map<string, BaseSpectrumRenderer>();
@@ -78,15 +145,7 @@ let workingCanvas: OffscreenCanvas | null = null;
 let workingCtx: OffscreenCanvasRenderingContext2D | null = null;
 let postFxCanvas: OffscreenCanvas | null = null;
 let postFxCtx: OffscreenCanvasRenderingContext2D | null = null;
-let videoEncoder: VideoEncoder | null = null;
-let audioEncoder: AudioEncoder | null = null;
-let muxer: WebmMuxer<WebmBufferTarget> | Mp4Muxer<Mp4BufferTarget> | null = null;
-let exportContainer: 'mp4' | 'webm' = 'webm';
-/** Opus: ~20 ms frames; AAC-LC: 1024 samples per frame @ any supported rate */
-let audioPcmChunkSamples = 960;
-let framesEncoded = 0;
-let audioReady = false;
-let videoReady = false;
+let watermarkCanvas: OffscreenCanvas | null = null;
 let timelineMode = false;
 
 const imageBitmapCache = new Map<string, ImageBitmap>();
@@ -96,7 +155,27 @@ const pulseCropCache = new Map<string, { canvas: OffscreenCanvas; ctx: Offscreen
 const layerPrevAudio = new Map<string, AudioData>();
 let globalPrevAudio: AudioData | null = null;
 
+let cancelled = false;
+let lastProgressPostMs = 0;
+
 // ── Helpers ───────────────────────────────────────────────────
+
+function postProgress(framesEncoded: number, total: number, force = false): void {
+  const now = Date.now();
+  if (!force && now - lastProgressPostMs < PROGRESS_THROTTLE_MS) return;
+  lastProgressPostMs = now;
+  self.postMessage({ type: 'progress', framesEncoded, totalFrames: total });
+}
+
+async function yieldMicro(ms = 0): Promise<void> {
+  await new Promise<void>((r) => setTimeout(r, ms));
+}
+
+async function waitEncoderDrain(encoder: VideoEncoder | AudioEncoder, max: number): Promise<void> {
+  while (encoder.encodeQueueSize > max && !cancelled) {
+    await yieldMicro(2);
+  }
+}
 
 const imageLoadedUrlById = new Map<string, string>();
 
@@ -193,14 +272,36 @@ async function syncFonts(newLayers: Layer[]): Promise<void> {
   }
 }
 
-function renderScene(data: AudioData, currentTimeSec = 0): void {
+function prepareWatermark(): void {
+  const wmW = Math.round(width * 0.2);
+  const wmH = Math.round(wmW * (455 / 4137));
+  const s = wmW / 4137;
+  watermarkCanvas = new OffscreenCanvas(wmW, wmH);
+  const wmCtx = watermarkCanvas.getContext('2d')!;
+  wmCtx.scale(s, s);
+  wmCtx.fillStyle = 'white';
+  for (const d of WATERMARK_PATHS) {
+    wmCtx.fill(new Path2D(d));
+  }
+}
+
+function drawWatermark(): void {
+  if (!ctx || !watermarkCanvas) return;
+  const wmW = watermarkCanvas.width;
+  const wmH = watermarkCanvas.height;
+  const pad = Math.round(width * 0.015);
+  ctx.save();
+  ctx.globalAlpha = 0.35;
+  ctx.drawImage(watermarkCanvas, width - wmW - pad, height - wmH - pad);
+  ctx.restore();
+}
+
+function renderScene(data: AudioData, currentTimeSec: number): void {
   if (!ctx) return;
-  // Normalize to 1920 logical pixels — matches server renderer and VisualizerWorker
   const LW = 1920;
   const scale = width / LW;
   const lh = Math.round(height / scale);
 
-  // Ensure working canvas matches current logical dimensions.
   if (!workingCanvas || workingCanvas.width !== LW || workingCanvas.height !== lh) {
     workingCanvas = new OffscreenCanvas(LW, lh);
     workingCtx = workingCanvas.getContext('2d')!;
@@ -217,7 +318,6 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
   pruneStatefulEffectCache(statefulEffectCache, layers);
   pruneStatefulSpectrumCache(statefulSpectrumCache, layers);
 
-  // 1. Render background trail + all layers into working canvas (per-layer transforms only)
   wCtx.fillStyle = toRgba(backgroundColor, bgAlpha);
   wCtx.fillRect(0, 0, LW, lh);
   const globalData = applyAudioSettings(data, globalSensitivity, globalSmoothing, globalPrevAudio ?? undefined);
@@ -226,10 +326,9 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
     if (layer.visible === false || layer.opacity === 0) continue;
     if (timelineMode) {
       if (layer.startTime != null && currentTimeSec < layer.startTime) continue;
-      if (layer.endTime   != null && currentTimeSec >= layer.endTime)  continue;
+      if (layer.endTime != null && currentTimeSec >= layer.endTime) continue;
     }
 
-    // Apply per-layer sensitivity and smoothing overrides
     let layerData = globalData;
     if (hasDistinctLayerAudioSettings(layer, globalSensitivity, globalSmoothing)) {
       layerData = applyAudioSettings(
@@ -294,10 +393,10 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
       const cropH = Math.max(1, Math.round((1 - ct - cb) * lh));
       let entry = pulseCropCache.get(layer.id);
       if (!entry || entry.w !== cropW || entry.h !== cropH) {
-        const canvas = new OffscreenCanvas(cropW, cropH);
-        const ctx = canvas.getContext('2d')!;
-        ctx.imageSmoothingQuality = 'high';
-        entry = { canvas, ctx, w: cropW, h: cropH };
+        const c = new OffscreenCanvas(cropW, cropH);
+        const cc = c.getContext('2d')!;
+        cc.imageSmoothingQuality = 'high';
+        entry = { canvas: c, ctx: cc, w: cropW, h: cropH };
         pulseCropCache.set(layer.id, entry);
       }
       const cCtx = entry.ctx;
@@ -403,7 +502,6 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
     }
   }
 
-  // 2. Blit working canvas onto output canvas with global transform applied.
   ctx.save();
   ctx.scale(scale, scale);
   ctx.clearRect(0, 0, LW, lh);
@@ -411,224 +509,440 @@ function renderScene(data: AudioData, currentTimeSec = 0): void {
   ctx.drawImage(workingCanvas, 0, 0);
   ctx.restore();
 
-  // 3. Watermark overlay — always in bottom-right, after global transform
-  if (showWatermark) {
-    const wmW = Math.round(width * 0.2);
-    const wmH = Math.round(wmW * (455 / 4137));
-    const pad  = Math.round(width * 0.015);
-    const s    = wmW / 4137;
-    // Draw all paths onto an offscreen canvas first (full opacity) to avoid
-    // alpha compounding where overlapping paths meet (e.g. the "M" triangle).
-    const wmCanvas = new OffscreenCanvas(wmW, wmH);
-    const wmCtx = wmCanvas.getContext('2d')!;
-    wmCtx.scale(s, s);
-    wmCtx.fillStyle = 'white';
-    for (const d of WATERMARK_PATHS) {
-      wmCtx.fill(new Path2D(d));
-    }
-    ctx.save();
-    ctx.globalAlpha = 0.35;
-    ctx.drawImage(wmCanvas, width - wmW - pad, height - wmH - pad, wmW, wmH);
-    ctx.restore();
-  }
+  if (showWatermark) drawWatermark();
 }
 
-function tryFinalize(): void {
-  if (!audioReady || !videoReady || !muxer) return;
+// ── Streaming audio analyser ─────────────────────────────────
+
+interface AudioSourceWindow {
+  /** Mono PCM (mixed from stereo) at `sampleRate`. */
+  mono: Float32Array;
+  sampleRate: number;
+}
+
+function mixToMonoFromChannels(left: Float32Array, right: Float32Array): Float32Array {
+  if (left === right) {
+    return left;
+  }
+  const out = new Float32Array(left.length);
+  for (let i = 0; i < left.length; i++) {
+    out[i] = (left[i] + right[i]) * 0.5;
+  }
+  return out;
+}
+
+function analyzeOneFrame(
+  source: AudioSourceWindow,
+  absFrameIndex: number,
+  trackFps: number,
+  state: AnalyzerState,
+  scratch: Float32Array,
+  beatMinLevel: number,
+): AudioData {
+  const { mono, sampleRate } = source;
+  const centerSample = Math.round(((absFrameIndex + 0.5) / trackFps) * sampleRate);
+  const start = centerSample - FFT_SIZE / 2;
+  for (let k = 0; k < FFT_SIZE; k++) {
+    const idx = start + k;
+    scratch[k] = idx >= 0 && idx < mono.length ? mono[idx] : 0;
+  }
+  return analyzeFrameFromSamples(scratch, sampleRate, trackFps, 1, 0, state, beatMinLevel);
+}
+
+// ── Output target setup ──────────────────────────────────────
+
+type TargetSetup =
+  | {
+      kind: 'fs';
+      mp4Target?: Mp4FsTarget;
+      webmTarget?: WebmFsTarget;
+      writable: FileSystemWritableFileStream;
+    }
+  | {
+      kind: 'memory';
+      mp4Target?: Mp4BufferTarget;
+      webmTarget?: WebmBufferTarget;
+    };
+
+async function buildMuxer(
+  format: 'mp4' | 'webm',
+  fileHandle: FileSystemFileHandle | null,
+  videoWidth: number,
+  videoHeight: number,
+  videoFps: number,
+  audioChannels: number,
+  audioSampleRate: number,
+): Promise<{ muxer: Mp4Muxer<Mp4FsTarget | Mp4BufferTarget> | WebmMuxer<WebmFsTarget | WebmBufferTarget>; setup: TargetSetup }> {
+  // Open the writable stream INSIDE the worker — the stream is not
+  // postMessage-cloneable, so the main thread can only ship the handle.
+  let writable: FileSystemWritableFileStream | null = null;
+  if (fileHandle) {
+    try {
+      writable = await fileHandle.createWritable();
+    } catch (err) {
+      // OPFS unavailable in this worker context — fall back to in-memory.
+      writable = null;
+      self.postMessage({
+        type: 'warning',
+        message: `OPFS createWritable failed, falling back to in-memory buffer: ${err}`,
+      });
+    }
+  }
+
+  if (format === 'mp4') {
+    if (writable) {
+      const target = new Mp4FsTarget(writable, { chunkSize: 16 * 1024 * 1024 });
+      const muxer = new Mp4Muxer({
+        target,
+        // `fastStart: false` writes metadata at the end of the file:
+        //  - append-only stream (perfect for FileSystemWritableFileStream),
+        //  - minimal memory footprint,
+        //  - no interleaving requirement (we encode all video first, then audio).
+        // Fragmented MP4 looks attractive for streaming, but it groups chunks
+        // into time-aligned fragments and gets confused when the input is not
+        // strictly interleaved — producing visible decoding artifacts.
+        fastStart: false,
+        firstTimestampBehavior: 'offset',
+        video: { codec: 'avc', width: videoWidth, height: videoHeight, frameRate: videoFps },
+        audio: { codec: 'aac', numberOfChannels: audioChannels, sampleRate: audioSampleRate },
+      });
+      return { muxer, setup: { kind: 'fs', mp4Target: target, writable } };
+    }
+    const target = new Mp4BufferTarget();
+    const muxer = new Mp4Muxer({
+      target,
+      fastStart: 'in-memory',
+      firstTimestampBehavior: 'offset',
+      video: { codec: 'avc', width: videoWidth, height: videoHeight, frameRate: videoFps },
+      audio: { codec: 'aac', numberOfChannels: audioChannels, sampleRate: audioSampleRate },
+    });
+    return { muxer, setup: { kind: 'memory', mp4Target: target } };
+  }
+
+  if (writable) {
+    const target = new WebmFsTarget(writable, { chunkSize: 16 * 1024 * 1024 });
+    const muxer = new WebmMuxer({
+      target,
+      video: { codec: 'V_VP9', width: videoWidth, height: videoHeight, frameRate: videoFps },
+      audio: { codec: 'A_OPUS', numberOfChannels: audioChannels, sampleRate: audioSampleRate },
+      firstTimestampBehavior: 'offset',
+    });
+    return { muxer, setup: { kind: 'fs', webmTarget: target, writable } };
+  }
+  const target = new WebmBufferTarget();
+  const muxer = new WebmMuxer({
+    target,
+    video: { codec: 'V_VP9', width: videoWidth, height: videoHeight, frameRate: videoFps },
+    audio: { codec: 'A_OPUS', numberOfChannels: audioChannels, sampleRate: audioSampleRate },
+    firstTimestampBehavior: 'offset',
+  });
+  return { muxer, setup: { kind: 'memory', webmTarget: target } };
+}
+
+// ── Main pipeline ────────────────────────────────────────────
+
+async function runRender(msg: InitMsg): Promise<void> {
+  // Codec requires even dimensions
+  width = msg.width % 2 === 0 ? msg.width : msg.width - 1;
+  height = msg.height % 2 === 0 ? msg.height : msg.height - 1;
+  fps = msg.fps;
+  totalFrames = msg.totalFrames;
+  bgAlpha = trailAlpha(fps);
+  layers = msg.layers;
+  globalTransform = msg.transform;
+  backgroundColor = msg.backgroundColor;
+  globalSensitivity = msg.sensitivity;
+  globalSmoothing = msg.smoothing;
+  canvas = msg.canvas;
+  ctx = canvas.getContext('2d');
+  if (ctx) ctx.imageSmoothingQuality = 'high';
+  showWatermark = !msg.removeWatermark;
+  timelineMode = !!msg.timelineMode;
+  globalPrevAudio = null;
+  layerPrevAudio.clear();
+  pulseCropCache.clear();
+  postFxCanvas = null;
+  postFxCtx = null;
+
+  if (showWatermark) prepareWatermark();
+
+  const { muxer, setup } = await buildMuxer(
+    msg.format,
+    msg.fileHandle,
+    width,
+    height,
+    msg.fps,
+    msg.audioChannels,
+    msg.audioSampleRate,
+  );
+
+  const audioPcmChunkSamples = msg.format === 'mp4'
+    ? 1024
+    : Math.round(msg.audioSampleRate * 0.02);
+
+  const videoEncoder = new VideoEncoder({
+    output: (chunk, meta) => {
+      try { muxer.addVideoChunk(chunk, meta); } catch (err) {
+        cancelled = true;
+        self.postMessage({ type: 'error', message: `Muxer addVideoChunk failed: ${err}` });
+      }
+    },
+    error: (err) => {
+      cancelled = true;
+      self.postMessage({ type: 'error', message: `VideoEncoder error: ${err}` });
+    },
+  });
+  if (msg.format === 'mp4') {
+    videoEncoder.configure({
+      codec: msg.videoCodec ?? 'avc1.42001E',
+      width,
+      height,
+      bitrate: msg.videoBitrate,
+      framerate: msg.fps,
+    });
+  } else {
+    videoEncoder.configure({
+      codec: 'vp09.00.10.08',
+      width,
+      height,
+      bitrate: msg.videoBitrate,
+      framerate: msg.fps,
+      hardwareAcceleration: 'prefer-software',
+    });
+  }
+
+  const audioEncoder = new AudioEncoder({
+    output: (chunk, meta) => {
+      try { muxer.addAudioChunk(chunk, meta); } catch (err) {
+        cancelled = true;
+        self.postMessage({ type: 'error', message: `Muxer addAudioChunk failed: ${err}` });
+      }
+    },
+    error: (err) => {
+      cancelled = true;
+      self.postMessage({ type: 'error', message: `AudioEncoder error: ${err}` });
+    },
+  });
+  if (msg.format === 'mp4') {
+    audioEncoder.configure({
+      codec: 'mp4a.40.2',
+      numberOfChannels: msg.audioChannels,
+      sampleRate: msg.audioSampleRate,
+      bitrate: 192_000,
+    });
+  } else {
+    audioEncoder.configure({
+      codec: 'opus',
+      numberOfChannels: msg.audioChannels,
+      sampleRate: msg.audioSampleRate,
+      bitrate: 192_000,
+    });
+  }
+
+  // Load images and fonts before signalling ready so frames render correctly
+  await Promise.all([syncImageBitmaps(layers), syncFonts(layers)]);
+  if (cancelled) {
+    await teardown(videoEncoder, audioEncoder, setup, /*aborted*/ true);
+    self.postMessage({ type: 'cancelled' });
+    return;
+  }
+  self.postMessage({ type: 'ready' });
+
+  // Build mono buffer once for analysis (does NOT free original L/R — encoder still needs them).
+  const monoBuf = mixToMonoFromChannels(msg.audioLeft, msg.audioRight);
+  const audioSource: AudioSourceWindow = { mono: monoBuf, sampleRate: msg.audioSampleRate };
+  const analyzerState = createAnalyzerState();
+  const scratch = new Float32Array(FFT_SIZE);
+
+  // ── Phase 1: preroll (warmup analyzer state, canvas trail, stateful effects) ──
+  if (msg.startFrame > 0) {
+    self.postMessage({ type: 'phase', phase: 'preroll', total: msg.startFrame });
+    for (let absFrame = 0; absFrame < msg.startFrame; absFrame++) {
+      if (cancelled) {
+        await teardown(videoEncoder, audioEncoder, setup, true);
+        self.postMessage({ type: 'cancelled' });
+        return;
+      }
+      const audioData = analyzeOneFrame(audioSource, absFrame, fps, analyzerState, scratch, msg.beatMinLevel);
+      renderScene(audioData, absFrame / fps);
+      if (absFrame % YIELD_EVERY_FRAMES === YIELD_EVERY_FRAMES - 1) {
+        const now = Date.now();
+        if (now - lastProgressPostMs >= PROGRESS_THROTTLE_MS) {
+          lastProgressPostMs = now;
+          self.postMessage({ type: 'preroll', framesPrerolled: absFrame + 1, totalPreroll: msg.startFrame });
+        }
+        await yieldMicro(0);
+      }
+    }
+  }
+
+  // ── Phase 2: encode video frames ──
+  self.postMessage({ type: 'phase', phase: 'rendering', total: totalFrames });
+  let framesEncoded = 0;
+  const keyEvery = Math.max(1, fps * 2);
+
+  for (let i = 0; i < totalFrames; i++) {
+    if (cancelled) {
+      await teardown(videoEncoder, audioEncoder, setup, true);
+      self.postMessage({ type: 'cancelled' });
+      return;
+    }
+    const absFrame = msg.startFrame + i;
+    const audioData = analyzeOneFrame(audioSource, absFrame, fps, analyzerState, scratch, msg.beatMinLevel);
+    renderScene(audioData, absFrame / fps);
+
+    await waitEncoderDrain(videoEncoder, MAX_VIDEO_QUEUE);
+    if (cancelled) {
+      await teardown(videoEncoder, audioEncoder, setup, true);
+      self.postMessage({ type: 'cancelled' });
+      return;
+    }
+
+    const timestampUs = Math.round((i / fps) * 1_000_000);
+    const durationUs = Math.round((1 / fps) * 1_000_000);
+    const frame = new VideoFrame(canvas!, { timestamp: timestampUs, duration: durationUs });
+    videoEncoder.encode(frame, { keyFrame: i % keyEvery === 0 });
+    frame.close();
+
+    framesEncoded++;
+    postProgress(framesEncoded, totalFrames);
+
+    // Yield occasionally so other tasks (cancel message, encoder output callbacks) can run.
+    if (i % YIELD_EVERY_FRAMES === YIELD_EVERY_FRAMES - 1) {
+      await yieldMicro(0);
+    }
+  }
+  postProgress(framesEncoded, totalFrames, /*force*/ true);
+
+  // ── Phase 3: encode audio (chunked, with backpressure) ──
+  self.postMessage({ type: 'phase', phase: 'audio' });
+  await encodeAudioChunked(
+    audioEncoder,
+    msg.audioLeft,
+    msg.audioRight,
+    msg.audioStartSample,
+    msg.audioEndSample,
+    msg.audioSampleRate,
+    msg.format,
+    audioPcmChunkSamples,
+  );
+  if (cancelled) {
+    await teardown(videoEncoder, audioEncoder, setup, true);
+    self.postMessage({ type: 'cancelled' });
+    return;
+  }
+
+  // ── Phase 4: finalize ──
+  self.postMessage({ type: 'phase', phase: 'finalizing' });
   try {
+    await videoEncoder.flush();
+    await audioEncoder.flush();
     muxer.finalize();
-    const buffer = muxer.target.buffer;
-    self.postMessage(
-      { type: 'complete', buffer, format: exportContainer },
-      { transfer: [buffer] },
-    );
   } catch (err) {
-    self.postMessage({ type: 'error', message: `Muxer finalize failed: ${err}` });
+    await teardown(videoEncoder, audioEncoder, setup, true);
+    self.postMessage({ type: 'error', message: `Finalize failed: ${err}` });
+    return;
+  }
+
+  // Close encoders (idempotent if already closed).
+  try { videoEncoder.close(); } catch { /* ignore */ }
+  try { audioEncoder.close(); } catch { /* ignore */ }
+
+  if (setup.kind === 'fs') {
+    try { await setup.writable.close(); } catch (err) {
+      self.postMessage({ type: 'error', message: `File close failed: ${err}` });
+      return;
+    }
+    self.postMessage({ type: 'complete', via: 'fs', format: msg.format });
+  } else {
+    const buffer = setup.mp4Target?.buffer ?? setup.webmTarget!.buffer;
+    self.postMessage({ type: 'complete', via: 'memory', buffer, format: msg.format }, { transfer: [buffer] });
   }
 }
 
-// ── Message handler ───────────────────────────────────────────
+async function encodeAudioChunked(
+  audioEncoder: AudioEncoder,
+  left: Float32Array,
+  right: Float32Array,
+  startSample: number,
+  endSample: number,
+  sampleRate: number,
+  format: 'mp4' | 'webm',
+  chunkSize: number,
+): Promise<void> {
+  const channels = 2;
+  const totalFrames = Math.max(0, endSample - startSample);
+  const samePtr = left === right;
 
-self.onmessage = async (e: MessageEvent<WorkerInMsg>) => {
+  for (let i = 0; i < totalFrames; i += chunkSize) {
+    if (cancelled) return;
+    await waitEncoderDrain(audioEncoder, MAX_AUDIO_QUEUE);
+    if (cancelled) return;
+
+    const end = Math.min(i + chunkSize, totalFrames);
+    let frames = end - i;
+    if (frames === 0) continue;
+
+    const srcL = left.subarray(startSample + i, startSample + end);
+    const srcR = samePtr ? srcL : right.subarray(startSample + i, startSample + end);
+    const timestampUs = Math.round((i / sampleRate) * 1_000_000);
+
+    let data: Float32Array;
+    if (format === 'mp4' && frames < chunkSize) {
+      // AAC requires a full sample frame (1024). Pad the trailing partial chunk with silence.
+      data = new Float32Array(chunkSize * channels);
+      data.set(srcL, 0);
+      data.set(srcR, chunkSize);
+      frames = chunkSize;
+    } else {
+      data = new Float32Array(frames * channels);
+      data.set(srcL, 0);
+      data.set(srcR, frames);
+    }
+
+    const audioData = new AudioData({
+      format: 'f32-planar',
+      sampleRate,
+      numberOfFrames: frames,
+      numberOfChannels: channels,
+      timestamp: timestampUs,
+      data: data as BufferSource,
+    });
+    audioEncoder.encode(audioData);
+    audioData.close();
+  }
+}
+
+async function teardown(
+  videoEncoder: VideoEncoder,
+  audioEncoder: AudioEncoder,
+  setup: TargetSetup,
+  aborted: boolean,
+): Promise<void> {
+  try { videoEncoder.close(); } catch { /* ignore */ }
+  try { audioEncoder.close(); } catch { /* ignore */ }
+  if (setup.kind === 'fs') {
+    try {
+      if (aborted && typeof (setup.writable as unknown as { abort?: () => Promise<void> }).abort === 'function') {
+        await (setup.writable as unknown as { abort: () => Promise<void> }).abort();
+      } else {
+        await setup.writable.close();
+      }
+    } catch { /* ignore */ }
+  }
+}
+
+// ── Message handler ──────────────────────────────────────────
+
+self.onmessage = (e: MessageEvent<WorkerInMsg>) => {
   const msg = e.data;
-
-  switch (msg.type) {
-
-    case 'init': {
-      // Codec requires even dimensions
-      width = msg.width % 2 === 0 ? msg.width : msg.width - 1;
-      height = msg.height % 2 === 0 ? msg.height : msg.height - 1;
-      fps = msg.fps; totalFrames = msg.totalFrames;
-      bgAlpha = trailAlpha(fps);
-      layers = msg.layers;
-      globalTransform = msg.transform;
-      backgroundColor = msg.backgroundColor;
-      globalSensitivity = msg.sensitivity;
-      globalSmoothing = msg.smoothing;
-      canvas = msg.canvas;
-      ctx = canvas.getContext('2d');
-      if (ctx) ctx.imageSmoothingQuality = 'high';
-      framesEncoded = 0; audioReady = false; videoReady = false;
-      showWatermark = !msg.removeWatermark;
-      timelineMode = !!msg.timelineMode;
-      globalPrevAudio = null;
-      layerPrevAudio.clear();
-      pulseCropCache.clear();
-      postFxCanvas = null;
-      postFxCtx = null;
-
-      exportContainer = msg.format;
-      if (msg.format === 'mp4') {
-        const target = new Mp4BufferTarget();
-        muxer = new Mp4Muxer({
-          target,
-          fastStart: 'in-memory',
-          firstTimestampBehavior: 'offset',
-          video: { codec: 'avc', width, height, frameRate: msg.fps },
-          audio: { codec: 'aac', numberOfChannels: msg.audioChannels, sampleRate: msg.audioSampleRate },
-        });
-        audioPcmChunkSamples = 1024;
-      } else {
-        const target = new WebmBufferTarget();
-        muxer = new WebmMuxer({
-          target,
-          video: { codec: 'V_VP9', width, height, frameRate: msg.fps },
-          audio: { codec: 'A_OPUS', numberOfChannels: msg.audioChannels, sampleRate: msg.audioSampleRate },
-          firstTimestampBehavior: 'offset',
-        });
-        audioPcmChunkSamples = Math.round(msg.audioSampleRate * 0.02);
-      }
-
-      videoEncoder = new VideoEncoder({
-        output: (chunk, meta) => muxer!.addVideoChunk(chunk, meta),
-        error: (err) => self.postMessage({ type: 'error', message: String(err) }),
-      });
-      if (msg.format === 'mp4') {
-        const avc = msg.videoCodec ?? 'avc1.42001E';
-        videoEncoder.configure({
-          codec: avc,
-          width, height,
-          bitrate: msg.videoBitrate,
-          framerate: msg.fps,
-        });
-      } else {
-        videoEncoder.configure({
-          codec: 'vp09.00.10.08',
-          width, height,
-          bitrate: msg.videoBitrate,
-          framerate: msg.fps,
-          hardwareAcceleration: 'prefer-software',
-        });
-      }
-
-      audioEncoder = new AudioEncoder({
-        output: (chunk, meta) => muxer!.addAudioChunk(chunk, meta),
-        error: (err) => self.postMessage({ type: 'error', message: String(err) }),
-      });
-      if (msg.format === 'mp4') {
-        audioEncoder.configure({
-          codec: 'mp4a.40.2',
-          numberOfChannels: msg.audioChannels,
-          sampleRate: msg.audioSampleRate,
-          bitrate: 192_000,
-        });
-      } else {
-        audioEncoder.configure({
-          codec: 'opus',
-          numberOfChannels: msg.audioChannels,
-          sampleRate: msg.audioSampleRate,
-          bitrate: 192_000,
-        });
-      }
-
-      // Load images and fonts before signalling ready so frames render correctly
-      await Promise.all([
-        syncImageBitmaps(msg.layers),
-        syncFonts(msg.layers),
-      ]);
-      self.postMessage({ type: 'ready' });
-      break;
-    }
-
-    case 'frame': {
-      if (!ctx || !videoEncoder || !canvas) break;
-      renderScene(msg.audioData, msg.currentTimeSec);
-
-      const timestampUs = Math.round((msg.frameIndex / fps) * 1_000_000);
-      const durationUs  = Math.round((1 / fps) * 1_000_000);
-      const frame = new VideoFrame(canvas, { timestamp: timestampUs, duration: durationUs });
-      const keyEvery = fps * 2;
-      videoEncoder.encode(frame, { keyFrame: msg.frameIndex % keyEvery === 0 });
-      frame.close();
-
-      framesEncoded++;
-      self.postMessage({ type: 'progress', framesEncoded, totalFrames });
-
-      if (framesEncoded === totalFrames) {
-        try {
-          await videoEncoder.flush();
-        } catch (err) {
-          self.postMessage({ type: 'error', message: `Video encoder flush failed: ${err}` });
-          break;
-        }
-        videoReady = true;
-        tryFinalize();
-      }
-      break;
-    }
-
-    case 'preroll': {
-      if (!ctx || !canvas) break;
-      renderScene(msg.audioData, msg.currentTimeSec);
-      break;
-    }
-
-    case 'audioPCM': {
-      if (!audioEncoder) break;
-      const { left, right, sampleRate, numFrames } = msg;
-      const channels = 2;
-      const chunkSize = audioPcmChunkSamples;
-
-      try {
-        for (let i = 0; i < numFrames; i += chunkSize) {
-          const end = Math.min(i + chunkSize, numFrames);
-          let frames = end - i;
-          const timestampUs = Math.round((i / sampleRate) * 1_000_000);
-
-          let data: Float32Array;
-          if (exportContainer === 'mp4' && frames < chunkSize && frames > 0) {
-            data = new Float32Array(chunkSize * channels);
-            data.set(left.subarray(i, end), 0);
-            data.set(right.subarray(i, end), chunkSize);
-            frames = chunkSize;
-          } else if (frames === 0) {
-            continue;
-          } else {
-            data = new Float32Array(frames * channels);
-            data.set(left.subarray(i, end), 0);
-            data.set(right.subarray(i, end), frames);
-          }
-
-          const audioData = new AudioData({
-            format: 'f32-planar',
-            sampleRate,
-            numberOfFrames: frames,
-            numberOfChannels: channels,
-            timestamp: timestampUs,
-            data: data as BufferSource,
-          });
-          audioEncoder.encode(audioData);
-          audioData.close();
-        }
-
-        await audioEncoder.flush();
-      } catch (err) {
-        self.postMessage({ type: 'error', message: `Audio encoding failed: ${err}` });
-        break;
-      }
-      audioReady = true;
-      tryFinalize();
-      break;
-    }
+  if (msg.type === 'cancel') {
+    cancelled = true;
+    return;
+  }
+  if (msg.type === 'init') {
+    runRender(msg).catch((err) => {
+      self.postMessage({ type: 'error', message: err instanceof Error ? err.message : String(err) });
+    });
   }
 };

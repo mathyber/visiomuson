@@ -3,7 +3,7 @@ import type { Layer, RenderSettings, User } from '../api/client.js';
 import type { EffectTransform } from '../visualizer/transform.js';
 import type { AudioSourceManager } from '../audio/AudioSourceManager.js';
 import { parseRatio } from '../components/CanvasArea.js';
-import { startOfflineRender } from '../offline/OfflineRenderer.js';
+import { startOfflineRender, type OfflineRenderHandle } from '../offline/OfflineRenderer.js';
 import { triggerDownload } from '../utils/download.js';
 import { buildBrandSuffixFromUrl, buildExportFilename } from '@shared/exportFilename.js';
 import { api } from '../api/client.js';
@@ -31,6 +31,7 @@ interface Params {
   notifyRenderStarted: (jobId: string, projectName: string) => void;
   notifyRenderFailed: (message: string) => void;
   setLocalRenderState: (state: LocalRenderState) => void;
+  registerLocalCancel: (cancel: (() => void) | null) => void;
   resolveAudioFile: () => Promise<File | null>;
   layers: Layer[];
   transform: EffectTransform;
@@ -74,6 +75,7 @@ export function useRenderAndRecording(params: Params) {
     notifyRenderStarted,
     notifyRenderFailed,
     setLocalRenderState,
+    registerLocalCancel,
     resolveAudioFile,
     layers,
     transform,
@@ -140,8 +142,17 @@ export function useRenderAndRecording(params: Params) {
       : (QUALITY_BITRATES[exportResolution]?.high ?? 8_000_000);
     const { width, height } = buildRenderSize(aspectRatio, exportResolution);
     const visibleLayers = layers.filter((l) => l.visible !== false);
-    setLocalRenderState({ phase: 'rendering', framesEncoded: 0, totalFrames: 0 });
-    startOfflineRender(
+    setLocalRenderState({
+      phase: 'rendering',
+      framesEncoded: 0,
+      totalFrames: 0,
+      stage: 'preparing',
+    });
+
+    let handle: OfflineRenderHandle | null = null;
+    registerLocalCancel(() => { handle?.cancel(); });
+
+    handle = await startOfflineRender(
       source,
       {
         layers: visibleLayers,
@@ -160,10 +171,17 @@ export function useRenderAndRecording(params: Params) {
         renderEndSec: range?.renderEndSec ?? null,
       },
       {
-        onProgress: (framesEncoded, totalFrames) => {
-          setLocalRenderState({ phase: 'rendering', framesEncoded, totalFrames });
+        onProgress: (progress) => {
+          setLocalRenderState({
+            phase: 'rendering',
+            framesEncoded: progress.framesEncoded,
+            totalFrames: progress.totalFrames,
+            stage: progress.phase,
+            etaSec: progress.etaSec,
+          });
         },
         onComplete: (blob) => {
+          registerLocalCancel(null);
           const url = URL.createObjectURL(blob);
           const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
           triggerDownload(
@@ -173,12 +191,20 @@ export function useRenderAndRecording(params: Params) {
               brandSuffix,
             }),
           );
-          setTimeout(() => URL.revokeObjectURL(url), 2000);
+          // Keep the URL alive long enough for the browser to start streaming
+          // the file (especially when the source is a multi-GB OPFS file).
+          setTimeout(() => URL.revokeObjectURL(url), 60_000);
           setLocalRenderState({ phase: 'done' });
           setTimeout(() => setLocalRenderState({ phase: 'idle' }), 8000);
         },
         onError: (message) => {
+          registerLocalCancel(null);
           setLocalRenderState({ phase: 'error', message });
+        },
+        onCancelled: () => {
+          registerLocalCancel(null);
+          setLocalRenderState({ phase: 'cancelled' });
+          setTimeout(() => setLocalRenderState({ phase: 'idle' }), 4000);
         },
       },
     );
@@ -196,6 +222,7 @@ export function useRenderAndRecording(params: Params) {
     beatMinLevel,
     timelineMode,
     setLocalRenderState,
+    registerLocalCancel,
     brandSuffix,
     projectName,
     untitledProjectName,

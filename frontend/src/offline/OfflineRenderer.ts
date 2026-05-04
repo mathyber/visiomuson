@@ -1,8 +1,6 @@
 import type { EffectTransform } from '../visualizer/transform.js';
-import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import OfflineRenderWorkerCtor from './OfflineRenderWorker?worker';
-import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE } from '@shared/audioAnalysis.js';
 import { normalizeRenderRange } from '@shared/renderRange.js';
 
 export interface OfflineRenderSettings {
@@ -20,15 +18,38 @@ export interface OfflineRenderSettings {
   timelineMode?: boolean;
   renderStartSec?: number | null;
   renderEndSec?: number | null;
+  /** Suggested filename for the output (used for OPFS scratch file). */
+  outputFileName?: string;
+}
+
+export type OfflineRenderPhase =
+  | 'preparing'
+  | 'preroll'
+  | 'rendering'
+  | 'audio'
+  | 'finalizing';
+
+export interface OfflineRenderProgress {
+  framesEncoded: number;
+  totalFrames: number;
+  phase: OfflineRenderPhase;
+  /** Estimated time-to-completion in seconds, when computable. */
+  etaSec?: number;
 }
 
 export interface OfflineRenderCallbacks {
-  onProgress: (framesEncoded: number, totalFrames: number) => void;
+  onProgress: (progress: OfflineRenderProgress) => void;
   onComplete: (blob: Blob) => void;
   onError: (message: string) => void;
+  onCancelled?: () => void;
+}
+
+export interface OfflineRenderHandle {
+  cancel: () => void;
 }
 
 const TARGET_SR = 48_000;
+const OPFS_FILE_PREFIX = '__offline_export_';
 
 const AVC_CODEC_CANDIDATES = [
   'avc1.42001E',
@@ -77,46 +98,6 @@ async function pickMp4ExportCodecs(
   return { useMp4: true, videoCodec };
 }
 
-function mixToMono(buf: AudioBuffer): Float32Array {
-  const mono = new Float32Array(buf.length);
-  const nch = buf.numberOfChannels;
-  for (let ch = 0; ch < nch; ch++) {
-    const samples = buf.getChannelData(ch);
-    for (let i = 0; i < samples.length; i++) {
-      mono[i] += samples[i] / nch;
-    }
-  }
-  return mono;
-}
-
-async function analyzeFrames(
-  buf: AudioBuffer,
-  fps: number,
-  beatMinLevel: number,
-): Promise<AudioData[]> {
-  const mono = mixToMono(buf);
-  const total = Math.ceil((mono.length / buf.sampleRate) * fps);
-  const frames: AudioData[] = new Array(total);
-  const state = createAnalyzerState();
-  const frameSamples = new Float32Array(FFT_SIZE);
-
-  for (let i = 0; i < total; i++) {
-    const centerSample = Math.round(((i + 0.5) / fps) * buf.sampleRate);
-    const start = centerSample - FFT_SIZE / 2;
-    for (let k = 0; k < FFT_SIZE; k++) {
-      const idx = start + k;
-      frameSamples[k] = idx >= 0 && idx < mono.length ? mono[idx] : 0;
-    }
-
-    frames[i] = analyzeFrameFromSamples(frameSamples, buf.sampleRate, fps, 1, 0, state, beatMinLevel);
-
-    // Yield every 200 frames to keep the page responsive
-    if (i % 200 === 199) await new Promise<void>(r => setTimeout(r, 0));
-  }
-
-  return frames;
-}
-
 async function resampleTo48k(buf: AudioBuffer): Promise<AudioBuffer> {
   if (buf.sampleRate === TARGET_SR) return buf;
   const len = Math.round(buf.duration * TARGET_SR);
@@ -128,149 +109,291 @@ async function resampleTo48k(buf: AudioBuffer): Promise<AudioBuffer> {
   return ctx.startRendering();
 }
 
+async function tryOpenOpfsHandle(
+  fileName: string,
+): Promise<{ handle: FileSystemFileHandle; root: FileSystemDirectoryHandle } | null> {
+  try {
+    const storage: { getDirectory?: () => Promise<FileSystemDirectoryHandle> } | undefined =
+      (navigator as unknown as { storage?: { getDirectory?: () => Promise<FileSystemDirectoryHandle> } }).storage;
+    if (!storage || typeof storage.getDirectory !== 'function') return null;
+    const root = await storage.getDirectory();
+    // Best-effort cleanup of any stale file with the same name (defensive).
+    try { await root.removeEntry(fileName); } catch { /* ignore */ }
+    const handle = await root.getFileHandle(fileName, { create: true });
+    return { handle, root };
+  } catch {
+    return null;
+  }
+}
+
+async function deleteOpfsFile(root: FileSystemDirectoryHandle, fileName: string): Promise<void> {
+  try { await root.removeEntry(fileName); } catch { /* best-effort */ }
+}
+
 export async function startOfflineRender(
   source: File | AudioBuffer,
   settings: OfflineRenderSettings,
   cbs: OfflineRenderCallbacks,
+): Promise<OfflineRenderHandle> {
+  const cancelHandle: OfflineRenderHandle = { cancel: () => { /* replaced below once worker is up */ } };
+
+  void runOfflineRender(source, settings, cbs, cancelHandle).catch((err) => {
+    cbs.onError(err instanceof Error ? err.message : String(err));
+  });
+
+  return cancelHandle;
+}
+
+async function runOfflineRender(
+  source: File | AudioBuffer,
+  settings: OfflineRenderSettings,
+  cbs: OfflineRenderCallbacks,
+  cancelHandle: OfflineRenderHandle,
 ): Promise<void> {
-  try {
-    if (typeof VideoEncoder === 'undefined') {
-      cbs.onError('WebCodecs API not available. Use Chrome 94+ or Edge 94+.');
+  let cancelledBeforeWorker = false;
+  cancelHandle.cancel = () => { cancelledBeforeWorker = true; };
+
+  if (typeof VideoEncoder === 'undefined') {
+    cbs.onError('WebCodecs API not available. Use Chrome 94+ or Edge 94+.');
+    return;
+  }
+
+  cbs.onProgress({ framesEncoded: 0, totalFrames: 0, phase: 'preparing' });
+
+  // 1. Decode + resample audio (off-thread inside the browser audio engine,
+  //    does NOT block the UI noticeably even for long tracks).
+  let audioBuf: AudioBuffer;
+  if (source instanceof AudioBuffer) {
+    audioBuf = source;
+  } else {
+    const ab = await source.arrayBuffer();
+    const tmpCtx = new AudioContext();
+    audioBuf = await tmpCtx.decodeAudioData(ab);
+    await tmpCtx.close();
+  }
+  if (cancelledBeforeWorker) { cbs.onCancelled?.(); return; }
+
+  const resampled = await resampleTo48k(audioBuf);
+  if (cancelledBeforeWorker) { cbs.onCancelled?.(); return; }
+
+  // Extract Float32Array channels as transferables (slice creates a fresh copy
+  // so transferring the buffer doesn't detach the underlying AudioBuffer).
+  const leftSrc = resampled.getChannelData(0);
+  const rightSrc = resampled.numberOfChannels > 1 ? resampled.getChannelData(1) : leftSrc;
+  const audioLeft = new Float32Array(leftSrc.slice(0));
+  const audioRight = leftSrc === rightSrc ? audioLeft : new Float32Array(rightSrc.slice(0));
+  const audioChannels = leftSrc === rightSrc ? 1 : 2;
+
+  // 2. Compute export range.
+  const range = normalizeRenderRange({
+    requestedStartSec: settings.renderStartSec,
+    requestedEndSec: settings.renderEndSec,
+    durationSec: resampled.duration,
+    fps: settings.fps,
+  });
+  if (!range) {
+    cbs.onError('Invalid export range');
+    return;
+  }
+  const audioStartSample = Math.max(0, Math.min(resampled.length, Math.round(range.startSec * TARGET_SR)));
+  const audioEndSample = Math.max(audioStartSample, Math.min(resampled.length, Math.round(range.endSec * TARGET_SR)));
+
+  // 3. Pick output codecs.
+  const evenW = settings.width % 2 === 0 ? settings.width : settings.width - 1;
+  const evenH = settings.height % 2 === 0 ? settings.height : settings.height - 1;
+  const mp4Codecs = await pickMp4ExportCodecs(
+    evenW,
+    evenH,
+    settings.fps,
+    settings.videoBitrate,
+    Math.max(1, audioChannels),
+  );
+  const exportFormat: 'mp4' | 'webm' = mp4Codecs.useMp4 ? 'mp4' : 'webm';
+
+  // 4. Try to open an OPFS streaming target. If unavailable, fall back to
+  //    in-memory ArrayBufferTarget (only safe for short tracks / small outputs).
+  //    NOTE: We hand the FileSystemFileHandle (cloneable) to the worker.
+  //    The writable stream is opened *inside* the worker because
+  //    FileSystemWritableFileStream is neither structured-cloneable nor
+  //    reliably transferable across workers in current browsers.
+  const ext = exportFormat;
+  const opfsFileName = `${OPFS_FILE_PREFIX}${Date.now()}.${ext}`;
+  const opfs = await tryOpenOpfsHandle(opfsFileName);
+  if (cancelledBeforeWorker) {
+    if (opfs) await deleteOpfsFile(opfs.root, opfsFileName);
+    cbs.onCancelled?.();
+    return;
+  }
+
+  // 5. Spawn worker.
+  const offCanvas = new OffscreenCanvas(settings.width, settings.height);
+  const worker = new OfflineRenderWorkerCtor();
+
+  // Update cancel handle to forward to the live worker.
+  let cancelRequested = cancelledBeforeWorker;
+  let cleanedUp = false;
+  const cleanup = async (deleteOpfs: boolean) => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    try { worker.terminate(); } catch { /* ignore */ }
+    if (opfs && deleteOpfs) await deleteOpfsFile(opfs.root, opfsFileName);
+  };
+  cancelHandle.cancel = () => {
+    if (cancelRequested) return;
+    cancelRequested = true;
+    try { worker.postMessage({ type: 'cancel' }); } catch { /* ignore */ }
+    // If worker doesn't reply within 5s, force-kill so UI isn't stuck.
+    setTimeout(() => {
+      void cleanup(true).then(() => cbs.onCancelled?.());
+    }, 5000);
+  };
+
+  // Progress / ETA tracking.
+  const startTimeMs = performance.now();
+  let currentPhase: OfflineRenderPhase = 'preparing';
+  const handleProgress = (framesEncoded: number, total: number) => {
+    let etaSec: number | undefined;
+    const elapsedMs = performance.now() - startTimeMs;
+    if (framesEncoded > 0 && total > 0 && elapsedMs > 1000) {
+      const fpsActual = framesEncoded / (elapsedMs / 1000);
+      if (fpsActual > 0) {
+        etaSec = (total - framesEncoded) / fpsActual;
+      }
+    }
+    cbs.onProgress({ framesEncoded, totalFrames: total, phase: currentPhase, etaSec });
+  };
+
+  const completeFromBuffer = (buffer: ArrayBuffer, format: 'mp4' | 'webm') => {
+    const mime = format === 'mp4' ? 'video/mp4' : 'video/webm';
+    cbs.onComplete(new Blob([buffer], { type: mime }));
+  };
+
+  const completeFromOpfs = async (format: 'mp4' | 'webm') => {
+    if (!opfs) {
+      cbs.onError('OPFS handle missing');
       return;
     }
-
-    // 1. Decode audio (or reuse already-decoded buffer from the editor engine)
-    let audioBuf: AudioBuffer;
-    if (source instanceof AudioBuffer) {
-      audioBuf = source;
-    } else {
-      const ab = await source.arrayBuffer();
-      const tmpCtx = new AudioContext();
-      audioBuf = await tmpCtx.decodeAudioData(ab);
-      await tmpCtx.close();
+    try {
+      const file = await opfs.handle.getFile();
+      const mime = format === 'mp4' ? 'video/mp4' : 'video/webm';
+      // `File extends Blob`. Wrap to ensure correct mime in the download URL.
+      const blob = file.type === mime ? file : new Blob([file], { type: mime });
+      cbs.onComplete(blob);
+      // Schedule cleanup AFTER the user has had time to download.
+      // 5 minutes is a balance between giving the browser time to read the
+      // file lazily and not leaving stale data forever.
+      setTimeout(() => { void deleteOpfsFile(opfs.root, opfsFileName); }, 5 * 60_000);
+    } catch (err) {
+      cbs.onError(`Failed to read OPFS output: ${err}`);
     }
+  };
 
-    // 2. Resample audio to 48kHz for Opus/AAC encoder + analysis parity with server
-    const resampled = await resampleTo48k(audioBuf);
+  worker.onmessage = (e: MessageEvent) => {
+    const msg = e.data as
+      | { type: 'ready' }
+      | { type: 'phase'; phase: OfflineRenderPhase; total?: number }
+      | { type: 'progress'; framesEncoded: number; totalFrames: number }
+      | { type: 'preroll'; framesPrerolled: number; totalPreroll: number }
+      | { type: 'warning'; message: string }
+      | { type: 'complete'; via: 'fs' | 'memory'; buffer?: ArrayBuffer; format: 'mp4' | 'webm' }
+      | { type: 'cancelled' }
+      | { type: 'error'; message: string };
 
-    // 3. Frame-by-frame audio analysis (shared implementation)
-    const frameDataList = await analyzeFrames(resampled, settings.fps, settings.beatMinLevel);
-    const range = normalizeRenderRange({
-      requestedStartSec: settings.renderStartSec,
-      requestedEndSec: settings.renderEndSec,
-      durationSec: resampled.duration,
-      fps: settings.fps,
-    });
-    if (!range) {
-      cbs.onError('Invalid export range');
+    if (msg.type === 'ready') {
+      // Worker has loaded fonts/images and is about to start the render loop.
       return;
     }
-
-    const left = resampled.getChannelData(0);
-    const right = resampled.numberOfChannels > 1 ? resampled.getChannelData(1) : left;
-
-    // 4. Spawn worker
-    const worker = new OfflineRenderWorkerCtor();
-
-    // 5. Init worker
-    const offCanvas = new OffscreenCanvas(settings.width, settings.height);
-
-    const evenW = settings.width % 2 === 0 ? settings.width : settings.width - 1;
-    const evenH = settings.height % 2 === 0 ? settings.height : settings.height - 1;
-    const mp4Codecs = await pickMp4ExportCodecs(
-      evenW,
-      evenH,
-      settings.fps,
-      settings.videoBitrate,
-      resampled.numberOfChannels,
-    );
-    const exportFormat: 'mp4' | 'webm' = mp4Codecs.useMp4 ? 'mp4' : 'webm';
-
-    // Wait for 'ready' (images + fonts loaded) before sending frames
-    const workerReady = new Promise<void>((resolve, reject) => {
-      worker.onmessage = (e: MessageEvent) => {
-        const msg = e.data as
-          | { type: 'ready' }
-          | { type: 'progress'; framesEncoded: number; totalFrames: number }
-          | { type: 'complete'; buffer: ArrayBuffer; format: 'mp4' | 'webm' }
-          | { type: 'error'; message: string };
-
-        if (msg.type === 'ready') {
-          resolve();
-        } else if (msg.type === 'progress') {
-          cbs.onProgress(msg.framesEncoded, msg.totalFrames);
-        } else if (msg.type === 'complete') {
-          worker.terminate();
-          const mime = msg.format === 'mp4' ? 'video/mp4' : 'video/webm';
-          cbs.onComplete(new Blob([msg.buffer], { type: mime }));
+    if (msg.type === 'phase') {
+      currentPhase = msg.phase;
+      if (msg.phase === 'audio' || msg.phase === 'finalizing') {
+        // Surface zero-progress update so the UI can show "Finalizing…" etc.
+        handleProgress(range.totalFrames, range.totalFrames);
+      }
+      return;
+    }
+    if (msg.type === 'preroll') {
+      cbs.onProgress({
+        framesEncoded: msg.framesPrerolled,
+        totalFrames: msg.totalPreroll,
+        phase: 'preroll',
+      });
+      return;
+    }
+    if (msg.type === 'warning') {
+      // Non-fatal — surface to console so issues like OPFS being unavailable
+      // are visible during testing without aborting the render.
+      // eslint-disable-next-line no-console
+      console.warn('[OfflineRenderer]', msg.message);
+      return;
+    }
+    if (msg.type === 'progress') {
+      handleProgress(msg.framesEncoded, msg.totalFrames);
+      return;
+    }
+    if (msg.type === 'complete') {
+      void (async () => {
+        if (msg.via === 'fs') {
+          await completeFromOpfs(msg.format);
+        } else if (msg.buffer) {
+          completeFromBuffer(msg.buffer, msg.format);
         } else {
-          worker.terminate();
-          reject(new Error(msg.message));
-          cbs.onError(msg.message);
+          cbs.onError('Worker completed without buffer');
         }
-      };
-    });
-    worker.onerror = (e) => cbs.onError(e.message ?? 'Worker error');
-
-    worker.postMessage(
-      {
-        type: 'init',
-        canvas: offCanvas,
-        width: settings.width,
-        height: settings.height,
-        fps: settings.fps,
-        totalFrames: range.totalFrames,
-        videoBitrate: settings.videoBitrate,
-        audioSampleRate: TARGET_SR,
-        audioChannels: resampled.numberOfChannels,
-        layers: settings.layers,
-        transform: settings.transform,
-        backgroundColor: settings.backgroundColor,
-        sensitivity: settings.sensitivity,
-        smoothing: settings.smoothing,
-        removeWatermark: settings.removeWatermark ?? false,
-        timelineMode: settings.timelineMode ?? false,
-        format: exportFormat,
-        videoCodec: mp4Codecs.useMp4 ? mp4Codecs.videoCodec : undefined,
-      },
-      [offCanvas],
-    );
-
-    await workerReady;
-
-    // 6. Pre-roll skipped frames to preserve stateful visuals and trail continuity.
-    for (let absFrameIndex = 0; absFrameIndex < range.startFrame; absFrameIndex++) {
-      worker.postMessage({
-        type: 'preroll',
-        currentTimeSec: absFrameIndex / settings.fps,
-        audioData: frameDataList[absFrameIndex],
-      });
-      if (absFrameIndex % 120 === 119) await new Promise<void>(r => setTimeout(r, 0));
+        await cleanup(/* deleteOpfs */ false);
+      })();
+      return;
     }
-
-    // 7. Send audio PCM (transfer buffers to avoid copy)
-    const audioStartSample = Math.max(0, Math.min(resampled.length, Math.round(range.startSec * TARGET_SR)));
-    const audioEndSample = Math.max(audioStartSample, Math.min(resampled.length, Math.round(range.endSec * TARGET_SR)));
-    const leftCopy = new Float32Array(left.slice(audioStartSample, audioEndSample));
-    const rightCopy = left === right ? leftCopy : new Float32Array(right.slice(audioStartSample, audioEndSample));
-    worker.postMessage(
-      { type: 'audioPCM', left: leftCopy, right: rightCopy, sampleRate: TARGET_SR, numFrames: audioEndSample - audioStartSample },
-      left === right ? [leftCopy.buffer] : [leftCopy.buffer, rightCopy.buffer],
-    );
-
-    // 8. Feed output frames to worker
-    for (let absFrameIndex = range.startFrame; absFrameIndex < range.endFrame; absFrameIndex++) {
-      const frameIndex = absFrameIndex - range.startFrame;
-      worker.postMessage({
-        type: 'frame',
-        frameIndex,
-        currentTimeSec: absFrameIndex / settings.fps,
-        audioData: frameDataList[absFrameIndex],
-      });
-      if (frameIndex % 120 === 119) await new Promise<void>(r => setTimeout(r, 0));
+    if (msg.type === 'cancelled') {
+      void cleanup(true).then(() => cbs.onCancelled?.());
+      return;
     }
+    if (msg.type === 'error') {
+      void cleanup(true).then(() => cbs.onError(msg.message));
+      return;
+    }
+  };
+  worker.onerror = (e) => {
+    void cleanup(true).then(() => cbs.onError(e.message ?? 'Worker error'));
+  };
 
-  } catch (err) {
-    cbs.onError(String(err));
+  // Ship the init message with all transferables.
+  const transfer: Transferable[] = [offCanvas, audioLeft.buffer];
+  if (audioLeft !== audioRight) transfer.push(audioRight.buffer);
+
+  worker.postMessage(
+    {
+      type: 'init',
+      canvas: offCanvas,
+      width: settings.width,
+      height: settings.height,
+      fps: settings.fps,
+      startFrame: range.startFrame,
+      totalFrames: range.totalFrames,
+      audioLeft,
+      audioRight,
+      audioSampleRate: TARGET_SR,
+      audioChannels: Math.max(1, audioChannels),
+      audioStartSample,
+      audioEndSample,
+      beatMinLevel: settings.beatMinLevel,
+      layers: settings.layers,
+      transform: settings.transform,
+      backgroundColor: settings.backgroundColor,
+      sensitivity: settings.sensitivity,
+      smoothing: settings.smoothing,
+      removeWatermark: settings.removeWatermark ?? false,
+      timelineMode: settings.timelineMode ?? false,
+      videoBitrate: settings.videoBitrate,
+      format: exportFormat,
+      videoCodec: mp4Codecs.useMp4 ? mp4Codecs.videoCodec : undefined,
+      fileHandle: opfs?.handle ?? null,
+    },
+    transfer,
+  );
+
+  // If cancellation was requested before init reached the worker, push the
+  // cancel message right after init.
+  if (cancelRequested) {
+    try { worker.postMessage({ type: 'cancel' }); } catch { /* ignore */ }
   }
 }

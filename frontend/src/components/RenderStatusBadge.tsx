@@ -12,9 +12,21 @@ function ProgressBar({ progress }: { progress: number }) {
   );
 }
 
+function formatEta(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '';
+  if (seconds < 1) return '<1s';
+  if (seconds < 60) return `${Math.round(seconds)}s`;
+  const m = Math.floor(seconds / 60);
+  const s = Math.round(seconds % 60);
+  if (m < 60) return `${m}m ${s.toString().padStart(2, '0')}s`;
+  const h = Math.floor(m / 60);
+  const remM = m % 60;
+  return `${h}h ${remM.toString().padStart(2, '0')}m`;
+}
+
 export default function RenderStatusBadge() {
   const { t } = useT();
-  const { renderState, renderProjectName, localRenderState, cancelRender } = useRenderStatus();
+  const { renderState, renderProjectName, localRenderState, cancelRender, cancelLocalRender } = useRenderStatus();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   useClickOutside(wrapRef, open, () => setOpen(false));
@@ -86,15 +98,33 @@ export default function RenderStatusBadge() {
               <div className="topbar-render-row">
                 <strong>{t('localExportBtn')}</strong>
                 <span className="topbar-render-detail">
-                  {localRenderState.totalFrames > 0
-                    ? `${localRenderState.framesEncoded} / ${localRenderState.totalFrames}`
-                    : t('localExportRendering')}
+                  {(() => {
+                    if (localRenderState.stage === 'preparing') return t('localExportPreparing');
+                    if (localRenderState.stage === 'preroll') {
+                      return localRenderState.totalFrames > 0
+                        ? `${t('localExportPreroll')} ${localRenderState.framesEncoded} / ${localRenderState.totalFrames}`
+                        : t('localExportPreroll');
+                    }
+                    if (localRenderState.stage === 'audio') return t('localExportEncodingAudio');
+                    if (localRenderState.stage === 'finalizing') return t('localExportFinalizing');
+                    return localRenderState.totalFrames > 0
+                      ? `${localRenderState.framesEncoded} / ${localRenderState.totalFrames}`
+                      : t('localExportRendering');
+                  })()}
                 </span>
               </div>
               <ProgressBar progress={localProgress} />
+              {localRenderState.stage === 'rendering' && localRenderState.etaSec !== undefined && (
+                <div className="topbar-render-meta">
+                  {t('localExportEta').replace('{eta}', formatEta(localRenderState.etaSec))}
+                </div>
+              )}
               <div className="topbar-render-warning">
                 {t('localRenderKeepPageOpen')}
               </div>
+              <button className="btn-full topbar-render-cancel" onClick={cancelLocalRender}>
+                {t('localExportCancel')}
+              </button>
             </div>
           )}
 
