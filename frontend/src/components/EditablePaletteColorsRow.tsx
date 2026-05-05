@@ -79,7 +79,7 @@ export default function EditablePaletteColorsRow({
         return (
           <div
             key={`${reactKeyPrefix}-color-${colorIdx}`}
-            className={`custom-color${dragOverIndex === colorIdx ? ' drag-over' : ''}`}
+            className={`custom-color${dragOverIndex === colorIdx ? ' drag-over' : ''}${onColorReorder ? ' draggable' : ''}`}
             draggable={Boolean(onColorReorder)}
             onDragStart={(event) => handleDragStart(colorIdx, event)}
             onDragOver={(event) => handleDragOver(colorIdx, event)}
