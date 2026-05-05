@@ -16,6 +16,11 @@ export type LocalRenderPhase =
   | 'audio'
   | 'finalizing';
 
+/** Description of how the finished file became available to the user. */
+export type LocalRenderResult =
+  | { kind: 'saved'; fileName: string }
+  | { kind: 'downloaded'; fileName: string };
+
 export type LocalRenderState =
   | { phase: 'idle' }
   | {
@@ -25,7 +30,7 @@ export type LocalRenderState =
       stage: LocalRenderPhase;
       etaSec?: number;
     }
-  | { phase: 'done' }
+  | { phase: 'done'; result: LocalRenderResult }
   | { phase: 'cancelled' }
   | { phase: 'error'; message: string };
 

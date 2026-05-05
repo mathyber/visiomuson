@@ -3,7 +3,13 @@ import type { Layer, RenderSettings, User } from '../api/client.js';
 import type { EffectTransform } from '../visualizer/transform.js';
 import type { AudioSourceManager } from '../audio/AudioSourceManager.js';
 import { parseRatio } from '../components/CanvasArea.js';
-import { startOfflineRender, type OfflineRenderHandle } from '../offline/OfflineRenderer.js';
+import {
+  startOfflineRender,
+  pickSaveLocation,
+  isShowSaveFilePickerSupported,
+  probeExportFormat,
+  type OfflineRenderHandle,
+} from '../offline/OfflineRenderer.js';
 import { triggerDownload } from '../utils/download.js';
 import { buildBrandSuffixFromUrl, buildExportFilename } from '@shared/exportFilename.js';
 import { api } from '../api/client.js';
@@ -142,6 +148,35 @@ export function useRenderAndRecording(params: Params) {
       : (QUALITY_BITRATES[exportResolution]?.high ?? 8_000_000);
     const { width, height } = buildRenderSize(aspectRatio, exportResolution);
     const visibleLayers = layers.filter((l) => l.visible !== false);
+
+    // Ask the user where to save the file before starting the render. Doing it
+    // up-front avoids a 25-minute wait followed by a "where do I put this 3 GB
+    // blob" download — and removes the OPFS scratch copy entirely, which is
+    // critical for ultra-quality 4K renders that can produce 5+ GB outputs.
+    let userOutput: { handle: FileSystemFileHandle; name: string } | null = null;
+    if (isShowSaveFilePickerSupported()) {
+      try {
+        const audioChannels = source instanceof AudioBuffer ? Math.min(2, source.numberOfChannels) : 2;
+        const format = await probeExportFormat(width, height, fps, bitrate, audioChannels);
+        const suggestedName = buildExportFilename(
+          projectName || untitledProjectName,
+          Date.now(),
+          'local',
+          format,
+          {
+            technical: [`${width}x${height}`, `${fps}fps`, recordQuality],
+            brandSuffix,
+          },
+        );
+        const picked = await pickSaveLocation(suggestedName, format);
+        if (picked) userOutput = { handle: picked.handle, name: picked.fileName };
+      } catch (err) {
+        // Permission or unexpected picker error — fall back to OPFS+download.
+        // eslint-disable-next-line no-console
+        console.warn('[handleLocalExport] showSaveFilePicker failed, using fallback:', err);
+      }
+    }
+
     setLocalRenderState({
       phase: 'rendering',
       framesEncoded: 0,
@@ -169,6 +204,8 @@ export function useRenderAndRecording(params: Params) {
         timelineMode,
         renderStartSec: range?.renderStartSec ?? null,
         renderEndSec: range?.renderEndSec ?? null,
+        userOutputHandle: userOutput?.handle ?? null,
+        userOutputName: userOutput?.name,
       },
       {
         onProgress: (progress) => {
@@ -180,22 +217,43 @@ export function useRenderAndRecording(params: Params) {
             etaSec: progress.etaSec,
           });
         },
-        onComplete: (blob) => {
+        onWarning: (message) => {
+          showToast(message);
+        },
+        onComplete: (result) => {
           registerLocalCancel(null);
-          const url = URL.createObjectURL(blob);
-          const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
-          triggerDownload(
-            url,
-            buildExportFilename(projectName || untitledProjectName, Date.now(), 'local', ext, {
-              technical: [`${width}x${height}`, `${fps}fps`, recordQuality],
-              brandSuffix,
-            }),
-          );
-          // Keep the URL alive long enough for the browser to start streaming
-          // the file (especially when the source is a multi-GB OPFS file).
-          setTimeout(() => URL.revokeObjectURL(url), 60_000);
-          setLocalRenderState({ phase: 'done' });
-          setTimeout(() => setLocalRenderState({ phase: 'idle' }), 8000);
+          let finalState: LocalRenderState;
+          if (result.kind === 'saved') {
+            finalState = {
+              phase: 'done',
+              result: { kind: 'saved', fileName: result.fileName },
+            };
+          } else {
+            const url = URL.createObjectURL(result.blob);
+            const ext = result.mime.includes('mp4') ? 'mp4' : 'webm';
+            const downloadName = buildExportFilename(
+              projectName || untitledProjectName,
+              Date.now(),
+              'local',
+              ext,
+              {
+                technical: [`${width}x${height}`, `${fps}fps`, recordQuality],
+                brandSuffix,
+              },
+            );
+            triggerDownload(url, downloadName);
+            // Keep the URL alive long enough for the browser to start streaming
+            // the file (especially when the source is a multi-GB OPFS file).
+            setTimeout(() => URL.revokeObjectURL(url), 60_000);
+            finalState = {
+              phase: 'done',
+              result: { kind: 'downloaded', fileName: downloadName },
+            };
+          }
+          // Persistent "done" state — the user dismisses it via the OK button
+          // in the badge popover. Critical for long renders where the user
+          // walks away and otherwise has no idea if the export succeeded.
+          setLocalRenderState(finalState);
         },
         onError: (message) => {
           registerLocalCancel(null);
@@ -226,6 +284,8 @@ export function useRenderAndRecording(params: Params) {
     brandSuffix,
     projectName,
     untitledProjectName,
+    showToast,
+    t,
   ]);
 
   const startRecording = useCallback(() => {

@@ -20,6 +20,15 @@ export interface OfflineRenderSettings {
   renderEndSec?: number | null;
   /** Suggested filename for the output (used for OPFS scratch file). */
   outputFileName?: string;
+  /**
+   * Optional file handle obtained from `window.showSaveFilePicker()`.
+   * When provided, the worker writes directly to the user-selected file —
+   * no OPFS scratch copy, no in-memory blob, no auto-download step. After
+   * `onComplete` fires the file is already in place.
+   */
+  userOutputHandle?: FileSystemFileHandle | null;
+  /** Display name corresponding to `userOutputHandle` (for the toast). */
+  userOutputName?: string;
 }
 
 export type OfflineRenderPhase =
@@ -37,11 +46,22 @@ export interface OfflineRenderProgress {
   etaSec?: number;
 }
 
+/**
+ * `kind: 'download'` — caller should trigger a browser download (OPFS-buffered
+ * or in-memory blob). `kind: 'saved'` — file is already on disk at the location
+ * the user chose via `showSaveFilePicker()`; nothing else to do.
+ */
+export type OfflineRenderResult =
+  | { kind: 'download'; blob: Blob; mime: string }
+  | { kind: 'saved'; fileName: string };
+
 export interface OfflineRenderCallbacks {
   onProgress: (progress: OfflineRenderProgress) => void;
-  onComplete: (blob: Blob) => void;
+  onComplete: (result: OfflineRenderResult) => void;
   onError: (message: string) => void;
   onCancelled?: () => void;
+  /** Non-fatal warning surfaced to the UI (e.g. low disk space). */
+  onWarning?: (message: string) => void;
 }
 
 export interface OfflineRenderHandle {
@@ -50,6 +70,46 @@ export interface OfflineRenderHandle {
 
 const TARGET_SR = 48_000;
 const OPFS_FILE_PREFIX = '__offline_export_';
+
+/** True when the browser exposes the File System Access save-picker API. */
+export function isShowSaveFilePickerSupported(): boolean {
+  return typeof (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker === 'function';
+}
+
+export interface SaveAsResult {
+  handle: FileSystemFileHandle;
+  fileName: string;
+}
+
+/**
+ * Open the native save dialog and return a `FileSystemFileHandle` ready for
+ * direct streaming write. Returns `null` when the user cancels the dialog or
+ * the API is unavailable. Throws on permission errors.
+ */
+export async function pickSaveLocation(
+  suggestedName: string,
+  format: 'mp4' | 'webm',
+): Promise<SaveAsResult | null> {
+  if (!isShowSaveFilePickerSupported()) return null;
+  const ext = format === 'mp4' ? 'mp4' : 'webm';
+  const mime = format === 'mp4' ? 'video/mp4' : 'video/webm';
+  try {
+    const handle: FileSystemFileHandle = await (window as unknown as {
+      showSaveFilePicker: (opts: {
+        suggestedName?: string;
+        types?: Array<{ description?: string; accept: Record<string, string[]> }>;
+      }) => Promise<FileSystemFileHandle>;
+    }).showSaveFilePicker({
+      suggestedName,
+      types: [{ description: 'Video', accept: { [mime]: [`.${ext}`] } }],
+    });
+    return { handle, fileName: handle.name ?? suggestedName };
+  } catch (err) {
+    // AbortError = user cancelled. Treat as "no, just use default flow".
+    if (err instanceof DOMException && err.name === 'AbortError') return null;
+    throw err;
+  }
+}
 
 /**
  * H.264 (AVC) codec strings, from highest profile/level to lowest.
@@ -115,6 +175,25 @@ async function probeVideoCodec(
   return null;
 }
 
+/**
+ * Predict the output container format ('mp4' or 'webm') without spawning a
+ * worker. Use this from the UI to e.g. pick the right file extension for
+ * `showSaveFilePicker()` before starting the render.
+ *
+ * The probe is cheap (a few synchronous-ish `isConfigSupported` calls) and
+ * its result is cached for the session per (w, h, fps, bitrate, channels).
+ */
+export async function probeExportFormat(
+  width: number,
+  height: number,
+  fps: number,
+  videoBitrate: number,
+  audioChannels: number,
+): Promise<'mp4' | 'webm'> {
+  const codecs = await pickMp4ExportCodecs(width, height, fps, videoBitrate, audioChannels);
+  return codecs.useMp4 ? 'mp4' : 'webm';
+}
+
 async function pickMp4ExportCodecs(
   width: number,
   height: number,
@@ -158,6 +237,45 @@ async function pickMp4ExportCodecs(
   return { useMp4: false };
 }
 
+interface PreloadedBitmap {
+  id: string;
+  /** The exact `imageDataUrl` value the bitmap was decoded from. The worker
+   * uses this to skip re-decoding when the same URL is asked for. */
+  url: string;
+  bitmap: ImageBitmap;
+}
+
+/**
+ * Decode every image-layer's `imageDataUrl` into an `ImageBitmap` in the main
+ * thread, ahead of starting the worker. Two reasons:
+ *
+ *   1. `createImageBitmap()` runs on a browser-internal thread pool, so it
+ *      doesn't block the UI even for big PNG/JPEG inputs.
+ *   2. Doing it before init means the worker doesn't need to fetch+decode
+ *      data URLs during its critical path, shortening the time-to-first-frame.
+ *
+ * Failures are swallowed silently — the worker has its own fallback path.
+ */
+async function preloadLayerBitmaps(layers: Layer[]): Promise<PreloadedBitmap[]> {
+  const tasks: Array<Promise<PreloadedBitmap | null>> = [];
+  for (const layer of layers) {
+    if (layer.layerType !== 'image' || !layer.imageDataUrl) continue;
+    const url = layer.imageDataUrl;
+    tasks.push((async () => {
+      try {
+        const resp = await fetch(url);
+        const blob = await resp.blob();
+        const bitmap = await createImageBitmap(blob);
+        return { id: layer.id, url, bitmap };
+      } catch {
+        return null;
+      }
+    })());
+  }
+  const results = await Promise.all(tasks);
+  return results.filter((r): r is PreloadedBitmap => r !== null);
+}
+
 async function resampleTo48k(buf: AudioBuffer): Promise<AudioBuffer> {
   if (buf.sampleRate === TARGET_SR) return buf;
   const len = Math.round(buf.duration * TARGET_SR);
@@ -177,7 +295,6 @@ async function tryOpenOpfsHandle(
       (navigator as unknown as { storage?: { getDirectory?: () => Promise<FileSystemDirectoryHandle> } }).storage;
     if (!storage || typeof storage.getDirectory !== 'function') return null;
     const root = await storage.getDirectory();
-    // Best-effort cleanup of any stale file with the same name (defensive).
     try { await root.removeEntry(fileName); } catch { /* ignore */ }
     const handle = await root.getFileHandle(fileName, { create: true });
     return { handle, root };
@@ -188,6 +305,92 @@ async function tryOpenOpfsHandle(
 
 async function deleteOpfsFile(root: FileSystemDirectoryHandle, fileName: string): Promise<void> {
   try { await root.removeEntry(fileName); } catch { /* best-effort */ }
+}
+
+/**
+ * Sweep stale `__offline_export_*` files from a previous session that crashed
+ * before its cleanup timer fired. Anything older than `maxAgeMs` is removed.
+ * Best-effort — silently ignores any error.
+ */
+async function cleanupStaleOpfsExports(maxAgeMs = 60 * 60_000): Promise<void> {
+  try {
+    const storage: { getDirectory?: () => Promise<FileSystemDirectoryHandle> } | undefined =
+      (navigator as unknown as { storage?: { getDirectory?: () => Promise<FileSystemDirectoryHandle> } }).storage;
+    if (!storage || typeof storage.getDirectory !== 'function') return;
+    const root = await storage.getDirectory();
+    // `entries()` is async iterable on FileSystemDirectoryHandle in modern browsers.
+    const iter = (root as unknown as {
+      entries?: () => AsyncIterable<[string, FileSystemHandle]>;
+    }).entries;
+    if (typeof iter !== 'function') return;
+    const now = Date.now();
+    for await (const [name, h] of iter.call(root)) {
+      if (!name.startsWith(OPFS_FILE_PREFIX)) continue;
+      // Filename format: `${OPFS_FILE_PREFIX}${Date.now()}.${ext}` — pull the
+      // timestamp out and skip recent files (might belong to a parallel render).
+      const tsMatch = /^__offline_export_(\d+)\./.exec(name);
+      if (tsMatch) {
+        const ageMs = now - Number(tsMatch[1]);
+        if (Number.isFinite(ageMs) && ageMs < maxAgeMs) continue;
+      }
+      if ((h as FileSystemHandle).kind !== 'file') continue;
+      try { await root.removeEntry(name); } catch { /* ignore */ }
+    }
+  } catch {
+    /* best-effort sweep, ignore */
+  }
+}
+
+/**
+ * Estimate the on-disk footprint of the export and compare against
+ * `navigator.storage.estimate()`. Returns a warning message when the export
+ * would consume >80% of the free quota, otherwise `null`.
+ *
+ * NOTE: This is a soft check — `estimate()` reports the *origin* quota (which
+ * for OPFS is typically a fraction of free disk), and bitrates are VBR so the
+ * file might be 1.2–2× larger. Better to err on the side of warning.
+ */
+async function checkDiskQuota(estimatedBytes: number): Promise<string | null> {
+  try {
+    const storage = (navigator as unknown as {
+      storage?: { estimate?: () => Promise<{ quota?: number; usage?: number }> };
+    }).storage;
+    if (!storage?.estimate) return null;
+    const { quota, usage } = await storage.estimate();
+    if (typeof quota !== 'number' || typeof usage !== 'number') return null;
+    const free = Math.max(0, quota - usage);
+    if (estimatedBytes > free) {
+      return `Estimated output (~${formatBytes(estimatedBytes)}) exceeds free OPFS quota (~${formatBytes(free)}). The render may fail near the end. Use "Save as…" to write directly to disk instead.`;
+    }
+    if (estimatedBytes > free * 0.8) {
+      return `Estimated output (~${formatBytes(estimatedBytes)}) is close to the free OPFS quota (~${formatBytes(free)}). Consider using "Save as…" to write directly to disk.`;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(0)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+}
+
+/**
+ * Estimate the size of the final video file (video bitrate × duration / 8 plus
+ * a small audio overhead). Used for the disk-quota check and for the UI hint.
+ */
+export function estimateOutputSizeBytes(
+  videoBitrate: number,
+  durationSec: number,
+  audioBitrate = 192_000,
+): number {
+  const total = (videoBitrate + audioBitrate) * durationSec;
+  // Hardware encoders in VBR mode can overshoot target bitrate by ~50% on
+  // complex scenes, so round up generously for the warning logic.
+  return Math.ceil(total * 1.5 / 8);
 }
 
 export async function startOfflineRender(
@@ -219,6 +422,15 @@ async function runOfflineRender(
   }
 
   cbs.onProgress({ framesEncoded: 0, totalFrames: 0, phase: 'preparing' });
+
+  // 0. Best-effort sweep of stale OPFS scratch files from prior crashed
+  //    renders. Run in parallel with audio decoding — never blocks startup.
+  void cleanupStaleOpfsExports();
+
+  // Kick off image bitmap decode in parallel with audio decoding. The browser
+  // runs createImageBitmap on a dedicated thread pool, so this is "free" — we
+  // just need the result before we post init to the worker.
+  const bitmapsPromise = preloadLayerBitmaps(settings.layers);
 
   // 1. Decode + resample audio (off-thread inside the browser audio engine,
   //    does NOT block the UI noticeably even for long tracks).
@@ -270,15 +482,50 @@ async function runOfflineRender(
   );
   const exportFormat: 'mp4' | 'webm' = mp4Codecs.useMp4 ? 'mp4' : 'webm';
 
-  // 4. Try to open an OPFS streaming target. If unavailable, fall back to
-  //    in-memory ArrayBufferTarget (only safe for short tracks / small outputs).
-  //    NOTE: We hand the FileSystemFileHandle (cloneable) to the worker.
-  //    The writable stream is opened *inside* the worker because
+  // 4. Pick the streaming output target.
+  //
+  //    Priority:
+  //    a) `userOutputHandle` (from `showSaveFilePicker`) — file is written
+  //       directly to the location the user chose. No copy, no auto-download.
+  //    b) OPFS scratch file — buffered to disk via OPFS, exposed as a Blob in
+  //       `onComplete` so the caller can `triggerDownload`. Cleaned up after
+  //       a delay.
+  //    c) In-memory `ArrayBufferTarget` fallback — only for environments
+  //       without OPFS (some Firefox versions). Risky for long renders.
+  //
+  //    NOTE: We hand the FileSystemFileHandle (cloneable) to the worker. The
+  //    writable stream is opened *inside* the worker because
   //    FileSystemWritableFileStream is neither structured-cloneable nor
   //    reliably transferable across workers in current browsers.
   const ext = exportFormat;
-  const opfsFileName = `${OPFS_FILE_PREFIX}${Date.now()}.${ext}`;
-  const opfs = await tryOpenOpfsHandle(opfsFileName);
+  let outputMode: 'user' | 'opfs' | 'memory';
+  let outputHandle: FileSystemFileHandle | null = null;
+  let opfs: { handle: FileSystemFileHandle; root: FileSystemDirectoryHandle } | null = null;
+  let opfsFileName = '';
+
+  if (settings.userOutputHandle) {
+    outputMode = 'user';
+    outputHandle = settings.userOutputHandle;
+  } else {
+    opfsFileName = `${OPFS_FILE_PREFIX}${Date.now()}.${ext}`;
+    opfs = await tryOpenOpfsHandle(opfsFileName);
+    if (opfs) {
+      outputMode = 'opfs';
+      outputHandle = opfs.handle;
+    } else {
+      outputMode = 'memory';
+    }
+  }
+
+  // Soft disk-quota check for OPFS-buffered exports. User-picked files write
+  // straight to the chosen drive — the browser surfaces a real OS error there
+  // if space runs out, so we don't second-guess it.
+  if (outputMode === 'opfs') {
+    const estimated = estimateOutputSizeBytes(settings.videoBitrate, range.endSec - range.startSec);
+    const warning = await checkDiskQuota(estimated);
+    if (warning) cbs.onWarning?.(warning);
+  }
+
   if (cancelledBeforeWorker) {
     if (opfs) await deleteOpfsFile(opfs.root, opfsFileName);
     cbs.onCancelled?.();
@@ -286,17 +533,28 @@ async function runOfflineRender(
   }
 
   // 5. Spawn worker.
+  const preloadedBitmaps = await bitmapsPromise;
+  if (cancelledBeforeWorker) {
+    for (const p of preloadedBitmaps) p.bitmap.close();
+    if (opfs) await deleteOpfsFile(opfs.root, opfsFileName);
+    cbs.onCancelled?.();
+    return;
+  }
   const offCanvas = new OffscreenCanvas(settings.width, settings.height);
   const worker = new OfflineRenderWorkerCtor();
 
   // Update cancel handle to forward to the live worker.
   let cancelRequested = cancelledBeforeWorker;
   let cleanedUp = false;
-  const cleanup = async (deleteOpfs: boolean) => {
+  const cleanup = async (deleteScratch: boolean) => {
     if (cleanedUp) return;
     cleanedUp = true;
     try { worker.terminate(); } catch { /* ignore */ }
-    if (opfs && deleteOpfs) await deleteOpfsFile(opfs.root, opfsFileName);
+    if (deleteScratch && opfs) {
+      await deleteOpfsFile(opfs.root, opfsFileName);
+    }
+    // For `user-picker` mode the worker calls `writable.abort()` on cancel,
+    // which removes the in-progress file. Nothing to do on the main side.
   };
   cancelHandle.cancel = () => {
     if (cancelRequested) return;
@@ -325,7 +583,7 @@ async function runOfflineRender(
 
   const completeFromBuffer = (buffer: ArrayBuffer, format: 'mp4' | 'webm') => {
     const mime = format === 'mp4' ? 'video/mp4' : 'video/webm';
-    cbs.onComplete(new Blob([buffer], { type: mime }));
+    cbs.onComplete({ kind: 'download', blob: new Blob([buffer], { type: mime }), mime });
   };
 
   const completeFromOpfs = async (format: 'mp4' | 'webm') => {
@@ -336,16 +594,18 @@ async function runOfflineRender(
     try {
       const file = await opfs.handle.getFile();
       const mime = format === 'mp4' ? 'video/mp4' : 'video/webm';
-      // `File extends Blob`. Wrap to ensure correct mime in the download URL.
       const blob = file.type === mime ? file : new Blob([file], { type: mime });
-      cbs.onComplete(blob);
-      // Schedule cleanup AFTER the user has had time to download.
-      // 5 minutes is a balance between giving the browser time to read the
-      // file lazily and not leaving stale data forever.
-      setTimeout(() => { void deleteOpfsFile(opfs.root, opfsFileName); }, 5 * 60_000);
+      cbs.onComplete({ kind: 'download', blob, mime });
+      // Cleanup AFTER the user has had time to download. 5 minutes lets the
+      // browser stream the file lazily for huge OPFS exports.
+      setTimeout(() => { void deleteOpfsFile(opfs!.root, opfsFileName); }, 5 * 60_000);
     } catch (err) {
       cbs.onError(`Failed to read OPFS output: ${err}`);
     }
+  };
+
+  const completeUserPicker = () => {
+    cbs.onComplete({ kind: 'saved', fileName: settings.userOutputName ?? 'video' });
   };
 
   worker.onmessage = (e: MessageEvent) => {
@@ -393,13 +653,17 @@ async function runOfflineRender(
     if (msg.type === 'complete') {
       void (async () => {
         if (msg.via === 'fs') {
-          await completeFromOpfs(msg.format);
+          if (outputMode === 'user') {
+            completeUserPicker();
+          } else {
+            await completeFromOpfs(msg.format);
+          }
         } else if (msg.buffer) {
           completeFromBuffer(msg.buffer, msg.format);
         } else {
           cbs.onError('Worker completed without buffer');
         }
-        await cleanup(/* deleteOpfs */ false);
+        await cleanup(/* deleteScratch */ false);
       })();
       return;
     }
@@ -419,6 +683,7 @@ async function runOfflineRender(
   // Ship the init message with all transferables.
   const transfer: Transferable[] = [offCanvas, audioLeft.buffer];
   if (audioLeft !== audioRight) transfer.push(audioRight.buffer);
+  for (const p of preloadedBitmaps) transfer.push(p.bitmap);
 
   worker.postMessage(
     {
@@ -447,7 +712,8 @@ async function runOfflineRender(
       format: exportFormat,
       encoderCodec: mp4Codecs.useMp4 ? mp4Codecs.encoderCodec : undefined,
       mp4MuxerCodec: mp4Codecs.useMp4 ? mp4Codecs.muxerCodec : undefined,
-      fileHandle: opfs?.handle ?? null,
+      fileHandle: outputHandle,
+      preloadedBitmaps,
     },
     transfer,
   );

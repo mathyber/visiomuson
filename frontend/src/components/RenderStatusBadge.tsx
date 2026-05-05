@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n/index.js';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import { useRenderStatus } from './RenderStatusContext.js';
@@ -26,7 +26,14 @@ function formatEta(seconds: number): string {
 
 export default function RenderStatusBadge() {
   const { t } = useT();
-  const { renderState, renderProjectName, localRenderState, cancelRender, cancelLocalRender } = useRenderStatus();
+  const {
+    renderState,
+    renderProjectName,
+    localRenderState,
+    cancelRender,
+    cancelLocalRender,
+    resetLocalRender,
+  } = useRenderStatus();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   useClickOutside(wrapRef, open, () => setOpen(false));
@@ -35,8 +42,21 @@ export default function RenderStatusBadge() {
   const localActive = localRenderState.phase === 'rendering';
   const serverError = renderState.phase === 'error';
   const localError = localRenderState.phase === 'error';
+  const localDone = localRenderState.phase === 'done';
   const hasError = serverError || localError;
-  const hasVisibleState = serverActive || localActive || serverError || localError;
+  const hasVisibleState = serverActive || localActive || serverError || localError || localDone;
+
+  // Auto-open the popover when a render finishes, so the user sees the
+  // "Done!" message immediately on return without having to click the badge.
+  // Only triggers on the *transition* to 'done', not while it stays.
+  const prevLocalPhaseRef = useRef(localRenderState.phase);
+  useEffect(() => {
+    const wasInProgress = prevLocalPhaseRef.current === 'rendering';
+    const justFinished = wasInProgress && (localRenderState.phase === 'done' || localRenderState.phase === 'error');
+    if (justFinished) setOpen(true);
+    prevLocalPhaseRef.current = localRenderState.phase;
+  }, [localRenderState.phase]);
+
   if (!hasVisibleState) return null;
 
   let triggerText = '';
@@ -53,6 +73,8 @@ export default function RenderStatusBadge() {
     }
   } else if (localError) {
     triggerText = t('renderStatusError');
+  } else if (localDone) {
+    triggerText = t('localExportDoneTitle');
   }
 
   const localProgress = localRenderState.phase === 'rendering' && localRenderState.totalFrames > 0
@@ -63,11 +85,11 @@ export default function RenderStatusBadge() {
     <div className="topbar-render-wrap" ref={wrapRef}>
       <button
         type="button"
-        className={`badge topbar-render-badge topbar-render-badge--button${hasError ? ' topbar-render-badge--error' : ''}`}
+        className={`badge topbar-render-badge topbar-render-badge--button${hasError ? ' topbar-render-badge--error' : ''}${localDone ? ' topbar-render-badge--done' : ''}`}
         title={renderProjectName || undefined}
         onClick={() => setOpen(v => !v)}
       >
-        <span className={`topbar-render-indicator${hasError ? ' topbar-render-indicator--error' : ''}`} />
+        <span className={`topbar-render-indicator${hasError ? ' topbar-render-indicator--error' : ''}${localDone ? ' topbar-render-indicator--done' : ''}`} />
         {triggerText}
       </button>
 
@@ -145,6 +167,31 @@ export default function RenderStatusBadge() {
                 <span className="topbar-render-detail">{t('renderStatusError')}</span>
               </div>
               <div className="topbar-render-warning">{localRenderState.message || t('localExportError')}</div>
+              <button
+                className="btn-full topbar-render-cancel"
+                onClick={() => { resetLocalRender(); setOpen(false); }}
+              >
+                {t('localExportDoneOk')}
+              </button>
+            </div>
+          )}
+
+          {localDone && (
+            <div className="topbar-render-block">
+              <div className="topbar-render-row">
+                <strong>{t('localExportDoneTitle')}</strong>
+                <span className="topbar-render-detail topbar-render-detail--success">
+                  {localRenderState.result.kind === 'saved'
+                    ? t('localExportDoneSavedAs').replace('{file}', localRenderState.result.fileName)
+                    : t('localExportDoneDownloaded').replace('{file}', localRenderState.result.fileName)}
+                </span>
+              </div>
+              <button
+                className="btn-full topbar-render-ok"
+                onClick={() => { resetLocalRender(); setOpen(false); }}
+              >
+                {t('localExportDoneOk')}
+              </button>
             </div>
           )}
         </div>

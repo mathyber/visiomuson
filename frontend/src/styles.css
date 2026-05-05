@@ -480,6 +480,25 @@ body {
   animation: none;
 }
 
+.topbar-render-indicator--done {
+  border: none;
+  background: #4caf50;
+  animation: none;
+  position: relative;
+}
+
+.topbar-render-indicator--done::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 6px;
+  border-right: 1.5px solid #fff;
+  border-bottom: 1.5px solid #fff;
+  transform: translate(-50%, -60%) rotate(45deg);
+}
+
 .topbar-render-wrap {
   position: relative;
 }
@@ -561,6 +580,23 @@ body {
 
 .topbar-render-cancel {
   margin-top: 2px;
+}
+
+.topbar-render-ok {
+  margin-top: 2px;
+  background: #4caf50;
+  border-color: #4caf50;
+  color: #fff;
+}
+
+.topbar-render-ok:hover {
+  background: #43a047;
+  border-color: #43a047;
+}
+
+.topbar-render-detail--success {
+  color: #4caf50;
+  word-break: break-all;
 }
 
 .topbar-render-progress-bar {

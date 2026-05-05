@@ -119,6 +119,13 @@ type InitMsg = {
    * structured-cloneable nor reliably transferable in current browsers.
    */
   fileHandle: FileSystemFileHandle | null;
+
+  /**
+   * Image bitmaps already decoded on the main thread (off the UI critical
+   * path, on the browser's bitmap thread pool). The worker drops them into
+   * its bitmap cache so `syncImageBitmaps` doesn't re-decode them.
+   */
+  preloadedBitmaps?: Array<{ id: string; url: string; bitmap: ImageBitmap }>;
 };
 
 type CancelMsg = { type: 'cancel' };
@@ -675,6 +682,17 @@ async function runRender(msg: InitMsg): Promise<void> {
   postFxCtx = null;
 
   if (showWatermark) prepareWatermark();
+
+  // Pre-decoded bitmaps from the main thread — drop them into our cache so
+  // `syncImageBitmaps` skips them.
+  if (msg.preloadedBitmaps && msg.preloadedBitmaps.length > 0) {
+    for (const p of msg.preloadedBitmaps) {
+      const old = imageBitmapCache.get(p.id);
+      if (old) old.close();
+      imageBitmapCache.set(p.id, p.bitmap);
+      imageLoadedUrlById.set(p.id, p.url);
+    }
+  }
 
   const muxerCodec: 'avc' | 'hevc' | 'av1' = msg.format === 'mp4'
     ? (msg.mp4MuxerCodec ?? 'avc')

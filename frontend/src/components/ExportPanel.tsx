@@ -10,6 +10,20 @@ import {
   type RenderPreflightCapabilities,
 } from '@shared/renderPreflight.js';
 import { normalizeRenderRange } from '@shared/renderRange.js';
+import {
+  estimateOutputSizeBytes,
+  isShowSaveFilePickerSupported,
+  probeExportFormat,
+} from '../offline/OfflineRenderer.js';
+
+/** Approximate byte threshold above which we surface the "big file" hint. */
+const LOCAL_EXPORT_LARGE_FILE_BYTES = 1.5 * 1024 * 1024 * 1024; // 1.5 GB
+
+function formatExportSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(0)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+}
 
 const RESOLUTIONS = ['720p', '1080p', '1440p', '4k'] as const;
 type ExportResolution = typeof RESOLUTIONS[number];
@@ -192,9 +206,35 @@ export default function ExportPanel({
   const serverBitrateHint = serverSelectedQuality !== 'auto'
     ? getBitrateHint(resolution, serverSelectedQuality as Exclude<ExportQuality, 'auto'>)
     : null;
-  const localBitrateHint = quality !== 'auto'
-    ? getBitrateHint(resolution, quality as Exclude<ExportQuality, 'auto'>)
-    : null;
+  const localQualityForBitrate: Exclude<ExportQuality, 'auto'> =
+    quality === 'auto' ? 'high' : quality;
+  const localVideoBitrate = QUALITY_BITRATES[resolution][localQualityForBitrate];
+  // Probe the actual container the worker will end up using ('mp4' or 'webm')
+  // for the given target settings. WebCodecs may fall back to WebM when the
+  // selected resolution/fps exceeds the AVC/HEVC/AV1 levels supported by the
+  // local hardware encoder, and we want to surface that *before* the user
+  // hits Export.
+  const [localOutputFormat, setLocalOutputFormat] = useState<'mp4' | 'webm' | null>(null);
+  useEffect(() => {
+    if (mode !== 'local' || !webCodecsSupported) {
+      setLocalOutputFormat(null);
+      return;
+    }
+    let cancelled = false;
+    const dims = RESOLUTION_DIMENSIONS[resolution];
+    void probeExportFormat(dims.width, dims.height, localFps, localVideoBitrate, 2)
+      .then((fmt) => { if (!cancelled) setLocalOutputFormat(fmt); })
+      .catch(() => { if (!cancelled) setLocalOutputFormat(null); });
+    return () => { cancelled = true; };
+  }, [mode, webCodecsSupported, resolution, localFps, localVideoBitrate]);
+  const localBitrateHint = (() => {
+    const bitratePart = quality !== 'auto'
+      ? getBitrateHint(resolution, quality as Exclude<ExportQuality, 'auto'>)
+      : null;
+    const formatPart = localOutputFormat ? localOutputFormat.toUpperCase() : null;
+    if (formatPart && bitratePart) return `${formatPart} · ${bitratePart}`;
+    return formatPart ?? bitratePart;
+  })();
   const serverVideoBitrate = useMemo(() => {
     return getSafeServerBitrate(resolution, serverSelectedQuality, effectiveCapabilities.maxVideoBitrate);
   }, [effectiveCapabilities.maxVideoBitrate, resolution, serverSelectedQuality]);
@@ -219,6 +259,12 @@ export default function ExportPanel({
         fps: localFps,
       })
     : null;
+  const effectiveLocalDurationSec = normalizedLocalRange?.durationSec ?? durationSec;
+  const localEstimatedBytes = effectiveLocalDurationSec > 0
+    ? estimateOutputSizeBytes(localVideoBitrate, effectiveLocalDurationSec)
+    : 0;
+  const localShowLargeFileHint = localEstimatedBytes >= LOCAL_EXPORT_LARGE_FILE_BYTES;
+  const localSaveAsSupported = isShowSaveFilePickerSupported();
   const serverRangeErrorText = hasRangeParseError
     ? t('exportRangeInvalid')
     : (durationSec > 0 && !normalizedServerRange ? t('exportRangeTooShort') : '');
@@ -328,6 +374,21 @@ export default function ExportPanel({
       {mode === 'server' && serverPreflight.reason && (
         <p className={`export-hint ${serverPreflight.level === 'blocked' ? 'export-hint--danger' : 'export-hint--warning'}`}>
           {serverPreflightText}
+        </p>
+      )}
+      {mode === 'local' && webCodecsSupported && localShowLargeFileHint && (
+        <p className="export-hint export-hint--warning">
+          {t('localExportLargeFileHint').replace('{size}', formatExportSize(localEstimatedBytes))}
+        </p>
+      )}
+      {mode === 'local' && webCodecsSupported && localOutputFormat === 'webm' && (
+        <p className="export-hint export-hint--danger">
+          {t('localExportChromiumRecommended')}
+        </p>
+      )}
+      {mode === 'local' && webCodecsSupported && localSaveAsSupported && (
+        <p className="export-hint">
+          {t('localExportSaveAsHint')}
         </p>
       )}
 
