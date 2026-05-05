@@ -68,6 +68,12 @@ export default function LayerCommonSections({
                 customPalette: [...resolvedPalette, '#ffffff'],
               });
             }}
+            onColorReorder={(fromIndex, toIndex) => {
+              const next = [...resolvedPalette];
+              const [moved] = next.splice(fromIndex, 1);
+              next.splice(toIndex, 0, moved);
+              onLayerChange(activeLayer.id, { palette: 'custom', customPalette: next });
+            }}
           />
         )}
         <FieldSlider

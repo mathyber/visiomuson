@@ -11,6 +11,7 @@ export interface PaletteColorsBlockProps {
   onColorChange: (index: number, newHex: string) => void;
   onColorRemove: (index: number) => void;
   onColorAdd: () => void;
+  onColorReorder?: (fromIndex: number, toIndex: number) => void;
   allowRemoveLast?: boolean;
   /** Optional wrapper style (e.g. margin in project section). */
   containerStyle?: CSSProperties;
@@ -23,6 +24,7 @@ export default function PaletteColorsBlock({
   onColorChange,
   onColorRemove,
   onColorAdd,
+  onColorReorder,
   allowRemoveLast = false,
   containerStyle,
 }: PaletteColorsBlockProps) {
@@ -93,6 +95,7 @@ export default function PaletteColorsBlock({
         onColorChange={onColorChange}
         onColorRemove={onColorRemove}
         onColorAdd={onColorAdd}
+        onColorReorder={onColorReorder}
       />
     </div>
   );

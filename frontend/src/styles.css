@@ -2572,6 +2572,31 @@ select:focus {
   display: flex;
   align-items: center;
   gap: 4px;
+  cursor: grab !important;
+  transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
+  border: 1px solid transparent;
+}
+
+.custom-color:hover {
+  cursor: grab !important;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+}
+
+.custom-color:hover input[type="color"] {
+  cursor: grab !important;
+}
+
+.custom-color.drag-over {
+  cursor: grabbing !important;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+  border-color: var(--accent);
+}
+
+.custom-color:active,
+.custom-color:active input[type="color"] {
+  cursor: grabbing !important;
 }
 
 .custom-color input[type="color"] {
@@ -2580,6 +2605,7 @@ select:focus {
   padding: 0;
   border: 1px solid var(--border);
   background: var(--surface2);
+  cursor: grab;
 }
 
 .color-remove {
