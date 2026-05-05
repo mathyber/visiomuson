@@ -39,6 +39,8 @@ export class VisualizerEngine {
   private textCache = new Map<string, { canvas: OffscreenCanvas; key: string }>();
   private pulseCropCache = new Map<string, { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D; w: number; h: number }>();
   private lastFrameTime = 0;
+  /** Live preview target frame rate (analyser + trail decay are matched to this). */
+  private previewFps = 30;
   private previewWidth = 1280;
   private preloadPromise: Promise<void> | null = null;
   // Per-layer previous AudioData for layer-specific smoothing
@@ -195,6 +197,13 @@ export class VisualizerEngine {
     this.handleResize();
   }
 
+  setPreviewFps(fps: number): void {
+    const next = Math.max(1, Math.min(240, Math.round(fps)));
+    if (this.previewFps === next) return;
+    this.previewFps = next;
+    this.requestRender();
+  }
+
   setFixedSize(size: { width: number; height: number } | null): void {
     this.fixedSize = size;
     this.handleResize();
@@ -272,10 +281,11 @@ export class VisualizerEngine {
   }
 
   private drawFrame(timestamp: number): void {
-
-    // Cap preview at 30 fps — halves render work vs 60 fps monitor
-    if (timestamp - this.lastFrameTime < 1000 / 30) return;
-    this.lastFrameTime = timestamp;
+    if (this.realtime) {
+      const minMs = 1000 / this.previewFps;
+      if (timestamp - this.lastFrameTime < minMs) return;
+      this.lastFrameTime = timestamp;
+    }
 
     // Always render at 1920px logical width — effects keep correct proportions.
     // Buffer resolution is controlled by previewWidth in handleResize().
@@ -300,7 +310,7 @@ export class VisualizerEngine {
     const postFxCtx = this.postFxCtx!;
 
     // 1. Render background trail + all layers into working canvas (per-layer transforms only)
-    wCtx.fillStyle = toRgba(this.backgroundColor, trailAlpha(30));
+    wCtx.fillStyle = toRgba(this.backgroundColor, trailAlpha(this.previewFps));
     wCtx.fillRect(0, 0, LW, lh);
 
     const rawData = this.getAudioData?.() ?? null;

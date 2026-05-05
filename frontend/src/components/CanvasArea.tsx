@@ -19,6 +19,9 @@ export const PREVIEW_LABELS: Record<PreviewWidth, string> = {
   3840: '4K',
 };
 
+export const PREVIEW_FPS_OPTIONS = [30, 60, 120] as const;
+export type PreviewFps = (typeof PREVIEW_FPS_OPTIONS)[number];
+
 interface Props {
   canvasRef: RefObject<HTMLCanvasElement | null>;
   isDragOver: boolean;

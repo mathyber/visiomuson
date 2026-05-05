@@ -1,7 +1,7 @@
 import { Play, Pause, Repeat, Volume2, VolumeX, Maximize } from 'lucide-react';
 import TimelineBar from './TimelineBar.js';
 import { useT } from '../i18n/index.js';
-import { PREVIEW_WIDTHS, PREVIEW_LABELS, type PreviewWidth } from './CanvasArea.js';
+import { PREVIEW_FPS_OPTIONS, PREVIEW_WIDTHS, PREVIEW_LABELS, type PreviewFps, type PreviewWidth } from './CanvasArea.js';
 
 interface Props {
   isPlaying: boolean;
@@ -14,6 +14,7 @@ interface Props {
   loop: boolean;
   trackName: string;
   previewWidth: PreviewWidth;
+  previewFps: PreviewFps;
   onPlayPause: () => void;
   onSeek: (time: number) => void;
   onVolumeChange: (v: number) => void;
@@ -21,12 +22,13 @@ interface Props {
   onLoopToggle: () => void;
   onFullscreen: () => void;
   onPreviewWidthChange: (w: PreviewWidth) => void;
+  onPreviewFpsChange: (fps: PreviewFps) => void;
 }
 
 export default function PlayerBar({
   isPlaying, isFileLoaded, isAudioLoading, currentTime, duration,
-  volume, isMuted, loop, trackName, previewWidth,
-  onPlayPause, onSeek, onVolumeChange, onMuteToggle, onLoopToggle, onFullscreen, onPreviewWidthChange,
+  volume, isMuted, loop, trackName, previewWidth, previewFps,
+  onPlayPause, onSeek, onVolumeChange, onMuteToggle, onLoopToggle, onFullscreen, onPreviewWidthChange, onPreviewFpsChange,
 }: Props) {
   const { t } = useT();
 
@@ -88,6 +90,17 @@ export default function PlayerBar({
       >
         {PREVIEW_WIDTHS.map(w => (
           <option key={w} value={w}>{PREVIEW_LABELS[w]}</option>
+        ))}
+      </select>
+
+      <select
+        value={previewFps}
+        onChange={e => onPreviewFpsChange(Number(e.target.value) as PreviewFps)}
+        title={t('previewFps')}
+        className="player-fps-select"
+      >
+        {PREVIEW_FPS_OPTIONS.map((f) => (
+          <option key={f} value={f}>{f} FPS</option>
         ))}
       </select>
 

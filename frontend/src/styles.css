@@ -3418,6 +3418,13 @@ a.account-audio-pill--link:hover {
   width: 62px;
 }
 
+.player-fps-select {
+  font-size: 11px;
+  padding: 0 2px;
+  height: 24px;
+  width: 64px;
+}
+
 /* ── Export hint text ── */
 .export-hint {
   text-align: left;

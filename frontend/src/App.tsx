@@ -11,7 +11,7 @@ import type { AudioSourceType } from './audio/types.js';
 import { useT } from './i18n/index.js';
 import Sidebar from './components/Sidebar.js';
 import LayersSidebar from './components/LayersSidebar.js';
-import CanvasArea, { type AspectRatio, type PreviewWidth } from './components/CanvasArea.js';
+import CanvasArea, { type AspectRatio, type PreviewFps, type PreviewWidth } from './components/CanvasArea.js';
 import { useAuth } from './auth/AuthContext.js';
 import {
   api,
@@ -94,6 +94,7 @@ export default function App() {
   const projectAudioLoadGenerationRef = useRef(0);
   const audioManagerRef = useRef<AudioSourceManager | null>(null);
   const visualizerRef = useRef<VisualizerEngine | null>(null);  // fallback (Safari)
+  const previewFpsRef = useRef<PreviewFps>(30);
   const previewWorkerRef = useRef<Worker | null>(null);
   const recWorkerRef = useRef<Worker | null>(null);
   const recorderRef = useRef<VideoRecorder | null>(null);         // display canvas recorder (screen mode)
@@ -128,6 +129,7 @@ export default function App() {
   const [backgroundColor, setBackgroundColor] = useState('#0a0a0f');
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
   const [previewWidth, setPreviewWidth] = useState<PreviewWidth>(1280);
+  const [previewFps, setPreviewFps] = useState<PreviewFps>(30);
   const [transform, setTransform] = useState<EffectTransform>({ ...DEFAULT_TRANSFORM });
   const [exportResolution, setExportResolution] = useState<ExportResolution>('1080p');
   const [recordFps, setRecordFps] = useState<RecordFps>(60);
@@ -138,6 +140,7 @@ export default function App() {
   const timelineModeRef = useRef(false);
   const currentTimeRef = useRef(0);
   useEffect(() => { timelineModeRef.current = timelineMode; }, [timelineMode]);
+  useEffect(() => { previewFpsRef.current = previewFps; }, [previewFps]);
   // keep ref in sync so the ended handler (created once) reads current value
   useEffect(() => { loopRef.current = loop; }, [loop]);
 
@@ -337,7 +340,7 @@ export default function App() {
 
     const viz = new VisualizerEngine(canvas);
     visualizerRef.current = viz;
-    viz.setAudioDataSource(() => audioManagerRef.current?.getAnalyser()?.getRawAudioData(30) ?? null);
+    viz.setAudioDataSource(() => audioManagerRef.current?.getAnalyser()?.getRawAudioData(previewFpsRef.current) ?? null);
     viz.setAudioSettings(sensitivity, smoothing);
     viz.setRealtime(false);
     return () => { viz.destroy(); visualizerRef.current = null; };
@@ -367,6 +370,9 @@ export default function App() {
   useEffect(() => {
     visualizerRef.current?.setPreviewWidth(previewWidth);
   }, [previewWidth]);
+  useEffect(() => {
+    visualizerRef.current?.setPreviewFps(previewFps);
+  }, [previewFps]);
   useEffect(() => {
     visualizerRef.current?.setAudioSettings(sensitivity, smoothing);
     previewWorkerRef.current?.postMessage({ type: 'setAudioSettings', sensitivity, smoothing });
@@ -1396,6 +1402,7 @@ export default function App() {
             loop={loop}
             trackName={trackName}
             previewWidth={previewWidth}
+            previewFps={previewFps}
             onPlayPause={handlePlayPause}
             onSeek={handleSeek}
             onVolumeChange={handleVolumeChange}
@@ -1403,6 +1410,7 @@ export default function App() {
             onLoopToggle={handleLoopToggle}
             onFullscreen={handleFullscreen}
             onPreviewWidthChange={setPreviewWidth}
+            onPreviewFpsChange={setPreviewFps}
           />
         </div>
         <SidebarToggle

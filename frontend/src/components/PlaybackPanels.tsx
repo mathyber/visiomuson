@@ -3,7 +3,7 @@ import type { AudioSourceManager } from '../audio/AudioSourceManager.js';
 import type { AudioSourceType } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import type { EffectTransform } from '../visualizer/transform.js';
-import type { PreviewWidth } from './CanvasArea.js';
+import type { PreviewFps, PreviewWidth } from './CanvasArea.js';
 import LayerTimeline from './LayerTimeline.js';
 import PlayerBar from './PlayerBar.js';
 
@@ -25,6 +25,7 @@ interface Props {
   loop: boolean;
   trackName: string;
   previewWidth: PreviewWidth;
+  previewFps: PreviewFps;
   onPlayPause: () => void;
   onSeek: (time: number) => void;
   onVolumeChange: (v: number) => void;
@@ -32,6 +33,7 @@ interface Props {
   onLoopToggle: () => void;
   onFullscreen: () => void;
   onPreviewWidthChange: (w: PreviewWidth) => void;
+  onPreviewFpsChange: (fps: PreviewFps) => void;
 }
 
 function PlaybackPanels({
@@ -50,6 +52,7 @@ function PlaybackPanels({
   loop,
   trackName,
   previewWidth,
+  previewFps,
   onPlayPause,
   onSeek,
   onVolumeChange,
@@ -57,6 +60,7 @@ function PlaybackPanels({
   onLoopToggle,
   onFullscreen,
   onPreviewWidthChange,
+  onPreviewFpsChange,
 }: Props) {
   const [currentTime, setCurrentTime] = useState(0);
   const isFileLoaded = sourceType === 'file' || sourceType === 'none';
@@ -102,6 +106,7 @@ function PlaybackPanels({
         loop={loop}
         trackName={trackName}
         previewWidth={previewWidth}
+        previewFps={previewFps}
         onPlayPause={onPlayPause}
         onSeek={onSeek}
         onVolumeChange={onVolumeChange}
@@ -109,6 +114,7 @@ function PlaybackPanels({
         onLoopToggle={onLoopToggle}
         onFullscreen={onFullscreen}
         onPreviewWidthChange={onPreviewWidthChange}
+        onPreviewFpsChange={onPreviewFpsChange}
       />
     </>
   );
