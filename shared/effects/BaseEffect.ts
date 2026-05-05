@@ -23,4 +23,10 @@ export abstract class BaseEffect {
 
   /** Restore internal state from a previously serialized snapshot. */
   setState(_state: EffectState): void {}
+
+  /**
+   * Bind RNG-driven layout to a stable key (usually `layer.id`) so preview,
+   * recording, local export, and server render match for this layer.
+   */
+  reseedFromLayerKey(_layerKey: string): void {}
 }

@@ -4,6 +4,7 @@ import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 import { createOffscreenCanvas, type CanvasLike } from '../canvasFactory.js';
 import { toRgba } from '../renderUtils.js';
+import { layerKeyToSeed32 } from './layerInstanceSeed.js';
 
 type Ribbon = {
   angle: number;
@@ -34,11 +35,19 @@ export class AuroraBloom extends BaseEffect {
   private ribbonsReady = false;
   private texturesReady = false;
   private lastPaletteKey = '';
-  private rng = Math.floor(Math.random() * 0xffffffff);
+  /** LCG state; seeded in `reseedFromLayerKey` (per-layer) or left default for unused singletons. */
+  private rng = 0x9e3779b9;
 
   private rand(): number {
     this.rng = (1664525 * this.rng + 1013904223) % 0x100000000;
     return this.rng / 0x100000000;
+  }
+
+  override reseedFromLayerKey(layerKey: string): void {
+    this.rng = layerKeyToSeed32(`aurorabloom:${layerKey}`);
+    this.ribbons = [];
+    this.ribbonsReady = false;
+    this.sparks = [];
   }
 
   private initRibbons(width: number, height: number, palette: string[]): void {
@@ -134,7 +143,8 @@ export class AuroraBloom extends BaseEffect {
     if (spawnCount > 0 && this.sparks.length < 120) {
       const cx = width / 2;
       const cy = height / 2;
-      for (let i = 0; i < spawnCount; i++) {
+      const room = 120 - this.sparks.length;
+      for (let i = 0; i < Math.min(spawnCount, room); i++) {
         const a = this.rand() * Math.PI * 2;
         const speed = (0.4 + this.rand() * 1.2) * (0.006 + energy * 0.01) * minDim;
         this.sparks.push({

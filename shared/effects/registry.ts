@@ -89,8 +89,12 @@ export const effectInstances: Record<EffectName, BaseEffect> = Object.fromEntrie
 ) as Record<EffectName, BaseEffect>;
 
 /** Creates a fresh, isolated effect instance (previews and per-layer stateful draws). */
-export function createEffectInstance(name: EffectName): BaseEffect {
-  return new EFFECT_REGISTRY[name].ctor();
+export function createEffectInstance(name: EffectName, stableLayerKey?: string): BaseEffect {
+  const inst = new EFFECT_REGISTRY[name].ctor();
+  if (stableLayerKey) {
+    inst.reseedFromLayerKey(stableLayerKey);
+  }
+  return inst;
 }
 
 /**

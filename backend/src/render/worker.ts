@@ -217,7 +217,7 @@ function runPreSimulation(
     if (layer.layerType !== 'effect' && layer.effect === undefined) continue;
     const eName = (layer.effect ?? '') as EffectName;
     if (STATEFUL_EFFECT_NAMES.has(eName)) {
-      simInstances.set(layer.id, createEffectInstance(eName));
+      simInstances.set(layer.id, createEffectInstance(eName, layer.id));
     }
   }
 

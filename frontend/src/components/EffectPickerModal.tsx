@@ -34,7 +34,7 @@ export default function EffectPickerModal({
       onClose={onClose}
       previewData={effectLayerPreviewData}
       lang={lang}
-      createRenderer={createEffectInstance}
+      createRenderer={(name) => createEffectInstance(name, `effect-picker:${String(name)}`)}
       isSecondaryItem={(name) => effectLayerPreviewData[name].adminOnly === true}
       secondarySectionTitle={lang === 'ru' ? 'Админские эффекты' : 'Admin effects'}
     />

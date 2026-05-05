@@ -31,7 +31,7 @@ export function resolveEffectInstanceForDraw(
   const key = `${layerId}:${effectName}`;
   let inst = cache.get(key);
   if (!inst) {
-    inst = createEffectInstance(effectName);
+    inst = createEffectInstance(effectName, layerId);
     cache.set(key, inst);
   }
   return inst;
