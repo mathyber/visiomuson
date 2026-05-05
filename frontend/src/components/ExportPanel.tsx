@@ -253,7 +253,7 @@ export default function ExportPanel({
       ? getBitrateHint(resolution, quality as Exclude<ExportQuality, 'auto'>)
       : null;
     const formatPart = localOutputFormat ? localOutputFormat.toUpperCase() : null;
-    if (formatPart && bitratePart) return `${formatPart} · ${bitratePart}`;
+    if (formatPart && bitratePart) return `${formatPart} ${bitratePart}`;
     return formatPart ?? bitratePart;
   })();
   const serverVideoBitrate = useMemo(() => {
