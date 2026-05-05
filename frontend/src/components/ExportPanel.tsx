@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../i18n/index.js';
 import RenderModePanel from './RenderModePanel.js';
 import type { RenderSettings } from '../api/client.js';
@@ -154,13 +154,20 @@ export default function ExportPanel({
 }: Props) {
   const { t } = useT();
   const { renderState, localRenderState } = useRenderStatus();
-  const [mode, setMode] = useState<'local' | 'server'>('server');
+  const webCodecsSupported = typeof VideoEncoder !== 'undefined';
+  // Optimistic default: assume local works for anyone with WebCodecs. If the
+  // first format probe later returns 'webm' (Firefox / Safari / very weak HW),
+  // we auto-flip to 'server' — but only if the user hasn't picked manually.
+  const [mode, setMode] = useState<'local' | 'server'>(webCodecsSupported ? 'local' : 'server');
+  const userPickedModeRef = useRef(false);
+  const handleModeChange = (next: 'local' | 'server') => {
+    userPickedModeRef.current = true;
+    setMode(next);
+  };
   const [localFps, setLocalFps] = useState<LocalFps>(60);
   const [removeWatermark, setRemoveWatermark] = useState(false);
   const [rangeFrom, setRangeFrom] = useState('');
   const [rangeTo, setRangeTo] = useState('');
-
-  const webCodecsSupported = typeof VideoEncoder !== 'undefined';
   const hasActiveServerRender = renderState.phase === 'queued' || renderState.phase === 'rendering';
   const hasActiveLocalRender = localRenderState.phase === 'rendering';
   const serverExportDisabled = Boolean(disabled) || hasActiveServerRender;
@@ -227,6 +234,20 @@ export default function ExportPanel({
       .catch(() => { if (!cancelled) setLocalOutputFormat(null); });
     return () => { cancelled = true; };
   }, [mode, webCodecsSupported, resolution, localFps, localVideoBitrate]);
+
+  // One-time auto-flip: if local probe came back as WebM and the user hasn't
+  // touched the mode toggle, switch to server. Local + WebM is functional but
+  // slow (software VP9) and incompatible with most players — server-side AVC
+  // is a strictly better default in that case.
+  const autoFlipDoneRef = useRef(false);
+  useEffect(() => {
+    if (autoFlipDoneRef.current) return;
+    if (userPickedModeRef.current) return;
+    if (!webCodecsSupported) return;
+    if (localOutputFormat === null) return; // still probing
+    autoFlipDoneRef.current = true;
+    if (localOutputFormat === 'webm') setMode('server');
+  }, [localOutputFormat, webCodecsSupported]);
   const localBitrateHint = (() => {
     const bitratePart = quality !== 'auto'
       ? getBitrateHint(resolution, quality as Exclude<ExportQuality, 'auto'>)
@@ -361,10 +382,10 @@ export default function ExportPanel({
   return (
     <div className="export-panel">
       <div className="btn-group">
-        <button className={mode === 'local' ? 'active' : ''} onClick={() => setMode('local')}>
+        <button className={mode === 'local' ? 'active' : ''} onClick={() => handleModeChange('local')}>
           {t('exportModeLocal')}
         </button>
-        <button className={mode === 'server' ? 'active' : ''} onClick={() => setMode('server')}>
+        <button className={mode === 'server' ? 'active' : ''} onClick={() => handleModeChange('server')}>
           {t('exportModeServer')}
         </button>
       </div>

@@ -44,7 +44,7 @@ import {
 } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
-import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE, type AnalyzerState } from '@shared/audioAnalysis.js';
+import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE } from '@shared/audioAnalysis.js';
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -529,6 +529,21 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
 }
 
 // ── Streaming audio analyser ─────────────────────────────────
+//
+// Mirrors the server analyzer (backend/src/render/analyzer.ts):
+//   1) FFT/beat-detection runs at PREVIEW_ANALYSIS_FPS (30 Hz), with a
+//      *trailing* FFT window that ends at the analysis frame's timestamp.
+//   2) Render frames sample the latest analysis frame and suppress one-shot
+//      events (`isBeat`, `feltHit`) on duplicates.
+//
+// Why 30 Hz: the live preview's WebAudio AnalyserNode produces trailing FFT
+// windows at ~30 Hz, and the beat-detector's adaptive thresholds
+// (`impactFloor`, `impactPeak`, `energyHistory[43]`, etc.) are calibrated for
+// that update rate. Running analyze at the render fps (60 / 120 Hz) shrinks
+// the effective history window 2-4× and silently breaks beat detection —
+// `isBeat` never fires, dependent effects (Heart Pulse, etc.) never pulse.
+
+const PREVIEW_ANALYSIS_FPS = 30;
 
 interface AudioSourceWindow {
   /** Mono PCM (mixed from stereo) at `sampleRate`. */
@@ -547,22 +562,94 @@ function mixToMonoFromChannels(left: Float32Array, right: Float32Array): Float32
   return out;
 }
 
-function analyzeOneFrame(
+interface StreamingAnalyzer {
+  /** Render a single render-fps frame. Internally advances the underlying
+   *  30-Hz analyzer state to catch up to (and not past) the requested
+   *  render time, then maps the latest analysis frame onto the render fps. */
+  forRenderFrame(absRenderFrame: number): AudioData;
+  /** Reset the mapping cursor (does NOT reset the analyzer state). Use this
+   *  between phases (e.g. preroll → encoding) so duplicate-frame suppression
+   *  doesn't accidentally swallow the very first beat of the encoded range. */
+  resetMappingCursor(): void;
+}
+
+function createStreamingAnalyzer(
   source: AudioSourceWindow,
-  absFrameIndex: number,
-  trackFps: number,
-  state: AnalyzerState,
-  scratch: Float32Array,
+  renderFps: number,
   beatMinLevel: number,
-): AudioData {
-  const { mono, sampleRate } = source;
-  const centerSample = Math.round(((absFrameIndex + 0.5) / trackFps) * sampleRate);
-  const start = centerSample - FFT_SIZE / 2;
-  for (let k = 0; k < FFT_SIZE; k++) {
-    const idx = start + k;
-    scratch[k] = idx >= 0 && idx < mono.length ? mono[idx] : 0;
-  }
-  return analyzeFrameFromSamples(scratch, sampleRate, trackFps, 1, 0, state, beatMinLevel);
+): StreamingAnalyzer {
+  const state = createAnalyzerState();
+  const scratch = new Float32Array(FFT_SIZE);
+  let nextAnalysisIndex = 0;
+  let lastAnalysisData: AudioData | null = null;
+  let lastAnalysisIndex = -1;
+  let prevMappedAnalysisIndex = -1;
+
+  const advance = (targetIndex: number): void => {
+    while (nextAnalysisIndex <= targetIndex) {
+      const i = nextAnalysisIndex;
+      const endSample = Math.round(((i + 1) / PREVIEW_ANALYSIS_FPS) * source.sampleRate);
+      const start = endSample - FFT_SIZE;
+      for (let k = 0; k < FFT_SIZE; k++) {
+        const idx = start + k;
+        scratch[k] = idx >= 0 && idx < source.mono.length ? source.mono[idx] : 0;
+      }
+      lastAnalysisData = analyzeFrameFromSamples(
+        scratch,
+        source.sampleRate,
+        PREVIEW_ANALYSIS_FPS,
+        1,
+        0,
+        state,
+        beatMinLevel,
+      );
+      lastAnalysisIndex = i;
+      nextAnalysisIndex++;
+    }
+  };
+
+  const cloneForRenderFrame = (
+    src: AudioData,
+    renderTimeMs: number,
+    analysisTimeMs: number,
+    repeat: boolean,
+  ): AudioData => {
+    const timeSinceLastBeat = Math.max(0, src.timeSinceLastBeat + renderTimeMs - analysisTimeMs);
+    const beatIntervalMs = src.bpm > 0 ? 60000 / src.bpm : 0;
+    const beatPhase = beatIntervalMs > 0
+      ? (((timeSinceLastBeat % beatIntervalMs) + beatIntervalMs) % beatIntervalMs) / beatIntervalMs
+      : src.beatPhase;
+    return {
+      ...src,
+      deltaTime: 1 / renderFps,
+      timeSinceLastBeat,
+      beatPhase,
+      isBeat: repeat ? false : src.isBeat,
+      feltHit: repeat ? false : src.feltHit,
+      feltHitStrength: repeat ? 0 : src.feltHitStrength,
+    };
+  };
+
+  return {
+    forRenderFrame(absRenderFrame: number): AudioData {
+      const renderTimeSec = absRenderFrame / renderFps;
+      const wantedIndex = Math.max(0, Math.floor(renderTimeSec * PREVIEW_ANALYSIS_FPS));
+      advance(wantedIndex);
+      // `lastAnalysisData` is non-null after advance() when sampleRate > 0.
+      const src = lastAnalysisData!;
+      const repeat = wantedIndex === prevMappedAnalysisIndex;
+      prevMappedAnalysisIndex = wantedIndex;
+      return cloneForRenderFrame(
+        src,
+        renderTimeSec * 1000,
+        ((lastAnalysisIndex + 1) / PREVIEW_ANALYSIS_FPS) * 1000,
+        repeat,
+      );
+    },
+    resetMappingCursor(): void {
+      prevMappedAnalysisIndex = -1;
+    },
+  };
 }
 
 // ── Output target setup ──────────────────────────────────────
@@ -783,8 +870,7 @@ async function runRender(msg: InitMsg): Promise<void> {
   // Build mono buffer once for analysis (does NOT free original L/R — encoder still needs them).
   const monoBuf = mixToMonoFromChannels(msg.audioLeft, msg.audioRight);
   const audioSource: AudioSourceWindow = { mono: monoBuf, sampleRate: msg.audioSampleRate };
-  const analyzerState = createAnalyzerState();
-  const scratch = new Float32Array(FFT_SIZE);
+  const analyzer = createStreamingAnalyzer(audioSource, fps, msg.beatMinLevel);
 
   // ── Phase 1: preroll (warmup analyzer state, canvas trail, stateful effects) ──
   if (msg.startFrame > 0) {
@@ -795,7 +881,7 @@ async function runRender(msg: InitMsg): Promise<void> {
         self.postMessage({ type: 'cancelled' });
         return;
       }
-      const audioData = analyzeOneFrame(audioSource, absFrame, fps, analyzerState, scratch, msg.beatMinLevel);
+      const audioData = analyzer.forRenderFrame(absFrame);
       renderScene(audioData, absFrame / fps);
       if (absFrame % YIELD_EVERY_FRAMES === YIELD_EVERY_FRAMES - 1) {
         const now = Date.now();
@@ -806,6 +892,11 @@ async function runRender(msg: InitMsg): Promise<void> {
         await yieldMicro(0);
       }
     }
+    // After preroll the duplicate-mapping cursor would treat the very first
+    // encoded frame as a "duplicate" and swallow its `isBeat` if it lands in
+    // the same 30 Hz analysis bucket as the last preroll frame. Reset so the
+    // first encoded frame is treated as fresh.
+    analyzer.resetMappingCursor();
   }
 
   // ── Phase 2: encode video frames ──
@@ -820,7 +911,7 @@ async function runRender(msg: InitMsg): Promise<void> {
       return;
     }
     const absFrame = msg.startFrame + i;
-    const audioData = analyzeOneFrame(audioSource, absFrame, fps, analyzerState, scratch, msg.beatMinLevel);
+    const audioData = analyzer.forRenderFrame(absFrame);
     renderScene(audioData, absFrame / fps);
 
     await waitEncoderDrain(videoEncoder, MAX_VIDEO_QUEUE);
