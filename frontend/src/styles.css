@@ -36,7 +36,7 @@
   --accent-hover: #5040cc;
   --accent-dim: rgba(0, 153, 0, 0.12);
   --text: #111111;
-  --text-dim: #555555;
+  --text-dim: #161616;
   --danger: #cc2244;
   --warning: #a17400;
   --border: #cccccc;
@@ -2979,7 +2979,7 @@ select:focus {
 .toggle-track {
   position: absolute;
   inset: 0;
-  background: var(--surface3, #2a2a2a);
+  background: var(--surface3, --surface2);
   border: 1px solid var(--border);
   border-radius: 9px;
   transition: background 0.15s, border-color 0.15s;
