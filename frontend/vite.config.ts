@@ -7,6 +7,14 @@ export default defineConfig({
   resolve: {
     alias: { '@shared': path.resolve(__dirname, '../shared') },
   },
+  build: {
+    rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        browserRenderHost: path.resolve(__dirname, 'browser-render-host.html'),
+      },
+    },
+  },
   server: {
     port: 43117,
     proxy: {

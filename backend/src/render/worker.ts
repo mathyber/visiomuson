@@ -9,6 +9,7 @@ import { createCanvas, loadImage } from '@napi-rs/canvas';
 import type { Image } from '@napi-rs/canvas';
 import { decodeAudioFile, analyzeAudio } from './analyzer.js';
 import type { AudioData } from './analyzer.js';
+import { runBrowserRenderJob } from './browserRenderer.js';
 import { renderFrame, resetRendererState } from './renderer.js';
 import type { RenderSettings } from './renderer.js';
 import { config } from '../config.js';
@@ -745,6 +746,19 @@ export async function runRenderJob(
 
   try {
     emitUpdate({ status: 'processing', progress: 0 });
+
+    if (settings.browserRender) {
+      await runBrowserRenderJob(
+        jobId,
+        audioFilePath,
+        settings,
+        outputPath,
+        signal,
+        { onUpdate: emitUpdate },
+      );
+      emitUpdate({ status: 'done', progress: 100, outputPath });
+      return;
+    }
 
     // Step 1: Decode audio
     const { pcm, sampleRate } = await decodeAudioFile(audioFilePath);

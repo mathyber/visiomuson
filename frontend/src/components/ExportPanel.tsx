@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '../i18n/index.js';
 import RenderModePanel from './RenderModePanel.js';
+import LabeledToggle from './LabeledToggle.js';
 import type { RenderSettings } from '../api/client.js';
 import { useRenderStatus } from './RenderStatusContext.js';
 import { QUALITY_BITRATES } from '../render/exportOptions.js';
@@ -58,6 +59,7 @@ interface Props {
     removeWatermark: boolean,
     range?: { renderStartSec?: number | null; renderEndSec?: number | null },
   ) => void;
+  userRole?: 'user' | 'admin';
   disabled?: boolean;
 }
 
@@ -150,6 +152,7 @@ export default function ExportPanel({
   onQualityChange,
   onExport,
   onLocalExport,
+  userRole = 'user',
   disabled,
 }: Props) {
   const { t } = useT();
@@ -166,6 +169,7 @@ export default function ExportPanel({
   };
   const [localFps, setLocalFps] = useState<LocalFps>(60);
   const [removeWatermark, setRemoveWatermark] = useState(false);
+  const [browserRender, setBrowserRender] = useState(false);
   const [rangeFrom, setRangeFrom] = useState('');
   const [rangeTo, setRangeTo] = useState('');
   const hasActiveServerRender = renderState.phase === 'queued' || renderState.phase === 'rendering';
@@ -412,6 +416,19 @@ export default function ExportPanel({
           {t('localExportSaveAsHint')}
         </p>
       )}
+      {mode === 'server' && userRole === 'admin' && (
+        <LabeledToggle
+          label={t('serverBrowserRender')}
+          checked={browserRender}
+          onChange={setBrowserRender}
+          disabled={hasActiveServerRender}
+        />
+      )}
+      {mode === 'server' && userRole === 'admin' && browserRender && (
+        <p className="export-hint export-hint--warning">
+          {t('serverBrowserRenderHint')}
+        </p>
+      )}
 
       {mode === 'server' ? (
         <RenderModePanel
@@ -442,6 +459,7 @@ export default function ExportPanel({
             quality: serverSelectedQuality,
             videoBitrate: serverVideoBitrate,
             removeWatermark,
+            browserRender,
             renderStartSec: normalizedServerRange?.startSec ?? null,
             renderEndSec: normalizedServerRange?.endSec ?? null,
           })}

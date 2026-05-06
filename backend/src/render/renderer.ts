@@ -34,6 +34,7 @@ export interface RenderSettings {
   videoBitrate: number;
   quality: string;
   removeWatermark?: boolean;
+  browserRender?: boolean;
   timelineMode?: boolean;
   renderStartSec?: number | null;
   renderEndSec?: number | null;

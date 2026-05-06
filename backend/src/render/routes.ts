@@ -391,6 +391,7 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
   }
 
   const removeWatermark = typeof s.removeWatermark === 'boolean' ? s.removeWatermark : false;
+  const browserRender = typeof s.browserRender === 'boolean' ? s.browserRender : false;
   const timelineMode = typeof s.timelineMode === 'boolean' ? s.timelineMode : false;
   const renderStartSec = typeof s.renderStartSec === 'number' && Number.isFinite(s.renderStartSec)
     ? s.renderStartSec
@@ -414,6 +415,7 @@ function parseSettings(raw: unknown, limits: RenderValidationLimits): RenderSett
     videoBitrate,
     quality,
     removeWatermark,
+    browserRender,
     timelineMode,
     renderStartSec,
     renderEndSec,
@@ -697,6 +699,9 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
         maxRenderFps: policy.maxRenderFps,
         maxRenderVideoBitrate: policy.maxRenderVideoBitrate,
       });
+      if (settings.browserRender && request.userRole !== 'admin') {
+        return reply.status(403).send({ error: 'Admin access required' });
+      }
       await resolveProjectImagePaths(settings, request.userId ?? null);
     } catch (err) {
       return reply.status(400).send({ error: String(err) });

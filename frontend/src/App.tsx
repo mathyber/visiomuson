@@ -1335,6 +1335,7 @@ export default function App() {
             renderPreflightCapabilities={renderPreflightCapabilities}
             onExport={handleExport}
             onLocalExport={handleLocalExport}
+            userRole={user?.role ?? 'user'}
             timelineMode={timelineMode}
             onTimelineModeChange={setTimelineMode}
             accountAudioItems={accountAudioItems}

@@ -244,6 +244,7 @@ interface Props {
     removeWatermark: boolean,
     range?: { renderStartSec?: number | null; renderEndSec?: number | null },
   ) => void;
+  userRole?: 'user' | 'admin';
   timelineMode: boolean;
   onTimelineModeChange: (v: boolean) => void;
   /** Logged-in editor: list of account / legacy project audio to attach to the current project */
@@ -280,6 +281,7 @@ function Sidebar({
   renderPreflightCapabilities,
   onExport,
   onLocalExport,
+  userRole = 'user',
   timelineMode,
   onTimelineModeChange,
   accountAudioItems = [],
@@ -614,6 +616,7 @@ function Sidebar({
           onQualityChange={(value) => onRecordQualityChange(value)}
           onExport={onExport}
           onLocalExport={onLocalExport}
+          userRole={userRole}
           disabled={!isFileLoaded}
         />
       </SidebarSection>
