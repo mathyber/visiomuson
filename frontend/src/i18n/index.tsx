@@ -517,6 +517,7 @@ const translations = {
     profileAdminAlertsToggle: 'Send operational alert emails',
     profileAdminAlertsSaved: 'Notification preference saved.',
     settings: 'Settings',
+    userGuide: 'User Guide',
   },
     [LANGS[1]]: {
     loadFile: 'Файл',
@@ -1019,6 +1020,7 @@ const translations = {
     layerTemplateSaveFailed: 'Не удалось сохранить композицию слоев',
     chooseSpectrumStyle: 'Выберите стиль спектра',
     settings: 'Настройки',
+    userGuide: 'Руководство пользователя',
   }
 
 } as const;

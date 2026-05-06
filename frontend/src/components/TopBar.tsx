@@ -75,7 +75,7 @@ export default function TopBar({ onAuthRequest, onShowHotkeys }: TopBarProps) {
       {slot}
 
       <div className="topbar-right">
-        <button className="btn-icon" title="User Guide" onClick={() => navigate('/guide')}>
+        <button className="btn-icon" title={t('userGuide')} onClick={() => navigate('/guide')}>
           <HelpCircle size={15} />
         </button>
         {user?.role === 'admin' && (
