@@ -21,7 +21,7 @@ export default function SidebarToggle({
 
   return (
     <button
-      className={`sidebar-toggle sidebar-toggle--${side}`}
+      className={`sidebar-toggle sidebar-toggle--${side} sidebar-toggle--${isOpen ? 'open' : 'closed'}`}
       onClick={onToggle}
       title={isOpen ? titleWhenOpen : titleWhenClosed}
     >

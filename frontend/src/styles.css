@@ -757,18 +757,22 @@ body {
 }
 
 .sidebar-toggle {
-  flex-shrink: 0;
-  padding: 1px;
-  height: 100%;
+  position: absolute;
+  top: 5px;
+  width: 15px;
+  height: 25px;
+  padding: 0;
   background: var(--surface);
-  border: none;
+  border: 1px solid var(--surface);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--text-dim);
-  transition: background 0.15s, color 0.15s;
-  position: relative;
+  transition: background 0.15s, color 0.15s, transform 0.15s, left 0.22s ease, right 0.22s ease;
+  z-index: 30;
+  left: auto;
+  right: auto;
 }
 
 .sidebar-toggle:hover {
@@ -776,12 +780,30 @@ body {
   color: var(--accent);
 }
 
+.sidebar-toggle--left.sidebar-toggle--open {
+  left: var(--sidebar-w);
+}
+
+.sidebar-toggle--right.sidebar-toggle--open {
+  right: var(--sidebar-w);
+}
+
+.sidebar-toggle--left.sidebar-toggle--closed {
+  left: 0;
+}
+
+.sidebar-toggle--right.sidebar-toggle--closed {
+  right: 0;
+}
+
 .sidebar-toggle--left {
-  border-right: 1px solid var(--border);
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
 }
 
 .sidebar-toggle--right {
-  border-left: 1px solid var(--border);
+  border-top-left-radius: 8px;
+  border-bottom-left-radius: 8px;
 }
 
 #sidebar {
