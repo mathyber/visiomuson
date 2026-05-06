@@ -1,8 +1,8 @@
-﻿# Encoding Rules (UTF-8)
+?# Encoding Rules (UTF-8)
 
 Updated: 2026-04-17
 
-To avoid broken Russian text (`Р...` / `????`) in UI:
+To avoid broken Russian text (`�...` / `????`) in UI:
 
 1. Repository text files must be UTF-8.
 2. Do not recode files through legacy code pages (CP1251/Windows-1252).

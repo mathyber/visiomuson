@@ -1,21 +1,21 @@
-﻿# Visiomuson вЂ” РџРѕР»РЅС‹Р№ СЃРїРёСЃРѕРє С„СѓРЅРєС†РёРѕРЅР°Р»Р° (РґР»СЏ С‚РµСЃС‚РёСЂРѕРІР°РЅРёСЏ)
+?# Visiomuson — Полный список функционала (для тестирования)
 
-> Р”РѕРєСѓРјРµРЅС‚ РѕРїРёСЃС‹РІР°РµС‚ **С‚РµРєСѓС‰РµРµ СЃРѕСЃС‚РѕСЏРЅРёРµ** РїСЂРёР»РѕР¶РµРЅРёСЏ РЅР° РґР°С‚Сѓ 2026-05-03.
-> РСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ РєР°Рє РѕСЃРЅРѕРІР° РґР»СЏ СЂРµРіСЂРµСЃСЃРёРѕРЅРЅРѕРіРѕ С‚РµСЃС‚РёСЂРѕРІР°РЅРёСЏ РїРµСЂРµРґ РІРЅРµСЃРµРЅРёРµРј РЅРѕРІС‹С… РёР·РјРµРЅРµРЅРёР№.
+> Документ описывает **текущее состояние** приложения на дату 2026-05-03.
+> Используется как основа для регрессионного тестирования перед внесением новых изменений.
 
 ---
 
-## 1. РћР±С‰РµРµ РѕРїРёСЃР°РЅРёРµ
+## 1. Общее описание
 
-Visiomuson вЂ” РІРµР±-РїСЂРёР»РѕР¶РµРЅРёРµ РґР»СЏ СЃРѕР·РґР°РЅРёСЏ Р°СѓРґРёРѕСЂРµР°РєС‚РёРІРЅРѕР№ РІРёР·СѓР°Р»РёР·Р°С†РёРё Рё СЌРєСЃРїРѕСЂС‚Р° РІРёРґРµРѕ.
+Visiomuson — веб-приложение для создания аудиореактивной визуализации и экспорта видео.
 
-**РЎС‚РµРє:**
+**Стек:**
 - Frontend: React + TypeScript (Vite)
 - Backend: Fastify + SQLite
-- Shared: СЌС„С„РµРєС‚С‹ Рё СѓС‚РёР»РёС‚С‹, РёСЃРїРѕР»СЊР·СѓСЋС‚СЃСЏ РЅР° РєР»РёРµРЅС‚Рµ Рё СЃРµСЂРІРµСЂРµ
+- Shared: эффекты и утилиты, используются на клиенте и сервере
 
-**РљРѕРЅС‚РµРєСЃС‚С‹ СЂРµРЅРґРµСЂРёРЅРіР° (РІРёР·СѓР°Р» РґРѕР»Р¶РµРЅ СЃРѕРІРїР°РґР°С‚СЊ РјРµР¶РґСѓ СЂРµР¶РёРјР°РјРё):**
-| РљРѕРЅС‚РµРєСЃС‚ | Р¤Р°Р№Р» |
+**Контексты рендеринга (визуал должен совпадать между режимами):**
+| Контекст | Файл |
 |---|---|
 | Live preview (RAF, main thread) | `frontend/src/visualizer/VisualizerEngine.ts` |
 | Local recording (Web Worker) | `frontend/src/visualizer/VisualizerWorker.ts` |
@@ -23,406 +23,406 @@ Visiomuson вЂ” РІРµР±-РїСЂРёР»РѕР¶РµРЅРёРµ РґР�
 
 ---
 
-## 2. UI вЂ” РљРѕРјРїРѕРЅРµРЅС‚С‹ Рё РєРѕРЅС‚СЂРѕР»С‹
+## 2. UI — Компоненты и контролы
 
 ### 2.1 TopBar
-- РќР°Р·РІР°РЅРёРµ РїСЂРѕРµРєС‚Р° (СЂРµРґР°РєС‚РёСЂСѓРµРјРѕРµ)
-- РљРЅРѕРїРєРё: New, Save, Load
-- РЎРїРёСЃРѕРє РїСЂРѕРµРєС‚РѕРІ (dropdown СЃ СѓРґР°Р»РµРЅРёРµРј)
-- РРЅРґРёРєР°С‚РѕСЂ Р°РєС‚РёРІРЅРѕРіРѕ СЂРµРЅРґРµСЂР° РІ С€Р°РїРєРµ (server/local)
-- Popover РїРѕ РєР»РёРєСѓ РЅР° РёРЅРґРёРєР°С‚РѕСЂ: РїСЂРѕРіСЂРµСЃСЃ, РѕС‡РµСЂРµРґСЊ, cancel server job, РїСЂРµРґСѓРїСЂРµР¶РґРµРЅРёРµ РґР»СЏ local render
-- РљРЅРѕРїРєРё auth: Login / Register / Logout
-- Р’С‹Р±РѕСЂ С‚РµРјС‹: `standard`, `light`, `blue`, `ultra-black`
-- Р’С‹Р±РѕСЂ СЏР·С‹РєР°: `EN` / `RU`
-- Р‘Р°РЅРЅРµСЂ demo-СЂРµР¶РёРјР° + РєРЅРѕРїРєР° "Save as my copy" РґР»СЏ РЅРµ-admin РЅР° `/demo-projects/:id`
-- РљРЅРѕРїРєР° `D+ / D-` РґР»СЏ admin РІ TopBar: РїСѓР±Р»РёРєР°С†РёСЏ/СЃРЅСЏС‚РёРµ РїСЂРѕРµРєС‚Р° РІ РєР°С‚Р°Р»РѕРіРµ `/demo-projects`
-- Р’РёРґРёРјС‹Р№ storage-warning Р±Р°РЅРЅРµСЂ РґР»СЏ Р°РІС‚РѕСЂРёР·РѕРІР°РЅРЅРѕРіРѕ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ РїСЂРё РїСЂРёР±Р»РёР¶РµРЅРёРё/РїСЂРµРІС‹С€РµРЅРёРё Р»РёРјРёС‚Р° С…СЂР°РЅРёР»РёС‰Р°
+- Название проекта (редактируемое)
+- Кнопки: New, Save, Load
+- Список проектов (dropdown с удалением)
+- Индикатор активного рендера в шапке (server/local)
+- Popover по клику на индикатор: прогресс, очередь, cancel server job, предупреждение для local render
+- Кнопки auth: Login / Register / Logout
+- Выбор темы: `standard`, `light`, `blue`, `ultra-black`
+- Выбор языка: `EN` / `RU`
+- Баннер demo-режима + кнопка "Save as my copy" для не-admin на `/demo-projects/:id`
+- Кнопка `D+ / D-` для admin в TopBar: публикация/снятие проекта в каталоге `/demo-projects`
+- Видимый storage-warning баннер для авторизованного пользователя при приближении/превышении лимита хранилища
 
 ### 2.2 Sidebar
-**РСЃС‚РѕС‡РЅРёРє Р°СѓРґРёРѕ:**
-- Р—Р°РіСЂСѓР·РєР° С„Р°Р№Р»Р° (drag & drop Рё РєРЅРѕРїРєР°)
-- РњРёРєСЂРѕС„РѕРЅ (toggle)
-- РЎРёСЃС‚РµРјРЅС‹Р№ Р·РІСѓРє вЂ” Display Audio (toggle, С‚РѕР»СЊРєРѕ Chrome/Edge)
+**Источник аудио:**
+- Загрузка файла (drag & drop и кнопка)
+- Микрофон (toggle)
+- Системный звук — Display Audio (toggle, только Chrome/Edge)
 
-**Р’РѕСЃРїСЂРѕРёР·РІРµРґРµРЅРёРµ:**
+**Воспроизведение:**
 - Play / Pause
 - Timeline seek bar
-- РўРµРєСѓС‰РµРµ РІСЂРµРјСЏ / РѕР±С‰Р°СЏ РґР»РёС‚РµР»СЊРЅРѕСЃС‚СЊ
+- Текущее время / общая длительность
 
-**РњР°СЃС‚РµСЂ-Р°СѓРґРёРѕ:**
-- Sensitivity: 0вЂ“3 (РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ 1)
-- Smoothing: 0вЂ“1 (РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ 0.8)
-- Master Volume: 0вЂ“1.5
+**Мастер-аудио:**
+- Sensitivity: 0–3 (по умолчанию 1)
+- Smoothing: 0–1 (по умолчанию 0.8)
+- Master Volume: 0–1.5
 
-**Р’РёР·СѓР°Р»СЊРЅС‹Рµ РЅР°СЃС‚СЂРѕР№РєРё:**
+**Визуальные настройки:**
 - Background color picker
 - Aspect ratio: `16:9`, `4:3`, `1:1`, `21:9`, `9:16`
-- Р“Р»РѕР±Р°Р»СЊРЅС‹Р№ transform canvas
+- Глобальный transform canvas
 
-**РЎР»РѕРё:**
-- РџР°РЅРµР»СЊ СЃР»РѕС‘РІ СЃ drag-and-drop СЃРѕСЂС‚РёСЂРѕРІРєРѕР№
-- Р”РѕР±Р°РІР»РµРЅРёРµ СЃР»РѕС‘РІ: Effect / Image / Text / Shape / Spectrum; С€Р°Р±Р»РѕРЅС‹ РєРѕРјРїРѕР·РёС†РёР№ СЃР»РѕС‘РІ (РµСЃР»Рё РЅР°СЃС‚СЂРѕРµРЅС‹)
-- Р РµРґР°РєС‚РёСЂРѕРІР°РЅРёРµ РєР°Р¶РґРѕРіРѕ СЃР»РѕСЏ
+**Слои:**
+- Панель слоёв с drag-and-drop сортировкой
+- Добавление слоёв: Effect / Image / Text / Shape / Spectrum; шаблоны композиций слоёв (если настроены)
+- Редактирование каждого слоя
 
-**Р—Р°РїРёСЃСЊ:**
-- РљРЅРѕРїРєР° Start/Stop recording
-- РЎС‡С‘С‚С‡РёРє РґР»РёС‚РµР»СЊРЅРѕСЃС‚Рё (MM:SS)
+**Запись:**
+- Кнопка Start/Stop recording
+- Счётчик длительности (MM:SS)
 
 ### 2.3 PlayerBar
 - Play / Pause
-- РќР°Р·РІР°РЅРёРµ С‚СЂРµРєР°
+- Название трека
 - Timeline seek
 - Loop toggle
-- Volume (0вЂ“1.5)
+- Volume (0–1.5)
 - Preview resolution selector
 - Fullscreen
-- РљРЅРѕРїРєР° `?` (HotkeysModal)
+- Кнопка `?` (HotkeysModal)
 
 ### 2.4 CanvasArea
 - Canvas visualizer
 - Drag-over overlay ("Drop audio file here")
-- LayerOverlay РґР»СЏ РёРЅС‚РµСЂР°РєС‚РёРІРЅРѕРіРѕ transform/crop Р°РєС‚РёРІРЅРѕРіРѕ СЃР»РѕСЏ
+- LayerOverlay для интерактивного transform/crop активного слоя
 
 ### 2.5 HotkeysModal
-- РўР°Р±Р»РёС†Р° РіРѕСЂСЏС‡РёС… РєР»Р°РІРёС€ (EN + RU)
-- Р—Р°РєСЂС‹С‚РёРµ: РєРЅРѕРїРєР° РёР»Рё `Escape`
+- Таблица горячих клавиш (EN + RU)
+- Закрытие: кнопка или `Escape`
 
 ### 2.6 AuthModal
-- Р’РєР»Р°РґРєРё Login / Register
-- Р’Р°Р»РёРґР°С†РёСЏ email Рё РїР°СЂРѕР»СЏ (min 8 СЃРёРјРІРѕР»РѕРІ)
+- Вкладки Login / Register
+- Валидация email и пароля (min 8 символов)
 
 ### 2.7 ExportPanel
-- РџРµСЂРµРєР»СЋС‡Р°С‚РµР»СЊ СЂРµР¶РёРјР°: "On This Device" / "Via Server"
-- РќР°СЃС‚СЂРѕР№РєРё СЂР°Р·СЂРµС€РµРЅРёСЏ, FPS, РєР°С‡РµСЃС‚РІР°
-- Р§РµРєР±РѕРєСЃ "Remove watermark"
-- РџРѕРґСЃРєР°Р·РєР° Рѕ Р±Р»РѕРєРёСЂРѕРІРєРµ Р·Р°РїСѓСЃРєР° РЅРѕРІРѕРіРѕ СЌРєСЃРїРѕСЂС‚Р°
-- Preflight РІ UI РЅРѕСЃРёС‚ РїСЂРµРґСѓРїСЂРµРґРёС‚РµР»СЊРЅС‹Р№ С…Р°СЂР°РєС‚РµСЂ Рё РЅРµ Р±Р»РѕРєРёСЂСѓРµС‚ РєРЅРѕРїРєСѓ СЃС‚Р°СЂС‚Р° СЃР°Рј РїРѕ СЃРµР±Рµ
+- Переключатель режима: "On This Device" / "Via Server"
+- Настройки разрешения, FPS, качества
+- Чекбокс "Remove watermark"
+- Подсказка о блокировке запуска нового экспорта
+- Preflight в UI носит предупредительный характер и не блокирует кнопку старта сам по себе
 
 ### 2.8 EffectPickerModal
-- РљР°СЂС‚РѕС‡РєРё СЌС„С„РµРєС‚РѕРІ РёР· `getEffectNamesForRole(role)`: **16** РёРјС‘РЅ РІ `GET /api/config` в†’ `effects`; РІ UI РґР»СЏ РѕР±С‹С‡РЅРѕРіРѕ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ **13** РєР°СЂС‚РѕС‡РµРє (Р±РµР· `adminOnly`), РґР»СЏ admin вЂ” РІСЃРµ 16; Р°РЅРёРјРёСЂРѕРІР°РЅРЅРѕРµ РїСЂРµРІСЊСЋ
-- Selector palette РїСЂРё СЃРѕР·РґР°РЅРёРё
-- РћРїРёСЃР°РЅРёРµ РєР°Р¶РґРѕРіРѕ СЌС„С„РµРєС‚Р°
+- Карточки эффектов из `getEffectNamesForRole(role)`: **16** имён в `GET /api/config` → `effects`; в UI для обычного пользователя **13** карточек (без `adminOnly`), для admin — все 16; анимированное превью
+- Selector palette при создании
+- Описание каждого эффекта
 
 ### 2.9 LayerOverlay
-- Bounding box Р°РєС‚РёРІРЅРѕРіРѕ СЃР»РѕСЏ
-- Handles РґР»СЏ crop (left, right, top, bottom)
+- Bounding box активного слоя
+- Handles для crop (left, right, top, bottom)
 - Drag-to-move
-- Р’РёР·СѓР°Р»СЊРЅС‹Р№ С„РёРґР±СЌРє РІ СЂРµР°Р»СЊРЅРѕРј РІСЂРµРјРµРЅРё
+- Визуальный фидбэк в реальном времени
 
 ### 2.10 App `/app` tabs
-- `РњРѕРё РїСЂРѕРµРєС‚С‹` (`projects`)
-- `My audio` / `РњРѕРё Р°СѓРґРёРѕ` (`my-audio`, РєР»СЋС‡ `tabMyAudio`)
-- `Р РµРЅРґРµСЂС‹` (`renders`)
-- `РџСЂРѕС„РёР»СЊ` (`profile`)
+- `Мои проекты` (`projects`)
+- `My audio` / `Мои аудио` (`my-audio`, ключ `tabMyAudio`)
+- `Рендеры` (`renders`)
+- `Профиль` (`profile`)
 
-РђРґРјРёРЅ-РїР°РЅРµР»СЊ: РѕС‚РґРµР»СЊРЅС‹Р№ РјР°СЂС€СЂСѓС‚ **`/admin`** (С‚РѕР»СЊРєРѕ `role = admin`), РЅРµ РІРєР»Р°РґРєР° РІРЅСѓС‚СЂРё `/app`.
+Админ-панель: отдельный маршрут **`/admin`** (только `role = admin`), не вкладка внутри `/app`.
 
 ### 2.11 Renders page (`/app?tab=renders`)
-- РЎРїРёСЃРѕРє Р°РєС‚РёРІРЅС‹С… (`queued`/`processing`) Рё РіРѕС‚РѕРІС‹С… (`done + hasOutput`) СЂРµРЅРґРµСЂРѕРІ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ
-- РљРѕРјРїР°РєС‚РЅС‹Рµ РєР°СЂС‚РѕС‡РєРё: РјРёРЅРёР°С‚СЋСЂР° СЃР»РµРІР°, РјРµС‚Р°РґР°РЅРЅС‹Рµ Рё РґРµР№СЃС‚РІРёСЏ СЃРїСЂР°РІР°
-- РџР»РµР№СЃС…РѕР»РґРµСЂ СЃ РёРєРѕРЅРєРѕР№ РґР»СЏ СЂРµРЅРґРµСЂРѕРІ Р±РµР· РјРёРЅРёР°С‚СЋСЂС‹
-- Р”Р»СЏ Р°РєС‚РёРІРЅС‹С…: СЃС‚Р°С‚СѓСЃ + progress bar
-- Р”Р»СЏ РіРѕС‚РѕРІС‹С…: Download + Delete file (С‡РµСЂРµР· confirm modal)
-- РџРѕРєР°Р· РѕСЃС‚Р°РІС€РµРіРѕСЃСЏ СЃСЂРѕРєР° С…СЂР°РЅРµРЅРёСЏ С„Р°Р№Р»Р°
-- РРЅС„Рѕ-Р±Р»РѕРє РЅР°Рґ СЃРїРёСЃРєРѕРј: СЃСЂРѕРє С…СЂР°РЅРµРЅРёСЏ, Р°РІС‚РѕРѕР±РЅРѕРІР»РµРЅРёРµ, РїСЂРµРґСѓРїСЂРµР¶РґРµРЅРёРµ РїСЂРѕ СѓРґР°Р»РµРЅРёРµ
-- РђРІС‚РѕРѕР±РЅРѕРІР»РµРЅРёРµ СЃРїРёСЃРєР° (polling)
+- Список активных (`queued`/`processing`) и готовых (`done + hasOutput`) рендеров пользователя
+- Компактные карточки: миниатюра слева, метаданные и действия справа
+- Плейсхолдер с иконкой для рендеров без миниатюры
+- Для активных: статус + progress bar
+- Для готовых: Download + Delete file (через confirm modal)
+- Показ оставшегося срока хранения файла
+- Инфо-блок над списком: срок хранения, автообновление, предупреждение про удаление
+- Автообновление списка (polling)
 
-### 2.12 Profile page (`/app?tab=profile`) вЂ” Storage block
-- РћС‚РѕР±СЂР°Р¶РµРЅРёРµ usage РІ РїСЂРѕС†РµРЅС‚Р°С… + progress bar
-- РћС‚РѕР±СЂР°Р¶РµРЅРёРµ СЃСѓРјРјР°СЂРЅРѕРіРѕ РѕР±СЉС‘РјР°: `used / max`
-- Р”РµС‚Р°Р»РёР·Р°С†РёСЏ РїРѕ РєР°С‚РµРіРѕСЂРёСЏРј:
+### 2.12 Profile page (`/app?tab=profile`) — Storage block
+- Отображение usage в процентах + progress bar
+- Отображение суммарного объёма: `used / max`
+- Детализация по категориям:
   - Project media (audio, images, project thumbnails)
   - Rendered files (output MP4 + render thumbnails)
-  - Reserved for queued renders (Р·Р°СЂРµР·РµСЂРІРёСЂРѕРІР°РЅРЅС‹Р№ РѕР±СЉС‘Рј)
-- РџСЂРµРґСѓРїСЂРµР¶РґРµРЅРёРµ near-limit Рё РѕС‚РґРµР»СЊРЅРѕРµ СЃРѕРѕР±С‰РµРЅРёРµ РїСЂРё exceeded
+  - Reserved for queued renders (зарезервированный объём)
+- Предупреждение near-limit и отдельное сообщение при exceeded
 
 ---
 
-## 3. РЎР»РѕРё вЂ” С‚РёРїС‹ Рё РїРѕР»СЏ
+## 3. Слои — типы и поля
 
-### 3.1 РћР±С‰РёРµ РїРѕР»СЏ (РІСЃРµ СЃР»РѕРё)
-| РџРѕР»Рµ | РўРёРї | Р”РёР°РїР°Р·РѕРЅ |
+### 3.1 Общие поля (все слои)
+| Поле | Тип | Диапазон |
 |---|---|---|
-| `id` | string | вЂ” |
+| `id` | string | — |
 | `layerType` | enum | `effect`, `image`, `text`, `shape` |
-| `visible` | boolean | вЂ” |
-| `opacity` | number | 0вЂ“1 |
+| `visible` | boolean | — |
+| `opacity` | number | 0–1 |
 | `blendMode` | enum | `source-over`, `screen`, `lighter`, `multiply` |
-| `transform` | EffectTransform | СЃРј. 3.6 |
-| `cropLeft` | number | 0вЂ“1 |
-| `cropRight` | number | 0вЂ“1 |
-| `cropTop` | number | 0вЂ“1 |
-| `cropBottom` | number | 0вЂ“1 |
-| `layerSensitivity` | number? | 0.2вЂ“3 (РµСЃР»Рё РЅРµ Р·Р°РґР°РЅ вЂ” РёСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ РіР»РѕР±Р°Р»СЊРЅС‹Р№) |
-| `layerSmoothing` | number? | 0вЂ“0.99 (РµСЃР»Рё РЅРµ Р·Р°РґР°РЅ вЂ” РёСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ РіР»РѕР±Р°Р»СЊРЅС‹Р№) |
-| `startTime` | number? | СЃРµРєСѓРЅРґС‹ РѕС‚ РЅР°С‡Р°Р»Р° Р°СѓРґРёРѕ (null = Р±РµР· РѕРіСЂР°РЅРёС‡РµРЅРёСЏ) |
-| `endTime` | number? | СЃРµРєСѓРЅРґС‹ (null = Р±РµР· РѕРіСЂР°РЅРёС‡РµРЅРёСЏ) |
+| `transform` | EffectTransform | см. 3.6 |
+| `cropLeft` | number | 0–1 |
+| `cropRight` | number | 0–1 |
+| `cropTop` | number | 0–1 |
+| `cropBottom` | number | 0–1 |
+| `layerSensitivity` | number? | 0.2–3 (если не задан — используется глобальный) |
+| `layerSmoothing` | number? | 0–0.99 (если не задан — используется глобальный) |
+| `startTime` | number? | секунды от начала аудио (null = без ограничения) |
+| `endTime` | number? | секунды (null = без ограничения) |
 
 ### 3.2 Effect layer (`layerType: 'effect'`)
-| РџРѕР»Рµ | РўРёРї |
+| Поле | Тип |
 |---|---|
-| `effect` | EffectName (Р±РµСЂС‘С‚СЃСЏ РёР· `shared/effects/registry.ts`) |
+| `effect` | EffectName (берётся из `shared/effects/registry.ts`) |
 | `palette` | string |
 | `customPalette` | string[] (hex) |
-| `effectParams` | Record<string, unknown> (РїР°СЂР°РјРµС‚СЂС‹ РєРѕРЅРєСЂРµС‚РЅРѕРіРѕ СЌС„С„РµРєС‚Р°) |
+| `effectParams` | Record<string, unknown> (параметры конкретного эффекта) |
 
 ### 3.3 Image layer (`layerType: 'image'`)
-| РџРѕР»Рµ | РўРёРї | РћРїРёСЃР°РЅРёРµ |
+| Поле | Тип | Описание |
 |---|---|---|
-| `imageDataUrl` | string | data URL (base64) РёР»Рё `/api/projects/:id/images/:file` |
-| `imageName` | string | РёРјСЏ С„Р°Р№Р»Р° |
+| `imageDataUrl` | string | data URL (base64) или `/api/projects/:id/images/:file` |
+| `imageName` | string | имя файла |
 | `fit` | enum | `contain`, `cover`, `fill`, `none` |
-| `pulse` | boolean | РїСѓР»СЊСЃР°С†РёСЏ СЃ СЌРЅРµСЂРіРёРµР№ |
-| `pulseIntensity` | number | 0вЂ“1 |
+| `pulse` | boolean | пульсация с энергией |
+| `pulseIntensity` | number | 0–1 |
 
-РћРіСЂР°РЅРёС‡РµРЅРёСЏ РёР·РѕР±СЂР°Р¶РµРЅРёР№:
-- РњР°РєСЃ. СЂР°Р·РјРµСЂ: 5 MB
-- РђРІС‚РѕРјР°С‚РёС‡РµСЃРєРѕРµ СЃР¶Р°С‚РёРµ (WebP в†’ PNG), РЅРµСЃРєРѕР»СЊРєРѕ РёС‚РµСЂР°С†РёР№
-- РњР°РєСЃ. СЂР°Р·СЂРµС€РµРЅРёРµ РїРѕСЃР»Рµ СЃР¶Р°С‚РёСЏ: 4096 в†’ 1024px
+Ограничения изображений:
+- Макс. размер: 5 MB
+- Автоматическое сжатие (WebP → PNG), несколько итераций
+- Макс. разрешение после сжатия: 4096 → 1024px
 
 ### 3.4 Text layer (`layerType: 'text'`)
-| РџРѕР»Рµ | РўРёРї | РћРїРёСЃР°РЅРёРµ |
+| Поле | Тип | Описание |
 |---|---|---|
-| `text` | string | СЃРѕРґРµСЂР¶РёРјРѕРµ |
-| `fontFamily` | string | С€СЂРёС„С‚ |
-| `fontSize` | number | РІ "1080p units" |
+| `text` | string | содержимое |
+| `fontFamily` | string | шрифт |
+| `fontSize` | number | в "1080p units" |
 | `fontWeight` | enum | `normal`, `bold` |
 | `fontStyle` | enum | `normal`, `italic` |
 | `textColor` | string | hex |
 | `textDecoration` | enum | `none`, `underline`, `line-through` |
-| `textStrokeEnabled` | boolean | вЂ” |
+| `textStrokeEnabled` | boolean | — |
 | `textStrokeColor` | string | hex |
-| `textStrokeOpacity` | number | 0вЂ“1 |
-| `textStrokeWidth` | number | px РІ 1080p units |
+| `textStrokeOpacity` | number | 0–1 |
+| `textStrokeWidth` | number | px в 1080p units |
 | `textAlign` | enum | `left`, `center`, `right` |
-| `pulse` | boolean | РїСѓР»СЊСЃР°С†РёСЏ СЃ СЌРЅРµСЂРіРёРµР№ |
-| `pulseIntensity` | number | 0вЂ“1 |
+| `pulse` | boolean | пульсация с энергией |
+| `pulseIntensity` | number | 0–1 |
 
 ### 3.5 Shape layer (`layerType: 'shape'`)
-| РџРѕР»Рµ | РўРёРї | РћРїРёСЃР°РЅРёРµ |
+| Поле | Тип | Описание |
 |---|---|---|
 | `shapeKind` | enum | `rect`, `ellipse`, `line`, `polygon` |
 | `shapeStyle.renderMode` | enum | `fill`, `stroke`, `fill+stroke` |
 | `shapeStyle.fillColor` | string | hex |
-| `shapeStyle.fillOpacity` | number | 0вЂ“1 |
+| `shapeStyle.fillOpacity` | number | 0–1 |
 | `shapeStyle.strokeColor` | string | hex |
-| `shapeStyle.strokeOpacity` | number | 0вЂ“1 |
-| `shapeStyle.strokeWidth` | number | px РІ 1080p units |
-| `shapeGeometry.width` | number | РІ % РѕС‚ РєР°РЅРІР°СЃР° |
-| `shapeGeometry.height` | number | РІ % РѕС‚ РєР°РЅРІР°СЃР° |
-| `shapeGeometry.cornerRadius` | number | РІ % РѕС‚ РјРёРЅРёРјР°Р»СЊРЅРѕР№ СЃС‚РѕСЂРѕРЅС‹ |
-| `shapeGeometry.sides` | number | 3вЂ“12 (РґР»СЏ polygon) |
+| `shapeStyle.strokeOpacity` | number | 0–1 |
+| `shapeStyle.strokeWidth` | number | px в 1080p units |
+| `shapeGeometry.width` | number | в % от канваса |
+| `shapeGeometry.height` | number | в % от канваса |
+| `shapeGeometry.cornerRadius` | number | в % от минимальной стороны |
+| `shapeGeometry.sides` | number | 3–12 (для polygon) |
 | `shapeGeometry.lineCap` | enum | `butt`, `round`, `square` |
 | `shapeRepeat.distributionMode` | enum | `single`, `repeat` |
-| `shapeRepeat.repeatCount` | number | 1вЂ“200 |
+| `shapeRepeat.repeatCount` | number | 1–200 |
 | `shapeRepeat.layout` | enum | `grid`, `radial` |
-| `shapeRepeat.gapX` / `shapeRepeat.gapY` | number | С€Р°Рі СЃРµС‚РєРё, % |
-| `shapeRepeat.radialRadius` | number | СЂР°РґРёСѓСЃ, % |
-| `shapeRepeat.radialStartAngle` | number | СѓРіРѕР» РІ РіСЂР°РґСѓСЃР°С… |
-| `shapeRepeat.jitter` | number | 0вЂ“1 |
-| `shapeRepeat.autoFitToCanvas` | boolean | Р°РІС‚Рѕ-РІРїРёСЃС‹РІР°РЅРёРµ РїРѕРІС‚РѕСЂРѕРІ |
-| `shapeRepeat.seed` | number | seed РґР»СЏ РґРµС‚РµСЂРјРёРЅРёСЂРѕРІР°РЅРЅРѕРіРѕ jitter |
+| `shapeRepeat.gapX` / `shapeRepeat.gapY` | number | шаг сетки, % |
+| `shapeRepeat.radialRadius` | number | радиус, % |
+| `shapeRepeat.radialStartAngle` | number | угол в градусах |
+| `shapeRepeat.jitter` | number | 0–1 |
+| `shapeRepeat.autoFitToCanvas` | boolean | авто-вписывание повторов |
+| `shapeRepeat.seed` | number | seed для детерминированного jitter |
 | `shapeAudio.pulseMode` | enum | `none`, `scale`, `strokeWidth`, `fillOpacity` |
-| `shapeAudio.pulseAmount` | number | 0вЂ“2 |
+| `shapeAudio.pulseAmount` | number | 0–2 |
 
-### 3.6 Transform (РЅР° РєР°Р¶РґС‹Р№ СЃР»РѕР№ Рё РіР»РѕР±Р°Р»СЊРЅРѕ)
-| РџРѕР»Рµ | Р”РёР°РїР°Р·РѕРЅ |
+### 3.6 Transform (на каждый слой и глобально)
+| Поле | Диапазон |
 |---|---|
-| `rotation` | 0вЂ“360В° |
+| `rotation` | 0–360° |
 | `mirrorX` | boolean |
 | `mirrorY` | boolean |
-| `offsetX` | в€’100 вЂ¦ +100 (% half-width) |
-| `offsetY` | в€’100 вЂ¦ +100 (% half-height) |
-| `scale` | 0.25вЂ“4 |
-| `scaleX` | 0.25вЂ“4 |
-| `scaleY` | 0.25вЂ“4 |
+| `offsetX` | −100 … +100 (% half-width) |
+| `offsetY` | −100 … +100 (% half-height) |
+| `scale` | 0.25–4 |
+| `scaleX` | 0.25–4 |
+| `scaleY` | 0.25–4 |
 
 ---
 
-## 4. Р’РёР·СѓР°Р»СЊРЅС‹Рµ СЃР»РѕРё: СЌС„С„РµРєС‚С‹ Рё СЃРїРµРєС‚СЂС‹
+## 4. Визуальные слои: эффекты и спектры
 
-РЎРїРµРєС‚СЂС‹ (`layerType: 'spectrum'`) РІС‹РЅРµСЃРµРЅС‹ РѕС‚РґРµР»СЊРЅРѕ РѕС‚ СЌС„С„РµРєС‚РѕРІ (`layerType: 'effect'`). РћР±С‰РёРµ РЅР°СЃС‚СЂРѕР№РєРё С‡Р°СЃС‚РѕС‚РЅРѕР№ РѕР±СЂР°Р±РѕС‚РєРё Р¶РёРІСѓС‚ РІ `spectrumCommon` / `effectSpectrumCommon`, Р° РїР°СЂР°РјРµС‚СЂС‹ РєРѕРЅРєСЂРµС‚РЅРѕР№ СЂРµР°Р»РёР·Р°С†РёРё вЂ” РІ `spectrumParams` / `effectParams`.
+Спектры (`layerType: 'spectrum'`) вынесены отдельно от эффектов (`layerType: 'effect'`). Общие настройки частотной обработки живут в `spectrumCommon` / `effectSpectrumCommon`, а параметры конкретной реализации — в `spectrumParams` / `effectParams`.
 
 ### 4.1 Spectrum styles
 
-| ID | РќР°Р·РІР°РЅРёРµ | Р РµР°РіРёСЂСѓРµС‚ РЅР° | Stateful | РџР°СЂР°РјРµС‚СЂС‹ |
+| ID | Название | Реагирует на | Stateful | Параметры |
 |---|---|---|---|---|
-| `bars` | Spectrum Bars | octaveBands, bass/mid/treble | РЅРµС‚ | `spectrumCommon`; `spectrumParams`: barDensity, mirrorBars, cornerRadius |
-| `circular` | Circular Spectrum | octaveBands (radial, mirrored) | РЅРµС‚ | `spectrumCommon`; `spectrumParams`: rotate |
-| `studio` | Spectrum | octaveBands, spectralCentroid, energy, beat | С‡Р°СЃС‚РёС‡РЅРѕ stateful РІРЅСѓС‚СЂРё renderer instance | `spectrumCommon`; `spectrumParams`: layout, renderMode, sampleCount, mirror, glow, peak hold, smoothing, color mapping |
-| `radialLineSpectrum` | Radial Line Spectrum | octaveBands | С‡Р°СЃС‚РёС‡РЅРѕ stateful С‡РµСЂРµР· `studio` | preset РЅР° Р±Р°Р·Рµ `studio`: РЅР°СЃС‚СЂРѕР№РєРё Р·Р°С„РёРєСЃРёСЂРѕРІР°РЅС‹ С‡РµСЂРµР· `paramsDefaults` / `hiddenParams` |
-| `radialAreaSpectrum` | Radial Area Spectrum | octaveBands | С‡Р°СЃС‚РёС‡РЅРѕ stateful С‡РµСЂРµР· `studio` | preset РЅР° Р±Р°Р·Рµ `studio`: РЅР°СЃС‚СЂРѕР№РєРё Р·Р°С„РёРєСЃРёСЂРѕРІР°РЅС‹ С‡РµСЂРµР· `paramsDefaults` / `hiddenParams` |
-| `radialPointSpectrum` | Radial Point Spectrum | octaveBands | С‡Р°СЃС‚РёС‡РЅРѕ stateful С‡РµСЂРµР· `studio` | preset РЅР° Р±Р°Р·Рµ `studio`: РЅР°СЃС‚СЂРѕР№РєРё Р·Р°С„РёРєСЃРёСЂРѕРІР°РЅС‹ С‡РµСЂРµР· `paramsDefaults` / `hiddenParams` |
+| `bars` | Spectrum Bars | octaveBands, bass/mid/treble | нет | `spectrumCommon`; `spectrumParams`: barDensity, mirrorBars, cornerRadius |
+| `circular` | Circular Spectrum | octaveBands (radial, mirrored) | нет | `spectrumCommon`; `spectrumParams`: rotate |
+| `studio` | Spectrum | octaveBands, spectralCentroid, energy, beat | частично stateful внутри renderer instance | `spectrumCommon`; `spectrumParams`: layout, renderMode, sampleCount, mirror, glow, peak hold, smoothing, color mapping |
+| `radialLineSpectrum` | Radial Line Spectrum | octaveBands | частично stateful через `studio` | preset на базе `studio`: настройки зафиксированы через `paramsDefaults` / `hiddenParams` |
+| `radialAreaSpectrum` | Radial Area Spectrum | octaveBands | частично stateful через `studio` | preset на базе `studio`: настройки зафиксированы через `paramsDefaults` / `hiddenParams` |
+| `radialPointSpectrum` | Radial Point Spectrum | octaveBands | частично stateful через `studio` | preset на базе `studio`: настройки зафиксированы через `paramsDefaults` / `hiddenParams` |
 
 ### 4.2 Effects
 
-| ID | РќР°Р·РІР°РЅРёРµ | Р РµР°РіРёСЂСѓРµС‚ РЅР° | Stateful | РџР°СЂР°РјРµС‚СЂС‹ |
+| ID | Название | Реагирует на | Stateful | Параметры |
 |---|---|---|---|---|
-| `waveform` | Waveform | waveform array | РЅРµС‚ | lineWidth |
-| `neongrid` | Neon Grid | energy, beat | РЅРµС‚ | вЂ” |
-| `hypnovortex` | Hypno Vortex | spectralCentroid, beatStrength | РґР° | rotationSpeed |
-| `colorsmoke` | Color Glints | spectralFlux, energy | РґР° | seed |
-| `fire` | Fire | energy, bass | РґР° | вЂ” |
-| `tunnelribbons` | Tunnel Ribbons | energy, presence | РґР° | вЂ” |
-| `aurorabloom` | Aurora Bloom | energy, spectral | РґР° | вЂ” |
-| `neonorbital` | Neon Orbital | energy, beat | РґР° | ringsCount |
-| `heartpulse` | Heart Pulse | feltImpact, beat/front impulse, octaveBands | РґР° | `effectSpectrumCommon`; `effectParams`: lineWidth, glowStrength, minSize, spectrumMass, beatStrength |
-| `pulsehalo` | Pulse Halo | octaveBands (mirrored radial halo) | РґР° | `effectSpectrumCommon`; `effectParams`: diskSize, glowStrength, colorSplit |
-| `beatgradientmirror` | Beat Gradient Mirror | beatStrength, beatPhase | РґР° | angle |
-| `paletteblink` | Palette Blink | beat / hit events | РґР° | style, angle, flashDurationMs, cycleColors |
-| `randomshapes` | Random Shapes | energy, beat, onset / СЃРїРµРєС‚СЂР°Р»СЊРЅС‹Рµ РїРѕР»СЏ (РїР°СЂР°РјРµС‚СЂРёР·СѓРµС‚СЃСЏ) | РґР° | `effectParams` (СЃРј. СЃС…РµРјСѓ РІ СЂРµРµСЃС‚СЂРµ) |
-| `renderdiagnostics` | Render Diagnostics | РІСЃРµ РїРѕР»СЏ | РЅРµС‚ | вЂ” (`adminOnly`) |
-| `testeffect` | Test Effect | РІСЃРµ РїРѕР»СЏ | РЅРµС‚ | вЂ” (`adminOnly`) |
-| `audiofields` | Audio Fields Demo | РІСЃРµ РїРѕР»СЏ (РѕС‚Р»Р°РґРѕС‡РЅС‹Р№) | РЅРµС‚ | вЂ” (`adminOnly`) |
+| `waveform` | Waveform | waveform array | нет | lineWidth |
+| `neongrid` | Neon Grid | energy, beat | нет | — |
+| `hypnovortex` | Hypno Vortex | spectralCentroid, beatStrength | да | rotationSpeed |
+| `colorsmoke` | Color Glints | spectralFlux, energy | да | seed |
+| `fire` | Fire | energy, bass | да | — |
+| `tunnelribbons` | Tunnel Ribbons | energy, presence | да | — |
+| `aurorabloom` | Aurora Bloom | energy, spectral | да | — |
+| `neonorbital` | Neon Orbital | energy, beat | да | ringsCount |
+| `heartpulse` | Heart Pulse | feltImpact, beat/front impulse, octaveBands | да | `effectSpectrumCommon`; `effectParams`: lineWidth, glowStrength, minSize, spectrumMass, beatStrength |
+| `pulsehalo` | Pulse Halo | octaveBands (mirrored radial halo) | да | `effectSpectrumCommon`; `effectParams`: diskSize, glowStrength, colorSplit |
+| `beatgradientmirror` | Beat Gradient Mirror | beatStrength, beatPhase | да | angle |
+| `paletteblink` | Palette Blink | beat / hit events | да | style, angle, flashDurationMs, cycleColors |
+| `randomshapes` | Random Shapes | energy, beat, onset / спектральные поля (параметризуется) | да | `effectParams` (см. схему в реестре) |
+| `renderdiagnostics` | Render Diagnostics | все поля | нет | — (`adminOnly`) |
+| `testeffect` | Test Effect | все поля | нет | — (`adminOnly`) |
+| `audiofields` | Audio Fields Demo | все поля (отладочный) | нет | — (`adminOnly`) |
 
 ---
 
-## 5. РџР°Р»РёС‚СЂС‹
+## 5. Палитры
 
-**6 РІСЃС‚СЂРѕРµРЅРЅС‹С…:**
+**6 встроенных:**
 - `neon`, `ocean`, `fire`, `forest`, `synthwave`, `mono`
 
-**РљР°СЃС‚РѕРјРЅР°СЏ РїР°Р»РёС‚СЂР°:** РїСЂРѕРёР·РІРѕР»СЊРЅС‹Р№ РјР°СЃСЃРёРІ hex-С†РІРµС‚РѕРІ (СЃРѕР·РґР°С‘С‚СЃСЏ РІ UI).
+**Кастомная палитра:** произвольный массив hex-цветов (создаётся в UI).
 
-**РЎРµСЂРІРµСЂ** РјРѕР¶РµС‚ РїСЂРµРґРѕСЃС‚Р°РІР»СЏС‚СЊ РґРѕРїРѕР»РЅРёС‚РµР»СЊРЅС‹Рµ РїР°Р»РёС‚СЂС‹ С‡РµСЂРµР· `GET /api/config`.
+**Сервер** может предоставлять дополнительные палитры через `GET /api/config`.
 
 ---
 
-## 6. РђСѓРґРёРѕ РґР°РЅРЅС‹Рµ (AudioData)
+## 6. Аудио данные (AudioData)
 
-### Р§Р°СЃС‚РѕС‚РЅС‹Р№ Р°РЅР°Р»РёР·
-| РџРѕР»Рµ | РћРїРёСЃР°РЅРёРµ |
+### Частотный анализ
+| Поле | Описание |
 |---|---|
-| `frequencies` | FFT-СЃРїРµРєС‚СЂ РїРѕ bin-Р°Рј, 0вЂ“1; СЃС‹СЂРѕР№ СЃРїРµРєС‚СЂР°Р»СЊРЅС‹Р№ РјР°СЃСЃРёРІ РґР»СЏ С‚РµС…РЅРёС‡РµСЃРєРёС… Рё РєР°СЃС‚РѕРјРЅС‹С… СЌС„С„РµРєС‚РѕРІ |
-| `octaveBands` | 30 РїРѕР»РѕСЃ 1/3 РѕРєС‚Р°РІС‹, 20 Hz вЂ“ 20 kHz; РјСѓР·С‹РєР°Р»СЊРЅРѕ СЃРіСЂСѓРїРїРёСЂРѕРІР°РЅРЅС‹Р№ СЃРїРµРєС‚СЂ РїРѕ РјРѕС‚РёРІР°Рј audioMotion |
+| `frequencies` | FFT-спектр по bin-ам, 0–1; сырой спектральный массив для технических и кастомных эффектов |
+| `octaveBands` | 30 полос 1/3 октавы, 20 Hz – 20 kHz; музыкально сгруппированный спектр по мотивам audioMotion |
 | `waveform` | 256 samples |
-| `bass`, `mid`, `treble` | С‡Р°СЃС‚РѕС‚РЅС‹Рµ РїРѕР»РѕСЃС‹ 0вЂ“1 |
-| `subBass` | 20вЂ“60 Hz (kick drum) |
-| `presence` | 2вЂ“5 kHz (РІРѕРєР°Р»/РіРёС‚Р°СЂР°) |
-| `air` | 10+ kHz (С‚Р°СЂРµР»РєРё) |
+| `bass`, `mid`, `treble` | частотные полосы 0–1 |
+| `subBass` | 20–60 Hz (kick drum) |
+| `presence` | 2–5 kHz (вокал/гитара) |
+| `air` | 10+ kHz (тарелки) |
 
-**Р—Р°РјРµС‡Р°РЅРёРµ РїРѕ СЃРїРµРєС‚СЂСѓ:** `frequencies` Рё `octaveBands` СЃСѓС‰РµСЃС‚РІСѓСЋС‚ РїР°СЂР°Р»Р»РµР»СЊРЅРѕ.
-- `frequencies` Р»СѓС‡С€Рµ РїРѕРґС…РѕРґРёС‚ РґР»СЏ РЅРёР·РєРѕСѓСЂРѕРІРЅРµРІС‹С… FFT-СЌС„С„РµРєС‚РѕРІ, РіРґРµ РЅСѓР¶РЅР° РґРµС‚Р°Р»РёР·Р°С†РёСЏ РїРѕ bin-Р°Рј.
-- `octaveBands` Р»СѓС‡С€Рµ РїРѕРґС…РѕРґРёС‚ РґР»СЏ РјСѓР·С‹РєР°Р»СЊРЅС‹С… РІРёР·СѓР°Р»РёР·Р°С†РёР№: СЃС‚РѕР»Р±С†С‹, СЂР°РґРёР°Р»СЊРЅС‹Рµ СЃРїРµРєС‚СЂС‹, halo-С„РѕСЂРјС‹.
-- РќРѕРІС‹Рµ СЃРїРµРєС‚СЂР°Р»СЊРЅС‹Рµ СЌС„С„РµРєС‚С‹ РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ РґРѕР»Р¶РЅС‹ РѕРїРёСЂР°С‚СЊСЃСЏ РЅР° `octaveBands`, Р° `frequencies` РёСЃРїРѕР»СЊР·РѕРІР°С‚СЊ С‚РѕР»СЊРєРѕ РєРѕРіРґР° РґРµР№СЃС‚РІРёС‚РµР»СЊРЅРѕ РЅСѓР¶РЅР° Р±РѕР»РµРµ вЂњСЃС‹СЂР°СЏвЂќ РіРµРѕРјРµС‚СЂРёСЏ.
+**Замечание по спектру:** `frequencies` и `octaveBands` существуют параллельно.
+- `frequencies` лучше подходит для низкоуровневых FFT-эффектов, где нужна детализация по bin-ам.
+- `octaveBands` лучше подходит для музыкальных визуализаций: столбцы, радиальные спектры, halo-формы.
+- Новые спектральные эффекты по умолчанию должны опираться на `octaveBands`, а `frequencies` использовать только когда действительно нужна более “сырая” геометрия.
 
-### РЎРїРµРєС‚СЂР°Р»СЊРЅС‹Рµ РґРµСЃРєСЂРёРїС‚РѕСЂС‹
-| РџРѕР»Рµ | РћРїРёСЃР°РЅРёРµ |
+### Спектральные дескрипторы
+| Поле | Описание |
 |---|---|
-| `spectralCentroid` | С†РµРЅС‚СЂ С‚СЏР¶РµСЃС‚Рё СЃРїРµРєС‚СЂР° 0вЂ“1 |
-| `spectralFlux` | СЃРєРѕСЂРѕСЃС‚СЊ РёР·РјРµРЅРµРЅРёСЏ СЃРїРµРєС‚СЂР° 0вЂ“1 |
-| `spectralRolloff` | РїРѕСЂРѕРі 85% СЌРЅРµСЂРіРёРё СЃРїРµРєС‚СЂР° 0вЂ“1 |
-| `spectralRolloffHz` | С‚Рѕ Р¶Рµ РІ Hz |
-| `spectralFlatness` | РїР»РѕСЃРєРѕСЃС‚СЊ СЃРїРµРєС‚СЂР° 0вЂ“1 |
-| `spectralSpread` | С€РёСЂРёРЅР° СЂР°СЃРїСЂРµРґРµР»РµРЅРёСЏ 0вЂ“1 |
-| `spectralSkewness` | Р°СЃРёРјРјРµС‚СЂРёСЏ СЃРїРµРєС‚СЂР° |
-| `spectralKurtosis` | СЌРєСЃС†РµСЃСЃ (РѕСЃС‚СЂРѕРєРѕРЅРµС‡РЅРѕСЃС‚СЊ) СЃРїРµРєС‚СЂР° |
+| `spectralCentroid` | центр тяжести спектра 0–1 |
+| `spectralFlux` | скорость изменения спектра 0–1 |
+| `spectralRolloff` | порог 85% энергии спектра 0–1 |
+| `spectralRolloffHz` | то же в Hz |
+| `spectralFlatness` | плоскость спектра 0–1 |
+| `spectralSpread` | ширина распределения 0–1 |
+| `spectralSkewness` | асимметрия спектра |
+| `spectralKurtosis` | эксцесс (остроконечность) спектра |
 
-### Р”РёРЅР°РјРёРєР°
-| РџРѕР»Рµ | РћРїРёСЃР°РЅРёРµ |
+### Динамика
+| Поле | Описание |
 |---|---|
-| `energy` | RMS 0вЂ“1 |
-| `energySmoothed` | РјРµРґР»РµРЅРЅС‹Р№ RMS ~200ms |
-| `energySlope` | РґРµР»СЊС‚Р° СЃРіР»Р°Р¶РµРЅРЅРѕР№ СЌРЅРµСЂРіРёРё |
+| `energy` | RMS 0–1 |
+| `energySmoothed` | медленный RMS ~200ms |
+| `energySlope` | дельта сглаженной энергии |
 | `crestFactor` | peak / RMS |
-| `loudnessDb` | RMS РІ dBFS |
-| `dynamicRangeDb` | crest factor РІ dB |
+| `loudnessDb` | RMS в dBFS |
+| `dynamicRangeDb` | crest factor в dB |
 
-### Р РёС‚Рј Рё Р±РёС‚С‹
-| РџРѕР»Рµ | РћРїРёСЃР°РЅРёРµ |
+### Ритм и биты
+| Поле | Описание |
 |---|---|
 | `isBeat` | boolean |
-| `bpm` | РѕС†РµРЅРѕС‡РЅС‹Р№ BPM |
-| `beatStrength` | 0вЂ“1 |
+| `bpm` | оценочный BPM |
+| `beatStrength` | 0–1 |
 | `timeSinceLastBeat` | ms |
-| `beatPhase` | 0вЂ“1 (С„Р°Р·Р° РІРЅСѓС‚СЂРё СѓРґР°СЂР°) |
-| `beatConfidence` | СѓРІРµСЂРµРЅРЅРѕСЃС‚СЊ РґРµС‚РµРєС‚РѕСЂР° 0вЂ“1 |
-| `tempoStability` | СЃС‚Р°Р±РёР»СЊРЅРѕСЃС‚СЊ С‚РµРјРїР° 0вЂ“1 |
-| `transientRate` | С‡Р°СЃС‚РѕС‚Р° С‚СЂР°РЅР·РёРµРЅС‚РѕРІ 0вЂ“1 |
+| `beatPhase` | 0–1 (фаза внутри удара) |
+| `beatConfidence` | уверенность детектора 0–1 |
+| `tempoStability` | стабильность темпа 0–1 |
+| `transientRate` | частота транзиентов 0–1 |
 
-### Р’С‹СЃРѕС‚Р° С‚РѕРЅР°
-| РџРѕР»Рµ | РћРїРёСЃР°РЅРёРµ |
+### Высота тона
+| Поле | Описание |
 |---|---|
-| `pitchHz` | РѕСЃРЅРѕРІРЅР°СЏ С‡Р°СЃС‚РѕС‚Р° РІ Hz (0 = РЅРµРёР·РІРµСЃС‚РЅРѕ) |
-| `pitchClass` | 0вЂ“11 (C..B), в€’1 = РЅРµРёР·РІРµСЃС‚РЅРѕ |
-| `pitchConfidence` | 0вЂ“1 (РїРёРє Р°РІС‚РѕРєРѕСЂСЂРµР»СЏС†РёРё) |
-| `tonalRatio` | С‚РѕРЅР°Р»СЊРЅРѕСЃС‚СЊ 0вЂ“1 |
-| `noiseRatio` | С€СѓРјРѕРІР°СЏ СЃРѕСЃС‚Р°РІР»СЏСЋС‰Р°СЏ 0вЂ“1 |
+| `pitchHz` | основная частота в Hz (0 = неизвестно) |
+| `pitchClass` | 0–11 (C..B), −1 = неизвестно |
+| `pitchConfidence` | 0–1 (пик автокорреляции) |
+| `tonalRatio` | тональность 0–1 |
+| `noiseRatio` | шумовая составляющая 0–1 |
 
-### РРЅСЃС‚СЂСѓРјРµРЅС‚Р°Р»СЊРЅС‹Рµ РїРѕР»РѕСЃС‹
-| РџРѕР»Рµ | РћРїРёСЃР°РЅРёРµ |
+### Инструментальные полосы
+| Поле | Описание |
 |---|---|
-| `kick` | 40вЂ“120 Hz |
-| `snare` | ~180вЂ“2500 Hz |
-| `hat` | ~6вЂ“12 kHz |
-| `onsetStrength` | СЃРёР»Р° Р°С‚Р°РєРё 0вЂ“1 |
+| `kick` | 40–120 Hz |
+| `snare` | ~180–2500 Hz |
+| `hat` | ~6–12 kHz |
+| `onsetStrength` | сила атаки 0–1 |
 
-### РџСЂРѕС‡РµРµ
-| РџРѕР»Рµ | РћРїРёСЃР°РЅРёРµ |
+### Прочее
+| Поле | Описание |
 |---|---|
-| `novelty` | 0вЂ“1 (РїСЂРёР·РЅР°Рє СЃРјРµРЅС‹ СЃРµРєС†РёРё) |
-| `deltaTime` | СЃРµРєСѓРЅРґ РЅР° РєР°РґСЂ (1/fps) |
+| `novelty` | 0–1 (признак смены секции) |
+| `deltaTime` | секунд на кадр (1/fps) |
 
 ---
 
-## 7. Р’РѕСЃРїСЂРѕРёР·РІРµРґРµРЅРёРµ Р°СѓРґРёРѕ
+## 7. Воспроизведение аудио
 
-| Р¤СѓРЅРєС†РёСЏ | РћРїРёСЃР°РЅРёРµ |
+| Функция | Описание |
 |---|---|
-| Р—Р°РіСЂСѓР·РєР° С„Р°Р№Р»Р° | mp3, wav, flac, ogg Рё РґСЂ. |
-| РњРёРєСЂРѕС„РѕРЅ | getUserMedia, echo cancellation |
-| Display audio | Screen Capture API (С‚РѕР»СЊРєРѕ Chrome/Edge) |
+| Загрузка файла | mp3, wav, flac, ogg и др. |
+| Микрофон | getUserMedia, echo cancellation |
+| Display audio | Screen Capture API (только Chrome/Edge) |
 | Play / Pause | Web Audio API |
-| Seek | РїСЂРѕРёР·РІРѕР»СЊРЅР°СЏ РїРѕР·РёС†РёСЏ |
-| Volume | 0вЂ“1.5 |
+| Seek | произвольная позиция |
+| Volume | 0–1.5 |
 | Loop | toggle |
 
 ---
 
-## 8. Р—Р°РїРёСЃСЊ Рё СЌРєСЃРїРѕСЂС‚
+## 8. Запись и экспорт
 
 ### 8.1 Live Recording
-- Р—Р°РїРёСЃС‹РІР°РµС‚ canvas + Р°СѓРґРёРѕ С‡РµСЂРµР· MediaRecorder
-- РЎС‚Р°СЂС‚/СЃС‚РѕРї: РєРЅРѕРїРєР° РІ UI РёР»Рё РєР»Р°РІРёС€Р° `R`
-- РЎРєР°С‡РёРІР°РµС‚СЃСЏ РєР°Рє РІРёРґРµРѕС„Р°Р№Р»
+- Записывает canvas + аудио через MediaRecorder
+- Старт/стоп: кнопка в UI или клавиша `R`
+- Скачивается как видеофайл
 
 ### 8.2 Local Export (WebCodecs)
-- РўРѕР»СЊРєРѕ Chrome 94+ / Edge
+- Только Chrome 94+ / Edge
 - FPS: 30, 60, 120
-- Р Р°Р·СЂРµС€РµРЅРёСЏ: screen, 720p, 1080p, 1440p, 4K
+- Разрешения: screen, 720p, 1080p, 1440p, 4K
 - Quality: auto, high, ultra
-- РќРµРѕР±СЏР·Р°С‚РµР»СЊРЅС‹Р№ export range: РїРѕР»СЏ `РћС‚` / `Р”Рѕ`
-- Р¤РѕСЂРјР°С‚ РІРІРѕРґР° РґРёР°РїР°Р·РѕРЅР°: `m:ss`, `h:mm:ss` РёР»Рё РїСЂРѕСЃС‚Рѕ СЃРµРєСѓРЅРґС‹
-- РџСѓСЃС‚РѕРµ `РћС‚` = СЃ РЅР°С‡Р°Р»Р° С‚СЂРµРєР°; РїСѓСЃС‚РѕРµ `Р”Рѕ` = РґРѕ РєРѕРЅС†Р° С‚СЂРµРєР°
-- Range РїСЂРёРјРµРЅСЏРµС‚СЃСЏ С‚РѕР»СЊРєРѕ Рє export, РЅРµ РІР»РёСЏРµС‚ РЅР° live preview Рё manual recording
-- Р”Р»СЏ stateful-СЌС„С„РµРєС‚РѕРІ local export РґРµР»Р°РµС‚ context-preserving preroll РґРѕ `РћС‚`, С‡С‚РѕР±С‹ С…РІРѕСЃС‚С‹/trail/РґС‹Рј/РѕРіРѕРЅСЊ СЃС‚Р°СЂС‚РѕРІР°Р»Рё Р±РµР· "С…РѕР»РѕРґРЅРѕРіРѕ" РєР°РґСЂР°
-- РџСЂРѕРіСЂРµСЃСЃ: frames encoded
-- Р’СЃС‘ РЅР° СѓСЃС‚СЂРѕР№СЃС‚РІРµ, Р±РµР· СЃРµСЂРІРµСЂР°
+- Необязательный export range: поля `От` / `До`
+- Формат ввода диапазона: `m:ss`, `h:mm:ss` или просто секунды
+- Пустое `От` = с начала трека; пустое `До` = до конца трека
+- Range применяется только к export, не влияет на live preview и manual recording
+- Для stateful-эффектов local export делает context-preserving preroll до `От`, чтобы хвосты/trail/дым/огонь стартовали без "холодного" кадра
+- Прогресс: frames encoded
+- Всё на устройстве, без сервера
 
-- Р Р°Р±РѕС‚Р°РµС‚ РІ Р»СЋР±РѕРј Р±СЂР°СѓР·РµСЂРµ
-- Р—Р°РіСЂСѓР¶Р°РµС‚ Р°СѓРґРёРѕ + РЅР°СЃС‚СЂРѕР№РєРё РЅР° СЃРµСЂРІРµСЂ
-- РќРµРѕР±СЏР·Р°С‚РµР»СЊРЅС‹Р№ export range: РїРѕР»СЏ `РћС‚` / `Р”Рѕ`
-- Р¤РѕСЂРјР°С‚ РІРІРѕРґР° РґРёР°РїР°Р·РѕРЅР°: `m:ss`, `h:mm:ss` РёР»Рё РїСЂРѕСЃС‚Рѕ СЃРµРєСѓРЅРґС‹
-- РџСѓСЃС‚РѕРµ `РћС‚` = СЃ РЅР°С‡Р°Р»Р° С‚СЂРµРєР°; РїСѓСЃС‚РѕРµ `Р”Рѕ` = РґРѕ РєРѕРЅС†Р° С‚СЂРµРєР°
-- Backend РЅРѕСЂРјР°Р»РёР·СѓРµС‚ РґРёР°РїР°Р·РѕРЅ РїРѕРґ frame grid С‚РµРєСѓС‰РµРіРѕ FPS Рё СЃРѕС…СЂР°РЅСЏРµС‚ СѓР¶Рµ РЅРѕСЂРјР°Р»РёР·РѕРІР°РЅРЅС‹Рµ `renderStartSec` / `renderEndSec` РІ job settings
-- Preflight, storage estimate Рё duration summary СЃС‡РёС‚Р°СЋС‚СЃСЏ РїРѕ РґР»РёС‚РµР»СЊРЅРѕСЃС‚Рё РІС‹Р±СЂР°РЅРЅРѕРіРѕ РґРёР°РїР°Р·РѕРЅР°, Р° РЅРµ РїРѕ РґР»РёРЅРµ РІСЃРµРіРѕ С‚СЂРµРєР°
-- Audio РІ РёС‚РѕРіРѕРІРѕРј MP4 mux'РёС‚СЃСЏ С‚РѕР»СЊРєРѕ РґР»СЏ РІС‹Р±СЂР°РЅРЅРѕРіРѕ РґРёР°РїР°Р·РѕРЅР°
-- `timelineMode` РїСЂРё export РїСЂРѕРґРѕР»Р¶Р°РµС‚ СЂР°Р±РѕС‚Р°С‚СЊ РїРѕ Р°Р±СЃРѕР»СЋС‚РЅРѕРјСѓ РІСЂРµРјРµРЅРё РёСЃС…РѕРґРЅРѕРіРѕ С‚СЂРµРєР°, Р° РЅРµ РїРѕ Р»РѕРєР°Р»СЊРЅРѕРјСѓ РІСЂРµРјРµРЅРё РєСѓСЃРєР°
-  - frontend РїРѕР»СѓС‡Р°РµС‚ coarse capabilities С‡РµСЂРµР· `GET /api/config`
-  - backend СЃР°Рј СЃС‡РёС‚Р°РµС‚ С„РёРЅР°Р»СЊРЅС‹Р№ preflight РїРѕ РґР»РёС‚РµР»СЊРЅРѕСЃС‚Рё РІС‹Р±СЂР°РЅРЅРѕРіРѕ РґРёР°РїР°Р·РѕРЅР° (РёР»Рё РІСЃРµРіРѕ С‚СЂРµРєР°, РµСЃР»Рё range РЅРµ Р·Р°РґР°РЅ) + РЅР°СЃС‚СЂРѕР№РєР°Рј СЂРµРЅРґРµСЂР°
-  - preflight РёСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ РєР°Рє advisory-СЃРёРіРЅР°Р» (warning), Р° РЅРµ РєР°Рє РѕС‚РґРµР»СЊРЅР°СЏ Р±Р»РѕРєРёСЂРѕРІРєР° РїРѕСЃС‚Р°РЅРѕРІРєРё job РІ РѕС‡РµСЂРµРґСЊ
-- Web API СЃС‚Р°РІРёС‚ job РІ Р‘Р” (`queued`)
-- РџСЂРѕРіСЂРµСЃСЃ: polling API (`queuePosition` РµСЃР»Рё РІ РѕС‡РµСЂРµРґРё)
-- Р§РµРєР±РѕРєСЃ "Remove watermark" (С‚СЂРµР±СѓРµС‚ auth)
-- РџРµСЂРµРґ РїРѕСЃС‚Р°РЅРѕРІРєРѕР№ job РѕС†РµРЅРёРІР°РµС‚СЃСЏ СЂР°Р·РјРµСЂ Р±СѓРґСѓС‰РµРіРѕ output (`estimatedOutputBytes`) Рё СЂРµР·РµСЂРІРёСЂСѓРµС‚СЃСЏ РІ user quota
-- РџСЂРё РЅРµС…РІР°С‚РєРµ РґРѕСЃС‚СѓРїРЅРѕРіРѕ РјРµСЃС‚Р° backend РІРѕР·РІСЂР°С‰Р°РµС‚ `429` + `errorCode: STORAGE_QUOTA_EXCEEDED` (РЅРѕРІС‹Р№ СЂРµРЅРґРµСЂ РЅРµ СЃС‚Р°РІРёС‚СЃСЏ РІ РѕС‡РµСЂРµРґСЊ)
-- Р—Р°СЂРµР·РµСЂРІРёСЂРѕРІР°РЅРЅС‹Р№ РѕР±СЉС‘Рј СЃРЅРёРјР°РµС‚СЃСЏ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё РїРѕСЃР»Рµ Р·Р°РІРµСЂС€РµРЅРёСЏ/РѕС€РёР±РєРё/РѕС‚РјРµРЅС‹ job; С„Р°РєС‚РёС‡РµСЃРєРё Р·Р°РЅСЏС‚С‹Р№ РѕР±СЉС‘Рј РїРµСЂРµСЃС‡РёС‚С‹РІР°РµС‚СЃСЏ РїРѕ output/thumbnail
-- РСЃС‚РѕСЂРёСЏ Рё С„Р°Р№Р»С‹ РґРѕСЃС‚СѓРїРЅС‹ РЅР° СЃС‚СЂР°РЅРёС†Рµ `/app?tab=renders`
-- Р”Р»СЏ РєР°Р¶РґРѕРіРѕ РіРѕС‚РѕРІРѕРіРѕ СЂРµРЅРґРµСЂР° РјРѕР¶РµС‚ Р±С‹С‚СЊ thumbnail (small jpeg)
-- TTL С…СЂР°РЅРµРЅРёСЏ output-С„Р°Р№Р»РѕРІ: РґРѕ 24 С‡Р°СЃРѕРІ РїРѕСЃР»Рµ Р·Р°РІРµСЂС€РµРЅРёСЏ
+- Работает в любом браузере
+- Загружает аудио + настройки на сервер
+- Необязательный export range: поля `От` / `До`
+- Формат ввода диапазона: `m:ss`, `h:mm:ss` или просто секунды
+- Пустое `От` = с начала трека; пустое `До` = до конца трека
+- Backend нормализует диапазон под frame grid текущего FPS и сохраняет уже нормализованные `renderStartSec` / `renderEndSec` в job settings
+- Preflight, storage estimate и duration summary считаются по длительности выбранного диапазона, а не по длине всего трека
+- Audio в итоговом MP4 mux'ится только для выбранного диапазона
+- `timelineMode` при export продолжает работать по абсолютному времени исходного трека, а не по локальному времени куска
+  - frontend получает coarse capabilities через `GET /api/config`
+  - backend сам считает финальный preflight по длительности выбранного диапазона (или всего трека, если range не задан) + настройкам рендера
+  - preflight используется как advisory-сигнал (warning), а не как отдельная блокировка постановки job в очередь
+- Web API ставит job в БД (`queued`)
+- Прогресс: polling API (`queuePosition` если в очереди)
+- Чекбокс "Remove watermark" (требует auth)
+- Перед постановкой job оценивается размер будущего output (`estimatedOutputBytes`) и резервируется в user quota
+- При нехватке доступного места backend возвращает `429` + `errorCode: STORAGE_QUOTA_EXCEEDED` (новый рендер не ставится в очередь)
+- Зарезервированный объём снимается автоматически после завершения/ошибки/отмены job; фактически занятый объём пересчитывается по output/thumbnail
+- История и файлы доступны на странице `/app?tab=renders`
+- Для каждого готового рендера может быть thumbnail (small jpeg)
+- TTL хранения output-файлов: до 24 часов после завершения
 
-### 8.4 Р‘РёС‚СЂРµР№С‚С‹ РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ
-| Р Р°Р·СЂРµС€РµРЅРёРµ | high | ultra |
+### 8.4 Битрейты по умолчанию
+| Разрешение | high | ultra |
 |---|---|---|
 | 720p | 8 Mbps | 16 Mbps |
 | 1080p | 16 Mbps | 32 Mbps |
@@ -442,187 +442,187 @@ Visiomuson вЂ” РІРµР±-РїСЂРёР»РѕР¶РµРЅРёРµ РґР�
 ## 9. Backend API
 
 ### Auth (`/api/auth/*`)
-| Endpoint | РњРµС‚РѕРґ | РћРїРёСЃР°РЅРёРµ |
+| Endpoint | Метод | Описание |
 |---|---|---|
-| `/register` | POST | email + password в†’ user + tokens |
-| `/login` | POST | email + password в†’ user + tokens |
-| `/logout` | POST | РѕС‡РёС‰Р°РµС‚ refreshToken cookie |
-| `/refresh` | POST | refreshToken в†’ РЅРѕРІС‹Р№ accessToken |
-| `/me` | GET | С‚РµРєСѓС‰РёР№ РїРѕР»СЊР·РѕРІР°С‚РµР»СЊ (С‚СЂРµР±СѓРµС‚ auth) |
-| `/send-verification` | POST | РѕС‚РїСЂР°РІРёС‚СЊ РїРёСЃСЊРјРѕ РІРµСЂРёС„РёРєР°С†РёРё |
-| `/verify-email` | POST | РІРµСЂРёС„РёС†РёСЂРѕРІР°С‚СЊ email РїРѕ С‚РѕРєРµРЅСѓ |
-| `/forgot-password` | POST | Р·Р°РїСЂРѕСЃРёС‚СЊ СЃР±СЂРѕСЃ РїР°СЂРѕР»СЏ |
-| `/reset-password` | POST | СЃР±СЂРѕСЃРёС‚СЊ РїР°СЂРѕР»СЊ РїРѕ С‚РѕРєРµРЅСѓ |
-| `/change-password` | POST | СЃРјРµРЅРёС‚СЊ РїР°СЂРѕР»СЊ (С‚СЂРµР±СѓРµС‚ auth) |
-| `/account` | DELETE | СѓРґР°Р»РёС‚СЊ Р°РєРєР°СѓРЅС‚ (С‚СЂРµР±СѓРµС‚ auth) |
+| `/register` | POST | email + password → user + tokens |
+| `/login` | POST | email + password → user + tokens |
+| `/logout` | POST | очищает refreshToken cookie |
+| `/refresh` | POST | refreshToken → новый accessToken |
+| `/me` | GET | текущий пользователь (требует auth) |
+| `/send-verification` | POST | отправить письмо верификации |
+| `/verify-email` | POST | верифицировать email по токену |
+| `/forgot-password` | POST | запросить сброс пароля |
+| `/reset-password` | POST | сбросить пароль по токену |
+| `/change-password` | POST | сменить пароль (требует auth) |
+| `/account` | DELETE | удалить аккаунт (требует auth) |
 
-### Projects (`/api/projects/*`, РІСЃРµ С‚СЂРµР±СѓСЋС‚ auth)
-| Endpoint | РњРµС‚РѕРґ | РћРїРёСЃР°РЅРёРµ |
+### Projects (`/api/projects/*`, все требуют auth)
+| Endpoint | Метод | Описание |
 |---|---|---|
-| `/` | GET | СЃРїРёСЃРѕРє РїСЂРѕРµРєС‚РѕРІ |
-| `/` | POST | СЃРѕР·РґР°С‚СЊ РїСЂРѕРµРєС‚ |
-| `/:id` | GET | РїРѕР»СѓС‡РёС‚СЊ РїСЂРѕРµРєС‚ |
-| `/:id` | PUT | РѕР±РЅРѕРІРёС‚СЊ РїСЂРѕРµРєС‚ |
-| `/:id` | DELETE | СѓРґР°Р»РёС‚СЊ РїСЂРѕРµРєС‚ + Р°СѓРґРёРѕС„Р°Р№Р» |
-| `/:id/audio` | POST | Р·Р°РіСЂСѓР·РёС‚СЊ Р°СѓРґРёРѕ (multipart, max 500 MB; СЃ РїСЂРѕРІРµСЂРєРѕР№ user storage quota) |
-| `/:id/images` | POST | Р·Р°РіСЂСѓР·РёС‚СЊ РёР·РѕР±СЂР°Р¶РµРЅРёРµ в†’ `{ imageUrl, imageName }` (СЃ РїСЂРѕРІРµСЂРєРѕР№ user storage quota) |
-| `/:id/images/:file` | GET | СЃРєР°С‡Р°С‚СЊ Р·Р°РіСЂСѓР¶РµРЅРЅРѕРµ РёР·РѕР±СЂР°Р¶РµРЅРёРµ |
-| `/:id/thumbnail` | POST | Р·Р°РіСЂСѓР·РёС‚СЊ РјРёРЅРёР°С‚СЋСЂСѓ (СЃ РїСЂРѕРІРµСЂРєРѕР№ user storage quota) |
-| `/:id/thumbnail` | GET | СЃРєР°С‡Р°С‚СЊ РјРёРЅРёР°С‚СЋСЂСѓ |
+| `/` | GET | список проектов |
+| `/` | POST | создать проект |
+| `/:id` | GET | получить проект |
+| `/:id` | PUT | обновить проект |
+| `/:id` | DELETE | удалить проект + аудиофайл |
+| `/:id/audio` | POST | загрузить аудио (multipart, max 500 MB; с проверкой user storage quota) |
+| `/:id/images` | POST | загрузить изображение → `{ imageUrl, imageName }` (с проверкой user storage quota) |
+| `/:id/images/:file` | GET | скачать загруженное изображение |
+| `/:id/thumbnail` | POST | загрузить миниатюру (с проверкой user storage quota) |
+| `/:id/thumbnail` | GET | скачать миниатюру |
 
 ### Demo Projects (`/api/demo-projects/*`, public read-only)
-| Endpoint | РњРµС‚РѕРґ | РћРїРёСЃР°РЅРёРµ |
+| Endpoint | Метод | Описание |
 |---|---|---|
-| `/` | GET | РїСѓР±Р»РёС‡РЅС‹Р№ СЃРїРёСЃРѕРє demo-РїСЂРѕРµРєС‚РѕРІ, РєРѕС‚РѕСЂС‹Рµ РѕРїСѓР±Р»РёРєРѕРІР°Р» admin |
-| `/:id` | GET | РїРѕР»СѓС‡РёС‚СЊ demo-РїСЂРѕРµРєС‚ |
-| `/:id/audio` | GET | Р°СѓРґРёРѕ demo-РїСЂРѕРµРєС‚Р° |
-| `/:id/images/:file` | GET | РёР·РѕР±СЂР°Р¶РµРЅРёРµ demo-РїСЂРѕРµРєС‚Р° |
-| `/:id/thumbnail` | GET | РјРёРЅРёР°С‚СЋСЂР° demo-РїСЂРѕРµРєС‚Р° |
+| `/` | GET | публичный список demo-проектов, которые опубликовал admin |
+| `/:id` | GET | получить demo-проект |
+| `/:id/audio` | GET | аудио demo-проекта |
+| `/:id/images/:file` | GET | изображение demo-проекта |
+| `/:id/thumbnail` | GET | миниатюра demo-проекта |
 
-| Endpoint | РњРµС‚РѕРґ | РћРїРёСЃР°РЅРёРµ |
+| Endpoint | Метод | Описание |
 |---|---|---|
-| `/` | POST | СЃРѕР·РґР°С‚СЊ Р·Р°РґР°РЅРёРµ СЂРµРЅРґРµСЂР° (multipart: `audio`, `settings`, optional `projectId`) |
-| `/:jobId` | GET | СЃС‚Р°С‚СѓСЃ (queued/processing/done/error/cancelled, 0вЂ“100%, queuePosition) |
-| `/:jobId/download` | GET | СЃРєР°С‡Р°С‚СЊ РіРѕС‚РѕРІРѕРµ РІРёРґРµРѕ |
-| `/:jobId/thumbnail` | GET | СЃРєР°С‡Р°С‚СЊ РјРёРЅРёР°С‚СЋСЂСѓ СЂРµРЅРґРµСЂР° (jpeg) |
-| `/:jobId/output` | DELETE | СѓРґР°Р»РёС‚СЊ output-С„Р°Р№Р» СЂРµРЅРґРµСЂР° (Р±РµР· СѓРґР°Р»РµРЅРёСЏ job Р·Р°РїРёСЃРё) |
-| `/:jobId` | DELETE | РѕС‚РјРµРЅРёС‚СЊ Р·Р°РґР°РЅРёРµ |
+| `/` | POST | создать задание рендера (multipart: `audio`, `settings`, optional `projectId`) |
+| `/:jobId` | GET | статус (queued/processing/done/error/cancelled, 0–100%, queuePosition) |
+| `/:jobId/download` | GET | скачать готовое видео |
+| `/:jobId/thumbnail` | GET | скачать миниатюру рендера (jpeg) |
+| `/:jobId/output` | DELETE | удалить output-файл рендера (без удаления job записи) |
+| `/:jobId` | DELETE | отменить задание |
 
-### Admin (`/api/admin/*`, С‚СЂРµР±СѓРµС‚ `auth + role=admin`)
-| Endpoint | РњРµС‚РѕРґ | РћРїРёСЃР°РЅРёРµ |
+### Admin (`/api/admin/*`, требует `auth + role=admin`)
+| Endpoint | Метод | Описание |
 |---|---|---|
-| `/users` | GET | СЃРїРёСЃРѕРє РїРѕР»СЊР·РѕРІР°С‚РµР»РµР№ |
-| `/users/:userId/ban` | PATCH | Р±Р°РЅ/СЂР°Р·Р±Р°РЅ |
-| `/users/:userId` | DELETE | СѓРґР°Р»РёС‚СЊ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ |
-| `/storage-policy` | GET/PUT | РїРѕР»СѓС‡РёС‚СЊ/РёР·РјРµРЅРёС‚СЊ storage policy (`maxStorageBytesPerUser`, `warnAtPercent`) |
-| `/storage-policy/rollback` | POST | РѕС‚РєР°С‚ storage policy РїРѕ `historyId` |
-| `/users/:userId/storage/recalculate` | POST | С„РѕСЂСЃ-РїРµСЂРµСЃС‡С‘С‚ storage usage РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ |
-| `/backup/request` | POST | РѕС‚РїСЂР°РІРёС‚СЊ РѕРґРЅРѕСЂР°Р·РѕРІС‹Р№ РєРѕРґ РїРѕРґС‚РІРµСЂР¶РґРµРЅРёСЏ backup РЅР° email Р°РґРјРёРЅР° |
-| `/backup/create` | POST | СЃРѕР·РґР°С‚СЊ backup snapshot (`db.sqlite + uploads`, Р±РµР· `outputs`) РїРѕ РєРѕРґСѓ |
+| `/users` | GET | список пользователей |
+| `/users/:userId/ban` | PATCH | бан/разбан |
+| `/users/:userId` | DELETE | удалить пользователя |
+| `/storage-policy` | GET/PUT | получить/изменить storage policy (`maxStorageBytesPerUser`, `warnAtPercent`) |
+| `/storage-policy/rollback` | POST | откат storage policy по `historyId` |
+| `/users/:userId/storage/recalculate` | POST | форс-пересчёт storage usage пользователя |
+| `/backup/request` | POST | отправить одноразовый код подтверждения backup на email админа |
+| `/backup/create` | POST | создать backup snapshot (`db.sqlite + uploads`, без `outputs`) по коду |
 
-### Storage (`/api/storage/*`, С‚СЂРµР±СѓРµС‚ auth)
-| Endpoint | РњРµС‚РѕРґ | РћРїРёСЃР°РЅРёРµ |
+### Storage (`/api/storage/*`, требует auth)
+| Endpoint | Метод | Описание |
 |---|---|---|
-| `/me` | GET | С‚РµРєСѓС‰РµРµ usage РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ (`total`, `projectMedia`, `renderOutputs`, `reserved`, `%`, nearLimit/exceeded) |
+| `/me` | GET | текущее usage пользователя (`total`, `projectMedia`, `renderOutputs`, `reserved`, `%`, nearLimit/exceeded) |
 
-### РџСЂРѕС‡РµРµ
-| Endpoint | РћРїРёСЃР°РЅРёРµ |
+### Прочее
+| Endpoint | Описание |
 |---|---|
 | `GET /api/health` | `{ ok: true }` |
-| `GET /api/readiness` | readiness-РїСЂРѕРІРµСЂРєРё: DB, writable dirs, ffmpeg, worker heartbeat |
+| `GET /api/readiness` | readiness-проверки: DB, writable dirs, ffmpeg, worker heartbeat |
 
 ### Security headers (backend)
 - `X-Content-Type-Options: nosniff`
 - `X-Frame-Options: DENY`
 - `Referrer-Policy: strict-origin-when-cross-origin`
-- `Permissions-Policy` (РѕРіСЂР°РЅРёС‡РµРЅРёСЏ capability; СЂР°Р·СЂРµС€РµРЅС‹ С‚РѕР»СЊРєРѕ РЅРµРѕР±С…РѕРґРёРјС‹Рµ РґР»СЏ РїСЂРёР»РѕР¶РµРЅРёСЏ РЅР° `self`)
-- `Content-Security-Policy` РІРєР»СЋС‡С‘РЅ РІ production (РІ dev РѕС‚РєР»СЋС‡С‘РЅ РґР»СЏ СѓРґРѕР±СЃС‚РІР° СЂР°Р·СЂР°Р±РѕС‚РєРё)
+- `Permissions-Policy` (ограничения capability; разрешены только необходимые для приложения на `self`)
+- `Content-Security-Policy` включён в production (в dev отключён для удобства разработки)
 
 ---
 
-## 10. Р“РѕСЂСЏС‡РёРµ РєР»Р°РІРёС€Рё
+## 10. Горячие клавиши
 
-| РљР»Р°РІРёС€Р° | Р”РµР№СЃС‚РІРёРµ |
+| Клавиша | Действие |
 |---|---|
 | `Space` | Play / Pause |
 | `F` | Fullscreen |
 | `R` | Start / Stop recording |
 | `Ctrl+Z` | Undo |
 | `Ctrl+Y` | Redo |
-| `Ctrl+D` | Р”СѓР±Р»РёСЂРѕРІР°С‚СЊ Р°РєС‚РёРІРЅС‹Р№ СЃР»РѕР№ |
-| `Delete` | РЈРґР°Р»РёС‚СЊ Р°РєС‚РёРІРЅС‹Р№ СЃР»РѕР№ |
-| `Ctrl+S` | РЎРѕС…СЂР°РЅРёС‚СЊ РїСЂРѕРµРєС‚ |
+| `Ctrl+D` | Дублировать активный слой |
+| `Delete` | Удалить активный слой |
+| `Ctrl+S` | Сохранить проект |
 
 ---
 
-## 11. РЁСЂРёС„С‚С‹
+## 11. Шрифты
 
-### РЎРёСЃС‚РµРјРЅС‹Рµ (7)
+### Системные (7)
 Arial, Impact, Georgia, Times New Roman, Courier New, Verdana, Trebuchet MS
 
 ### Google Fonts (12)
 Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fatface, Pacifico, Orbitron, Press Start 2P, Dancing Script
 
-Р—Р°РіСЂСѓР·РєР° РґРёРЅР°РјРёС‡РµСЃРєР°СЏ РїСЂРё СЃРѕР·РґР°РЅРёРё С‚РµРєСЃС‚РѕРІРѕРіРѕ СЃР»РѕСЏ. РљСЌС€ РіРѕС‚РѕРІРЅРѕСЃС‚Рё С€СЂРёС„С‚Р° С‡РµСЂРµР· `document.fonts.check()`.
+Загрузка динамическая при создании текстового слоя. Кэш готовности шрифта через `document.fonts.check()`.
 
 ---
 
-## 12. РўРµРјС‹ (4)
+## 12. Темы (4)
 
-| ID | РћРїРёСЃР°РЅРёРµ |
+| ID | Описание |
 |---|---|
-| `standard` | РўС‘РјРЅР°СЏ С‚РµРјР° РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ |
-| `light` | РЎРІРµС‚Р»Р°СЏ |
-| `blue` | РЎРёРЅРёРµ Р°РєС†РµРЅС‚С‹ |
-| `ultra-black` | Р’С‹СЃРѕРєРѕРєРѕРЅС‚СЂР°СЃС‚РЅР°СЏ С‚С‘РјРЅР°СЏ |
+| `standard` | Тёмная тема по умолчанию |
+| `light` | Светлая |
+| `blue` | Синие акценты |
+| `ultra-black` | Высококонтрастная тёмная |
 
-РҐСЂР°РЅРёС‚СЃСЏ РІ `localStorage` (`ml_theme`), РїСЂРёРјРµРЅСЏРµС‚СЃСЏ С‡РµСЂРµР· `data-theme` Р°С‚СЂРёР±СѓС‚ РЅР° `<html>`.
+Хранится в `localStorage` (`ml_theme`), применяется через `data-theme` атрибут на `<html>`.
 
 ---
 
-## 13. Р›РѕРєР°Р»РёР·Р°С†РёСЏ
+## 13. Локализация
 
-- РЇР·С‹РєРё: **EN**, **RU** (РїРѕ **543** РєР»СЋС‡РµР№ РІ `translations.en` / `translations.ru`, РЅР°Р±РѕСЂ СЃРѕРІРїР°РґР°РµС‚)
-- РђРІС‚РѕРґРµС‚РµРєС‚: `navigator.language.startsWith('ru')`
-- РҐСЂР°РЅРёС‚СЃСЏ РІ `localStorage` (`ml_lang`)
-- РџРµСЂРµРєР»СЋС‡РµРЅРёРµ РІ TopBar
+- Языки: **EN**, **RU** (по **543** ключей в `translations.en` / `translations.ru`, набор совпадает)
+- Автодетект: `navigator.language.startsWith('ru')`
+- Хранится в `localStorage` (`ml_lang`)
+- Переключение в TopBar
 
 ---
 
 ## 14. Undo / Redo
 
-- Max 50 СЃРЅРёРјРєРѕРІ СЃРѕСЃС‚РѕСЏРЅРёСЏ
-- Snapshot СЃРѕРґРµСЂР¶РёС‚: `layers`, `backgroundColor`, `sensitivity`, `smoothing`, `aspectRatio`, `transform`
-- Р”РµР±Р°СѓРЅСЃ 400ms РЅР° РІРёР·СѓР°Р»СЊРЅС‹Рµ РёР·РјРµРЅРµРЅРёСЏ
+- Max 50 снимков состояния
+- Snapshot содержит: `layers`, `backgroundColor`, `sensitivity`, `smoothing`, `aspectRatio`, `transform`
+- Дебаунс 400ms на визуальные изменения
 - `Ctrl+Z` / `Ctrl+Y`
 
 ---
 
-## 15. РџСЂРѕС‡РёРµ С„СѓРЅРєС†РёРё
+## 15. Прочие функции
 
-| Р¤СѓРЅРєС†РёСЏ | РћРїРёСЃР°РЅРёРµ |
+| Функция | Описание |
 |---|---|
-| Drag & drop Р°СѓРґРёРѕ | РЅР° Canvas РёР»Рё РІ Sidebar |
-| Fullscreen | С‡РµСЂРµР· Browser API |
-| Auto-save | РїСЂРё РёР·РјРµРЅРµРЅРёСЏС… (debounced 400ms), С‚РѕР»СЊРєРѕ РїСЂРё РѕС‚РєСЂС‹С‚РѕРј РїСЂРѕРµРєС‚Рµ Рё auth |
-| Demo СЂРµР¶РёРј | РїСѓР±Р»РёС‡РЅС‹Рµ РґРµРјРѕ-РїСЂРѕРµРєС‚С‹ РЅР° `/demo-projects`; РЅРµ-admin СЃРѕС…СЂР°РЅСЏРµС‚ С‚РѕР»СЊРєРѕ РІ РєРѕРїРёСЋ, admin РјРѕР¶РµС‚ СЃРѕС…СЂР°РЅСЏС‚СЊ РІ РёСЃС…РѕРґРЅРёРє |
-| Loop playback | РїРѕРІС‚РѕСЂ С‚СЂРµРєР° |
-| Toast СѓРІРµРґРѕРјР»РµРЅРёСЏ | Р°РІС‚РѕСЃРєСЂС‹С‚РёРµ ~3 СЃРµРє |
-| Layer drag-and-drop | СЃРѕСЂС‚РёСЂРѕРІРєР° РІ Sidebar |
-| Aspect ratios | 5 РїСЂРµСЃРµС‚РѕРІ: 16:9, 4:3, 1:1, 21:9, 9:16 |
+| Drag & drop аудио | на Canvas или в Sidebar |
+| Fullscreen | через Browser API |
+| Auto-save | при изменениях (debounced 400ms), только при открытом проекте и auth |
+| Demo режим | публичные демо-проекты на `/demo-projects`; не-admin сохраняет только в копию, admin может сохранять в исходник |
+| Loop playback | повтор трека |
+| Toast уведомления | автоскрытие ~3 сек |
+| Layer drag-and-drop | сортировка в Sidebar |
+| Aspect ratios | 5 пресетов: 16:9, 4:3, 1:1, 21:9, 9:16 |
 | Preview resolutions | 360p, 480p, 720p, 1080p, 4K |
-| Image auto-compress | РїСЂРё Р·Р°РіСЂСѓР·РєРµ > 5 MB (WebP/PNG, РЅРµСЃРєРѕР»СЊРєРѕ РёС‚РµСЂР°С†РёР№) |
-| Crop С‡РµСЂРµР· overlay | drag handles РІ LayerOverlay |
-| Per-layer audio | РѕС‚РґРµР»СЊРЅС‹Рµ sensitivity/smoothing РЅР° СЃР»РѕР№ |
-| Layer timeline | startTime/endTime РґР»СЏ РІРєР»СЋС‡РµРЅРёСЏ СЃР»РѕСЏ РІ РЅСѓР¶РЅС‹Р№ РјРѕРјРµРЅС‚ |
+| Image auto-compress | при загрузке > 5 MB (WebP/PNG, несколько итераций) |
+| Crop через overlay | drag handles в LayerOverlay |
+| Per-layer audio | отдельные sensitivity/smoothing на слой |
+| Layer timeline | startTime/endTime для включения слоя в нужный момент |
 
 ---
 
-## 16. Р‘Р°Р·Р° РґР°РЅРЅС‹С… (SQLite)
+## 16. База данных (SQLite)
 
-| РўР°Р±Р»РёС†Р° | РџРѕР»СЏ |
+| Таблица | Поля |
 |---|---|
 | `users` | id, email, passwordHash, role, banPermanent, bannedUntil, emailVerified, verification/reset fields, createdAt |
 | `projects` | id, userId, isDemoProject, name, settings (JSON), audioPath, audioFileName, thumbnailPath, createdAt, updatedAt |
-| `storagePolicy` + `storagePolicyHistory` | Р°РєС‚РёРІРЅР°СЏ storage policy + РёСЃС‚РѕСЂРёСЏ РІРµСЂСЃРёР№ (rollback) |
-| `userStorageStats` | Р°РіСЂРµРіРёСЂРѕРІР°РЅРЅС‹Рµ Р±Р°Р№С‚С‹ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ: projectMedia, renderOutputs, total, updated/recalculated |
+| `storagePolicy` + `storagePolicyHistory` | активная storage policy + история версий (rollback) |
+| `userStorageStats` | агрегированные байты пользователя: projectMedia, renderOutputs, total, updated/recalculated |
 
 ---
 
-*Р”РѕРєСѓРјРµРЅС‚ РѕР±РЅРѕРІР»С‘РЅ 2026-05-03 РЅР° РѕСЃРЅРѕРІРµ Р°РЅР°Р»РёР·Р° РєРѕРґР°. РџСЂРё РёР·РјРµРЅРµРЅРёРё С„СѓРЅРєС†РёРѕРЅР°Р»Р° вЂ” РѕР±РЅРѕРІР»СЏС‚СЊ Р·РґРµСЃСЊ.*
+*Документ обновлён 2026-05-03 на основе анализа кода. При изменении функционала — обновлять здесь.*
 
 ---
 
 ## 17. Roles, Bans, Admin Panel (2026-05-03)
 
-РљСЂР°С‚РєРѕ:
-- Р”РѕР±Р°РІР»РµРЅС‹ СЂРѕР»Рё `user` Рё `admin`.
-- Р”РѕР±Р°РІР»РµРЅС‹ РІСЂРµРјРµРЅРЅС‹Рµ Рё РІРµС‡РЅС‹Рµ Р±Р°РЅС‹ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ.
-- Р”Р»СЏ admin РґРѕР±Р°РІР»РµРЅ РјР°СЂС€СЂСѓС‚ **`/admin`** СЃРѕ СЃРїРёСЃРєРѕРј РїРѕР»СЊР·РѕРІР°С‚РµР»РµР№, Р±Р°РЅРѕРј (РІСЂРµРјСЏ/РЅР°РІСЃРµРіРґР°), СЂР°Р·Р±Р°РЅРѕРј Рё СѓРґР°Р»РµРЅРёРµРј РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ.
-- Р”Р»СЏ admin РґРѕР±Р°РІР»РµРЅР° СЃРµРєС†РёСЏ СѓРїСЂР°РІР»РµРЅРёСЏ storage policy: `maxStorageBytesPerUser` + `warnAtPercent`, РёСЃС‚РѕСЂРёСЏ РІРµСЂСЃРёР№ Рё rollback.
-- Р”Р»СЏ admin РґРѕР±Р°РІР»РµРЅР° СЃРµРєС†РёСЏ backup: Р·Р°РїСЂРѕСЃ OTP-РєРѕРґР° РЅР° email Рё СЂСѓС‡РЅРѕР№ Р·Р°РїСѓСЃРє backup snapshot (`db.sqlite + uploads`, Р±РµР· `outputs`).
-- Р’ РїРѕР»Рµ storage policy (bytes) РІ UI РїРѕРєР°Р·С‹РІР°РµС‚СЃСЏ РїРѕРґСЃРєР°Р·РєР° РїРµСЂРµРІРѕРґР° РІРІРµРґС‘РЅРЅРѕРіРѕ Р·РЅР°С‡РµРЅРёСЏ РІ `GB` Рё `MB`.
-- Р”Р»СЏ admin РЅРµС‚ bypass-СЂРµР¶РёРјР° СЂРµРЅРґРµСЂР°: РґРµР№СЃС‚РІСѓСЋС‚ С‚Рµ Р¶Рµ РѕРіСЂР°РЅРёС‡РµРЅРёСЏ policy, С‡С‚Рѕ Рё РґР»СЏ РѕСЃС‚Р°Р»СЊРЅС‹С… РїРѕР»СЊР·РѕРІР°С‚РµР»РµР№.
+Кратко:
+- Добавлены роли `user` и `admin`.
+- Добавлены временные и вечные баны пользователя.
+- Для admin добавлен маршрут **`/admin`** со списком пользователей, баном (время/навсегда), разбаном и удалением пользователя.
+- Для admin добавлена секция управления storage policy: `maxStorageBytesPerUser` + `warnAtPercent`, история версий и rollback.
+- Для admin добавлена секция backup: запрос OTP-кода на email и ручной запуск backup snapshot (`db.sqlite + uploads`, без `outputs`).
+- В поле storage policy (bytes) в UI показывается подсказка перевода введённого значения в `GB` и `MB`.
+- Для admin нет bypass-режима рендера: действуют те же ограничения policy, что и для остальных пользователей.
 
-РџРѕРґСЂРѕР±РЅРѕ:
-- СЃРј. `docs/ADMIN_ROLES_AND_BANS.md`.
+Подробно:
+- см. `docs/ADMIN_ROLES_AND_BANS.md`.
