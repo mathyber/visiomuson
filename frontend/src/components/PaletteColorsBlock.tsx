@@ -13,6 +13,7 @@ export interface PaletteColorsBlockProps {
   onColorAdd: () => void;
   onColorReorder?: (fromIndex: number, toIndex: number) => void;
   allowRemoveLast?: boolean;
+  /** Optional wrapper style (e.g. margin in project section). */
   containerStyle?: CSSProperties;
 }
 
