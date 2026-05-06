@@ -141,7 +141,13 @@ function withQuery(path: string, params: Record<string, string | number | null |
 
 export const api = {
   config: {
-    get: () => request<{ palettes: Record<string, string[]>; effects: string[]; spectrumStyles: string[]; renderPreflight: RenderPreflightCapabilities }>('/api/config'),
+    get: () => request<{
+      palettes: Record<string, string[]>;
+      effects: string[];
+      spectrumStyles: string[];
+      renderPreflight: RenderPreflightCapabilities;
+      serverRenderAccess: ServerRenderAccess;
+    }>('/api/config'),
   },
   auth: {
     register: (email: string, password: string) =>
@@ -587,7 +593,10 @@ export interface AdminBackupResult {
   totalBytes: number;
 }
 
+export type ServerRenderAccess = 'disabled' | 'admin' | 'enabled';
+
 export interface RenderPolicyConfig {
+  serverRenderAccess: ServerRenderAccess;
   maxQueuedRenderJobsPerUser: number;
   maxProcessingRenderJobsPerUser: number;
   maxRenderWidth: number;

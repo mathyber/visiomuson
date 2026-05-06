@@ -18,6 +18,7 @@ import {
   type Project,
   type Layer,
   type UserAudioListItem,
+  type ServerRenderAccess,
   projectAudioSelectionKey,
 } from './api/client.js';
 import { useToast } from './components/Toast.js';
@@ -105,6 +106,7 @@ export default function App() {
   const [duration, setDuration] = useState(0);
   const [audioManager, setAudioManager] = useState<AudioSourceManager | null>(null);
   const [renderPreflightCapabilities, setRenderPreflightCapabilities] = useState<RenderPreflightCapabilities | null>(null);
+  const [serverRenderAccess, setServerRenderAccess] = useState<ServerRenderAccess>('disabled');
   const [trackName, setTrackName] = useState('');
   const [sourceType, setSourceType] = useState<AudioSourceType>('none');
   const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
@@ -213,6 +215,7 @@ export default function App() {
 
   const { user, loading: authLoading } = useAuth();
   const canEditDemoProject = user?.role === 'admin';
+  const canUseServerRender = serverRenderAccess === 'enabled' || (serverRenderAccess === 'admin' && user?.role === 'admin');
 
   useEffect(() => {
     if (!user || isDemoMode) {
@@ -276,6 +279,7 @@ export default function App() {
       .then(cfg => {
         initPalettes(cfg.palettes);
         setRenderPreflightCapabilities(cfg.renderPreflight);
+        setServerRenderAccess(cfg.serverRenderAccess);
       })
       .catch(() => {}); // silently use fallback
   }, []);
@@ -1333,6 +1337,7 @@ export default function App() {
             renderSettings={renderSettings}
             duration={duration}
             renderPreflightCapabilities={renderPreflightCapabilities}
+            canUseServerRender={canUseServerRender}
             onExport={handleExport}
             onLocalExport={handleLocalExport}
             userRole={user?.role ?? 'user'}

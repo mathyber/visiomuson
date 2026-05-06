@@ -582,6 +582,12 @@ export default async function renderRoutes(app: FastifyInstance): Promise<void> 
     if (!userId) return reply.status(401).send({ error: 'Unauthorized' });
     const policySnapshot = getRenderPolicySnapshot();
     const policy = policySnapshot.effective;
+    if (policy.serverRenderAccess === 'disabled' || (policy.serverRenderAccess === 'admin' && request.userRole !== 'admin')) {
+      return reply.status(403).send({
+        error: 'Server render is not available',
+        errorCode: 'SERVER_RENDER_DISABLED',
+      });
+    }
 
     const queuedCount = db
       .select({ count: sql<number>`count(*)` })

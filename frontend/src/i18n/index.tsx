@@ -206,6 +206,10 @@ const translations = {
     adminPolicyLoadFailed: 'Failed to load render policy',
     adminPolicySaveFailed: 'Failed to save render policy',
     adminPolicyRollbackFailed: 'Failed to rollback policy',
+    adminPolicyFieldServerRenderAccess: 'Server render availability',
+    adminPolicyServerRenderDisabled: 'Disabled for everyone',
+    adminPolicyServerRenderAdmin: 'Admins only',
+    adminPolicyServerRenderEnabled: 'Enabled for everyone',
     adminPolicyFieldMaxQueued: 'Queued jobs limit per user',
     adminPolicyFieldMaxProcessing: 'Processing jobs limit per user',
     adminPolicyFieldMaxWidth: 'Max render width',
@@ -1173,6 +1177,10 @@ const translations = {
     saveAsLayerTemplate: 'Сохранить как композицию слоев',
     layerTemplateSaved: 'Композиция слоев сохранена',
     layerTemplateSaveFailed: 'Не удалось сохранить композицию слоев',
+    adminPolicyFieldServerRenderAccess: 'Доступность серверного рендера',
+    adminPolicyServerRenderDisabled: 'Выключен для всех',
+    adminPolicyServerRenderAdmin: 'Только админам',
+    adminPolicyServerRenderEnabled: 'Включен для всех',
     chooseSpectrumStyle: 'Выберите стиль спектра',
   }
 

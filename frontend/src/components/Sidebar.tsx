@@ -238,6 +238,7 @@ interface Props {
   renderSettings: RenderSettings;
   duration: number;
   renderPreflightCapabilities?: RenderPreflightCapabilities | null;
+  canUseServerRender?: boolean;
   onExport: (settings: RenderSettings) => void;
   onLocalExport: (
     fps: number,
@@ -279,6 +280,7 @@ function Sidebar({
   renderSettings,
   duration,
   renderPreflightCapabilities,
+  canUseServerRender = true,
   onExport,
   onLocalExport,
   userRole = 'user',
@@ -608,6 +610,7 @@ function Sidebar({
           currentSettings={renderSettings}
           durationSec={duration}
           renderPreflightCapabilities={renderPreflightCapabilities}
+          canUseServerRender={canUseServerRender}
           resolution={projectResolution}
           fps={serverExportFps}
           quality={recordQuality}

@@ -47,6 +47,7 @@ interface Props {
   currentSettings: RenderSettings;
   durationSec: number;
   renderPreflightCapabilities?: RenderPreflightCapabilities | null;
+  canUseServerRender?: boolean;
   resolution: ExportResolution;
   fps: ServerFps;
   quality: ExportQuality;
@@ -144,6 +145,7 @@ export default function ExportPanel({
   currentSettings,
   durationSec,
   renderPreflightCapabilities,
+  canUseServerRender = true,
   resolution,
   fps,
   quality,
@@ -176,6 +178,11 @@ export default function ExportPanel({
   const hasActiveLocalRender = localRenderState.phase === 'rendering';
   const serverExportDisabled = Boolean(disabled) || hasActiveServerRender;
   const localExportDisabled = Boolean(disabled) || hasActiveLocalRender;
+  useEffect(() => {
+    if (!canUseServerRender && mode === 'server') {
+      setMode('local');
+    }
+  }, [canUseServerRender, mode]);
   const effectiveCapabilities = renderPreflightCapabilities ?? RENDER_PREFLIGHT_CAPABILITIES.baseline;
   const serverResolutionOptions = useMemo(() => {
     const filtered = RESOLUTIONS.filter((res) => {
@@ -385,18 +392,22 @@ export default function ExportPanel({
 
   return (
     <div className="export-panel">
-      <div className="btn-group">
-        <button className={mode === 'local' ? 'active' : ''} onClick={() => handleModeChange('local')}>
-          {t('exportModeLocal')}
-        </button>
-        <button className={mode === 'server' ? 'active' : ''} onClick={() => handleModeChange('server')}>
-          {t('exportModeServer')}
-        </button>
-      </div>
-      <p className="export-hint" style={{ margin: '4px 0 8px' }}>
-        {mode === 'local' ? t('exportModeLocalDesc') : t('exportModeServerDesc')}
-      </p>
-      {mode === 'server' && serverPreflight.reason && (
+      {canUseServerRender ? (
+        <>
+          <div className="btn-group">
+            <button className={mode === 'local' ? 'active' : ''} onClick={() => handleModeChange('local')}>
+              {t('exportModeLocal')}
+            </button>
+            <button className={mode === 'server' ? 'active' : ''} onClick={() => handleModeChange('server')}>
+              {t('exportModeServer')}
+            </button>
+          </div>
+          <p className="export-hint" style={{ margin: '4px 0 8px' }}>
+            {mode === 'local' ? t('exportModeLocalDesc') : t('exportModeServerDesc')}
+          </p>
+        </>
+      ) : null}
+      {canUseServerRender && mode === 'server' && serverPreflight.reason && (
         <p className={`export-hint ${serverPreflight.level === 'blocked' ? 'export-hint--danger' : 'export-hint--warning'}`}>
           {serverPreflightText}
         </p>
@@ -416,7 +427,7 @@ export default function ExportPanel({
           {t('localExportSaveAsHint')}
         </p>
       )}
-      {mode === 'server' && userRole === 'admin' && (
+      {canUseServerRender && mode === 'server' && userRole === 'admin' && (
         <LabeledToggle
           label={t('serverBrowserRender')}
           checked={browserRender}
@@ -424,13 +435,13 @@ export default function ExportPanel({
           disabled={hasActiveServerRender}
         />
       )}
-      {mode === 'server' && userRole === 'admin' && browserRender && (
+      {canUseServerRender && mode === 'server' && userRole === 'admin' && browserRender && (
         <p className="export-hint export-hint--warning">
           {t('serverBrowserRenderHint')}
         </p>
       )}
 
-      {mode === 'server' ? (
+      {canUseServerRender && mode === 'server' ? (
         <RenderModePanel
           resolution={resolution}
           resolutionOptions={serverResolutionOptions}

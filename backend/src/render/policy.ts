@@ -8,6 +8,7 @@ const ACTIVE_POLICY_ID = 'active';
 const HISTORY_LIMIT = 5;
 
 export interface RenderPolicyConfig {
+  serverRenderAccess: 'disabled' | 'admin' | 'enabled';
   maxQueuedRenderJobsPerUser: number;
   maxProcessingRenderJobsPerUser: number;
   maxRenderWidth: number;
@@ -60,6 +61,7 @@ function defaultPolicyFromEnvCaps(): RenderPolicyConfig {
   const caps = getEnvCaps();
   const maxRecommendedFps = Math.min(caps.maxRenderFps, 60);
   return {
+    serverRenderAccess: 'enabled',
     ...caps,
     maxRecommendedFps,
     allow120FpsHint: caps.maxRenderFps >= 120,
@@ -84,6 +86,11 @@ function toFiniteNumber(value: unknown): number | null {
   if (typeof value !== 'number') return null;
   if (!Number.isFinite(value)) return null;
   return value;
+}
+
+function normalizeServerRenderAccess(value: unknown, fallback: RenderPolicyConfig['serverRenderAccess']): RenderPolicyConfig['serverRenderAccess'] {
+  if (value === 'disabled' || value === 'admin' || value === 'enabled') return value;
+  return fallback;
 }
 
 function normalizePolicy(
@@ -118,6 +125,7 @@ function normalizePolicy(
   const allowUltraHintRaw = input.allowUltraQualityHint;
 
   return {
+    serverRenderAccess: normalizeServerRenderAccess(input.serverRenderAccess, defaults.serverRenderAccess),
     maxQueuedRenderJobsPerUser: cappedQueued,
     maxProcessingRenderJobsPerUser: cappedProcessing,
     maxRenderWidth: cappedWidth,

@@ -5,6 +5,7 @@ import TabContentBlock from '../../components/TabContentBlock.js';
 
 function policyFieldLabels(t: (key: import('../../i18n/index.js').TranslationKey) => string): Record<keyof RenderPolicyConfig, string> {
   return {
+    serverRenderAccess: t('adminPolicyFieldServerRenderAccess'),
     maxQueuedRenderJobsPerUser: t('adminPolicyFieldMaxQueued'),
     maxProcessingRenderJobsPerUser: t('adminPolicyFieldMaxProcessing'),
     maxRenderWidth: t('adminPolicyFieldMaxWidth'),
@@ -114,6 +115,29 @@ export default function AdminRenderPolicyTab() {
                   ? policySnapshot.envCaps[key as keyof typeof policySnapshot.envCaps]
                   : null;
                 const effective = policySnapshot.effective[key];
+
+                if (key === 'serverRenderAccess') {
+                  return (
+                    <label key={key} className="admin-policy-row">
+                      <span>{labels[key]}</span>
+                      <select
+                        className="auth-input"
+                        value={String(value)}
+                        onChange={(event) => {
+                          const next = event.target.value as RenderPolicyConfig['serverRenderAccess'];
+                          setPolicyDraft((prev) => prev ? { ...prev, serverRenderAccess: next } : prev);
+                        }}
+                      >
+                        <option value="disabled">{t('adminPolicyServerRenderDisabled')}</option>
+                        <option value="admin">{t('adminPolicyServerRenderAdmin')}</option>
+                        <option value="enabled">{t('adminPolicyServerRenderEnabled')}</option>
+                      </select>
+                      <small className="admin-policy-hint">
+                        {t('adminPolicyEffectiveNow')}: {String(effective)}
+                      </small>
+                    </label>
+                  );
+                }
 
                 if (typeof value === 'boolean') {
                   return (

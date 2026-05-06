@@ -13,6 +13,7 @@ import { PALETTES } from './render/palettes.js';
 import { effectNames } from '@shared/effects/registry.js';
 import { spectrumStyles } from '@shared/spectrum/registry.js';
 import { getRenderPreflightCapabilities } from './render/preflightCapabilities.js';
+import { getEffectiveRenderPolicy } from './render/policy.js';
 import { db } from './db/client.js';
 import { readWorkerHeartbeatStatus } from './render/workerHeartbeat.js';
 import { recalculateAllUsersStorageStats } from './storage/stats.js';
@@ -120,6 +121,7 @@ app.get('/api/config', async () => ({
   effects: effectNames,
   spectrumStyles,
   renderPreflight: getRenderPreflightCapabilities(),
+  serverRenderAccess: getEffectiveRenderPolicy().serverRenderAccess,
 }));
 
 // Route plugins
