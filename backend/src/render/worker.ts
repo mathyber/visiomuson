@@ -5,10 +5,14 @@ import os from 'os';
 import { createHash } from 'node:crypto';
 import { Worker as ThreadWorker } from 'worker_threads';
 import { EventEmitter } from 'events';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
+import type { Image } from '@napi-rs/canvas';
 import { decodeAudioFile, analyzeAudio } from './analyzer.js';
 import type { AudioData } from './analyzer.js';
+import { renderFrame, resetRendererState } from './renderer.js';
 import type { RenderSettings } from './renderer.js';
 import { config } from '../config.js';
+import { preloadFonts } from './fonts.js';
 import { createEffectInstance, getEffectDefaults, getEffectSpectrumCommonDefaults, STATEFUL_EFFECT_NAMES, type EffectName } from '@shared/effects/registry.js';
 import type { EffectState } from '@shared/effects/BaseEffect.js';
 import { getPalette } from './palettes.js';
@@ -75,6 +79,17 @@ const WARMUP_FRAMES = 10;
  * ColorSmokeEffect uses a 6% black fade per frame: (0.94)^100 ≈ 0.002 residual — near zero.
  */
 const WARMUP_FRAMES_STATEFUL = 100;
+
+const DEFAULT_MAX_INFLIGHT_FRAME_BYTES = 256 * 1024 * 1024;
+const DEFAULT_MAX_INFLIGHT_FRAMES_CAP = 8;
+
+function resolveMaxInflightFrames(width: number, height: number): number {
+  const frameBytes = Math.max(1, width * height * 4);
+  return Math.max(
+    1,
+    Math.min(DEFAULT_MAX_INFLIGHT_FRAMES_CAP, Math.floor(DEFAULT_MAX_INFLIGHT_FRAME_BYTES / frameBytes)),
+  );
+}
 
 /**
  * Convert a numeric FPS to an FFmpeg-compatible rate string.
@@ -317,8 +332,7 @@ async function renderSegmentToFile(
   warmupStartStates: Array<Record<string, EffectState>>,
   reorderBuffer: Map<number, Uint8Array>,
   frameEmitter: EventEmitter,
-  acquireToken: () => Promise<void>,
-  releaseToken: () => void,
+  releaseToken: (nextFrameToWrite?: number) => void,
   settings: {
     ssWidth: number; ssHeight: number; fps: number;
     videoBitrate: number; quality: string;
@@ -415,22 +429,210 @@ async function renderSegmentToFile(
     reorderBuffer.delete(nextToWrite);
     nextToWrite++;
     renderedFrames++;
-    releaseToken();
-    onFrameWritten(renderedFrames);
 
-    const canContinue = segFfmpeg.stdin!.write(frame);
-    if (!canContinue && !segFfmpegExited) {
-      await new Promise<void>((resolve) => {
-        const onDrain = () => { segFfmpeg.removeListener('close', onClose); resolve(); };
-        const onClose = () => { segFfmpeg.stdin!.removeListener('drain', onDrain); resolve(); };
-        segFfmpeg.stdin!.once('drain', onDrain);
-        segFfmpeg.once('close', onClose);
-      });
+    try {
+      const canContinue = segFfmpeg.stdin!.write(frame);
+      if (!canContinue && !segFfmpegExited) {
+        await new Promise<void>((resolve) => {
+          const onDrain = () => { segFfmpeg.removeListener('close', onClose); resolve(); };
+          const onClose = () => { segFfmpeg.stdin!.removeListener('drain', onDrain); resolve(); };
+          segFfmpeg.stdin!.once('drain', onDrain);
+          segFfmpeg.once('close', onClose);
+        });
+      }
+      onFrameWritten(renderedFrames);
+    } finally {
+      releaseToken(nextToWrite);
     }
   }
 
   segFfmpeg.stdin!.end();
   await segFfmpegDone;
+}
+
+async function preloadImages(layers: RenderSettings['layers']): Promise<Map<string, Image>> {
+  const images = new Map<string, Image>();
+  await Promise.all(layers.map(async (layer) => {
+    if (layer.layerType !== 'image' || !layer.imageDataUrl) return;
+    try {
+      images.set(layer.id, await loadImage(layer.imageDataUrl));
+    } catch {
+      // Match frameWorker behavior: skip unloadable images.
+    }
+  }));
+  return images;
+}
+
+async function writeFrameToFfmpeg(
+  ffmpegStdin: NodeJS.WritableStream,
+  frame: Uint8Array,
+  isExited: () => boolean,
+): Promise<void> {
+  const canContinue = ffmpegStdin.write(frame);
+  if (canContinue || isExited()) return;
+  await new Promise<void>((resolve) => {
+    const onDrain = () => { cleanup(); resolve(); };
+    const onClose = () => { cleanup(); resolve(); };
+    const cleanup = () => {
+      ffmpegStdin.removeListener('drain', onDrain);
+      ffmpegStdin.removeListener('close', onClose);
+    };
+    ffmpegStdin.once('drain', onDrain);
+    ffmpegStdin.once('close', onClose);
+  });
+}
+
+function createSegmentFfmpeg(
+  segment: RenderSegment,
+  settings: {
+    ssWidth: number; ssHeight: number; fps: number;
+    videoBitrate: number; quality: string;
+    width: number; height: number;
+  },
+  ffmpegPath: string,
+): {
+  stdin: NodeJS.WritableStream;
+  isExited: () => boolean;
+  done: Promise<void>;
+} {
+  const { ssWidth, ssHeight, fps, videoBitrate, quality, width, height } = settings;
+  const ssScale = quality === 'ultra' ? 2 : 1;
+  const args = [
+    '-y',
+    '-f', 'rawvideo',
+    '-pix_fmt', 'rgba',
+    '-s', `${ssWidth}x${ssHeight}`,
+    '-r', toFfmpegRate(fps),
+    '-i', 'pipe:0',
+    '-c:v', 'libx264',
+    '-b:v', `${videoBitrate}`,
+    '-preset', quality === 'ultra' ? 'slow' : 'fast',
+    ...(ssScale > 1 ? ['-vf', `scale=${width}:${height}:flags=lanczos`] : []),
+    '-pix_fmt', 'yuv420p',
+    segment.outputPath,
+  ];
+
+  mkdirSync(dirname(segment.outputPath), { recursive: true });
+  const proc = spawn(ffmpegPath, args, { stdio: ['pipe', 'pipe', 'pipe'] });
+  proc.stdout!.pipe(process.stdout);
+  proc.stderr!.pipe(process.stderr);
+  proc.stdin!.on('error', () => {});
+
+  let exited = false;
+  const done = new Promise<void>((resolve, reject) => {
+    proc.on('error', (err) => reject(new Error(`FFmpeg error: ${err.message}`)));
+    proc.on('close', (code) => {
+      exited = true;
+      if (code === 0) resolve();
+      else reject(new Error(`FFmpeg exited with code ${code} (segment ${segment.index})`));
+    });
+  });
+  done.catch(() => {});
+
+  return {
+    stdin: proc.stdin!,
+    isExited: () => exited,
+    done,
+  };
+}
+
+async function runSequentialSegmentedRender(
+  segments: RenderSegment[],
+  completedSegments: Set<number>,
+  frameDataList: AudioData[],
+  settings: RenderSettings,
+  renderSettings: {
+    ssWidth: number; ssHeight: number; fps: number;
+    videoBitrate: number; quality: string;
+    width: number; height: number;
+  },
+  ffmpegPath: string,
+  checkCancelled: () => void,
+  onFrameWritten: (renderedFrames: number) => void,
+  onSegmentComplete: (segmentIndex: number) => void,
+): Promise<void> {
+  resetRendererState();
+  await preloadFonts(settings.layers);
+  const images = await preloadImages(settings.layers);
+
+  const { ssWidth, ssHeight, fps } = renderSettings;
+  const outputCanvas = createCanvas(ssWidth, ssHeight);
+  const outputCtx = outputCanvas.getContext('2d');
+  (outputCtx as unknown as { imageSmoothingQuality: string }).imageSmoothingQuality = 'high';
+  const lw = 1920;
+  const lh = Math.round(ssHeight / (ssWidth / lw));
+  const workingCanvas = createCanvas(lw, lh);
+  const workingCtx = workingCanvas.getContext('2d');
+  (workingCtx as unknown as { imageSmoothingQuality: string }).imageSmoothingQuality = 'high';
+
+  const prerollEnd = segments[0]?.startFrame ?? 0;
+  for (let frameIndex = 0; frameIndex < prerollEnd; frameIndex++) {
+    checkCancelled();
+    renderFrame(
+      frameDataList[frameIndex],
+      settings.sensitivity,
+      settings.smoothing,
+      ssWidth,
+      ssHeight,
+      fps,
+      settings.layers,
+      settings.transform,
+      settings.backgroundColor,
+      0,
+      outputCtx,
+      images,
+      workingCtx,
+      workingCanvas,
+      !settings.removeWatermark,
+      settings.timelineMode,
+      frameIndex / fps,
+    );
+  }
+
+  let renderedFrames = 0;
+  for (const segment of segments) {
+    checkCancelled();
+    const shouldWrite = !completedSegments.has(segment.index);
+    const ffmpeg = shouldWrite
+      ? createSegmentFfmpeg(segment, renderSettings, ffmpegPath)
+      : null;
+
+    for (let frameIndex = segment.startFrame; frameIndex < segment.endFrame; frameIndex++) {
+      checkCancelled();
+      renderFrame(
+        frameDataList[frameIndex],
+        settings.sensitivity,
+        settings.smoothing,
+        ssWidth,
+        ssHeight,
+        fps,
+        settings.layers,
+        settings.transform,
+        settings.backgroundColor,
+        0,
+        outputCtx,
+        images,
+        workingCtx,
+        workingCanvas,
+        !settings.removeWatermark,
+        settings.timelineMode,
+        frameIndex / fps,
+      );
+
+      if (ffmpeg) {
+        const raw = outputCanvas.data();
+        await writeFrameToFfmpeg(ffmpeg.stdin, Buffer.from(raw), ffmpeg.isExited);
+      }
+      renderedFrames++;
+      onFrameWritten(renderedFrames);
+    }
+
+    if (ffmpeg) {
+      ffmpeg.stdin.end();
+      await ffmpeg.done;
+      onSegmentComplete(segment.index);
+    }
+  }
 }
 
 /**
@@ -501,32 +703,44 @@ export async function runRenderJob(
   let threadWorkers: ThreadWorker[] = [];
   let tmpDir: string | null = null;
 
-  // Backpressure semaphore — declared at function scope so catch block can release tokens
-  const MAX_INFLIGHT_FRAMES = Number(process.env.MAX_INFLIGHT_FRAMES ?? 60);
-  let inflightTokens = MAX_INFLIGHT_FRAMES;
-  const tokenEmitter = new EventEmitter();
-  tokenEmitter.setMaxListeners(0);
+  // Backpressure semaphore — initialized after render resolution is known.
+  let maxInflightFrames = 1;
+  let inflightTokens = maxInflightFrames;
+  let tokenWindowStartFrame = 0;
+  const pendingTokenRequests: Array<{ frameIndex: number; resolve: () => void }> = [];
 
-  function acquireToken(): Promise<void> {
-    if (inflightTokens > 0) {
-      inflightTokens--;
-      return Promise.resolve();
+  function drainTokenRequests(): void {
+    if (pendingTokenRequests.length > 1) {
+      pendingTokenRequests.sort((a, b) => a.frameIndex - b.frameIndex);
     }
+    while (
+      inflightTokens > 0 &&
+      pendingTokenRequests.length > 0 &&
+      pendingTokenRequests[0].frameIndex < tokenWindowStartFrame + maxInflightFrames
+    ) {
+      inflightTokens--;
+      pendingTokenRequests.shift()!.resolve();
+    }
+  }
+
+  function acquireToken(frameIndex: number): Promise<void> {
     return new Promise<void>((resolve) => {
-      tokenEmitter.once('release', function retry() {
-        if (inflightTokens > 0) {
-          inflightTokens--;
-          resolve();
-        } else {
-          tokenEmitter.once('release', retry);
-        }
-      });
+      pendingTokenRequests.push({ frameIndex, resolve });
+      drainTokenRequests();
     });
   }
 
-  function releaseToken(): void {
-    inflightTokens++;
-    tokenEmitter.emit('release');
+  function resetTokenWindow(startFrame: number): void {
+    tokenWindowStartFrame = startFrame;
+    drainTokenRequests();
+  }
+
+  function releaseToken(nextFrameToWrite?: number): void {
+    if (typeof nextFrameToWrite === 'number' && Number.isFinite(nextFrameToWrite)) {
+      tokenWindowStartFrame = Math.max(tokenWindowStartFrame, nextFrameToWrite);
+    }
+    inflightTokens = Math.min(maxInflightFrames, inflightTokens + 1);
+    drainTokenRequests();
   }
 
   try {
@@ -561,6 +775,8 @@ export async function runRenderJob(
     const ssScale = quality === 'ultra' ? 2 : 1;
     const ssWidth  = width  * ssScale;
     const ssHeight = height * ssScale;
+    maxInflightFrames = resolveMaxInflightFrames(ssWidth, ssHeight);
+    inflightTokens = maxInflightFrames;
 
     // Ensure output directory exists
     mkdirSync(dirname(outputPath), { recursive: true });
@@ -614,6 +830,42 @@ export async function runRenderJob(
 
     emitUpdate({ progress: 4 });
 
+    if (numWorkers === 1) {
+      await runSequentialSegmentedRender(
+        segments,
+        completedSegments,
+        frameDataList,
+        settings,
+        { ssWidth, ssHeight, fps, videoBitrate, quality, width, height },
+        config.ffmpegPath,
+        checkCancelled,
+        (framesWritten) => {
+          emitUpdate({ progress: Math.round(5 + 85 * framesWritten / total) });
+        },
+        (segmentIndex) => {
+          completedSegments.add(segmentIndex);
+          currentManifest.completedSegments = Array.from(completedSegments);
+          writeManifest(tmpDir!, currentManifest);
+        },
+      );
+
+      await concatSegmentsWithAudio(
+        segments,
+        audioFilePath,
+        outputPath,
+        videoBitrate,
+        renderRange.startSec,
+        renderRange.durationSec,
+        config.ffmpegPath,
+      );
+
+      cleanupDir(tmpDir);
+      tmpDir = null;
+
+      emitUpdate({ status: 'done', progress: 100, outputPath });
+      return;
+    }
+
     // Step 5: Initialize worker pool (once, reused across all segments)
     const isTsx = import.meta.url.endsWith('.ts');
     const workerUrl = new URL(
@@ -636,7 +888,8 @@ export async function runRenderJob(
             if (m.type === 'ready') {
               resolve();
             } else if (m.type === 'requestToken') {
-              void acquireToken().then(() => {
+              const frameIndex = Number.isFinite(m.frameIndex) ? m.frameIndex! : Number.MAX_SAFE_INTEGER;
+              void acquireToken(frameIndex).then(() => {
                 w.postMessage({ type: 'tokenGranted' });
               });
             } else if (m.type === 'frame') {
@@ -710,6 +963,7 @@ export async function runRenderJob(
         await clearWorkerCanvases(threadWorkers);
       }
       lastRenderedSegIdx = s;
+      resetTokenWindow(segments[s].startFrame);
 
       await renderSegmentToFile(
         segments[s],
@@ -720,7 +974,6 @@ export async function runRenderJob(
         presimWarmupStartStates[s],
         reorderBuffer,
         frameEmitter,
-        acquireToken,
         releaseToken,
         { ssWidth, ssHeight, fps, videoBitrate, quality, width, height },
         config.ffmpegPath,
@@ -762,8 +1015,10 @@ export async function runRenderJob(
     threadWorkers = [];
 
     // Unblock any workers waiting for a token so they don't hang
-    inflightTokens = MAX_INFLIGHT_FRAMES;
-    tokenEmitter.emit('release');
+    inflightTokens = maxInflightFrames;
+    for (const request of pendingTokenRequests.splice(0)) {
+      request.resolve();
+    }
 
     if (signal?.aborted) {
       emitUpdate({ status: 'cancelled' });

@@ -77,10 +77,41 @@ export function applyCapturedStatefulEffectStates(
     }
   }
 }
+
+export function resetRendererState(): void {
+  pulseCropCache.clear();
+  statefulEffectDrawCache.clear();
+  statefulSpectrumDrawCache.clear();
+  layerPrevAudio.clear();
+  globalPrevAudio = null;
+  postFxCanvas = null;
+  postFxCtx = null;
+}
+
 const layerPrevAudio = new Map<string, AudioData>();
 let globalPrevAudio: AudioData | null = null;
 let postFxCanvas: Canvas | null = null;
 let postFxCtx: SKRSContext2D | null = null;
+let watermarkCache: { width: number; height: number; canvas: Canvas } | null = null;
+
+function getWatermarkCanvas(renderWidth: number): { canvas: Canvas; width: number; height: number } {
+  const wmW = Math.max(1, Math.round(renderWidth * 0.2));
+  const wmH = Math.max(1, Math.round(wmW * (455 / 4137)));
+  if (watermarkCache && watermarkCache.width === wmW && watermarkCache.height === wmH) {
+    return watermarkCache;
+  }
+
+  // Draw all paths onto an offscreen canvas first to avoid alpha compounding.
+  const wmCanvas = createCanvas(wmW, wmH);
+  const wmCtx = wmCanvas.getContext('2d');
+  wmCtx.scale(wmW / 4137, wmW / 4137);
+  (wmCtx as unknown as { fillStyle: string }).fillStyle = 'white';
+  for (const d of WATERMARK_PATHS) {
+    wmCtx.fill(new Path2D(d));
+  }
+  watermarkCache = { width: wmW, height: wmH, canvas: wmCanvas };
+  return watermarkCache;
+}
 
 function drawImageLayer(
   ctx: SKRSContext2D,
@@ -343,22 +374,17 @@ export function renderFrame(
 
   // 4. Watermark overlay — drawn on output canvas after global transform, always in bottom-right
   if (showWatermark) {
-    const wmW = Math.round(width * 0.2);
-    const wmH = Math.round(wmW * (455 / 4137));
-    const pad  = Math.round(width * 0.015);
-    const s    = wmW / 4137;
-    // Draw all paths onto an offscreen canvas first (full opacity) to avoid
-    // alpha compounding where overlapping paths meet (e.g. the "M" triangle).
-    const wmCanvas = createCanvas(wmW, wmH);
-    const wmCtx = wmCanvas.getContext('2d');
-    wmCtx.scale(s, s);
-    (wmCtx as unknown as { fillStyle: string }).fillStyle = 'white';
-    for (const d of WATERMARK_PATHS) {
-      wmCtx.fill(new Path2D(d));
-    }
+    const watermark = getWatermarkCanvas(width);
+    const pad = Math.round(width * 0.015);
     ctx.save();
     ctx.globalAlpha = 0.35;
-    ctx.drawImage(wmCanvas as unknown as Parameters<typeof ctx.drawImage>[0], width - wmW - pad, height - wmH - pad, wmW, wmH);
+    ctx.drawImage(
+      watermark.canvas as unknown as Parameters<typeof ctx.drawImage>[0],
+      width - watermark.width - pad,
+      height - watermark.height - pad,
+      watermark.width,
+      watermark.height,
+    );
     ctx.restore();
   }
 }
