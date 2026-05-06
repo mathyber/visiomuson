@@ -207,6 +207,7 @@ export class AudioSourceManager {
     this.displayStream = stream;
     this.displaySource = ctx.createMediaStreamSource(stream);
     this.displaySource.connect(this.analyser!.inputNode);
+    this.startTime = ctx.currentTime;
 
     // When user stops sharing from browser UI
     audioTracks[0].onended = () => {
@@ -228,6 +229,7 @@ export class AudioSourceManager {
     this.microphoneStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
     this.microphoneSource = ctx.createMediaStreamSource(this.microphoneStream);
     this.microphoneSource.connect(this.analyser!.inputNode);
+    this.startTime = ctx.currentTime;
 
     this.state = {
       ...this.state,
@@ -383,16 +385,21 @@ export class AudioSourceManager {
   }
 
   private getCurrentTime(): number {
-    if (!this.context || this.state.sourceType !== 'file') return this.pauseOffset;
-    if (!this.state.isPlaying) return this.pauseOffset;
+    if (!this.context) return this.pauseOffset;
+    if (!this.state.isPlaying) {
+      return this.state.sourceType === 'file' ? this.pauseOffset : this.state.currentTime;
+    }
     return this.context.currentTime - this.startTime;
   }
 
   private startTimeUpdate(): void {
     this.stopTimeUpdate();
     const tick = () => {
-      if (this.state.sourceType === 'file' && this.state.isPlaying) {
-        const currentTime = Math.min(this.getCurrentTime(), this.state.duration);
+      if (this.state.isPlaying) {
+        const rawTime = this.getCurrentTime();
+        const currentTime = this.state.sourceType === 'file'
+          ? Math.min(rawTime, this.state.duration)
+          : Math.max(0, rawTime);
         this.state = { ...this.state, currentTime };
         this.emit('timeupdate');
       }
