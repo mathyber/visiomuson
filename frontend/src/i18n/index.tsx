@@ -1,3 +1,4 @@
+import { settings } from 'node:cluster';
 import { createContext, useContext, useState, useMemo, type ReactNode } from 'react';
 
 export const LANGS = ['en', 'ru'] as const;
@@ -515,6 +516,7 @@ const translations = {
       'When enabled, this address receives system emails such as degraded readiness, readiness degradation and recovery notices. Backup OTP codes are always sent separately.',
     profileAdminAlertsToggle: 'Send operational alert emails',
     profileAdminAlertsSaved: 'Notification preference saved.',
+    settings: 'Settings',
   },
     [LANGS[1]]: {
     loadFile: 'Файл',
@@ -1016,6 +1018,7 @@ const translations = {
     layerTemplateSaved: 'Композиция слоев сохранена',
     layerTemplateSaveFailed: 'Не удалось сохранить композицию слоев',
     chooseSpectrumStyle: 'Выберите стиль спектра',
+    settings: 'Настройки',
   }
 
 } as const;

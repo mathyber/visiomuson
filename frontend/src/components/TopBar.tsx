@@ -92,7 +92,7 @@ export default function TopBar({ onAuthRequest, onShowHotkeys }: TopBarProps) {
         <div className="topbar-settings-wrap" ref={settingsRef}>
           <button
             className="btn-icon"
-            title="Settings"
+            title={t('settings')}
             onClick={() => {
               setSettingsOpen(o => !o);
               setUserMenuOpen(false);
