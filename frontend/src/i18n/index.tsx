@@ -1,4 +1,3 @@
-import { settings } from 'node:cluster';
 import { createContext, useContext, useState, useMemo, type ReactNode } from 'react';
 
 export const LANGS = ['en', 'ru'] as const;
