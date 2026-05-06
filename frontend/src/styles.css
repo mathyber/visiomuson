@@ -5043,8 +5043,17 @@ p.demo-projects-empty {
 }
 
 .lt-wrap--collapsed .lt {
-  height: 20px !important;
-  /* collapsed = axis bar only */
+  height: 0 !important;
+  border-top: none;
+  overflow: visible;
+}
+
+.lt-wrap--collapsed .lt > :not(.lt__collapse-btn) {
+  display: none;
+}
+
+.lt-wrap--collapsed .lt__resize-handle {
+  display: none;
 }
 
 .lt__resize-handle {
