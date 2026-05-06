@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import type { Layer } from '../../api/client.js';
 import type { EffectTransform } from '../../visualizer/transform.js';
 import LayerCommonSections from './LayerCommonSections.js';
@@ -20,8 +21,8 @@ interface Props {
 export default function LayerEditorFrame({ specific, sections = [], commonProps }: Props) {
   return (
     <div className="layer-body">
-      {specific}
-      {sections.map((section, idx) => <div key={`layer-section-${idx}`}>{section}</div>)}
+      <div className="layer-specific-section">{specific}</div>
+      {sections.map((section, idx) => <Fragment key={`layer-section-${idx}`}>{section}</Fragment>)}
       <LayerCommonSections {...commonProps} />
     </div>
   );

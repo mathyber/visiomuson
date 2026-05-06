@@ -2579,6 +2579,11 @@ select:focus {
   gap: 6px;
 }
 
+.layer-specific-section {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
 .layer-body .sb-section {
   padding-right: 0;
   padding-left: 0;
