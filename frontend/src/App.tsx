@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { AudioSourceManager } from './audio/AudioSourceManager.js';
 import { isSupersededAudioLoad } from './audio/audioLoadAbort.js';
-import type { RenderPreflightCapabilities } from '@shared/renderPreflight.js';
 import { VisualizerEngine } from './visualizer/VisualizerEngine.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './visualizer/transform.js';
 import { initPalettes } from './visualizer/palettes.js';
@@ -39,7 +38,6 @@ import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_MIN_LE
 import {
   type ExportResolution,
   type RecordFps,
-  type ServerExportFps,
   type RecordQuality,
 } from './render/exportOptions.js';
 import { createDefaultSpectrumLayer, createLayerByType, type LayerKind } from './layers/layerFactories.js';
@@ -104,7 +102,6 @@ export default function App() {
   const [isMicActive, setIsMicActive] = useState(false);
   const [duration, setDuration] = useState(0);
   const [audioManager, setAudioManager] = useState<AudioSourceManager | null>(null);
-  const [renderPreflightCapabilities, setRenderPreflightCapabilities] = useState<RenderPreflightCapabilities | null>(null);
   const [trackName, setTrackName] = useState('');
   const [sourceType, setSourceType] = useState<AudioSourceType>('none');
   const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
@@ -131,7 +128,6 @@ export default function App() {
   const [transform, setTransform] = useState<EffectTransform>({ ...DEFAULT_TRANSFORM });
   const [exportResolution, setExportResolution] = useState<ExportResolution>('1080p');
   const [recordFps, setRecordFps] = useState<RecordFps>(60);
-  const [serverExportFps, setServerExportFps] = useState<ServerExportFps>(60);
   const [recordQuality, setRecordQuality] = useState<RecordQuality>('high');
   const [loop, setLoop] = useState(false);
   const [timelineMode, setTimelineMode] = useState(false);
@@ -203,10 +199,7 @@ export default function App() {
     historyMax: HISTORY_MAX,
   });
 
-  // Server-side render job — state lives in RenderStatusContext
   const {
-    notifyRenderStarted,
-    notifyRenderFailed,
     setLocalRenderState,
     registerLocalCancel,
   } = useRenderStatus();
@@ -275,20 +268,9 @@ export default function App() {
     api.config.get()
       .then(cfg => {
         initPalettes(cfg.palettes);
-        setRenderPreflightCapabilities(cfg.renderPreflight);
       })
       .catch(() => {}); // silently use fallback
   }, []);
-
-  useEffect(() => {
-    if (!renderPreflightCapabilities) return;
-    const maxFps = Math.max(1, Math.round(renderPreflightCapabilities.maxFps));
-    if (serverExportFps > maxFps) {
-      if (maxFps >= 120) setServerExportFps(120);
-      else if (maxFps >= 60) setServerExportFps(60);
-      else setServerExportFps(30);
-    }
-  }, [renderPreflightCapabilities, serverExportFps]);
 
   // Init audio manager
   useEffect(() => {
@@ -773,26 +755,12 @@ export default function App() {
   const {
     isRecording,
     recDurationMs,
-    handleExport,
     handleLocalExport,
     handleRecordToggle,
-    renderSettings,
   } = useRenderAndRecording({
-    user,
-    projectId: currentProject?.id ?? null,
-    canUseProjectAudioForRender: Boolean(
-      currentProject?.id &&
-      currentProject.audioFileName &&
-      !pendingAudioUploadRef.current &&
-      !demoAudioUrl.current &&
-      !(pendingAccountAudioAssetId && pendingAccountAudioAssetId !== currentProject.audioAssetId)
-    ),
     projectName,
     untitledProjectName: t('untitledProject'),
-    loginRequiredMessage: t('loginToSave'),
     showToast,
-    notifyRenderStarted,
-    notifyRenderFailed,
     setLocalRenderState,
     registerLocalCancel,
     resolveAudioFile,
@@ -807,7 +775,6 @@ export default function App() {
     exportResolution,
     recordQuality,
     recordFps,
-    serverExportFps,
     audioManagerRef,
     visualSettingsRef,
     timelineModeRef,
@@ -1325,15 +1292,10 @@ export default function App() {
             onExportResolutionChange={setExportResolution}
             recordFps={recordFps}
             onRecordFpsChange={setRecordFps}
-            serverExportFps={serverExportFps}
-            onServerExportFpsChange={setServerExportFps}
             recordQuality={recordQuality}
             onRecordQualityChange={setRecordQuality}
             onRecordToggle={handleRecordToggle}
-            renderSettings={renderSettings}
             duration={duration}
-            renderPreflightCapabilities={renderPreflightCapabilities}
-            onExport={handleExport}
             onLocalExport={handleLocalExport}
             timelineMode={timelineMode}
             onTimelineModeChange={setTimelineMode}

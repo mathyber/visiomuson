@@ -246,10 +246,6 @@ export default function ProfileTab() {
                 </div>
                 <div className="profile-storage-meta">
                   <span>{t('storageProjectMedia')}: {formatBytes(storageUsage.projectMediaBytes)}</span>
-                  <span>{t('storageRenderOutputs')}: {formatBytes(storageUsage.renderOutputsBytes)}</span>
-                  {storageUsage.reservedRenderBytes > 0 && (
-                    <span>{t('storageReservedRenders')}: {formatBytes(storageUsage.reservedRenderBytes)}</span>
-                  )}
                 </div>
                 {storageUsage.exceeded && <div className="auth-error">{t('storageExceededWarning')}</div>}
                 {!storageUsage.exceeded && storageUsage.nearLimit && (

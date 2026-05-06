@@ -9,7 +9,7 @@ const copy = {
     badge: 'User guide',
     title: 'Visiomuson — how everything works',
     intro:
-      'Visiomuson turns sound into motion: you stack reactive layers on a canvas, tune how they follow the track, then export a finished MP4 locally or on the server. This page is the single reference for the current product build.',
+      'Visiomuson turns sound into motion: you stack reactive layers on a canvas, tune how they follow the track, then export a finished MP4. This page is the single reference for the current product build.',
     navTitle: 'On this page',
     stats: {
       effects: 'effects in this build',
@@ -19,7 +19,6 @@ const copy = {
     actions: {
       editor: 'New project',
       dashboard: 'Account',
-      renders: 'Renders',
     },
     sections: [
       ['overview', 'Overview'],
@@ -43,7 +42,7 @@ const copy = {
       'Pick or capture audio, then set sensitivity and smoothing so the motion matches the track.',
       'Choose canvas aspect ratio and resolution; add layers from bottom to top like any graphics stack.',
       'Use timeline mode when you need trims, fades, or different layers active in different parts of the song.',
-      'When the look is right, run a short local encode for a sanity check or queue a server job for heavy settings.',
+      'When the look is right, run a short encode for a sanity check, then export the final file at the target resolution.',
     ],
     workspaceTitle: 'Editor layout',
     workspaceLead:
@@ -62,7 +61,7 @@ const copy = {
       {
         title: 'Export panel',
         body:
-          'Choose On This Device (WebCodecs in Chrome or Edge) or Via Server, set FPS, bitrate, range, and format. Preflight messages explain blocked exports before you spend time waiting.',
+          'Choose export settings for WebCodecs in Chrome or Edge, then set FPS, bitrate, range, and format. Preflight messages explain blocked exports before you spend time waiting.',
       },
     ],
     audioTitle: 'Audio sources',
@@ -103,13 +102,13 @@ const copy = {
           'Raster artwork with crop rectangle and transform; ideal for logos and textures.',
       },
     ],
-    exportTitle: 'Export modes',
+    exportTitle: 'Export',
     exportLead:
-      'Two pipelines share one project file. Switching modes does not reset your layers.',
+      'The export pipeline reads the same project file you preview in the editor.',
     exportBullets: [
-      'On This Device uses WebCodecs in the browser — low latency, up to 120 fps in capable Chrome/Edge builds, nothing uploaded until you choose to.',
-      'Via Server runs the same scene graph on the backend; works in any modern browser and offloads CPU/GPU pressure from your laptop.',
-      'Server output files and thumbnails are kept for a limited time (see specs); download the MP4 as soon as the job completes if you need an archive copy.',
+      'Export uses WebCodecs in the browser — low latency, up to 120 fps in capable Chrome/Edge builds.',
+      'Use Chrome or Edge for MP4 export. Other browsers may fall back to slower or less compatible formats.',
+      'Large 4K or 120fps exports depend on your machine, selected codec, free disk space, and project complexity.',
     ],
     profilesTitle: 'Suggested quality tiers',
     profiles: [
@@ -126,16 +125,15 @@ const copy = {
       {
         name: 'Delivery',
         meta: 'Final file',
-        body: 'Match your distribution FPS and bitrate caps. Prefer server mode if local encoding drops frames or runs out of memory.',
+        body: 'Match your distribution FPS and bitrate caps. If local encoding drops frames or runs out of memory, reduce range, resolution, FPS, or layer complexity.',
       },
     ],
-    accountTitle: 'Projects, media, renders',
+    accountTitle: 'Projects and media',
     accountLead:
       'Authenticated users unlock cloud persistence. Guests can still experiment in the editor, but saving and cross-device access require an account.',
     accountBullets: [
       'Projects tab lists saved work; open any row to return to the same `/projects/:id` editor session.',
       'My Audio stores uploaded tracks for reuse across projects.',
-      'Renders tab tracks queued and finished server jobs with download links.',
       'Demo gallery at `/demo-projects` clones curated examples into your workspace for learning.',
     ],
     specsTitle: 'Specs & limits',
@@ -144,8 +142,7 @@ const copy = {
       ['Local encode', 'Chrome or Edge with WebCodecs (no Safari/Firefox local encode)'],
       ['Server encode', 'Any supported browser; job runs remotely'],
       ['Layer kinds', 'Effect, spectrum, shape, text, image'],
-      ['Auth features', 'Cloud project save, uploads library, render history'],
-      ['Server file retention', 'Outputs retained up to 24 hours after completion'],
+      ['Auth features', 'Cloud project save, uploads library'],
       ['Interface languages', 'English, Russian (toggle in the shell)'],
       ['Theming', 'Four UI themes stored locally via `data-theme`'],
     ],
@@ -154,8 +151,8 @@ const copy = {
       { id: 'in', title: 'Capture', body: 'Decode audio into the analyser: file buffer, mic stream, or shared tab audio.' },
       { id: 'an', title: 'Analyse', body: 'RMS, peaks, and spectrum bins are normalised for per-layer modulation and beat cues.' },
       { id: 'cmp', title: 'Composite', body: 'Each frame clears the canvas, then layers paint in order with transforms, crops, masks, and blend modes.' },
-      { id: 'enc', title: 'Encode', body: 'WebCodecs (local) or ffmpeg-based pipeline (server) mux video with the same master audio.' },
-      { id: 'out', title: 'Deliver', body: 'Download immediately for local jobs; server jobs surface in Renders with expiry-friendly storage.' },
+      { id: 'enc', title: 'Encode', body: 'WebCodecs muxes video with the same master audio directly in the browser.' },
+      { id: 'out', title: 'Deliver', body: 'Download or save the finished file immediately after encoding completes.' },
     ],
     themesTitle: 'Interface themes',
     themesLead:
@@ -189,8 +186,8 @@ const copy = {
         a: 'Load audio and wait for any in-flight render to finish. Preflight banners also block export when settings exceed allowed limits.',
       },
       {
-        q: 'Local export errors immediately',
-        a: 'Confirm you are on Chrome or Edge with WebCodecs enabled. If hardware acceleration is off, turn it on or switch to Via Server.',
+        q: 'Export errors immediately',
+        a: 'Confirm you are on Chrome or Edge with WebCodecs enabled. If hardware acceleration is off, turn it on and retry with a shorter range or lower resolution.',
       },
       {
         q: 'Preview stutters but export is fine',
@@ -206,7 +203,7 @@ const copy = {
       },
       {
         q: 'Text or images differ slightly in the MP4',
-        a: 'Server fonts load from Google when selected; image assets must stay uploaded. Re-save the project after swapping fonts or files, then re-run export.',
+        a: 'Browser font rendering can vary by platform, especially with web fonts. Re-save the project after swapping fonts or files, then re-run export.',
       },
     ],
     legalTitle: 'Policies & compliance',
@@ -226,7 +223,7 @@ const copy = {
     badge: 'Руководство',
     title: 'Visiomuson — как устроен сервис',
     intro:
-      'Visiomuson превращает звук в движение: ты собираешь реактивные слои на холсте, настраиваешь связь с треком и выгружаешь готовый MP4 локально или на сервере. Здесь собрана актуальная картина продукта в одном месте.',
+      'Visiomuson превращает звук в движение: ты собираешь реактивные слои на холсте, настраиваешь связь с треком и выгружаешь готовый MP4. Здесь собрана актуальная картина продукта в одном месте.',
     navTitle: 'Разделы',
     stats: {
       effects: 'эффектов в билде',
@@ -236,7 +233,6 @@ const copy = {
     actions: {
       editor: 'Новый проект',
       dashboard: 'Кабинет',
-      renders: 'Рендеры',
     },
     sections: [
       ['overview', 'Обзор'],
@@ -246,7 +242,7 @@ const copy = {
       ['export', 'Экспорт'],
       ['account', 'Проекты и аккаунт'],
       ['specs', 'Характеристики'],
-      ['pipeline', 'Путь рендера'],
+      ['pipeline', 'Путь экспорта'],
       ['themes', 'Темы'],
       ['effects', 'Каталог эффектов'],
       ['shortcuts', 'Горячие клавиши'],
@@ -260,7 +256,7 @@ const copy = {
       'Подключи или захвати аудио, настрой чувствительность и сглаживание, чтобы движение совпало с ритмом.',
       'Задай пропорции и размер холста; наращивай слои снизу вверх, как в графическом стеке.',
       'Переключайся в режим таймлайна, если нужны обрезки, появление слоёв по частям трека или разная плотность эффектов.',
-      'Когда картинка устраивает, сделай короткий локальный прогон для проверки или поставь задачу на сервер для тяжёлых настроек.',
+      'Когда картинка устраивает, сделай короткий прогон для проверки, затем экспортируй финальный файл в нужном разрешении.',
     ],
     workspaceTitle: 'Устройство редактора',
     workspaceLead:
@@ -279,7 +275,7 @@ const copy = {
       {
         title: 'Панель экспорта',
         body:
-          'Режим «На устройстве» (WebCodecs в Chrome/Edge) или «Через сервер», FPS, битрейт, диапазон кадров. Префлайт заранее объясняет, почему выгрузка заблокирована.',
+          'Экспорт через WebCodecs в Chrome/Edge, FPS, битрейт и диапазон кадров. Префлайт заранее объясняет, почему выгрузка заблокирована.',
       },
     ],
     audioTitle: 'Откуда берётся звук',
@@ -320,13 +316,13 @@ const copy = {
           'Растр с кропом и трансформацией — логотипы и текстуры.',
       },
     ],
-    exportTitle: 'Режимы экспорта',
+    exportTitle: 'Экспорт',
     exportLead:
-      'Два конвейера читают один и тот же проект. Переключение режима не сбрасывает слои.',
+      'Конвейер экспорта читает тот же проект, который ты видишь в превью редактора.',
     exportBullets: [
-      '«На устройстве» — WebCodecs в браузере: низкая задержка, до 120 fps в свежих Chrome/Edge, без загрузки сцены, пока ты сам не выберешь сервер.',
-      '«Через сервер» — тот же граф сцен на бэкенде; подходит любому современному браузеру и разгружает твоё железо.',
-      'Файлы и превью на сервере хранятся ограниченное время (см. таблицу ниже); для архива скачивай MP4 сразу после готовности.',
+      'Экспорт использует WebCodecs в браузере: низкая задержка, до 120 fps в свежих Chrome/Edge.',
+      'Для MP4 используй Chrome или Edge. Другие браузеры могут использовать более медленный или менее совместимый формат.',
+      'Большие 4K или 120fps экспорты зависят от твоего железа, кодека, свободного места на диске и сложности проекта.',
     ],
     profilesTitle: 'Уровни качества',
     profiles: [
@@ -343,26 +339,23 @@ const copy = {
       {
         name: 'Финал',
         meta: 'Поставка',
-        body: 'Совмести FPS и битрейт с площадкой. Если локальный кодек падает или теряет кадры — переходи на сервер.',
+        body: 'Совмести FPS и битрейт с площадкой. Если кодек падает или теряет кадры, снизь диапазон, разрешение, FPS или сложность слоёв.',
       },
     ],
-    accountTitle: 'Проекты, медиатека, рендеры',
+    accountTitle: 'Проекты и медиатека',
     accountLead:
       'Облачное сохранение доступно после входа. Без аккаунта редактор всё равно работает, но проекты не синхронизируются между устройствами.',
     accountBullets: [
       'Вкладка «Проекты» — список сохранённых работ; открытие ведёт в тот же редактор `/projects/:id`.',
       '«Моё аудио» — загруженные треки для повторного использования.',
-      '«Рендеры» — очередь и готовые серверные файлы со ссылками на скачивание.',
       'Галерея демо на `/demo-projects` клонирует примеры в твой аккаунт для разбора.',
     ],
     specsTitle: 'Характеристики и ограничения',
     specsRows: [
       ['Браузеры (интерфейс)', 'Актуальные Chrome, Edge, Firefox, Safari'],
-      ['Локальный экспорт', 'Chrome или Edge с WebCodecs (в Safari/Firefox локально не кодируем)'],
-      ['Серверный экспорт', 'Любой поддерживаемый браузер, расчёт на стороне сервера'],
+      ['Экспорт', 'Chrome или Edge с WebCodecs (в Safari/Firefox MP4 через WebCodecs недоступен)'],
       ['Типы слоёв', 'Эффект, спектр, фигура, текст, изображение'],
-      ['Функции с аккаунтом', 'Облачные проекты, библиотека загрузок, история рендеров'],
-      ['Хранение файлов на сервере', 'До 24 часов после завершения рендера'],
+      ['Функции с аккаунтом', 'Облачные проекты, библиотека загрузок'],
       ['Языки интерфейса', 'English, Русский (переключатель в оболочке)'],
       ['Темы', 'Четыре темы, настройка локально через `data-theme`'],
     ],
@@ -371,8 +364,8 @@ const copy = {
       { id: 'in', title: 'Захват', body: 'Аудио попадает в анализатор: файл, микрофон или звук вкладки.' },
       { id: 'an', title: 'Анализ', body: 'RMS, пики и спектр нормализуются для модуляции слоёв и битовых акцентов.' },
       { id: 'cmp', title: 'Композитинг', body: 'Каждый кадр очищает холст, затем слои рисуются по порядку с трансформами, кропом, масками и blend.' },
-      { id: 'enc', title: 'Кодирование', body: 'WebCodecs локально или ffmpeg-цепочка на сервере; к видео подмешивается то же опорное аудио.' },
-      { id: 'out', title: 'Выдача', body: 'Локально — скачивание сразу; на сервере — вкладка «Рендеры» с учётом срока хранения.' },
+      { id: 'enc', title: 'Кодирование', body: 'WebCodecs подмешивает к видео то же опорное аудио прямо в браузере.' },
+      { id: 'out', title: 'Выдача', body: 'Готовый файл можно скачать или сохранить сразу после кодирования.' },
     ],
     themesTitle: 'Темы интерфейса',
     themesLead:
@@ -406,8 +399,8 @@ const copy = {
         a: 'Загрузи аудио и дождись завершения текущего рендера. Сообщения префлайта также блокируют старт, если параметры выходят за лимиты.',
       },
       {
-        q: 'Локальный экспорт сразу падает',
-        a: 'Проверь Chrome или Edge с включённым WebCodecs. При отключённом GPU пробуй серверный режим.',
+        q: 'Экспорт сразу падает',
+        a: 'Проверь Chrome или Edge с включённым WebCodecs. Если аппаратное ускорение отключено, включи его и попробуй короткий диапазон или меньшее разрешение.',
       },
       {
         q: 'Превью лагает, а файл нормальный',
@@ -423,7 +416,7 @@ const copy = {
       },
       {
         q: 'Текст или картинка в MP4 чуть отличаются',
-        a: 'Сервер подгружает шрифты Google при явном выборе; изображения должны оставаться в проекте. После смены шрифта или файла сохрани проект и перезапусти экспорт.',
+        a: 'Рендеринг шрифтов в браузере может немного отличаться между системами, особенно с web fonts. После смены шрифта или файла сохрани проект и перезапусти экспорт.',
       },
     ],
     legalTitle: 'Правовые документы',
@@ -491,7 +484,6 @@ export default function GuidePage() {
             <div className="guide-action-row">
               <Link to="/new" className="guide-action-btn guide-action-btn--primary">{text.actions.editor}</Link>
               <Link to="/app" className="guide-action-btn">{text.actions.dashboard}</Link>
-              <Link to="/app?tab=renders" className="guide-action-btn">{text.actions.renders}</Link>
             </div>
           </section>
 

@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useRef, useState, type RefObject } from 'react';
-import type { Layer, RenderSettings, User } from '../api/client.js';
+import { useCallback, useRef, useState, type RefObject } from 'react';
+import type { Layer } from '../api/client.js';
 import type { EffectTransform } from '../visualizer/transform.js';
 import type { AudioSourceManager } from '../audio/AudioSourceManager.js';
 import { parseRatio } from '../components/CanvasArea.js';
@@ -12,7 +12,6 @@ import {
 } from '../offline/OfflineRenderer.js';
 import { triggerDownload } from '../utils/download.js';
 import { buildBrandSuffixFromUrl, buildExportFilename } from '@shared/exportFilename.js';
-import { api } from '../api/client.js';
 import { VideoRecorder } from '../recorder/VideoRecorder.js';
 import VisualizerWorkerCtor from '../visualizer/VisualizerWorker?worker';
 import type { LocalRenderState } from '../components/RenderStatusContext.js';
@@ -22,20 +21,12 @@ import {
   type ExportResolution,
   type RecordFps,
   type RecordQuality,
-  type ServerExportFps,
 } from '../render/exportOptions.js';
-import { useT } from '../i18n/index.js';
 
 interface Params {
-  user: User | null;
-  projectId: string | null;
-  canUseProjectAudioForRender: boolean;
   projectName: string;
   untitledProjectName: string;
-  loginRequiredMessage: string;
   showToast: (message: string) => void;
-  notifyRenderStarted: (jobId: string, projectName: string) => void;
-  notifyRenderFailed: (message: string) => void;
   setLocalRenderState: (state: LocalRenderState) => void;
   registerLocalCancel: (cancel: (() => void) | null) => void;
   resolveAudioFile: () => Promise<File | null>;
@@ -50,7 +41,6 @@ interface Params {
   exportResolution: ExportResolution;
   recordQuality: RecordQuality;
   recordFps: RecordFps;
-  serverExportFps: ServerExportFps;
   audioManagerRef: RefObject<AudioSourceManager | null>;
   visualSettingsRef: RefObject<{ layers: Layer[]; transform: EffectTransform; backgroundColor: string }>;
   timelineModeRef: RefObject<boolean>;
@@ -69,17 +59,10 @@ function buildRenderSize(aspectRatio: string, exportResolution: ExportResolution
 }
 
 export function useRenderAndRecording(params: Params) {
-  const { t } = useT();
   const {
-    user,
-    projectId,
-    canUseProjectAudioForRender,
     projectName,
     untitledProjectName,
-    loginRequiredMessage,
     showToast,
-    notifyRenderStarted,
-    notifyRenderFailed,
     setLocalRenderState,
     registerLocalCancel,
     resolveAudioFile,
@@ -94,7 +77,6 @@ export function useRenderAndRecording(params: Params) {
     exportResolution,
     recordQuality,
     recordFps,
-    serverExportFps,
     audioManagerRef,
     visualSettingsRef,
     timelineModeRef,
@@ -111,25 +93,6 @@ export function useRenderAndRecording(params: Params) {
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recAudioIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const brandSuffix = buildBrandSuffixFromUrl(window.location.host);
-
-  const handleExport = useCallback(async (settings: RenderSettings) => {
-    if (!user) {
-      showToast(loginRequiredMessage);
-      return;
-    }
-    const canRenderByProjectAudio = !!projectId && canUseProjectAudioForRender;
-    const file = canRenderByProjectAudio ? null : await resolveAudioFile();
-    if (!file && !canRenderByProjectAudio) return;
-    try {
-      const { jobId } = await api.render.start(file, settings, { projectId });
-      notifyRenderStarted(jobId, projectName || untitledProjectName);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Export failed';
-      const uiMessage = message === 'emailVerificationRequired' ? t('emailVerificationRequired') : message;
-      notifyRenderFailed(uiMessage);
-      showToast(uiMessage);
-    }
-  }, [user, loginRequiredMessage, resolveAudioFile, projectId, canUseProjectAudioForRender, notifyRenderStarted, projectName, untitledProjectName, notifyRenderFailed, showToast, t]);
 
   const handleLocalExport = useCallback(async (
     fps: number,
@@ -285,7 +248,6 @@ export function useRenderAndRecording(params: Params) {
     projectName,
     untitledProjectName,
     showToast,
-    t,
   ]);
 
   const startRecording = useCallback(() => {
@@ -419,49 +381,11 @@ export function useRenderAndRecording(params: Params) {
     }
   }, [stopRecording, startRecording, recorderRef]);
 
-  const renderSettings: RenderSettings = useMemo(() => {
-    const { width, height } = buildRenderSize(aspectRatio, exportResolution);
-    const renderLayers = layers.filter((layer) => layer.visible !== false);
-    const serverVideoBitrate = recordQuality !== 'auto'
-      ? (QUALITY_BITRATES[exportResolution]?.[recordQuality] ?? 8_000_000)
-      : 8_000_000;
-
-    return {
-      layers: renderLayers,
-      transform: transform as unknown as Record<string, unknown>,
-      backgroundColor,
-      sensitivity,
-      smoothing,
-      beatMinLevel,
-      resolution: exportResolution,
-      fps: serverExportFps,
-      quality: recordQuality,
-      videoBitrate: serverVideoBitrate,
-      width,
-      height,
-      timelineMode,
-    };
-  }, [
-    aspectRatio,
-    exportResolution,
-    layers,
-    transform,
-    backgroundColor,
-    sensitivity,
-    smoothing,
-    beatMinLevel,
-    serverExportFps,
-    recordQuality,
-    timelineMode,
-  ]);
-
   return {
     isRecording,
     recDurationMs,
-    handleExport,
     handleLocalExport,
     handleRecordToggle,
-    renderSettings,
     recordingWorkerRef,
   };
 }

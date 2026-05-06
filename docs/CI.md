@@ -1,20 +1,20 @@
-# CI Guide
+﻿# CI Guide
 
-Актуально на: 2026-05-03
+РђРєС‚СѓР°Р»СЊРЅРѕ РЅР°: 2026-05-03
 
-## Что уже настроено
+## Р§С‚Рѕ СѓР¶Рµ РЅР°СЃС‚СЂРѕРµРЅРѕ
 
 - Workflow: `.github/workflows/ci.yml`
-- Триггеры:
-  - `push` в `main`
+- РўСЂРёРіРіРµСЂС‹:
+  - `push` РІ `main`
   - `pull_request`
-- Шаги pipeline:
-  1. install зависимостей (`root`, `frontend`, `backend`)
+- РЁР°РіРё pipeline:
+  1. install Р·Р°РІРёСЃРёРјРѕСЃС‚РµР№ (`root`, `frontend`, `backend`)
   2. `npm --prefix frontend run build`
   3. `npm --prefix backend run build`
-  4. запуск backend + `npm run test:smoke`
+  4. Р·Р°РїСѓСЃРє backend + `npm run test:smoke`
 
-## Локальный запуск перед PR
+## Р›РѕРєР°Р»СЊРЅС‹Р№ Р·Р°РїСѓСЃРє РїРµСЂРµРґ PR
 
 ```bash
 npm --prefix frontend run build
@@ -22,57 +22,57 @@ npm --prefix backend run build
 npm --prefix backend run migrate
 ```
 
-Smoke (в отдельном терминале сначала поднять backend):
+Smoke (РІ РѕС‚РґРµР»СЊРЅРѕРј С‚РµСЂРјРёРЅР°Р»Рµ СЃРЅР°С‡Р°Р»Р° РїРѕРґРЅСЏС‚СЊ backend):
 
 ```bash
 npm --prefix backend exec tsx src/index.ts
 npm run test:smoke
 ```
 
-## Что проверяет smoke
+## Р§С‚Рѕ РїСЂРѕРІРµСЂСЏРµС‚ smoke
 
-Скрипт: `tests/smoke/api-smoke.mjs`
+РЎРєСЂРёРїС‚: `tests/smoke/api-smoke.mjs`
 
 - `GET /api/health` -> `200`, `{ ok: true }`
-- Проверка security headers на `/api/health`:
+- РџСЂРѕРІРµСЂРєР° security headers РЅР° `/api/health`:
   - `X-Content-Type-Options: nosniff`
   - `X-Frame-Options: DENY`
   - `Referrer-Policy: strict-origin-when-cross-origin`
-  - `Permissions-Policy` (проверка ключевых capability)
-- `GET /api/config` -> `200`, проверка структуры `palettes` и `effects`
-- `GET /api/auth/me` без токена -> `401`, `{ error: "Unauthorized" }`
+  - `Permissions-Policy` (РїСЂРѕРІРµСЂРєР° РєР»СЋС‡РµРІС‹С… capability)
+- `GET /api/config` -> `200`, РїСЂРѕРІРµСЂРєР° СЃС‚СЂСѓРєС‚СѓСЂС‹ `palettes` Рё `effects`
+- `GET /api/auth/me` Р±РµР· С‚РѕРєРµРЅР° -> `401`, `{ error: "Unauthorized" }`
 
 ## Troubleshooting
 
-### Smoke упал в CI
+### Smoke СѓРїР°Р» РІ CI
 
-Проверь:
+РџСЂРѕРІРµСЂСЊ:
 
-1. Поднялся ли backend в шаге `Run smoke tests`.
-2. Доступен ли `http://127.0.0.1:43119/api/health`.
-3. Не изменился ли контракт `/api/config` или `/api/auth/me`.
+1. РџРѕРґРЅСЏР»СЃСЏ Р»Рё backend РІ С€Р°РіРµ `Run smoke tests`.
+2. Р”РѕСЃС‚СѓРїРµРЅ Р»Рё `http://127.0.0.1:43119/api/health`.
+3. РќРµ РёР·РјРµРЅРёР»СЃСЏ Р»Рё РєРѕРЅС‚СЂР°РєС‚ `/api/config` РёР»Рё `/api/auth/me`.
 
-В CI backend стартует с редиректом stdout/stderr в `backend-smoke.log` (в рамках job step).
+Р’ CI backend СЃС‚Р°СЂС‚СѓРµС‚ СЃ СЂРµРґРёСЂРµРєС‚РѕРј stdout/stderr РІ `backend-smoke.log` (РІ СЂР°РјРєР°С… job step).
 
-### Локально `test:smoke` падает сразу
+### Р›РѕРєР°Р»СЊРЅРѕ `test:smoke` РїР°РґР°РµС‚ СЃСЂР°Р·Сѓ
 
-Частая причина: backend не запущен.  
-`test:smoke` не поднимает backend сам, он только проверяет API.
+Р§Р°СЃС‚Р°СЏ РїСЂРёС‡РёРЅР°: backend РЅРµ Р·Р°РїСѓС‰РµРЅ.  
+`test:smoke` РЅРµ РїРѕРґРЅРёРјР°РµС‚ backend СЃР°Рј, РѕРЅ С‚РѕР»СЊРєРѕ РїСЂРѕРІРµСЂСЏРµС‚ API.
 
-### Локально `frontend build` падает с `spawn EPERM`
+### Р›РѕРєР°Р»СЊРЅРѕ `frontend build` РїР°РґР°РµС‚ СЃ `spawn EPERM`
 
-Это типичное ограничение sandbox/локального окружения процесса.  
-Проверяй сборку в нормальной shell-сессии или через GitHub Actions runner.
+Р­С‚Рѕ С‚РёРїРёС‡РЅРѕРµ РѕРіСЂР°РЅРёС‡РµРЅРёРµ sandbox/Р»РѕРєР°Р»СЊРЅРѕРіРѕ РѕРєСЂСѓР¶РµРЅРёСЏ РїСЂРѕС†РµСЃСЃР°.  
+РџСЂРѕРІРµСЂСЏР№ СЃР±РѕСЂРєСѓ РІ РЅРѕСЂРјР°Р»СЊРЅРѕР№ shell-СЃРµСЃСЃРёРё РёР»Рё С‡РµСЂРµР· GitHub Actions runner.
 
-## Branch Protection (обязательный quality gate)
+## Branch Protection (РѕР±СЏР·Р°С‚РµР»СЊРЅС‹Р№ quality gate)
 
-Чтобы действительно запретить merge без зеленого CI:
+Р§С‚РѕР±С‹ РґРµР№СЃС‚РІРёС‚РµР»СЊРЅРѕ Р·Р°РїСЂРµС‚РёС‚СЊ merge Р±РµР· Р·РµР»РµРЅРѕРіРѕ CI:
 
 1. GitHub -> `Settings` -> `Branches` -> `Add branch protection rule`
 2. Branch name pattern: `main`
-3. Включить:
+3. Р’РєР»СЋС‡РёС‚СЊ:
    - `Require a pull request before merging`
    - `Require status checks to pass before merging`
-4. В required checks выбрать job `build-and-smoke` (из workflow `CI`)
+4. Р’ required checks РІС‹Р±СЂР°С‚СЊ job `build-and-smoke` (РёР· workflow `CI`)
 
-После этого merge в `main` без успешного CI будет заблокирован.
+РџРѕСЃР»Рµ СЌС‚РѕРіРѕ merge РІ `main` Р±РµР· СѓСЃРїРµС€РЅРѕРіРѕ CI Р±СѓРґРµС‚ Р·Р°Р±Р»РѕРєРёСЂРѕРІР°РЅ.

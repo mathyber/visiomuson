@@ -1,41 +1,39 @@
-# Гайд по эффектам и спектрам
+﻿# Р“Р°Р№Рґ РїРѕ СЌС„С„РµРєС‚Р°Рј Рё СЃРїРµРєС‚СЂР°Рј
 
-Эффекты и спектры реализуются в `shared/` и используются во всех средах рендера:
+Р­С„С„РµРєС‚С‹ Рё СЃРїРµРєС‚СЂС‹ СЂРµР°Р»РёР·СѓСЋС‚СЃСЏ РІ `shared/` Рё РёСЃРїРѕР»СЊР·СѓСЋС‚СЃСЏ РІРѕ РІСЃРµС… СЃСЂРµРґР°С… СЂРµРЅРґРµСЂР°:
 
 - live preview: `frontend/src/visualizer/VisualizerEngine.ts`
 - preview/recording workers: `frontend/src/visualizer/VisualizerWorker.ts`, `frontend/src/offline/OfflineRenderWorker.ts`
-- серверный экспорт: `backend/src/render/renderer.ts`
 
-Для обычного добавления не нужны отдельные файлы-прокладки в `frontend/src/visualizer/effects/*` или `backend/src/render/effects/*`. Главные точки расширения:
 
-- `shared/effects/*` и `shared/effects/registry.ts` для `layerType: 'effect'`
-- `shared/spectrum/*` и `shared/spectrum/registry.ts` для `layerType: 'spectrum'`
+- `shared/effects/*` Рё `shared/effects/registry.ts` РґР»СЏ `layerType: 'effect'`
+- `shared/spectrum/*` Рё `shared/spectrum/registry.ts` РґР»СЏ `layerType: 'spectrum'`
 
-## Что Называется Эффектом, Спектром И Пресетом
+## Р§С‚Рѕ РќР°Р·С‹РІР°РµС‚СЃСЏ Р­С„С„РµРєС‚РѕРј, РЎРїРµРєС‚СЂРѕРј Р РџСЂРµСЃРµС‚РѕРј
 
-В проекте есть три разных вида работы, которые нельзя смешивать.
+Р’ РїСЂРѕРµРєС‚Рµ РµСЃС‚СЊ С‚СЂРё СЂР°Р·РЅС‹С… РІРёРґР° СЂР°Р±РѕС‚С‹, РєРѕС‚РѕСЂС‹Рµ РЅРµР»СЊР·СЏ СЃРјРµС€РёРІР°С‚СЊ.
 
-**Новый effect** — отдельная аудио-реактивная визуальная сцена или образ. Он живёт в `shared/effects/MyEffect.ts`, регистрируется в `EFFECT_REGISTRY` и выбирается в слое `layerType: 'effect'`.
+**РќРѕРІС‹Р№ effect** вЂ” РѕС‚РґРµР»СЊРЅР°СЏ Р°СѓРґРёРѕ-СЂРµР°РєС‚РёРІРЅР°СЏ РІРёР·СѓР°Р»СЊРЅР°СЏ СЃС†РµРЅР° РёР»Рё РѕР±СЂР°Р·. РћРЅ Р¶РёРІС‘С‚ РІ `shared/effects/MyEffect.ts`, СЂРµРіРёСЃС‚СЂРёСЂСѓРµС‚СЃСЏ РІ `EFFECT_REGISTRY` Рё РІС‹Р±РёСЂР°РµС‚СЃСЏ РІ СЃР»РѕРµ `layerType: 'effect'`.
 
-Примеры: `heartpulse`, `fire`, `colorsmoke`, `hypnovortex`, `neonorbital`.
+РџСЂРёРјРµСЂС‹: `heartpulse`, `fire`, `colorsmoke`, `hypnovortex`, `neonorbital`.
 
-**Новый spectrum renderer** — новая TypeScript-реализация отрисовки частотного спектра. Это именно новый `.ts` файл в `shared/spectrum/` с классом renderer-а и собственной `SpectrumDefinition`, а не набор настроек для существующего Studio Spectrum. Он регистрируется в `SPECTRUM_REGISTRY` и выбирается в слое `layerType: 'spectrum'`.
+**РќРѕРІС‹Р№ spectrum renderer** вЂ” РЅРѕРІР°СЏ TypeScript-СЂРµР°Р»РёР·Р°С†РёСЏ РѕС‚СЂРёСЃРѕРІРєРё С‡Р°СЃС‚РѕС‚РЅРѕРіРѕ СЃРїРµРєС‚СЂР°. Р­С‚Рѕ РёРјРµРЅРЅРѕ РЅРѕРІС‹Р№ `.ts` С„Р°Р№Р» РІ `shared/spectrum/` СЃ РєР»Р°СЃСЃРѕРј renderer-Р° Рё СЃРѕР±СЃС‚РІРµРЅРЅРѕР№ `SpectrumDefinition`, Р° РЅРµ РЅР°Р±РѕСЂ РЅР°СЃС‚СЂРѕРµРє РґР»СЏ СЃСѓС‰РµСЃС‚РІСѓСЋС‰РµРіРѕ Studio Spectrum. РћРЅ СЂРµРіРёСЃС‚СЂРёСЂСѓРµС‚СЃСЏ РІ `SPECTRUM_REGISTRY` Рё РІС‹Р±РёСЂР°РµС‚СЃСЏ РІ СЃР»РѕРµ `layerType: 'spectrum'`.
 
-Примеры базовых renderer-ов: `bars`, `circular`, `studio`.
+РџСЂРёРјРµСЂС‹ Р±Р°Р·РѕРІС‹С… renderer-РѕРІ: `bars`, `circular`, `studio`.
 
-**Новый spectrum preset** — сохранённая конфигурация существующего renderer-а, чаще всего `studio`. Пресет не добавляет новую реализацию отрисовки. Он создаёт отдельный пункт выбора спектра через запись в `SPECTRUM_REGISTRY`, которая наследует существующую реализацию через `baseStyle` и задаёт `spectrumCommonDefaults`, `paramsDefaults`, `hiddenParams`.
+**РќРѕРІС‹Р№ spectrum preset** вЂ” СЃРѕС…СЂР°РЅС‘РЅРЅР°СЏ РєРѕРЅС„РёРіСѓСЂР°С†РёСЏ СЃСѓС‰РµСЃС‚РІСѓСЋС‰РµРіРѕ renderer-Р°, С‡Р°С‰Рµ РІСЃРµРіРѕ `studio`. РџСЂРµСЃРµС‚ РЅРµ РґРѕР±Р°РІР»СЏРµС‚ РЅРѕРІСѓСЋ СЂРµР°Р»РёР·Р°С†РёСЋ РѕС‚СЂРёСЃРѕРІРєРё. РћРЅ СЃРѕР·РґР°С‘С‚ РѕС‚РґРµР»СЊРЅС‹Р№ РїСѓРЅРєС‚ РІС‹Р±РѕСЂР° СЃРїРµРєС‚СЂР° С‡РµСЂРµР· Р·Р°РїРёСЃСЊ РІ `SPECTRUM_REGISTRY`, РєРѕС‚РѕСЂР°СЏ РЅР°СЃР»РµРґСѓРµС‚ СЃСѓС‰РµСЃС‚РІСѓСЋС‰СѓСЋ СЂРµР°Р»РёР·Р°С†РёСЋ С‡РµСЂРµР· `baseStyle` Рё Р·Р°РґР°С‘С‚ `spectrumCommonDefaults`, `paramsDefaults`, `hiddenParams`.
 
-Примеры preset-записей: `radialLineSpectrum`, `radialAreaSpectrum`, `radialPointSpectrum`.
+РџСЂРёРјРµСЂС‹ preset-Р·Р°РїРёСЃРµР№: `radialLineSpectrum`, `radialAreaSpectrum`, `radialPointSpectrum`.
 
-Если задача звучит как "сделать новый вид спектра" или "создать спектр", сначала уточни смысл:
+Р•СЃР»Рё Р·Р°РґР°С‡Р° Р·РІСѓС‡РёС‚ РєР°Рє "СЃРґРµР»Р°С‚СЊ РЅРѕРІС‹Р№ РІРёРґ СЃРїРµРєС‚СЂР°" РёР»Рё "СЃРѕР·РґР°С‚СЊ СЃРїРµРєС‚СЂ", СЃРЅР°С‡Р°Р»Р° СѓС‚РѕС‡РЅРё СЃРјС‹СЃР»:
 
-- нужна новая геометрия/алгоритм отрисовки, которого нет в `StudioSpectrum` — делай новый spectrum renderer;
-- нужно сохранить удачные настройки `StudioSpectrum` как отдельный пункт в списке — делай spectrum preset;
-- нужен визуальный образ, где спектр только управляет поведением — делай effect.
+- РЅСѓР¶РЅР° РЅРѕРІР°СЏ РіРµРѕРјРµС‚СЂРёСЏ/Р°Р»РіРѕСЂРёС‚Рј РѕС‚СЂРёСЃРѕРІРєРё, РєРѕС‚РѕСЂРѕРіРѕ РЅРµС‚ РІ `StudioSpectrum` вЂ” РґРµР»Р°Р№ РЅРѕРІС‹Р№ spectrum renderer;
+- РЅСѓР¶РЅРѕ СЃРѕС…СЂР°РЅРёС‚СЊ СѓРґР°С‡РЅС‹Рµ РЅР°СЃС‚СЂРѕР№РєРё `StudioSpectrum` РєР°Рє РѕС‚РґРµР»СЊРЅС‹Р№ РїСѓРЅРєС‚ РІ СЃРїРёСЃРєРµ вЂ” РґРµР»Р°Р№ spectrum preset;
+- РЅСѓР¶РµРЅ РІРёР·СѓР°Р»СЊРЅС‹Р№ РѕР±СЂР°Р·, РіРґРµ СЃРїРµРєС‚СЂ С‚РѕР»СЊРєРѕ СѓРїСЂР°РІР»СЏРµС‚ РїРѕРІРµРґРµРЅРёРµРј вЂ” РґРµР»Р°Р№ effect.
 
-## Структура Слоя
+## РЎС‚СЂСѓРєС‚СѓСЂР° РЎР»РѕСЏ
 
-`layerType: 'spectrum'` используется, когда главным визуальным объектом является частотная форма музыки.
+`layerType: 'spectrum'` РёСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ, РєРѕРіРґР° РіР»Р°РІРЅС‹Рј РІРёР·СѓР°Р»СЊРЅС‹Рј РѕР±СЉРµРєС‚РѕРј СЏРІР»СЏРµС‚СЃСЏ С‡Р°СЃС‚РѕС‚РЅР°СЏ С„РѕСЂРјР° РјСѓР·С‹РєРё.
 
 ```ts
 type SpectrumLayer = {
@@ -46,7 +44,7 @@ type SpectrumLayer = {
 };
 ```
 
-`layerType: 'effect'` используется, когда главным объектом является самостоятельная сцена, форма или мотив, а аудио управляет ими.
+`layerType: 'effect'` РёСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ, РєРѕРіРґР° РіР»Р°РІРЅС‹Рј РѕР±СЉРµРєС‚РѕРј СЏРІР»СЏРµС‚СЃСЏ СЃР°РјРѕСЃС‚РѕСЏС‚РµР»СЊРЅР°СЏ СЃС†РµРЅР°, С„РѕСЂРјР° РёР»Рё РјРѕС‚РёРІ, Р° Р°СѓРґРёРѕ СѓРїСЂР°РІР»СЏРµС‚ РёРјРё.
 
 ```ts
 type EffectLayer = {
@@ -57,15 +55,15 @@ type EffectLayer = {
 };
 ```
 
-Правило выбора:
+РџСЂР°РІРёР»Рѕ РІС‹Р±РѕСЂР°:
 
-- пользователь выбирает стиль отображения частот — `spectrum`;
-- пользователь выбирает визуальный образ — `effect`;
-- наличие `octaveBands` внутри кода само по себе не делает слой спектром.
+- РїРѕР»СЊР·РѕРІР°С‚РµР»СЊ РІС‹Р±РёСЂР°РµС‚ СЃС‚РёР»СЊ РѕС‚РѕР±СЂР°Р¶РµРЅРёСЏ С‡Р°СЃС‚РѕС‚ вЂ” `spectrum`;
+- РїРѕР»СЊР·РѕРІР°С‚РµР»СЊ РІС‹Р±РёСЂР°РµС‚ РІРёР·СѓР°Р»СЊРЅС‹Р№ РѕР±СЂР°Р· вЂ” `effect`;
+- РЅР°Р»РёС‡РёРµ `octaveBands` РІРЅСѓС‚СЂРё РєРѕРґР° СЃР°РјРѕ РїРѕ СЃРµР±Рµ РЅРµ РґРµР»Р°РµС‚ СЃР»РѕР№ СЃРїРµРєС‚СЂРѕРј.
 
 ## AudioData
 
-Каждый `draw()` и `tick()` получает `AudioData`.
+РљР°Р¶РґС‹Р№ `draw()` Рё `tick()` РїРѕР»СѓС‡Р°РµС‚ `AudioData`.
 
 ```ts
 interface AudioData {
@@ -128,20 +126,20 @@ interface AudioData {
 }
 ```
 
-Практика:
+РџСЂР°РєС‚РёРєР°:
 
-- `octaveBands` — основной выбор для музыкальных спектров, столбцов, радиальных форм и halo-геометрии;
-- `frequencies` — низкоуровневый FFT-массив, нужен только для нестандартной спектральной обработки;
-- `waveform` — временная форма сигнала, подходит для осциллограмм;
-- `energySmoothed` — плавная громкость, удобна для масштаба и фона;
-- `feltImpact`, `onsetStrength`, `spectralFlux` — короткие акценты и вспышки;
-- `feltHit` и `feltHitStrength` — уже выделенное событие удара, если нужен дискретный trigger;
-- `deltaTime` — нормализация движения, если скорость не должна зависеть от FPS;
-- `beatPhase`, `timeSinceLastBeat`, `beatStrength` — синхронные с битом циклы и decay.
+- `octaveBands` вЂ” РѕСЃРЅРѕРІРЅРѕР№ РІС‹Р±РѕСЂ РґР»СЏ РјСѓР·С‹РєР°Р»СЊРЅС‹С… СЃРїРµРєС‚СЂРѕРІ, СЃС‚РѕР»Р±С†РѕРІ, СЂР°РґРёР°Р»СЊРЅС‹С… С„РѕСЂРј Рё halo-РіРµРѕРјРµС‚СЂРёРё;
+- `frequencies` вЂ” РЅРёР·РєРѕСѓСЂРѕРІРЅРµРІС‹Р№ FFT-РјР°СЃСЃРёРІ, РЅСѓР¶РµРЅ С‚РѕР»СЊРєРѕ РґР»СЏ РЅРµСЃС‚Р°РЅРґР°СЂС‚РЅРѕР№ СЃРїРµРєС‚СЂР°Р»СЊРЅРѕР№ РѕР±СЂР°Р±РѕС‚РєРё;
+- `waveform` вЂ” РІСЂРµРјРµРЅРЅР°СЏ С„РѕСЂРјР° СЃРёРіРЅР°Р»Р°, РїРѕРґС…РѕРґРёС‚ РґР»СЏ РѕСЃС†РёР»Р»РѕРіСЂР°РјРј;
+- `energySmoothed` вЂ” РїР»Р°РІРЅР°СЏ РіСЂРѕРјРєРѕСЃС‚СЊ, СѓРґРѕР±РЅР° РґР»СЏ РјР°СЃС€С‚Р°Р±Р° Рё С„РѕРЅР°;
+- `feltImpact`, `onsetStrength`, `spectralFlux` вЂ” РєРѕСЂРѕС‚РєРёРµ Р°РєС†РµРЅС‚С‹ Рё РІСЃРїС‹С€РєРё;
+- `feltHit` Рё `feltHitStrength` вЂ” СѓР¶Рµ РІС‹РґРµР»РµРЅРЅРѕРµ СЃРѕР±С‹С‚РёРµ СѓРґР°СЂР°, РµСЃР»Рё РЅСѓР¶РµРЅ РґРёСЃРєСЂРµС‚РЅС‹Р№ trigger;
+- `deltaTime` вЂ” РЅРѕСЂРјР°Р»РёР·Р°С†РёСЏ РґРІРёР¶РµРЅРёСЏ, РµСЃР»Рё СЃРєРѕСЂРѕСЃС‚СЊ РЅРµ РґРѕР»Р¶РЅР° Р·Р°РІРёСЃРµС‚СЊ РѕС‚ FPS;
+- `beatPhase`, `timeSinceLastBeat`, `beatStrength` вЂ” СЃРёРЅС…СЂРѕРЅРЅС‹Рµ СЃ Р±РёС‚РѕРј С†РёРєР»С‹ Рё decay.
 
-## Общие Настройки Спектра
+## РћР±С‰РёРµ РќР°СЃС‚СЂРѕР№РєРё РЎРїРµРєС‚СЂР°
 
-Общие настройки спектральной обработки описаны в `shared/spectrum/common.ts`:
+РћР±С‰РёРµ РЅР°СЃС‚СЂРѕР№РєРё СЃРїРµРєС‚СЂР°Р»СЊРЅРѕР№ РѕР±СЂР°Р±РѕС‚РєРё РѕРїРёСЃР°РЅС‹ РІ `shared/spectrum/common.ts`:
 
 ```ts
 type SpectrumCommonSettings = {
@@ -151,18 +149,18 @@ type SpectrumCommonSettings = {
 };
 ```
 
-Они применяются до вызова renderer-а или effect-а через `applySpectrumCommonSettings(...)`.
+РћРЅРё РїСЂРёРјРµРЅСЏСЋС‚СЃСЏ РґРѕ РІС‹Р·РѕРІР° renderer-Р° РёР»Рё effect-Р° С‡РµСЂРµР· `applySpectrumCommonSettings(...)`.
 
-Не добавляй `spectrumFloorCut`, `spectrumPower` или похожие общие поля в `effectParams` и `spectrumParams`. Для них есть отдельные поля:
+РќРµ РґРѕР±Р°РІР»СЏР№ `spectrumFloorCut`, `spectrumPower` РёР»Рё РїРѕС…РѕР¶РёРµ РѕР±С‰РёРµ РїРѕР»СЏ РІ `effectParams` Рё `spectrumParams`. Р”Р»СЏ РЅРёС… РµСЃС‚СЊ РѕС‚РґРµР»СЊРЅС‹Рµ РїРѕР»СЏ:
 
-- `layer.spectrumCommon` у spectrum-слоя;
-- `layer.effectSpectrumCommon` у effect-слоя с `usesSpectrum: true`.
+- `layer.spectrumCommon` Сѓ spectrum-СЃР»РѕСЏ;
+- `layer.effectSpectrumCommon` Сѓ effect-СЃР»РѕСЏ СЃ `usesSpectrum: true`.
 
-`spectrumParams` и `effectParams` предназначены только для параметров конкретной реализации: геометрии, режима отрисовки, цвета, инерции, поведения частиц и т.п.
+`spectrumParams` Рё `effectParams` РїСЂРµРґРЅР°Р·РЅР°С‡РµРЅС‹ С‚РѕР»СЊРєРѕ РґР»СЏ РїР°СЂР°РјРµС‚СЂРѕРІ РєРѕРЅРєСЂРµС‚РЅРѕР№ СЂРµР°Р»РёР·Р°С†РёРё: РіРµРѕРјРµС‚СЂРёРё, СЂРµР¶РёРјР° РѕС‚СЂРёСЃРѕРІРєРё, С†РІРµС‚Р°, РёРЅРµСЂС†РёРё, РїРѕРІРµРґРµРЅРёСЏ С‡Р°СЃС‚РёС† Рё С‚.Рї.
 
-## Новый Effect
+## РќРѕРІС‹Р№ Effect
 
-Создай файл `shared/effects/MyEffect.ts`.
+РЎРѕР·РґР°Р№ С„Р°Р№Р» `shared/effects/MyEffect.ts`.
 
 ```ts
 import { BaseEffect, type EffectParams } from './BaseEffect.js';
@@ -192,12 +190,12 @@ export class MyEffect extends BaseEffect {
 export const myEffectDefinition = {
   ctor: MyEffect,
   icon: 'o',
-  label: { en: 'My Effect', ru: 'Мой эффект' },
+  label: { en: 'My Effect', ru: 'РњРѕР№ СЌС„С„РµРєС‚' },
   audioBias: { bassBoost: 1.0, trebleBoost: 0.8, speed: 1.0 },
   params: {
     radiusScale: {
       type: 'number',
-      label: { en: 'Radius', ru: 'Радиус' },
+      label: { en: 'Radius', ru: 'Р Р°РґРёСѓСЃ' },
       default: 1,
       min: 0.2,
       max: 3,
@@ -207,7 +205,7 @@ export const myEffectDefinition = {
 } satisfies EffectDefinition;
 ```
 
-Зарегистрируй definition в `shared/effects/registry.ts`:
+Р—Р°СЂРµРіРёСЃС‚СЂРёСЂСѓР№ definition РІ `shared/effects/registry.ts`:
 
 ```ts
 import { myEffectDefinition } from './MyEffect.js';
@@ -218,37 +216,37 @@ export const EFFECT_REGISTRY = reg({
 });
 ```
 
-После этого автоматически работают:
+РџРѕСЃР»Рµ СЌС‚РѕРіРѕ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё СЂР°Р±РѕС‚Р°СЋС‚:
 
-- тип `EffectName`;
-- создание instance через `createEffectInstance`;
-- список эффектов в `/api/config`;
-- серверная валидация;
-- picker в UI;
-- передача `effectParams` во все render-контексты.
+- С‚РёРї `EffectName`;
+- СЃРѕР·РґР°РЅРёРµ instance С‡РµСЂРµР· `createEffectInstance`;
+- СЃРїРёСЃРѕРє СЌС„С„РµРєС‚РѕРІ РІ `/api/config`;
+- СЃРµСЂРІРµСЂРЅР°СЏ РІР°Р»РёРґР°С†РёСЏ;
+- picker РІ UI;
+- РїРµСЂРµРґР°С‡Р° `effectParams` РІРѕ РІСЃРµ render-РєРѕРЅС‚РµРєСЃС‚С‹.
 
-Чеклист:
+Р§РµРєР»РёСЃС‚:
 
 ```txt
 [ ] shared/effects/MyEffect.ts
 [ ] shared/effects/registry.ts
 ```
 
-### Effect С Внутренним Состоянием
+### Effect РЎ Р’РЅСѓС‚СЂРµРЅРЅРёРј РЎРѕСЃС‚РѕСЏРЅРёРµРј
 
-Если effect хранит частицы, сетку, фазы или другие данные между кадрами, добавь в definition `stateful: true` и реализуй:
+Р•СЃР»Рё effect С…СЂР°РЅРёС‚ С‡Р°СЃС‚РёС†С‹, СЃРµС‚РєСѓ, С„Р°Р·С‹ РёР»Рё РґСЂСѓРіРёРµ РґР°РЅРЅС‹Рµ РјРµР¶РґСѓ РєР°РґСЂР°РјРё, РґРѕР±Р°РІСЊ РІ definition `stateful: true` Рё СЂРµР°Р»РёР·СѓР№:
 
-- `tick()` — обновляет состояние без canvas;
-- `getState()` — отдаёт JSON-совместимый снимок состояния;
-- `setState()` — восстанавливает снимок состояния.
+- `tick()` вЂ” РѕР±РЅРѕРІР»СЏРµС‚ СЃРѕСЃС‚РѕСЏРЅРёРµ Р±РµР· canvas;
+- `getState()` вЂ” РѕС‚РґР°С‘С‚ JSON-СЃРѕРІРјРµСЃС‚РёРјС‹Р№ СЃРЅРёРјРѕРє СЃРѕСЃС‚РѕСЏРЅРёСЏ;
+- `setState()` вЂ” РІРѕСЃСЃС‚Р°РЅР°РІР»РёРІР°РµС‚ СЃРЅРёРјРѕРє СЃРѕСЃС‚РѕСЏРЅРёСЏ.
 
-Сервер использует эти методы для пре-симуляции stateful-эффектов при параллельном рендере.
+РЎРµСЂРІРµСЂ РёСЃРїРѕР»СЊР·СѓРµС‚ СЌС‚Рё РјРµС‚РѕРґС‹ РґР»СЏ РїСЂРµ-СЃРёРјСѓР»СЏС†РёРё stateful-СЌС„С„РµРєС‚РѕРІ РїСЂРё РїР°СЂР°Р»Р»РµР»СЊРЅРѕРј СЂРµРЅРґРµСЂРµ.
 
-В `tick()` нельзя обращаться к canvas. Данные вроде `Uint8Array` нужно сериализовать через `Array.from()`.
+Р’ `tick()` РЅРµР»СЊР·СЏ РѕР±СЂР°С‰Р°С‚СЊСЃСЏ Рє canvas. Р”Р°РЅРЅС‹Рµ РІСЂРѕРґРµ `Uint8Array` РЅСѓР¶РЅРѕ СЃРµСЂРёР°Р»РёР·РѕРІР°С‚СЊ С‡РµСЂРµР· `Array.from()`.
 
-### Effect, Который Использует Спектр
+### Effect, РљРѕС‚РѕСЂС‹Р№ РСЃРїРѕР»СЊР·СѓРµС‚ РЎРїРµРєС‚СЂ
 
-Если effect остаётся визуальным образом, но внутри использует `octaveBands` или `frequencies`, добавь в definition:
+Р•СЃР»Рё effect РѕСЃС‚Р°С‘С‚СЃСЏ РІРёР·СѓР°Р»СЊРЅС‹Рј РѕР±СЂР°Р·РѕРј, РЅРѕ РІРЅСѓС‚СЂРё РёСЃРїРѕР»СЊР·СѓРµС‚ `octaveBands` РёР»Рё `frequencies`, РґРѕР±Р°РІСЊ РІ definition:
 
 ```ts
 export const myEffectDefinition = {
@@ -260,27 +258,27 @@ export const myEffectDefinition = {
     amplitude: 1,
   },
   params: {
-    // только параметры самого эффекта
+    // С‚РѕР»СЊРєРѕ РїР°СЂР°РјРµС‚СЂС‹ СЃР°РјРѕРіРѕ СЌС„С„РµРєС‚Р°
   },
 } satisfies EffectDefinition;
 ```
 
-Это включает отдельный блок `effectSpectrumCommon` в UI и применяет общий spectrum preprocessing до `draw()` / `tick()`.
+Р­С‚Рѕ РІРєР»СЋС‡Р°РµС‚ РѕС‚РґРµР»СЊРЅС‹Р№ Р±Р»РѕРє `effectSpectrumCommon` РІ UI Рё РїСЂРёРјРµРЅСЏРµС‚ РѕР±С‰РёР№ spectrum preprocessing РґРѕ `draw()` / `tick()`.
 
-Чеклист остаётся тем же:
+Р§РµРєР»РёСЃС‚ РѕСЃС‚Р°С‘С‚СЃСЏ С‚РµРј Р¶Рµ:
 
 ```txt
 [ ] shared/effects/MyEffect.ts
 [ ] shared/effects/registry.ts
 ```
 
-Если для `usesSpectrum` понадобились правки в `VisualizerEngine`, workers, backend renderer или `routes.ts`, сначала проверь текущие универсальные ветки рендера: поддержка `effectSpectrumCommon` уже проходит через общую модель слоя.
+Р•СЃР»Рё РґР»СЏ `usesSpectrum` РїРѕРЅР°РґРѕР±РёР»РёСЃСЊ РїСЂР°РІРєРё РІ `VisualizerEngine`, workers, backend renderer РёР»Рё `routes.ts`, СЃРЅР°С‡Р°Р»Р° РїСЂРѕРІРµСЂСЊ С‚РµРєСѓС‰РёРµ СѓРЅРёРІРµСЂСЃР°Р»СЊРЅС‹Рµ РІРµС‚РєРё СЂРµРЅРґРµСЂР°: РїРѕРґРґРµСЂР¶РєР° `effectSpectrumCommon` СѓР¶Рµ РїСЂРѕС…РѕРґРёС‚ С‡РµСЂРµР· РѕР±С‰СѓСЋ РјРѕРґРµР»СЊ СЃР»РѕСЏ.
 
-## Новый Spectrum Renderer
+## РќРѕРІС‹Р№ Spectrum Renderer
 
-Новый renderer нужен, когда существующий `StudioSpectrum` не может выразить требуемую геометрию или алгоритм.
+РќРѕРІС‹Р№ renderer РЅСѓР¶РµРЅ, РєРѕРіРґР° СЃСѓС‰РµСЃС‚РІСѓСЋС‰РёР№ `StudioSpectrum` РЅРµ РјРѕР¶РµС‚ РІС‹СЂР°Р·РёС‚СЊ С‚СЂРµР±СѓРµРјСѓСЋ РіРµРѕРјРµС‚СЂРёСЋ РёР»Рё Р°Р»РіРѕСЂРёС‚Рј.
 
-Создай файл `shared/spectrum/MySpectrum.ts`.
+РЎРѕР·РґР°Р№ С„Р°Р№Р» `shared/spectrum/MySpectrum.ts`.
 
 ```ts
 import { BaseSpectrumRenderer, type SpectrumParams } from './BaseSpectrumRenderer.js';
@@ -319,7 +317,7 @@ export class MySpectrum extends BaseSpectrumRenderer {
 export const mySpectrumDefinition = {
   ctor: MySpectrum,
   icon: '~',
-  label: { en: 'My Spectrum', ru: 'Мой спектр' },
+  label: { en: 'My Spectrum', ru: 'РњРѕР№ СЃРїРµРєС‚СЂ' },
   audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 },
   spectrumCommonDefaults: {
     floorCut: 0.5,
@@ -329,7 +327,7 @@ export const mySpectrumDefinition = {
   params: {
     lineWidth: {
       type: 'number',
-      label: { en: 'Line Width', ru: 'Толщина линии' },
+      label: { en: 'Line Width', ru: 'РўРѕР»С‰РёРЅР° Р»РёРЅРёРё' },
       default: 4,
       min: 1,
       max: 24,
@@ -339,7 +337,7 @@ export const mySpectrumDefinition = {
 } satisfies SpectrumDefinition;
 ```
 
-Зарегистрируй renderer в `shared/spectrum/registry.ts`:
+Р—Р°СЂРµРіРёСЃС‚СЂРёСЂСѓР№ renderer РІ `shared/spectrum/registry.ts`:
 
 ```ts
 import { mySpectrumDefinition } from './MySpectrum.js';
@@ -350,37 +348,37 @@ export const SPECTRUM_REGISTRY = reg({
 });
 ```
 
-После этого автоматически работают:
+РџРѕСЃР»Рµ СЌС‚РѕРіРѕ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё СЂР°Р±РѕС‚Р°СЋС‚:
 
-- тип `SpectrumStyle`;
-- список `spectrumStyles`;
-- picker спектров;
+- С‚РёРї `SpectrumStyle`;
+- СЃРїРёСЃРѕРє `spectrumStyles`;
+- picker СЃРїРµРєС‚СЂРѕРІ;
 - `/api/config`;
-- `renderSpectrum(...)` во frontend, workers и backend;
-- UI для `spectrumCommon` и `spectrumParams`.
+- `renderSpectrum(...)` РІРѕ frontend, workers Рё backend;
+- UI РґР»СЏ `spectrumCommon` Рё `spectrumParams`.
 
-Чеклист:
+Р§РµРєР»РёСЃС‚:
 
 ```txt
 [ ] shared/spectrum/MySpectrum.ts
 [ ] shared/spectrum/registry.ts
 ```
 
-Новый renderer получает данные уже после `spectrumCommon` preprocessing. Не читай из `params` общие поля `floorCut`, `power`, `amplitude`. `amplitude` передаётся renderer-у как служебный масштаб `__amplitudeScale`, если renderer использует эту договорённость.
+РќРѕРІС‹Р№ renderer РїРѕР»СѓС‡Р°РµС‚ РґР°РЅРЅС‹Рµ СѓР¶Рµ РїРѕСЃР»Рµ `spectrumCommon` preprocessing. РќРµ С‡РёС‚Р°Р№ РёР· `params` РѕР±С‰РёРµ РїРѕР»СЏ `floorCut`, `power`, `amplitude`. `amplitude` РїРµСЂРµРґР°С‘С‚СЃСЏ renderer-Сѓ РєР°Рє СЃР»СѓР¶РµР±РЅС‹Р№ РјР°СЃС€С‚Р°Р± `__amplitudeScale`, РµСЃР»Рё renderer РёСЃРїРѕР»СЊР·СѓРµС‚ СЌС‚Сѓ РґРѕРіРѕРІРѕСЂС‘РЅРЅРѕСЃС‚СЊ.
 
-## Новый Spectrum Preset
+## РќРѕРІС‹Р№ Spectrum Preset
 
-Preset нужен, когда реализация уже есть, а отличается только набор настроек. Это не новый renderer и не новый файл в `shared/spectrum/`.
+Preset РЅСѓР¶РµРЅ, РєРѕРіРґР° СЂРµР°Р»РёР·Р°С†РёСЏ СѓР¶Рµ РµСЃС‚СЊ, Р° РѕС‚Р»РёС‡Р°РµС‚СЃСЏ С‚РѕР»СЊРєРѕ РЅР°Р±РѕСЂ РЅР°СЃС‚СЂРѕРµРє. Р­С‚Рѕ РЅРµ РЅРѕРІС‹Р№ renderer Рё РЅРµ РЅРѕРІС‹Р№ С„Р°Р№Р» РІ `shared/spectrum/`.
 
-Обычный путь для администратора:
+РћР±С‹С‡РЅС‹Р№ РїСѓС‚СЊ РґР»СЏ Р°РґРјРёРЅРёСЃС‚СЂР°С‚РѕСЂР°:
 
-1. Создать или выбрать spectrum-слой в UI.
-2. Выбрать `Studio Spectrum`.
-3. Настроить `spectrumCommon` и `spectrumParams`.
-4. В админском блоке `Spectrum preset` открыть экспорт.
-5. Скопировать сгенерированную запись в `SPECTRUM_REGISTRY`.
+1. РЎРѕР·РґР°С‚СЊ РёР»Рё РІС‹Р±СЂР°С‚СЊ spectrum-СЃР»РѕР№ РІ UI.
+2. Р’С‹Р±СЂР°С‚СЊ `Studio Spectrum`.
+3. РќР°СЃС‚СЂРѕРёС‚СЊ `spectrumCommon` Рё `spectrumParams`.
+4. Р’ Р°РґРјРёРЅСЃРєРѕРј Р±Р»РѕРєРµ `Spectrum preset` РѕС‚РєСЂС‹С‚СЊ СЌРєСЃРїРѕСЂС‚.
+5. РЎРєРѕРїРёСЂРѕРІР°С‚СЊ СЃРіРµРЅРµСЂРёСЂРѕРІР°РЅРЅСѓСЋ Р·Р°РїРёСЃСЊ РІ `SPECTRUM_REGISTRY`.
 
-Ручная форма записи выглядит так:
+Р СѓС‡РЅР°СЏ С„РѕСЂРјР° Р·Р°РїРёСЃРё РІС‹РіР»СЏРґРёС‚ С‚Р°Рє:
 
 ```ts
 radialLineSpectrum: {
@@ -408,37 +406,37 @@ radialLineSpectrum: {
 },
 ```
 
-Поля preset-а:
+РџРѕР»СЏ preset-Р°:
 
-- `...studioSpectrumDefinition` — берёт существующий renderer и schema;
-- `baseStyle: 'studio'` — говорит реестру, что это вариант `studio`, а не новая реализация;
-- `spectrumCommonDefaults` — дефолты общих настроек спектра;
-- `paramsDefaults` — дефолты параметров `StudioSpectrum`;
-- `hiddenParams` — параметры, которые зафиксированы preset-ом и не должны редактироваться в UI;
-- `hiddenCommonParams` — общие spectrum-поля, которые нужно скрыть для preset-а.
+- `...studioSpectrumDefinition` вЂ” Р±РµСЂС‘С‚ СЃСѓС‰РµСЃС‚РІСѓСЋС‰РёР№ renderer Рё schema;
+- `baseStyle: 'studio'` вЂ” РіРѕРІРѕСЂРёС‚ СЂРµРµСЃС‚СЂСѓ, С‡С‚Рѕ СЌС‚Рѕ РІР°СЂРёР°РЅС‚ `studio`, Р° РЅРµ РЅРѕРІР°СЏ СЂРµР°Р»РёР·Р°С†РёСЏ;
+- `spectrumCommonDefaults` вЂ” РґРµС„РѕР»С‚С‹ РѕР±С‰РёС… РЅР°СЃС‚СЂРѕРµРє СЃРїРµРєС‚СЂР°;
+- `paramsDefaults` вЂ” РґРµС„РѕР»С‚С‹ РїР°СЂР°РјРµС‚СЂРѕРІ `StudioSpectrum`;
+- `hiddenParams` вЂ” РїР°СЂР°РјРµС‚СЂС‹, РєРѕС‚РѕСЂС‹Рµ Р·Р°С„РёРєСЃРёСЂРѕРІР°РЅС‹ preset-РѕРј Рё РЅРµ РґРѕР»Р¶РЅС‹ СЂРµРґР°РєС‚РёСЂРѕРІР°С‚СЊСЃСЏ РІ UI;
+- `hiddenCommonParams` вЂ” РѕР±С‰РёРµ spectrum-РїРѕР»СЏ, РєРѕС‚РѕСЂС‹Рµ РЅСѓР¶РЅРѕ СЃРєСЂС‹С‚СЊ РґР»СЏ preset-Р°.
 
-Чеклист:
+Р§РµРєР»РёСЃС‚:
 
 ```txt
 [ ] shared/spectrum/registry.ts
 ```
 
-Если ты просто фиксируешь настройки `StudioSpectrum` как отдельный пункт выбора, не создавай `shared/spectrum/MySpectrum.ts`.
+Р•СЃР»Рё С‚С‹ РїСЂРѕСЃС‚Рѕ С„РёРєСЃРёСЂСѓРµС€СЊ РЅР°СЃС‚СЂРѕР№РєРё `StudioSpectrum` РєР°Рє РѕС‚РґРµР»СЊРЅС‹Р№ РїСѓРЅРєС‚ РІС‹Р±РѕСЂР°, РЅРµ СЃРѕР·РґР°РІР°Р№ `shared/spectrum/MySpectrum.ts`.
 
-## Параметры И Schema
+## РџР°СЂР°РјРµС‚СЂС‹ Р Schema
 
-`params` в effect и spectrum definition описывают UI и дефолты.
+`params` РІ effect Рё spectrum definition РѕРїРёСЃС‹РІР°СЋС‚ UI Рё РґРµС„РѕР»С‚С‹.
 
-Поддерживаемые типы:
+РџРѕРґРґРµСЂР¶РёРІР°РµРјС‹Рµ С‚РёРїС‹:
 
-| `type` | Поля | UI |
+| `type` | РџРѕР»СЏ | UI |
 |---|---|---|
 | `number` | `default`, `min`, `max`, `step?`, `ui?`, `visibleWhen?`, `hidden?` | slider/input |
 | `boolean` | `default`, `visibleWhen?`, `hidden?` | toggle |
 | `color` | `default`, `visibleWhen?`, `hidden?` | color picker |
 | `select` | `default`, `options`, `visibleWhen?`, `hidden?` | select |
 
-В renderer/effect коде читай `params` с проверкой типа:
+Р’ renderer/effect РєРѕРґРµ С‡РёС‚Р°Р№ `params` СЃ РїСЂРѕРІРµСЂРєРѕР№ С‚РёРїР°:
 
 ```ts
 const speed = typeof params.speed === 'number' ? params.speed : 1;
@@ -446,17 +444,16 @@ const enabled = typeof params.enabled === 'boolean' ? params.enabled : false;
 const mode = typeof params.mode === 'string' ? params.mode : 'normal';
 ```
 
-`params` имеет тип `Record<string, unknown>`, поэтому приведение `as number` без проверки может сломать старые или повреждённые проекты.
+`params` РёРјРµРµС‚ С‚РёРї `Record<string, unknown>`, РїРѕСЌС‚РѕРјСѓ РїСЂРёРІРµРґРµРЅРёРµ `as number` Р±РµР· РїСЂРѕРІРµСЂРєРё РјРѕР¶РµС‚ СЃР»РѕРјР°С‚СЊ СЃС‚Р°СЂС‹Рµ РёР»Рё РїРѕРІСЂРµР¶РґС‘РЅРЅС‹Рµ РїСЂРѕРµРєС‚С‹.
 
-## Где Поля Могут Потеряться
+## Р“РґРµ РџРѕР»СЏ РњРѕРіСѓС‚ РџРѕС‚РµСЂСЏС‚СЊСЃСЏ
 
-`backend/src/render/routes.ts` в `parseSettings()` вручную пересобирает слой перед серверным рендером. Если добавляешь новый `layerType` или новое верхнеуровневое поле слоя, его нужно явно пропустить через эту функцию.
 
-Для новых effect, spectrum renderer и spectrum preset это обычно не требуется: `effectParams`, `effectSpectrumCommon`, `spectrumCommon` и `spectrumParams` уже поддержаны.
+Р”Р»СЏ РЅРѕРІС‹С… effect, spectrum renderer Рё spectrum preset СЌС‚Рѕ РѕР±С‹С‡РЅРѕ РЅРµ С‚СЂРµР±СѓРµС‚СЃСЏ: `effectParams`, `effectSpectrumCommon`, `spectrumCommon` Рё `spectrumParams` СѓР¶Рµ РїРѕРґРґРµСЂР¶Р°РЅС‹.
 
-## Рецепты
+## Р РµС†РµРїС‚С‹
 
-Затухающая вспышка после бита:
+Р—Р°С‚СѓС…Р°СЋС‰Р°СЏ РІСЃРїС‹С€РєР° РїРѕСЃР»Рµ Р±РёС‚Р°:
 
 ```ts
 const flash = data.beatStrength * Math.exp(-data.timeSinceLastBeat / 200);
@@ -464,20 +461,20 @@ ctx.fillStyle = `rgba(255,255,255,${flash * 0.5})`;
 ctx.fillRect(0, 0, width, height);
 ```
 
-Дуга по `beatPhase`:
+Р”СѓРіР° РїРѕ `beatPhase`:
 
 ```ts
 ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + data.beatPhase * Math.PI * 2);
 ```
 
-Цвет по тембру:
+Р¦РІРµС‚ РїРѕ С‚РµРјР±СЂСѓ:
 
 ```ts
 const hue = 240 - data.spectralCentroid * 180;
 ctx.fillStyle = `hsl(${hue}, 80%, ${5 + data.energySmoothed * 20}%)`;
 ```
 
-Сэмплирование `octaveBands` в произвольной точке:
+РЎСЌРјРїР»РёСЂРѕРІР°РЅРёРµ `octaveBands` РІ РїСЂРѕРёР·РІРѕР»СЊРЅРѕР№ С‚РѕС‡РєРµ:
 
 ```ts
 function sampleSpectrum(spectrum: Float32Array, t: number): number {
@@ -489,7 +486,7 @@ function sampleSpectrum(spectrum: Float32Array, t: number): number {
 }
 ```
 
-Пульс по ощущаемому удару:
+РџСѓР»СЊСЃ РїРѕ РѕС‰СѓС‰Р°РµРјРѕРјСѓ СѓРґР°СЂСѓ:
 
 ```ts
 const impact = data.feltImpact;
@@ -504,4 +501,4 @@ this.pulse *= 0.72;
 const scale = 1 + this.pulse * 0.55;
 ```
 
-Живой пример диагностических полей: `shared/effects/AudioFieldsDemoEffect.ts`.
+Р–РёРІРѕР№ РїСЂРёРјРµСЂ РґРёР°РіРЅРѕСЃС‚РёС‡РµСЃРєРёС… РїРѕР»РµР№: `shared/effects/AudioFieldsDemoEffect.ts`.

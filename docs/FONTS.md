@@ -1,4 +1,4 @@
-# Adding Built-in Fonts
+﻿# Adding Built-in Fonts
 
 Built-in fonts are served from `/public/fonts/` and loaded via the `FontFace` API.
 They work in both the main thread (display canvas) and the recording worker (OffscreenCanvas), so video exports use the correct font.
@@ -15,11 +15,11 @@ They work in both the main thread (display canvas) and the recording worker (Off
 
 ## Download links
 
-- **Bebas Neue** — https://fonts.google.com/specimen/Bebas+Neue → Download family → extract `BebasNeue-Regular.ttf`, convert to woff2 (or find a pre-built woff2)
-- **Oswald** — https://fonts.google.com/specimen/Oswald → Download family → `Oswald-Regular.ttf`
-- **Montserrat** — https://fonts.google.com/specimen/Montserrat → Download family → `Montserrat-Regular.ttf`
+- **Bebas Neue** вЂ” https://fonts.google.com/specimen/Bebas+Neue в†’ Download family в†’ extract `BebasNeue-Regular.ttf`, convert to woff2 (or find a pre-built woff2)
+- **Oswald** вЂ” https://fonts.google.com/specimen/Oswald в†’ Download family в†’ `Oswald-Regular.ttf`
+- **Montserrat** вЂ” https://fonts.google.com/specimen/Montserrat в†’ Download family в†’ `Montserrat-Regular.ttf`
 
-### TTF → WOFF2 conversion
+### TTF в†’ WOFF2 conversion
 
 ```bash
 # Option 1: fonttools (Python)

@@ -1,4 +1,4 @@
-# Visiomuson on is*hosting: Production Runbook (Step-by-step)
+﻿# Visiomuson on is*hosting: Production Runbook (Step-by-step)
 
 Last update: 2026-04-08
 
@@ -72,22 +72,12 @@ JWT_ACCESS_SECRET=CHANGE_ME_LONG_RANDOM_1
 JWT_REFRESH_SECRET=CHANGE_ME_LONG_RANDOM_2
 
 UPLOADS_DIR=/opt/visiomuson/data/uploads
-OUTPUTS_DIR=/opt/visiomuson/data/outputs
 DB_PATH=/opt/visiomuson/data/db.sqlite
-FFMPEG_PATH=ffmpeg
 
 FRONTEND_URL=https://YOUR_DOMAIN
 
 MAX_PROJECTS_PER_USER=100
-MAX_QUEUED_RENDER_JOBS_PER_USER=20
-MAX_PROCESSING_RENDER_JOBS_PER_USER=2
-RENDER_WORKER_CONCURRENCY=1
 
-MAX_RENDER_RETRIES=2
-MAX_RENDER_WIDTH=1920
-MAX_RENDER_HEIGHT=1080
-MAX_RENDER_FPS=60
-MAX_RENDER_VIDEO_BITRATE=12000000
 EOF
 ```
 
@@ -135,7 +125,6 @@ WantedBy=multi-user.target
 
 ```ini
 [Unit]
-Description=Visiomuson Render Worker
 After=network.target
 
 [Service]
@@ -143,7 +132,6 @@ Type=simple
 User=%i
 WorkingDirectory=/opt/visiomuson/app
 EnvironmentFile=/opt/visiomuson/app/backend/.env
-ExecStart=/usr/bin/node /opt/visiomuson/app/dist/backend/src/render/workerService.js
 Restart=always
 RestartSec=3
 LimitNOFILE=65535
@@ -324,8 +312,6 @@ Cron:
 
 ## 14. Scaling rule for this app
 
-1. On `4 CPU / 8 GB`: keep `RENDER_WORKER_CONCURRENCY=1`.
-2. On `6-8 CPU / 16 GB`: set `RENDER_WORKER_CONCURRENCY=2`.
 3. If queue grows, scale CPU first, then increase concurrency.
 
 ## 15. Rollback plan (fast)

@@ -1,5 +1,3 @@
-ALTER TABLE render_jobs ADD COLUMN IF NOT EXISTS estimated_output_bytes INTEGER;
-
 CREATE TABLE IF NOT EXISTS storage_policy (
   id TEXT PRIMARY KEY,
   version INTEGER NOT NULL,
@@ -19,7 +17,6 @@ CREATE TABLE IF NOT EXISTS storage_policy_history (
 CREATE TABLE IF NOT EXISTS user_storage_stats (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   project_media_bytes INTEGER NOT NULL DEFAULT 0,
-  render_outputs_bytes INTEGER NOT NULL DEFAULT 0,
   total_bytes INTEGER NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL,
   recalculated_at INTEGER NOT NULL

@@ -26,7 +26,7 @@ export abstract class BaseEffect {
 
   /**
    * Bind RNG-driven layout to a stable key (usually `layer.id`) so preview,
-   * recording, local export, and server render match for this layer.
+   * preview, recording, and local export match for this layer.
    */
   reseedFromLayerKey(_layerKey: string): void {}
 }

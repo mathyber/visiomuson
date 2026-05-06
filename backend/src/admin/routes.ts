@@ -1,16 +1,14 @@
 import type { FastifyInstance } from 'fastify';
-import { and, desc, eq, lt, or } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import { createHash, randomInt } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { stat } from 'node:fs/promises';
 import { db } from '../db/client.js';
-import { projects, renderJobs, users, userStorageStats } from '../db/schema.js';
+import { users, userStorageStats } from '../db/schema.js';
 import { authenticate, requireAdmin, requireVerifiedEmail } from '../auth/middleware.js';
 import { deleteUserAccountData } from '../auth/userDeletion.js';
 import { sendAdminBackupConfirmationEmail } from '../auth/email.js';
-import { rollbackRenderPolicy, updateRenderPolicy, getRenderPolicySnapshot, type RenderPolicyConfig } from '../render/policy.js';
-import { extractRenderTechnical } from '../render/jobSummary.js';
 import { getStoragePolicySnapshot, rollbackStoragePolicy, updateStoragePolicy, type StoragePolicyConfig } from '../storage/policy.js';
 import { getUserStorageUsage, recalculateUserStorageStats } from '../storage/stats.js';
 import { createAdminBackupSnapshot, getAdminBackupRootDir } from './backup.js';
@@ -21,25 +19,12 @@ interface BanBody {
   clear?: boolean;
 }
 
-interface UpdateRenderPolicyBody {
-  policy?: Partial<RenderPolicyConfig>;
-}
-
-interface RollbackRenderPolicyBody {
-  historyId?: string;
-}
-
 interface UpdateStoragePolicyBody {
   policy?: Partial<StoragePolicyConfig>;
 }
 
 interface RollbackStoragePolicyBody {
   historyId?: string;
-}
-
-interface AdminRenderListQuery {
-  cursor?: string;
-  limit?: string;
 }
 
 interface AdminBackupCreateBody {
@@ -52,27 +37,6 @@ const ADMIN_BACKUP_MAX_ATTEMPTS = 5;
 const ADMIN_BACKUP_ID_RE = /^admin_[0-9TZ-]+_[A-Za-z0-9_-]{8}$/;
 
 let activeBackupPromise: Promise<unknown> | null = null;
-
-function normalizePageLimit(raw: string | undefined, fallback: number, max: number): number {
-  const parsed = Number.parseInt(String(raw ?? ''), 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) return fallback;
-  return Math.min(parsed, max);
-}
-
-function parseCursor(raw: string | undefined): { ts: number; id: string } | null {
-  if (!raw) return null;
-  const separator = raw.indexOf(':');
-  if (separator <= 0) return null;
-  const ts = Number.parseInt(raw.slice(0, separator), 10);
-  const id = raw.slice(separator + 1);
-  if (!Number.isFinite(ts) || !id) return null;
-  return { ts, id };
-}
-
-function encodeCursor(ts: number | null, id: string | null): string | null {
-  if (!ts || !id) return null;
-  return `${ts}:${id}`;
-}
 
 function hashAdminBackupCode(code: string): string {
   return createHash('sha256').update(code, 'utf8').digest('hex');
@@ -95,7 +59,6 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
         bannedUntil: users.bannedUntil,
         storageUsedBytes: userStorageStats.totalBytes,
         projectMediaBytes: userStorageStats.projectMediaBytes,
-        renderOutputsBytes: userStorageStats.renderOutputsBytes,
       })
       .from(users)
       .leftJoin(userStorageStats, eq(userStorageStats.userId, users.id))
@@ -107,7 +70,6 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
       role: user.role === 'admin' ? 'admin' : 'user',
       storageUsedBytes: Math.max(0, user.storageUsedBytes ?? 0),
       projectMediaBytes: Math.max(0, user.projectMediaBytes ?? 0),
-      renderOutputsBytes: Math.max(0, user.renderOutputsBytes ?? 0),
     }));
     const totalStorageUsedBytes = mappedUsers.reduce((sum, user) => sum + user.storageUsedBytes, 0);
 
@@ -179,129 +141,6 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
 
       deleteUserAccountData(userId);
       return reply.send({ ok: true });
-    },
-  );
-
-  app.get<{ Querystring: AdminRenderListQuery }>(
-    '/renders',
-    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
-    async (request, reply) => {
-      const limit = normalizePageLimit(request.query.limit, 50, 500);
-      const cursor = parseCursor(request.query.cursor);
-      const where = cursor
-        ? or(
-          lt(renderJobs.createdAt, cursor.ts),
-          and(eq(renderJobs.createdAt, cursor.ts), lt(renderJobs.id, cursor.id)),
-        )
-        : undefined;
-
-      const baseQuery = db
-        .select({
-          id: renderJobs.id,
-          userId: renderJobs.userId,
-          userEmail: users.email,
-          projectId: renderJobs.projectId,
-          projectName: projects.name,
-          status: renderJobs.status,
-          progress: renderJobs.progress,
-          retryCount: renderJobs.retryCount,
-          startedAt: renderJobs.startedAt,
-          createdAt: renderJobs.createdAt,
-          completedAt: renderJobs.completedAt,
-          settings: renderJobs.settings,
-        })
-        .from(renderJobs)
-        .leftJoin(users, eq(renderJobs.userId, users.id))
-        .leftJoin(projects, eq(renderJobs.projectId, projects.id))
-        .orderBy(desc(renderJobs.createdAt), desc(renderJobs.id));
-
-      const rawJobs = where
-        ? baseQuery.where(where).limit(limit + 1).all()
-        : baseQuery.limit(limit + 1).all();
-
-      const pageJobs = rawJobs.slice(0, limit);
-      const items = pageJobs.map((job) => ({
-        id: job.id,
-        userId: job.userId,
-        userEmail: job.userEmail,
-        projectId: job.projectId,
-        projectName: job.projectName ?? null,
-        technical: extractRenderTechnical(job.settings),
-        status: job.status,
-        progress: job.progress,
-        retryCount: job.retryCount,
-        startedAt: job.startedAt,
-        createdAt: job.createdAt,
-        completedAt: job.completedAt,
-        canCancel: job.status === 'queued' || job.status === 'processing',
-      }));
-
-      return reply.send({
-        items,
-        nextCursor: rawJobs.length > limit
-          ? encodeCursor(pageJobs[pageJobs.length - 1]?.createdAt ?? null, pageJobs[pageJobs.length - 1]?.id ?? null)
-          : null,
-      });
-    },
-  );
-
-  app.delete<{ Params: { jobId: string } }>(
-    '/renders/:jobId',
-    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
-    async (request, reply) => {
-      const { jobId } = request.params;
-
-      const job = db
-        .select({ id: renderJobs.id, status: renderJobs.status })
-        .from(renderJobs)
-        .where(eq(renderJobs.id, jobId))
-        .get();
-
-      if (!job) return reply.status(404).send({ error: 'Render job not found' });
-      if (job.status !== 'queued' && job.status !== 'processing') {
-        return reply.status(409).send({ error: `Cannot cancel job with status: ${job.status}` });
-      }
-
-      db.update(renderJobs)
-        .set({ status: 'cancelled', completedAt: Date.now(), errorCode: 'USER_CANCELLED' })
-        .where(eq(renderJobs.id, jobId))
-        .run();
-
-      return reply.send({ ok: true });
-    },
-  );
-
-  app.get('/render-policy', { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] }, async (_request, reply) => {
-    return reply.send(getRenderPolicySnapshot());
-  });
-
-  app.put<{ Body: UpdateRenderPolicyBody }>(
-    '/render-policy',
-    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
-    async (request, reply) => {
-      const patch = request.body?.policy;
-      if (!patch || typeof patch !== 'object') {
-        return reply.status(400).send({ error: 'policy object is required' });
-      }
-      const updated = updateRenderPolicy(patch, request.userId ?? null);
-      return reply.send(updated);
-    },
-  );
-
-  app.post<{ Body: RollbackRenderPolicyBody }>(
-    '/render-policy/rollback',
-    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
-    async (request, reply) => {
-      const historyId = request.body?.historyId;
-      if (!historyId || typeof historyId !== 'string') {
-        return reply.status(400).send({ error: 'historyId is required' });
-      }
-      try {
-        const rolled = rollbackRenderPolicy(historyId, request.userId ?? null);
-        return reply.send(rolled);
-      } catch (err) {
-        return reply.status(404).send({ error: err instanceof Error ? err.message : 'History entry not found' });
-      }
     },
   );
 

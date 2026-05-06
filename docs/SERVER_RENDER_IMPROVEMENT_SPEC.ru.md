@@ -1,137 +1,117 @@
-# ТЗ: Улучшение серверного рендера
+﻿# РўР—: РЈР»СѓС‡С€РµРЅРёРµ СЃРµСЂРІРµСЂРЅРѕРіРѕ СЂРµРЅРґРµСЂР°
 
-**Дата:** 2026-04-09  
-**Сервер:** Xeon 4×2.60 GHz · 8 GB RAM · 50 GB NVMe  
-**Приоритет:** критический — текущий pipeline стабильно падал по OOM
+**Р”Р°С‚Р°:** 2026-04-09  
+**РЎРµСЂРІРµСЂ:** Xeon 4Г—2.60 GHz В· 8 GB RAM В· 50 GB NVMe  
+**РџСЂРёРѕСЂРёС‚РµС‚:** РєСЂРёС‚РёС‡РµСЃРєРёР№ вЂ” С‚РµРєСѓС‰РёР№ pipeline СЃС‚Р°Р±РёР»СЊРЅРѕ РїР°РґР°Р» РїРѕ OOM
 
-**Статус реализации:** Этапы 1, 2, 3, 4, 5 — ✅ реализованы (2026-04-09).  
-Не реализовано: задача 3.2 (ленивый аудиоанализ — `AudioData[]` всего трека по-прежнему в RAM).  
-Актуальная архитектура: `docs/RENDER_PIPELINE.md`.
+**РЎС‚Р°С‚СѓСЃ СЂРµР°Р»РёР·Р°С†РёРё:** Р­С‚Р°РїС‹ 1, 2, 3, 4, 5 вЂ” вњ… СЂРµР°Р»РёР·РѕРІР°РЅС‹ (2026-04-09).  
+РќРµ СЂРµР°Р»РёР·РѕРІР°РЅРѕ: Р·Р°РґР°С‡Р° 3.2 (Р»РµРЅРёРІС‹Р№ Р°СѓРґРёРѕР°РЅР°Р»РёР· вЂ” `AudioData[]` РІСЃРµРіРѕ С‚СЂРµРєР° РїРѕ-РїСЂРµР¶РЅРµРјСѓ РІ RAM).  
+РђРєС‚СѓР°Р»СЊРЅР°СЏ Р°СЂС…РёС‚РµРєС‚СѓСЂР°: `docs/RENDER_PIPELINE.md`.
 
 ---
 
-## 1. Исходное состояние: факты из кода
+## 1. РСЃС…РѕРґРЅРѕРµ СЃРѕСЃС‚РѕСЏРЅРёРµ: С„Р°РєС‚С‹ РёР· РєРѕРґР°
 
-### 1.1. Текущий pipeline рендера
+### 1.1. РўРµРєСѓС‰РёР№ pipeline СЂРµРЅРґРµСЂР°
 
 ```
-routes.ts → workerService.ts (DB queue)
-              └─ childProcess.ts (fork)
-                    └─ childRunner.ts
-                          └─ worker.ts (runRenderJob)
-                                ├─ decodeAudioFile → весь PCM в памяти
-                                ├─ analyzeAudio → AudioData[] на каждый кадр
-                                ├─ spawn ffmpeg (pipe stdin)
-                                ├─ numWorkers = min(cpus-1, 6) → 3 воркера на Xeon 4-core
-                                │    ├─ ThreadWorker[0] → chunk 0..1199
-                                │    ├─ ThreadWorker[1] → chunk 1200..2399
-                                │    └─ ThreadWorker[2] → chunk 2400..3599
-                                │         ↓ postMessage(ArrayBuffer) без ограничения
-                                └─ reorderBuffer: Map<frameIndex, Uint8Array>  ← NO LIMIT
-                                      ↓ nextToWrite order
-                                   ffmpeg stdin → MP4
+              в””в”Ђ childProcess.ts (fork)
+                    в””в”Ђ childRunner.ts
+                          в””в”Ђ worker.ts (runRenderJob)
+                                в”њв”Ђ decodeAudioFile в†’ РІРµСЃСЊ PCM РІ РїР°РјСЏС‚Рё
+                                в”њв”Ђ analyzeAudio в†’ AudioData[] РЅР° РєР°Р¶РґС‹Р№ РєР°РґСЂ
+                                в”њв”Ђ spawn ffmpeg (pipe stdin)
+                                в”њв”Ђ numWorkers = min(cpus-1, 6) в†’ 3 РІРѕСЂРєРµСЂР° РЅР° Xeon 4-core
+                                в”‚    в”њв”Ђ ThreadWorker[0] в†’ chunk 0..1199
+                                в”‚    в”њв”Ђ ThreadWorker[1] в†’ chunk 1200..2399
+                                в”‚    в””в”Ђ ThreadWorker[2] в†’ chunk 2400..3599
+                                в”‚         в†“ postMessage(ArrayBuffer) Р±РµР· РѕРіСЂР°РЅРёС‡РµРЅРёСЏ
+                                в””в”Ђ reorderBuffer: Map<frameIndex, Uint8Array>  в†ђ NO LIMIT
+                                      в†“ nextToWrite order
+                                   ffmpeg stdin в†’ MP4
 ```
 
-### 1.2. Конкретные проблемные места в коде
+### 1.2. РљРѕРЅРєСЂРµС‚РЅС‹Рµ РїСЂРѕР±Р»РµРјРЅС‹Рµ РјРµСЃС‚Р° РІ РєРѕРґРµ
 
-| Файл | Строка | Проблема |
+| Р¤Р°Р№Р» | РЎС‚СЂРѕРєР° | РџСЂРѕР±Р»РµРјР° |
 |---|---|---|
-| `backend/src/render/worker.ts:156` | `Math.max(1, Math.min(os.cpus().length - 1, 6))` | → 3 воркера на Xeon 4-core |
-| `backend/src/render/worker.ts:174` | `const reorderBuffer = new Map<number, Uint8Array>()` | нет лимита по size/bytes |
-| `backend/src/render/worker.ts:83-93` | `analyzeAudio(pcm, ...)` | весь AudioData[] сразу в RAM |
-| `backend/src/render/worker.ts:101-103` | `ssScale = quality === 'ultra' ? 2 : 1` | x4 пикселей, x4 RAM на кадр |
-| `backend/src/render/workerService.ts:28` | `DEFAULT_CONCURRENCY = 2` | 2 параллельных job по умолчанию |
-| `backend/src/render/workerService.ts:119-148` | `handleJobFailure` | ретраит ВСЕ ошибки, включая OOM |
-| `backend/src/config.ts:28-31` | MAX_RENDER_WIDTH=3840, HEIGHT=2160 | допускает 4K на 8 GB VPS |
-| `backend/src/render/preflightCapabilities.ts:21-23` | tier-detection | 8 GB / 4 CPU → `baseline`, но лимиты всё равно слабые |
 
-### 1.3. Математика OOM при текущей схеме
+### 1.3. РњР°С‚РµРјР°С‚РёРєР° OOM РїСЂРё С‚РµРєСѓС‰РµР№ СЃС…РµРјРµ
 
-**720p, 2 мин, 30fps, 3 воркера:**
+**720p, 2 РјРёРЅ, 30fps, 3 РІРѕСЂРєРµСЂР°:**
 
 ```
-Размер одного raw RGBA-кадра: 1280 × 720 × 4 = 3.5 MB
-Всего кадров: 3600
-Ситуация: воркер 0 рендерит chunk 0..1199 (самый медленный старт)
-          воркеры 1 и 2 завершили свои chunks и ждут слива
+Р Р°Р·РјРµСЂ РѕРґРЅРѕРіРѕ raw RGBA-РєР°РґСЂР°: 1280 Г— 720 Г— 4 = 3.5 MB
+Р’СЃРµРіРѕ РєР°РґСЂРѕРІ: 3600
+РЎРёС‚СѓР°С†РёСЏ: РІРѕСЂРєРµСЂ 0 СЂРµРЅРґРµСЂРёС‚ chunk 0..1199 (СЃР°РјС‹Р№ РјРµРґР»РµРЅРЅС‹Р№ СЃС‚Р°СЂС‚)
+          РІРѕСЂРєРµСЂС‹ 1 Рё 2 Р·Р°РІРµСЂС€РёР»Рё СЃРІРѕРё chunks Рё Р¶РґСѓС‚ СЃР»РёРІР°
 
-reorderBuffer в пике:
-  воркер 1: 1200 × 3.5 MB = 4.2 GB
-  воркер 2: 1200 × 3.5 MB = 4.2 GB
-  ИТОГО: ~8.4 GB → убивает процесс (8 GB VPS)
+reorderBuffer РІ РїРёРєРµ:
+  РІРѕСЂРєРµСЂ 1: 1200 Г— 3.5 MB = 4.2 GB
+  РІРѕСЂРєРµСЂ 2: 1200 Г— 3.5 MB = 4.2 GB
+  РРўРћР“Рћ: ~8.4 GB в†’ СѓР±РёРІР°РµС‚ РїСЂРѕС†РµСЃСЃ (8 GB VPS)
 ```
 
-**1080p — не запускается вообще:**
+**1080p вЂ” РЅРµ Р·Р°РїСѓСЃРєР°РµС‚СЃСЏ РІРѕРѕР±С‰Рµ:**
 ```
-1 кадр = 1920 × 1080 × 4 = 8.3 MB
-Пиковый буфер: 1200 × 8.3 × 2 = ~20 GB  (>8 GB доступно)
+1 РєР°РґСЂ = 1920 Г— 1080 Г— 4 = 8.3 MB
+РџРёРєРѕРІС‹Р№ Р±СѓС„РµСЂ: 1200 Г— 8.3 Г— 2 = ~20 GB  (>8 GB РґРѕСЃС‚СѓРїРЅРѕ)
 ```
 
 ---
 
-## 2. Цель улучшений
+## 2. Р¦РµР»СЊ СѓР»СѓС‡С€РµРЅРёР№
 
-**Не** «сделать рендер быстрее».  
-**Да** — «сделать рендер стабильным, предсказуемым, с известным потолком RAM».
+**РќРµ** В«СЃРґРµР»Р°С‚СЊ СЂРµРЅРґРµСЂ Р±С‹СЃС‚СЂРµРµВ».  
+**Р”Р°** вЂ” В«СЃРґРµР»Р°С‚СЊ СЂРµРЅРґРµСЂ СЃС‚Р°Р±РёР»СЊРЅС‹Рј, РїСЂРµРґСЃРєР°Р·СѓРµРјС‹Рј, СЃ РёР·РІРµСЃС‚РЅС‹Рј РїРѕС‚РѕР»РєРѕРј RAMВ».
 
-Целевые свойства после всех изменений:
-- Рендер 720p30 длиной до 5 минут не падает по OOM
-- Потребление RAM job-ом ограничено: **PCM (~55 MB) + окно активного сегмента** вместо PCM + AudioData[] всего трека + безлимитный reorderBuffer
-- PCM остаётся в памяти целиком (mono 48kHz, 4 bytes/sample) — это ~11 MB/мин, устранимо только через streaming decode, что выходит за рамки данного ТЗ
-- API остаётся отзывчивым во время рендера
-- Тяжёлые проекты режутся preflight-ом до постановки в очередь
-- Retry происходит только для реально временных ошибок
-
----
-
-## 3. Этапы работ
+Р¦РµР»РµРІС‹Рµ СЃРІРѕР№СЃС‚РІР° РїРѕСЃР»Рµ РІСЃРµС… РёР·РјРµРЅРµРЅРёР№:
+- Р РµРЅРґРµСЂ 720p30 РґР»РёРЅРѕР№ РґРѕ 5 РјРёРЅСѓС‚ РЅРµ РїР°РґР°РµС‚ РїРѕ OOM
+- РџРѕС‚СЂРµР±Р»РµРЅРёРµ RAM job-РѕРј РѕРіСЂР°РЅРёС‡РµРЅРѕ: **PCM (~55 MB) + РѕРєРЅРѕ Р°РєС‚РёРІРЅРѕРіРѕ СЃРµРіРјРµРЅС‚Р°** РІРјРµСЃС‚Рѕ PCM + AudioData[] РІСЃРµРіРѕ С‚СЂРµРєР° + Р±РµР·Р»РёРјРёС‚РЅС‹Р№ reorderBuffer
+- PCM РѕСЃС‚Р°С‘С‚СЃСЏ РІ РїР°РјСЏС‚Рё С†РµР»РёРєРѕРј (mono 48kHz, 4 bytes/sample) вЂ” СЌС‚Рѕ ~11 MB/РјРёРЅ, СѓСЃС‚СЂР°РЅРёРјРѕ С‚РѕР»СЊРєРѕ С‡РµСЂРµР· streaming decode, С‡С‚Рѕ РІС‹С…РѕРґРёС‚ Р·Р° СЂР°РјРєРё РґР°РЅРЅРѕРіРѕ РўР—
+- API РѕСЃС‚Р°С‘С‚СЃСЏ РѕС‚Р·С‹РІС‡РёРІС‹Рј РІРѕ РІСЂРµРјСЏ СЂРµРЅРґРµСЂР°
+- РўСЏР¶С‘Р»С‹Рµ РїСЂРѕРµРєС‚С‹ СЂРµР¶СѓС‚СЃСЏ preflight-РѕРј РґРѕ РїРѕСЃС‚Р°РЅРѕРІРєРё РІ РѕС‡РµСЂРµРґСЊ
+- Retry РїСЂРѕРёСЃС…РѕРґРёС‚ С‚РѕР»СЊРєРѕ РґР»СЏ СЂРµР°Р»СЊРЅРѕ РІСЂРµРјРµРЅРЅС‹С… РѕС€РёР±РѕРє
 
 ---
 
-## ЭТАП 1: Быстрая стабилизация (без переработки pipeline)
-
-**Цель этапа:** перестать падать. Минимальные изменения с максимальным эффектом.  
-**Файлы:** `config.ts`, `workerService.ts`, `renderPreflight.ts`, `preflightCapabilities.ts`
+## 3. Р­С‚Р°РїС‹ СЂР°Р±РѕС‚
 
 ---
 
-### Задача 1.1. Ужесточить конфигурационные лимиты
+## Р­РўРђРџ 1: Р‘С‹СЃС‚СЂР°СЏ СЃС‚Р°Р±РёР»РёР·Р°С†РёСЏ (Р±РµР· РїРµСЂРµСЂР°Р±РѕС‚РєРё pipeline)
 
-**Файл:** `backend/src/config.ts`
+**Р¦РµР»СЊ СЌС‚Р°РїР°:** РїРµСЂРµСЃС‚Р°С‚СЊ РїР°РґР°С‚СЊ. РњРёРЅРёРјР°Р»СЊРЅС‹Рµ РёР·РјРµРЅРµРЅРёСЏ СЃ РјР°РєСЃРёРјР°Р»СЊРЅС‹Рј СЌС„С„РµРєС‚РѕРј.  
 
-Изменить значения по умолчанию:
+---
+
+### Р—Р°РґР°С‡Р° 1.1. РЈР¶РµСЃС‚РѕС‡РёС‚СЊ РєРѕРЅС„РёРіСѓСЂР°С†РёРѕРЅРЅС‹Рµ Р»РёРјРёС‚С‹
+
+**Р¤Р°Р№Р»:** `backend/src/config.ts`
+
+РР·РјРµРЅРёС‚СЊ Р·РЅР°С‡РµРЅРёСЏ РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ:
 
 ```typescript
-// БЫЛО:
-maxRenderWidth:        Number(process.env.MAX_RENDER_WIDTH  ?? 3840),
-maxRenderHeight:       Number(process.env.MAX_RENDER_HEIGHT ?? 2160),
-maxRenderFps:          Number(process.env.MAX_RENDER_FPS    ?? 60),
-maxRenderVideoBitrate: Number(process.env.MAX_RENDER_VIDEO_BITRATE ?? 20_000_000),
+// Р‘Р«Р›Рћ:
 
-// СТАЛО:
-maxRenderWidth:        Number(process.env.MAX_RENDER_WIDTH  ?? 1280),
-maxRenderHeight:       Number(process.env.MAX_RENDER_HEIGHT ?? 720),
-maxRenderFps:          Number(process.env.MAX_RENDER_FPS    ?? 30),
-maxRenderVideoBitrate: Number(process.env.MAX_RENDER_VIDEO_BITRATE ?? 6_000_000),
+// РЎРўРђР›Рћ:
 ```
 
-**Критерии приёмки:**
-- Сервер отклоняет запросы на 1080p, 4K, 60fps без явной переменной окружения (через config-лимиты в routes.ts)
-- Блокировка ultra — отдельно, в задаче 1.2 через preflight
-- `.env.example` обновлён с документацией новых переменных
+**РљСЂРёС‚РµСЂРёРё РїСЂРёС‘РјРєРё:**
+- РЎРµСЂРІРµСЂ РѕС‚РєР»РѕРЅСЏРµС‚ Р·Р°РїСЂРѕСЃС‹ РЅР° 1080p, 4K, 60fps Р±РµР· СЏРІРЅРѕР№ РїРµСЂРµРјРµРЅРЅРѕР№ РѕРєСЂСѓР¶РµРЅРёСЏ (С‡РµСЂРµР· config-Р»РёРјРёС‚С‹ РІ routes.ts)
+- Р‘Р»РѕРєРёСЂРѕРІРєР° ultra вЂ” РѕС‚РґРµР»СЊРЅРѕ, РІ Р·Р°РґР°С‡Рµ 1.2 С‡РµСЂРµР· preflight
+- `.env.example` РѕР±РЅРѕРІР»С‘РЅ СЃ РґРѕРєСѓРјРµРЅС‚Р°С†РёРµР№ РЅРѕРІС‹С… РїРµСЂРµРјРµРЅРЅС‹С…
 
 ---
 
-### Задача 1.2. Ужесточить preflight-лимиты для baseline-tier и добавить блок ultra
+### Р—Р°РґР°С‡Р° 1.2. РЈР¶РµСЃС‚РѕС‡РёС‚СЊ preflight-Р»РёРјРёС‚С‹ РґР»СЏ baseline-tier Рё РґРѕР±Р°РІРёС‚СЊ Р±Р»РѕРє ultra
 
-**Файлы:** `shared/renderPreflight.ts`, `backend/src/render/preflightCapabilities.ts`
 
-#### 1.2.1. Ужесточить числовые лимиты baseline
+#### 1.2.1. РЈР¶РµСЃС‚РѕС‡РёС‚СЊ С‡РёСЃР»РѕРІС‹Рµ Р»РёРјРёС‚С‹ baseline
 
-**Файл:** `shared/renderPreflight.ts`
 
 ```typescript
-// БЫЛО:
+// Р‘Р«Р›Рћ:
 baseline: {
   maxRecommendedFps: 60,
   warnComplexityScore: 12,
@@ -139,27 +119,24 @@ baseline: {
   ...
 }
 
-// СТАЛО:
+// РЎРўРђР›Рћ:
 baseline: {
   maxRecommendedFps: 30,
-  warnComplexityScore: 6,    // предупреждение раньше
-  blockComplexityScore: 10,  // блок раньше
+  warnComplexityScore: 6,    // РїСЂРµРґСѓРїСЂРµР¶РґРµРЅРёРµ СЂР°РЅСЊС€Рµ
+  blockComplexityScore: 10,  // Р±Р»РѕРє СЂР°РЅСЊС€Рµ
   ...
 }
 ```
 
-#### 1.2.2. Добавить поле allowUltraQuality в shared capabilities
+#### 1.2.2. Р”РѕР±Р°РІРёС‚СЊ РїРѕР»Рµ allowUltraQuality РІ shared capabilities
 
-**Файл:** `shared/renderPreflight.ts` — расширить интерфейс `RenderPreflightCapabilities`:
 
 ```typescript
-export interface RenderPreflightCapabilities {
-  // ... существующие поля ...
-  allowUltraQuality: boolean;  // ← добавить
+  // ... СЃСѓС‰РµСЃС‚РІСѓСЋС‰РёРµ РїРѕР»СЏ ...
+  allowUltraQuality: boolean;  // в†ђ РґРѕР±Р°РІРёС‚СЊ
 }
 ```
 
-Обновить все три объекта в `RENDER_PREFLIGHT_CAPABILITIES`:
 
 ```typescript
 baseline:  { ..., allowUltraQuality: false },
@@ -167,26 +144,20 @@ standard:  { ..., allowUltraQuality: false },
 high:      { ..., allowUltraQuality: true  },
 ```
 
-#### 1.2.3. Добавить проверку ultra в evaluateServerRenderPreflight
 
-**Файл:** `shared/renderPreflight.ts`
 
 ```typescript
-// До проверки fps:
+// Р”Рѕ РїСЂРѕРІРµСЂРєРё fps:
 if (input.quality === 'ultra' && !capabilities.allowUltraQuality) {
   return { level: 'blocked', reason: 'ultraDisabled', complexityScore };
 }
 ```
 
-Добавить `'ultraDisabled'` в `RenderPreflightReason`.
 
-#### 1.2.4. Пробросить allowUltraQuality из env через backend capabilities
+#### 1.2.4. РџСЂРѕР±СЂРѕСЃРёС‚СЊ allowUltraQuality РёР· env С‡РµСЂРµР· backend capabilities
 
-**Файл:** `backend/src/render/preflightCapabilities.ts`
 
 ```typescript
-export function getRenderPreflightCapabilities(): RenderPreflightCapabilities {
-  const base = RENDER_PREFLIGHT_CAPABILITIES[detectTier()];
   return {
     ...base,
     allow120Fps: base.allow120Fps && config.maxRenderFps >= 120,
@@ -196,40 +167,37 @@ export function getRenderPreflightCapabilities(): RenderPreflightCapabilities {
 }
 ```
 
-**Критерии приёмки:**
-- Средний проект (2 мин, 720p30, 3 слоя) проходит preflight со статусом `ok`
-- Проект 1080p30, 2 мин блокируется на baseline tier
-- Ultra качество блокируется без `ALLOW_ULTRA_QUALITY=true` в env
-- `ALLOW_ULTRA_QUALITY=true` на high tier разблокирует ultra
+**РљСЂРёС‚РµСЂРёРё РїСЂРёС‘РјРєРё:**
+- РЎСЂРµРґРЅРёР№ РїСЂРѕРµРєС‚ (2 РјРёРЅ, 720p30, 3 СЃР»РѕСЏ) РїСЂРѕС…РѕРґРёС‚ preflight СЃРѕ СЃС‚Р°С‚СѓСЃРѕРј `ok`
+- РџСЂРѕРµРєС‚ 1080p30, 2 РјРёРЅ Р±Р»РѕРєРёСЂСѓРµС‚СЃСЏ РЅР° baseline tier
+- Ultra РєР°С‡РµСЃС‚РІРѕ Р±Р»РѕРєРёСЂСѓРµС‚СЃСЏ Р±РµР· `ALLOW_ULTRA_QUALITY=true` РІ env
+- `ALLOW_ULTRA_QUALITY=true` РЅР° high tier СЂР°Р·Р±Р»РѕРєРёСЂСѓРµС‚ ultra
 
 ---
 
-### Задача 1.3. Ограничить параллелизм: 1 job на сервер
+### Р—Р°РґР°С‡Р° 1.3. РћРіСЂР°РЅРёС‡РёС‚СЊ РїР°СЂР°Р»Р»РµР»РёР·Рј: 1 job РЅР° СЃРµСЂРІРµСЂ
 
-**Файл:** `backend/src/render/workerService.ts`
 
 ```typescript
-// БЫЛО:
+// Р‘Р«Р›Рћ:
 const DEFAULT_CONCURRENCY = 2;
 
-// СТАЛО:
+// РЎРўРђР›Рћ:
 const DEFAULT_CONCURRENCY = 1;
 ```
 
-**Критерии приёмки:**
-- При двух одновременных запросах второй ожидает в очереди
-- `RENDER_WORKER_CONCURRENCY=1` задокументировано в `.env.example`
+**РљСЂРёС‚РµСЂРёРё РїСЂРёС‘РјРєРё:**
+- РџСЂРё РґРІСѓС… РѕРґРЅРѕРІСЂРµРјРµРЅРЅС‹С… Р·Р°РїСЂРѕСЃР°С… РІС‚РѕСЂРѕР№ РѕР¶РёРґР°РµС‚ РІ РѕС‡РµСЂРµРґРё
 
 ---
 
-### Задача 1.4. Отключить retry для детерминированных ошибок
+### Р—Р°РґР°С‡Р° 1.4. РћС‚РєР»СЋС‡РёС‚СЊ retry РґР»СЏ РґРµС‚РµСЂРјРёРЅРёСЂРѕРІР°РЅРЅС‹С… РѕС€РёР±РѕРє
 
-**Файл:** `backend/src/render/workerService.ts`
 
-Расширить `classifyErrorCode` и `handleJobFailure`:
+Р Р°СЃС€РёСЂРёС‚СЊ `classifyErrorCode` Рё `handleJobFailure`:
 
 ```typescript
-// Коды, которые НЕ надо ретраить — результат одинаков при любой попытке
+// РљРѕРґС‹, РєРѕС‚РѕСЂС‹Рµ РќР• РЅР°РґРѕ СЂРµС‚СЂР°РёС‚СЊ вЂ” СЂРµР·СѓР»СЊС‚Р°С‚ РѕРґРёРЅР°РєРѕРІ РїСЂРё Р»СЋР±РѕР№ РїРѕРїС‹С‚РєРµ
 const NON_RETRIABLE_CODES = new Set([
   'RENDER_OOM',
   'RENDER_IMAGE_NOT_FOUND',
@@ -239,7 +207,7 @@ function handleJobFailure(jobId: string, err: unknown): void {
   const reason = String(err);
   const errorCode = classifyErrorCode(reason);
 
-  // Детерминированные ошибки — сразу в terminal без retry
+  // Р”РµС‚РµСЂРјРёРЅРёСЂРѕРІР°РЅРЅС‹Рµ РѕС€РёР±РєРё вЂ” СЃСЂР°Р·Сѓ РІ terminal Р±РµР· retry
   if (NON_RETRIABLE_CODES.has(errorCode)) {
     persistPatch(jobId, {
       status: 'error',
@@ -249,77 +217,73 @@ function handleJobFailure(jobId: string, err: unknown): void {
     return;
   }
 
-  // Остальное — логика retry без изменений
+  // РћСЃС‚Р°Р»СЊРЅРѕРµ вЂ” Р»РѕРіРёРєР° retry Р±РµР· РёР·РјРµРЅРµРЅРёР№
   ...
 }
 ```
 
-Добавить проверку на SIGKILL в `classifyErrorCode`:
+Р”РѕР±Р°РІРёС‚СЊ РїСЂРѕРІРµСЂРєСѓ РЅР° SIGKILL РІ `classifyErrorCode`:
 
 ```typescript
 if (t.includes('sigkill') || t.includes('killed')) return 'RENDER_KILLED';
 ```
 
-`RENDER_KILLED` тоже добавить в `NON_RETRIABLE_CODES`.
+`RENDER_KILLED` С‚РѕР¶Рµ РґРѕР±Р°РІРёС‚СЊ РІ `NON_RETRIABLE_CODES`.
 
-**Критерии приёмки:**
-- Job с OOM переходит сразу в `error` без повторных попыток
-- Job с `RENDER_IMAGE_NOT_FOUND` не ретраится
-- Сетевые ошибки и временные сбои ffmpeg по-прежнему ретраятся
+**РљСЂРёС‚РµСЂРёРё РїСЂРёС‘РјРєРё:**
+- Job СЃ OOM РїРµСЂРµС…РѕРґРёС‚ СЃСЂР°Р·Сѓ РІ `error` Р±РµР· РїРѕРІС‚РѕСЂРЅС‹С… РїРѕРїС‹С‚РѕРє
+- Job СЃ `RENDER_IMAGE_NOT_FOUND` РЅРµ СЂРµС‚СЂР°РёС‚СЃСЏ
+- РЎРµС‚РµРІС‹Рµ РѕС€РёР±РєРё Рё РІСЂРµРјРµРЅРЅС‹Рµ СЃР±РѕРё ffmpeg РїРѕ-РїСЂРµР¶РЅРµРјСѓ СЂРµС‚СЂР°СЏС‚СЃСЏ
 
 ---
 
-### Задача 1.5. Ограничить число render workers внутри job
 
-**Файлы:** `backend/src/config.ts`, `backend/src/render/worker.ts`
 
-Единственный источник правды — `config.ts`. Worker.ts читает только через `config`.
+Р•РґРёРЅСЃС‚РІРµРЅРЅС‹Р№ РёСЃС‚РѕС‡РЅРёРє РїСЂР°РІРґС‹ вЂ” `config.ts`. Worker.ts С‡РёС‚Р°РµС‚ С‚РѕР»СЊРєРѕ С‡РµСЂРµР· `config`.
 
-**Шаг 1** — добавить в `config.ts`:
+**РЁР°Рі 1** вЂ” РґРѕР±Р°РІРёС‚СЊ РІ `config.ts`:
 ```typescript
 renderFrameWorkers: Number(process.env.RENDER_FRAME_WORKERS ?? 1),
 ```
 
-**Шаг 2** — изменить в `worker.ts:156`:
+**РЁР°Рі 2** вЂ” РёР·РјРµРЅРёС‚СЊ РІ `worker.ts:156`:
 ```typescript
-// БЫЛО:
+// Р‘Р«Р›Рћ:
 const numWorkers = Math.max(1, Math.min(os.cpus().length - 1, 6));
 
-// СТАЛО:
+// РЎРўРђР›Рћ:
 const numWorkers = Math.max(1, Math.min(os.cpus().length - 1, config.renderFrameWorkers));
 ```
 
-Дефолт `1` означает однопоточный рендер. `process.env.RENDER_FRAME_WORKERS` в `worker.ts` напрямую не читать.
+Р”РµС„РѕР»С‚ `1` РѕР·РЅР°С‡Р°РµС‚ РѕРґРЅРѕРїРѕС‚РѕС‡РЅС‹Р№ СЂРµРЅРґРµСЂ. `process.env.RENDER_FRAME_WORKERS` РІ `worker.ts` РЅР°РїСЂСЏРјСѓСЋ РЅРµ С‡РёС‚Р°С‚СЊ.
 
-**Критерии приёмки:**
-- По умолчанию рендерится один frame worker
-- `RENDER_FRAME_WORKERS=3` в env возвращает старое поведение
-- `.env.example` документирует переменную
-
----
-
-## ЭТАП 2: Backpressure — главный engineering fix
-
-**Цель этапа:** устранить корень проблемы — неограниченный `reorderBuffer`.  
-**Файлы:** `backend/src/render/worker.ts`, `backend/src/render/frameWorker.ts`
+**РљСЂРёС‚РµСЂРёРё РїСЂРёС‘РјРєРё:**
+- РџРѕ СѓРјРѕР»С‡Р°РЅРёСЋ СЂРµРЅРґРµСЂРёС‚СЃСЏ РѕРґРёРЅ frame worker
+- `RENDER_FRAME_WORKERS=3` РІ env РІРѕР·РІСЂР°С‰Р°РµС‚ СЃС‚Р°СЂРѕРµ РїРѕРІРµРґРµРЅРёРµ
+- `.env.example` РґРѕРєСѓРјРµРЅС‚РёСЂСѓРµС‚ РїРµСЂРµРјРµРЅРЅСѓСЋ
 
 ---
 
-### Задача 2.1. Реализовать bounded reorder buffer с backpressure
+## Р­РўРђРџ 2: Backpressure вЂ” РіР»Р°РІРЅС‹Р№ engineering fix
 
-**Файл:** `backend/src/render/worker.ts`
+**Р¦РµР»СЊ СЌС‚Р°РїР°:** СѓСЃС‚СЂР°РЅРёС‚СЊ РєРѕСЂРµРЅСЊ РїСЂРѕР±Р»РµРјС‹ вЂ” РЅРµРѕРіСЂР°РЅРёС‡РµРЅРЅС‹Р№ `reorderBuffer`.  
 
-**Механизм:** семафор на N токенов. Перед отправкой кадра worker забирает токен. Главный поток возвращает токен после записи кадра в ffmpeg.
+---
 
-#### 2.1.1. Константы
+### Р—Р°РґР°С‡Р° 2.1. Р РµР°Р»РёР·РѕРІР°С‚СЊ bounded reorder buffer СЃ backpressure
+
+
+**РњРµС…Р°РЅРёР·Рј:** СЃРµРјР°С„РѕСЂ РЅР° N С‚РѕРєРµРЅРѕРІ. РџРµСЂРµРґ РѕС‚РїСЂР°РІРєРѕР№ РєР°РґСЂР° worker Р·Р°Р±РёСЂР°РµС‚ С‚РѕРєРµРЅ. Р“Р»Р°РІРЅС‹Р№ РїРѕС‚РѕРє РІРѕР·РІСЂР°С‰Р°РµС‚ С‚РѕРєРµРЅ РїРѕСЃР»Рµ Р·Р°РїРёСЃРё РєР°РґСЂР° РІ ffmpeg.
+
+#### 2.1.1. РљРѕРЅСЃС‚Р°РЅС‚С‹
 
 ```typescript
-// 1 кадр 720p RGBA = 3.5 MB. 60 кадров = 210 MB — приемлемо.
-// При 1080p 1 кадр = 8.3 MB, 60 кадров = 500 MB — тоже приемлемо.
+// 1 РєР°РґСЂ 720p RGBA = 3.5 MB. 60 РєР°РґСЂРѕРІ = 210 MB вЂ” РїСЂРёРµРјР»РµРјРѕ.
+// РџСЂРё 1080p 1 РєР°РґСЂ = 8.3 MB, 60 РєР°РґСЂРѕРІ = 500 MB вЂ” С‚РѕР¶Рµ РїСЂРёРµРјР»РµРјРѕ.
 const MAX_INFLIGHT_FRAMES = Number(process.env.MAX_INFLIGHT_FRAMES ?? 60);
 ```
 
-#### 2.1.2. Семафор (добавить перед созданием workers)
+#### 2.1.2. РЎРµРјР°С„РѕСЂ (РґРѕР±Р°РІРёС‚СЊ РїРµСЂРµРґ СЃРѕР·РґР°РЅРёРµРј workers)
 
 ```typescript
 let inflightTokens = MAX_INFLIGHT_FRAMES;
@@ -349,15 +313,15 @@ function releaseToken(): void {
 }
 ```
 
-#### 2.1.3. Worker слушает `acquireToken` перед отправкой кадра
+#### 2.1.3. Worker СЃР»СѓС€Р°РµС‚ `acquireToken` РїРµСЂРµРґ РѕС‚РїСЂР°РІРєРѕР№ РєР°РґСЂР°
 
-В `frameWorker.ts` — добавить round-trip:  
-Worker отправляет `{ type: 'requestToken', frameIndex }`.  
-Главный поток отвечает `{ type: 'tokenGranted' }`.  
-Worker рендерит кадр и отправляет `{ type: 'frame', ... }`.
+Р’ `frameWorker.ts` вЂ” РґРѕР±Р°РІРёС‚СЊ round-trip:  
+Worker РѕС‚РїСЂР°РІР»СЏРµС‚ `{ type: 'requestToken', frameIndex }`.  
+Р“Р»Р°РІРЅС‹Р№ РїРѕС‚РѕРє РѕС‚РІРµС‡Р°РµС‚ `{ type: 'tokenGranted' }`.  
+Worker СЂРµРЅРґРµСЂРёС‚ РєР°РґСЂ Рё РѕС‚РїСЂР°РІР»СЏРµС‚ `{ type: 'frame', ... }`.
 
 ```typescript
-// frameWorker.ts — перед renderFrame():
+// frameWorker.ts вЂ” РїРµСЂРµРґ renderFrame():
 function waitForToken(frameIndex: number): Promise<void> {
   return new Promise<void>((resolve) => {
     const onMsg = (m: { type: string }) => {
@@ -372,7 +336,7 @@ function waitForToken(frameIndex: number): Promise<void> {
 }
 ```
 
-#### 2.1.4. Главный поток — обработка `requestToken`
+#### 2.1.4. Р“Р»Р°РІРЅС‹Р№ РїРѕС‚РѕРє вЂ” РѕР±СЂР°Р±РѕС‚РєР° `requestToken`
 
 ```typescript
 w.on('message', (m) => {
@@ -387,75 +351,74 @@ w.on('message', (m) => {
 });
 ```
 
-#### 2.1.5. После записи кадра в ffmpeg — возвращать токен
+#### 2.1.5. РџРѕСЃР»Рµ Р·Р°РїРёСЃРё РєР°РґСЂР° РІ ffmpeg вЂ” РІРѕР·РІСЂР°С‰Р°С‚СЊ С‚РѕРєРµРЅ
 
 ```typescript
-// Внутри drain loop, после ffmpeg.stdin!.write(frame):
+// Р’РЅСѓС‚СЂРё drain loop, РїРѕСЃР»Рµ ffmpeg.stdin!.write(frame):
 reorderBuffer.delete(nextToWrite);
 nextToWrite++;
-releaseToken();  // ← добавить
+releaseToken();  // в†ђ РґРѕР±Р°РІРёС‚СЊ
 ```
 
-#### 2.1.6. При cancel/error — разблокировать все ожидающие workers
+#### 2.1.6. РџСЂРё cancel/error вЂ” СЂР°Р·Р±Р»РѕРєРёСЂРѕРІР°С‚СЊ РІСЃРµ РѕР¶РёРґР°СЋС‰РёРµ workers
 
 ```typescript
-// В finally/catch блоке:
+// Р’ finally/catch Р±Р»РѕРєРµ:
 inflightTokens = MAX_INFLIGHT_FRAMES;
-tokenEmitter.emit('release');  // разбудить всех ожидающих
+tokenEmitter.emit('release');  // СЂР°Р·Р±СѓРґРёС‚СЊ РІСЃРµС… РѕР¶РёРґР°СЋС‰РёС…
 ```
 
-**Критерии приёмки:**
-- Рендер 720p 5 мин не превышает `MAX_INFLIGHT_FRAMES × frameSize` RAM на reorderBuffer
-- `ps aux` во время рендера показывает стабильное потребление памяти без роста
-- Рендер завершается успешно (тот же итоговый файл, что без backpressure)
-- Отмена (cancel) не зависает
+**РљСЂРёС‚РµСЂРёРё РїСЂРёС‘РјРєРё:**
+- Р РµРЅРґРµСЂ 720p 5 РјРёРЅ РЅРµ РїСЂРµРІС‹С€Р°РµС‚ `MAX_INFLIGHT_FRAMES Г— frameSize` RAM РЅР° reorderBuffer
+- `ps aux` РІРѕ РІСЂРµРјСЏ СЂРµРЅРґРµСЂР° РїРѕРєР°Р·С‹РІР°РµС‚ СЃС‚Р°Р±РёР»СЊРЅРѕРµ РїРѕС‚СЂРµР±Р»РµРЅРёРµ РїР°РјСЏС‚Рё Р±РµР· СЂРѕСЃС‚Р°
+- Р РµРЅРґРµСЂ Р·Р°РІРµСЂС€Р°РµС‚СЃСЏ СѓСЃРїРµС€РЅРѕ (С‚РѕС‚ Р¶Рµ РёС‚РѕРіРѕРІС‹Р№ С„Р°Р№Р», С‡С‚Рѕ Р±РµР· backpressure)
+- РћС‚РјРµРЅР° (cancel) РЅРµ Р·Р°РІРёСЃР°РµС‚
 
 ---
 
-## ЭТАП 3: Сегментный рендер (low-memory режим)
+## Р­РўРђРџ 3: РЎРµРіРјРµРЅС‚РЅС‹Р№ СЂРµРЅРґРµСЂ (low-memory СЂРµР¶РёРј)
 
-**Цель этапа:** зафиксировать потолок RAM независимо от длины трека. Устранить накопление AudioData[] в памяти.  
-**Файлы:** `backend/src/render/worker.ts` — основная рефакторизация
+**Р¦РµР»СЊ СЌС‚Р°РїР°:** Р·Р°С„РёРєСЃРёСЂРѕРІР°С‚СЊ РїРѕС‚РѕР»РѕРє RAM РЅРµР·Р°РІРёСЃРёРјРѕ РѕС‚ РґР»РёРЅС‹ С‚СЂРµРєР°. РЈСЃС‚СЂР°РЅРёС‚СЊ РЅР°РєРѕРїР»РµРЅРёРµ AudioData[] РІ РїР°РјСЏС‚Рё.  
 
-Этот этап реализует **Вариант E** из `render-oom-analysis.md`.
+Р­С‚РѕС‚ СЌС‚Р°Рї СЂРµР°Р»РёР·СѓРµС‚ **Р’Р°СЂРёР°РЅС‚ E** РёР· `render-oom-analysis.md`.
 
 ---
 
-### Задача 3.1. Разбить рендер на сегменты с отдельными ffmpeg-процессами
+### Р—Р°РґР°С‡Р° 3.1. Р Р°Р·Р±РёС‚СЊ СЂРµРЅРґРµСЂ РЅР° СЃРµРіРјРµРЅС‚С‹ СЃ РѕС‚РґРµР»СЊРЅС‹РјРё ffmpeg-РїСЂРѕС†РµСЃСЃР°РјРё
 
-**Концепция:**
+**РљРѕРЅС†РµРїС†РёСЏ:**
 
 ```
-Трек 4 мин (7200 кадров, 30 fps)
-→ Сегмент 1: кадры   0..899  (30 сек) → /tmp/job_xyz/seg_000.mp4 (без аудио)
-→ Сегмент 2: кадры 900..1799            → /tmp/job_xyz/seg_001.mp4
+РўСЂРµРє 4 РјРёРЅ (7200 РєР°РґСЂРѕРІ, 30 fps)
+в†’ РЎРµРіРјРµРЅС‚ 1: РєР°РґСЂС‹   0..899  (30 СЃРµРє) в†’ /tmp/job_xyz/seg_000.mp4 (Р±РµР· Р°СѓРґРёРѕ)
+в†’ РЎРµРіРјРµРЅС‚ 2: РєР°РґСЂС‹ 900..1799            в†’ /tmp/job_xyz/seg_001.mp4
 ...
-→ Сегмент 8: кадры 6300..7199           → /tmp/job_xyz/seg_007.mp4
-→ Финал: ffmpeg concat + audio mux      → output.mp4
+в†’ РЎРµРіРјРµРЅС‚ 8: РєР°РґСЂС‹ 6300..7199           в†’ /tmp/job_xyz/seg_007.mp4
+в†’ Р¤РёРЅР°Р»: ffmpeg concat + audio mux      в†’ output.mp4
 ```
 
-#### 3.1.1. Константы сегментации
+#### 3.1.1. РљРѕРЅСЃС‚Р°РЅС‚С‹ СЃРµРіРјРµРЅС‚Р°С†РёРё
 
 ```typescript
-// В worker.ts или config.ts:
+// Р’ worker.ts РёР»Рё config.ts:
 const SEGMENT_DURATION_SEC = Number(process.env.RENDER_SEGMENT_DURATION_SEC ?? 30);
 const SEGMENT_WARMUP_SEC   = Number(process.env.RENDER_SEGMENT_WARMUP_SEC   ?? 2);
 ```
 
-Добавить в `config.ts`:
+Р”РѕР±Р°РІРёС‚СЊ РІ `config.ts`:
 ```typescript
 renderSegmentDurationSec: Number(process.env.RENDER_SEGMENT_DURATION_SEC ?? 30),
 renderSegmentWarmupSec:   Number(process.env.RENDER_SEGMENT_WARMUP_SEC   ?? 2),
 ```
 
-#### 3.1.2. Структура сегмента
+#### 3.1.2. РЎС‚СЂСѓРєС‚СѓСЂР° СЃРµРіРјРµРЅС‚Р°
 
 ```typescript
 interface RenderSegment {
   index: number;
-  startFrame: number;       // первый полезный кадр
-  endFrame: number;         // последний полезный кадр (не включительно)
-  warmupStartFrame: number; // откуда начинать рендер (включая warmup)
+  startFrame: number;       // РїРµСЂРІС‹Р№ РїРѕР»РµР·РЅС‹Р№ РєР°РґСЂ
+  endFrame: number;         // РїРѕСЃР»РµРґРЅРёР№ РїРѕР»РµР·РЅС‹Р№ РєР°РґСЂ (РЅРµ РІРєР»СЋС‡РёС‚РµР»СЊРЅРѕ)
+  warmupStartFrame: number; // РѕС‚РєСѓРґР° РЅР°С‡РёРЅР°С‚СЊ СЂРµРЅРґРµСЂ (РІРєР»СЋС‡Р°СЏ warmup)
   outputPath: string;       // /tmp/job_xyz/seg_000.mp4
 }
 
@@ -468,58 +431,58 @@ function buildSegments(
 ): RenderSegment[]
 ```
 
-#### 3.1.3. Рендер каждого сегмента
+#### 3.1.3. Р РµРЅРґРµСЂ РєР°Р¶РґРѕРіРѕ СЃРµРіРјРµРЅС‚Р°
 
-Каждый сегмент рендерится как отдельный вызов `renderSegment(segment, frameDataList, ...)`:
+РљР°Р¶РґС‹Р№ СЃРµРіРјРµРЅС‚ СЂРµРЅРґРµСЂРёС‚СЃСЏ РєР°Рє РѕС‚РґРµР»СЊРЅС‹Р№ РІС‹Р·РѕРІ `renderSegment(segment, frameDataList, ...)`:
 
 ```typescript
 async function renderSegment(
   segment: RenderSegment,
-  frameDataList: AudioData[],  // весь список, но читаем только нужный диапазон
+  frameDataList: AudioData[],  // РІРµСЃСЊ СЃРїРёСЃРѕРє, РЅРѕ С‡РёС‚Р°РµРј С‚РѕР»СЊРєРѕ РЅСѓР¶РЅС‹Р№ РґРёР°РїР°Р·РѕРЅ
   settings: RenderSettings,
   signal?: AbortSignal,
 ): Promise<void>
 ```
 
-Внутри — тот же ffmpeg spawn, но:
-- без `-i audioFilePath` (аудио не добавляем в сегмент)
-- без `-c:a` и `-b:a`
-- выход в `segment.outputPath`
+Р’РЅСѓС‚СЂРё вЂ” С‚РѕС‚ Р¶Рµ ffmpeg spawn, РЅРѕ:
+- Р±РµР· `-i audioFilePath` (Р°СѓРґРёРѕ РЅРµ РґРѕР±Р°РІР»СЏРµРј РІ СЃРµРіРјРµРЅС‚)
+- Р±РµР· `-c:a` Рё `-b:a`
+- РІС‹С…РѕРґ РІ `segment.outputPath`
 
-Warmup-кадры рендерятся, но в ffmpeg **не отправляются** (пропускаются после рендера).
+Warmup-РєР°РґСЂС‹ СЂРµРЅРґРµСЂСЏС‚СЃСЏ, РЅРѕ РІ ffmpeg **РЅРµ РѕС‚РїСЂР°РІР»СЏСЋС‚СЃСЏ** (РїСЂРѕРїСѓСЃРєР°СЋС‚СЃСЏ РїРѕСЃР»Рµ СЂРµРЅРґРµСЂР°).
 
-#### 3.1.4. Передача состояния эффектов между сегментами
+#### 3.1.4. РџРµСЂРµРґР°С‡Р° СЃРѕСЃС‚РѕСЏРЅРёСЏ СЌС„С„РµРєС‚РѕРІ РјРµР¶РґСѓ СЃРµРіРјРµРЅС‚Р°РјРё
 
-**Важно:** нельзя захватывать state во время рендера и передавать его «на лету» следующему сегменту — это не обеспечивает корректного continuity. Следует использовать тот же подход, что уже реализован в `worker.ts:209-340` для chunk-ов: **предварительная симуляция всего трека без canvas, до начала рендера**.
+**Р’Р°Р¶РЅРѕ:** РЅРµР»СЊР·СЏ Р·Р°С…РІР°С‚С‹РІР°С‚СЊ state РІРѕ РІСЂРµРјСЏ СЂРµРЅРґРµСЂР° Рё РїРµСЂРµРґР°РІР°С‚СЊ РµРіРѕ В«РЅР° Р»РµС‚СѓВ» СЃР»РµРґСѓСЋС‰РµРјСѓ СЃРµРіРјРµРЅС‚Сѓ вЂ” СЌС‚Рѕ РЅРµ РѕР±РµСЃРїРµС‡РёРІР°РµС‚ РєРѕСЂСЂРµРєС‚РЅРѕРіРѕ continuity. РЎР»РµРґСѓРµС‚ РёСЃРїРѕР»СЊР·РѕРІР°С‚СЊ С‚РѕС‚ Р¶Рµ РїРѕРґС…РѕРґ, С‡С‚Рѕ СѓР¶Рµ СЂРµР°Р»РёР·РѕРІР°РЅ РІ `worker.ts:209-340` РґР»СЏ chunk-РѕРІ: **РїСЂРµРґРІР°СЂРёС‚РµР»СЊРЅР°СЏ СЃРёРјСѓР»СЏС†РёСЏ РІСЃРµРіРѕ С‚СЂРµРєР° Р±РµР· canvas, РґРѕ РЅР°С‡Р°Р»Р° СЂРµРЅРґРµСЂР°**.
 
-Алгоритм:
+РђР»РіРѕСЂРёС‚Рј:
 
-**Шаг 1 — pre-simulation pass (до запуска любого ffmpeg)**
+**РЁР°Рі 1 вЂ” pre-simulation pass (РґРѕ Р·Р°РїСѓСЃРєР° Р»СЋР±РѕРіРѕ ffmpeg)**
 
 ```typescript
-// Аналог chunkBoundaryStates / chunkWarmupStartStates из worker.ts
+// РђРЅР°Р»РѕРі chunkBoundaryStates / chunkWarmupStartStates РёР· worker.ts
 const segmentBoundaryStates: Array<Record<string, EffectState>> = [];
 const segmentWarmupStartStates: Array<Record<string, EffectState>> = [];
 
-// Прогнать все totalFrames через inst.tick() без canvas (только математика)
-// Захватить состояния на:
-//   - warmupStartFrame каждого сегмента → segmentWarmupStartStates[k]
-//   - первом реальном кадре каждого сегмента → segmentBoundaryStates[k]
+// РџСЂРѕРіРЅР°С‚СЊ РІСЃРµ totalFrames С‡РµСЂРµР· inst.tick() Р±РµР· canvas (С‚РѕР»СЊРєРѕ РјР°С‚РµРјР°С‚РёРєР°)
+// Р—Р°С…РІР°С‚РёС‚СЊ СЃРѕСЃС‚РѕСЏРЅРёСЏ РЅР°:
+//   - warmupStartFrame РєР°Р¶РґРѕРіРѕ СЃРµРіРјРµРЅС‚Р° в†’ segmentWarmupStartStates[k]
+//   - РїРµСЂРІРѕРј СЂРµР°Р»СЊРЅРѕРј РєР°РґСЂРµ РєР°Р¶РґРѕРіРѕ СЃРµРіРјРµРЅС‚Р° в†’ segmentBoundaryStates[k]
 ```
 
-Это строго повторяет паттерн из существующего `worker.ts`. Переиспользовать функцию `createEffectInstance` и `inst.tick(frameData, ...)`.
+Р­С‚Рѕ СЃС‚СЂРѕРіРѕ РїРѕРІС‚РѕСЂСЏРµС‚ РїР°С‚С‚РµСЂРЅ РёР· СЃСѓС‰РµСЃС‚РІСѓСЋС‰РµРіРѕ `worker.ts`. РџРµСЂРµРёСЃРїРѕР»СЊР·РѕРІР°С‚СЊ С„СѓРЅРєС†РёСЋ `createEffectInstance` Рё `inst.tick(frameData, ...)`.
 
-**Шаг 2 — рендер сегмента**
+**РЁР°Рі 2 вЂ” СЂРµРЅРґРµСЂ СЃРµРіРјРµРЅС‚Р°**
 
-Для каждого сегмента:
-1. Восстановить `segmentWarmupStartStates[k]` → запустить warmup-кадры (в ffmpeg не пишем)
-2. Восстановить `segmentBoundaryStates[k]` → запустить полезные кадры → пишем в ffmpeg
+Р”Р»СЏ РєР°Р¶РґРѕРіРѕ СЃРµРіРјРµРЅС‚Р°:
+1. Р’РѕСЃСЃС‚Р°РЅРѕРІРёС‚СЊ `segmentWarmupStartStates[k]` в†’ Р·Р°РїСѓСЃС‚РёС‚СЊ warmup-РєР°РґСЂС‹ (РІ ffmpeg РЅРµ РїРёС€РµРј)
+2. Р’РѕСЃСЃС‚Р°РЅРѕРІРёС‚СЊ `segmentBoundaryStates[k]` в†’ Р·Р°РїСѓСЃС‚РёС‚СЊ РїРѕР»РµР·РЅС‹Рµ РєР°РґСЂС‹ в†’ РїРёС€РµРј РІ ffmpeg
 
-Это гарантирует, что частицы на стыке сегмента находятся в той же позиции, что и в сплошном рендере.
+Р­С‚Рѕ РіР°СЂР°РЅС‚РёСЂСѓРµС‚, С‡С‚Рѕ С‡Р°СЃС‚РёС†С‹ РЅР° СЃС‚С‹РєРµ СЃРµРіРјРµРЅС‚Р° РЅР°С…РѕРґСЏС‚СЃСЏ РІ С‚РѕР№ Р¶Рµ РїРѕР·РёС†РёРё, С‡С‚Рѕ Рё РІ СЃРїР»РѕС€РЅРѕРј СЂРµРЅРґРµСЂРµ.
 
-**Примечание:** если `hasStatefulEffects = false` — pre-simulation pass пропускается целиком, достаточно стандартного `WARMUP_FRAMES`.
+**РџСЂРёРјРµС‡Р°РЅРёРµ:** РµСЃР»Рё `hasStatefulEffects = false` вЂ” pre-simulation pass РїСЂРѕРїСѓСЃРєР°РµС‚СЃСЏ С†РµР»РёРєРѕРј, РґРѕСЃС‚Р°С‚РѕС‡РЅРѕ СЃС‚Р°РЅРґР°СЂС‚РЅРѕРіРѕ `WARMUP_FRAMES`.
 
-#### 3.1.5. Финальная склейка через ffmpeg concat
+#### 3.1.5. Р¤РёРЅР°Р»СЊРЅР°СЏ СЃРєР»РµР№РєР° С‡РµСЂРµР· ffmpeg concat
 
 ```typescript
 async function concatSegmentsWithAudio(
@@ -528,61 +491,60 @@ async function concatSegmentsWithAudio(
   outputPath: string,
   settings: Pick<RenderSettings, 'videoBitrate'>,
 ): Promise<void> {
-  // 1. Записать concat.txt:
+  // 1. Р—Р°РїРёСЃР°С‚СЊ concat.txt:
   //    file '/abs/path/to/seg_000.mp4'
   //    file '/abs/path/to/seg_001.mp4'
   //    ...
-  // 2. Запустить ffmpeg:
+  // 2. Р—Р°РїСѓСЃС‚РёС‚СЊ ffmpeg:
   //    ffmpeg -f concat -safe 0 -i concat.txt
   //           -i audioPath
-  //           -c:v copy        ← без перекодирования!
+  //           -c:v copy        в†ђ Р±РµР· РїРµСЂРµРєРѕРґРёСЂРѕРІР°РЅРёСЏ!
   //           -c:a aac -b:a 192k
   //           -shortest
   //           outputPath
 }
 ```
 
-**Важно:** `-c:v copy` работает только если все сегменты кодируются с одинаковыми параметрами: `libx264`, одинаковый `-preset`, одинаковый `-pix_fmt yuv420p`, одинаковый timebase.
+**Р’Р°Р¶РЅРѕ:** `-c:v copy` СЂР°Р±РѕС‚Р°РµС‚ С‚РѕР»СЊРєРѕ РµСЃР»Рё РІСЃРµ СЃРµРіРјРµРЅС‚С‹ РєРѕРґРёСЂСѓСЋС‚СЃСЏ СЃ РѕРґРёРЅР°РєРѕРІС‹РјРё РїР°СЂР°РјРµС‚СЂР°РјРё: `libx264`, РѕРґРёРЅР°РєРѕРІС‹Р№ `-preset`, РѕРґРёРЅР°РєРѕРІС‹Р№ `-pix_fmt yuv420p`, РѕРґРёРЅР°РєРѕРІС‹Р№ timebase.
 
-#### 3.1.6. Очистка временных файлов
+#### 3.1.6. РћС‡РёСЃС‚РєР° РІСЂРµРјРµРЅРЅС‹С… С„Р°Р№Р»РѕРІ
 
 ```typescript
 async function cleanupSegments(tmpDir: string): Promise<void>
 ```
 
-Вызывается:
-- после успешной склейки
-- в `finally`/`catch` блоке при ошибке или отмене
+Р’С‹Р·С‹РІР°РµС‚СЃСЏ:
+- РїРѕСЃР»Рµ СѓСЃРїРµС€РЅРѕР№ СЃРєР»РµР№РєРё
+- РІ `finally`/`catch` Р±Р»РѕРєРµ РїСЂРё РѕС€РёР±РєРµ РёР»Рё РѕС‚РјРµРЅРµ
 
-**Критерии приёмки:**
-- Рендер 720p 5 мин завершается без OOM (при наличии backpressure из этапа 2)
-- Итоговое видео идентично по длине и контенту
-- Швы между сегментами визуально незаметны (stateful effects плавно переходят)
-- Временные файлы удаляются при cancel и при ошибке
-- `ffmpeg -f concat` не перекодирует видео (`-c:v copy`)
+**РљСЂРёС‚РµСЂРёРё РїСЂРёС‘РјРєРё:**
+- Р РµРЅРґРµСЂ 720p 5 РјРёРЅ Р·Р°РІРµСЂС€Р°РµС‚СЃСЏ Р±РµР· OOM (РїСЂРё РЅР°Р»РёС‡РёРё backpressure РёР· СЌС‚Р°РїР° 2)
+- РС‚РѕРіРѕРІРѕРµ РІРёРґРµРѕ РёРґРµРЅС‚РёС‡РЅРѕ РїРѕ РґР»РёРЅРµ Рё РєРѕРЅС‚РµРЅС‚Сѓ
+- РЁРІС‹ РјРµР¶РґСѓ СЃРµРіРјРµРЅС‚Р°РјРё РІРёР·СѓР°Р»СЊРЅРѕ РЅРµР·Р°РјРµС‚РЅС‹ (stateful effects РїР»Р°РІРЅРѕ РїРµСЂРµС…РѕРґСЏС‚)
+- Р’СЂРµРјРµРЅРЅС‹Рµ С„Р°Р№Р»С‹ СѓРґР°Р»СЏСЋС‚СЃСЏ РїСЂРё cancel Рё РїСЂРё РѕС€РёР±РєРµ
+- `ffmpeg -f concat` РЅРµ РїРµСЂРµРєРѕРґРёСЂСѓРµС‚ РІРёРґРµРѕ (`-c:v copy`)
 
 ---
 
-### Задача 3.2. Аудио анализировать порциями, а не весь сразу
+### Р—Р°РґР°С‡Р° 3.2. РђСѓРґРёРѕ Р°РЅР°Р»РёР·РёСЂРѕРІР°С‚СЊ РїРѕСЂС†РёСЏРјРё, Р° РЅРµ РІРµСЃСЊ СЃСЂР°Р·Сѓ
 
-**Файл:** `backend/src/render/analyzer.ts`, `backend/src/render/worker.ts`
 
-Сейчас:
+РЎРµР№С‡Р°СЃ:
 ```typescript
-// worker.ts:83-93 — весь PCM → весь AudioData[] сразу
+// worker.ts:83-93 вЂ” РІРµСЃСЊ PCM в†’ РІРµСЃСЊ AudioData[] СЃСЂР°Р·Сѓ
 const { pcm, sampleRate } = await decodeAudioFile(audioFilePath);
 const frameDataList = analyzeAudio(pcm, sampleRate, fps, ...);
 ```
 
-Проблема: для 5-минутного трека (decode: mono 48 kHz, f32le — см. `analyzer.ts:43-48`):
-- PCM: 5 × 60 × 48000 × 4 bytes = **~55 MB** — остаётся в памяти, это неизбежно без streaming decode
-- AudioData[]: 9000 кадров × (Float32Array frequencies + Float32Array waveform) → **сотни MB** — это и есть основная цель задачи
+РџСЂРѕР±Р»РµРјР°: РґР»СЏ 5-РјРёРЅСѓС‚РЅРѕРіРѕ С‚СЂРµРєР° (decode: mono 48 kHz, f32le вЂ” СЃРј. `analyzer.ts:43-48`):
+- PCM: 5 Г— 60 Г— 48000 Г— 4 bytes = **~55 MB** вЂ” РѕСЃС‚Р°С‘С‚СЃСЏ РІ РїР°РјСЏС‚Рё, СЌС‚Рѕ РЅРµРёР·Р±РµР¶РЅРѕ Р±РµР· streaming decode
+- AudioData[]: 9000 РєР°РґСЂРѕРІ Г— (Float32Array frequencies + Float32Array waveform) в†’ **СЃРѕС‚РЅРё MB** вЂ” СЌС‚Рѕ Рё РµСЃС‚СЊ РѕСЃРЅРѕРІРЅР°СЏ С†РµР»СЊ Р·Р°РґР°С‡Рё
 
-Решение: **ленивый анализ по сегментам**.
+Р РµС€РµРЅРёРµ: **Р»РµРЅРёРІС‹Р№ Р°РЅР°Р»РёР· РїРѕ СЃРµРіРјРµРЅС‚Р°Рј**.
 
 ```typescript
-// Не хранить весь frameDataList в памяти
-// Для каждого сегмента анализировать только нужный диапазон
+// РќРµ С…СЂР°РЅРёС‚СЊ РІРµСЃСЊ frameDataList РІ РїР°РјСЏС‚Рё
+// Р”Р»СЏ РєР°Р¶РґРѕРіРѕ СЃРµРіРјРµРЅС‚Р° Р°РЅР°Р»РёР·РёСЂРѕРІР°С‚СЊ С‚РѕР»СЊРєРѕ РЅСѓР¶РЅС‹Р№ РґРёР°РїР°Р·РѕРЅ
 
 interface AudioAnalyzer {
   getFrameData(frameIndex: number): AudioData;
@@ -598,86 +560,77 @@ function createStreamingAudioAnalyzer(
 ): AudioAnalyzer
 ```
 
-Реализация: хранить PCM (это неизбежно), вычислять AudioData по запросу и кэшировать только окно текущего сегмента. После завершения сегмента — вычищать кэш.
+Р РµР°Р»РёР·Р°С†РёСЏ: С…СЂР°РЅРёС‚СЊ PCM (СЌС‚Рѕ РЅРµРёР·Р±РµР¶РЅРѕ), РІС‹С‡РёСЃР»СЏС‚СЊ AudioData РїРѕ Р·Р°РїСЂРѕСЃСѓ Рё РєСЌС€РёСЂРѕРІР°С‚СЊ С‚РѕР»СЊРєРѕ РѕРєРЅРѕ С‚РµРєСѓС‰РµРіРѕ СЃРµРіРјРµРЅС‚Р°. РџРѕСЃР»Рµ Р·Р°РІРµСЂС€РµРЅРёСЏ СЃРµРіРјРµРЅС‚Р° вЂ” РІС‹С‡РёС‰Р°С‚СЊ РєСЌС€.
 
-**Критерии приёмки:**
-- Пиковое потребление RAM по AudioData = размер одного сегмента × sizeof(AudioData)
-- Поведение рендера не меняется (те же частоты, тот же результат)
-- Совместно с этапами 2 и 3.1: пиковое RAM worker-процесса < 600 MB при 720p, 5 мин (PCM ~55 MB + сегментное окно AudioData + reorderBuffer с backpressure)
-
----
-
-## ЭТАП 4: Preflight — жёсткое блокирование до очереди
-
-**Цель этапа:** тяжёлые jobs не попадают в очередь вообще.  
-**Файлы:** `shared/renderPreflight.ts`, `backend/src/render/preflightCapabilities.ts`, `backend/src/render/routes.ts`
+**РљСЂРёС‚РµСЂРёРё РїСЂРёС‘РјРєРё:**
+- РџРёРєРѕРІРѕРµ РїРѕС‚СЂРµР±Р»РµРЅРёРµ RAM РїРѕ AudioData = СЂР°Р·РјРµСЂ РѕРґРЅРѕРіРѕ СЃРµРіРјРµРЅС‚Р° Г— sizeof(AudioData)
+- РџРѕРІРµРґРµРЅРёРµ СЂРµРЅРґРµСЂР° РЅРµ РјРµРЅСЏРµС‚СЃСЏ (С‚Рµ Р¶Рµ С‡Р°СЃС‚РѕС‚С‹, С‚РѕС‚ Р¶Рµ СЂРµР·СѓР»СЊС‚Р°С‚)
+- РЎРѕРІРјРµСЃС‚РЅРѕ СЃ СЌС‚Р°РїР°РјРё 2 Рё 3.1: РїРёРєРѕРІРѕРµ RAM worker-РїСЂРѕС†РµСЃСЃР° < 600 MB РїСЂРё 720p, 5 РјРёРЅ (PCM ~55 MB + СЃРµРіРјРµРЅС‚РЅРѕРµ РѕРєРЅРѕ AudioData + reorderBuffer СЃ backpressure)
 
 ---
 
-### Задача 4.1. Добавить лимиты по длительности в preflight
+## Р­РўРђРџ 4: Preflight вЂ” Р¶С‘СЃС‚РєРѕРµ Р±Р»РѕРєРёСЂРѕРІР°РЅРёРµ РґРѕ РѕС‡РµСЂРµРґРё
 
-**Файл:** `shared/renderPreflight.ts`
+**Р¦РµР»СЊ СЌС‚Р°РїР°:** С‚СЏР¶С‘Р»С‹Рµ jobs РЅРµ РїРѕРїР°РґР°СЋС‚ РІ РѕС‡РµСЂРµРґСЊ РІРѕРѕР±С‰Рµ.  
 
-Добавить поля в `RenderPreflightCapabilities`:
+---
+
+### Р—Р°РґР°С‡Р° 4.1. Р”РѕР±Р°РІРёС‚СЊ Р»РёРјРёС‚С‹ РїРѕ РґР»РёС‚РµР»СЊРЅРѕСЃС‚Рё РІ preflight
+
+
 
 ```typescript
-maxDurationSec: number;       // максимально допустимая длина
-warnDurationSec: number;      // длина, при которой выдаётся предупреждение
+maxDurationSec: number;       // РјР°РєСЃРёРјР°Р»СЊРЅРѕ РґРѕРїСѓСЃС‚РёРјР°СЏ РґР»РёРЅР°
+warnDurationSec: number;      // РґР»РёРЅР°, РїСЂРё РєРѕС‚РѕСЂРѕР№ РІС‹РґР°С‘С‚СЃСЏ РїСЂРµРґСѓРїСЂРµР¶РґРµРЅРёРµ
 ```
 
-Значения для всех tier'ов (дополнить все три объекта в `RENDER_PREFLIGHT_CAPABILITIES`):
 
 ```typescript
 baseline: {
   ...
-  maxDurationSec: 300,    // 5 минут — hard block
-  warnDurationSec: 120,   // 2 минуты — предупреждение
+  maxDurationSec: 300,    // 5 РјРёРЅСѓС‚ вЂ” hard block
+  warnDurationSec: 120,   // 2 РјРёРЅСѓС‚С‹ вЂ” РїСЂРµРґСѓРїСЂРµР¶РґРµРЅРёРµ
 },
 standard: {
   ...
-  maxDurationSec: 600,    // 10 минут
-  warnDurationSec: 300,   // 5 минут
+  maxDurationSec: 600,    // 10 РјРёРЅСѓС‚
+  warnDurationSec: 300,   // 5 РјРёРЅСѓС‚
 },
 high: {
   ...
-  maxDurationSec: 1800,   // 30 минут
-  warnDurationSec: 600,   // 10 минут
+  maxDurationSec: 1800,   // 30 РјРёРЅСѓС‚
+  warnDurationSec: 600,   // 10 РјРёРЅСѓС‚
 },
 ```
 
-Добавить в `RenderPreflightReason`:
 ```typescript
-| 'durationWarning'   // длительность выше warnDurationSec, но ниже maxDurationSec
+| 'durationWarning'   // РґР»РёС‚РµР»СЊРЅРѕСЃС‚СЊ РІС‹С€Рµ warnDurationSec, РЅРѕ РЅРёР¶Рµ maxDurationSec
 ```
 
-Добавить проверку в `evaluateServerRenderPreflight` (до проверки complexityScore):
 
 ```typescript
 if (input.durationSec > capabilities.maxDurationSec) {
   return { level: 'blocked', reason: 'durationTooLong', complexityScore };
 }
-// warning по длительности накапливается, но не перекрывает уже найденный blocked
-let durationWarning: RenderPreflightResult | null = null;
+// warning РїРѕ РґР»РёС‚РµР»СЊРЅРѕСЃС‚Рё РЅР°РєР°РїР»РёРІР°РµС‚СЃСЏ, РЅРѕ РЅРµ РїРµСЂРµРєСЂС‹РІР°РµС‚ СѓР¶Рµ РЅР°Р№РґРµРЅРЅС‹Р№ blocked
 if (input.durationSec > capabilities.warnDurationSec) {
   durationWarning = { level: 'warning', reason: 'durationWarning', complexityScore };
 }
-// ...в конце, вместо return { level: 'ok' }:
+// ...РІ РєРѕРЅС†Рµ, РІРјРµСЃС‚Рѕ return { level: 'ok' }:
 if (durationWarning) return durationWarning;
 return { level: 'ok', reason: null, complexityScore };
 ```
 
 ---
 
-### Задача 4.2. Добавить preflight-проверку разрешения
+### Р—Р°РґР°С‡Р° 4.2. Р”РѕР±Р°РІРёС‚СЊ preflight-РїСЂРѕРІРµСЂРєСѓ СЂР°Р·СЂРµС€РµРЅРёСЏ
 
-**Файл:** `shared/renderPreflight.ts`
 
 ```typescript
 maxWidth: number;
 maxHeight: number;
 ```
 
-Значения для всех tier'ов (дополнить все три объекта в `RENDER_PREFLIGHT_CAPABILITIES`):
 
 ```typescript
 baseline: {
@@ -694,7 +647,6 @@ high: {
 },
 ```
 
-Добавить в `evaluateServerRenderPreflight`:
 
 ```typescript
 if (input.width > capabilities.maxWidth || input.height > capabilities.maxHeight) {
@@ -702,40 +654,34 @@ if (input.width > capabilities.maxWidth || input.height > capabilities.maxHeight
 }
 ```
 
-Синхронизировать с runtime config в `backend/src/render/preflightCapabilities.ts` — по аналогии с тем, как уже clamp'ится `maxRecommendedFps`:
 
 ```typescript
-export function getRenderPreflightCapabilities(): RenderPreflightCapabilities {
-  const base = RENDER_PREFLIGHT_CAPABILITIES[detectTier()];
   return {
     ...base,
     allow120Fps:        base.allow120Fps && config.maxRenderFps >= 120,
     maxRecommendedFps:  Math.min(base.maxRecommendedFps, config.maxRenderFps),
     allowUltraQuality:  base.allowUltraQuality && (process.env.ALLOW_ULTRA_QUALITY === 'true'),
-    maxWidth:           Math.min(base.maxWidth,  config.maxRenderWidth),   // ← добавить
-    maxHeight:          Math.min(base.maxHeight, config.maxRenderHeight),  // ← добавить
+    maxWidth:           Math.min(base.maxWidth,  config.maxRenderWidth),   // в†ђ РґРѕР±Р°РІРёС‚СЊ
+    maxHeight:          Math.min(base.maxHeight, config.maxRenderHeight),  // в†ђ РґРѕР±Р°РІРёС‚СЊ
   };
 }
 ```
 
-Это гарантирует, что preflight и route-валидация из config всегда согласованы при env override.
+Р­С‚Рѕ РіР°СЂР°РЅС‚РёСЂСѓРµС‚, С‡С‚Рѕ preflight Рё route-РІР°Р»РёРґР°С†РёСЏ РёР· config РІСЃРµРіРґР° СЃРѕРіР»Р°СЃРѕРІР°РЅС‹ РїСЂРё env override.
 
 ---
 
-### Задача 4.3. Расширить существующий preflight в routes.ts под новые проверки
+### Р—Р°РґР°С‡Р° 4.3. Р Р°СЃС€РёСЂРёС‚СЊ СЃСѓС‰РµСЃС‚РІСѓСЋС‰РёР№ preflight РІ routes.ts РїРѕРґ РЅРѕРІС‹Рµ РїСЂРѕРІРµСЂРєРё
 
-**Файл:** `backend/src/render/routes.ts`
 
-> **Контекст:** `routes.ts:456-471` уже вызывает `evaluateServerRenderPreflight` и возвращает HTTP 422 при `level === 'blocked'`. Реализация присутствует. Задача — расширение, а не новая реализация.
 
-Что расширить:
-- Новые причины блокировки (`ultraDisabled`, `durationTooLong`, `resolutionTooHigh`) автоматически обрабатываются существующим `if (preflight.level === 'blocked')` — отдельного кода для них не требуется
-- Проверить, что `buildPreflightErrorMessage` в `routes.ts` покрывает новые `RenderPreflightReason` или выдаёт вменяемый fallback
-- Добавить новые i18n-ключи для клиентского отображения
+Р§С‚Рѕ СЂР°СЃС€РёСЂРёС‚СЊ:
+- РќРѕРІС‹Рµ РїСЂРёС‡РёРЅС‹ Р±Р»РѕРєРёСЂРѕРІРєРё (`ultraDisabled`, `durationTooLong`, `resolutionTooHigh`) Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё РѕР±СЂР°Р±Р°С‚С‹РІР°СЋС‚СЃСЏ СЃСѓС‰РµСЃС‚РІСѓСЋС‰РёРј `if (preflight.level === 'blocked')` вЂ” РѕС‚РґРµР»СЊРЅРѕРіРѕ РєРѕРґР° РґР»СЏ РЅРёС… РЅРµ С‚СЂРµР±СѓРµС‚СЃСЏ
+- Р”РѕР±Р°РІРёС‚СЊ РЅРѕРІС‹Рµ i18n-РєР»СЋС‡Рё РґР»СЏ РєР»РёРµРЅС‚СЃРєРѕРіРѕ РѕС‚РѕР±СЂР°Р¶РµРЅРёСЏ
 
-**Fail-closed для durationSec:** Сейчас `routes.ts:461` передаёт `durationSec ?? 0` в preflight — если `probeAudioDurationSeconds` вернул `null`, проверка по `maxDurationSec` молча отключается.
+**Fail-closed РґР»СЏ durationSec:** РЎРµР№С‡Р°СЃ `routes.ts:461` РїРµСЂРµРґР°С‘С‚ `durationSec ?? 0` РІ preflight вЂ” РµСЃР»Рё `probeAudioDurationSeconds` РІРµСЂРЅСѓР» `null`, РїСЂРѕРІРµСЂРєР° РїРѕ `maxDurationSec` РјРѕР»С‡Р° РѕС‚РєР»СЋС‡Р°РµС‚СЃСЏ.
 
-Изменить поведение на fail-closed:
+РР·РјРµРЅРёС‚СЊ РїРѕРІРµРґРµРЅРёРµ РЅР° fail-closed:
 
 ```typescript
 const durationSec = await probeAudioDurationSeconds(config.ffmpegPath, audioFilePath);
@@ -745,45 +691,43 @@ if (durationSec === null) {
     errorCode: 'RENDER_AUDIO_DURATION_UNKNOWN',
   });
 }
-// дальше передавать durationSec без ?? 0
+// РґР°Р»СЊС€Рµ РїРµСЂРµРґР°РІР°С‚СЊ durationSec Р±РµР· ?? 0
 ```
 
-**Критерии приёмки:**
-- 1080p проект не создаёт запись в DB, сразу получает 422 (уже работает — не регрессировать)
-- Новые причины блокировки возвращают понятное сообщение в теле ответа
-- 6-минутный трек на baseline tier не попадает в очередь после добавления `maxDurationSec`
+**РљСЂРёС‚РµСЂРёРё РїСЂРёС‘РјРєРё:**
+- 1080p РїСЂРѕРµРєС‚ РЅРµ СЃРѕР·РґР°С‘С‚ Р·Р°РїРёСЃСЊ РІ DB, СЃСЂР°Р·Сѓ РїРѕР»СѓС‡Р°РµС‚ 422 (СѓР¶Рµ СЂР°Р±РѕС‚Р°РµС‚ вЂ” РЅРµ СЂРµРіСЂРµСЃСЃРёСЂРѕРІР°С‚СЊ)
+- РќРѕРІС‹Рµ РїСЂРёС‡РёРЅС‹ Р±Р»РѕРєРёСЂРѕРІРєРё РІРѕР·РІСЂР°С‰Р°СЋС‚ РїРѕРЅСЏС‚РЅРѕРµ СЃРѕРѕР±С‰РµРЅРёРµ РІ С‚РµР»Рµ РѕС‚РІРµС‚Р°
+- 6-РјРёРЅСѓС‚РЅС‹Р№ С‚СЂРµРє РЅР° baseline tier РЅРµ РїРѕРїР°РґР°РµС‚ РІ РѕС‡РµСЂРµРґСЊ РїРѕСЃР»Рµ РґРѕР±Р°РІР»РµРЅРёСЏ `maxDurationSec`
 
 ---
 
-## ЭТАП 5: UI и пользовательский опыт
+## Р­РўРђРџ 5: UI Рё РїРѕР»СЊР·РѕРІР°С‚РµР»СЊСЃРєРёР№ РѕРїС‹С‚
 
-**Цель этапа:** пользователь понимает ограничения до попытки рендера.  
-**Файлы:** `frontend/src/components/ExportPanel.tsx`, `frontend/src/i18n/index.tsx`
-
----
-
-### Задача 5.1. Расширить preflight в ExportPanel под новые причины блокировки
-
-**Файл:** `frontend/src/components/ExportPanel.tsx`
-
-> **Контекст:** `ExportPanel.tsx` уже импортирует `evaluateServerRenderPreflight` и `RENDER_PREFLIGHT_CAPABILITIES` и вычисляет `serverPreflight`. Задача — расширение существующей логики под новые `RenderPreflightReason`.
-
-Что добавить:
-- Убедиться, что `serverPreflight.reason` `'ultraDisabled'`, `'durationTooLong'`, `'resolutionTooHigh'` отображаются в UI (блокируют кнопку Export и показывают понятное сообщение)
-- Не трогать Sidebar.tsx — preflight-логика экспорта там отсутствует
-
-Поведение:
-- Статус `ok` → кнопка активна
-- Статус `warning` → кнопка активна, показывать предупреждение
-- Статус `blocked` → кнопка неактивна, показывать причину на понятном языке (через i18n)
+**Р¦РµР»СЊ СЌС‚Р°РїР°:** РїРѕР»СЊР·РѕРІР°С‚РµР»СЊ РїРѕРЅРёРјР°РµС‚ РѕРіСЂР°РЅРёС‡РµРЅРёСЏ РґРѕ РїРѕРїС‹С‚РєРё СЂРµРЅРґРµСЂР°.  
+**Р¤Р°Р№Р»С‹:** `frontend/src/components/ExportPanel.tsx`, `frontend/src/i18n/index.tsx`
 
 ---
 
-### Задача 5.2. Добавить i18n-ключи для новых причин блокировки
+### Р—Р°РґР°С‡Р° 5.1. Р Р°СЃС€РёСЂРёС‚СЊ preflight РІ ExportPanel РїРѕРґ РЅРѕРІС‹Рµ РїСЂРёС‡РёРЅС‹ Р±Р»РѕРєРёСЂРѕРІРєРё
 
-**Файл:** `frontend/src/i18n/index.tsx`
+**Р¤Р°Р№Р»:** `frontend/src/components/ExportPanel.tsx`
 
-Добавить EN + RU переводы для новых `RenderPreflightReason`:
+
+Р§С‚Рѕ РґРѕР±Р°РІРёС‚СЊ:
+- РЈР±РµРґРёС‚СЊСЃСЏ, С‡С‚Рѕ `serverPreflight.reason` `'ultraDisabled'`, `'durationTooLong'`, `'resolutionTooHigh'` РѕС‚РѕР±СЂР°Р¶Р°СЋС‚СЃСЏ РІ UI (Р±Р»РѕРєРёСЂСѓСЋС‚ РєРЅРѕРїРєСѓ Export Рё РїРѕРєР°Р·С‹РІР°СЋС‚ РїРѕРЅСЏС‚РЅРѕРµ СЃРѕРѕР±С‰РµРЅРёРµ)
+- РќРµ С‚СЂРѕРіР°С‚СЊ Sidebar.tsx вЂ” preflight-Р»РѕРіРёРєР° СЌРєСЃРїРѕСЂС‚Р° С‚Р°Рј РѕС‚СЃСѓС‚СЃС‚РІСѓРµС‚
+
+РџРѕРІРµРґРµРЅРёРµ:
+- РЎС‚Р°С‚СѓСЃ `ok` в†’ РєРЅРѕРїРєР° Р°РєС‚РёРІРЅР°
+- РЎС‚Р°С‚СѓСЃ `warning` в†’ РєРЅРѕРїРєР° Р°РєС‚РёРІРЅР°, РїРѕРєР°Р·С‹РІР°С‚СЊ РїСЂРµРґСѓРїСЂРµР¶РґРµРЅРёРµ
+- РЎС‚Р°С‚СѓСЃ `blocked` в†’ РєРЅРѕРїРєР° РЅРµР°РєС‚РёРІРЅР°, РїРѕРєР°Р·С‹РІР°С‚СЊ РїСЂРёС‡РёРЅСѓ РЅР° РїРѕРЅСЏС‚РЅРѕРј СЏР·С‹РєРµ (С‡РµСЂРµР· i18n)
+
+---
+
+### Р—Р°РґР°С‡Р° 5.2. Р”РѕР±Р°РІРёС‚СЊ i18n-РєР»СЋС‡Рё РґР»СЏ РЅРѕРІС‹С… РїСЂРёС‡РёРЅ Р±Р»РѕРєРёСЂРѕРІРєРё
+
+**Р¤Р°Р№Р»:** `frontend/src/i18n/index.tsx`
+
 - `ultraDisabled`
 - `durationTooLong`
 - `durationWarning`
@@ -791,94 +735,79 @@ if (durationSec === null) {
 
 ---
 
-## 4. Сводная таблица файлов и задач
+## 4. РЎРІРѕРґРЅР°СЏ С‚Р°Р±Р»РёС†Р° С„Р°Р№Р»РѕРІ Рё Р·Р°РґР°С‡
 
-| Файл | Затронут задачами |
+| Р¤Р°Р№Р» | Р—Р°С‚СЂРѕРЅСѓС‚ Р·Р°РґР°С‡Р°РјРё |
 |---|---|
 | `backend/src/config.ts` | 1.1, 1.5, 3.1 |
-| `backend/src/render/worker.ts` | 1.5, 2.1, 3.1, 3.2 |
-| `backend/src/render/frameWorker.ts` | 2.1 |
-| `backend/src/render/workerService.ts` | 1.3, 1.4 |
-| `backend/src/render/routes.ts` | 4.3 (расширение) |
-| `backend/src/render/preflightCapabilities.ts` | 1.2.4, 4.1, 4.2 |
-| `shared/renderPreflight.ts` | 1.2.1–1.2.3, 4.1, 4.2 |
-| `backend/src/render/analyzer.ts` | 3.2 |
-| `frontend/src/components/ExportPanel.tsx` | 5.1 (расширение) |
+| `frontend/src/components/ExportPanel.tsx` | 5.1 (СЂР°СЃС€РёСЂРµРЅРёРµ) |
 | `frontend/src/i18n/index.tsx` | 5.2 |
 
 ---
 
-## 5. Порядок реализации и приоритеты
+## 5. РџРѕСЂСЏРґРѕРє СЂРµР°Р»РёР·Р°С†РёРё Рё РїСЂРёРѕСЂРёС‚РµС‚С‹
 
 ```
-СЕЙЧАС ПАДАЕТ → Этап 1 (1 день, минимум кода)
-                  └─ 1.1 + 1.3 + 1.4 + 1.5 дают 80% стабильности
+РЎР•Р™Р§РђРЎ РџРђР”РђР•Рў в†’ Р­С‚Р°Рї 1 (1 РґРµРЅСЊ, РјРёРЅРёРјСѓРј РєРѕРґР°)
+                  в””в”Ђ 1.1 + 1.3 + 1.4 + 1.5 РґР°СЋС‚ 80% СЃС‚Р°Р±РёР»СЊРЅРѕСЃС‚Рё
 
-ЗАКРЫТЬ КОРЕНЬ → Этап 2 (1-2 дня)
-                  └─ backpressure навсегда убирает OOM от reorderBuffer
+Р—РђРљР Р«РўР¬ РљРћР Р•РќР¬ в†’ Р­С‚Р°Рї 2 (1-2 РґРЅСЏ)
+                  в””в”Ђ backpressure РЅР°РІСЃРµРіРґР° СѓР±РёСЂР°РµС‚ OOM РѕС‚ reorderBuffer
 
-ДОЛГОСРОЧНО    → Этап 3 (3-5 дней)
-                  └─ сегментный рендер + ленивый аудиоанализ = RAM-bounded при любой длине
+Р”РћР›Р“РћРЎР РћР§РќРћ    в†’ Р­С‚Р°Рї 3 (3-5 РґРЅРµР№)
+                  в””в”Ђ СЃРµРіРјРµРЅС‚РЅС‹Р№ СЂРµРЅРґРµСЂ + Р»РµРЅРёРІС‹Р№ Р°СѓРґРёРѕР°РЅР°Р»РёР· = RAM-bounded РїСЂРё Р»СЋР±РѕР№ РґР»РёРЅРµ
 
-PREVЁНЦИЯ      → Этап 4 + 5 (1-2 дня)
-                  └─ тяжёлые jobs режутся до очереди + UI informing
+PREVРЃРќР¦РРЇ      в†’ Р­С‚Р°Рї 4 + 5 (1-2 РґРЅСЏ)
+                  в””в”Ђ С‚СЏР¶С‘Р»С‹Рµ jobs СЂРµР¶СѓС‚СЃСЏ РґРѕ РѕС‡РµСЂРµРґРё + UI informing
 ```
 
 ---
 
-## 6. Что не делать
+## 6. Р§С‚Рѕ РЅРµ РґРµР»Р°С‚СЊ
 
-- **Не увеличивать retry** в надежде, что OOM пройдёт — не пройдёт, это детерминированная ошибка.
-- **Не повышать параллелизм** (больше воркеров) в надежде ускориться — только хуже RAM.
-- **Не оставлять 1080p/4K/ultra** как обычные опции на этом сервере — они математически не помещаются.
-- **Не делать сегменты по 2 секунды** — слишком много ffmpeg-процессов, лучше 20-30 сек.
-- **Не кодировать аудио в каждый сегмент** — только в финальный concat.
-- **Не использовать `ffmpeg -f concat` с `-c:v libx264`** при склейке — это перекодирует видео заново. Нужен строго `-c:v copy`.
+- **РќРµ СѓРІРµР»РёС‡РёРІР°С‚СЊ retry** РІ РЅР°РґРµР¶РґРµ, С‡С‚Рѕ OOM РїСЂРѕР№РґС‘С‚ вЂ” РЅРµ РїСЂРѕР№РґС‘С‚, СЌС‚Рѕ РґРµС‚РµСЂРјРёРЅРёСЂРѕРІР°РЅРЅР°СЏ РѕС€РёР±РєР°.
+- **РќРµ РїРѕРІС‹С€Р°С‚СЊ РїР°СЂР°Р»Р»РµР»РёР·Рј** (Р±РѕР»СЊС€Рµ РІРѕСЂРєРµСЂРѕРІ) РІ РЅР°РґРµР¶РґРµ СѓСЃРєРѕСЂРёС‚СЊСЃСЏ вЂ” С‚РѕР»СЊРєРѕ С…СѓР¶Рµ RAM.
+- **РќРµ РѕСЃС‚Р°РІР»СЏС‚СЊ 1080p/4K/ultra** РєР°Рє РѕР±С‹С‡РЅС‹Рµ РѕРїС†РёРё РЅР° СЌС‚РѕРј СЃРµСЂРІРµСЂРµ вЂ” РѕРЅРё РјР°С‚РµРјР°С‚РёС‡РµСЃРєРё РЅРµ РїРѕРјРµС‰Р°СЋС‚СЃСЏ.
+- **РќРµ РґРµР»Р°С‚СЊ СЃРµРіРјРµРЅС‚С‹ РїРѕ 2 СЃРµРєСѓРЅРґС‹** вЂ” СЃР»РёС€РєРѕРј РјРЅРѕРіРѕ ffmpeg-РїСЂРѕС†РµСЃСЃРѕРІ, Р»СѓС‡С€Рµ 20-30 СЃРµРє.
+- **РќРµ РєРѕРґРёСЂРѕРІР°С‚СЊ Р°СѓРґРёРѕ РІ РєР°Р¶РґС‹Р№ СЃРµРіРјРµРЅС‚** вЂ” С‚РѕР»СЊРєРѕ РІ С„РёРЅР°Р»СЊРЅС‹Р№ concat.
+- **РќРµ РёСЃРїРѕР»СЊР·РѕРІР°С‚СЊ `ffmpeg -f concat` СЃ `-c:v libx264`** РїСЂРё СЃРєР»РµР№РєРµ вЂ” СЌС‚Рѕ РїРµСЂРµРєРѕРґРёСЂСѓРµС‚ РІРёРґРµРѕ Р·Р°РЅРѕРІРѕ. РќСѓР¶РµРЅ СЃС‚СЂРѕРіРѕ `-c:v copy`.
 
 ---
 
-## 7. Переменные окружения после всех изменений
+## 7. РџРµСЂРµРјРµРЅРЅС‹Рµ РѕРєСЂСѓР¶РµРЅРёСЏ РїРѕСЃР»Рµ РІСЃРµС… РёР·РјРµРЅРµРЅРёР№
 
 ```dotenv
-# Серверный рендер — конфигурация для слабого VPS (8 GB / 4 CPU)
+# РЎРµСЂРІРµСЂРЅС‹Р№ СЂРµРЅРґРµСЂ вЂ” РєРѕРЅС„РёРіСѓСЂР°С†РёСЏ РґР»СЏ СЃР»Р°Р±РѕРіРѕ VPS (8 GB / 4 CPU)
 
-# Лимиты разрешения и FPS
-MAX_RENDER_WIDTH=1280
-MAX_RENDER_HEIGHT=720
-MAX_RENDER_FPS=30
-MAX_RENDER_VIDEO_BITRATE=6000000
+# Р›РёРјРёС‚С‹ СЂР°Р·СЂРµС€РµРЅРёСЏ Рё FPS
 
-# Параллелизм
-RENDER_WORKER_CONCURRENCY=1     # одновременных jobs на весь сервер
-RENDER_FRAME_WORKERS=1          # render threads внутри одного job
+# РџР°СЂР°Р»Р»РµР»РёР·Рј
+RENDER_FRAME_WORKERS=1          # render threads РІРЅСѓС‚СЂРё РѕРґРЅРѕРіРѕ job
 
 # Backpressure
-MAX_INFLIGHT_FRAMES=60          # потолок reorderBuffer (~210 MB при 720p)
+MAX_INFLIGHT_FRAMES=60          # РїРѕС‚РѕР»РѕРє reorderBuffer (~210 MB РїСЂРё 720p)
 
-# Сегментный рендер
-RENDER_SEGMENT_DURATION_SEC=30  # длина одного сегмента
-RENDER_SEGMENT_WARMUP_SEC=2     # warmup перед каждым сегментом
+# РЎРµРіРјРµРЅС‚РЅС‹Р№ СЂРµРЅРґРµСЂ
+RENDER_SEGMENT_DURATION_SEC=30  # РґР»РёРЅР° РѕРґРЅРѕРіРѕ СЃРµРіРјРµРЅС‚Р°
+RENDER_SEGMENT_WARMUP_SEC=2     # warmup РїРµСЂРµРґ РєР°Р¶РґС‹Рј СЃРµРіРјРµРЅС‚РѕРј
 
-# Качество
-ALLOW_ULTRA_QUALITY=false       # ultra требует отдельного render-node
+# РљР°С‡РµСЃС‚РІРѕ
+ALLOW_ULTRA_QUALITY=false       # ultra С‚СЂРµР±СѓРµС‚ РѕС‚РґРµР»СЊРЅРѕРіРѕ render-node
 
-# Preflight tier (автодетект если не задан)
-RENDER_PREFLIGHT_TIER=baseline
+# Preflight tier (Р°РІС‚РѕРґРµС‚РµРєС‚ РµСЃР»Рё РЅРµ Р·Р°РґР°РЅ)
 
 # Retry
-MAX_RENDER_RETRIES=1            # только одна повторная попытка для временных ошибок
 ```
 
 ---
 
-## 8. Критерии приёмки всего ТЗ
+## 8. РљСЂРёС‚РµСЂРёРё РїСЂРёС‘РјРєРё РІСЃРµРіРѕ РўР—
 
-- [ ] Рендер 720p30, 4 мин, stateful effect не вызывает OOM
-- [ ] Пиковое RAM worker-процесса < 800 MB при любой длине трека до 5 мин  
-  *(AudioData[] всего трека пока в памяти — задача 3.2 не реализована)*
-- [ ] API (`GET /api/render`) отвечает < 200 ms во время активного рендера
-- [x] Попытка запустить 1080p → HTTP 422 без создания job
-- [x] Два одновременных запроса → второй в очереди, не параллельно
-- [x] OOM не приводит к retry
-- [ ] Финальное видео: аудио синхронизировано, нет видимых швов между сегментами
-- [x] Временные файлы сегментов удаляются при cancel и при успехе
+- [ ] Р РµРЅРґРµСЂ 720p30, 4 РјРёРЅ, stateful effect РЅРµ РІС‹Р·С‹РІР°РµС‚ OOM
+- [ ] РџРёРєРѕРІРѕРµ RAM worker-РїСЂРѕС†РµСЃСЃР° < 800 MB РїСЂРё Р»СЋР±РѕР№ РґР»РёРЅРµ С‚СЂРµРєР° РґРѕ 5 РјРёРЅ  
+  *(AudioData[] РІСЃРµРіРѕ С‚СЂРµРєР° РїРѕРєР° РІ РїР°РјСЏС‚Рё вЂ” Р·Р°РґР°С‡Р° 3.2 РЅРµ СЂРµР°Р»РёР·РѕРІР°РЅР°)*
+- [x] РџРѕРїС‹С‚РєР° Р·Р°РїСѓСЃС‚РёС‚СЊ 1080p в†’ HTTP 422 Р±РµР· СЃРѕР·РґР°РЅРёСЏ job
+- [x] Р”РІР° РѕРґРЅРѕРІСЂРµРјРµРЅРЅС‹С… Р·Р°РїСЂРѕСЃР° в†’ РІС‚РѕСЂРѕР№ РІ РѕС‡РµСЂРµРґРё, РЅРµ РїР°СЂР°Р»Р»РµР»СЊРЅРѕ
+- [x] OOM РЅРµ РїСЂРёРІРѕРґРёС‚ Рє retry
+- [ ] Р¤РёРЅР°Р»СЊРЅРѕРµ РІРёРґРµРѕ: Р°СѓРґРёРѕ СЃРёРЅС…СЂРѕРЅРёР·РёСЂРѕРІР°РЅРѕ, РЅРµС‚ РІРёРґРёРјС‹С… С€РІРѕРІ РјРµР¶РґСѓ СЃРµРіРјРµРЅС‚Р°РјРё
+- [x] Р’СЂРµРјРµРЅРЅС‹Рµ С„Р°Р№Р»С‹ СЃРµРіРјРµРЅС‚РѕРІ СѓРґР°Р»СЏСЋС‚СЃСЏ РїСЂРё cancel Рё РїСЂРё СѓСЃРїРµС…Рµ

@@ -5,4 +5,3 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_token TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS reset_token_expiry INTEGER;
 
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS thumbnail_path TEXT;
-ALTER TABLE render_jobs ADD COLUMN IF NOT EXISTS thumbnail_path TEXT;

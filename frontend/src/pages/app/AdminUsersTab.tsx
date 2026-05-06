@@ -135,7 +135,7 @@ export default function AdminUsersTab() {
                   <td>{isAdmin ? t('adminUsersRoleAdmin') : t('adminUsersRoleUser')}</td>
                   <td>{user.emailVerified ? t('adminUsersYes') : t('adminUsersNo')}</td>
                   <td>{formatBan(user, { forever: t('adminUsersBanForever'), none: t('adminUsersNo') })}</td>
-                  <td title={`${t('storageProjectMedia')}: ${formatBytes(user.projectMediaBytes)} · ${t('storageRenderOutputs')}: ${formatBytes(user.renderOutputsBytes)}`}>
+                  <td title={`${t('storageProjectMedia')}: ${formatBytes(user.projectMediaBytes)}`}>
                     {formatBytes(user.storageUsedBytes)}
                   </td>
                   <td>{new Date(user.createdAt).toLocaleString()}</td>

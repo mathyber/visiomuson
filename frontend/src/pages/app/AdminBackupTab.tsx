@@ -113,7 +113,7 @@ export default function AdminBackupTab() {
                 href={api.admin.downloadBackupUrl(result.backupId)}
                 download={`${result.backupId}.tar.gz`}
               >
-                {t('renderDownload')}
+                {t('adminBackupDownload')}
               </a>
             </div>
             <ul>

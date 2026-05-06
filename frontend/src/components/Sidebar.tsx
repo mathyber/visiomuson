@@ -8,18 +8,17 @@ import { useT } from '../i18n/index.js';
 import { useToast } from './Toast.js';
 import Loader from './Loader.js';
 import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
-import type { ExportResolution, RecordFps, ServerExportFps, RecordQuality } from '../render/exportOptions.js';
+import type { ExportResolution, RecordFps, RecordQuality } from '../render/exportOptions.js';
 import ExportPanel from './ExportPanel.js';
 import VideoSettingsControls from './VideoSettingsControls.js';
 import LabeledToggle from './LabeledToggle.js';
 import SidebarSection from './SidebarSection.js';
-import type { Layer, RenderSettings, UserAudioListItem } from '../api/client.js';
+import type { Layer, UserAudioListItem } from '../api/client.js';
 import ProjectLayerColorsSection from './ProjectLayerColorsSection.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import { TransformSidebarSection } from './Transform.js';
 import { AudioSidebarSection } from './AudioSettings.js';
 import { EffectTransform } from '../visualizer/transform.js';
-import type { RenderPreflightCapabilities } from '@shared/renderPreflight.js';
 import { SliderResetButton } from './SliderResetButton.js';
 
 const EXPORT_RESOLUTIONS: ExportResolution[] = ['screen', '720p', '1080p', '1440p', '4k'];
@@ -229,16 +228,11 @@ interface Props {
   onExportResolutionChange: (r: ExportResolution) => void;
   recordFps: RecordFps;
   onRecordFpsChange: (fps: RecordFps) => void;
-  serverExportFps: ServerExportFps;
-  onServerExportFpsChange: (fps: ServerExportFps) => void;
   recordQuality: RecordQuality;
   onRecordQualityChange: (q: RecordQuality) => void;
   onRecordToggle: () => void;
-  // Export / render
-  renderSettings: RenderSettings;
+  // Export
   duration: number;
-  renderPreflightCapabilities?: RenderPreflightCapabilities | null;
-  onExport: (settings: RenderSettings) => void;
   onLocalExport: (
     fps: number,
     removeWatermark: boolean,
@@ -271,14 +265,11 @@ function Sidebar({
   sourceType, isMicActive, isRecording,
   sensitivity, smoothing, beatMinLevel, backgroundColor, aspectRatio, transform,
   exportResolution, onExportResolutionChange,
-  recordFps, onRecordFpsChange, serverExportFps, onServerExportFpsChange, recordQuality, onRecordQualityChange,
+  recordFps, onRecordFpsChange, recordQuality, onRecordQualityChange,
   onFileLoad, onMicToggle, onDisplayToggle, onSensitivityChange, onSmoothingChange, onBeatMinLevelChange,
   onBackgroundColorChange, onAspectRatioChange, onTransformChange,
   onRecordToggle,
-  renderSettings,
   duration,
-  renderPreflightCapabilities,
-  onExport,
   onLocalExport,
   timelineMode,
   onTimelineModeChange,
@@ -600,19 +591,14 @@ function Sidebar({
         </div>
       </SidebarSection>
 
-      {/* ── Export (server-side render) ── */}
+      {/* Export */}
       <SidebarSection title={t('exportVideo')}>
         <ExportPanel
-          currentSettings={renderSettings}
           durationSec={duration}
-          renderPreflightCapabilities={renderPreflightCapabilities}
           resolution={projectResolution}
-          fps={serverExportFps}
           quality={recordQuality}
           onResolutionChange={(value) => onExportResolutionChange(value)}
-          onFpsChange={onServerExportFpsChange}
           onQualityChange={(value) => onRecordQualityChange(value)}
-          onExport={onExport}
           onLocalExport={onLocalExport}
           disabled={!isFileLoaded}
         />

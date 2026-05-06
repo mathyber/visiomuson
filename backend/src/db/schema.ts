@@ -61,42 +61,6 @@ export const layerTemplates = sqliteTable('layer_templates', {
   updatedAt: integer('updated_at').notNull(),
 });
 
-export const renderJobs = sqliteTable('render_jobs', {
-  id: text('id').primaryKey(),
-  projectId: text('project_id'),
-  userId: text('user_id'),
-  status: text('status', { enum: ['queued', 'processing', 'done', 'error', 'cancelled'] })
-    .notNull()
-    .default('queued'),
-  progress: integer('progress').notNull().default(0),
-  retryCount: integer('retry_count').notNull().default(0),
-  startedAt: integer('started_at'),
-  error: text('error'),
-  errorCode: text('error_code'),
-  outputPath: text('output_path'),
-  thumbnailPath: text('thumbnail_path'),
-  estimatedOutputBytes: integer('estimated_output_bytes'),
-  settings: text('settings').notNull().default('{}'),
-  createdAt: integer('created_at').notNull(),
-  completedAt: integer('completed_at'),
-});
-
-export const renderPolicy = sqliteTable('render_policy', {
-  id: text('id').primaryKey(),
-  version: integer('version').notNull(),
-  data: text('data').notNull(),
-  updatedAt: integer('updated_at').notNull(),
-  updatedByUserId: text('updated_by_user_id'),
-});
-
-export const renderPolicyHistory = sqliteTable('render_policy_history', {
-  id: text('id').primaryKey(),
-  version: integer('version').notNull(),
-  data: text('data').notNull(),
-  createdAt: integer('created_at').notNull(),
-  createdByUserId: text('created_by_user_id'),
-});
-
 export const storagePolicy = sqliteTable('storage_policy', {
   id: text('id').primaryKey(),
   version: integer('version').notNull(),
@@ -118,7 +82,6 @@ export const userStorageStats = sqliteTable('user_storage_stats', {
     .primaryKey()
     .references(() => users.id),
   projectMediaBytes: integer('project_media_bytes').notNull().default(0),
-  renderOutputsBytes: integer('render_outputs_bytes').notNull().default(0),
   totalBytes: integer('total_bytes').notNull().default(0),
   updatedAt: integer('updated_at').notNull(),
   recalculatedAt: integer('recalculated_at').notNull(),

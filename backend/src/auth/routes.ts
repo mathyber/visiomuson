@@ -415,7 +415,7 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
     return reply.send({ user: serializeSessionUser(updated) });
   });
 
-  // GET /export-data — structured user data export (without render jobs/files)
+  // GET /export-data — structured user data export.
   app.get('/export-data', { preHandler: [authenticate] }, async (request, reply) => {
     const userId = request.userId!;
     const user = db
@@ -494,7 +494,7 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
       exportedAt: now.toISOString(),
       policy: {
         includes: ['account profile', 'projects', 'project settings', 'project media metadata', 'project media download paths'],
-        excludes: ['render jobs', 'render output files', 'render thumbnails', 'password hash', 'verification/reset tokens'],
+        excludes: ['password hash', 'verification/reset tokens'],
       },
       user: {
         id: user.id,

@@ -6,15 +6,12 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'fs';
 import { join, relative } from 'path';
-import { spawnSync } from 'child_process';
 import { sql } from 'drizzle-orm';
 import { config } from './config.js';
 import { PALETTES } from './render/palettes.js';
 import { effectNames } from '@shared/effects/registry.js';
 import { spectrumStyles } from '@shared/spectrum/registry.js';
-import { getRenderPreflightCapabilities } from './render/preflightCapabilities.js';
 import { db } from './db/client.js';
-import { readWorkerHeartbeatStatus } from './render/workerHeartbeat.js';
 import { recalculateAllUsersStorageStats } from './storage/stats.js';
 import { startOperationalAlerts } from './ops/alerts.js';
 
@@ -28,7 +25,6 @@ const hasFrontendBuild = existsSync(path.join(distDir, 'index.html'));
 
 // Ensure data directories exist on startup
 mkdirSync(config.uploadsDir, { recursive: true });
-mkdirSync(config.outputsDir, { recursive: true });
 recalculateAllUsersStorageStats();
 
 const allowedOrigins = config.frontendUrl
@@ -109,17 +105,10 @@ function checkDatabase(): { ok: boolean; reason?: string } {
   }
 }
 
-function checkFfmpeg(): { ok: boolean; reason?: string } {
-  const result = spawnSync(config.ffmpegPath, ['-version'], { stdio: 'ignore' });
-  if (result.status === 0) return { ok: true };
-  return { ok: false, reason: result.error ? String(result.error) : `ffmpeg exit code ${result.status}` };
-}
-
 app.get('/api/config', async () => ({
   palettes: PALETTES,
   effects: effectNames,
   spectrumStyles,
-  renderPreflight: getRenderPreflightCapabilities(),
 }));
 
 // Route plugins
@@ -129,7 +118,6 @@ await app.register((await import('./projects/routes.js')).default, { prefix: '/a
 await app.register((await import('./audioAssets/routes.js')).default, { prefix: '/api/audio-assets' });
 await app.register((await import('./layerTemplates/routes.js')).default, { prefix: '/api/layer-templates' });
 await app.register((await import('./demoProjects/routes.js')).default, { prefix: '/api/demo-projects' });
-await app.register((await import('./render/routes.js')).default, { prefix: '/api/render' });
 await app.register((await import('./storage/routes.js')).default, { prefix: '/api/storage' });
 
 startOperationalAlerts(app.log);
@@ -138,19 +126,13 @@ app.get('/api/health', async () => ({ ok: true }));
 app.get('/api/readiness', async (_request, reply) => {
   const dbCheck = checkDatabase();
   const uploadsCheck = checkWritableDir(config.uploadsDir);
-  const outputsCheck = checkWritableDir(config.outputsDir);
-  const ffmpegCheck = checkFfmpeg();
-  const workerCheck = readWorkerHeartbeatStatus();
 
   const checks = {
     db: dbCheck,
     uploadsDirWritable: uploadsCheck,
-    outputsDirWritable: outputsCheck,
-    ffmpeg: ffmpegCheck,
-    worker: workerCheck,
   };
 
-  const ok = dbCheck.ok && uploadsCheck.ok && outputsCheck.ok && ffmpegCheck.ok && workerCheck.ok;
+  const ok = dbCheck.ok && uploadsCheck.ok;
   if (!ok) {
     return reply.status(503).send({ ok: false, checks });
   }

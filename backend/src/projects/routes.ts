@@ -750,16 +750,14 @@ function estimateProjectMediaBytes(
 function sendStorageQuotaExceeded(reply: { status: (code: number) => { send: (payload: unknown) => unknown } }, quota: {
   maxStorageBytesPerUser: number;
   usedBytes: number;
-  reservedRenderBytes: number;
   requestedBytes: number;
   availableBytes: number;
 }) {
   return reply.status(429).send({
-    error: 'Storage limit exceeded. Remove some media files or rendered outputs.',
+    error: 'Storage limit exceeded. Remove some media files.',
     errorCode: 'STORAGE_QUOTA_EXCEEDED',
     maxStorageBytesPerUser: quota.maxStorageBytesPerUser,
     usedBytes: quota.usedBytes,
-    reservedRenderBytes: quota.reservedRenderBytes,
     requestedBytes: quota.requestedBytes,
     availableBytes: quota.availableBytes,
   });

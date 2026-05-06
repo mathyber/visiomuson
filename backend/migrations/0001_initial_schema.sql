@@ -15,16 +15,3 @@ CREATE TABLE IF NOT EXISTS projects (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
-
-CREATE TABLE IF NOT EXISTS render_jobs (
-  id TEXT PRIMARY KEY,
-  project_id TEXT,
-  user_id TEXT,
-  status TEXT NOT NULL DEFAULT 'queued',
-  progress INTEGER NOT NULL DEFAULT 0,
-  error TEXT,
-  output_path TEXT,
-  settings TEXT NOT NULL DEFAULT '{}',
-  created_at INTEGER NOT NULL,
-  completed_at INTEGER
-);

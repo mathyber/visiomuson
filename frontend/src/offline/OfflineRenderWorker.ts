@@ -530,7 +530,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
 
 // ── Streaming audio analyser ─────────────────────────────────
 //
-// Mirrors the server analyzer (backend/src/render/analyzer.ts):
+// Mirrors the historical backend analyzer:
 //   1) FFT/beat-detection runs at PREVIEW_ANALYSIS_FPS (30 Hz), with a
 //      *trailing* FFT window that ends at the analysis frame's timestamp.
 //   2) Render frames sample the latest analysis frame and suppress one-shot

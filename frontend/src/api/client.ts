@@ -2,11 +2,9 @@ import type { EffectTransform } from '../visualizer/transform.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { SpectrumCommonSettings } from '@shared/spectrum/common.js';
-import type { RenderPreflightCapabilities } from '@shared/renderPreflight.js';
 import type { ShapeKind, ShapeLayerData } from '@shared/renderUtils.js';
 
 const BASE = '';
-const DEV_BACKEND_DIRECT_URL = 'http://localhost:43119';
 
 // Cookie-based auth is primary; this token is a placeholder for future Bearer flows.
 let _authToken: string | null = null;
@@ -141,7 +139,7 @@ function withQuery(path: string, params: Record<string, string | number | null |
 
 export const api = {
   config: {
-    get: () => request<{ palettes: Record<string, string[]>; effects: string[]; spectrumStyles: string[]; renderPreflight: RenderPreflightCapabilities }>('/api/config'),
+    get: () => request<{ palettes: Record<string, string[]>; effects: string[]; spectrumStyles: string[] }>('/api/config'),
   },
   auth: {
     register: (email: string, password: string) =>
@@ -201,11 +199,6 @@ export const api = {
   },
   admin: {
     listUsers: () => request<{ users: AdminUser[]; totalStorageUsedBytes: number }>('/api/admin/users'),
-    listRenders: (params?: PaginationParams) =>
-      request<AdminRenderListResponse>(withQuery('/api/admin/renders', {
-        cursor: params?.cursor,
-        limit: params?.limit,
-      })),
     banUser: (userId: string, payload: { durationMinutes?: number; permanent?: boolean; clear?: boolean }) =>
       request<{ ok: boolean }>(`/api/admin/users/${userId}/ban`, {
         method: 'PATCH',
@@ -214,22 +207,6 @@ export const api = {
     deleteUser: (userId: string) =>
       request<{ ok: boolean }>(`/api/admin/users/${userId}`, {
         method: 'DELETE',
-      }),
-    cancelRender: (jobId: string) =>
-      request<{ ok: boolean }>(`/api/admin/renders/${jobId}`, {
-        method: 'DELETE',
-      }),
-    getRenderPolicy: () =>
-      request<RenderPolicySnapshot>('/api/admin/render-policy'),
-    updateRenderPolicy: (policy: Partial<RenderPolicyConfig>) =>
-      request<RenderPolicySnapshot>('/api/admin/render-policy', {
-        method: 'PUT',
-        body: JSON.stringify({ policy }),
-      }),
-    rollbackRenderPolicy: (historyId: string) =>
-      request<RenderPolicySnapshot>('/api/admin/render-policy/rollback', {
-        method: 'POST',
-        body: JSON.stringify({ historyId }),
       }),
     getStoragePolicy: () =>
       request<StoragePolicySnapshot>('/api/admin/storage-policy'),
@@ -364,85 +341,6 @@ export const api = {
     list: () => request<ProjectListResponse>('/api/demo-projects').then(data => data.items),
     get: (id: string) => request<Project>(`/api/demo-projects/${id}`),
   },
-  render: {
-    start: (audioFile: File | null, settings: RenderSettings, meta?: { projectId?: string | null }) => {
-      const form = new FormData();
-      if (audioFile) form.append('audio', audioFile);
-      form.append('settings', JSON.stringify(settings));
-      if (meta?.projectId) form.append('projectId', meta.projectId);
-      const postRender = async (apiBase: string): Promise<{ jobId: string }> => {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 25000);
-        let r: Response;
-        try {
-          r = await fetch(`${apiBase}/api/render`, {
-            method: 'POST',
-            body: form,
-            credentials: 'include',
-            signal: controller.signal,
-          });
-        } finally {
-          clearTimeout(timeout);
-        }
-        if (!r.ok) {
-          const err = await r.json().catch(() => ({})) as { error?: string; message?: string; errorCode?: string };
-          throw new Error(errorMessageFromPayload(err, r.status));
-        }
-        return r.json() as Promise<{ jobId: string }>;
-      };
-
-      const canFallbackToDirectLocal =
-        typeof window !== 'undefined' &&
-        BASE === '' &&
-        (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
-
-      // Avoid flaky Vite proxy resets for multipart render uploads in local dev.
-      const startBase = canFallbackToDirectLocal ? DEV_BACKEND_DIRECT_URL : BASE;
-
-      return postRender(startBase).catch(async (err: unknown) => {
-        // Transient local dev resets happen occasionally while backend restarts.
-        if (err instanceof Error && err.name === 'AbortError') {
-          throw new Error('Timeout while starting render');
-        }
-        if (err instanceof Error && err.name === 'TypeError') {
-          await new Promise((resolve) => setTimeout(resolve, 700));
-          try {
-            return await postRender(startBase);
-          } catch (retryErr: unknown) {
-            // If Vite proxy keeps resetting, try backend directly in localhost dev.
-            if (
-              canFallbackToDirectLocal &&
-              retryErr instanceof Error &&
-              retryErr.name === 'TypeError'
-            ) {
-              return postRender(DEV_BACKEND_DIRECT_URL);
-            }
-            if (retryErr instanceof Error && retryErr.name === 'AbortError') {
-              throw new Error('Timeout while starting render');
-            }
-            if (retryErr instanceof Error && retryErr.name === 'TypeError') {
-              throw new Error('Network error while starting render');
-            }
-            throw retryErr;
-          }
-        }
-        throw err;
-      });
-    },
-    status: (jobId: string, init?: RequestInit) =>
-      request<{ status: string; progress: number; error?: string; queuePosition?: number }>(`/api/render/${jobId}`, init),
-    list: () => request<RenderListResponse>(withQuery('/api/render', { limit: 500 })).then(data => data.items),
-    listPage: (params?: PaginationParams) =>
-      request<RenderListResponse>(withQuery('/api/render', {
-        cursor: params?.cursor,
-        limit: params?.limit,
-      })),
-    deleteOutput: (jobId: string) =>
-      request<{ ok: boolean }>(`/api/render/${jobId}/output`, { method: 'DELETE' }),
-    cancel: (jobId: string) =>
-      request<{ ok: boolean }>(`/api/render/${jobId}`, { method: 'DELETE' }),
-    downloadUrl: (jobId: string) => `${BASE}/api/render/${jobId}/download`,
-  },
 };
 
 export interface Layer {
@@ -560,7 +458,7 @@ export interface User {
   role: 'user' | 'admin';
   bannedUntil?: number | null;
   banPermanent?: boolean;
-  /** Admin only: readiness / render-queue operational alert emails */
+  /** Admin only: operational alert emails */
   adminOperationalEmails?: boolean;
 }
 
@@ -574,7 +472,6 @@ export interface AdminUser {
   banPermanent: boolean;
   storageUsedBytes: number;
   projectMediaBytes: number;
-  renderOutputsBytes: number;
 }
 
 export interface AdminBackupResult {
@@ -585,44 +482,6 @@ export interface AdminBackupResult {
   uploadsBytes: number;
   filesCount: number;
   totalBytes: number;
-}
-
-export interface RenderPolicyConfig {
-  maxQueuedRenderJobsPerUser: number;
-  maxProcessingRenderJobsPerUser: number;
-  maxRenderWidth: number;
-  maxRenderHeight: number;
-  maxRenderFps: number;
-  maxRenderVideoBitrate: number;
-  maxRecommendedFps: number;
-  allow120FpsHint: boolean;
-  allowUltraQualityHint: boolean;
-  warnComplexityScore: number;
-  warnDurationSec: number;
-  maxDurationSec: number;
-}
-
-export interface RenderPolicyCaps {
-  maxQueuedRenderJobsPerUser: number;
-  maxProcessingRenderJobsPerUser: number;
-  maxRenderWidth: number;
-  maxRenderHeight: number;
-  maxRenderFps: number;
-  maxRenderVideoBitrate: number;
-}
-
-export interface RenderPolicySnapshot {
-  version: number;
-  policy: RenderPolicyConfig;
-  envCaps: RenderPolicyCaps;
-  effective: RenderPolicyConfig;
-  history: Array<{
-    id: string;
-    version: number;
-    policy: RenderPolicyConfig;
-    createdAt: number;
-    createdByUserId: string | null;
-  }>;
 }
 
 export interface StoragePolicyConfig {
@@ -651,12 +510,10 @@ export interface StoragePolicySnapshot {
 export interface StorageUsage {
   userId: string;
   projectMediaBytes: number;
-  renderOutputsBytes: number;
   totalBytes: number;
   maxStorageBytesPerUser: number;
   warnAtPercent: number;
   usagePercent: number;
-  reservedRenderBytes: number;
   availableBytes: number;
   nearLimit: boolean;
   exceeded: boolean;
@@ -701,43 +558,8 @@ export interface PaginatedResponse<T> {
   nextCursor: string | null;
 }
 
-export type RenderListItem = {
-  id: string;
-  projectId?: string | null;
-  projectName?: string | null;
-  technical?: string[];
-  status: 'queued' | 'processing' | 'done' | 'error' | 'cancelled';
-  progress: number;
-  error?: string | null;
-  startedAt?: number | null;
-  createdAt: number;
-  completedAt?: number | null;
-  outputExpiresAt?: number | null;
-  hasOutput: boolean;
-  hasThumbnail?: boolean;
-  thumbnailUrl?: string | null;
-};
-
-export type AdminRenderListItem = {
-  id: string;
-  userId: string | null;
-  userEmail: string | null;
-  projectId: string | null;
-  projectName: string | null;
-  technical: string[];
-  status: 'queued' | 'processing' | 'done' | 'error' | 'cancelled';
-  progress: number;
-  retryCount: number;
-  startedAt: number | null;
-  createdAt: number;
-  completedAt: number | null;
-  canCancel: boolean;
-};
-
 export type ProjectListResponse = PaginatedResponse<ProjectSummary>;
 export type LayerTemplateListResponse = PaginatedResponse<LayerTemplateSummary>;
-export type RenderListResponse = PaginatedResponse<RenderListItem>;
-export type AdminRenderListResponse = PaginatedResponse<AdminRenderListItem>;
 
 export interface Project extends ProjectSummary {
   audioUrl?: string;
@@ -764,14 +586,3 @@ export interface ProjectSettings {
   timelineMode?: boolean;
 }
 
-export interface RenderSettings extends ProjectSettings {
-  resolution: string;
-  fps: number;
-  quality: string;
-  videoBitrate: number;
-  width: number;
-  height: number;
-  removeWatermark?: boolean;
-  renderStartSec?: number | null;
-  renderEndSec?: number | null;
-}

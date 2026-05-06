@@ -1,167 +1,152 @@
-# Visiomuson — Developer Onboarding
+﻿# Visiomuson вЂ” Developer Onboarding
 
-> Актуально на: **май 2026**. Основано на анализе исходного кода + документов в `docs/`.
-
----
-
-## Что это за проект
-
-**Visiomuson** — веб-приложение для создания аудиореактивной визуализации и экспорта видеороликов. Пользователь загружает аудиофайл (или использует микрофон/экранный звук), добавляет слои (эффекты, изображения, текст, фигуры), настраивает внешний вид и экспортирует результат как видео.
-
-Технически это — **SPA + Fastify API**, с тремя независимыми контекстами рендеринга, которые должны давать идентичный визуальный результат.
+> РђРєС‚СѓР°Р»СЊРЅРѕ РЅР°: **РјР°Р№ 2026**. РћСЃРЅРѕРІР°РЅРѕ РЅР° Р°РЅР°Р»РёР·Рµ РёСЃС…РѕРґРЅРѕРіРѕ РєРѕРґР° + РґРѕРєСѓРјРµРЅС‚РѕРІ РІ `docs/`.
 
 ---
 
-## Стек
+## Р§С‚Рѕ СЌС‚Рѕ Р·Р° РїСЂРѕРµРєС‚
 
-| Слой | Технологии |
+**Visiomuson** вЂ” РІРµР±-РїСЂРёР»РѕР¶РµРЅРёРµ РґР»СЏ СЃРѕР·РґР°РЅРёСЏ Р°СѓРґРёРѕСЂРµР°РєС‚РёРІРЅРѕР№ РІРёР·СѓР°Р»РёР·Р°С†РёРё Рё СЌРєСЃРїРѕСЂС‚Р° РІРёРґРµРѕСЂРѕР»РёРєРѕРІ. РџРѕР»СЊР·РѕРІР°С‚РµР»СЊ Р·Р°РіСЂСѓР¶Р°РµС‚ Р°СѓРґРёРѕС„Р°Р№Р» (РёР»Рё РёСЃРїРѕР»СЊР·СѓРµС‚ РјРёРєСЂРѕС„РѕРЅ/СЌРєСЂР°РЅРЅС‹Р№ Р·РІСѓРє), РґРѕР±Р°РІР»СЏРµС‚ СЃР»РѕРё (СЌС„С„РµРєС‚С‹, РёР·РѕР±СЂР°Р¶РµРЅРёСЏ, С‚РµРєСЃС‚, С„РёРіСѓСЂС‹), РЅР°СЃС‚СЂР°РёРІР°РµС‚ РІРЅРµС€РЅРёР№ РІРёРґ Рё СЌРєСЃРїРѕСЂС‚РёСЂСѓРµС‚ СЂРµР·СѓР»СЊС‚Р°С‚ РєР°Рє РІРёРґРµРѕ.
+
+РўРµС…РЅРёС‡РµСЃРєРё СЌС‚Рѕ вЂ” **SPA + Fastify API**, СЃ С‚СЂРµРјСЏ РЅРµР·Р°РІРёСЃРёРјС‹РјРё РєРѕРЅС‚РµРєСЃС‚Р°РјРё СЂРµРЅРґРµСЂРёРЅРіР°, РєРѕС‚РѕСЂС‹Рµ РґРѕР»Р¶РЅС‹ РґР°РІР°С‚СЊ РёРґРµРЅС‚РёС‡РЅС‹Р№ РІРёР·СѓР°Р»СЊРЅС‹Р№ СЂРµР·СѓР»СЊС‚Р°С‚.
+
+---
+
+## РЎС‚РµРє
+
+| РЎР»РѕР№ | РўРµС…РЅРѕР»РѕРіРёРё |
 |---|---|
 | Frontend | React 19 + TypeScript, Vite |
 | Backend | Node.js, Fastify, SQLite (Drizzle ORM) |
-| Рендеринг | `@napi-rs/canvas` (Skia) + FFmpeg на сервере; WebCodecs + `webm-muxer` локально |
-| Shared | Эффекты и аудиоанализ — общий код для frontend и backend |
+| Shared | Р­С„С„РµРєС‚С‹ Рё Р°СѓРґРёРѕР°РЅР°Р»РёР· вЂ” РѕР±С‰РёР№ РєРѕРґ РґР»СЏ frontend Рё backend |
 
 ---
 
-## Структура проекта
+## РЎС‚СЂСѓРєС‚СѓСЂР° РїСЂРѕРµРєС‚Р°
 
 ```
 musiclights/
-├── frontend/src/
-│   ├── App.tsx                    # Редакторный orchestrator (state + wiring, ~1300 строк)
-│   ├── api/client.ts              # Типы и fetch-обёртки для API
-│   ├── audio/                     # Web Audio API, AudioSourceManager
-│   ├── auth/                      # AuthContext, login/register потоки
-│   ├── components/                # Sidebar, CanvasArea, ExportPanel, модалки
-│   ├── hooks/useRenderAndRecording.ts # Экспорт/запись + render settings
-│   ├── hooks/useVisualHistory.ts  # Undo/Redo, dirty-state, debounced history
-│   ├── i18n/index.tsx             # ~540 ключей, EN + RU (одинаковый набор)
-│   ├── layers/layerFactories.ts   # Фабрики слоёв (effect/image/text/shape)
-│   ├── offline/OfflineRenderWorker.ts  # WebCodecs экспорт
-│   ├── pages/                     # Страницы роутера (`/app` — `app/tabs.ts`: projects, my-audio, renders, profile; `/admin` — отдельно)
-│   ├── render/exportOptions.ts    # Типы и битрейты export/record
-│   ├── visualizer/
-│   │   ├── VisualizerEngine.ts    # RAF рендеринг (main thread)
-│   │   ├── VisualizerWorker.ts    # Web Worker рендеринг (запись)
-│   │   └── fontLoader.ts          # Ленивая загрузка шрифтов
-│   └── public/fonts/              # Встроенные .woff2 файлы
-│
-├── backend/src/
-│   ├── index.ts                   # Fastify, регистрация роутов
-│   ├── auth/                      # JWT, хэши паролей, верификация email
-│   ├── db/schema.ts               # Drizzle ORM схема (users, projects, renderJobs)
-│   ├── projects/                  # CRUD проектов
-│   └── render/
-│       ├── types.ts               # Серверный Layer интерфейс
-│       ├── routes.ts              # HTTP handlers + parseSettings() ← ЛОВУШКА
-│       ├── renderer.ts            # Skia рендеринг кадров
-│       ├── analyzer.ts            # FFT анализ аудио на сервере
-│       ├── workerService.ts       # DB-очередь и оркестрация render jobs
-│       ├── worker.ts              # Выполнение рендера (Skia + FFmpeg)
-│       └── fonts.ts               # Регистрация шрифтов (GlobalFonts)
-│
-└── shared/
-    ├── effects/
-    │   ├── registry.ts            # Единый реестр всех эффектов
-    │   ├── BaseEffect.ts          # Базовый класс эффекта
-    │   └── *.ts                   # конкретные эффекты из общего реестра
-    ├── audioAnalysis.ts           # FFT, beat detection (используется и фронтом и сервером)
-    └── audioData.ts               # Интерфейс AudioData (40+ полей)
+в”њв”Ђв”Ђ frontend/src/
+в”‚   в”њв”Ђв”Ђ App.tsx                    # Р РµРґР°РєС‚РѕСЂРЅС‹Р№ orchestrator (state + wiring, ~1300 СЃС‚СЂРѕРє)
+в”‚   в”њв”Ђв”Ђ api/client.ts              # РўРёРїС‹ Рё fetch-РѕР±С‘СЂС‚РєРё РґР»СЏ API
+в”‚   в”њв”Ђв”Ђ audio/                     # Web Audio API, AudioSourceManager
+в”‚   в”њв”Ђв”Ђ auth/                      # AuthContext, login/register РїРѕС‚РѕРєРё
+в”‚   в”њв”Ђв”Ђ components/                # Sidebar, CanvasArea, ExportPanel, РјРѕРґР°Р»РєРё
+в”‚   в”њв”Ђв”Ђ hooks/useRenderAndRecording.ts # Р­РєСЃРїРѕСЂС‚/Р·Р°РїРёСЃСЊ + render settings
+в”‚   в”њв”Ђв”Ђ hooks/useVisualHistory.ts  # Undo/Redo, dirty-state, debounced history
+в”‚   в”њв”Ђв”Ђ i18n/index.tsx             # ~540 РєР»СЋС‡РµР№, EN + RU (РѕРґРёРЅР°РєРѕРІС‹Р№ РЅР°Р±РѕСЂ)
+в”‚   в”њв”Ђв”Ђ layers/layerFactories.ts   # Р¤Р°Р±СЂРёРєРё СЃР»РѕС‘РІ (effect/image/text/shape)
+в”‚   в”њв”Ђв”Ђ offline/OfflineRenderWorker.ts  # WebCodecs СЌРєСЃРїРѕСЂС‚
+в”‚   в”њв”Ђв”Ђ pages/                     # РЎС‚СЂР°РЅРёС†С‹ СЂРѕСѓС‚РµСЂР° (`/app` вЂ” `app/tabs.ts`: projects, my-audio, renders, profile; `/admin` вЂ” РѕС‚РґРµР»СЊРЅРѕ)
+в”‚   в”њв”Ђв”Ђ render/exportOptions.ts    # РўРёРїС‹ Рё Р±РёС‚СЂРµР№С‚С‹ export/record
+в”‚   в”њв”Ђв”Ђ visualizer/
+в”‚   в”‚   в”њв”Ђв”Ђ VisualizerEngine.ts    # RAF СЂРµРЅРґРµСЂРёРЅРі (main thread)
+в”‚   в”‚   в”њв”Ђв”Ђ VisualizerWorker.ts    # Web Worker СЂРµРЅРґРµСЂРёРЅРі (Р·Р°РїРёСЃСЊ)
+в”‚   в”‚   в””в”Ђв”Ђ fontLoader.ts          # Р›РµРЅРёРІР°СЏ Р·Р°РіСЂСѓР·РєР° С€СЂРёС„С‚РѕРІ
+в”‚   в””в”Ђв”Ђ public/fonts/              # Р’СЃС‚СЂРѕРµРЅРЅС‹Рµ .woff2 С„Р°Р№Р»С‹
+в”‚
+в”њв”Ђв”Ђ backend/src/
+в”‚   в”њв”Ђв”Ђ index.ts                   # Fastify, СЂРµРіРёСЃС‚СЂР°С†РёСЏ СЂРѕСѓС‚РѕРІ
+в”‚   в”њв”Ђв”Ђ auth/                      # JWT, С…СЌС€Рё РїР°СЂРѕР»РµР№, РІРµСЂРёС„РёРєР°С†РёСЏ email
+в”‚   в”њв”Ђв”Ђ projects/                  # CRUD РїСЂРѕРµРєС‚РѕРІ
+в”‚   в””в”Ђв”Ђ render/
+в”‚       в”њв”Ђв”Ђ types.ts               # РЎРµСЂРІРµСЂРЅС‹Р№ Layer РёРЅС‚РµСЂС„РµР№СЃ
+в”‚       в”њв”Ђв”Ђ routes.ts              # HTTP handlers + parseSettings() в†ђ Р›РћР’РЈРЁРљРђ
+в”‚       в”њв”Ђв”Ђ renderer.ts            # Skia СЂРµРЅРґРµСЂРёРЅРі РєР°РґСЂРѕРІ
+в”‚       в”њв”Ђв”Ђ analyzer.ts            # FFT Р°РЅР°Р»РёР· Р°СѓРґРёРѕ РЅР° СЃРµСЂРІРµСЂРµ
+в”‚       в”њв”Ђв”Ђ worker.ts              # Р’С‹РїРѕР»РЅРµРЅРёРµ СЂРµРЅРґРµСЂР° (Skia + FFmpeg)
+в”‚       в””в”Ђв”Ђ fonts.ts               # Р РµРіРёСЃС‚СЂР°С†РёСЏ С€СЂРёС„С‚РѕРІ (GlobalFonts)
+в”‚
+в””в”Ђв”Ђ shared/
+    в”њв”Ђв”Ђ effects/
+    в”‚   в”њв”Ђв”Ђ registry.ts            # Р•РґРёРЅС‹Р№ СЂРµРµСЃС‚СЂ РІСЃРµС… СЌС„С„РµРєС‚РѕРІ
+    в”‚   в”њв”Ђв”Ђ BaseEffect.ts          # Р‘Р°Р·РѕРІС‹Р№ РєР»Р°СЃСЃ СЌС„С„РµРєС‚Р°
+    в”‚   в””в”Ђв”Ђ *.ts                   # РєРѕРЅРєСЂРµС‚РЅС‹Рµ СЌС„С„РµРєС‚С‹ РёР· РѕР±С‰РµРіРѕ СЂРµРµСЃС‚СЂР°
+    в”њв”Ђв”Ђ audioAnalysis.ts           # FFT, beat detection (РёСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ Рё С„СЂРѕРЅС‚РѕРј Рё СЃРµСЂРІРµСЂРѕРј)
+    в””в”Ђв”Ђ audioData.ts               # РРЅС‚РµСЂС„РµР№СЃ AudioData (40+ РїРѕР»РµР№)
 ```
 
 ---
 
-## Запуск локально
+## Р—Р°РїСѓСЃРє Р»РѕРєР°Р»СЊРЅРѕ
 
 ```bash
-# Установка зависимостей
+# РЈСЃС‚Р°РЅРѕРІРєР° Р·Р°РІРёСЃРёРјРѕСЃС‚РµР№
 npm install
 npm --prefix frontend install
 npm --prefix backend install
 
-# Dev-режим (три процесса)
-npm run dev:all           # фронт :43117, бэк :43119
+# Dev-СЂРµР¶РёРј (С‚СЂРё РїСЂРѕС†РµСЃСЃР°)
+npm run dev:all           # С„СЂРѕРЅС‚ :43117, Р±СЌРє :43119
 
-# Или по отдельности:
+# РР»Рё РїРѕ РѕС‚РґРµР»СЊРЅРѕСЃС‚Рё:
 npm run dev               # frontend
 npm run dev:backend       # backend web (API + static)
-npm run dev:backend:worker # backend render worker
 
 # Production
 npm run build:all
 npm --prefix backend run migrate
-npm run start             # backend web + backend render worker
 
-# Проверки (базовый контур на 2026-04-08)
-npm run test              # сейчас алиас на test:smoke
+# РџСЂРѕРІРµСЂРєРё (Р±Р°Р·РѕРІС‹Р№ РєРѕРЅС‚СѓСЂ РЅР° 2026-04-08)
+npm run test              # СЃРµР№С‡Р°СЃ Р°Р»РёР°СЃ РЅР° test:smoke
 npm run test:smoke        # API smoke: health/config/unauthorized auth
-npm run test:e2e          # текущий ad-hoc auth e2e (не CI-friendly)
+npm run test:e2e          # С‚РµРєСѓС‰РёР№ ad-hoc auth e2e (РЅРµ CI-friendly)
 ```
 
-Frontend проксирует `/api/*` на `:43119` через Vite proxy.
+Frontend РїСЂРѕРєСЃРёСЂСѓРµС‚ `/api/*` РЅР° `:43119` С‡РµСЂРµР· Vite proxy.
 
-## CI (актуально)
+## CI (Р°РєС‚СѓР°Р»СЊРЅРѕ)
 
-В репозитории добавлен workflow: `.github/workflows/ci.yml`.
+Р’ СЂРµРїРѕР·РёС‚РѕСЂРёРё РґРѕР±Р°РІР»РµРЅ workflow: `.github/workflows/ci.yml`.
 
-Текущий pipeline:
-- install зависимостей (root + frontend + backend)
+РўРµРєСѓС‰РёР№ pipeline:
+- install Р·Р°РІРёСЃРёРјРѕСЃС‚РµР№ (root + frontend + backend)
 - `npm --prefix frontend run build`
 - `npm --prefix backend run build`
-- запуск backend и `npm run test:smoke`
+- Р·Р°РїСѓСЃРє backend Рё `npm run test:smoke`
 
-Ограничение на текущий момент:
-- обязательный merge gate (branch protection rule) на GitHub нужно включать отдельно в настройках репозитория.
-- подробности по настройке и troubleshooting: `docs/CI.md`.
+РћРіСЂР°РЅРёС‡РµРЅРёРµ РЅР° С‚РµРєСѓС‰РёР№ РјРѕРјРµРЅС‚:
+- РѕР±СЏР·Р°С‚РµР»СЊРЅС‹Р№ merge gate (branch protection rule) РЅР° GitHub РЅСѓР¶РЅРѕ РІРєР»СЋС‡Р°С‚СЊ РѕС‚РґРµР»СЊРЅРѕ РІ РЅР°СЃС‚СЂРѕР№РєР°С… СЂРµРїРѕР·РёС‚РѕСЂРёСЏ.
+- РїРѕРґСЂРѕР±РЅРѕСЃС‚Рё РїРѕ РЅР°СЃС‚СЂРѕР№РєРµ Рё troubleshooting: `docs/CI.md`.
 
 ---
 
 ## Render Runtime Architecture (2026-04-07)
 
-Server export now runs as **split services**:
 
 - `backend web`:
-  - принимает `POST /api/render` и пишет job в `render_jobs` со статусом `queued`
-  - отдаёт статус/список jobs/скачивание
-  - не выполняет тяжёлый рендер
-- `backend render worker` (`backend/src/render/workerService.ts`):
-  - читает очередь из БД
-  - берёт `queued` jobs, переводит в `processing`
-  - запускает рендер в child-process
-  - пишет `progress/status/error/outputPath` в БД
+  - РѕС‚РґР°С‘С‚ СЃС‚Р°С‚СѓСЃ/СЃРїРёСЃРѕРє jobs/СЃРєР°С‡РёРІР°РЅРёРµ
+  - РЅРµ РІС‹РїРѕР»РЅСЏРµС‚ С‚СЏР¶С‘Р»С‹Р№ СЂРµРЅРґРµСЂ
+  - С‡РёС‚Р°РµС‚ РѕС‡РµСЂРµРґСЊ РёР· Р‘Р”
+  - Р±РµСЂС‘С‚ `queued` jobs, РїРµСЂРµРІРѕРґРёС‚ РІ `processing`
+  - Р·Р°РїСѓСЃРєР°РµС‚ СЂРµРЅРґРµСЂ РІ child-process
+  - РїРёС€РµС‚ `progress/status/error/outputPath` РІ Р‘Р”
 
-Это убирает зависимость от in-memory queue в web-процессе и делает jobs восстанавливаемыми после перезапуска.
+Р­С‚Рѕ СѓР±РёСЂР°РµС‚ Р·Р°РІРёСЃРёРјРѕСЃС‚СЊ РѕС‚ in-memory queue РІ web-РїСЂРѕС†РµСЃСЃРµ Рё РґРµР»Р°РµС‚ jobs РІРѕСЃСЃС‚Р°РЅР°РІР»РёРІР°РµРјС‹РјРё РїРѕСЃР»Рµ РїРµСЂРµР·Р°РїСѓСЃРєР°.
 
 ---
 
-## Server Render Preflight (2026-04-09)
 
-Перед постановкой server export в очередь теперь выполняется **preflight-проверка**. Её цель — не допускать конфигурации, которые с высокой вероятностью уронят render child по памяти/нагрузке и закончатся retry/quarantine.
 
-### Что делает preflight
+### Р§С‚Рѕ РґРµР»Р°РµС‚ preflight
 
 1. **Frontend**
-   - получает публичные `renderPreflight` capabilities через `GET /api/config`
-   - показывает warning в блоке экспорта ещё до клика
-   - не использует preflight как жёсткий стоп: это advisory-подсказка до отправки запроса
+   - РїРѕРєР°Р·С‹РІР°РµС‚ warning РІ Р±Р»РѕРєРµ СЌРєСЃРїРѕСЂС‚Р° РµС‰С‘ РґРѕ РєР»РёРєР°
+   - РЅРµ РёСЃРїРѕР»СЊР·СѓРµС‚ preflight РєР°Рє Р¶С‘СЃС‚РєРёР№ СЃС‚РѕРї: СЌС‚Рѕ advisory-РїРѕРґСЃРєР°Р·РєР° РґРѕ РѕС‚РїСЂР°РІРєРё Р·Р°РїСЂРѕСЃР°
 
 2. **Backend**
-   - после загрузки multipart-а сам определяет длительность аудио через `ffmpeg -i`
-   - если в export заданы `От` / `До`, сначала нормализует диапазон через `shared/renderRange.ts`, затем считает preflight и итоговую длительность уже по выбранному куску
-   - считает тот же preflight на сервере (результат сейчас **не используется** для отказа в постановке job — см. комментарий в `routes.ts`: preflight advisory)
-   - жёсткие ограничения (разрешение, FPS, битрейт и т.д.) берутся из активной render policy и из `parseSettings()` при `POST /api/render`; отдельного кода `RENDER_PREFLIGHT_BLOCKED` нет
+   - РїРѕСЃР»Рµ Р·Р°РіСЂСѓР·РєРё multipart-Р° СЃР°Рј РѕРїСЂРµРґРµР»СЏРµС‚ РґР»РёС‚РµР»СЊРЅРѕСЃС‚СЊ Р°СѓРґРёРѕ С‡РµСЂРµР· `ffmpeg -i`
+   - РµСЃР»Рё РІ export Р·Р°РґР°РЅС‹ `РћС‚` / `Р”Рѕ`, СЃРЅР°С‡Р°Р»Р° РЅРѕСЂРјР°Р»РёР·СѓРµС‚ РґРёР°РїР°Р·РѕРЅ С‡РµСЂРµР· `shared/renderRange.ts`, Р·Р°С‚РµРј СЃС‡РёС‚Р°РµС‚ preflight Рё РёС‚РѕРіРѕРІСѓСЋ РґР»РёС‚РµР»СЊРЅРѕСЃС‚СЊ СѓР¶Рµ РїРѕ РІС‹Р±СЂР°РЅРЅРѕРјСѓ РєСѓСЃРєСѓ
+   - СЃС‡РёС‚Р°РµС‚ С‚РѕС‚ Р¶Рµ preflight РЅР° СЃРµСЂРІРµСЂРµ (СЂРµР·СѓР»СЊС‚Р°С‚ СЃРµР№С‡Р°СЃ **РЅРµ РёСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ** РґР»СЏ РѕС‚РєР°Р·Р° РІ РїРѕСЃС‚Р°РЅРѕРІРєРµ job вЂ” СЃРј. РєРѕРјРјРµРЅС‚Р°СЂРёР№ РІ `routes.ts`: preflight advisory)
 
-### Где лежит логика
+### Р“РґРµ Р»РµР¶РёС‚ Р»РѕРіРёРєР°
 
-- Общая формула и типы: `shared/renderPreflight.ts`
-- Выбор server tier по ресурсам/override: `backend/src/render/preflightCapabilities.ts`
-- Публичная отдача capabilities: `backend/src/index.ts` → `GET /api/config`
-- Финальная проверка перед `db.insert(renderJobs)`: `backend/src/render/routes.ts`
-- UI warning/блокировка кнопки: `frontend/src/components/ExportPanel.tsx`
+- РџСѓР±Р»РёС‡РЅР°СЏ РѕС‚РґР°С‡Р° capabilities: `backend/src/index.ts` в†’ `GET /api/config`
+- UI warning/Р±Р»РѕРєРёСЂРѕРІРєР° РєРЅРѕРїРєРё: `frontend/src/components/ExportPanel.tsx`
 
-### Как считается "тяжесть" экспорта
+### РљР°Рє СЃС‡РёС‚Р°РµС‚СЃСЏ "С‚СЏР¶РµСЃС‚СЊ" СЌРєСЃРїРѕСЂС‚Р°
 
-Preflight **не пытается точно предсказать usage RAM/CPU**. Вместо этого он считает консервативный `complexityScore`:
+Preflight **РЅРµ РїС‹С‚Р°РµС‚СЃСЏ С‚РѕС‡РЅРѕ РїСЂРµРґСЃРєР°Р·Р°С‚СЊ usage RAM/CPU**. Р’РјРµСЃС‚Рѕ СЌС‚РѕРіРѕ РѕРЅ СЃС‡РёС‚Р°РµС‚ РєРѕРЅСЃРµСЂРІР°С‚РёРІРЅС‹Р№ `complexityScore`:
 
 ```ts
 complexityScore =
@@ -175,183 +160,174 @@ complexityScore =
   / 1_000_000_000
 ```
 
-Где:
+Р“РґРµ:
 
-- `durationSec` — длительность аудио или выбранного export range, если заданы `От` / `До`
-- `fps` — выбранный FPS
-- `width * height` — целевое разрешение
+- `durationSec` вЂ” РґР»РёС‚РµР»СЊРЅРѕСЃС‚СЊ Р°СѓРґРёРѕ РёР»Рё РІС‹Р±СЂР°РЅРЅРѕРіРѕ export range, РµСЃР»Рё Р·Р°РґР°РЅС‹ `РћС‚` / `Р”Рѕ`
+- `fps` вЂ” РІС‹Р±СЂР°РЅРЅС‹Р№ FPS
+- `width * height` вЂ” С†РµР»РµРІРѕРµ СЂР°Р·СЂРµС€РµРЅРёРµ
 - `qualityMultiplier`:
-  - `high` / `auto` → `1`
-  - `ultra` → `4`
-  Причина: server renderer в `ultra` включает supersampling `x2` по ширине и высоте, то есть фактически в `4` раза больше пикселей.
-- `layerMultiplier` — штраф за большое число видимых слоёв сверх базового порога
-- `statefulEffectPenalty` — дополнительный множитель, если есть stateful effects (`fire`, `colorsmoke`, `tunnelribbons`, и т.п.), потому что они дороже по warmup/state handling
+  - `high` / `auto` в†’ `1`
+  - `ultra` в†’ `4`
+- `layerMultiplier` вЂ” С€С‚СЂР°С„ Р·Р° Р±РѕР»СЊС€РѕРµ С‡РёСЃР»Рѕ РІРёРґРёРјС‹С… СЃР»РѕС‘РІ СЃРІРµСЂС… Р±Р°Р·РѕРІРѕРіРѕ РїРѕСЂРѕРіР°
+- `statefulEffectPenalty` вЂ” РґРѕРїРѕР»РЅРёС‚РµР»СЊРЅС‹Р№ РјРЅРѕР¶РёС‚РµР»СЊ, РµСЃР»Рё РµСЃС‚СЊ stateful effects (`fire`, `colorsmoke`, `tunnelribbons`, Рё С‚.Рї.), РїРѕС‚РѕРјСѓ С‡С‚Рѕ РѕРЅРё РґРѕСЂРѕР¶Рµ РїРѕ warmup/state handling
 
-Отдельно есть правило для `120 fps`:
+РћС‚РґРµР»СЊРЅРѕ РµСЃС‚СЊ РїСЂР°РІРёР»Рѕ РґР»СЏ `120 fps`:
 
-- возможность `120 fps` определяется активной render policy (`maxRenderFps` и `allow120FpsHint`)
-- preflight может показывать warning для тяжёлых комбинаций, но это не отдельный backend-stop
+- preflight РјРѕР¶РµС‚ РїРѕРєР°Р·С‹РІР°С‚СЊ warning РґР»СЏ С‚СЏР¶С‘Р»С‹С… РєРѕРјР±РёРЅР°С†РёР№, РЅРѕ СЌС‚Рѕ РЅРµ РѕС‚РґРµР»СЊРЅС‹Р№ backend-stop
 
-### Что такое server tier
+### Р§С‚Рѕ С‚Р°РєРѕРµ server tier
 
-Preflight не раскрывает наружу реальные параметры машины. Вместо этого backend переводит реальный сервер в один из **укрупнённых tier**:
+Preflight РЅРµ СЂР°СЃРєСЂС‹РІР°РµС‚ РЅР°СЂСѓР¶Сѓ СЂРµР°Р»СЊРЅС‹Рµ РїР°СЂР°РјРµС‚СЂС‹ РјР°С€РёРЅС‹. Р’РјРµСЃС‚Рѕ СЌС‚РѕРіРѕ backend РїРµСЂРµРІРѕРґРёС‚ СЂРµР°Р»СЊРЅС‹Р№ СЃРµСЂРІРµСЂ РІ РѕРґРёРЅ РёР· **СѓРєСЂСѓРїРЅС‘РЅРЅС‹С… tier**:
 
 - `baseline`
 - `standard`
 - `high`
 
-Каждому tier соответствует набор безопасных лимитов:
+РљР°Р¶РґРѕРјСѓ tier СЃРѕРѕС‚РІРµС‚СЃС‚РІСѓРµС‚ РЅР°Р±РѕСЂ Р±РµР·РѕРїР°СЃРЅС‹С… Р»РёРјРёС‚РѕРІ:
 
-- разрешён ли `120 fps` (policy hint)
-- какой `maxRecommendedFps`
-- при каком `complexityScore` начинать warning
-- какие рекомендации действуют для `120 fps`
+- СЂР°Р·СЂРµС€С‘РЅ Р»Рё `120 fps` (policy hint)
+- РєР°РєРѕР№ `maxRecommendedFps`
+- РїСЂРё РєР°РєРѕРј `complexityScore` РЅР°С‡РёРЅР°С‚СЊ warning
+- РєР°РєРёРµ СЂРµРєРѕРјРµРЅРґР°С†РёРё РґРµР№СЃС‚РІСѓСЋС‚ РґР»СЏ `120 fps`
 
-По умолчанию tier определяется из ресурсов машины (`os.totalmem()`, `availableParallelism()`), но в production его можно зафиксировать через env:
+РџРѕ СѓРјРѕР»С‡Р°РЅРёСЋ tier РѕРїСЂРµРґРµР»СЏРµС‚СЃСЏ РёР· СЂРµСЃСѓСЂСЃРѕРІ РјР°С€РёРЅС‹ (`os.totalmem()`, `availableParallelism()`), РЅРѕ РІ production РµРіРѕ РјРѕР¶РЅРѕ Р·Р°С„РёРєСЃРёСЂРѕРІР°С‚СЊ С‡РµСЂРµР· env:
 
 ```bash
-RENDER_PREFLIGHT_TIER=baseline|standard|high
 ```
 
-Это нужно, чтобы:
+Р­С‚Рѕ РЅСѓР¶РЅРѕ, С‡С‚РѕР±С‹:
 
-- не светить наружу реальный объём RAM/CPU
-- не привязывать публичный контракт к конкретному железу
-- при необходимости держать политику консервативнее реальных ресурсов
+- РЅРµ СЃРІРµС‚РёС‚СЊ РЅР°СЂСѓР¶Сѓ СЂРµР°Р»СЊРЅС‹Р№ РѕР±СЉС‘Рј RAM/CPU
+- РЅРµ РїСЂРёРІСЏР·С‹РІР°С‚СЊ РїСѓР±Р»РёС‡РЅС‹Р№ РєРѕРЅС‚СЂР°РєС‚ Рє РєРѕРЅРєСЂРµС‚РЅРѕРјСѓ Р¶РµР»РµР·Сѓ
+- РїСЂРё РЅРµРѕР±С…РѕРґРёРјРѕСЃС‚Рё РґРµСЂР¶Р°С‚СЊ РїРѕР»РёС‚РёРєСѓ РєРѕРЅСЃРµСЂРІР°С‚РёРІРЅРµРµ СЂРµР°Р»СЊРЅС‹С… СЂРµСЃСѓСЂСЃРѕРІ
 
-### Почему capabilities можно отдавать клиенту
+### РџРѕС‡РµРјСѓ capabilities РјРѕР¶РЅРѕ РѕС‚РґР°РІР°С‚СЊ РєР»РёРµРЅС‚Сѓ
 
-Клиент получает только **policy-level limits**, а не hardware telemetry. Из `GET /api/config` нельзя узнать:
+РљР»РёРµРЅС‚ РїРѕР»СѓС‡Р°РµС‚ С‚РѕР»СЊРєРѕ **policy-level limits**, Р° РЅРµ hardware telemetry. РР· `GET /api/config` РЅРµР»СЊР·СЏ СѓР·РЅР°С‚СЊ:
 
-- сколько у сервера RAM
-- сколько CPU/ядер
-- текущую загрузку
-- лимиты контейнера/cgroup
+- СЃРєРѕР»СЊРєРѕ Сѓ СЃРµСЂРІРµСЂР° RAM
+- СЃРєРѕР»СЊРєРѕ CPU/СЏРґРµСЂ
+- С‚РµРєСѓС‰СѓСЋ Р·Р°РіСЂСѓР·РєСѓ
+- Р»РёРјРёС‚С‹ РєРѕРЅС‚РµР№РЅРµСЂР°/cgroup
 
-Можно узнать только то, какие render-конфигурации приложение **разрешает** или **не рекомендует**. Это безопасный контракт уровня продукта, а не уровня инфраструктуры.
+РњРѕР¶РЅРѕ СѓР·РЅР°С‚СЊ С‚РѕР»СЊРєРѕ С‚Рѕ, РєР°РєРёРµ render-РєРѕРЅС„РёРіСѓСЂР°С†РёРё РїСЂРёР»РѕР¶РµРЅРёРµ **СЂР°Р·СЂРµС€Р°РµС‚** РёР»Рё **РЅРµ СЂРµРєРѕРјРµРЅРґСѓРµС‚**. Р­С‚Рѕ Р±РµР·РѕРїР°СЃРЅС‹Р№ РєРѕРЅС‚СЂР°РєС‚ СѓСЂРѕРІРЅСЏ РїСЂРѕРґСѓРєС‚Р°, Р° РЅРµ СѓСЂРѕРІРЅСЏ РёРЅС„СЂР°СЃС‚СЂСѓРєС‚СѓСЂС‹.
 
-### Важное ограничение
+### Р’Р°Р¶РЅРѕРµ РѕРіСЂР°РЅРёС‡РµРЅРёРµ
 
-Preflight — это **эвристика для UX-подсказок** на клиенте и зеркальный расчёт на сервере; в текущей политике сервер **не отклоняет** job только из‑за уровня `blocked` в preflight (см. `backend/src/render/routes.ts` после вызова `evaluateServerRenderPreflight`). Это не математическая гарантия. Даже после успешного старта render job может упасть из-за:
 
-- общего давления по памяти от нескольких параллельных job
-- рестарта worker-процесса
-- внешних лимитов хостинга
-- багов в FFmpeg / child-process / renderer
+- РѕР±С‰РµРіРѕ РґР°РІР»РµРЅРёСЏ РїРѕ РїР°РјСЏС‚Рё РѕС‚ РЅРµСЃРєРѕР»СЊРєРёС… РїР°СЂР°Р»Р»РµР»СЊРЅС‹С… job
+- СЂРµСЃС‚Р°СЂС‚Р° worker-РїСЂРѕС†РµСЃСЃР°
+- РІРЅРµС€РЅРёС… Р»РёРјРёС‚РѕРІ С…РѕСЃС‚РёРЅРіР°
+- Р±Р°РіРѕРІ РІ FFmpeg / child-process / renderer
 
-Но после введения preflight система должна гораздо реже доходить до сценария:
+РќРѕ РїРѕСЃР»Рµ РІРІРµРґРµРЅРёСЏ preflight СЃРёСЃС‚РµРјР° РґРѕР»Р¶РЅР° РіРѕСЂР°Р·РґРѕ СЂРµР¶Рµ РґРѕС…РѕРґРёС‚СЊ РґРѕ СЃС†РµРЅР°СЂРёСЏ:
 
 `retry -> retry -> SIGKILL -> QUARANTINED_MAX_RETRIES`
 
 ---
 
-## Три контекста рендеринга
+## РўСЂРё РєРѕРЅС‚РµРєСЃС‚Р° СЂРµРЅРґРµСЂРёРЅРіР°
 
-Это главный архитектурный факт проекта. Один и тот же кадр рендерится тремя разными способами — все три должны давать одинаковый результат:
+Р­С‚Рѕ РіР»Р°РІРЅС‹Р№ Р°СЂС…РёС‚РµРєС‚СѓСЂРЅС‹Р№ С„Р°РєС‚ РїСЂРѕРµРєС‚Р°. РћРґРёРЅ Рё С‚РѕС‚ Р¶Рµ РєР°РґСЂ СЂРµРЅРґРµСЂРёС‚СЃСЏ С‚СЂРµРјСЏ СЂР°Р·РЅС‹РјРё СЃРїРѕСЃРѕР±Р°РјРё вЂ” РІСЃРµ С‚СЂРё РґРѕР»Р¶РЅС‹ РґР°РІР°С‚СЊ РѕРґРёРЅР°РєРѕРІС‹Р№ СЂРµР·СѓР»СЊС‚Р°С‚:
 
-| Контекст | Файл | Canvas API | Где запускается |
+| РљРѕРЅС‚РµРєСЃС‚ | Р¤Р°Р№Р» | Canvas API | Р“РґРµ Р·Р°РїСѓСЃРєР°РµС‚СЃСЏ |
 |---|---|---|---|
-| **Live preview** | `frontend/src/visualizer/VisualizerEngine.ts` | `CanvasRenderingContext2D` | RAF на main thread |
-| **Локальная запись** | `frontend/src/visualizer/VisualizerWorker.ts` | `OffscreenCanvasRenderingContext2D` | Web Worker |
-| **Серверный экспорт** | `backend/src/render/renderer.ts` | `SKRSContext2D` (@napi-rs/canvas) | Node.js процесс |
+| **Live preview** | `frontend/src/visualizer/VisualizerEngine.ts` | `CanvasRenderingContext2D` | RAF РЅР° main thread |
+| **Р›РѕРєР°Р»СЊРЅР°СЏ Р·Р°РїРёСЃСЊ** | `frontend/src/visualizer/VisualizerWorker.ts` | `OffscreenCanvasRenderingContext2D` | Web Worker |
 
-Есть ещё четвёртый — **`frontend/src/offline/OfflineRenderWorker.ts`** — WebCodecs экспорт (Chrome 94+, без сервера).
+Р•СЃС‚СЊ РµС‰С‘ С‡РµС‚РІС‘СЂС‚С‹Р№ вЂ” **`frontend/src/offline/OfflineRenderWorker.ts`** вЂ” WebCodecs СЌРєСЃРїРѕСЂС‚ (Chrome 94+, Р±РµР· СЃРµСЂРІРµСЂР°).
 
-**Ключевое следствие:** если что-то работает в превью, но ломается в экспорте — искать нужно в `routes.ts` или `renderer.ts`. Если работает в браузере, но не на сервере — скорее всего шрифт не зарегистрирован.
+**РљР»СЋС‡РµРІРѕРµ СЃР»РµРґСЃС‚РІРёРµ:** РµСЃР»Рё С‡С‚Рѕ-С‚Рѕ СЂР°Р±РѕС‚Р°РµС‚ РІ РїСЂРµРІСЊСЋ, РЅРѕ Р»РѕРјР°РµС‚СЃСЏ РІ СЌРєСЃРїРѕСЂС‚Рµ вЂ” РёСЃРєР°С‚СЊ РЅСѓР¶РЅРѕ РІ `routes.ts` РёР»Рё `renderer.ts`. Р•СЃР»Рё СЂР°Р±РѕС‚Р°РµС‚ РІ Р±СЂР°СѓР·РµСЂРµ, РЅРѕ РЅРµ РЅР° СЃРµСЂРІРµСЂРµ вЂ” СЃРєРѕСЂРµРµ РІСЃРµРіРѕ С€СЂРёС„С‚ РЅРµ Р·Р°СЂРµРіРёСЃС‚СЂРёСЂРѕРІР°РЅ.
 
 ---
 
-## Критически важно: правило «7 мест» при добавлении поля в Layer
+## РљСЂРёС‚РёС‡РµСЃРєРё РІР°Р¶РЅРѕ: РїСЂР°РІРёР»Рѕ В«7 РјРµСЃС‚В» РїСЂРё РґРѕР±Р°РІР»РµРЅРёРё РїРѕР»СЏ РІ Layer
 
-Это задокументировано в `CLAUDE.md` (корень проекта), здесь — суть.
+Р­С‚Рѕ Р·Р°РґРѕРєСѓРјРµРЅС‚РёСЂРѕРІР°РЅРѕ РІ `CLAUDE.md` (РєРѕСЂРµРЅСЊ РїСЂРѕРµРєС‚Р°), Р·РґРµСЃСЊ вЂ” СЃСѓС‚СЊ.
 
-Когда добавляешь новое поле в интерфейс `Layer`, его нужно прописать в **7 местах**. Пропуск любого из них — **молчаливая поломка**: поле теряется, ошибок нет.
+РљРѕРіРґР° РґРѕР±Р°РІР»СЏРµС€СЊ РЅРѕРІРѕРµ РїРѕР»Рµ РІ РёРЅС‚РµСЂС„РµР№СЃ `Layer`, РµРіРѕ РЅСѓР¶РЅРѕ РїСЂРѕРїРёСЃР°С‚СЊ РІ **7 РјРµСЃС‚Р°С…**. РџСЂРѕРїСѓСЃРє Р»СЋР±РѕРіРѕ РёР· РЅРёС… вЂ” **РјРѕР»С‡Р°Р»РёРІР°СЏ РїРѕР»РѕРјРєР°**: РїРѕР»Рµ С‚РµСЂСЏРµС‚СЃСЏ, РѕС€РёР±РѕРє РЅРµС‚.
 
 ```
-[ ] frontend/src/api/client.ts              — Layer интерфейс (frontend source of truth)
-[ ] backend/src/render/types.ts             — зеркальный Layer интерфейс
-[ ] backend/src/render/routes.ts            — parseSettings() ← ГЛАВНАЯ ЛОВУШКА
-[ ] frontend/src/visualizer/VisualizerEngine.ts    — использование в drawText/render
-[ ] frontend/src/visualizer/VisualizerWorker.ts    — то же для Worker
-[ ] backend/src/render/renderer.ts                 — то же для сервера
-[ ] frontend/src/offline/OfflineRenderWorker.ts    — то же для WebCodecs
-[ ] frontend/src/components/Sidebar.tsx     — UI (если поле пользовательское)
-[ ] frontend/src/i18n/index.tsx             — переводы (если пользовательское)
+[ ] frontend/src/api/client.ts              вЂ” Layer РёРЅС‚РµСЂС„РµР№СЃ (frontend source of truth)
+[ ] frontend/src/visualizer/VisualizerEngine.ts    вЂ” РёСЃРїРѕР»СЊР·РѕРІР°РЅРёРµ РІ drawText/render
+[ ] frontend/src/visualizer/VisualizerWorker.ts    вЂ” С‚Рѕ Р¶Рµ РґР»СЏ Worker
+[ ] frontend/src/offline/OfflineRenderWorker.ts    вЂ” С‚Рѕ Р¶Рµ РґР»СЏ WebCodecs
+[ ] frontend/src/components/Sidebar.tsx     вЂ” UI (РµСЃР»Рё РїРѕР»Рµ РїРѕР»СЊР·РѕРІР°С‚РµР»СЊСЃРєРѕРµ)
+[ ] frontend/src/i18n/index.tsx             вЂ” РїРµСЂРµРІРѕРґС‹ (РµСЃР»Рё РїРѕР»СЊР·РѕРІР°С‚РµР»СЊСЃРєРѕРµ)
 ```
 
-### Почему `routes.ts` — главная ловушка
+### РџРѕС‡РµРјСѓ `routes.ts` вЂ” РіР»Р°РІРЅР°СЏ Р»РѕРІСѓС€РєР°
 
-`parseSettings()` в `backend/src/render/routes.ts` **не делает spread** входящего JSON. Она реконструирует каждый объект слоя поле за полем вручную:
 
 ```typescript
-// Пример из routes.ts:
+// РџСЂРёРјРµСЂ РёР· routes.ts:
 if (l.layerType === 'text') {
   return {
     ...base,
     text: typeof l.text === 'string' ? l.text : '',
     fontFamily: typeof l.fontFamily === 'string' ? l.fontFamily : 'Arial',
-    // ... каждое поле ЯВНО
+    // ... РєР°Р¶РґРѕРµ РїРѕР»Рµ РЇР’РќРћ
   };
 }
 ```
 
-Это намеренная защитная санитизация входных данных (валидация типов без cast). Но цена — любое поле, не упомянутое здесь явно, **исчезает бесследно** до того, как попадёт в рендерер. Никакого предупреждения нет.
+Р­С‚Рѕ РЅР°РјРµСЂРµРЅРЅР°СЏ Р·Р°С‰РёС‚РЅР°СЏ СЃР°РЅРёС‚РёР·Р°С†РёСЏ РІС…РѕРґРЅС‹С… РґР°РЅРЅС‹С… (РІР°Р»РёРґР°С†РёСЏ С‚РёРїРѕРІ Р±РµР· cast). РќРѕ С†РµРЅР° вЂ” Р»СЋР±РѕРµ РїРѕР»Рµ, РЅРµ СѓРїРѕРјСЏРЅСѓС‚РѕРµ Р·РґРµСЃСЊ СЏРІРЅРѕ, **РёСЃС‡РµР·Р°РµС‚ Р±РµСЃСЃР»РµРґРЅРѕ** РґРѕ С‚РѕРіРѕ, РєР°Рє РїРѕРїР°РґС‘С‚ РІ СЂРµРЅРґРµСЂРµСЂ. РќРёРєР°РєРѕРіРѕ РїСЂРµРґСѓРїСЂРµР¶РґРµРЅРёСЏ РЅРµС‚.
 
 ---
 
-## Система эффектов
+## РЎРёСЃС‚РµРјР° СЌС„С„РµРєС‚РѕРІ
 
-**Единственный источник правды:** `shared/effects/registry.ts`
+**Р•РґРёРЅСЃС‚РІРµРЅРЅС‹Р№ РёСЃС‚РѕС‡РЅРёРє РїСЂР°РІРґС‹:** `shared/effects/registry.ts`
 
-Чтобы добавить новый эффект, достаточно:
-1. Создать `shared/effects/MyEffect.ts` (наследник `BaseEffect`)
-2. Добавить одну запись в `EFFECT_REGISTRY` в `registry.ts`
+Р§С‚РѕР±С‹ РґРѕР±Р°РІРёС‚СЊ РЅРѕРІС‹Р№ СЌС„С„РµРєС‚, РґРѕСЃС‚Р°С‚РѕС‡РЅРѕ:
+1. РЎРѕР·РґР°С‚СЊ `shared/effects/MyEffect.ts` (РЅР°СЃР»РµРґРЅРёРє `BaseEffect`)
+2. Р”РѕР±Р°РІРёС‚СЊ РѕРґРЅСѓ Р·Р°РїРёСЃСЊ РІ `EFFECT_REGISTRY` РІ `registry.ts`
 
-Всё остальное (типы, UI, backend-валидация, список в `/api/config`) вытекает автоматически.
+Р’СЃС‘ РѕСЃС‚Р°Р»СЊРЅРѕРµ (С‚РёРїС‹, UI, backend-РІР°Р»РёРґР°С†РёСЏ, СЃРїРёСЃРѕРє РІ `/api/config`) РІС‹С‚РµРєР°РµС‚ Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё.
 
-**Типы эффектов:**
+**РўРёРїС‹ СЌС„С„РµРєС‚РѕРІ:**
 
-- **Stateless** — только метод `draw()`. Чистая функция `(AudioData, ctx) → void`.
-- **Stateful** — плюс методы `tick()`, `getState()`, `setState()`. Нужны для частиц и персистентных анимаций. Сервер использует их для предварительной симуляции, чтобы не было "швов" между чанками рендера.
+- **Stateless** вЂ” С‚РѕР»СЊРєРѕ РјРµС‚РѕРґ `draw()`. Р§РёСЃС‚Р°СЏ С„СѓРЅРєС†РёСЏ `(AudioData, ctx) в†’ void`.
+- **Stateful** вЂ” РїР»СЋСЃ РјРµС‚РѕРґС‹ `tick()`, `getState()`, `setState()`. РќСѓР¶РЅС‹ РґР»СЏ С‡Р°СЃС‚РёС† Рё РїРµСЂСЃРёСЃС‚РµРЅС‚РЅС‹С… Р°РЅРёРјР°С†РёР№. РЎРµСЂРІРµСЂ РёСЃРїРѕР»СЊР·СѓРµС‚ РёС… РґР»СЏ РїСЂРµРґРІР°СЂРёС‚РµР»СЊРЅРѕР№ СЃРёРјСѓР»СЏС†РёРё, С‡С‚РѕР±С‹ РЅРµ Р±С‹Р»Рѕ "С€РІРѕРІ" РјРµР¶РґСѓ С‡Р°РЅРєР°РјРё СЂРµРЅРґРµСЂР°.
 
-**Параметры эффекта:** если в записи реестра есть поле `params` со схемой — UI автоматически генерирует слайдеры/переключатели/колорпикеры. Ничего руками не надо.
+**РџР°СЂР°РјРµС‚СЂС‹ СЌС„С„РµРєС‚Р°:** РµСЃР»Рё РІ Р·Р°РїРёСЃРё СЂРµРµСЃС‚СЂР° РµСЃС‚СЊ РїРѕР»Рµ `params` СЃРѕ СЃС…РµРјРѕР№ вЂ” UI Р°РІС‚РѕРјР°С‚РёС‡РµСЃРєРё РіРµРЅРµСЂРёСЂСѓРµС‚ СЃР»Р°Р№РґРµСЂС‹/РїРµСЂРµРєР»СЋС‡Р°С‚РµР»Рё/РєРѕР»РѕСЂРїРёРєРµСЂС‹. РќРёС‡РµРіРѕ СЂСѓРєР°РјРё РЅРµ РЅР°РґРѕ.
 
 ---
 
-## AudioData — что приходит в эффект
+## AudioData вЂ” С‡С‚Рѕ РїСЂРёС…РѕРґРёС‚ РІ СЌС„С„РµРєС‚
 
-Общий интерфейс из `shared/audioData.ts`. ~40 полей, ключевые:
+РћР±С‰РёР№ РёРЅС‚РµСЂС„РµР№СЃ РёР· `shared/audioData.ts`. ~40 РїРѕР»РµР№, РєР»СЋС‡РµРІС‹Рµ:
 
 ```
-frequencies[...]   — FFT по bin-ам, 0–1; сырой спектр
-octaveBands[30]    — 30 полос 1/3 октавы, 20 Hz – 20 kHz; основной спектр для новых музыкальных эффектов
-waveform[256]      — осциллограмма, -1…1
-bass, mid, treble  — частотные полосы 0–1
-subBass            — 20–60 Hz (удар бочки)
-presence           — 2–5 kHz (вокал, гитара)
-spectralCentroid   — центр тяжести спектра
-spectralFlux       — скорость изменения спектра
-energy             — RMS громкость
-energySmoothed     — медленный RMS (~200 ms)
-isBeat             — boolean (обнаружен удар)
-bpm                — BPM (приблизительный)
-beatStrength       — сила удара 0–1
-beatPhase          — фаза внутри удара 0–1
-timeSinceLastBeat  — ms с последнего удара
+frequencies[...]   вЂ” FFT РїРѕ bin-Р°Рј, 0вЂ“1; СЃС‹СЂРѕР№ СЃРїРµРєС‚СЂ
+octaveBands[30]    вЂ” 30 РїРѕР»РѕСЃ 1/3 РѕРєС‚Р°РІС‹, 20 Hz вЂ“ 20 kHz; РѕСЃРЅРѕРІРЅРѕР№ СЃРїРµРєС‚СЂ РґР»СЏ РЅРѕРІС‹С… РјСѓР·С‹РєР°Р»СЊРЅС‹С… СЌС„С„РµРєС‚РѕРІ
+waveform[256]      вЂ” РѕСЃС†РёР»Р»РѕРіСЂР°РјРјР°, -1вЂ¦1
+bass, mid, treble  вЂ” С‡Р°СЃС‚РѕС‚РЅС‹Рµ РїРѕР»РѕСЃС‹ 0вЂ“1
+subBass            вЂ” 20вЂ“60 Hz (СѓРґР°СЂ Р±РѕС‡РєРё)
+presence           вЂ” 2вЂ“5 kHz (РІРѕРєР°Р», РіРёС‚Р°СЂР°)
+spectralCentroid   вЂ” С†РµРЅС‚СЂ С‚СЏР¶РµСЃС‚Рё СЃРїРµРєС‚СЂР°
+spectralFlux       вЂ” СЃРєРѕСЂРѕСЃС‚СЊ РёР·РјРµРЅРµРЅРёСЏ СЃРїРµРєС‚СЂР°
+energy             вЂ” RMS РіСЂРѕРјРєРѕСЃС‚СЊ
+energySmoothed     вЂ” РјРµРґР»РµРЅРЅС‹Р№ RMS (~200 ms)
+isBeat             вЂ” boolean (РѕР±РЅР°СЂСѓР¶РµРЅ СѓРґР°СЂ)
+bpm                вЂ” BPM (РїСЂРёР±Р»РёР·РёС‚РµР»СЊРЅС‹Р№)
+beatStrength       вЂ” СЃРёР»Р° СѓРґР°СЂР° 0вЂ“1
+beatPhase          вЂ” С„Р°Р·Р° РІРЅСѓС‚СЂРё СѓРґР°СЂР° 0вЂ“1
+timeSinceLastBeat  вЂ” ms СЃ РїРѕСЃР»РµРґРЅРµРіРѕ СѓРґР°СЂР°
 ```
 
-- `octaveBands` и `frequencies` приходят в каждый эффект одновременно.
-- Для новых спектральных эффектов по умолчанию используй `octaveBands`.
-- `frequencies` оставляй только там, где реально нужна детализация по FFT-bin-ам.
-- `layerSensitivity`, `layerSmoothing` и `spectrumCommon` / `effectSpectrumCommon` применяются в общем preprocessing до вызова `draw()`.
+- `octaveBands` Рё `frequencies` РїСЂРёС…РѕРґСЏС‚ РІ РєР°Р¶РґС‹Р№ СЌС„С„РµРєС‚ РѕРґРЅРѕРІСЂРµРјРµРЅРЅРѕ.
+- Р”Р»СЏ РЅРѕРІС‹С… СЃРїРµРєС‚СЂР°Р»СЊРЅС‹С… СЌС„С„РµРєС‚РѕРІ РїРѕ СѓРјРѕР»С‡Р°РЅРёСЋ РёСЃРїРѕР»СЊР·СѓР№ `octaveBands`.
+- `frequencies` РѕСЃС‚Р°РІР»СЏР№ С‚РѕР»СЊРєРѕ С‚Р°Рј, РіРґРµ СЂРµР°Р»СЊРЅРѕ РЅСѓР¶РЅР° РґРµС‚Р°Р»РёР·Р°С†РёСЏ РїРѕ FFT-bin-Р°Рј.
+- `layerSensitivity`, `layerSmoothing` Рё `spectrumCommon` / `effectSpectrumCommon` РїСЂРёРјРµРЅСЏСЋС‚СЃСЏ РІ РѕР±С‰РµРј preprocessing РґРѕ РІС‹Р·РѕРІР° `draw()`.
 
 ---
 
-## Шрифты — тонкости
+## РЁСЂРёС„С‚С‹ вЂ” С‚РѕРЅРєРѕСЃС‚Рё
 
 ### Frontend (main thread + Worker)
 
-Загружаются через `FontFace` API:
+Р—Р°РіСЂСѓР¶Р°СЋС‚СЃСЏ С‡РµСЂРµР· `FontFace` API:
 ```typescript
 const font = new FontFace(familyName, `url(${url})`);
 await font.load();
@@ -359,44 +335,43 @@ document.fonts.add(font);   // main thread
 self.fonts.add(font);       // worker
 ```
 
-**Google Fonts:** CSS возвращает несколько `@font-face` блоков (кириллица, латиница и т.д.). Нужно всегда брать блок `/* latin */` через `parseWoff2Url()` — иначе неправильные глифы.
+**Google Fonts:** CSS РІРѕР·РІСЂР°С‰Р°РµС‚ РЅРµСЃРєРѕР»СЊРєРѕ `@font-face` Р±Р»РѕРєРѕРІ (РєРёСЂРёР»Р»РёС†Р°, Р»Р°С‚РёРЅРёС†Р° Рё С‚.Рґ.). РќСѓР¶РЅРѕ РІСЃРµРіРґР° Р±СЂР°С‚СЊ Р±Р»РѕРє `/* latin */` С‡РµСЂРµР· `parseWoff2Url()` вЂ” РёРЅР°С‡Рµ РЅРµРїСЂР°РІРёР»СЊРЅС‹Рµ РіР»РёС„С‹.
 
-### Сервер
+### РЎРµСЂРІРµСЂ
 
 ```typescript
-// ПРАВИЛЬНО:
+// РџР РђР’РР›Р¬РќРћ:
 GlobalFonts.register(buffer, familyName);
 
-// НЕПРАВИЛЬНО (метод не существует в установленной версии):
+// РќР•РџР РђР’РР›Р¬РќРћ (РјРµС‚РѕРґ РЅРµ СЃСѓС‰РµСЃС‚РІСѓРµС‚ РІ СѓСЃС‚Р°РЅРѕРІР»РµРЅРЅРѕР№ РІРµСЂСЃРёРё):
 GlobalFonts.registerFromData(buffer, { family: familyName });
 ```
 
-Регистрация — в `backend/src/render/fonts.ts` → `preloadFonts()`.
 
 ---
 
-## Слои — поля и типы
+## РЎР»РѕРё вЂ” РїРѕР»СЏ Рё С‚РёРїС‹
 
-### Общие для всех слоёв
+### РћР±С‰РёРµ РґР»СЏ РІСЃРµС… СЃР»РѕС‘РІ
 
-`id`, `visible`, `opacity` (0–1), `blendMode` (`source-over`/`screen`/`lighter`/`multiply`), `transform` (rotation, mirrorX/Y, offsetX/Y, scale, scaleX, scaleY), `cropLeft/Right/Top/Bottom` (0–1).
+`id`, `visible`, `opacity` (0вЂ“1), `blendMode` (`source-over`/`screen`/`lighter`/`multiply`), `transform` (rotation, mirrorX/Y, offsetX/Y, scale, scaleX, scaleY), `cropLeft/Right/Top/Bottom` (0вЂ“1).
 
 ### Effect layer (`layerType: 'effect'`)
 
-`effect` (EffectName), `palette` (имя), `customPalette` (hex[]).
+`effect` (EffectName), `palette` (РёРјСЏ), `customPalette` (hex[]).
 
 ### Image layer (`layerType: 'image'`)
 
-`imageDataUrl` — либо base64, либо `/api/projects/:id/images/:file` (сервер резолвит сам).
+`imageDataUrl` вЂ” Р»РёР±Рѕ base64, Р»РёР±Рѕ `/api/projects/:id/images/:file` (СЃРµСЂРІРµСЂ СЂРµР·РѕР»РІРёС‚ СЃР°Рј).
 `imageName`, `fit` (`contain`/`cover`/`fill`/`none`), `pulse` (boolean), `pulseIntensity`.
 
 ### Text layer (`layerType: 'text'`)
 
-`text`, `fontFamily`, `fontSize` (в «1080p-единицах»), `fontWeight`, `fontStyle`, `textColor`, `textDecoration`, `textStrokeEnabled`, `textStrokeColor`, `textStrokeOpacity`, `textStrokeWidth`, `textAlign`, `pulse`, `pulseIntensity`.
+`text`, `fontFamily`, `fontSize` (РІ В«1080p-РµРґРёРЅРёС†Р°С…В»), `fontWeight`, `fontStyle`, `textColor`, `textDecoration`, `textStrokeEnabled`, `textStrokeColor`, `textStrokeOpacity`, `textStrokeWidth`, `textAlign`, `pulse`, `pulseIntensity`.
 
 ### Shape layer (`layerType: 'shape'`)
 
-`shapeKind`, `shapeStyle` (render mode, цвета, непрозрачности, толщина), `shapeGeometry` (width/height/cornerRadius/sides/lineCap), `shapeRepeat` (single/repeat + grid/radial + параметры распределения), `shapeAudio` (`pulseMode`, `pulseAmount`).
+`shapeKind`, `shapeStyle` (render mode, С†РІРµС‚Р°, РЅРµРїСЂРѕР·СЂР°С‡РЅРѕСЃС‚Рё, С‚РѕР»С‰РёРЅР°), `shapeGeometry` (width/height/cornerRadius/sides/lineCap), `shapeRepeat` (single/repeat + grid/radial + РїР°СЂР°РјРµС‚СЂС‹ СЂР°СЃРїСЂРµРґРµР»РµРЅРёСЏ), `shapeAudio` (`pulseMode`, `pulseAmount`).
 
 ---
 
@@ -406,200 +381,186 @@ GlobalFonts.registerFromData(buffer, { family: familyName });
 
 `POST /register`, `POST /login`, `POST /logout`, `POST /refresh`, `GET /me`
 
-Cookie-based (httpOnly refresh token + short-lived access token в теле ответа).
+Cookie-based (httpOnly refresh token + short-lived access token РІ С‚РµР»Рµ РѕС‚РІРµС‚Р°).
 
-### Projects (`/api/projects/*`, требуют auth)
+### Projects (`/api/projects/*`, С‚СЂРµР±СѓСЋС‚ auth)
 
-`GET /`, `POST /`, `GET /:id`, `PUT /:id`, `DELETE /:id`, `POST /:id/audio`, `GET /demo` (без auth)
+`GET /`, `POST /`, `GET /:id`, `PUT /:id`, `DELETE /:id`, `POST /:id/audio`, `GET /demo` (Р±РµР· auth)
 
-Ограничения:
-- `POST /api/projects` возвращает `429` + `errorCode: PROJECT_QUOTA_EXCEEDED`, если достигнут лимит `MAX_PROJECTS_PER_USER`.
+РћРіСЂР°РЅРёС‡РµРЅРёСЏ:
+- `POST /api/projects` РІРѕР·РІСЂР°С‰Р°РµС‚ `429` + `errorCode: PROJECT_QUOTA_EXCEEDED`, РµСЃР»Рё РґРѕСЃС‚РёРіРЅСѓС‚ Р»РёРјРёС‚ `MAX_PROJECTS_PER_USER`.
 
-### Render (`/api/render/*`)
 
-`POST /` — создать задание (multipart: `audio`, `settings`, optional `projectId`)
-`GET /` — список render jobs пользователя (включая `projectName`, `thumbnailUrl`, `outputExpiresAt`, `errorCode`, `retryCount`)
-`GET /:jobId` — статус (`queued`/`processing`/`done`/`error`/`cancelled`, прогресс 0–100%, `errorCode`, `retryCount`)
-`GET /:jobId/download` — скачать MP4
-`GET /:jobId/thumbnail` — скачать миниатюру рендера (jpeg)
-`DELETE /:jobId/output` — удалить только output-файл (job остаётся в истории)
-`DELETE /:jobId` — отменить queued/processing job
+`POST /` вЂ” СЃРѕР·РґР°С‚СЊ Р·Р°РґР°РЅРёРµ (multipart: `audio`, `settings`, optional `projectId`)
+`GET /:jobId` вЂ” СЃС‚Р°С‚СѓСЃ (`queued`/`processing`/`done`/`error`/`cancelled`, РїСЂРѕРіСЂРµСЃСЃ 0вЂ“100%, `errorCode`, `retryCount`)
+`GET /:jobId/download` вЂ” СЃРєР°С‡Р°С‚СЊ MP4
+`GET /:jobId/thumbnail` вЂ” СЃРєР°С‡Р°С‚СЊ РјРёРЅРёР°С‚СЋСЂСѓ СЂРµРЅРґРµСЂР° (jpeg)
+`DELETE /:jobId/output` вЂ” СѓРґР°Р»РёС‚СЊ С‚РѕР»СЊРєРѕ output-С„Р°Р№Р» (job РѕСЃС‚Р°С‘С‚СЃСЏ РІ РёСЃС‚РѕСЂРёРё)
+`DELETE /:jobId` вЂ” РѕС‚РјРµРЅРёС‚СЊ queued/processing job
 
-Ограничения и надежность:
-- `POST /api/render` возвращает `429` с:
-  - `errorCode: RENDER_QUEUE_LIMIT_EXCEEDED` при превышении queued-лимита
-  - `errorCode: RENDER_ACTIVE_LIMIT_EXCEEDED` при превышении active-лимита
-- На уровне воркера включены retry + quarantine:
-  - число повторов: `MAX_RENDER_RETRIES`
-  - после исчерпания попыток job переводится в `error` с `errorCode: QUARANTINED_MAX_RETRIES`
-- Для клиента теперь доступны операционные коды ошибок (например, `RENDER_FFMPEG_FAILED`, `RENDER_OOM`, `USER_CANCELLED`).
+РћРіСЂР°РЅРёС‡РµРЅРёСЏ Рё РЅР°РґРµР¶РЅРѕСЃС‚СЊ:
+- РќР° СѓСЂРѕРІРЅРµ РІРѕСЂРєРµСЂР° РІРєР»СЋС‡РµРЅС‹ retry + quarantine:
+  - РїРѕСЃР»Рµ РёСЃС‡РµСЂРїР°РЅРёСЏ РїРѕРїС‹С‚РѕРє job РїРµСЂРµРІРѕРґРёС‚СЃСЏ РІ `error` СЃ `errorCode: QUARANTINED_MAX_RETRIES`
 
-### Прочее
+### РџСЂРѕС‡РµРµ
 
-`GET /api/config` — список палитр и эффектов
-`GET /api/health` — `{ ok: true }`
-`GET /api/readiness` — readiness-проверки (DB, writable dirs, ffmpeg, worker heartbeat)
+`GET /api/config` вЂ” СЃРїРёСЃРѕРє РїР°Р»РёС‚СЂ Рё СЌС„С„РµРєС‚РѕРІ
+`GET /api/health` вЂ” `{ ok: true }`
+`GET /api/readiness` вЂ” readiness-РїСЂРѕРІРµСЂРєРё (DB, writable dirs, ffmpeg, worker heartbeat)
 
 ---
 
-## Сомнительные решения — разбор
+## РЎРѕРјРЅРёС‚РµР»СЊРЅС‹Рµ СЂРµС€РµРЅРёСЏ вЂ” СЂР°Р·Р±РѕСЂ
 
-Ниже перечислены места, которые при беглом прочтении кода кажутся странными, но имеют причину.
+РќРёР¶Рµ РїРµСЂРµС‡РёСЃР»РµРЅС‹ РјРµСЃС‚Р°, РєРѕС‚РѕСЂС‹Рµ РїСЂРё Р±РµРіР»РѕРј РїСЂРѕС‡С‚РµРЅРёРё РєРѕРґР° РєР°Р¶СѓС‚СЃСЏ СЃС‚СЂР°РЅРЅС‹РјРё, РЅРѕ РёРјРµСЋС‚ РїСЂРёС‡РёРЅСѓ.
 
-### 1. `parseSettings()` реконструирует каждое поле вручную
+### 1. `parseSettings()` СЂРµРєРѕРЅСЃС‚СЂСѓРёСЂСѓРµС‚ РєР°Р¶РґРѕРµ РїРѕР»Рµ РІСЂСѓС‡РЅСѓСЋ
 
-**Где:** `backend/src/render/routes.ts`
 
-**Выглядит как:** излишняя многословность — можно было сделать `{ ...l }`.
+**Р’С‹РіР»СЏРґРёС‚ РєР°Рє:** РёР·Р»РёС€РЅСЏСЏ РјРЅРѕРіРѕСЃР»РѕРІРЅРѕСЃС‚СЊ вЂ” РјРѕР¶РЅРѕ Р±С‹Р»Рѕ СЃРґРµР»Р°С‚СЊ `{ ...l }`.
 
-**Причина:** это намеренная защита от инъекции мусора из пользовательского JSON. `typeof l.field === 'string' ? l.field : 'default'` — реальная валидация с fallback без exceptions. Если убрать и сделать spread, сломанный или злонамеренный payload может передать на рендеринг что угодно.
+**РџСЂРёС‡РёРЅР°:** СЌС‚Рѕ РЅР°РјРµСЂРµРЅРЅР°СЏ Р·Р°С‰РёС‚Р° РѕС‚ РёРЅСЉРµРєС†РёРё РјСѓСЃРѕСЂР° РёР· РїРѕР»СЊР·РѕРІР°С‚РµР»СЊСЃРєРѕРіРѕ JSON. `typeof l.field === 'string' ? l.field : 'default'` вЂ” СЂРµР°Р»СЊРЅР°СЏ РІР°Р»РёРґР°С†РёСЏ СЃ fallback Р±РµР· exceptions. Р•СЃР»Рё СѓР±СЂР°С‚СЊ Рё СЃРґРµР»Р°С‚СЊ spread, СЃР»РѕРјР°РЅРЅС‹Р№ РёР»Рё Р·Р»РѕРЅР°РјРµСЂРµРЅРЅС‹Р№ payload РјРѕР¶РµС‚ РїРµСЂРµРґР°С‚СЊ РЅР° СЂРµРЅРґРµСЂРёРЅРі С‡С‚Рѕ СѓРіРѕРґРЅРѕ.
 
-**Побочный эффект:** новые поля нужно добавлять сюда явно. Это ловушка для разработчика — см. раздел «7 мест» выше.
-
----
-
-### 2. Три (четыре) независимые копии рендер-логики
-
-**Где:** `VisualizerEngine`, `VisualizerWorker`, `OfflineRenderWorker`, `renderer.ts`
-
-**Выглядит как:** нарушение DRY, потенциальный рассинхрон.
-
-**Причина:** Canvas API в этих контекстах принципиально разные (`CanvasRenderingContext2D` / `OffscreenCanvasRenderingContext2D` / `SKRSContext2D`). Полная абстракция над всеми тремя привела бы к сложной фабрике или огромному количеству conditional code. Текущее решение — явный код в каждом контексте с минимальным shared кодом в `shared/renderUtils.ts`.
-
-**Риск:** при изменении логики рендеринга нужно синхронизировать вручную. Если в одном контексте появился фикс, в остальных его тоже надо применить.
+**РџРѕР±РѕС‡РЅС‹Р№ СЌС„С„РµРєС‚:** РЅРѕРІС‹Рµ РїРѕР»СЏ РЅСѓР¶РЅРѕ РґРѕР±Р°РІР»СЏС‚СЊ СЃСЋРґР° СЏРІРЅРѕ. Р­С‚Рѕ Р»РѕРІСѓС€РєР° РґР»СЏ СЂР°Р·СЂР°Р±РѕС‚С‡РёРєР° вЂ” СЃРј. СЂР°Р·РґРµР» В«7 РјРµСЃС‚В» РІС‹С€Рµ.
 
 ---
 
-### 3. Pulse + crop: отдельный pre-baked canvas
+### 2. РўСЂРё (С‡РµС‚С‹СЂРµ) РЅРµР·Р°РІРёСЃРёРјС‹Рµ РєРѕРїРёРё СЂРµРЅРґРµСЂ-Р»РѕРіРёРєРё
 
-**Где:** логика пульсации с crop во всех рендер-контекстах
+**Р“РґРµ:** `VisualizerEngine`, `VisualizerWorker`, `OfflineRenderWorker`, `renderer.ts`
 
-**Выглядит как:** оверинжиниринг — рисуем слой дважды?
+**Р’С‹РіР»СЏРґРёС‚ РєР°Рє:** РЅР°СЂСѓС€РµРЅРёРµ DRY, РїРѕС‚РµРЅС†РёР°Р»СЊРЅС‹Р№ СЂР°СЃСЃРёРЅС…СЂРѕРЅ.
 
-**Причина:** CSS-трансформации (scale при pulse) и clip-path (crop) плохо компонуются в Canvas 2D API. При совместном применении появляются визуальные артефакты (обрезка выходит за пределы). Решение — предварительно рендерить элемент на OffscreenCanvas без масштаба, а потом применять scale уже к готовому битмапу.
+**РџСЂРёС‡РёРЅР°:** Canvas API РІ СЌС‚РёС… РєРѕРЅС‚РµРєСЃС‚Р°С… РїСЂРёРЅС†РёРїРёР°Р»СЊРЅРѕ СЂР°Р·РЅС‹Рµ (`CanvasRenderingContext2D` / `OffscreenCanvasRenderingContext2D` / `SKRSContext2D`). РџРѕР»РЅР°СЏ Р°Р±СЃС‚СЂР°РєС†РёСЏ РЅР°Рґ РІСЃРµРјРё С‚СЂРµРјСЏ РїСЂРёРІРµР»Р° Р±С‹ Рє СЃР»РѕР¶РЅРѕР№ С„Р°Р±СЂРёРєРµ РёР»Рё РѕРіСЂРѕРјРЅРѕРјСѓ РєРѕР»РёС‡РµСЃС‚РІСѓ conditional code. РўРµРєСѓС‰РµРµ СЂРµС€РµРЅРёРµ вЂ” СЏРІРЅС‹Р№ РєРѕРґ РІ РєР°Р¶РґРѕРј РєРѕРЅС‚РµРєСЃС‚Рµ СЃ РјРёРЅРёРјР°Р»СЊРЅС‹Рј shared РєРѕРґРѕРј РІ `shared/renderUtils.ts`.
 
----
-
-### 4. Per-layer кэш предыдущего AudioData для сглаживания
-
-**Где:** рендер-контексты, логика `layerSmoothing` / `layerSensitivity`
-
-**Выглядит как:** глобальный state в render loop — тяжело тестировать.
-
-**Причина:** `layerSmoothing` позволяет каждому слою сглаживать аудиосигнал независимо. Для сглаживания нужно помнить предыдущее значение. Альтернатива (глобальное сглаживание для всех слоёв) была бы менее гибкой.
+**Р РёСЃРє:** РїСЂРё РёР·РјРµРЅРµРЅРёРё Р»РѕРіРёРєРё СЂРµРЅРґРµСЂРёРЅРіР° РЅСѓР¶РЅРѕ СЃРёРЅС…СЂРѕРЅРёР·РёСЂРѕРІР°С‚СЊ РІСЂСѓС‡РЅСѓСЋ. Р•СЃР»Рё РІ РѕРґРЅРѕРј РєРѕРЅС‚РµРєСЃС‚Рµ РїРѕСЏРІРёР»СЃСЏ С„РёРєСЃ, РІ РѕСЃС‚Р°Р»СЊРЅС‹С… РµРіРѕ С‚РѕР¶Рµ РЅР°РґРѕ РїСЂРёРјРµРЅРёС‚СЊ.
 
 ---
 
-### 5. `imageDataUrl` — и base64 и URL одновременно
+### 3. Pulse + crop: РѕС‚РґРµР»СЊРЅС‹Р№ pre-baked canvas
 
-**Где:** `Layer.imageDataUrl` в типах, обработка в `renderer.ts`
+**Р“РґРµ:** Р»РѕРіРёРєР° РїСѓР»СЊСЃР°С†РёРё СЃ crop РІРѕ РІСЃРµС… СЂРµРЅРґРµСЂ-РєРѕРЅС‚РµРєСЃС‚Р°С…
 
-**Выглядит как:** поле должно содержать одно — либо data URL, либо путь к файлу, но не оба.
+**Р’С‹РіР»СЏРґРёС‚ РєР°Рє:** РѕРІРµСЂРёРЅР¶РёРЅРёСЂРёРЅРі вЂ” СЂРёСЃСѓРµРј СЃР»РѕР№ РґРІР°Р¶РґС‹?
 
-**Причина:** исторически изображения сохранялись как base64 inline в настройках проекта. Потом появился серверный Upload API. Чтобы не ломать старые проекты, поле осталось одним, а `routes.ts` → `resolveProjectImagePath()` в runtime определяет, что это такое, и конвертирует.
-
----
-
-### 6. `App.tsx` — всё ещё крупный orchestrator (~1300 строк)
-
-**Где:** `frontend/src/App.tsx`
-
-**Выглядит как:** всё ещё высокий уровень связности, но уже не "всё в одном".
-
-**Статус на май 2026:** из `App.tsx` уже вынесены:
-- `useRenderAndRecording` — серверный экспорт, локальный export, recording toggle и сборка `renderSettings`
-- `shared/renderRange.ts` — общая нормализация optional `От` / `До` для local/server export
-- `useVisualHistory` — debounced snapshots, `isDirty`, `undo/redo`, reset после внешней загрузки состояния
-- `render/exportOptions.ts` — типы `ExportResolution`/`RecordFps` и таблицы битрейтов/разрешений
-- `layers/layerFactories.ts` — фабрики `createDefaultEffectLayer` и `createLayerByType` (включая `shape`)
-
-**Причина остаточной сложности:** аудио/рендер/UI по-прежнему сильно связаны по времени и side effects. Следующий безопасный шаг — выделять группами (routing/project loading, autosave/history, layer mutations), не ломая синхронизацию с worker и audio engine.
+**РџСЂРёС‡РёРЅР°:** CSS-С‚СЂР°РЅСЃС„РѕСЂРјР°С†РёРё (scale РїСЂРё pulse) Рё clip-path (crop) РїР»РѕС…Рѕ РєРѕРјРїРѕРЅСѓСЋС‚СЃСЏ РІ Canvas 2D API. РџСЂРё СЃРѕРІРјРµСЃС‚РЅРѕРј РїСЂРёРјРµРЅРµРЅРёРё РїРѕСЏРІР»СЏСЋС‚СЃСЏ РІРёР·СѓР°Р»СЊРЅС‹Рµ Р°СЂС‚РµС„Р°РєС‚С‹ (РѕР±СЂРµР·РєР° РІС‹С…РѕРґРёС‚ Р·Р° РїСЂРµРґРµР»С‹). Р РµС€РµРЅРёРµ вЂ” РїСЂРµРґРІР°СЂРёС‚РµР»СЊРЅРѕ СЂРµРЅРґРµСЂРёС‚СЊ СЌР»РµРјРµРЅС‚ РЅР° OffscreenCanvas Р±РµР· РјР°СЃС€С‚Р°Р±Р°, Р° РїРѕС‚РѕРј РїСЂРёРјРµРЅСЏС‚СЊ scale СѓР¶Рµ Рє РіРѕС‚РѕРІРѕРјСѓ Р±РёС‚РјР°РїСѓ.
 
 ---
 
-### 7. `GlobalFonts.register` вместо `registerFromData`
+### 4. Per-layer РєСЌС€ РїСЂРµРґС‹РґСѓС‰РµРіРѕ AudioData РґР»СЏ СЃРіР»Р°Р¶РёРІР°РЅРёСЏ
 
-**Где:** `backend/src/render/fonts.ts`
+**Р“РґРµ:** СЂРµРЅРґРµСЂ-РєРѕРЅС‚РµРєСЃС‚С‹, Р»РѕРіРёРєР° `layerSmoothing` / `layerSensitivity`
 
-**Выглядит как:** нестандартный API.
+**Р’С‹РіР»СЏРґРёС‚ РєР°Рє:** РіР»РѕР±Р°Р»СЊРЅС‹Р№ state РІ render loop вЂ” С‚СЏР¶РµР»Рѕ С‚РµСЃС‚РёСЂРѕРІР°С‚СЊ.
 
-**Причина:** `registerFromData` не существует в установленной версии `@napi-rs/canvas`. Это не ошибка — это единственный рабочий метод.
+**РџСЂРёС‡РёРЅР°:** `layerSmoothing` РїРѕР·РІРѕР»СЏРµС‚ РєР°Р¶РґРѕРјСѓ СЃР»РѕСЋ СЃРіР»Р°Р¶РёРІР°С‚СЊ Р°СѓРґРёРѕСЃРёРіРЅР°Р» РЅРµР·Р°РІРёСЃРёРјРѕ. Р”Р»СЏ СЃРіР»Р°Р¶РёРІР°РЅРёСЏ РЅСѓР¶РЅРѕ РїРѕРјРЅРёС‚СЊ РїСЂРµРґС‹РґСѓС‰РµРµ Р·РЅР°С‡РµРЅРёРµ. РђР»СЊС‚РµСЂРЅР°С‚РёРІР° (РіР»РѕР±Р°Р»СЊРЅРѕРµ СЃРіР»Р°Р¶РёРІР°РЅРёРµ РґР»СЏ РІСЃРµС… СЃР»РѕС‘РІ) Р±С‹Р»Р° Р±С‹ РјРµРЅРµРµ РіРёР±РєРѕР№.
 
 ---
 
-## Текущий статус (май 2026)
+### 5. `imageDataUrl` вЂ” Рё base64 Рё URL РѕРґРЅРѕРІСЂРµРјРµРЅРЅРѕ
 
-### Готово
+**Р“РґРµ:** `Layer.imageDataUrl` РІ С‚РёРїР°С…, РѕР±СЂР°Р±РѕС‚РєР° РІ `renderer.ts`
 
-- Регистрация / вход / верификация email / сброс пароля / удаление аккаунта
-- Слои: `effect`, `image`, `text`, `shape`, `spectrum` — с трансформами, crop, blend mode (где применимо)
-- В реестре **16** эффектов (`shared/effects/registry.ts`); для обычного пользователя в пикере **13** (без `adminOnly`: `testeffect`, `audiofields`, `renderdiagnostics`); 6 встроенных палитр + custom palette
-- 4 темы UI, 2 языка (EN/RU, ~540 ключей в `i18n/index.tsx`)
-- Живой превью (RAF), локальный WebM-экспорт (WebCodecs), серверный MP4-экспорт
-- Optional partial render через поля `От` / `До` для local/server export; поддерживаются форматы секунд, `m:ss`, `h:mm:ss`
-- Страница `/app?tab=renders`: история рендеров, скачивание, удаление файла, срок хранения
-- Undo/Redo (50 шагов), autosave, drag-and-drop сортировка слоёв
+**Р’С‹РіР»СЏРґРёС‚ РєР°Рє:** РїРѕР»Рµ РґРѕР»Р¶РЅРѕ СЃРѕРґРµСЂР¶Р°С‚СЊ РѕРґРЅРѕ вЂ” Р»РёР±Рѕ data URL, Р»РёР±Рѕ РїСѓС‚СЊ Рє С„Р°Р№Р»Сѓ, РЅРѕ РЅРµ РѕР±Р°.
+
+**РџСЂРёС‡РёРЅР°:** РёСЃС‚РѕСЂРёС‡РµСЃРєРё РёР·РѕР±СЂР°Р¶РµРЅРёСЏ СЃРѕС…СЂР°РЅСЏР»РёСЃСЊ РєР°Рє base64 inline РІ РЅР°СЃС‚СЂРѕР№РєР°С… РїСЂРѕРµРєС‚Р°. РџРѕС‚РѕРј РїРѕСЏРІРёР»СЃСЏ СЃРµСЂРІРµСЂРЅС‹Р№ Upload API. Р§С‚РѕР±С‹ РЅРµ Р»РѕРјР°С‚СЊ СЃС‚Р°СЂС‹Рµ РїСЂРѕРµРєС‚С‹, РїРѕР»Рµ РѕСЃС‚Р°Р»РѕСЃСЊ РѕРґРЅРёРј, Р° `routes.ts` в†’ `resolveProjectImagePath()` РІ runtime РѕРїСЂРµРґРµР»СЏРµС‚, С‡С‚Рѕ СЌС‚Рѕ С‚Р°РєРѕРµ, Рё РєРѕРЅРІРµСЂС‚РёСЂСѓРµС‚.
+
+---
+
+### 6. `App.tsx` вЂ” РІСЃС‘ РµС‰С‘ РєСЂСѓРїРЅС‹Р№ orchestrator (~1300 СЃС‚СЂРѕРє)
+
+**Р“РґРµ:** `frontend/src/App.tsx`
+
+**Р’С‹РіР»СЏРґРёС‚ РєР°Рє:** РІСЃС‘ РµС‰С‘ РІС‹СЃРѕРєРёР№ СѓСЂРѕРІРµРЅСЊ СЃРІСЏР·РЅРѕСЃС‚Рё, РЅРѕ СѓР¶Рµ РЅРµ "РІСЃС‘ РІ РѕРґРЅРѕРј".
+
+**РЎС‚Р°С‚СѓСЃ РЅР° РјР°Р№ 2026:** РёР· `App.tsx` СѓР¶Рµ РІС‹РЅРµСЃРµРЅС‹:
+- `useRenderAndRecording` вЂ” СЃРµСЂРІРµСЂРЅС‹Р№ СЌРєСЃРїРѕСЂС‚, Р»РѕРєР°Р»СЊРЅС‹Р№ export, recording toggle Рё СЃР±РѕСЂРєР° `renderSettings`
+- `useVisualHistory` вЂ” debounced snapshots, `isDirty`, `undo/redo`, reset РїРѕСЃР»Рµ РІРЅРµС€РЅРµР№ Р·Р°РіСЂСѓР·РєРё СЃРѕСЃС‚РѕСЏРЅРёСЏ
+- `render/exportOptions.ts` вЂ” С‚РёРїС‹ `ExportResolution`/`RecordFps` Рё С‚Р°Р±Р»РёС†С‹ Р±РёС‚СЂРµР№С‚РѕРІ/СЂР°Р·СЂРµС€РµРЅРёР№
+- `layers/layerFactories.ts` вЂ” С„Р°Р±СЂРёРєРё `createDefaultEffectLayer` Рё `createLayerByType` (РІРєР»СЋС‡Р°СЏ `shape`)
+
+**РџСЂРёС‡РёРЅР° РѕСЃС‚Р°С‚РѕС‡РЅРѕР№ СЃР»РѕР¶РЅРѕСЃС‚Рё:** Р°СѓРґРёРѕ/СЂРµРЅРґРµСЂ/UI РїРѕ-РїСЂРµР¶РЅРµРјСѓ СЃРёР»СЊРЅРѕ СЃРІСЏР·Р°РЅС‹ РїРѕ РІСЂРµРјРµРЅРё Рё side effects. РЎР»РµРґСѓСЋС‰РёР№ Р±РµР·РѕРїР°СЃРЅС‹Р№ С€Р°Рі вЂ” РІС‹РґРµР»СЏС‚СЊ РіСЂСѓРїРїР°РјРё (routing/project loading, autosave/history, layer mutations), РЅРµ Р»РѕРјР°СЏ СЃРёРЅС…СЂРѕРЅРёР·Р°С†РёСЋ СЃ worker Рё audio engine.
+
+---
+
+### 7. `GlobalFonts.register` РІРјРµСЃС‚Рѕ `registerFromData`
+
+
+**Р’С‹РіР»СЏРґРёС‚ РєР°Рє:** РЅРµСЃС‚Р°РЅРґР°СЂС‚РЅС‹Р№ API.
+
+
+---
+
+## РўРµРєСѓС‰РёР№ СЃС‚Р°С‚СѓСЃ (РјР°Р№ 2026)
+
+### Р“РѕС‚РѕРІРѕ
+
+- Р РµРіРёСЃС‚СЂР°С†РёСЏ / РІС…РѕРґ / РІРµСЂРёС„РёРєР°С†РёСЏ email / СЃР±СЂРѕСЃ РїР°СЂРѕР»СЏ / СѓРґР°Р»РµРЅРёРµ Р°РєРєР°СѓРЅС‚Р°
+- РЎР»РѕРё: `effect`, `image`, `text`, `shape`, `spectrum` вЂ” СЃ С‚СЂР°РЅСЃС„РѕСЂРјР°РјРё, crop, blend mode (РіРґРµ РїСЂРёРјРµРЅРёРјРѕ)
+- Р’ СЂРµРµСЃС‚СЂРµ **16** СЌС„С„РµРєС‚РѕРІ (`shared/effects/registry.ts`); РґР»СЏ РѕР±С‹С‡РЅРѕРіРѕ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ РІ РїРёРєРµСЂРµ **13** (Р±РµР· `adminOnly`: `testeffect`, `audiofields`, `renderdiagnostics`); 6 РІСЃС‚СЂРѕРµРЅРЅС‹С… РїР°Р»РёС‚СЂ + custom palette
+- 4 С‚РµРјС‹ UI, 2 СЏР·С‹РєР° (EN/RU, ~540 РєР»СЋС‡РµР№ РІ `i18n/index.tsx`)
+- Р–РёРІРѕР№ РїСЂРµРІСЊСЋ (RAF), Р»РѕРєР°Р»СЊРЅС‹Р№ WebM-СЌРєСЃРїРѕСЂС‚ (WebCodecs), СЃРµСЂРІРµСЂРЅС‹Р№ MP4-СЌРєСЃРїРѕСЂС‚
+- РЎС‚СЂР°РЅРёС†Р° `/app?tab=renders`: РёСЃС‚РѕСЂРёСЏ СЂРµРЅРґРµСЂРѕРІ, СЃРєР°С‡РёРІР°РЅРёРµ, СѓРґР°Р»РµРЅРёРµ С„Р°Р№Р»Р°, СЃСЂРѕРє С…СЂР°РЅРµРЅРёСЏ
+- Undo/Redo (50 С€Р°РіРѕРІ), autosave, drag-and-drop СЃРѕСЂС‚РёСЂРѕРІРєР° СЃР»РѕС‘РІ
 - Hotkeys: Space, F, R, Ctrl+Z, Ctrl+S
 
-### Не реализовано (приоритетное)
+### РќРµ СЂРµР°Р»РёР·РѕРІР°РЅРѕ (РїСЂРёРѕСЂРёС‚РµС‚РЅРѕРµ)
 
-- CI-friendly e2e/regression-контур (текущий `test:e2e` остаётся ad-hoc)
-- Обязательные `lint` / `typecheck` команды в качестве quality gate
-- Empty state + онбординг туториал
-- Параметры конкретных эффектов (сейчас зашиты в код)
-- Визуальное выделение export range поверх timeline UI
-- MP4 в локальном экспорте (для Safari/iOS)
-- Docker/compose для воспроизводимого локального/staging запуска
+- CI-friendly e2e/regression-РєРѕРЅС‚СѓСЂ (С‚РµРєСѓС‰РёР№ `test:e2e` РѕСЃС‚Р°С‘С‚СЃСЏ ad-hoc)
+- РћР±СЏР·Р°С‚РµР»СЊРЅС‹Рµ `lint` / `typecheck` РєРѕРјР°РЅРґС‹ РІ РєР°С‡РµСЃС‚РІРµ quality gate
+- Empty state + РѕРЅР±РѕСЂРґРёРЅРі С‚СѓС‚РѕСЂРёР°Р»
+- РџР°СЂР°РјРµС‚СЂС‹ РєРѕРЅРєСЂРµС‚РЅС‹С… СЌС„С„РµРєС‚РѕРІ (СЃРµР№С‡Р°СЃ Р·Р°С€РёС‚С‹ РІ РєРѕРґ)
+- Р’РёР·СѓР°Р»СЊРЅРѕРµ РІС‹РґРµР»РµРЅРёРµ export range РїРѕРІРµСЂС… timeline UI
+- MP4 РІ Р»РѕРєР°Р»СЊРЅРѕРј СЌРєСЃРїРѕСЂС‚Рµ (РґР»СЏ Safari/iOS)
+- Docker/compose РґР»СЏ РІРѕСЃРїСЂРѕРёР·РІРѕРґРёРјРѕРіРѕ Р»РѕРєР°Р»СЊРЅРѕРіРѕ/staging Р·Р°РїСѓСЃРєР°
 
-### Отладочные эффекты в production
+### РћС‚Р»Р°РґРѕС‡РЅС‹Рµ СЌС„С„РµРєС‚С‹ РІ production
 
-`testeffect` и `audiofields` видны в пикере эффектов. Их стоит скрыть за флагом `DEV_MODE` до релиза.
+`testeffect` Рё `audiofields` РІРёРґРЅС‹ РІ РїРёРєРµСЂРµ СЌС„С„РµРєС‚РѕРІ. РС… СЃС‚РѕРёС‚ СЃРєСЂС‹С‚СЊ Р·Р° С„Р»Р°РіРѕРј `DEV_MODE` РґРѕ СЂРµР»РёР·Р°.
 
 ---
 
-## Деплой
+## Р”РµРїР»РѕР№
 
-**Нагрузка:** CPU-bound (Skia + FFmpeg). GPU не помогает.
+**РќР°РіСЂСѓР·РєР°:** CPU-bound (Skia + FFmpeg). GPU РЅРµ РїРѕРјРѕРіР°РµС‚.
 
-- Минимум: 4 vCPU, 8 GB RAM
-- Комфортно: 8 vCPU, 16 GB RAM (3–4 параллельных рендера)
-- Рекомендация: Hetzner CPX41 (~€29/мес)
+- РњРёРЅРёРјСѓРј: 4 vCPU, 8 GB RAM
+- РљРѕРјС„РѕСЂС‚РЅРѕ: 8 vCPU, 16 GB RAM (3вЂ“4 РїР°СЂР°Р»Р»РµР»СЊРЅС‹С… СЂРµРЅРґРµСЂР°)
+- Р РµРєРѕРјРµРЅРґР°С†РёСЏ: Hetzner CPX41 (~в‚¬29/РјРµСЃ)
 
-**Чеклист:**
+**Р§РµРєР»РёСЃС‚:**
 
-1. SQLite-файл на персистентном томе
-2. `data/outputs/` очищается по TTL (24 часа после завершения рендера)
+1. SQLite-С„Р°Р№Р» РЅР° РїРµСЂСЃРёСЃС‚РµРЅС‚РЅРѕРј С‚РѕРјРµ
+2. `data/outputs/` РѕС‡РёС‰Р°РµС‚СЃСЏ РїРѕ TTL (24 С‡Р°СЃР° РїРѕСЃР»Рµ Р·Р°РІРµСЂС€РµРЅРёСЏ СЂРµРЅРґРµСЂР°)
 3. Env vars: `JWT_SECRET`, `JWT_REFRESH_SECRET`, `ALLOWED_ORIGINS`, `SMTP_*`
 4. Nginx reverse proxy + SSL
-5. PM2 или systemd для перезапуска
-6. Бэкап SQLite файла (cron)
+5. PM2 РёР»Рё systemd РґР»СЏ РїРµСЂРµР·Р°РїСѓСЃРєР°
+6. Р‘СЌРєР°Рї SQLite С„Р°Р№Р»Р° (cron)
 
 ---
 
-## Частые вопросы
+## Р§Р°СЃС‚С‹Рµ РІРѕРїСЂРѕСЃС‹
 
-**Видео из сервера выглядит иначе, чем превью в браузере?**
-→ Поле слоя, скорее всего, не добавлено в `parseSettings()` (`routes.ts`) — оно теряется до рендерера.
+**Р’РёРґРµРѕ РёР· СЃРµСЂРІРµСЂР° РІС‹РіР»СЏРґРёС‚ РёРЅР°С‡Рµ, С‡РµРј РїСЂРµРІСЊСЋ РІ Р±СЂР°СѓР·РµСЂРµ?**
+в†’ РџРѕР»Рµ СЃР»РѕСЏ, СЃРєРѕСЂРµРµ РІСЃРµРіРѕ, РЅРµ РґРѕР±Р°РІР»РµРЅРѕ РІ `parseSettings()` (`routes.ts`) вЂ” РѕРЅРѕ С‚РµСЂСЏРµС‚СЃСЏ РґРѕ СЂРµРЅРґРµСЂРµСЂР°.
 
-**Текст рендерится нормально в браузере, но на сервере — квадратики?**
-→ Шрифт не зарегистрирован. Проверить `backend/src/render/fonts.ts` → `preloadFonts()`.
+**РўРµРєСЃС‚ СЂРµРЅРґРµСЂРёС‚СЃСЏ РЅРѕСЂРјР°Р»СЊРЅРѕ РІ Р±СЂР°СѓР·РµСЂРµ, РЅРѕ РЅР° СЃРµСЂРІРµСЂРµ вЂ” РєРІР°РґСЂР°С‚РёРєРё?**
 
-**Эффект со швами на стыке чанков при серверном рендере?**
-→ Реализовать `tick()`, `getState()`, `setState()` и пометить `stateful: true` в реестре.
+**Р­С„С„РµРєС‚ СЃРѕ С€РІР°РјРё РЅР° СЃС‚С‹РєРµ С‡Р°РЅРєРѕРІ РїСЂРё СЃРµСЂРІРµСЂРЅРѕРј СЂРµРЅРґРµСЂРµ?**
+в†’ Р РµР°Р»РёР·РѕРІР°С‚СЊ `tick()`, `getState()`, `setState()` Рё РїРѕРјРµС‚РёС‚СЊ `stateful: true` РІ СЂРµРµСЃС‚СЂРµ.
 
-**Слой теряется при серверном экспорте, но виден в превью?**
-→ Скорее всего не добавлено поле в `parseSettings()`. Реже — не используется в `renderer.ts`.
+**РЎР»РѕР№ С‚РµСЂСЏРµС‚СЃСЏ РїСЂРё СЃРµСЂРІРµСЂРЅРѕРј СЌРєСЃРїРѕСЂС‚Рµ, РЅРѕ РІРёРґРµРЅ РІ РїСЂРµРІСЊСЋ?**
+в†’ РЎРєРѕСЂРµРµ РІСЃРµРіРѕ РЅРµ РґРѕР±Р°РІР»РµРЅРѕ РїРѕР»Рµ РІ `parseSettings()`. Р РµР¶Рµ вЂ” РЅРµ РёСЃРїРѕР»СЊР·СѓРµС‚СЃСЏ РІ `renderer.ts`.
 
-**`GlobalFonts.registerFromData` не работает?**
-→ Метода нет в установленной версии. Использовать `GlobalFonts.register(Buffer, familyName)`.
+**`GlobalFonts.registerFromData` РЅРµ СЂР°Р±РѕС‚Р°РµС‚?**
+в†’ РњРµС‚РѕРґР° РЅРµС‚ РІ СѓСЃС‚Р°РЅРѕРІР»РµРЅРЅРѕР№ РІРµСЂСЃРёРё. РСЃРїРѕР»СЊР·РѕРІР°С‚СЊ `GlobalFonts.register(Buffer, familyName)`.
 
 ---
 
-## Дополнение: роли и админ-панель
+## Р”РѕРїРѕР»РЅРµРЅРёРµ: СЂРѕР»Рё Рё Р°РґРјРёРЅ-РїР°РЅРµР»СЊ
 
-В проекте добавлены базовые роли (`user`, `admin`), система банов (временный/навсегда) и admin API/UI для управления пользователями и render policy (сохранение + rollback 5 последних версий).
 
-Быстрый вход:
-- Документация: `docs/ADMIN_ROLES_AND_BANS.md`
+Р‘С‹СЃС‚СЂС‹Р№ РІС…РѕРґ:
+- Р”РѕРєСѓРјРµРЅС‚Р°С†РёСЏ: `docs/ADMIN_ROLES_AND_BANS.md`
 - Backend: `backend/src/admin/routes.ts`, `backend/src/auth/middleware.ts`, `backend/src/auth/routes.ts`
-- Frontend: маршрут **`/admin`** (`frontend/src/pages/AdminPage.tsx`, `frontend/src/pages/app/AdminUsersTab.tsx` и др.) — не вкладка внутри `/app`
+- Frontend: РјР°СЂС€СЂСѓС‚ **`/admin`** (`frontend/src/pages/AdminPage.tsx`, `frontend/src/pages/app/AdminUsersTab.tsx` Рё РґСЂ.) вЂ” РЅРµ РІРєР»Р°РґРєР° РІРЅСѓС‚СЂРё `/app`

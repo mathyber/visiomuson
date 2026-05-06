@@ -1,8 +1,7 @@
-# visiomuson
+﻿# visiomuson
 
 ## Email Verification Requirement
 
-- For regular users, verified email is required before access to projects, renders, and editor routes.
 - While `emailVerified = false`, a regular user is limited to profile and account actions (including resend verification email).
 - Admin users (`role = admin`) are not blocked by unverified email status.
 - Enforcement is done on backend via `requireVerifiedEmail` and mirrored on frontend via route/tab guards.
@@ -11,14 +10,11 @@
 
 - Per-user media quota includes:
   - project media (`audio`, uploaded images, project thumbnails)
-  - rendered files (`output.mp4` and render thumbnails)
-  - reserved bytes for queued/processing renders (`estimatedOutputBytes`)
 - Quota is configured by admin in `Admin -> Storage Policy` (API: `GET/PUT/POST rollback /api/admin/storage-policy`).
 - ENV cap for maximum value: `MAX_STORAGE_BYTES_PER_USER`.
 - User-facing visibility:
   - profile storage block (`/app?tab=profile`) with usage breakdown
   - top warning banner when usage is near/exceeds configured threshold
-- On quota overflow backend returns `429` with `errorCode: STORAGE_QUOTA_EXCEEDED` for uploads and new server renders.
 
 ## Demo Projects (Admin-curated)
 
@@ -31,60 +27,49 @@
   - admin: save updates the source demo project directly.
 
 
-## Запуск
+## Р—Р°РїСѓСЃРє
 
-### В режиме разработки (HMR)
-1. Установить зависимости:
-   - в корне: `npm install`
-   - во фронте: `npm --prefix frontend install`
-   - в бэкенде: `npm --prefix backend install`
-2. Запустить фронт:
+### Р’ СЂРµР¶РёРјРµ СЂР°Р·СЂР°Р±РѕС‚РєРё (HMR)
+1. РЈСЃС‚Р°РЅРѕРІРёС‚СЊ Р·Р°РІРёСЃРёРјРѕСЃС‚Рё:
+   - РІ РєРѕСЂРЅРµ: `npm install`
+   - РІРѕ С„СЂРѕРЅС‚Рµ: `npm --prefix frontend install`
+   - РІ Р±СЌРєРµРЅРґРµ: `npm --prefix backend install`
+2. Р—Р°РїСѓСЃС‚РёС‚СЊ С„СЂРѕРЅС‚:
    - `npm run dev`
-3. В отдельном терминале запустить API (web):
+3. Р’ РѕС‚РґРµР»СЊРЅРѕРј С‚РµСЂРјРёРЅР°Р»Рµ Р·Р°РїСѓСЃС‚РёС‚СЊ API (web):
    - `npm run dev:backend`
-4. В третьем терминале запустить render worker:
-   - `npm run dev:backend:worker`
 
-Фронт будет на `http://localhost:43117`, API на `http://localhost:43119`.
+Р¤СЂРѕРЅС‚ Р±СѓРґРµС‚ РЅР° `http://localhost:43117`, API РЅР° `http://localhost:43119`.
 
-Для server export в dev `POST /api/render` отправляется напрямую в backend (`http://localhost:43119/api/render`), чтобы избежать нестабильных `ECONNRESET` на multipart через Vite proxy.
 
-Можно одной командой (frontend + backend web + backend worker):
 - `npm run dev:all`
 
-### В одном домене (прод/проверка авторизации)
-1. Собрать фронт и бэкенд:
+### Р’ РѕРґРЅРѕРј РґРѕРјРµРЅРµ (РїСЂРѕРґ/РїСЂРѕРІРµСЂРєР° Р°РІС‚РѕСЂРёР·Р°С†РёРё)
+1. РЎРѕР±СЂР°С‚СЊ С„СЂРѕРЅС‚ Рё Р±СЌРєРµРЅРґ:
    - `npm run build:all`
-2. Запустить сервисы:
+2. Р—Р°РїСѓСЃС‚РёС‚СЊ СЃРµСЂРІРёСЃС‹:
    - `npm run start`
 
-Открыть `http://localhost:43119`. Фронт и API будут на одном origin, refresh-cookie работает корректно.
+РћС‚РєСЂС‹С‚СЊ `http://localhost:43119`. Р¤СЂРѕРЅС‚ Рё API Р±СѓРґСѓС‚ РЅР° РѕРґРЅРѕРј origin, refresh-cookie СЂР°Р±РѕС‚Р°РµС‚ РєРѕСЂСЂРµРєС‚РЅРѕ.
 
-`npm run start` запускает два backend-процесса:
+`npm run start` Р·Р°РїСѓСЃРєР°РµС‚ РґРІР° backend-РїСЂРѕС†РµСЃСЃР°:
 - web API/server
-- render worker (обрабатывает очередь рендера из БД)
 
-## Server Render Preflight
 
-Для server export теперь есть двухступенчатый preflight:
-- frontend получает через `GET /api/config` публичные coarse-лимиты server render и заранее предупреждает о рискованной конфигурации
-- backend перед постановкой job в очередь сам проверяет длительность аудио и настройки рендера; если в export заданы `От` / `До`, сначала нормализует выбранный диапазон и считает preflight уже по нему; жёсткие ограничения применяются через active render policy и валидацию `POST /api/render` (без отдельного `RENDER_PREFLIGHT_BLOCKED`)
 
-Опциональный partial render:
-- поля `От` / `До` находятся в блоке export и принимают пустое значение, секунды (`75`), `m:ss` и `h:mm:ss`
-- пустое `От` означает "с начала", пустое `До` — "до конца"
-- для `timelineMode` это не отдельная временная шкала: фильтрация слоёв остаётся в абсолютном времени исходного трека
+РћРїС†РёРѕРЅР°Р»СЊРЅС‹Р№ partial render:
+- РїРѕР»СЏ `РћС‚` / `Р”Рѕ` РЅР°С…РѕРґСЏС‚СЃСЏ РІ Р±Р»РѕРєРµ export Рё РїСЂРёРЅРёРјР°СЋС‚ РїСѓСЃС‚РѕРµ Р·РЅР°С‡РµРЅРёРµ, СЃРµРєСѓРЅРґС‹ (`75`), `m:ss` Рё `h:mm:ss`
+- РїСѓСЃС‚РѕРµ `РћС‚` РѕР·РЅР°С‡Р°РµС‚ "СЃ РЅР°С‡Р°Р»Р°", РїСѓСЃС‚РѕРµ `Р”Рѕ` вЂ” "РґРѕ РєРѕРЅС†Р°"
+- РґР»СЏ `timelineMode` СЌС‚Рѕ РЅРµ РѕС‚РґРµР»СЊРЅР°СЏ РІСЂРµРјРµРЅРЅР°СЏ С€РєР°Р»Р°: С„РёР»СЊС‚СЂР°С†РёСЏ СЃР»РѕС‘РІ РѕСЃС‚Р°С‘С‚СЃСЏ РІ Р°Р±СЃРѕР»СЋС‚РЅРѕРј РІСЂРµРјРµРЅРё РёСЃС…РѕРґРЅРѕРіРѕ С‚СЂРµРєР°
 
-Важно: клиенту не отдаются реальные характеристики сервера вроде RAM/CPU. Наружу публикуются только безопасные product-level лимиты render policy.
 
-## Frontend декомпозиция (актуально)
+## Frontend РґРµРєРѕРјРїРѕР·РёС†РёСЏ (Р°РєС‚СѓР°Р»СЊРЅРѕ)
 
-Крупная логика экспорта/записи вынесена из `App.tsx` в отдельные модули:
-- `frontend/src/hooks/useRenderAndRecording.ts` — server export, local export, recording toggle, `renderSettings`, optional export range
-- `frontend/src/render/exportOptions.ts` — типы и таблицы resolution/bitrate/fps
-- `shared/renderRange.ts` — общая нормализация диапазона `От` / `До` для frontend и backend
-- `frontend/src/layers/layerFactories.ts` — фабрики слоёв (`effect`/`image`/`text`/`shape`)
+РљСЂСѓРїРЅР°СЏ Р»РѕРіРёРєР° СЌРєСЃРїРѕСЂС‚Р°/Р·Р°РїРёСЃРё РІС‹РЅРµСЃРµРЅР° РёР· `App.tsx` РІ РѕС‚РґРµР»СЊРЅС‹Рµ РјРѕРґСѓР»Рё:
+- `frontend/src/render/exportOptions.ts` вЂ” С‚РёРїС‹ Рё С‚Р°Р±Р»РёС†С‹ resolution/bitrate/fps
+- `shared/renderRange.ts` вЂ” РѕР±С‰Р°СЏ РЅРѕСЂРјР°Р»РёР·Р°С†РёСЏ РґРёР°РїР°Р·РѕРЅР° `РћС‚` / `Р”Рѕ` РґР»СЏ frontend Рё backend
+- `frontend/src/layers/layerFactories.ts` вЂ” С„Р°Р±СЂРёРєРё СЃР»РѕС‘РІ (`effect`/`image`/`text`/`shape`)
 
-Локальный WebCodecs export делает context-preserving preroll до `От`, поэтому stateful-эффекты и трейлы на первом экспортируемом кадре не обнуляются.
+Р›РѕРєР°Р»СЊРЅС‹Р№ WebCodecs export РґРµР»Р°РµС‚ context-preserving preroll РґРѕ `РћС‚`, РїРѕСЌС‚РѕРјСѓ stateful-СЌС„С„РµРєС‚С‹ Рё С‚СЂРµР№Р»С‹ РЅР° РїРµСЂРІРѕРј СЌРєСЃРїРѕСЂС‚РёСЂСѓРµРјРѕРј РєР°РґСЂРµ РЅРµ РѕР±РЅСѓР»СЏСЋС‚СЃСЏ.
 
-Это упрощает дальнейшую декомпозицию `App` без изменения поведения UI.
+Р­С‚Рѕ СѓРїСЂРѕС‰Р°РµС‚ РґР°Р»СЊРЅРµР№С€СѓСЋ РґРµРєРѕРјРїРѕР·РёС†РёСЋ `App` Р±РµР· РёР·РјРµРЅРµРЅРёСЏ РїРѕРІРµРґРµРЅРёСЏ UI.

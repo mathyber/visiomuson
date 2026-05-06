@@ -1,20 +1,20 @@
-# Visiomuson: Финальный Runbook Деплоя (проверенный в бою)
+﻿# Visiomuson: Р¤РёРЅР°Р»СЊРЅС‹Р№ Runbook Р”РµРїР»РѕСЏ (РїСЂРѕРІРµСЂРµРЅРЅС‹Р№ РІ Р±РѕСЋ)
 
-Обновлено: 2026-04-08  
-Сценарий: `is*hosting`, Ubuntu 24, домен `visiomuson.com`, backend + worker через `systemd`.
+РћР±РЅРѕРІР»РµРЅРѕ: 2026-04-08  
+РЎС†РµРЅР°СЂРёР№: `is*hosting`, Ubuntu 24, РґРѕРјРµРЅ `visiomuson.com`, backend + worker С‡РµСЂРµР· `systemd`.
 
-Этот файл сделан по итогам реального деплоя с ошибками и фиксам.  
-Ниже только рабочая схема, без теории.
+Р­С‚РѕС‚ С„Р°Р№Р» СЃРґРµР»Р°РЅ РїРѕ РёС‚РѕРіР°Рј СЂРµР°Р»СЊРЅРѕРіРѕ РґРµРїР»РѕСЏ СЃ РѕС€РёР±РєР°РјРё Рё С„РёРєСЃР°Рј.  
+РќРёР¶Рµ С‚РѕР»СЊРєРѕ СЂР°Р±РѕС‡Р°СЏ СЃС…РµРјР°, Р±РµР· С‚РµРѕСЂРёРё.
 
 ---
 
-## 1. Текущая рабочая архитектура
+## 1. РўРµРєСѓС‰Р°СЏ СЂР°Р±РѕС‡Р°СЏ Р°СЂС…РёС‚РµРєС‚СѓСЂР°
 
-1. `backend web` и `backend worker` запускаются как `systemd` сервисы.
-2. Запуск идет из `dist` через `node` (не через `tsx` в проде).
+1. `backend web` Рё `backend worker` Р·Р°РїСѓСЃРєР°СЋС‚СЃСЏ РєР°Рє `systemd` СЃРµСЂРІРёСЃС‹.
+2. Р—Р°РїСѓСЃРє РёРґРµС‚ РёР· `dist` С‡РµСЂРµР· `node` (РЅРµ С‡РµСЂРµР· `tsx` РІ РїСЂРѕРґРµ).
 3. `Nginx`:
-   - отдает фронт (`frontend/dist`) на `/`
-   - проксирует API на `127.0.0.1:43119` для `/api/*`
+   - РѕС‚РґР°РµС‚ С„СЂРѕРЅС‚ (`frontend/dist`) РЅР° `/`
+   - РїСЂРѕРєСЃРёСЂСѓРµС‚ API РЅР° `127.0.0.1:43119` РґР»СЏ `/api/*`
 4. TLS: Let's Encrypt (`certbot`).
 5. Health:
    - `https://visiomuson.com/api/health`
@@ -22,7 +22,7 @@
 
 ---
 
-## 2. One-time setup (если поднимаешь с нуля)
+## 2. One-time setup (РµСЃР»Рё РїРѕРґРЅРёРјР°РµС€СЊ СЃ РЅСѓР»СЏ)
 
 ```bash
 sudo apt update
@@ -34,7 +34,7 @@ sudo mkdir -p /opt/visiomuson/{app,bin,data/{uploads,outputs,backups}}
 sudo chown -R deploy:deploy /opt/visiomuson
 ```
 
-Клонирование:
+РљР»РѕРЅРёСЂРѕРІР°РЅРёРµ:
 ```bash
 cd /opt/visiomuson/app
 git clone git@github.com:mathyber/visiomuson.git .
@@ -42,9 +42,9 @@ git clone git@github.com:mathyber/visiomuson.git .
 
 ---
 
-## 3. Прод-`.env` (backend)
+## 3. РџСЂРѕРґ-`.env` (backend)
 
-Файл: `/opt/visiomuson/app/backend/.env`
+Р¤Р°Р№Р»: `/opt/visiomuson/app/backend/.env`
 
 ```env
 NODE_ENV=production
@@ -54,70 +54,59 @@ JWT_ACCESS_SECRET=REPLACE_ME_LONG_RANDOM
 JWT_REFRESH_SECRET=REPLACE_ME_LONG_RANDOM
 
 UPLOADS_DIR=/opt/visiomuson/data/uploads
-OUTPUTS_DIR=/opt/visiomuson/data/outputs
 DB_PATH=/opt/visiomuson/data/db.sqlite
-FFMPEG_PATH=/usr/bin/ffmpeg
 
 FRONTEND_URL=https://visiomuson.com
 
 MAX_PROJECTS_PER_USER=100
-MAX_QUEUED_RENDER_JOBS_PER_USER=20
-MAX_PROCESSING_RENDER_JOBS_PER_USER=2
-RENDER_WORKER_CONCURRENCY=1
 
-MAX_RENDER_RETRIES=2
-MAX_RENDER_WIDTH=1920
-MAX_RENDER_HEIGHT=1080
-MAX_RENDER_FPS=60
-MAX_RENDER_VIDEO_BITRATE=12000000
 ```
 
-Генерация секретов:
+Р“РµРЅРµСЂР°С†РёСЏ СЃРµРєСЂРµС‚РѕРІ:
 ```bash
 openssl rand -hex 48
 openssl rand -hex 48
 ```
 
-### Как менять `.env` значения на сервере (пошагово)
+### РљР°Рє РјРµРЅСЏС‚СЊ `.env` Р·РЅР°С‡РµРЅРёСЏ РЅР° СЃРµСЂРІРµСЂРµ (РїРѕС€Р°РіРѕРІРѕ)
 
-Файл:
+Р¤Р°Р№Р»:
 
 ```text
 /opt/visiomuson/app/backend/.env
 ```
 
-1. Сделать бэкап перед изменением:
+1. РЎРґРµР»Р°С‚СЊ Р±СЌРєР°Рї РїРµСЂРµРґ РёР·РјРµРЅРµРЅРёРµРј:
 
 ```bash
 cp /opt/visiomuson/app/backend/.env /opt/visiomuson/app/backend/.env.bak.$(date +%F_%H-%M-%S)
 ```
 
-2. Открыть редактор и поменять нужные переменные:
+2. РћС‚РєСЂС‹С‚СЊ СЂРµРґР°РєС‚РѕСЂ Рё РїРѕРјРµРЅСЏС‚СЊ РЅСѓР¶РЅС‹Рµ РїРµСЂРµРјРµРЅРЅС‹Рµ:
 
 ```bash
 nano /opt/visiomuson/app/backend/.env
 ```
 
-3. Быстрый просмотр ключевых переменных после правки:
+3. Р‘С‹СЃС‚СЂС‹Р№ РїСЂРѕСЃРјРѕС‚СЂ РєР»СЋС‡РµРІС‹С… РїРµСЂРµРјРµРЅРЅС‹С… РїРѕСЃР»Рµ РїСЂР°РІРєРё:
 
 ```bash
-grep -E '^(NODE_ENV|PORT|FRONTEND_URL|FFMPEG_PATH|RENDER_WORKER_CONCURRENCY|MAX_RENDER_WIDTH|MAX_RENDER_HEIGHT|MAX_RENDER_FPS|MAX_RENDER_VIDEO_BITRATE|JWT_ACCESS_SECRET|JWT_REFRESH_SECRET)=' /opt/visiomuson/app/backend/.env
 ```
 
-4. Применить изменения:
+4. РџСЂРёРјРµРЅРёС‚СЊ РёР·РјРµРЅРµРЅРёСЏ:
 
 ```bash
 sudo systemctl restart visiomuson-web@deploy visiomuson-worker@deploy
 ```
 
-5. Проверить, что сервис жив после правки:
+5. РџСЂРѕРІРµСЂРёС‚СЊ, С‡С‚Рѕ СЃРµСЂРІРёСЃ Р¶РёРІ РїРѕСЃР»Рµ РїСЂР°РІРєРё:
 
 ```bash
 curl -sS http://127.0.0.1:43119/api/readiness
 curl -sS https://visiomuson.com/api/readiness
 ```
 
-6. Если после правки что-то сломалось, откатиться:
+6. Р•СЃР»Рё РїРѕСЃР»Рµ РїСЂР°РІРєРё С‡С‚Рѕ-С‚Рѕ СЃР»РѕРјР°Р»РѕСЃСЊ, РѕС‚РєР°С‚РёС‚СЊСЃСЏ:
 
 ```bash
 cp /opt/visiomuson/app/backend/.env.bak.<TIMESTAMP> /opt/visiomuson/app/backend/.env
@@ -126,9 +115,9 @@ sudo systemctl restart visiomuson-web@deploy visiomuson-worker@deploy
 
 ---
 
-## 4. Критичный фикс сборки (alias `@shared/*`)
+## 4. РљСЂРёС‚РёС‡РЅС‹Р№ С„РёРєСЃ СЃР±РѕСЂРєРё (alias `@shared/*`)
 
-Чтобы запуск из `dist` работал стабильно, нужен `tsc-alias`.
+Р§С‚РѕР±С‹ Р·Р°РїСѓСЃРє РёР· `dist` СЂР°Р±РѕС‚Р°Р» СЃС‚Р°Р±РёР»СЊРЅРѕ, РЅСѓР¶РµРЅ `tsc-alias`.
 
 ```bash
 cd /opt/visiomuson/app
@@ -136,7 +125,7 @@ npm --prefix backend install -D tsc-alias
 sed -i 's/"build": "tsc"/"build": "tsc \&\& tsc-alias"/' backend/package.json
 ```
 
-Сборка:
+РЎР±РѕСЂРєР°:
 ```bash
 npm ci
 npm --prefix frontend ci
@@ -146,15 +135,14 @@ npm --prefix backend run build
 npm --prefix backend run migrate
 ```
 
-Проверка dist:
+РџСЂРѕРІРµСЂРєР° dist:
 ```bash
 ls -lah /opt/visiomuson/app/backend/dist/backend/src/index.js
-ls -lah /opt/visiomuson/app/backend/dist/backend/src/render/workerService.js
 ```
 
 ---
 
-## 5. Systemd (финальные юниты)
+## 5. Systemd (С„РёРЅР°Р»СЊРЅС‹Рµ СЋРЅРёС‚С‹)
 
 `/etc/systemd/system/visiomuson-web@.service`
 
@@ -181,7 +169,6 @@ WantedBy=multi-user.target
 
 ```ini
 [Unit]
-Description=Visiomuson Render Worker
 After=network.target
 
 [Service]
@@ -189,7 +176,6 @@ Type=simple
 User=%i
 WorkingDirectory=/opt/visiomuson/app/backend
 EnvironmentFile=/opt/visiomuson/app/backend/.env
-ExecStart=/usr/bin/node /opt/visiomuson/app/backend/dist/backend/src/render/workerService.js
 Restart=always
 RestartSec=3
 LimitNOFILE=65535
@@ -198,7 +184,7 @@ LimitNOFILE=65535
 WantedBy=multi-user.target
 ```
 
-Применение:
+РџСЂРёРјРµРЅРµРЅРёРµ:
 ```bash
 sudo systemctl daemon-reload
 sudo systemctl enable --now visiomuson-web@deploy
@@ -209,7 +195,7 @@ sudo systemctl status visiomuson-worker@deploy --no-pager -l
 
 ---
 
-## 6. Nginx (финальный конфиг)
+## 6. Nginx (С„РёРЅР°Р»СЊРЅС‹Р№ РєРѕРЅС„РёРі)
 
 `/etc/nginx/sites-available/visiomuson.conf`
 
@@ -249,7 +235,7 @@ server {
 }
 ```
 
-Применение:
+РџСЂРёРјРµРЅРµРЅРёРµ:
 ```bash
 sudo ln -sf /etc/nginx/sites-available/visiomuson.conf /etc/nginx/sites-enabled/visiomuson.conf
 sudo nginx -t
@@ -264,7 +250,7 @@ sudo certbot --nginx -d visiomuson.com -d www.visiomuson.com --redirect -m you@e
 
 ---
 
-## 7. Проверки после запуска
+## 7. РџСЂРѕРІРµСЂРєРё РїРѕСЃР»Рµ Р·Р°РїСѓСЃРєР°
 
 ```bash
 curl -sS http://127.0.0.1:43119/api/health
@@ -273,11 +259,11 @@ curl -sS https://visiomuson.com/api/health
 curl -sS https://visiomuson.com/api/readiness
 ```
 
-Ожидается `ok: true`.
+РћР¶РёРґР°РµС‚СЃСЏ `ok: true`.
 
 ---
 
-## 8. Деплой одной командой (финальная версия)
+## 8. Р”РµРїР»РѕР№ РѕРґРЅРѕР№ РєРѕРјР°РЅРґРѕР№ (С„РёРЅР°Р»СЊРЅР°СЏ РІРµСЂСЃРёСЏ)
 
 `/opt/visiomuson/bin/deploy.sh`
 
@@ -311,7 +297,7 @@ echo "Deploy OK"
 chmod +x /opt/visiomuson/bin/deploy.sh
 ```
 
-Чтобы не спрашивало пароль на `systemctl`:
+Р§С‚РѕР±С‹ РЅРµ СЃРїСЂР°С€РёРІР°Р»Рѕ РїР°СЂРѕР»СЊ РЅР° `systemctl`:
 ```bash
 echo "deploy ALL=(ALL) NOPASSWD: /bin/systemctl restart visiomuson-web@deploy, /bin/systemctl restart visiomuson-worker@deploy" | sudo tee /etc/sudoers.d/visiomuson-deploy >/dev/null
 sudo chmod 440 /etc/sudoers.d/visiomuson-deploy
@@ -320,9 +306,9 @@ sudo visudo -cf /etc/sudoers.d/visiomuson-deploy
 
 ---
 
-## 9. Лайт-бэкапы (чтобы не засрать диск)
+## 9. Р›Р°Р№С‚-Р±СЌРєР°РїС‹ (С‡С‚РѕР±С‹ РЅРµ Р·Р°СЃСЂР°С‚СЊ РґРёСЃРє)
 
-Текущий режим: раз в неделю, только SQLite, хранить 2 последних.
+РўРµРєСѓС‰РёР№ СЂРµР¶РёРј: СЂР°Р· РІ РЅРµРґРµР»СЋ, С‚РѕР»СЊРєРѕ SQLite, С…СЂР°РЅРёС‚СЊ 2 РїРѕСЃР»РµРґРЅРёС….
 
 ```bash
 cat > /opt/visiomuson/bin/backup-db-lite.sh << 'EOF'
@@ -342,39 +328,38 @@ chmod +x /opt/visiomuson/bin/backup-db-lite.sh
 
 ---
 
-## 10. Частые проблемы и фиксы (уже пойманы)
+## 10. Р§Р°СЃС‚С‹Рµ РїСЂРѕР±Р»РµРјС‹ Рё С„РёРєСЃС‹ (СѓР¶Рµ РїРѕР№РјР°РЅС‹)
 
 1. `MODULE_NOT_FOUND /dist/backend/src/index.js`  
-Причина: неверный путь в `ExecStart`.  
-Фикс: путь должен быть `/opt/visiomuson/app/backend/dist/backend/src/index.js`.
+РџСЂРёС‡РёРЅР°: РЅРµРІРµСЂРЅС‹Р№ РїСѓС‚СЊ РІ `ExecStart`.  
+Р¤РёРєСЃ: РїСѓС‚СЊ РґРѕР»Р¶РµРЅ Р±С‹С‚СЊ `/opt/visiomuson/app/backend/dist/backend/src/index.js`.
 
-2. `ERR_MODULE_NOT_FOUND @shared/...` при запуске `node dist`  
-Причина: alias не переписан после `tsc`.  
-Фикс: `tsc-alias` в build (`tsc && tsc-alias`).
+2. `ERR_MODULE_NOT_FOUND @shared/...` РїСЂРё Р·Р°РїСѓСЃРєРµ `node dist`  
+РџСЂРёС‡РёРЅР°: alias РЅРµ РїРµСЂРµРїРёСЃР°РЅ РїРѕСЃР»Рµ `tsc`.  
+Р¤РёРєСЃ: `tsc-alias` РІ build (`tsc && tsc-alias`).
 
-3. `Cannot find package 'tsx'` / ошибки из `~/.npm/_npx/...`  
-Причина: запуск через `npm exec/npx` в systemd + битый кэш.  
-Фикс: в проде не использовать `tsx` сервисом; запускать `node dist`.
+3. `Cannot find package 'tsx'` / РѕС€РёР±РєРё РёР· `~/.npm/_npx/...`  
+РџСЂРёС‡РёРЅР°: Р·Р°РїСѓСЃРє С‡РµСЂРµР· `npm exec/npx` РІ systemd + Р±РёС‚С‹Р№ РєСЌС€.  
+Р¤РёРєСЃ: РІ РїСЂРѕРґРµ РЅРµ РёСЃРїРѕР»СЊР·РѕРІР°С‚СЊ `tsx` СЃРµСЂРІРёСЃРѕРј; Р·Р°РїСѓСЃРєР°С‚СЊ `node dist`.
 
 4. `readiness: ffmpeg ENOENT`  
-Фикс:
+Р¤РёРєСЃ:
 ```bash
 sudo apt install -y ffmpeg
-sed -i 's|^FFMPEG_PATH=.*|FFMPEG_PATH=/usr/bin/ffmpeg|' /opt/visiomuson/app/backend/.env
 sudo systemctl restart visiomuson-web@deploy visiomuson-worker@deploy
 ```
 
-5. На `/` JSON `Route GET:/ not found`  
-Причина: Nginx проксировал всё в backend, а фронт не отдавался.  
-Фикс: Nginx `root frontend/dist`, `/api` отдельно проксировать.
+5. РќР° `/` JSON `Route GET:/ not found`  
+РџСЂРёС‡РёРЅР°: Nginx РїСЂРѕРєСЃРёСЂРѕРІР°Р» РІСЃС‘ РІ backend, Р° С„СЂРѕРЅС‚ РЅРµ РѕС‚РґР°РІР°Р»СЃСЏ.  
+Р¤РёРєСЃ: Nginx `root frontend/dist`, `/api` РѕС‚РґРµР»СЊРЅРѕ РїСЂРѕРєСЃРёСЂРѕРІР°С‚СЊ.
 
-6. `502 Bad Gateway` сразу после `restart`  
-Причина: backend еще не поднялся.  
-Фикс: подождать 2-3 сек, проверить `journalctl` и `curl 127.0.0.1:43119/api/health`.
+6. `502 Bad Gateway` СЃСЂР°Р·Сѓ РїРѕСЃР»Рµ `restart`  
+РџСЂРёС‡РёРЅР°: backend РµС‰Рµ РЅРµ РїРѕРґРЅСЏР»СЃСЏ.  
+Р¤РёРєСЃ: РїРѕРґРѕР¶РґР°С‚СЊ 2-3 СЃРµРє, РїСЂРѕРІРµСЂРёС‚СЊ `journalctl` Рё `curl 127.0.0.1:43119/api/health`.
 
 ---
 
-## 11. Полезные команды диагностики
+## 11. РџРѕР»РµР·РЅС‹Рµ РєРѕРјР°РЅРґС‹ РґРёР°РіРЅРѕСЃС‚РёРєРё
 
 ```bash
 sudo systemctl status visiomuson-web@deploy --no-pager -l
