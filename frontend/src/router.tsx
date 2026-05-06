@@ -72,10 +72,6 @@ const router = createBrowserRouter([
         element: withSuspense(<App />),
       },
       {
-        path: '/new',
-        element: <Navigate to="/projects/new" replace />,
-      },
-      {
         path: '/guide',
         element: withSuspense(<GuidePage />),
       },
