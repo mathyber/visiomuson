@@ -758,7 +758,7 @@ body {
 
 .sidebar-toggle {
   position: absolute;
-  top: 5px;
+  top: 1px;
   width: 15px;
   height: 25px;
   padding: 0;
@@ -5100,7 +5100,7 @@ p.demo-projects-empty {
 
 .lt__collapse-btn {
   position: absolute;
-  left: 5px;
+  left: 1px;
   top: -15px;
   width: 25px;
   height: 15px;
