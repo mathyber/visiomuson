@@ -11,6 +11,8 @@
     "dev:all": "concurrently \"npm --prefix frontend run dev\" \"npm --prefix backend run dev:web\" \"npm --prefix backend run dev:worker\"",
     "build": "npm --prefix frontend run build",
     "build:all": "npm run build && npm --prefix backend run build",
+    "install:browsers": "playwright install chromium",
+    "install:browsers:linux": "playwright install --with-deps chromium",
     "start": "concurrently \"npm --prefix backend run start:web\" \"npm --prefix backend run start:worker\"",
     "test": "npm run test:smoke",
     "test:e2e": "node tests/auth/auth.spec.mjs",

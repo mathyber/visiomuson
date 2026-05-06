@@ -123,6 +123,15 @@ function browserExecutableCandidates(): string[] {
   ];
 }
 
+function browserInstallHint(): string {
+  return [
+    'Browser renderer requires a Chromium-compatible browser on the server.',
+    'Install the bundled Playwright browser with `npx playwright install chromium`.',
+    'On bare Linux hosts you may need `npx playwright install --with-deps chromium`.',
+    'Alternatively install system Chrome/Chromium and set BROWSER_RENDER_EXECUTABLE_PATH.',
+  ].join(' ');
+}
+
 async function launchChromium(
   chromium: {
     launch: (options: Record<string, unknown>) => Promise<{
@@ -189,7 +198,7 @@ async function launchChromium(
         // Try the next common executable path.
       }
     }
-    throw firstErr;
+    throw new Error(`Browser render unavailable: ${browserInstallHint()} Original error: ${String(firstErr)}`);
   }
 }
 

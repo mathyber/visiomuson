@@ -75,10 +75,16 @@ const NON_RETRIABLE_CODES = new Set([
   'RENDER_OOM',
   'RENDER_IMAGE_NOT_FOUND',
   'RENDER_KILLED',
+  'RENDER_BROWSER_UNAVAILABLE',
 ]);
 
 function classifyErrorCode(errorText: string): string {
   const t = errorText.toLowerCase();
+  if (
+    t.includes('browser render unavailable') ||
+    t.includes('playwright install') ||
+    t.includes('browsertype.launch: executable doesn')
+  ) return 'RENDER_BROWSER_UNAVAILABLE';
   if (t.includes('sigkill') || t.includes('killed')) return 'RENDER_KILLED';
   if (t.includes('ffmpeg')) return 'RENDER_FFMPEG_FAILED';
   if (t.includes('cancelled')) return 'RENDER_CANCELLED';
