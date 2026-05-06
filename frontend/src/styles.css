@@ -43,6 +43,10 @@
   --border-strong: #999999;
 }
 
+[data-theme="light"] button:hover:not(:disabled) {
+  color: var(--text);
+}
+
 [data-theme="blue"] {
   --bg: #003561;
   --surface: #000d46fd;
