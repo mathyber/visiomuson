@@ -789,18 +789,17 @@ export function drawText(
     else lineBaselines.push(lineBaselines[i - 1]! + lineHeight);
   }
 
-  c.save();
-  c.beginPath();
-  c.rect(fx, fy, fw, fh);
-  c.clip();
-
   const pulseScale = computePulseScale(audioData, layer.pulseIntensity ?? 0.3, layer.pulse);
+
+  c.save();
   if (pulseScale !== 1) {
-    c.save();
     c.translate(pulseCx, pulseCy);
     c.scale(pulseScale, pulseScale);
     c.translate(-pulseCx, -pulseCy);
   }
+  c.beginPath();
+  c.rect(fx, fy, fw, fh);
+  c.clip();
 
   c.textAlign = textAlign;
 
@@ -853,8 +852,6 @@ export function drawText(
       c.stroke();
     }
   }
-
-  if (pulseScale !== 1) c.restore();
 
   c.restore();
 }
