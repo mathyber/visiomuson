@@ -356,218 +356,219 @@ function Sidebar({
         className={projectLocked ? 'project-lock-disabled' : undefined}
         aria-disabled={projectLocked}
       >
-      {/* ── Source ── */}
-      <SidebarSection title={t('sectionSource')}>
-        <div className="sb-row">
-          <div
-            className={`sb-file-source-hover${fileLibraryPopoverOpen ? ' sb-file-source-hover--open' : ''}`}
-            onMouseEnter={onFileLibraryAreaEnter}
-            onMouseLeave={onFileLibraryAreaLeave}
-          >
-            <button
-              type="button"
-              className="sb-source-btn"
-              aria-label={t('loadFile')}
-              title={fileLibraryHoverEnabled ? undefined : t('loadFile')}
-              disabled={projectLocked}
-              onClick={() => fileInputRef.current?.click()}
+        {/* ── Source ── */}
+        <SidebarSection title={t('sectionSource')}>
+          <div className="sb-row">
+            <div
+              className={`sb-file-source-hover${fileLibraryPopoverOpen ? ' sb-file-source-hover--open' : ''}`}
+              onMouseEnter={onFileLibraryAreaEnter}
+              onMouseLeave={onFileLibraryAreaLeave}
             >
-              <FolderOpen size={14} />{t('loadFile')}
-            </button>
-            {fileLibraryHoverEnabled && (
-              <div
-                className={`topbar-dropdown scroll-pane sb-account-audio-popover${fileLibraryPopoverOpen ? ' is-open' : ''}`}
-                role="region"
-                aria-labelledby={recentAudioTitleId}
+              <button
+                type="button"
+                className="sb-source-btn"
+                aria-label={t('loadFile')}
+                title={fileLibraryHoverEnabled ? undefined : t('loadFile')}
+                disabled={projectLocked}
+                onClick={() => fileInputRef.current?.click()}
               >
-                <div id={recentAudioTitleId} className="sb-file-audio-dropdown-title">
-                  {t('sidebarRecentAudio')}
-                </div>
-                {accountAudioListLoading && (
-                  <div className="topbar-dropdown-empty">
-                    <Loader compact label={t('loading')} />
-                  </div>
-                )}
-                {!accountAudioListLoading && accountAudioItems.length === 0 && (
-                  <div className="topbar-dropdown-empty">{t('sidebarRecentAudioEmpty')}</div>
-                )}
-                {!accountAudioListLoading &&
-                  accountAudioItems.map((item) => {
-                    const rowKey = `asset:${item.id}`;
-                    return (
-                      <div
-                        key={rowKey}
-                        className={`topbar-dropdown-item${selectedAccountAudioKey === rowKey ? ' active' : ''}`}
-                      >
-                        <button
-                          type="button"
-                          className="topbar-dropdown-item-load"
-                          title={item.fileName}
-                          disabled={projectLocked || accountAudioDecodeLoading}
-                          onClick={() => {
-                            onSelectAccountAudio!(item);
-                            setFileLibraryPopoverOpen(false);
-                          }}
-                        >
-                          <span className="topbar-dropdown-item-name">{item.fileName}</span>
-                          <span className="topbar-dropdown-item-date">
-                            {new Date(item.createdAt).toLocaleDateString()}
-                          </span>
-                        </button>
-                      </div>
-                    );
-                  })}
-                {onRemoveProjectAudio && showRemoveProjectAudio && (
-                  <div className="sb-file-audio-popover-footer">
-                    <button
-                      type="button"
-                      className="sb-remove-project-audio-btn"
-                      disabled={projectLocked || accountAudioDecodeLoading}
-                      onClick={() => {
-                        setFileLibraryPopoverOpen(false);
-                        void onRemoveProjectAudio();
-                      }}
-                    >
-                      {t('sidebarRemoveProjectAudio')}
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-          <button
-            className={`sb-source-btn${isMicActive ? ' active' : ''}`}
-            title={isMicActive ? t('micOn') : t('mic')}
-            disabled={projectLocked}
-            onClick={onMicToggle}
-          >
-            <Mic size={14} /> {t('mic')}
-          </button>
-          <button
-            className={`sb-source-btn${isDisplayActive ? ' active' : ''}`}
-            disabled={projectLocked || displayUnsupportedReason !== null}
-            title={displayUnsupportedReason ?? (isDisplayActive ? t('displayAudioOn') : t('displayAudio'))}
-            onClick={onDisplayToggle}
-          >
-            <Monitor size={14} /> {t('displayAudio')}
-          </button>
-        </div>
-        <input
-          id="file-input"
-          type="file"
-          accept="audio/*"
-          ref={fileInputRef}
-          disabled={projectLocked}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            if (!file.type.startsWith('audio/')) {
-              showToast(t('errorNotAudio'), 'error');
-              e.target.value = '';
-              return;
-            }
-            onFileLoad(file);
-            e.target.value = '';
-          }}
-        />
-      </SidebarSection>
-
-      {/* Audio */}
-      <AudioSidebarSection
-        sensitivity={sensitivity}
-        smoothing={smoothing}
-        beatMinLevel={beatMinLevel}
-        onSensitivityChange={onSensitivityChange}
-        onSmoothingChange={onSmoothingChange}
-        onBeatMinLevelChange={onBeatMinLevelChange}
-      />
-
-      {/* ── Project settings ── */}
-      <SidebarSection title={t('sectionProject')}>
-        <LabeledToggle
-          label={t('timelineMode')}
-          checked={timelineMode}
-          onChange={onTimelineModeChange}
-          disabled={projectLocked || sourceType !== 'file'}
-          hint={sourceType !== 'file' ? t('timelineModeHint') : undefined}
-        />
-        
-        <ProjectLayerColorsSection
-          layers={layers}
-          onProjectLayerColorChange={onProjectLayerColorChange}
-          onProjectLayerColorRemove={onProjectLayerColorRemove}
-          onProjectLayerColorAdd={onProjectLayerColorAdd}
-          onProjectPalettePresetSelect={onProjectPalettePresetSelect}
-        />
-
-        <div className="sb-ctrl-row">
-          <span className="sb-ctrl-label">{t('background')}</span>
-          <div className="sb-row" style={{ gap: '8px', flex: 1 }}>
-            <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>
-              {backgroundColor.toUpperCase()}
-            </span>
-            <input
-              type="color"
-              value={backgroundColor}
-              disabled={projectLocked}
-              onChange={(e) => onBackgroundColorChange(e.target.value)}
-              title={backgroundColor}
-            />
-          </div>
-        </div>
-
-        <SliderRow label={t('aspectRatio')}>
-          <>
-            <div className="btn-group">
-              <div className="ar-fields">
-                <input
-                  className="ar-input"
-                  type="number"
-                  min="1"
-                  value={arW}
-                  disabled={projectLocked}
-                  onChange={(e) => {
-                    const v = Math.max(1, parseInt(e.target.value) || 1);
-                    setArW(v);
-                    handleArField(v, arH);
-                  }}
-                />
-                <span className="ar-sep">:</span>
-                <input
-                  className="ar-input"
-                  type="number"
-                  min="1"
-                  value={arH}
-                  disabled={projectLocked}
-                  onChange={(e) => {
-                    const v = Math.max(1, parseInt(e.target.value) || 1);
-                    setArH(v);
-                    handleArField(arW, v);
-                  }}
-                />
-              </div>
-              {ASPECT_RATIOS.map((ar) => (
-                <button
-                  key={ar}
-                  className={aspectRatio === ar ? 'active' : ''}
-                  style={{ padding: '0 4px', fontSize: '11px' }}
-                  disabled={projectLocked}
-                  onClick={() => onAspectRatioChange(ar)}
+                <FolderOpen size={14} />{t('loadFile')}
+              </button>
+              {fileLibraryHoverEnabled && (
+                <div
+                  className={`topbar-dropdown scroll-pane sb-account-audio-popover${fileLibraryPopoverOpen ? ' is-open' : ''}`}
+                  role="region"
+                  aria-labelledby={recentAudioTitleId}
                 >
-                  {ar}
-                </button>
-              ))}
+                  <div id={recentAudioTitleId} className="sb-file-audio-dropdown-title">
+                    {t('sidebarRecentAudio')}
+                  </div>
+                  {accountAudioListLoading && (
+                    <div className="topbar-dropdown-empty">
+                      <Loader compact label={t('loading')} />
+                    </div>
+                  )}
+                  {!accountAudioListLoading && accountAudioItems.length === 0 && (
+                    <div className="topbar-dropdown-empty">{t('sidebarRecentAudioEmpty')}</div>
+                  )}
+                  {!accountAudioListLoading &&
+                    accountAudioItems.map((item) => {
+                      const rowKey = `asset:${item.id}`;
+                      return (
+                        <div
+                          key={rowKey}
+                          className={`topbar-dropdown-item${selectedAccountAudioKey === rowKey ? ' active' : ''}`}
+                        >
+                          <button
+                            type="button"
+                            className="topbar-dropdown-item-load"
+                            title={item.fileName}
+                            disabled={projectLocked || accountAudioDecodeLoading}
+                            onClick={() => {
+                              onSelectAccountAudio!(item);
+                              setFileLibraryPopoverOpen(false);
+                            }}
+                          >
+                            <span className="topbar-dropdown-item-name">{item.fileName}</span>
+                            <span className="topbar-dropdown-item-date">
+                              {new Date(item.createdAt).toLocaleDateString()}
+                            </span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  {onRemoveProjectAudio && showRemoveProjectAudio && (
+                    <div className="sb-file-audio-popover-footer">
+                      <button
+                        type="button"
+                        className="sb-remove-project-audio-btn"
+                        disabled={projectLocked || accountAudioDecodeLoading}
+                        onClick={() => {
+                          setFileLibraryPopoverOpen(false);
+                          void onRemoveProjectAudio();
+                        }}
+                      >
+                        {t('sidebarRemoveProjectAudio')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-          </>
-        </SliderRow>
-      </SidebarSection>
+            <button
+              className={`sb-source-btn${isMicActive ? ' active' : ''}`}
+              title={isMicActive ? t('micOn') : t('mic')}
+              disabled={projectLocked}
+              onClick={onMicToggle}
+            >
+              <Mic size={14} /> {t('mic')}
+            </button>
+            <button
+              className={`sb-source-btn${isDisplayActive ? ' active' : ''}`}
+              disabled={projectLocked || displayUnsupportedReason !== null}
+              title={displayUnsupportedReason ?? (isDisplayActive ? t('displayAudioOn') : t('displayAudio'))}
+              onClick={onDisplayToggle}
+            >
+              <Monitor size={14} /> {t('displayAudio')}
+            </button>
+          </div>
+          <input
+            id="file-input"
+            type="file"
+            accept="audio/*"
+            ref={fileInputRef}
+            disabled={projectLocked}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              if (!file.type.startsWith('audio/')) {
+                showToast(t('errorNotAudio'), 'error');
+                e.target.value = '';
+                return;
+              }
+              onFileLoad(file);
+              e.target.value = '';
+            }}
+          />
+        </SidebarSection>
 
-      {/* ── Transform ── */}
-      <TransformSidebarSection
-        onChange={onTransformChange}
-        transform={transform}
-        label='sectionTransform'
-      />
+        {/* Audio */}
+        <AudioSidebarSection
+          sensitivity={sensitivity}
+          smoothing={smoothing}
+          beatMinLevel={beatMinLevel}
+          onSensitivityChange={onSensitivityChange}
+          onSmoothingChange={onSmoothingChange}
+          onBeatMinLevelChange={onBeatMinLevelChange}
+        />
+
+        {/* ── Project settings ── */}
+        <SidebarSection title={t('sectionProject')}>
+          <LabeledToggle
+            label={t('timelineMode')}
+            checked={timelineMode}
+            onChange={onTimelineModeChange}
+            disabled={projectLocked || sourceType !== 'file'}
+            hint={sourceType !== 'file' ? t('timelineModeHint') : undefined}
+          />
+
+          <ProjectLayerColorsSection
+            layers={layers}
+            onProjectLayerColorChange={onProjectLayerColorChange}
+            onProjectLayerColorRemove={onProjectLayerColorRemove}
+            onProjectLayerColorAdd={onProjectLayerColorAdd}
+            onProjectPalettePresetSelect={onProjectPalettePresetSelect}
+          />
+
+          <div className="sb-ctrl-row">
+            <span className="sb-ctrl-label">{t('background')}</span>
+            <div className="sb-row" style={{ gap: '8px', flex: 1 }}>
+              <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+                {backgroundColor.toUpperCase()}
+              </span>
+              <input
+                type="color"
+                value={backgroundColor}
+                disabled={projectLocked}
+                onChange={(e) => onBackgroundColorChange(e.target.value)}
+                title={backgroundColor}
+              />
+            </div>
+          </div>
+
+          <SliderRow label={t('aspectRatio')}>
+            <>
+              <div className="btn-group">
+                <div className="ar-fields">
+                  <input
+                    className="ar-input"
+                    type="number"
+                    min="1"
+                    value={arW}
+                    disabled={projectLocked}
+                    onChange={(e) => {
+                      const v = Math.max(1, parseInt(e.target.value) || 1);
+                      setArW(v);
+                      handleArField(v, arH);
+                    }}
+                  />
+                  <span className="ar-sep">:</span>
+                  <input
+                    className="ar-input"
+                    type="number"
+                    min="1"
+                    value={arH}
+                    disabled={projectLocked}
+                    onChange={(e) => {
+                      const v = Math.max(1, parseInt(e.target.value) || 1);
+                      setArH(v);
+                      handleArField(arW, v);
+                    }}
+                  />
+                </div>
+                {ASPECT_RATIOS.map((ar) => (
+                  <button
+                    key={ar}
+                    className={aspectRatio === ar ? 'active' : ''}
+                    style={{ padding: '0 4px', fontSize: '11px' }}
+                    disabled={projectLocked}
+                    onClick={() => onAspectRatioChange(ar)}
+                  >
+                    {ar}
+                  </button>
+                ))}
+              </div>
+            </>
+          </SliderRow>
+        </SidebarSection>
+
+        {/* ── Transform ── */}
+        <TransformSidebarSection
+          onChange={onTransformChange}
+          transform={transform}
+          label='sectionTransform'
+        />
+        <div className="sb-section-separator" />
       </div>
 
       {/* Export */}
@@ -585,8 +586,6 @@ function Sidebar({
           disabled={sourceType === 'none' || (!isFileLoaded && sourceType !== 'microphone' && sourceType !== 'display')}
         />
       </SidebarSection>
-
-
     </div>
   );
 }
