@@ -32,6 +32,35 @@ function contentTypeFor(pathname: string): string {
   return 'application/octet-stream';
 }
 
+function imageMimeTypeFor(pathname: string): string {
+  const ext = extname(pathname).toLowerCase();
+  if (ext === '.png') return 'image/png';
+  if (ext === '.jpg' || ext === '.jpeg') return 'image/jpeg';
+  if (ext === '.webp') return 'image/webp';
+  if (ext === '.gif') return 'image/gif';
+  if (ext === '.svg') return 'image/svg+xml';
+  return 'application/octet-stream';
+}
+
+async function prepareSettingsForBrowser(settings: RenderSettings): Promise<RenderSettings> {
+  const layers = await Promise.all(settings.layers.map(async (layer) => {
+    if (layer.layerType !== 'image' || !layer.imageDataUrl) return layer;
+    if (/^(data:|blob:|https?:\/\/|\/)/i.test(layer.imageDataUrl) && !existsSync(layer.imageDataUrl)) {
+      return layer;
+    }
+    if (!existsSync(layer.imageDataUrl)) return layer;
+
+    const bytes = await readFile(layer.imageDataUrl);
+    const mime = imageMimeTypeFor(layer.imageDataUrl);
+    return {
+      ...layer,
+      imageDataUrl: `data:${mime};base64,${bytes.toString('base64')}`,
+    };
+  }));
+
+  return { ...settings, layers };
+}
+
 function resolveBrowserRenderDistDir(): string {
   const moduleDir = dirname(fileURLToPath(import.meta.url));
   const explicit = process.env.BROWSER_RENDER_DIST_DIR?.trim();
@@ -267,6 +296,7 @@ export async function runBrowserRenderJob(
   emitUpdate({ progress: 1 });
 
   const audioBase64 = (await readFile(audioFilePath)).toString('base64');
+  const browserSettings = await prepareSettingsForBrowser(settings);
   checkCancelled();
 
   const staticHost = process.env.BROWSER_RENDER_HOST_URL?.trim()
@@ -341,7 +371,7 @@ export async function runBrowserRenderJob(
         audioName: `input${extname(audioFilePath) || '.bin'}`,
         audioType: 'audio/mpeg',
         outputFileName: `${jobId}.mp4`,
-        settings,
+        settings: browserSettings,
       },
     );
 
