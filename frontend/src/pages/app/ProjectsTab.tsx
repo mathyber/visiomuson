@@ -63,7 +63,7 @@ export default function ProjectsTab() {
   }, [loadProjects, loading, loadingMore, nextCursor]);
 
   const handleOpen = (id: string) => navigate(`/projects/${id}`);
-  const handleNewProject = () => navigate('/new');
+  const handleNewProject = () => navigate('/projects/new');
 
   const handleDeleteConfirm = async () => {
     if (!deleteTarget) return;

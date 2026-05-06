@@ -1022,7 +1022,7 @@ export default function App() {
       const project = await api.projects.get(id);
       await handleProjectLoad(project);
     } catch {
-      navigate('/new', { replace: true });
+      navigate('/projects/new', { replace: true });
     } finally {
       setIsProjectLoading(false);
     }
@@ -1228,7 +1228,7 @@ export default function App() {
     audioManagerRef.current?.setBeatMinLevel(DEFAULT_BEAT_MIN_LEVEL);
     resetForExternalState();
     if (options?.navigateToNew) {
-      navigate('/new', { replace: options.replace ?? false });
+      navigate('/projects/new', { replace: options.replace ?? false });
     }
   }, [navigate, resetForExternalState]);
 

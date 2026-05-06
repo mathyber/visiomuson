@@ -118,7 +118,7 @@ export default function TermsPage() {
   const { lang } = useT();
   const text = copy[lang];
   const actions = [
-    { to: '/new', label: text.actions.app },
+    { to: '/projects/new', label: text.actions.app },
     { to: '/privacy', label: text.actions.privacy },
     { to: '/copyright', label: text.actions.copyright },
   ];

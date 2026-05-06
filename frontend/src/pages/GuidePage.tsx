@@ -46,7 +46,7 @@ const copy = {
     ],
     workspaceTitle: 'Editor layout',
     workspaceLead:
-      'The `/new` and `/projects/:id` routes open the full editor. The screen is split between the live canvas, layer management, and export controls.',
+      'The `/projects/new` and `/projects/:id` routes open the full editor. The screen is split between the live canvas, layer management, and export controls.',
     workspaceZones: [
       {
         title: 'Canvas & transport',
@@ -260,7 +260,7 @@ const copy = {
     ],
     workspaceTitle: 'Устройство редактора',
     workspaceLead:
-      'Маршруты `/new` и `/projects/:id` открывают полный редактор: превью по центру, слои и инспектор сбоку, экспорт и транспорт рядом.',
+      'Маршруты `/projects/new` и `/projects/:id` открывают полный редактор: превью по центру, слои и инспектор сбоку, экспорт и транспорт рядом.',
     workspaceZones: [
       {
         title: 'Холст и транспорт',
@@ -482,7 +482,7 @@ export default function GuidePage() {
               <span className="guide-stat">2 {text.stats.langs}</span>
             </div>
             <div className="guide-action-row">
-              <Link to="/new" className="guide-action-btn guide-action-btn--primary">{text.actions.editor}</Link>
+              <Link to="/projects/new" className="guide-action-btn guide-action-btn--primary">{text.actions.editor}</Link>
               <Link to="/app" className="guide-action-btn">{text.actions.dashboard}</Link>
             </div>
           </section>

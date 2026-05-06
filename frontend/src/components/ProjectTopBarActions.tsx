@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect, useRef } from 'react';
-import { FilePlus, FolderOpenDot, Layers, Save, X } from 'lucide-react';
+import { Copy, FilePlus, FolderOpenDot, Layers, Save, X } from 'lucide-react';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import { api, type Project, type ProjectSummary } from '../api/client.js';
 import { useT } from '../i18n/index.js';
@@ -58,6 +58,7 @@ export default function ProjectTopBarActions({
   const [loadingList, setLoadingList] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [copying, setCopying] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteConfirmProject, setDeleteConfirmProject] = useState<{ id: string; name: string } | null>(null);
 
@@ -128,6 +129,22 @@ export default function ProjectTopBarActions({
       await onCreateLayerTemplate();
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleCopyCurrentProject = async () => {
+    if (!user) { openAuthModal(); return; }
+    if (!currentProject?.id || isDemo) return;
+    setCopying(true);
+    try {
+      const copied = await api.projects.copy(currentProject.id);
+      setProjects(prev => [copied, ...prev.filter(p => p.id !== copied.id)]);
+      onProjectNavigate(copied.id);
+      setProjectsOpen(false);
+    } catch {
+      showToast(t('projectCopyFailed'), 'error');
+    } finally {
+      setCopying(false);
     }
   };
 
@@ -212,10 +229,18 @@ export default function ProjectTopBarActions({
         <button className="btn-icon" onClick={() => { onProjectClear(); setProjectsOpen(false); }} title={t('newProject')}>
           <FilePlus size={15} />
         </button>
+        <button
+          className="btn-icon"
+          disabled={!currentProject?.id || Boolean(isDemo) || copying}
+          title={!user ? t('loginToSave') : t('copyProjectTitle')}
+          onClick={handleCopyCurrentProject}
+        >
+          <Copy size={15} />
+        </button>
         {canToggleDemoProject && (
           <button
             className="btn-icon"
-            disabled={saving}
+            disabled={saving || copying}
             title={isPublishedDemo ? t('demoUnpublishFromCatalog') : t('demoPublishToCatalog')}
             onClick={handleToggleDemo}
           >
@@ -225,7 +250,7 @@ export default function ProjectTopBarActions({
         {canCreateLayerTemplate && (
           <button
             className="btn-icon"
-            disabled={saving}
+            disabled={saving || copying}
             title={t('saveAsLayerTemplate')}
             onClick={handleCreateLayerTemplate}
           >
@@ -234,7 +259,7 @@ export default function ProjectTopBarActions({
         )}
         <button
           className="btn-icon"
-          disabled={saving}
+          disabled={saving || copying}
           title={!user ? t('loginToSave') : isDemo ? t('demoSaveCopy') : t('saveProject')}
           onClick={handleSave}
         >

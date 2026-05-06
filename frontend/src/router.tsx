@@ -68,8 +68,12 @@ const router = createBrowserRouter([
         element: <GuestOnlyRoute element={withSuspense(<LandingPage />)} />,
       },
       {
-        path: '/new',
+        path: '/projects/new',
         element: withSuspense(<App />),
+      },
+      {
+        path: '/new',
+        element: <Navigate to="/projects/new" replace />,
       },
       {
         path: '/guide',

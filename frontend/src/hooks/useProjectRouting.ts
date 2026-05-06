@@ -74,7 +74,7 @@ export function useProjectRouting({
     onProjectLoadingChange?.(true);
     api.projects.get(projectId)
       .then((project) => onProjectLoad(project))
-      .catch(() => navigate('/new', { replace: true }))
+      .catch(() => navigate('/projects/new', { replace: true }))
       .finally(() => onProjectLoadingChange?.(false));
   }, [authLoading, user, projectId, demoProjectId, canEditDemoProject, onProjectLoad, onProjectLoadingChange, onDemoModeChange, navigate, currentProject]);
 }

@@ -97,7 +97,7 @@ export default function LandingPage() {
         </div>
 
         <div className="hl-row hl-row--secondary">
-          <Link to="/new" className="hl-btn hl-btn--glass">
+          <Link to="/projects/new" className="hl-btn hl-btn--glass">
             {t('landingV2NewProject')}
           </Link>
           <Link to="/demo-projects" className="hl-text-link">

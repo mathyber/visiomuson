@@ -85,7 +85,7 @@ export default function RootLayout() {
   };
   const hideTopBar = location.pathname === '/';
   const canShowEditorHotkeys =
-    location.pathname === '/new' ||
+    location.pathname === '/projects/new' ||
     location.pathname.startsWith('/projects/') ||
     location.pathname.startsWith('/demo-projects/');
   const showStorageWarning = Boolean(

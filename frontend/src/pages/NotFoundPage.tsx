@@ -37,7 +37,7 @@ export default function NotFoundPage() {
         <div className="not-found-actions">
           <Link to="/" className="not-found-btn not-found-btn--primary">{text.actions.home}</Link>
           <Link to="/guide" className="not-found-btn">{text.actions.guide}</Link>
-          <Link to="/new" className="not-found-btn">{text.actions.app}</Link>
+          <Link to="/projects/new" className="not-found-btn">{text.actions.app}</Link>
         </div>
       </section>
     </main>

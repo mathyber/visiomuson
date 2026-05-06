@@ -90,7 +90,7 @@ export default function CopyrightPage() {
   const { lang } = useT();
   const text = copy[lang];
   const actions = [
-    { to: '/new', label: text.actions.app },
+    { to: '/projects/new', label: text.actions.app },
     { to: '/terms', label: text.actions.terms },
     { to: '/privacy', label: text.actions.privacy },
   ];
