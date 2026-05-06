@@ -764,6 +764,7 @@ export default function App() {
     recordQuality,
     audioManagerRef,
   });
+  const projectLockedForRecording = isRecording;
 
   const handleRecordHotkey = useCallback(() => {
     if (sourceType !== 'microphone' && sourceType !== 'display') return;
@@ -1160,8 +1161,148 @@ export default function App() {
     showToast(t('pleaseDropAudio'));
   }, [showToast, t]);
 
+  const guardedFileLoad = useCallback((file: File) => {
+    if (projectLockedForRecording) return;
+    void handleFileLoad(file);
+  }, [handleFileLoad, projectLockedForRecording]);
+
+  const guardedMicToggle = useCallback(() => {
+    if (projectLockedForRecording) return;
+    void handleMicToggle();
+  }, [handleMicToggle, projectLockedForRecording]);
+
+  const guardedDisplayToggle = useCallback(() => {
+    if (projectLockedForRecording) return;
+    void handleDisplayToggle();
+  }, [handleDisplayToggle, projectLockedForRecording]);
+
+  const guardedSensitivityChange = useCallback((value: number) => {
+    if (projectLockedForRecording) return;
+    handleSensitivityChange(value);
+  }, [handleSensitivityChange, projectLockedForRecording]);
+
+  const guardedSmoothingChange = useCallback((value: number) => {
+    if (projectLockedForRecording) return;
+    handleSmoothingChange(value);
+  }, [handleSmoothingChange, projectLockedForRecording]);
+
+  const guardedBeatMinLevelChange = useCallback((value: number) => {
+    if (projectLockedForRecording) return;
+    handleBeatMinLevelChange(value);
+  }, [handleBeatMinLevelChange, projectLockedForRecording]);
+
+  const guardedTransformChange = useCallback((patch: Partial<EffectTransform>) => {
+    if (projectLockedForRecording) return;
+    handleTransformChange(patch);
+  }, [handleTransformChange, projectLockedForRecording]);
+
+  const guardedTimelineModeChange = useCallback((value: boolean) => {
+    if (projectLockedForRecording) return;
+    setTimelineMode(value);
+  }, [projectLockedForRecording]);
+
+  const guardedLayerAdd = useCallback((type: LayerKind = 'effect') => {
+    if (projectLockedForRecording) return;
+    handleLayerAdd(type);
+  }, [handleLayerAdd, projectLockedForRecording]);
+
+  const guardedLayerTemplateAdd = useCallback(() => {
+    if (projectLockedForRecording) return;
+    setLayerTemplatePickerOpen(true);
+  }, [projectLockedForRecording]);
+
+  const guardedLayerRemove = useCallback((id: string) => {
+    if (projectLockedForRecording) return;
+    handleLayerRemove(id);
+  }, [handleLayerRemove, projectLockedForRecording]);
+
+  const guardedLayerCopy = useCallback((layer: Layer) => {
+    if (projectLockedForRecording) return;
+    handleLayerCopy(layer);
+  }, [handleLayerCopy, projectLockedForRecording]);
+
+  const guardedLayerChange = useCallback((id: string, patch: Parameters<typeof handleLayerChange>[1]) => {
+    if (projectLockedForRecording) return;
+    handleLayerChange(id, patch);
+  }, [handleLayerChange, projectLockedForRecording]);
+
+  const guardedLayerReorder = useCallback((from: number, to: number) => {
+    if (projectLockedForRecording) return;
+    handleLayerReorder(from, to);
+  }, [handleLayerReorder, projectLockedForRecording]);
+
+  const guardedImageUpload = useCallback(async (layerId: string, file: File, originalName: string) => {
+    if (projectLockedForRecording) return;
+    await handleImageUpload(layerId, file, originalName);
+  }, [handleImageUpload, projectLockedForRecording]);
+
+  const guardedProjectLayerColorChange = useCallback((index: number, newHex: string) => {
+    if (projectLockedForRecording) return;
+    handleProjectLayerColorChangeByIndex(index, newHex);
+  }, [handleProjectLayerColorChangeByIndex, projectLockedForRecording]);
+
+  const guardedProjectLayerColorRemove = useCallback((index: number) => {
+    if (projectLockedForRecording) return;
+    handleProjectLayerColorRemoveByIndex(index);
+  }, [handleProjectLayerColorRemoveByIndex, projectLockedForRecording]);
+
+  const guardedProjectLayerColorAdd = useCallback(() => {
+    if (projectLockedForRecording) return;
+    handleProjectLayerColorAdd();
+  }, [handleProjectLayerColorAdd, projectLockedForRecording]);
+
+  const guardedProjectPalettePresetSelect = useCallback((presetName: string) => {
+    if (projectLockedForRecording) return;
+    handleProjectPalettePresetSelect(presetName);
+  }, [handleProjectPalettePresetSelect, projectLockedForRecording]);
+
+  const guardedSelectAccountAudio = useCallback((item: UserAudioListItem) => {
+    if (projectLockedForRecording) return;
+    void handleSelectAccountAudio(item);
+  }, [handleSelectAccountAudio, projectLockedForRecording]);
+
+  const guardedRemoveProjectAudio = useCallback(() => {
+    if (projectLockedForRecording) return;
+    void handleRemoveProjectAudio();
+  }, [handleRemoveProjectAudio, projectLockedForRecording]);
+
+  const guardedLayerTemplateApply = useCallback((templateSummary: { id: string }) => {
+    if (projectLockedForRecording) return;
+    void handleLayerTemplateApply(templateSummary);
+  }, [handleLayerTemplateApply, projectLockedForRecording]);
+
+  const guardedBackgroundColorChange = useCallback((value: string) => {
+    if (projectLockedForRecording) return;
+    setBackgroundColor(value);
+  }, [projectLockedForRecording]);
+
+  const guardedAspectRatioChange = useCallback((value: AspectRatio) => {
+    if (projectLockedForRecording) return;
+    setAspectRatio(value);
+  }, [projectLockedForRecording]);
+
+  const guardedUndo = useCallback(() => {
+    if (projectLockedForRecording) return;
+    handleUndo();
+  }, [handleUndo, projectLockedForRecording]);
+
+  const guardedRedo = useCallback(() => {
+    if (projectLockedForRecording) return;
+    handleRedo();
+  }, [handleRedo, projectLockedForRecording]);
+
+  const guardedGlobalSave = useCallback(async () => {
+    if (projectLockedForRecording) return;
+    await handleGlobalSave();
+  }, [handleGlobalSave, projectLockedForRecording]);
+
+  const guardedAutoSave = useCallback(async () => {
+    if (projectLockedForRecording) return;
+    await handleAutoSave();
+  }, [handleAutoSave, projectLockedForRecording]);
+
   const { isDragOver } = useAudioFileDrop({
-    onAudioFileDrop: handleFileLoad,
+    onAudioFileDrop: guardedFileLoad,
     onInvalidFileDrop: handleInvalidDrop,
   });
 
@@ -1170,12 +1311,12 @@ export default function App() {
       handlePlayPause,
       handleFullscreen,
       handleRecordToggle: handleRecordHotkey,
-      handleUndo,
-      handleRedo,
-      handleGlobalSave,
-      handleAutoSave,
-      handleLayerCopy,
-      handleLayerRemove,
+      handleUndo: guardedUndo,
+      handleRedo: guardedRedo,
+      handleGlobalSave: guardedGlobalSave,
+      handleAutoSave: guardedAutoSave,
+      handleLayerCopy: guardedLayerCopy,
+      handleLayerRemove: guardedLayerRemove,
     },
     layers,
     activeLayerId,
@@ -1260,21 +1401,22 @@ export default function App() {
             sourceType={sourceType}
             isMicActive={isMicActive}
             isRecording={isRecording}
+            projectLocked={projectLockedForRecording}
             sensitivity={sensitivity}
             smoothing={smoothing}
             beatMinLevel={beatMinLevel}
             aspectRatio={aspectRatio}
-            onFileLoad={handleFileLoad}
-            onMicToggle={handleMicToggle}
-            onDisplayToggle={handleDisplayToggle}
-            onSensitivityChange={handleSensitivityChange}
-            onSmoothingChange={handleSmoothingChange}
-            onBeatMinLevelChange={handleBeatMinLevelChange}
+            onFileLoad={guardedFileLoad}
+            onMicToggle={guardedMicToggle}
+            onDisplayToggle={guardedDisplayToggle}
+            onSensitivityChange={guardedSensitivityChange}
+            onSmoothingChange={guardedSmoothingChange}
+            onBeatMinLevelChange={guardedBeatMinLevelChange}
             backgroundColor={backgroundColor}
-            onBackgroundColorChange={setBackgroundColor}
-            onAspectRatioChange={setAspectRatio}
+            onBackgroundColorChange={guardedBackgroundColorChange}
+            onAspectRatioChange={guardedAspectRatioChange}
             transform={transform}
-            onTransformChange={handleTransformChange}
+            onTransformChange={guardedTransformChange}
             exportResolution={exportResolution}
             onExportResolutionChange={setExportResolution}
             recordQuality={recordQuality}
@@ -1283,7 +1425,7 @@ export default function App() {
             duration={duration}
             onLocalExport={handleLocalExport}
             timelineMode={timelineMode}
-            onTimelineModeChange={setTimelineMode}
+            onTimelineModeChange={guardedTimelineModeChange}
             accountAudioItems={accountAudioItems}
             accountAudioListLoading={accountAudioListLoading}
             onRequestAccountAudioList={requestAccountAudioList}
@@ -1292,15 +1434,15 @@ export default function App() {
                 ? `asset:${pendingAccountAudioAssetId}`
                 : projectAudioSelectionKey(currentProject)
             }
-            onSelectAccountAudio={handleSelectAccountAudio}
+            onSelectAccountAudio={guardedSelectAccountAudio}
             accountAudioPickerEnabled={Boolean(user && !isDemoMode)}
             accountAudioDecodeLoading={isProjectAudioLoading}
             layers={layers}
-            onProjectLayerColorChange={handleProjectLayerColorChangeByIndex}
-            onProjectLayerColorRemove={handleProjectLayerColorRemoveByIndex}
-            onProjectLayerColorAdd={handleProjectLayerColorAdd}
-            onProjectPalettePresetSelect={handleProjectPalettePresetSelect}
-            onRemoveProjectAudio={handleRemoveProjectAudio}
+            onProjectLayerColorChange={guardedProjectLayerColorChange}
+            onProjectLayerColorRemove={guardedProjectLayerColorRemove}
+            onProjectLayerColorAdd={guardedProjectLayerColorAdd}
+            onProjectPalettePresetSelect={guardedProjectPalettePresetSelect}
+            onRemoveProjectAudio={guardedRemoveProjectAudio}
             showRemoveProjectAudio={
               Boolean(currentProject?.audioFileName || currentProject?.audioAssetId) ||
               Boolean(pendingAccountAudioAssetId) ||
@@ -1318,14 +1460,14 @@ export default function App() {
         <div id="canvas-column">
           <CanvasArea
             canvasRef={canvasRef}
-            isDragOver={isDragOver}
+            isDragOver={projectLockedForRecording ? false : isDragOver}
             aspectRatio={aspectRatio}
             globalTransform={transform}
-            activeLayer={activeLayer}
+            activeLayer={projectLockedForRecording ? null : activeLayer}
             layers={layers}
             getPlaybackTimeSec={() => currentTimeRef.current}
-            onActiveLayerTransformChange={handleActiveLayerTransformChange}
-            onActiveLayerChange={handleActiveLayerChange}
+            onActiveLayerTransformChange={projectLockedForRecording ? undefined : handleActiveLayerTransformChange}
+            onActiveLayerChange={projectLockedForRecording ? undefined : handleActiveLayerChange}
           />
           <PlaybackPanels
             audioManager={audioManager}
@@ -1334,7 +1476,7 @@ export default function App() {
             layers={layers}
             activeLayerId={activeLayerId}
             onLayerSelect={setActiveLayerId}
-            onLayerChange={handleLayerChange}
+            onLayerChange={guardedLayerChange}
             isPlaying={isPlaying}
             isAudioLoading={isProjectAudioLoading}
             duration={duration}
@@ -1361,19 +1503,20 @@ export default function App() {
         />
         <div className={`sidebar-wrapper sidebar-wrapper--right${rightSidebarOpen ? '' : ' closed'}`}>
           <LayersSidebar
+            projectLocked={projectLockedForRecording}
             layers={layers}
             globalSensitivity={sensitivity}
             globalSmoothing={smoothing}
             userRole={user?.role ?? 'user'}
             activeLayerId={activeLayerId}
             onLayerSelect={setActiveLayerId}
-            onLayerAdd={handleLayerAdd}
-            onLayerTemplateAdd={() => setLayerTemplatePickerOpen(true)}
-            onLayerRemove={handleLayerRemove}
-            onLayerCopy={handleLayerCopy}
-            onLayerChange={handleLayerChange}
-            onLayerReorder={handleLayerReorder}
-            onImageUpload={handleImageUpload}
+            onLayerAdd={guardedLayerAdd}
+            onLayerTemplateAdd={guardedLayerTemplateAdd}
+            onLayerRemove={guardedLayerRemove}
+            onLayerCopy={guardedLayerCopy}
+            onLayerChange={guardedLayerChange}
+            onLayerReorder={guardedLayerReorder}
+            onImageUpload={guardedImageUpload}
           />
         </div>
         {isProjectLoading && (
@@ -1382,7 +1525,7 @@ export default function App() {
         {layerTemplatePickerOpen && (
           <LayerTemplatePickerModal
             onClose={() => setLayerTemplatePickerOpen(false)}
-            onSelect={handleLayerTemplateApply}
+            onSelect={guardedLayerTemplateApply}
           />
         )}
       </div>

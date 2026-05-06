@@ -50,6 +50,7 @@ interface Props {
   layers: Layer[];
   globalSensitivity: number;
   globalSmoothing: number;
+  projectLocked?: boolean;
   userRole?: 'user' | 'admin';
   activeLayerId?: string | null;
   onLayerSelect?: (id: string) => void;
@@ -63,7 +64,7 @@ interface Props {
 }
 
 function LayersSidebar({
-  layers, globalSensitivity, globalSmoothing, userRole = 'user', activeLayerId, onLayerSelect,
+  layers, globalSensitivity, globalSmoothing, projectLocked = false, userRole = 'user', activeLayerId, onLayerSelect,
   onLayerAdd, onLayerTemplateAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder,
   onImageUpload,
 }: Props) {
@@ -165,7 +166,13 @@ function LayersSidebar({
   } : null;
 
   return (
-    <div id="right-sidebar" ref={containerRef} onMouseDown={e => e.stopPropagation()}>
+    <div
+      id="right-sidebar"
+      ref={containerRef}
+      className={projectLocked ? 'project-lock-disabled' : undefined}
+      aria-disabled={projectLocked}
+      onMouseDown={e => e.stopPropagation()}
+    >
       <div className="scroll-pane scroll-pane--top" style={{ height: `${splitPercent}%` }}>
         <LayersListSection
           layers={layers}

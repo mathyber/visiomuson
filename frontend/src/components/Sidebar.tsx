@@ -203,6 +203,7 @@ interface Props {
   sourceType: AudioSourceType;
   isMicActive: boolean;
   isRecording: boolean;
+  projectLocked?: boolean;
   sensitivity: number;
   smoothing: number;
   beatMinLevel: number;
@@ -255,7 +256,7 @@ interface Props {
 }
 
 function Sidebar({
-  sourceType, isMicActive, isRecording,
+  sourceType, isMicActive, isRecording, projectLocked = false,
   sensitivity, smoothing, beatMinLevel, backgroundColor, aspectRatio, transform,
   exportResolution, onExportResolutionChange,
   recordQuality, onRecordQualityChange,
@@ -351,6 +352,10 @@ function Sidebar({
 
   return (
     <div id="sidebar">
+      <div
+        className={projectLocked ? 'project-lock-disabled' : undefined}
+        aria-disabled={projectLocked}
+      >
       {/* ── Source ── */}
       <SidebarSection title={t('sectionSource')}>
         <div className="sb-row">
@@ -364,6 +369,7 @@ function Sidebar({
               className="sb-source-btn"
               aria-label={t('loadFile')}
               title={fileLibraryHoverEnabled ? undefined : t('loadFile')}
+              disabled={projectLocked}
               onClick={() => fileInputRef.current?.click()}
             >
               <FolderOpen size={14} />{t('loadFile')}
@@ -397,7 +403,7 @@ function Sidebar({
                           type="button"
                           className="topbar-dropdown-item-load"
                           title={item.fileName}
-                          disabled={accountAudioDecodeLoading}
+                          disabled={projectLocked || accountAudioDecodeLoading}
                           onClick={() => {
                             onSelectAccountAudio!(item);
                             setFileLibraryPopoverOpen(false);
@@ -416,7 +422,7 @@ function Sidebar({
                     <button
                       type="button"
                       className="sb-remove-project-audio-btn"
-                      disabled={accountAudioDecodeLoading}
+                      disabled={projectLocked || accountAudioDecodeLoading}
                       onClick={() => {
                         setFileLibraryPopoverOpen(false);
                         void onRemoveProjectAudio();
@@ -432,13 +438,14 @@ function Sidebar({
           <button
             className={`sb-source-btn${isMicActive ? ' active' : ''}`}
             title={isMicActive ? t('micOn') : t('mic')}
+            disabled={projectLocked}
             onClick={onMicToggle}
           >
             <Mic size={14} /> {t('mic')}
           </button>
           <button
             className={`sb-source-btn${isDisplayActive ? ' active' : ''}`}
-            disabled={displayUnsupportedReason !== null}
+            disabled={projectLocked || displayUnsupportedReason !== null}
             title={displayUnsupportedReason ?? (isDisplayActive ? t('displayAudioOn') : t('displayAudio'))}
             onClick={onDisplayToggle}
           >
@@ -450,6 +457,7 @@ function Sidebar({
           type="file"
           accept="audio/*"
           ref={fileInputRef}
+          disabled={projectLocked}
           onChange={(e) => {
             const file = e.target.files?.[0];
             if (!file) return;
@@ -480,7 +488,7 @@ function Sidebar({
           label={t('timelineMode')}
           checked={timelineMode}
           onChange={onTimelineModeChange}
-          disabled={sourceType !== 'file'}
+          disabled={projectLocked || sourceType !== 'file'}
           hint={sourceType !== 'file' ? t('timelineModeHint') : undefined}
         />
         
@@ -501,6 +509,7 @@ function Sidebar({
             <input
               type="color"
               value={backgroundColor}
+              disabled={projectLocked}
               onChange={(e) => onBackgroundColorChange(e.target.value)}
               title={backgroundColor}
             />
@@ -516,6 +525,7 @@ function Sidebar({
                   type="number"
                   min="1"
                   value={arW}
+                  disabled={projectLocked}
                   onChange={(e) => {
                     const v = Math.max(1, parseInt(e.target.value) || 1);
                     setArW(v);
@@ -528,6 +538,7 @@ function Sidebar({
                   type="number"
                   min="1"
                   value={arH}
+                  disabled={projectLocked}
                   onChange={(e) => {
                     const v = Math.max(1, parseInt(e.target.value) || 1);
                     setArH(v);
@@ -540,6 +551,7 @@ function Sidebar({
                   key={ar}
                   className={aspectRatio === ar ? 'active' : ''}
                   style={{ padding: '0 4px', fontSize: '11px' }}
+                  disabled={projectLocked}
                   onClick={() => onAspectRatioChange(ar)}
                 >
                   {ar}
@@ -556,6 +568,7 @@ function Sidebar({
         transform={transform}
         label='sectionTransform'
       />
+      </div>
 
       {/* Export */}
       <SidebarSection title={t('exportVideo')}>

@@ -64,6 +64,7 @@ export default function ProjectTopBarActions({
 
   const nameInputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const projectActionsDisabled = isRecording || saving || copying;
 
   useEffect(() => {
     if (!user) { setProjects([]); return; }
@@ -76,7 +77,14 @@ export default function ProjectTopBarActions({
 
   useClickOutside(dropdownRef, projectsOpen, () => setProjectsOpen(false));
 
+  useEffect(() => {
+    if (!isRecording) return;
+    setProjectsOpen(false);
+    setDeleteConfirmProject(null);
+  }, [isRecording]);
+
   const handleNameBlur = async () => {
+    if (isRecording) return;
     const trimmed = projectName.trim() || t('untitledProject');
     onProjectNameChange(trimmed);
     if (user && currentProject && trimmed !== currentProject.name) {
@@ -94,11 +102,13 @@ export default function ProjectTopBarActions({
   };
 
   const handleNameKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isRecording) return;
     if (e.key === 'Enter') nameInputRef.current?.blur();
     if (e.key === 'Escape') onProjectNameChange(currentProject?.name ?? t('untitledProject'));
   };
 
   const handleSave = async () => {
+    if (isRecording) return;
     if (!user) { openAuthModal(); return; }
     setSaving(true);
     try {
@@ -113,7 +123,7 @@ export default function ProjectTopBarActions({
   };
 
   const handleToggleDemo = async () => {
-    if (!onToggleDemoProject) return;
+    if (isRecording || !onToggleDemoProject) return;
     setSaving(true);
     try {
       await onToggleDemoProject();
@@ -123,7 +133,7 @@ export default function ProjectTopBarActions({
   };
 
   const handleCreateLayerTemplate = async () => {
-    if (!onCreateLayerTemplate) return;
+    if (isRecording || !onCreateLayerTemplate) return;
     setSaving(true);
     try {
       await onCreateLayerTemplate();
@@ -133,6 +143,7 @@ export default function ProjectTopBarActions({
   };
 
   const handleCopyCurrentProject = async () => {
+    if (isRecording) return;
     if (!user) { openAuthModal(); return; }
     if (!currentProject?.id || isDemo) return;
     setCopying(true);
@@ -149,17 +160,19 @@ export default function ProjectTopBarActions({
   };
 
   const handleLoad = (id: string) => {
+    if (isRecording) return;
     onProjectNavigate(id);
     setProjectsOpen(false);
   };
 
   const handleDeleteRequest = (e: React.MouseEvent, id: string, name: string) => {
     e.stopPropagation();
+    if (isRecording) return;
     setDeleteConfirmProject({ id, name });
   };
 
   const handleDeleteConfirm = async () => {
-    if (!deleteConfirmProject) return;
+    if (isRecording || !deleteConfirmProject) return;
     const { id } = deleteConfirmProject;
     setDeleteConfirmProject(null);
     setDeletingId(id);
@@ -185,7 +198,12 @@ export default function ProjectTopBarActions({
           </div>
         )}
         <div className="topbar-projects-wrap" ref={dropdownRef}>
-          <button className="btn-icon" onClick={() => setProjectsOpen(o => !o)} title={t('openProject')}>
+          <button
+            className="btn-icon"
+            disabled={isRecording}
+            onClick={() => setProjectsOpen(o => !o)}
+            title={t('openProject')}
+          >
             <FolderOpenDot size={15} />
           </button>
           {projectsOpen && (
@@ -205,6 +223,7 @@ export default function ProjectTopBarActions({
                 >
                   <button
                     className="topbar-dropdown-item-load"
+                    disabled={isRecording}
                     onClick={() => handleLoad(p.id)}
                     title={p.name}
                   >
@@ -215,7 +234,7 @@ export default function ProjectTopBarActions({
                   </button>
                   <button
                     className="topbar-dropdown-item-del"
-                    disabled={deletingId === p.id}
+                    disabled={isRecording || deletingId === p.id}
                     onClick={(e) => handleDeleteRequest(e, p.id, p.name)}
                     title={t('removeLayer')}
                   >
@@ -226,12 +245,21 @@ export default function ProjectTopBarActions({
             </div>
           )}
         </div>
-        <button className="btn-icon" onClick={() => { onProjectClear(); setProjectsOpen(false); }} title={t('newProject')}>
+        <button
+          className="btn-icon"
+          disabled={isRecording}
+          onClick={() => {
+            if (isRecording) return;
+            onProjectClear();
+            setProjectsOpen(false);
+          }}
+          title={t('newProject')}
+        >
           <FilePlus size={15} />
         </button>
         <button
           className="btn-icon"
-          disabled={!currentProject?.id || Boolean(isDemo) || copying}
+          disabled={isRecording || !currentProject?.id || Boolean(isDemo) || copying}
           title={!user ? t('loginToSave') : t('copyProjectTitle')}
           onClick={handleCopyCurrentProject}
         >
@@ -240,7 +268,7 @@ export default function ProjectTopBarActions({
         {canToggleDemoProject && (
           <button
             className="btn-icon"
-            disabled={saving || copying}
+            disabled={projectActionsDisabled}
             title={isPublishedDemo ? t('demoUnpublishFromCatalog') : t('demoPublishToCatalog')}
             onClick={handleToggleDemo}
           >
@@ -250,7 +278,7 @@ export default function ProjectTopBarActions({
         {canCreateLayerTemplate && (
           <button
             className="btn-icon"
-            disabled={saving || copying}
+            disabled={projectActionsDisabled}
             title={t('saveAsLayerTemplate')}
             onClick={handleCreateLayerTemplate}
           >
@@ -259,7 +287,7 @@ export default function ProjectTopBarActions({
         )}
         <button
           className="btn-icon"
-          disabled={saving || copying}
+          disabled={projectActionsDisabled}
           title={!user ? t('loginToSave') : isDemo ? t('demoSaveCopy') : t('saveProject')}
           onClick={handleSave}
         >
@@ -272,6 +300,7 @@ export default function ProjectTopBarActions({
           className="topbar-project-name-input"
           value={projectName}
           placeholder={t('untitledProject')}
+          disabled={isRecording}
           onChange={e => onProjectNameChange(e.target.value)}
           onBlur={handleNameBlur}
           onKeyDown={handleNameKeyDown}
@@ -286,7 +315,7 @@ export default function ProjectTopBarActions({
             context={deleteConfirmProject.name || t('untitledProject')}
             confirmLabel={t('deleteProjectConfirm')}
             cancelLabel={t('cancel')}
-            confirmDisabled={deletingId === deleteConfirmProject.id}
+            confirmDisabled={isRecording || deletingId === deleteConfirmProject.id}
             onCancel={() => setDeleteConfirmProject(null)}
             onConfirm={handleDeleteConfirm}
           />

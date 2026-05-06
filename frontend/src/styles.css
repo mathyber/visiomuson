@@ -888,6 +888,16 @@ body {
   flex-direction: column;
 }
 
+.project-lock-disabled {
+  opacity: 0.58;
+  pointer-events: none;
+  user-select: none;
+}
+
+.project-lock-disabled * {
+  cursor: not-allowed;
+}
+
 .scroll-pane {
   overflow-y: auto;
   overflow-x: hidden;
