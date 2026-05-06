@@ -350,16 +350,15 @@ export default function LayerTimeline({
 
       {/* Main panel */}
       <div className="lt" style={collapsed ? undefined : { height: panelH + AXIS_HEIGHT }}>
-        {/* Left: label column */}
+        <button
+          className="lt__collapse-btn"
+          onClick={toggleCollapsed}
+          title={collapsed ? t('showTimeline') : t('hideTimeline')}
+        >
+          {collapsed ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+        </button>
         <div className="lt__labels">
           <div className="lt__labels-axis">
-            <button
-              className="lt__collapse-btn"
-              onClick={toggleCollapsed}
-              title={collapsed ? t('showTimeline') : t('hideTimeline')}
-            >
-              {collapsed ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
-            </button>
             <button
               className={`lt__follow-btn${followPlayhead ? ' lt__follow-btn--active' : ''}`}
               onClick={toggleFollowPlayhead}

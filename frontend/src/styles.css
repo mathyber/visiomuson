@@ -5063,7 +5063,7 @@ p.demo-projects-empty {
   display: flex;
   border-top: 1px solid var(--border);
   background: var(--surface);
-  overflow: hidden;
+  position: relative;
 }
 
 .lt__labels {
@@ -5082,19 +5082,41 @@ p.demo-projects-empty {
 
 .lt__collapse-btn,
 .lt__follow-btn {
-  flex: 1;
-  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: none;
-  border: none;
   cursor: pointer;
   color: var(--text-dim);
+}
+
+.lt__collapse-btn {
+  position: absolute;
+  left: 5px;
+  top: -15px;
+  width: 25px;
+  height: 15px;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--surface);
+  transition: background 0.15s, color 0.15s, transform 0.15s;
+  z-index: 31;
+  border-top-right-radius: 8px;
+  border-top-left-radius: 8px;
+}
+
+.lt__follow-btn {
+  flex: 1;
+  height: 100%;
+  background: none;
+  border: none;
   transition: color 0.15s, background 0.15s;
 }
 
-.lt__collapse-btn:hover,
+.lt__collapse-btn:hover {
+  background: var(--surface2);
+  color: var(--accent);
+}
+
 .lt__follow-btn:hover {
   color: var(--accent);
   background: var(--surface2);
