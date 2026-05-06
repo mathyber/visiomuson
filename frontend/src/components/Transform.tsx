@@ -242,15 +242,17 @@ export function Warp({
 export function TransformSidebarSection({
     onChange,
     transform,
-    label
+    label,
+    defaultOpen = false,
 } : {
     onChange: TransformOnChange;
     transform: EffectTransform;
     label: TranslationKey;
+    defaultOpen?: boolean;
 }) {
     const { t } = useT();
 
-    return <SidebarSection title={t(label)} actions={
+    return <SidebarSection defaultOpen={defaultOpen} title={t(label)} actions={
         <button
             className="sb-reset-btn btn-icon"
             title={t('resetTransform')}

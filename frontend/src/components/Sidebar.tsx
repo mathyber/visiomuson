@@ -567,6 +567,7 @@ function Sidebar({
           onChange={onTransformChange}
           transform={transform}
           label='sectionTransform'
+          defaultOpen={false}
         />
         <div className="sb-section-separator" />
       </div>
