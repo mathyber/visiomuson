@@ -2,7 +2,7 @@ import type { EffectTransform } from '../visualizer/transform.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { SpectrumCommonSettings } from '@shared/spectrum/common.js';
-import type { ShapeKind, ShapeLayerData } from '@shared/renderUtils.js';
+import type { LayerWarpData, ShapeKind, ShapeLayerData } from '@shared/renderUtils.js';
 
 const BASE = '';
 
@@ -350,6 +350,7 @@ export interface Layer {
     blurPx?: number;      // 0..64
     brightness?: number;  // 0..3, 1 = neutral
   };
+  warp?: LayerWarpData;
   visible?: boolean;
   // Effect fields
   effect?: EffectName;

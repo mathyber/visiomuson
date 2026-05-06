@@ -14,7 +14,7 @@ import {
   renderSpectrum,
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, resolveTextFrame, resolveTextLineHeight, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, resolveTextFrame, resolveTextLineHeight, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerWarpActive, drawWarpedCanvas } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 
@@ -32,6 +32,8 @@ export class VisualizerEngine {
   private workingCtx: OffscreenCanvasRenderingContext2D | null = null;
   private postFxCanvas: OffscreenCanvas | null = null;
   private postFxCtx: OffscreenCanvasRenderingContext2D | null = null;
+  private warpCanvas: OffscreenCanvas | null = null;
+  private warpCtx: OffscreenCanvasRenderingContext2D | null = null;
   private fixedSize: { width: number; height: number } | null = null;
   private imageCache = new Map<string, HTMLImageElement>();
   /** Source URL last wired into `imageCache` per layer (detect same-id image swaps). */
@@ -298,6 +300,12 @@ export class VisualizerEngine {
       this.postFxCtx.imageSmoothingQuality = 'high';
     }
     const postFxCtx = this.postFxCtx!;
+    if (!this.warpCanvas || this.warpCanvas.width !== LW || this.warpCanvas.height !== lh) {
+      this.warpCanvas = new OffscreenCanvas(LW, lh);
+      this.warpCtx = this.warpCanvas.getContext('2d')!;
+      this.warpCtx.imageSmoothingQuality = 'high';
+    }
+    const warpCtx = this.warpCtx!;
 
     // 1. Render background trail + all layers into working canvas (per-layer transforms only)
     wCtx.fillStyle = toRgba(this.backgroundColor, trailAlpha(30));
@@ -336,13 +344,20 @@ export class VisualizerEngine {
       if (postFxFilter) {
         targetCtx.clearRect(0, 0, LW, lh);
       }
-
-      targetCtx.save();
-      if (!postFxFilter) {
-        targetCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-        targetCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+      const warpActive = isLayerWarpActive(layer.warp);
+      const renderCtx = warpActive ? warpCtx : targetCtx;
+      if (warpActive) {
+        renderCtx.clearRect(0, 0, LW, lh);
       }
-      applyLayerTransform(targetCtx as unknown as Ctx2D, layer, LW, lh, this.currentTimeSec);
+
+      renderCtx.save();
+      if (!warpActive && !postFxFilter) {
+        renderCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+        renderCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+      }
+      if (!warpActive) {
+        applyLayerTransform(renderCtx as unknown as Ctx2D, layer, LW, lh, this.currentTimeSec);
+      }
 
       const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
       const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
@@ -364,16 +379,16 @@ export class VisualizerEngine {
       const applyGenericPulse = !!(layer.pulse && !needsPulseCrop && !usesBuiltinPulse);
 
       if (hasCrop && !needsPulseCrop) {
-        targetCtx.beginPath();
-        targetCtx.rect(cl * LW, ct * lh, (1 - cl - cr) * LW, (1 - ct - cb) * lh);
-        targetCtx.clip();
+        renderCtx.beginPath();
+        renderCtx.rect(cl * LW, ct * lh, (1 - cl - cr) * LW, (1 - ct - cb) * lh);
+        renderCtx.clip();
       }
       if (applyGenericPulse) {
         const pulseScale = computePulseScale(layerData ?? null, layer.pulseIntensity ?? 0.3, true);
         if (pulseScale !== 1) {
-          targetCtx.translate(LW / 2, lh / 2);
-          targetCtx.scale(pulseScale, pulseScale);
-          targetCtx.translate(-LW / 2, -lh / 2);
+          renderCtx.translate(LW / 2, lh / 2);
+          renderCtx.scale(pulseScale, pulseScale);
+          renderCtx.translate(-LW / 2, -lh / 2);
         }
       }
 
@@ -419,17 +434,17 @@ export class VisualizerEngine {
 
         const pulseScale = computePulseScale(layerData ?? null, layer.pulseIntensity ?? 0.3, layer.pulse);
         if (pulseScale !== 1) {
-          targetCtx.translate(LW / 2, lh / 2);
-          targetCtx.scale(pulseScale, pulseScale);
-          targetCtx.translate(-LW / 2, -lh / 2);
+          renderCtx.translate(LW / 2, lh / 2);
+          renderCtx.scale(pulseScale, pulseScale);
+          renderCtx.translate(-LW / 2, -lh / 2);
         }
-        targetCtx.drawImage(entry.canvas, cl * LW, ct * lh);
+        renderCtx.drawImage(entry.canvas, cl * LW, ct * lh);
       } else if (layer.layerType === 'spectrum' && layerData) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
           : getPalette(layer.palette ?? 'neon');
         renderSpectrum(
-          targetCtx as unknown as Ctx2D,
+          renderCtx as unknown as Ctx2D,
           layerData,
           LW,
           lh,
@@ -440,28 +455,28 @@ export class VisualizerEngine {
           { cache: this.statefulSpectrumCache, layerId: layer.id },
         );
       } else if (layer.layerType === 'shape') {
-        drawShape(targetCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
+        drawShape(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
       } else if (layer.layerType === 'image') {
         const img = this.imageCache.get(layer.id);
         if (img && img.complete && img.naturalWidth > 0) {
           if (isImageClipMaskActive(layer)) {
-            applyImageShapeClip(targetCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
+            applyImageShapeClip(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
           }
           const pulseScale = computePulseScale(layerData ?? null, layer.pulseIntensity ?? 0.3, layer.pulse);
           const { dx, dy, dw, dh } = computeDrawRect(img.naturalWidth, img.naturalHeight, LW, lh, layer.fit);
           const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
           if (pulseScale !== 1) {
-            targetCtx.translate(LW / 2, lh / 2);
-            targetCtx.scale(pulseScale, pulseScale);
-            targetCtx.translate(-LW / 2, -lh / 2);
+            renderCtx.translate(LW / 2, lh / 2);
+            renderCtx.scale(pulseScale, pulseScale);
+            renderCtx.translate(-LW / 2, -lh / 2);
           }
-          targetCtx.drawImage(img, dx + px, dy + py, dw, dh);
+          renderCtx.drawImage(img, dx + px, dy + py, dw, dh);
         }
       } else if (layer.layerType === 'text' || layer.text !== undefined) {
         if (layer.pulse) {
-          drawText(targetCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
+          drawText(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
         } else {
-          targetCtx.drawImage(this.getOrRenderTextLayer(layer, LW, lh), 0, 0);
+          renderCtx.drawImage(this.getOrRenderTextLayer(layer, LW, lh), 0, 0);
         }
       } else if (layerData) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
@@ -474,7 +489,7 @@ export class VisualizerEngine {
           { ...getEffectSpectrumCommonDefaults(effectName), ...layer.effectSpectrumCommon },
         );
         resolveEffectInstanceForDraw(this.statefulEffectCache, layer.id, effectName).draw(
-          targetCtx as unknown as Ctx2D,
+          renderCtx as unknown as Ctx2D,
           tunedData,
           LW,
           lh,
@@ -483,7 +498,18 @@ export class VisualizerEngine {
         );
       }
 
-      targetCtx.restore();
+      renderCtx.restore();
+
+      if (warpActive) {
+        targetCtx.save();
+        if (!postFxFilter) {
+          targetCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+          targetCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+        }
+        applyLayerTransform(targetCtx as unknown as Ctx2D, layer, LW, lh, this.currentTimeSec);
+        drawWarpedCanvas(targetCtx as unknown as Ctx2D, this.warpCanvas!, layer.warp, LW, lh);
+        targetCtx.restore();
+      }
 
       if (postFxFilter) {
         wCtx.save();

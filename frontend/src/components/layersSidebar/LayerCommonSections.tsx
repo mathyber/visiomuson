@@ -1,7 +1,7 @@
 import SidebarSection from '../SidebarSection.js';
 import { SliderSelect } from '../Sidebar.js';
 import { AudioSidebarSection } from '../AudioSettings.js';
-import { TransformSidebarSection, CropSidebarSection } from '../Transform.js';
+import { TransformSidebarSection, CropSidebarSection, WarpSidebarSection } from '../Transform.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../../visualizer/transform.js';
 import { DEFAULT_PALETTE, getPalette } from '../../visualizer/palettes.js';
 import { useT } from '../../i18n/index.js';
@@ -173,6 +173,11 @@ export default function LayerCommonSections({
         transform={{ ...DEFAULT_TRANSFORM, ...(activeLayer.transform ?? {}) } as EffectTransform}
         onChange={(patch) => onLayerChange(activeLayer.id, { transform: { ...patch } })}
         label='layerTransform'
+      />
+
+      <WarpSidebarSection
+        warp={activeLayer.warp}
+        onChange={(patch) => onLayerChange(activeLayer.id, { warp: patch })}
       />
 
       <CropSidebarSection

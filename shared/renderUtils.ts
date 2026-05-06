@@ -209,6 +209,38 @@ export interface TransformData {
   scaleY: number;
 }
 
+export type LayerWarpCornerKey = 'tl' | 'tr' | 'br' | 'bl';
+
+export interface LayerWarpPoint {
+  /** Normalized layer-space X. 0 = left edge, 1 = right edge. */
+  x: number;
+  /** Normalized layer-space Y. 0 = top edge, 1 = bottom edge. */
+  y: number;
+}
+
+export interface LayerWarpData {
+  enabled?: boolean;
+  tl?: Partial<LayerWarpPoint> | null;
+  tr?: Partial<LayerWarpPoint> | null;
+  br?: Partial<LayerWarpPoint> | null;
+  bl?: Partial<LayerWarpPoint> | null;
+  /** Mesh density for the Canvas 2D approximation. */
+  subdivisions?: number;
+}
+
+export const DEFAULT_LAYER_WARP_POINTS: Record<LayerWarpCornerKey, LayerWarpPoint> = {
+  tl: { x: 0, y: 0 },
+  tr: { x: 1, y: 0 },
+  br: { x: 1, y: 1 },
+  bl: { x: 0, y: 1 },
+};
+
+export const DEFAULT_LAYER_WARP_DATA: Required<Pick<LayerWarpData, 'enabled' | 'subdivisions'>> & Record<LayerWarpCornerKey, LayerWarpPoint> = {
+  enabled: false,
+  subdivisions: 12,
+  ...DEFAULT_LAYER_WARP_POINTS,
+};
+
 const DEFAULT_TRANSFORM_DATA: TransformData = {
   rotation: 0,
   mirrorX: false,
@@ -249,6 +281,35 @@ export function applyLayerTransform(
   const t = { ...DEFAULT_TRANSFORM_DATA, ...(layer.transform ?? {}) };
   const spinDeg = computeLayerSpinRotationDeg(layer, audioTimeSec);
   applyTransform(c, { ...t, rotation: t.rotation + spinDeg }, w, h);
+}
+
+function clampFinite(v: unknown, min: number, max: number, fallback: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
+}
+
+export function resolveLayerWarp(
+  warp?: LayerWarpData | null,
+): Required<Pick<LayerWarpData, 'enabled' | 'subdivisions'>> & Record<LayerWarpCornerKey, LayerWarpPoint> {
+  const point = (key: LayerWarpCornerKey): LayerWarpPoint => {
+    const raw = warp?.[key];
+    const def = DEFAULT_LAYER_WARP_POINTS[key];
+    return {
+      x: clampFinite(raw?.x, -1, 2, def.x),
+      y: clampFinite(raw?.y, -1, 2, def.y),
+    };
+  };
+  return {
+    enabled: !!warp?.enabled,
+    subdivisions: Math.round(clampFinite(warp?.subdivisions, 2, 32, DEFAULT_LAYER_WARP_DATA.subdivisions)),
+    tl: point('tl'),
+    tr: point('tr'),
+    br: point('br'),
+    bl: point('bl'),
+  };
+}
+
+export function isLayerWarpActive(warp?: LayerWarpData | null): boolean {
+  return resolveLayerWarp(warp).enabled;
 }
 
 export type FitMode = 'contain' | 'cover' | 'fill' | 'none' | undefined;
@@ -553,6 +614,102 @@ export function applyTransform(c: Ctx2D, t: TransformData, w: number, h: number)
   const sy = scale * scaleY * (mirrorY ? -1 : 1);
   c.scale(sx, sy);
   c.translate(-w / 2, -h / 2);
+}
+
+function lerpPoint(a: LayerWarpPoint, b: LayerWarpPoint, t: number): LayerWarpPoint {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+}
+
+function bilerpWarpPoint(
+  tl: LayerWarpPoint,
+  tr: LayerWarpPoint,
+  br: LayerWarpPoint,
+  bl: LayerWarpPoint,
+  u: number,
+  v: number,
+): LayerWarpPoint {
+  const top = lerpPoint(tl, tr, u);
+  const bottom = lerpPoint(bl, br, u);
+  return lerpPoint(top, bottom, v);
+}
+
+function drawImageTriangle(
+  c: Ctx2D,
+  image: CanvasImageSource,
+  sw: number,
+  sh: number,
+  s0: LayerWarpPoint,
+  s1: LayerWarpPoint,
+  s2: LayerWarpPoint,
+  d0: LayerWarpPoint,
+  d1: LayerWarpPoint,
+  d2: LayerWarpPoint,
+): void {
+  const sx0 = s0.x * sw;
+  const sy0 = s0.y * sh;
+  const sx1 = s1.x * sw;
+  const sy1 = s1.y * sh;
+  const sx2 = s2.x * sw;
+  const sy2 = s2.y * sh;
+  const dx0 = d0.x * sw;
+  const dy0 = d0.y * sh;
+  const dx1 = d1.x * sw;
+  const dy1 = d1.y * sh;
+  const dx2 = d2.x * sw;
+  const dy2 = d2.y * sh;
+  const det = sx0 * (sy1 - sy2) + sx1 * (sy2 - sy0) + sx2 * (sy0 - sy1);
+  if (Math.abs(det) < 1e-6) return;
+
+  const a = (dx0 * (sy1 - sy2) + dx1 * (sy2 - sy0) + dx2 * (sy0 - sy1)) / det;
+  const c2 = (dx0 * (sx2 - sx1) + dx1 * (sx0 - sx2) + dx2 * (sx1 - sx0)) / det;
+  const e = (dx0 * (sx1 * sy2 - sx2 * sy1) + dx1 * (sx2 * sy0 - sx0 * sy2) + dx2 * (sx0 * sy1 - sx1 * sy0)) / det;
+  const b = (dy0 * (sy1 - sy2) + dy1 * (sy2 - sy0) + dy2 * (sy0 - sy1)) / det;
+  const d = (dy0 * (sx2 - sx1) + dy1 * (sx0 - sx2) + dy2 * (sx1 - sx0)) / det;
+  const f = (dy0 * (sx1 * sy2 - sx2 * sy1) + dy1 * (sx2 * sy0 - sx0 * sy2) + dy2 * (sx0 * sy1 - sx1 * sy0)) / det;
+
+  c.save();
+  c.beginPath();
+  c.moveTo(dx0, dy0);
+  c.lineTo(dx1, dy1);
+  c.lineTo(dx2, dy2);
+  c.closePath();
+  c.clip();
+  c.transform(a, b, c2, d, e, f);
+  c.drawImage(image, 0, 0, sw, sh);
+  c.restore();
+}
+
+export function drawWarpedCanvas(
+  c: Ctx2D,
+  image: CanvasImageSource,
+  warp: LayerWarpData | null | undefined,
+  w: number,
+  h: number,
+): void {
+  const resolved = resolveLayerWarp(warp);
+  if (!resolved.enabled) {
+    c.drawImage(image, 0, 0, w, h);
+    return;
+  }
+  const n = resolved.subdivisions;
+  for (let y = 0; y < n; y++) {
+    const v0 = y / n;
+    const v1 = (y + 1) / n;
+    for (let x = 0; x < n; x++) {
+      const u0 = x / n;
+      const u1 = (x + 1) / n;
+      const s00 = { x: u0, y: v0 };
+      const s10 = { x: u1, y: v0 };
+      const s11 = { x: u1, y: v1 };
+      const s01 = { x: u0, y: v1 };
+      const d00 = bilerpWarpPoint(resolved.tl, resolved.tr, resolved.br, resolved.bl, u0, v0);
+      const d10 = bilerpWarpPoint(resolved.tl, resolved.tr, resolved.br, resolved.bl, u1, v0);
+      const d11 = bilerpWarpPoint(resolved.tl, resolved.tr, resolved.br, resolved.bl, u1, v1);
+      const d01 = bilerpWarpPoint(resolved.tl, resolved.tr, resolved.br, resolved.bl, u0, v1);
+      drawImageTriangle(c, image, w, h, s00, s10, s11, d00, d10, d11);
+      drawImageTriangle(c, image, w, h, s00, s11, s01, d00, d11, d01);
+    }
+  }
 }
 
 type TextRun = {

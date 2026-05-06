@@ -4,7 +4,13 @@ import type { EffectTransform } from '../visualizer/transform.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import { parseRatio } from './CanvasArea.js';
 import { useT } from '../i18n/index.js';
-import { computeLayerSpinRotationDeg, getImageClipMaskSingleCellNormRect, resolveTextFrame } from '@shared/renderUtils.js';
+import {
+  computeLayerSpinRotationDeg,
+  getImageClipMaskSingleCellNormRect,
+  resolveLayerWarp,
+  resolveTextFrame,
+  type LayerWarpCornerKey,
+} from '@shared/renderUtils.js';
 import {
   SNAP_PX,
   buildHorizontalSnapGuides,
@@ -95,6 +101,8 @@ export default function LayerOverlay({
   const [snapGuideX, setSnapGuideX] = useState<number | null>(null);
   const [snapGuideY, setSnapGuideY] = useState<number | null>(null);
   const cropBoxRef = useRef<HTMLDivElement | null>(null);
+  const warp = resolveLayerWarp(layer.warp);
+  const warpActive = warp.enabled;
 
   const handleMoveMouseDown = useCallback((e: React.MouseEvent) => {
     if (e.button !== 0) return;
@@ -273,6 +281,40 @@ export default function LayerOverlay({
     e.stopPropagation();
     onLayerChange({ cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 });
   }, [onLayerChange]);
+
+  const handleWarpCornerMouseDown = useCallback((e: React.MouseEvent, corner: LayerWarpCornerKey) => {
+    if (e.button !== 0 || !warpActive) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startMx = e.clientX;
+    const startMy = e.clientY;
+    const startCorner = { ...warp[corner] };
+    const rot = (displayRotation * Math.PI) / 180;
+    const cos = Math.cos(rot);
+    const sin = Math.sin(rot);
+
+    const onMove = (ev: MouseEvent) => {
+      const dx = ev.clientX - startMx;
+      const dy = ev.clientY - startMy;
+      const localDx = (dx * cos + dy * sin) * mirrorSignX;
+      const localDy = (-dx * sin + dy * cos) * mirrorSignY;
+      const nx = Math.max(-1, Math.min(2, startCorner.x + localDx / elW));
+      const ny = Math.max(-1, Math.min(2, startCorner.y + localDy / elH));
+      onLayerChange({
+        warp: {
+          ...layer.warp,
+          enabled: true,
+          [corner]: { x: nx, y: ny },
+        },
+      });
+    };
+    const onUp = () => {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }, [warpActive, warp, displayRotation, mirrorSignX, mirrorSignY, elW, elH, onLayerChange, layer.warp]);
 
   const handleTextFrameMoveMouseDown = useCallback((e: React.MouseEvent) => {
     if (e.button !== 0 || !isTextLayer) return;
@@ -631,6 +673,7 @@ export default function LayerOverlay({
   const TF_LONG = 22;
   const TF_SHORT = 7;
   const TF_OFF = 3;
+  const WARP_HANDLE = 14;
 
   const tfPx = textFrameResolved
     ? {
@@ -640,6 +683,13 @@ export default function LayerOverlay({
         h: textFrameResolved.h * elH,
       }
     : null;
+  const warpPx = {
+    tl: { left: warp.tl.x * elW, top: warp.tl.y * elH },
+    tr: { left: warp.tr.x * elW, top: warp.tr.y * elH },
+    br: { left: warp.br.x * elW, top: warp.br.y * elH },
+    bl: { left: warp.bl.x * elW, top: warp.bl.y * elH },
+  };
+  const warpPolyline = `${warpPx.tl.left},${warpPx.tl.top} ${warpPx.tr.left},${warpPx.tr.top} ${warpPx.br.left},${warpPx.br.top} ${warpPx.bl.left},${warpPx.bl.top}`;
 
   const icNorm = layer.layerType === 'image' ? getImageClipMaskSingleCellNormRect(layer, LW, lh) : null;
   const icPx = icNorm
@@ -716,6 +766,48 @@ export default function LayerOverlay({
         }}
         onMouseDown={(e) => e.stopPropagation()}
       >
+        {warpActive && (
+          <>
+            <svg
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                width: elW,
+                height: elH,
+                overflow: 'visible',
+                pointerEvents: 'none',
+                zIndex: 2,
+              }}
+            >
+              <polygon
+                points={warpPolyline}
+                fill="rgba(34, 211, 238, 0.08)"
+                stroke="rgba(34, 211, 238, 0.95)"
+                strokeWidth={2}
+                strokeDasharray="7 5"
+              />
+            </svg>
+            {(['tl', 'tr', 'br', 'bl'] as LayerWarpCornerKey[]).map((corner) => (
+              <div
+                key={corner}
+                style={{
+                  ...handleStyle('grab'),
+                  left: warpPx[corner].left - WARP_HANDLE / 2,
+                  top: warpPx[corner].top - WARP_HANDLE / 2,
+                  width: WARP_HANDLE,
+                  height: WARP_HANDLE,
+                  borderRadius: '50%',
+                  background: 'rgba(34, 211, 238, 0.95)',
+                  zIndex: 5,
+                }}
+                onMouseDown={(e) => handleWarpCornerMouseDown(e, corner)}
+                title={`Warp ${corner}`}
+              />
+            ))}
+          </>
+        )}
+
         {/* Dashed outline for full layer extent (only shown when crop is active) */}
         {hasCrop && (
           <div className="overlay-crop-outline" />
