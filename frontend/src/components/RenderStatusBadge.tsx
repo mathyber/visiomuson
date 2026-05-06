@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Copy } from 'lucide-react';
 import { useT } from '../i18n/index.js';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import { useRenderStatus } from './RenderStatusContext.js';
@@ -32,6 +33,7 @@ export default function RenderStatusBadge() {
     resetLocalRender,
   } = useRenderStatus();
   const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   useClickOutside(wrapRef, open, () => setOpen(false));
 
@@ -69,6 +71,16 @@ export default function RenderStatusBadge() {
   const localProgress = localRenderState.phase === 'rendering' && localRenderState.totalFrames > 0
     ? Math.round(localRenderState.framesEncoded / localRenderState.totalFrames * 100)
     : 0;
+  const copyDoneFileName = async () => {
+    if (localRenderState.phase !== 'done') return;
+    try {
+      await navigator.clipboard.writeText(localRenderState.result.fileName);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   return (
     <div className="topbar-render-wrap" ref={wrapRef}>
@@ -136,13 +148,32 @@ export default function RenderStatusBadge() {
 
           {localDone && (
             <div className="topbar-render-block">
-              <div className="topbar-render-row">
+              <div className="topbar-render-done-head">
                 <strong>{t('localExportDoneTitle')}</strong>
                 <span className="topbar-render-detail topbar-render-detail--success">
-                  {localRenderState.result.kind === 'saved'
-                    ? t('localExportDoneSavedAs').replace('{file}', localRenderState.result.fileName)
-                    : t('localExportDoneDownloaded').replace('{file}', localRenderState.result.fileName)}
+                  {(localRenderState.result.kind === 'saved'
+                    ? t('localExportSavedAs').replace('{file}', '').trim()
+                    : t('localExportDoneDownloaded').replace('{file}', '').trim())}:
                 </span>
+              </div>
+              <div className="topbar-render-file-row">
+                <div className="topbar-render-file-name" title={localRenderState.result.fileName}>
+                  {localRenderState.result.fileName}
+                </div>
+                <button
+                  type="button"
+                  className="topbar-render-copy"
+                  title={t('localExportCopyFileName')}
+                  onClick={copyDoneFileName}
+                >
+                  <Copy size={13} />
+                </button>
+              </div>
+              {copied && <div className="topbar-render-note">{t('localExportFileNameCopied')}</div>}
+              <div className="topbar-render-note">
+                {localRenderState.result.kind === 'saved'
+                  ? t('localExportDoneSavedHint')
+                  : t('localExportDoneDownloadedHint')}
               </div>
               <button
                 className="btn-full topbar-render-ok"

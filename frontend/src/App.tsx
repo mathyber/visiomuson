@@ -5,7 +5,6 @@ import { isSupersededAudioLoad } from './audio/audioLoadAbort.js';
 import { VisualizerEngine } from './visualizer/VisualizerEngine.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './visualizer/transform.js';
 import { initPalettes } from './visualizer/palettes.js';
-import { VideoRecorder } from './recorder/VideoRecorder.js';
 import type { AudioSourceType } from './audio/types.js';
 import { useT } from './i18n/index.js';
 import Sidebar from './components/Sidebar.js';
@@ -53,6 +52,7 @@ import {
 import { readMlVolume, writeMlVolume } from './utils/mlVolumeStorage.js';
 
 const HISTORY_MAX = 50;
+const DEFAULT_LIVE_RECORD_FPS: RecordFps = 60;
 
 // Bitrates in bps per resolution × quality
 
@@ -93,8 +93,6 @@ export default function App() {
   const audioManagerRef = useRef<AudioSourceManager | null>(null);
   const visualizerRef = useRef<VisualizerEngine | null>(null);  // fallback (Safari)
   const previewWorkerRef = useRef<Worker | null>(null);
-  const recWorkerRef = useRef<Worker | null>(null);
-  const recorderRef = useRef<VideoRecorder | null>(null);         // display canvas recorder (screen mode)
   const loopRef = useRef(false);
 
   // Playback state
@@ -127,13 +125,10 @@ export default function App() {
   const [previewWidth, setPreviewWidth] = useState<PreviewWidth>(1280);
   const [transform, setTransform] = useState<EffectTransform>({ ...DEFAULT_TRANSFORM });
   const [exportResolution, setExportResolution] = useState<ExportResolution>('1080p');
-  const [recordFps, setRecordFps] = useState<RecordFps>(60);
   const [recordQuality, setRecordQuality] = useState<RecordQuality>('high');
   const [loop, setLoop] = useState(false);
   const [timelineMode, setTimelineMode] = useState(false);
-  const timelineModeRef = useRef(false);
   const currentTimeRef = useRef(0);
-  useEffect(() => { timelineModeRef.current = timelineMode; }, [timelineMode]);
   // keep ref in sync so the ended handler (created once) reads current value
   useEffect(() => { loopRef.current = loop; }, [loop]);
 
@@ -315,8 +310,6 @@ export default function App() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    recorderRef.current = new VideoRecorder(canvas);
-
     const viz = new VisualizerEngine(canvas);
     visualizerRef.current = viz;
     viz.setAudioDataSource(() => audioManagerRef.current?.getAnalyser()?.getRawAudioData(30) ?? null);
@@ -330,21 +323,18 @@ export default function App() {
     visualizerRef.current?.setRealtime(isPlaying || liveInput);
   }, [isPlaying, sourceType]);
 
-  // Sync visual settings to preview (worker or fallback engine) + recording worker
+  // Sync visual settings to preview (worker or fallback engine)
   useEffect(() => {
     visualizerRef.current?.setLayers(layers);
     previewWorkerRef.current?.postMessage({ type: 'setLayers', layers });
-    recWorkerRef.current?.postMessage({ type: 'setLayers', layers });
   }, [layers]);
   useEffect(() => {
     visualizerRef.current?.setTransform(transform);
     previewWorkerRef.current?.postMessage({ type: 'setTransform', transform });
-    recWorkerRef.current?.postMessage({ type: 'setTransform', transform });
   }, [transform]);
   useEffect(() => {
     visualizerRef.current?.setBackgroundColor(backgroundColor);
     previewWorkerRef.current?.postMessage({ type: 'setBackground', backgroundColor });
-    recWorkerRef.current?.postMessage({ type: 'setBackground', backgroundColor });
   }, [backgroundColor]);
   useEffect(() => {
     visualizerRef.current?.setPreviewWidth(previewWidth);
@@ -352,7 +342,6 @@ export default function App() {
   useEffect(() => {
     visualizerRef.current?.setAudioSettings(sensitivity, smoothing);
     previewWorkerRef.current?.postMessage({ type: 'setAudioSettings', sensitivity, smoothing });
-    recWorkerRef.current?.postMessage({ type: 'setAudioSettings', sensitivity, smoothing });
   }, [sensitivity, smoothing]);
   useEffect(() => {
     audioManagerRef.current?.setBeatMinLevel(beatMinLevel);
@@ -360,7 +349,6 @@ export default function App() {
   useEffect(() => {
     visualizerRef.current?.setTimelineMode(timelineMode);
     previewWorkerRef.current?.postMessage({ type: 'setTimelineMode', timelineMode });
-    recWorkerRef.current?.postMessage({ type: 'setTimelineMode', timelineMode });
   }, [timelineMode]);
 
   // ── Handlers ──────────────────────────────────────────────
@@ -774,14 +762,13 @@ export default function App() {
     aspectRatio,
     exportResolution,
     recordQuality,
-    recordFps,
     audioManagerRef,
-    visualSettingsRef,
-    timelineModeRef,
-    currentTimeRef,
-    recorderRef,
-    recordingWorkerRef: recWorkerRef,
   });
+
+  const handleRecordHotkey = useCallback(() => {
+    if (sourceType !== 'microphone' && sourceType !== 'display') return;
+    handleRecordToggle(DEFAULT_LIVE_RECORD_FPS, false);
+  }, [handleRecordToggle, sourceType]);
 
   const handleFullscreen = useCallback(() => {
     const wrapper = canvasRef.current?.parentElement;
@@ -1182,7 +1169,7 @@ export default function App() {
     handlers: {
       handlePlayPause,
       handleFullscreen,
-      handleRecordToggle,
+      handleRecordToggle: handleRecordHotkey,
       handleUndo,
       handleRedo,
       handleGlobalSave,
@@ -1290,8 +1277,6 @@ export default function App() {
             onTransformChange={handleTransformChange}
             exportResolution={exportResolution}
             onExportResolutionChange={setExportResolution}
-            recordFps={recordFps}
-            onRecordFpsChange={setRecordFps}
             recordQuality={recordQuality}
             onRecordQualityChange={setRecordQuality}
             onRecordToggle={handleRecordToggle}

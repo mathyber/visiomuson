@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { useT } from '../i18n/index.js';
 import RenderModePanel from './RenderModePanel.js';
 import { useRenderStatus } from './RenderStatusContext.js';
+import type { AudioSourceType } from '../audio/types.js';
 import { QUALITY_BITRATES } from '../render/exportOptions.js';
+import type { RecordFps } from '../render/exportOptions.js';
 import { normalizeRenderRange } from '@shared/renderRange.js';
 import {
   estimateOutputSizeBytes,
@@ -44,6 +46,9 @@ interface Props {
     removeWatermark: boolean,
     range?: { renderStartSec?: number | null; renderEndSec?: number | null },
   ) => void;
+  sourceType: AudioSourceType;
+  isRecording: boolean;
+  onRecordToggle: (fps: RecordFps, removeWatermark: boolean) => void;
   disabled?: boolean;
 }
 
@@ -119,6 +124,9 @@ export default function ExportPanel({
   onResolutionChange,
   onQualityChange,
   onLocalExport,
+  sourceType,
+  isRecording,
+  onRecordToggle,
   disabled,
 }: Props) {
   const { t } = useT();
@@ -128,6 +136,7 @@ export default function ExportPanel({
   const [removeWatermark, setRemoveWatermark] = useState(false);
   const [rangeFrom, setRangeFrom] = useState('');
   const [rangeTo, setRangeTo] = useState('');
+  const isLiveSource = sourceType === 'microphone' || sourceType === 'display';
   const localExportDisabled = Boolean(disabled) || localRenderState.phase === 'rendering';
   const localQualityForBitrate: Exclude<ExportQuality, 'auto'> = quality === 'auto' ? 'high' : quality;
   const localVideoBitrate = QUALITY_BITRATES[resolution][localQualityForBitrate];
@@ -163,7 +172,7 @@ export default function ExportPanel({
   const localEstimatedBytes = effectiveLocalDurationSec > 0
     ? estimateOutputSizeBytes(localVideoBitrate, effectiveLocalDurationSec)
     : 0;
-  const localShowLargeFileHint = localEstimatedBytes >= LOCAL_EXPORT_LARGE_FILE_BYTES;
+  const localShowLargeFileHint = !isLiveSource && localEstimatedBytes >= LOCAL_EXPORT_LARGE_FILE_BYTES;
   const localSaveAsSupported = isShowSaveFilePickerSupported();
   const localRangeErrorText = hasRangeParseError
     ? t('exportRangeInvalid')
@@ -173,7 +182,9 @@ export default function ExportPanel({
     || localRenderState.phase === 'error'
     ? localRenderState.phase
     : 'idle';
-  const localExportActionDisabled = localExportDisabled || Boolean(localRangeErrorText);
+  const localExportActionDisabled = isLiveSource
+    ? localRenderState.phase === 'rendering'
+    : localExportDisabled || Boolean(localRangeErrorText);
   const localBitrateHint = (() => {
     const bitratePart = quality !== 'auto'
       ? getBitrateHint(resolution, quality as Exclude<ExportQuality, 'auto'>)
@@ -237,7 +248,8 @@ export default function ExportPanel({
           onQualityChange={onQualityChange}
           bitrateHint={localBitrateHint}
           disabled={localExportActionDisabled}
-          exportLabel={t('localExportBtn')}
+          controlsDisabled={isRecording}
+          exportLabel={isLiveSource ? (isRecording ? t('stopRec') : t('record')) : t('localExportBtn')}
           rangeFromValue={rangeFrom}
           rangeToValue={rangeTo}
           onRangeFromChange={setRangeFrom}
@@ -246,10 +258,17 @@ export default function ExportPanel({
           onRangeToBlur={handleRangeToBlur}
           rangeErrorText={localRangeErrorText || undefined}
           rangeHintText={localRangeErrorText ? undefined : t('exportRangeHint')}
-          onExport={() => onLocalExport(localFps, removeWatermark, {
-            renderStartSec: normalizedLocalRange?.startSec ?? null,
-            renderEndSec: normalizedLocalRange?.endSec ?? null,
-          })}
+          showRange={!isLiveSource}
+          onExport={() => {
+            if (isLiveSource) {
+              onRecordToggle(localFps as RecordFps, removeWatermark);
+              return;
+            }
+            onLocalExport(localFps, removeWatermark, {
+              renderStartSec: normalizedLocalRange?.startSec ?? null,
+              renderEndSec: normalizedLocalRange?.endSec ?? null,
+            });
+          }}
           removeWatermark={removeWatermark}
           onRemoveWatermarkChange={setRemoveWatermark}
           phase={localPhase}

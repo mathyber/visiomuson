@@ -12,14 +12,12 @@ import {
 } from '../offline/OfflineRenderer.js';
 import { triggerDownload } from '../utils/download.js';
 import { buildBrandSuffixFromUrl, buildExportFilename } from '@shared/exportFilename.js';
-import { VideoRecorder } from '../recorder/VideoRecorder.js';
-import VisualizerWorkerCtor from '../visualizer/VisualizerWorker?worker';
+import { LiveAudioRecorder } from '../recorder/LiveAudioRecorder.js';
 import type { LocalRenderState } from '../components/RenderStatusContext.js';
 import {
   QUALITY_BITRATES,
   RESOLUTION_HEIGHTS,
   type ExportResolution,
-  type RecordFps,
   type RecordQuality,
 } from '../render/exportOptions.js';
 
@@ -40,13 +38,7 @@ interface Params {
   aspectRatio: string;
   exportResolution: ExportResolution;
   recordQuality: RecordQuality;
-  recordFps: RecordFps;
   audioManagerRef: RefObject<AudioSourceManager | null>;
-  visualSettingsRef: RefObject<{ layers: Layer[]; transform: EffectTransform; backgroundColor: string }>;
-  timelineModeRef: RefObject<boolean>;
-  currentTimeRef: RefObject<number>;
-  recorderRef: RefObject<VideoRecorder | null>;
-  recordingWorkerRef: RefObject<Worker | null>;
 }
 
 function buildRenderSize(aspectRatio: string, exportResolution: ExportResolution) {
@@ -76,46 +68,35 @@ export function useRenderAndRecording(params: Params) {
     aspectRatio,
     exportResolution,
     recordQuality,
-    recordFps,
     audioManagerRef,
-    visualSettingsRef,
-    timelineModeRef,
-    currentTimeRef,
-    recorderRef,
-    recordingWorkerRef,
   } = params;
 
   const [isRecording, setIsRecording] = useState(false);
   const [recDurationMs, setRecDurationMs] = useState(0);
 
-  const activeRecorderRef = useRef<VideoRecorder | null>(null);
+  const activeRecorderRef = useRef<LiveAudioRecorder | null>(null);
   const recordAudioDestRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const recTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const recAudioIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const brandSuffix = buildBrandSuffixFromUrl(window.location.host);
 
-  const handleLocalExport = useCallback(async (
+  const renderSource = useCallback(async (
+    source: File | AudioBuffer,
     fps: number,
     removeWatermark: boolean,
     range?: { renderStartSec?: number | null; renderEndSec?: number | null },
+    fileKind: 'local' | 'recording' = 'local',
+    cleanup?: () => Promise<void>,
   ) => {
-    const am = audioManagerRef.current;
-    let source: File | AudioBuffer | null = am?.getAudioBufferSnapshot() ?? null;
-    if (!source) {
-      const file = await resolveAudioFile();
-      if (!file) return;
-      source = file;
-    }
     const bitrate = recordQuality === 'ultra'
       ? (QUALITY_BITRATES[exportResolution]?.ultra ?? 16_000_000)
       : (QUALITY_BITRATES[exportResolution]?.high ?? 8_000_000);
     const { width, height } = buildRenderSize(aspectRatio, exportResolution);
     const visibleLayers = layers.filter((l) => l.visible !== false);
 
-    // Ask the user where to save the file before starting the render. Doing it
-    // up-front avoids a 25-minute wait followed by a "where do I put this 3 GB
-    // blob" download — and removes the OPFS scratch copy entirely, which is
-    // critical for ultra-quality 4K renders that can produce 5+ GB outputs.
+    const runCleanup = () => {
+      if (cleanup) void cleanup();
+    };
+
     let userOutput: { handle: FileSystemFileHandle; name: string } | null = null;
     if (isShowSaveFilePickerSupported()) {
       try {
@@ -124,7 +105,7 @@ export function useRenderAndRecording(params: Params) {
         const suggestedName = buildExportFilename(
           projectName || untitledProjectName,
           Date.now(),
-          'local',
+          fileKind,
           format,
           {
             technical: [`${width}x${height}`, `${fps}fps`, recordQuality],
@@ -134,9 +115,7 @@ export function useRenderAndRecording(params: Params) {
         const picked = await pickSaveLocation(suggestedName, format);
         if (picked) userOutput = { handle: picked.handle, name: picked.fileName };
       } catch (err) {
-        // Permission or unexpected picker error — fall back to OPFS+download.
-        // eslint-disable-next-line no-console
-        console.warn('[handleLocalExport] showSaveFilePicker failed, using fallback:', err);
+        console.warn('[renderSource] showSaveFilePicker failed, using fallback:', err);
       }
     }
 
@@ -185,53 +164,49 @@ export function useRenderAndRecording(params: Params) {
         },
         onComplete: (result) => {
           registerLocalCancel(null);
-          let finalState: LocalRenderState;
           if (result.kind === 'saved') {
-            finalState = {
+            setLocalRenderState({
               phase: 'done',
               result: { kind: 'saved', fileName: result.fileName },
-            };
-          } else {
-            const url = URL.createObjectURL(result.blob);
-            const ext = result.mime.includes('mp4') ? 'mp4' : 'webm';
-            const downloadName = buildExportFilename(
-              projectName || untitledProjectName,
-              Date.now(),
-              'local',
-              ext,
-              {
-                technical: [`${width}x${height}`, `${fps}fps`, recordQuality],
-                brandSuffix,
-              },
-            );
-            triggerDownload(url, downloadName);
-            // Keep the URL alive long enough for the browser to start streaming
-            // the file (especially when the source is a multi-GB OPFS file).
-            setTimeout(() => URL.revokeObjectURL(url), 60_000);
-            finalState = {
-              phase: 'done',
-              result: { kind: 'downloaded', fileName: downloadName },
-            };
+            });
+            runCleanup();
+            return;
           }
-          // Persistent "done" state — the user dismisses it via the OK button
-          // in the badge popover. Critical for long renders where the user
-          // walks away and otherwise has no idea if the export succeeded.
-          setLocalRenderState(finalState);
+
+          const url = URL.createObjectURL(result.blob);
+          const ext = result.mime.includes('mp4') ? 'mp4' : 'webm';
+          const downloadName = buildExportFilename(
+            projectName || untitledProjectName,
+            Date.now(),
+            fileKind,
+            ext,
+            {
+              technical: [`${width}x${height}`, `${fps}fps`, recordQuality],
+              brandSuffix,
+            },
+          );
+          triggerDownload(url, downloadName);
+          setTimeout(() => URL.revokeObjectURL(url), 60_000);
+          setLocalRenderState({
+            phase: 'done',
+            result: { kind: 'downloaded', fileName: downloadName },
+          });
+          runCleanup();
         },
         onError: (message) => {
           registerLocalCancel(null);
           setLocalRenderState({ phase: 'error', message });
+          runCleanup();
         },
         onCancelled: () => {
           registerLocalCancel(null);
           setLocalRenderState({ phase: 'cancelled' });
+          runCleanup();
           setTimeout(() => setLocalRenderState({ phase: 'idle' }), 4000);
         },
       },
     );
   }, [
-    resolveAudioFile,
-    audioManagerRef,
     recordQuality,
     exportResolution,
     aspectRatio,
@@ -250,142 +225,100 @@ export function useRenderAndRecording(params: Params) {
     showToast,
   ]);
 
-  const startRecording = useCallback(() => {
+  const handleLocalExport = useCallback(async (
+    fps: number,
+    removeWatermark: boolean,
+    range?: { renderStartSec?: number | null; renderEndSec?: number | null },
+  ) => {
     const am = audioManagerRef.current;
-    const targetH = RESOLUTION_HEIGHTS[exportResolution];
-    const bitrate = recordQuality !== 'auto'
-      ? QUALITY_BITRATES[exportResolution][recordQuality]
-      : undefined;
-
-    let recorder: VideoRecorder;
-    let videoStream: MediaStream | undefined;
-
-    if (targetH) {
-      const ar = parseRatio(aspectRatio) ?? [16, 9];
-      const targetW = Math.round(targetH * ar[0] / ar[1]);
-      const offCanvas = document.createElement('canvas');
-      offCanvas.width = targetW;
-      offCanvas.height = targetH;
-      videoStream = offCanvas.captureStream(recordFps);
-
-      const offscreen = offCanvas.transferControlToOffscreen();
-      const worker = new VisualizerWorkerCtor();
-      const s = visualSettingsRef.current;
-      worker.postMessage(
-        {
-          type: 'init',
-          canvas: offscreen,
-          width: targetW,
-          height: targetH,
-          fps: recordFps,
-          layers: s.layers,
-          transform: s.transform,
-          backgroundColor: s.backgroundColor,
-          sensitivity,
-          smoothing,
-          timelineMode: timelineModeRef.current,
-        },
-        [offscreen],
-      );
-      recordingWorkerRef.current = worker;
-
-      const interval = setInterval(() => {
-        const data = audioManagerRef.current?.getAnalyser()?.getRawAudioData(recordFps);
-        if (data) {
-          recordingWorkerRef.current?.postMessage({ type: 'audioData', data, currentTime: currentTimeRef.current });
-        }
-      }, Math.floor(1000 / recordFps));
-      recAudioIntervalRef.current = interval;
-
-      recorder = new VideoRecorder(offCanvas);
-    } else {
-      if (!recorderRef.current) return;
-      recorder = recorderRef.current;
+    let source: File | AudioBuffer | null = am?.getAudioBufferSnapshot() ?? null;
+    if (!source) {
+      const file = await resolveAudioFile();
+      if (!file) return;
+      source = file;
     }
-    activeRecorderRef.current = recorder;
+    await renderSource(source, fps, removeWatermark, range, 'local');
+  }, [audioManagerRef, renderSource, resolveAudioFile]);
 
+  const disconnectRecordingTap = useCallback(() => {
+    if (!recordAudioDestRef.current) return;
+    try {
+      audioManagerRef.current?.getAnalyser()?.analyser.disconnect(recordAudioDestRef.current);
+    } catch {
+      /* already disconnected */
+    }
+    recordAudioDestRef.current = null;
+  }, [audioManagerRef]);
+
+  const startRecording = useCallback(async () => {
+    const am = audioManagerRef.current;
     const ctx = am?.getContext();
     const analyser = am?.getAnalyser();
-    if (ctx && analyser) {
-      const dest = recorder.createAudioDestination(ctx);
-      recordAudioDestRef.current = dest;
-      analyser.analyser.connect(dest);
-    } else {
-      recordAudioDestRef.current = null;
+    if (!ctx || !analyser) return;
+
+    const recorder = new LiveAudioRecorder();
+    const dest = recorder.createAudioDestination(ctx);
+    analyser.analyser.connect(dest);
+    recordAudioDestRef.current = dest;
+    activeRecorderRef.current = recorder;
+
+    try {
+      await recorder.start(dest);
+    } catch (err) {
+      activeRecorderRef.current = null;
+      disconnectRecordingTap();
+      throw err;
     }
 
-    recorder.start(recordAudioDestRef.current, videoStream, bitrate, recordFps);
     setIsRecording(true);
     recTimerRef.current = setInterval(() => {
       setRecDurationMs(recorder.getDurationMs());
     }, 500);
-  }, [
-    audioManagerRef,
-    exportResolution,
-    recordQuality,
-    aspectRatio,
-    recordFps,
-    visualSettingsRef,
-    sensitivity,
-    smoothing,
-    timelineModeRef,
-    currentTimeRef,
-    recorderRef,
-  ]);
+  }, [audioManagerRef, disconnectRecordingTap]);
 
-  const stopRecording = useCallback(async () => {
-    const recorder = activeRecorderRef.current ?? recorderRef.current;
+  const stopRecording = useCallback(async (
+    fps: number,
+    removeWatermark: boolean,
+  ) => {
+    const recorder = activeRecorderRef.current;
     if (!recorder) return;
     if (recTimerRef.current !== null) {
       clearInterval(recTimerRef.current);
       recTimerRef.current = null;
     }
+
     try {
       const result = await recorder.stop();
       setIsRecording(false);
       setRecDurationMs(0);
-      if (recordAudioDestRef.current) {
-        audioManagerRef.current?.getAnalyser()?.analyser.disconnect(recordAudioDestRef.current);
-        recordAudioDestRef.current = null;
-      }
-      if (recAudioIntervalRef.current !== null) {
-        clearInterval(recAudioIntervalRef.current);
-        recAudioIntervalRef.current = null;
-      }
-      recordingWorkerRef.current?.postMessage({ type: 'stop' });
-      recordingWorkerRef.current?.terminate();
-      recordingWorkerRef.current = null;
+      disconnectRecordingTap();
       activeRecorderRef.current = null;
-      const ext = result.mimeType.includes('mp4') ? 'mp4' : 'webm';
-      const url = URL.createObjectURL(result.blob);
-      const recSize = buildRenderSize(aspectRatio, exportResolution);
-      triggerDownload(
-        url,
-        buildExportFilename(projectName || untitledProjectName, Date.now(), 'recording', ext, {
-          technical: [`${recSize.width}x${recSize.height}`, `${recordFps}fps`, recordQuality],
-          brandSuffix,
-        }),
-      );
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      await renderSource(result.file, fps, removeWatermark, undefined, 'recording', result.cleanup);
     } catch (err) {
       console.error('Recording failed:', err);
+      setIsRecording(false);
+      setRecDurationMs(0);
+      disconnectRecordingTap();
+      activeRecorderRef.current = null;
     }
-  }, [recorderRef, audioManagerRef, projectName, untitledProjectName, aspectRatio, exportResolution, recordFps, recordQuality, brandSuffix]);
+  }, [disconnectRecordingTap, renderSource]);
 
-  const handleRecordToggle = useCallback(() => {
-    const active = activeRecorderRef.current ?? recorderRef.current;
+  const handleRecordToggle = useCallback((fps: number, removeWatermark: boolean) => {
+    const active = activeRecorderRef.current;
     if (active?.getState() === 'recording') {
-      void stopRecording();
+      void stopRecording(fps, removeWatermark);
     } else {
-      startRecording();
+      void startRecording().catch((err) => {
+        console.error('Recording failed:', err);
+        showToast(err instanceof Error ? err.message : String(err));
+      });
     }
-  }, [stopRecording, startRecording, recorderRef]);
+  }, [stopRecording, startRecording, showToast]);
 
   return {
     isRecording,
     recDurationMs,
     handleLocalExport,
     handleRecordToggle,
-    recordingWorkerRef,
   };
 }

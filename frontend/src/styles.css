@@ -545,6 +545,62 @@ body {
   color: var(--text-dim);
 }
 
+.topbar-render-done-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+}
+
+.topbar-render-done-head strong {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.topbar-render-detail--success {
+  color: #4caf50;
+}
+
+.topbar-render-file-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30px;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.topbar-render-file-name {
+  padding: 7px 8px;
+  border: 1px solid rgba(76, 175, 80, 0.45);
+  background: rgba(76, 175, 80, 0.1);
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.topbar-render-copy {
+  width: 30px;
+  min-width: 30px;
+  padding: 0;
+  border: 1px solid rgba(76, 175, 80, 0.45);
+  background: rgba(76, 175, 80, 0.1);
+  color: #4caf50;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.topbar-render-copy:hover {
+  background: rgba(76, 175, 80, 0.18);
+}
+
+.topbar-render-note {
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
 .topbar-render-meta {
   font-size: 11px;
   color: var(--text-dim);

@@ -21,6 +21,7 @@ interface Props<R extends string, F extends number, Q extends string> {
   onQualityChange: (v: Q) => void;
   bitrateHint: string | null;
   disabled?: boolean;
+  controlsDisabled?: boolean;
 
   // Export action
   exportLabel: string;
@@ -39,6 +40,7 @@ interface Props<R extends string, F extends number, Q extends string> {
   onRangeToBlur?: () => void;
   rangeErrorText?: string;
   rangeHintText?: string;
+  showRange?: boolean;
 
   // State
   phase: RenderPhase;
@@ -48,14 +50,15 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
   resolution, resolutionOptions, onResolutionChange,
   fps, fpsOptions, onFpsChange,
   quality, qualityOptions, onQualityChange,
-  bitrateHint, disabled,
+  bitrateHint, disabled, controlsDisabled,
   exportLabel, onExport,
   removeWatermark, onRemoveWatermarkChange,
   rangeFromValue, rangeToValue, onRangeFromChange, onRangeToChange, onRangeFromBlur, onRangeToBlur, rangeErrorText, rangeHintText,
+  showRange = true,
   phase,
 }: Props<R, F, Q>) {
   const { t } = useT();
-  const controlsDisabled = phase === 'rendering' || phase === 'queued';
+  const settingsDisabled = controlsDisabled ?? (phase === 'rendering' || phase === 'queued');
 
   return (
     <>
@@ -69,48 +72,50 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
         quality={quality}
         qualityOptions={qualityOptions}
         onQualityChange={onQualityChange}
-        disabled={phase === 'rendering' || phase === 'queued'}
+        disabled={settingsDisabled}
       />
 
       <LabeledToggle
         label={t('removeWatermark')}
         checked={removeWatermark}
         onChange={onRemoveWatermarkChange}
-        disabled={controlsDisabled}
+        disabled={settingsDisabled}
       />
 
-      <div className="export-range-grid">
-        <label className="export-range-field">
-          <span className="sb-ctrl-label">{t('exportRangeFrom')}</span>
-          <input
-            className="sb-param-number-input"
-            type="text"
-            inputMode="numeric"
-            placeholder="0:00"
-            value={rangeFromValue}
-            onChange={(e) => onRangeFromChange(e.target.value)}
-            onBlur={onRangeFromBlur}
-            disabled={controlsDisabled}
-          />
-        </label>
-        <label className="export-range-field">
-          <span className="sb-ctrl-label">{t('exportRangeTo')}</span>
-          <input
-            className="sb-param-number-input"
-            type="text"
-            inputMode="numeric"
-            placeholder="0:00"
-            value={rangeToValue}
-            onChange={(e) => onRangeToChange(e.target.value)}
-            onBlur={onRangeToBlur}
-            disabled={controlsDisabled}
-          />
-        </label>
-      </div>
+      {showRange && (
+        <div className="export-range-grid">
+          <label className="export-range-field">
+            <span className="sb-ctrl-label">{t('exportRangeFrom')}</span>
+            <input
+              className="sb-param-number-input"
+              type="text"
+              inputMode="numeric"
+              placeholder="0:00"
+              value={rangeFromValue}
+              onChange={(e) => onRangeFromChange(e.target.value)}
+              onBlur={onRangeFromBlur}
+              disabled={settingsDisabled}
+            />
+          </label>
+          <label className="export-range-field">
+            <span className="sb-ctrl-label">{t('exportRangeTo')}</span>
+            <input
+              className="sb-param-number-input"
+              type="text"
+              inputMode="numeric"
+              placeholder="0:00"
+              value={rangeToValue}
+              onChange={(e) => onRangeToChange(e.target.value)}
+              onBlur={onRangeToBlur}
+              disabled={settingsDisabled}
+            />
+          </label>
+        </div>
+      )}
 
-      {rangeErrorText ? (
+      {showRange && rangeErrorText ? (
         <p className="export-hint export-hint--danger">{rangeErrorText}</p>
-      ) : rangeHintText ? (
+      ) : showRange && rangeHintText ? (
         <p className="export-hint">{rangeHintText}</p>
       ) : null}
 

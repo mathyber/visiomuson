@@ -1,7 +1,6 @@
 import { useId, useRef, useState, useEffect, useLayoutEffect } from 'react';
 import {
   FolderOpen, Mic, Monitor,
-  Circle, Square,
 } from 'lucide-react';
 import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
@@ -10,7 +9,6 @@ import Loader from './Loader.js';
 import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
 import type { ExportResolution, RecordFps, RecordQuality } from '../render/exportOptions.js';
 import ExportPanel from './ExportPanel.js';
-import VideoSettingsControls from './VideoSettingsControls.js';
 import LabeledToggle from './LabeledToggle.js';
 import SidebarSection from './SidebarSection.js';
 import type { Layer, UserAudioListItem } from '../api/client.js';
@@ -20,9 +18,6 @@ import { TransformSidebarSection } from './Transform.js';
 import { AudioSidebarSection } from './AudioSettings.js';
 import { EffectTransform } from '../visualizer/transform.js';
 import { SliderResetButton } from './SliderResetButton.js';
-
-const EXPORT_RESOLUTIONS: ExportResolution[] = ['screen', '720p', '1080p', '1440p', '4k'];
-const RECORD_FPS_OPTIONS: RecordFps[] = [30, 60];
 
 export type Bias = { bassBoost: number; trebleBoost: number; speed: number };
 export type EffectLayerPreviewData = Record<EffectName, { label: { en: string; ru: string }; icon: string; audioBias: Bias; adminOnly?: true }>;
@@ -226,11 +221,9 @@ interface Props {
   onTransformChange: (t: Partial<EffectTransform>) => void;
   exportResolution: ExportResolution;
   onExportResolutionChange: (r: ExportResolution) => void;
-  recordFps: RecordFps;
-  onRecordFpsChange: (fps: RecordFps) => void;
   recordQuality: RecordQuality;
   onRecordQualityChange: (q: RecordQuality) => void;
-  onRecordToggle: () => void;
+  onRecordToggle: (fps: RecordFps, removeWatermark: boolean) => void;
   // Export
   duration: number;
   onLocalExport: (
@@ -265,7 +258,7 @@ function Sidebar({
   sourceType, isMicActive, isRecording,
   sensitivity, smoothing, beatMinLevel, backgroundColor, aspectRatio, transform,
   exportResolution, onExportResolutionChange,
-  recordFps, onRecordFpsChange, recordQuality, onRecordQualityChange,
+  recordQuality, onRecordQualityChange,
   onFileLoad, onMicToggle, onDisplayToggle, onSensitivityChange, onSmoothingChange, onBeatMinLevelChange,
   onBackgroundColorChange, onAspectRatioChange, onTransformChange,
   onRecordToggle,
@@ -564,33 +557,6 @@ function Sidebar({
         label='sectionTransform'
       />
 
-      {/* ── Output ── */}
-      <SidebarSection title={t('sectionOutput')} defaultOpen={false}>
-        <VideoSettingsControls
-          resolution={exportResolution}
-          resolutionOptions={EXPORT_RESOLUTIONS}
-          onResolutionChange={onExportResolutionChange}
-          fps={recordFps}
-          fpsOptions={RECORD_FPS_OPTIONS}
-          onFpsChange={onRecordFpsChange}
-          quality={recordQuality}
-          onQualityChange={onRecordQualityChange}
-          disabled={isRecording}
-          getResolutionLabel={(value) => (value === 'screen' ? 'Screen' : value.toUpperCase())}
-        />
-        <div className="sb-row">
-          <button
-            className={`btn-right${isRecording ? ' recording' : ''}`}
-            title={isRecording ? t('stopRec') : t('record')}
-            onClick={onRecordToggle}
-          >
-            {isRecording
-              ? <><Square size={13} fill="currentColor" /> {t('stopRec')}</>
-              : <><Circle size={13} fill="currentColor" /> {t('record')}</>}
-          </button>
-        </div>
-      </SidebarSection>
-
       {/* Export */}
       <SidebarSection title={t('exportVideo')}>
         <ExportPanel
@@ -600,7 +566,10 @@ function Sidebar({
           onResolutionChange={(value) => onExportResolutionChange(value)}
           onQualityChange={(value) => onRecordQualityChange(value)}
           onLocalExport={onLocalExport}
-          disabled={!isFileLoaded}
+          sourceType={sourceType}
+          isRecording={isRecording}
+          onRecordToggle={onRecordToggle}
+          disabled={sourceType === 'none' || (!isFileLoaded && sourceType !== 'microphone' && sourceType !== 'display')}
         />
       </SidebarSection>
 
