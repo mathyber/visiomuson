@@ -3,6 +3,7 @@ import { TranslationKey, useT } from "../i18n";
 import {
     DEFAULT_LAYER_WARP_DATA,
     DEFAULT_LAYER_WARP_POINTS,
+    resolveLayerWarp,
     type LayerWarpCornerKey,
     type LayerWarpData,
 } from "@shared/renderUtils.js";
@@ -10,6 +11,7 @@ import { CROP_DEFAULTS, DEFAULT_TRANSFORM, type EffectTransform } from "../visua
 import SidebarSection from "./SidebarSection";
 import { FieldSlider, FieldSettings, NumericFieldDef } from "./FieldSlider";
 import LabeledToggle from "./LabeledToggle";
+import { InlineLabeledSelect as SliderSelect } from "./InlineLabeledSelect.js";
 export type { GetValueString, NumericFieldDef, FieldSettings } from "./FieldSlider";
 
 type CropKey = 'cropLeft' | 'cropRight' | 'cropTop' | 'cropBottom';
@@ -67,11 +69,11 @@ const TransformMainFields: NumericFieldDef[] = [
 
 const CropKeys: CropKey[] = ['cropLeft', 'cropRight', 'cropTop', 'cropBottom'];
 const WarpCornerKeys: LayerWarpCornerKey[] = ['tl', 'tr', 'br', 'bl'];
-const WarpCornerLabels: Record<LayerWarpCornerKey, string> = {
-    tl: 'Top left',
-    tr: 'Top right',
-    br: 'Bottom right',
-    bl: 'Bottom left',
+const WarpCornerLabels: Record<LayerWarpCornerKey, TranslationKey> = {
+    tl: 'warpCornerTopLeft',
+    tr: 'warpCornerTopRight',
+    br: 'warpCornerBottomRight',
+    bl: 'warpCornerBottomLeft',
 };
 
 export type TransformOnChange = (patch: Partial<EffectTransform>) => void;
@@ -151,17 +153,6 @@ export function Crop({
 
 export type WarpOnChange = (patch: LayerWarpData) => void;
 
-function resolveWarp(form?: LayerWarpData): Required<Pick<LayerWarpData, 'enabled' | 'subdivisions'>> & Record<LayerWarpCornerKey, { x: number; y: number }> {
-    return {
-        enabled: !!form?.enabled,
-        subdivisions: form?.subdivisions ?? DEFAULT_LAYER_WARP_DATA.subdivisions,
-        tl: { ...DEFAULT_LAYER_WARP_POINTS.tl, ...(form?.tl ?? {}) },
-        tr: { ...DEFAULT_LAYER_WARP_POINTS.tr, ...(form?.tr ?? {}) },
-        br: { ...DEFAULT_LAYER_WARP_POINTS.br, ...(form?.br ?? {}) },
-        bl: { ...DEFAULT_LAYER_WARP_POINTS.bl, ...(form?.bl ?? {}) },
-    };
-}
-
 export function Warp({
     form,
     onChange,
@@ -169,68 +160,141 @@ export function Warp({
     form?: LayerWarpData;
     onChange: WarpOnChange;
 }) {
-    const warp = resolveWarp(form);
+    const { t } = useT();
+    const warp = resolveLayerWarp(form);
     const setCorner = (corner: LayerWarpCornerKey, axis: 'x' | 'y', value: number) => {
         onChange({
             ...form,
             enabled: true,
+            mode: 'corners',
             [corner]: {
                 ...warp[corner],
                 [axis]: value / 100,
             },
         });
     };
+    const switchMode = (mode: string) => {
+        if (mode === 'corners') {
+            onChange({
+                ...form,
+                enabled: true,
+                mode: 'corners',
+                tl: warp.tl,
+                tr: warp.tr,
+                br: warp.br,
+                bl: warp.bl,
+            });
+            return;
+        }
+        onChange({ ...form, enabled: true, mode: 'tilt' });
+    };
 
     return (
         <>
             <LabeledToggle
-                label="Enable pseudo-3D warp"
+                label={t('warpEnabled')}
                 checked={warp.enabled}
-                onChange={(enabled) => onChange({ ...form, enabled })}
+                onChange={(enabled) => onChange({ ...form, mode: form?.mode ?? DEFAULT_LAYER_WARP_DATA.mode, enabled })}
             />
             {warp.enabled && (
                 <>
-                    {WarpCornerKeys.map((corner) => (
-                        <div key={corner}>
-                            <div className="sb-label" style={{ marginTop: 8 }}>{WarpCornerLabels[corner]}</div>
+                    <SliderSelect
+                        label={t('warpMode')}
+                        value={warp.mode}
+                        onChange={switchMode}
+                        options={[
+                            { value: 'tilt', label: t('warpModeTilt') },
+                            { value: 'corners', label: t('warpModeCorners') },
+                        ]}
+                    />
+                    {warp.mode === 'tilt' ? (
+                        <>
                             <FieldSlider
-                                label="X"
-                                min={-100}
-                                max={200}
+                                label="warpYaw"
+                                min={-75}
+                                max={75}
                                 step={1}
-                                value={Math.round(warp[corner].x * 100)}
-                                defaultValue={DEFAULT_LAYER_WARP_POINTS[corner].x * 100}
-                                resetLabel="Reset corner X"
-                                translateLabel={false}
-                                translateResetLabel={false}
-                                onChange={(value) => setCorner(corner, 'x', value)}
-                                getValueString={(v) => `${v}%`}
+                                value={Math.round(warp.tiltYawDeg)}
+                                defaultValue={DEFAULT_LAYER_WARP_DATA.tiltYawDeg}
+                                resetLabel="resetTransform"
+                                onChange={(tiltYawDeg) => onChange({ ...form, enabled: true, mode: 'tilt', tiltYawDeg })}
+                                getValueString={(v) => `${v}°`}
                             />
                             <FieldSlider
-                                label="Y"
-                                min={-100}
-                                max={200}
+                                label="warpPitch"
+                                min={-75}
+                                max={75}
                                 step={1}
-                                value={Math.round(warp[corner].y * 100)}
-                                defaultValue={DEFAULT_LAYER_WARP_POINTS[corner].y * 100}
-                                resetLabel="Reset corner Y"
-                                translateLabel={false}
-                                translateResetLabel={false}
-                                onChange={(value) => setCorner(corner, 'y', value)}
-                                getValueString={(v) => `${v}%`}
+                                value={Math.round(warp.tiltPitchDeg)}
+                                defaultValue={DEFAULT_LAYER_WARP_DATA.tiltPitchDeg}
+                                resetLabel="resetTransform"
+                                onChange={(tiltPitchDeg) => onChange({ ...form, enabled: true, mode: 'tilt', tiltPitchDeg })}
+                                getValueString={(v) => `${v}°`}
                             />
-                        </div>
-                    ))}
+                            <FieldSlider
+                                label="warpPerspective"
+                                min={0}
+                                max={2}
+                                step={0.05}
+                                value={warp.tiltPerspective}
+                                defaultValue={DEFAULT_LAYER_WARP_DATA.tiltPerspective}
+                                resetLabel="resetTransform"
+                                onChange={(tiltPerspective) => onChange({ ...form, enabled: true, mode: 'tilt', tiltPerspective })}
+                                getValueString={(v) => `${v.toFixed(2)}×`}
+                            />
+                        </>
+                    ) : (
+                        <>
+                            {WarpCornerKeys.map((corner) => (
+                                <div key={corner}>
+                                    <div className="sb-label" style={{ marginTop: 8 }}>{t(WarpCornerLabels[corner])}</div>
+                                    <FieldSlider
+                                        label="X"
+                                        min={-100}
+                                        max={200}
+                                        step={1}
+                                        value={Math.round(warp[corner].x * 100)}
+                                        defaultValue={DEFAULT_LAYER_WARP_POINTS[corner].x * 100}
+                                        resetLabel={t('resetTransform')}
+                                        translateLabel={false}
+                                        translateResetLabel={false}
+                                        onChange={(value) => setCorner(corner, 'x', value)}
+                                        getValueString={(v) => `${v}%`}
+                                    />
+                                    <FieldSlider
+                                        label="Y"
+                                        min={-100}
+                                        max={200}
+                                        step={1}
+                                        value={Math.round(warp[corner].y * 100)}
+                                        defaultValue={DEFAULT_LAYER_WARP_POINTS[corner].y * 100}
+                                        resetLabel={t('resetTransform')}
+                                        translateLabel={false}
+                                        translateResetLabel={false}
+                                        onChange={(value) => setCorner(corner, 'y', value)}
+                                        getValueString={(v) => `${v}%`}
+                                    />
+                                </div>
+                            ))}
+                        </>
+                    )}
+                    <SliderSelect
+                        label={t('warpProjection')}
+                        value={warp.projection}
+                        onChange={(projection) => onChange({ ...form, enabled: true, projection: projection as LayerWarpData['projection'] })}
+                        options={[
+                            { value: 'perspective', label: t('warpProjectionPerspective') },
+                            { value: 'bilinear', label: t('warpProjectionBilinear') },
+                        ]}
+                    />
                     <FieldSlider
-                        label="Mesh"
+                        label="warpMesh"
                         min={2}
                         max={24}
                         step={1}
                         value={warp.subdivisions}
                         defaultValue={DEFAULT_LAYER_WARP_DATA.subdivisions}
-                        resetLabel="Reset mesh"
-                        translateLabel={false}
-                        translateResetLabel={false}
+                        resetLabel="resetTransform"
                         onChange={(subdivisions) => onChange({ ...form, subdivisions })}
                     />
                 </>
@@ -302,10 +366,12 @@ export function WarpSidebarSection({
     warp?: LayerWarpData;
     onChange: WarpOnChange;
 }) {
-    return <SidebarSection title="Pseudo-3D warp" actions={
+    const { t } = useT();
+
+    return <SidebarSection title={t('layerWarp')} actions={
         <button
             className="sb-reset-btn btn-icon"
-            title="Reset warp"
+            title={t('resetWarp')}
             onClick={() => onChange({ ...DEFAULT_LAYER_WARP_DATA })}
         >
             <RotateCcw size={12} />

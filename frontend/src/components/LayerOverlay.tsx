@@ -304,6 +304,11 @@ export default function LayerOverlay({
         warp: {
           ...layer.warp,
           enabled: true,
+          mode: 'corners',
+          tl: warp.tl,
+          tr: warp.tr,
+          br: warp.br,
+          bl: warp.bl,
           [corner]: { x: nx, y: ny },
         },
       });

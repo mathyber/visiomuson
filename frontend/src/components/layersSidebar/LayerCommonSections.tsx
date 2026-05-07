@@ -169,15 +169,15 @@ export default function LayerCommonSections({
         </SidebarSection>
       )}
 
+      <WarpSidebarSection
+        warp={activeLayer.warp}
+        onChange={(patch) => onLayerChange(activeLayer.id, { warp: patch })}
+      />
+
       <TransformSidebarSection
         transform={{ ...DEFAULT_TRANSFORM, ...(activeLayer.transform ?? {}) } as EffectTransform}
         onChange={(patch) => onLayerChange(activeLayer.id, { transform: { ...patch } })}
         label='layerTransform'
-      />
-
-      <WarpSidebarSection
-        warp={activeLayer.warp}
-        onChange={(patch) => onLayerChange(activeLayer.id, { warp: patch })}
       />
 
       <CropSidebarSection

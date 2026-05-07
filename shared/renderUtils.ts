@@ -220,6 +220,11 @@ export interface LayerWarpPoint {
 
 export interface LayerWarpData {
   enabled?: boolean;
+  mode?: 'tilt' | 'corners';
+  projection?: 'perspective' | 'bilinear';
+  tiltYawDeg?: number;
+  tiltPitchDeg?: number;
+  tiltPerspective?: number;
   tl?: Partial<LayerWarpPoint> | null;
   tr?: Partial<LayerWarpPoint> | null;
   br?: Partial<LayerWarpPoint> | null;
@@ -235,8 +240,13 @@ export const DEFAULT_LAYER_WARP_POINTS: Record<LayerWarpCornerKey, LayerWarpPoin
   bl: { x: 0, y: 1 },
 };
 
-export const DEFAULT_LAYER_WARP_DATA: Required<Pick<LayerWarpData, 'enabled' | 'subdivisions'>> & Record<LayerWarpCornerKey, LayerWarpPoint> = {
+export const DEFAULT_LAYER_WARP_DATA: Required<Pick<LayerWarpData, 'enabled' | 'mode' | 'projection' | 'subdivisions' | 'tiltYawDeg' | 'tiltPitchDeg' | 'tiltPerspective'>> & Record<LayerWarpCornerKey, LayerWarpPoint> = {
   enabled: false,
+  mode: 'tilt',
+  projection: 'perspective',
+  tiltYawDeg: 0,
+  tiltPitchDeg: 0,
+  tiltPerspective: 1,
   subdivisions: 12,
   ...DEFAULT_LAYER_WARP_POINTS,
 };
@@ -287,9 +297,37 @@ function clampFinite(v: unknown, min: number, max: number, fallback: number): nu
   return typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
 }
 
+function computeTiltWarpCorners(yawDeg: number, pitchDeg: number, perspective: number): Record<LayerWarpCornerKey, LayerWarpPoint> {
+  const yaw = (yawDeg * Math.PI) / 180;
+  const pitch = (pitchDeg * Math.PI) / 180;
+  const cosY = Math.cos(yaw);
+  const sinY = Math.sin(yaw);
+  const cosP = Math.cos(pitch);
+  const sinP = Math.sin(pitch);
+  const camera = 1.8;
+  const project = (x: number, y: number): LayerWarpPoint => {
+    const x1 = x * cosY;
+    const z1 = -x * sinY;
+    const y2 = y * cosP - z1 * sinP;
+    const z2 = y * sinP + z1 * cosP;
+    const s = camera / Math.max(0.2, camera - z2 * perspective);
+    return { x: x1 * s + 0.5, y: y2 * s + 0.5 };
+  };
+  return {
+    tl: project(-0.5, -0.5),
+    tr: project(0.5, -0.5),
+    br: project(0.5, 0.5),
+    bl: project(-0.5, 0.5),
+  };
+}
+
 export function resolveLayerWarp(
   warp?: LayerWarpData | null,
-): Required<Pick<LayerWarpData, 'enabled' | 'subdivisions'>> & Record<LayerWarpCornerKey, LayerWarpPoint> {
+): Required<Pick<LayerWarpData, 'enabled' | 'mode' | 'projection' | 'subdivisions' | 'tiltYawDeg' | 'tiltPitchDeg' | 'tiltPerspective'>> & Record<LayerWarpCornerKey, LayerWarpPoint> {
+  const mode = warp?.mode ?? DEFAULT_LAYER_WARP_DATA.mode;
+  const tiltYawDeg = clampFinite(warp?.tiltYawDeg, -75, 75, DEFAULT_LAYER_WARP_DATA.tiltYawDeg);
+  const tiltPitchDeg = clampFinite(warp?.tiltPitchDeg, -75, 75, DEFAULT_LAYER_WARP_DATA.tiltPitchDeg);
+  const tiltPerspective = clampFinite(warp?.tiltPerspective, 0, 2, DEFAULT_LAYER_WARP_DATA.tiltPerspective);
   const point = (key: LayerWarpCornerKey): LayerWarpPoint => {
     const raw = warp?.[key];
     const def = DEFAULT_LAYER_WARP_POINTS[key];
@@ -298,13 +336,23 @@ export function resolveLayerWarp(
       y: clampFinite(raw?.y, -1, 2, def.y),
     };
   };
+  const corners = mode === 'tilt'
+    ? computeTiltWarpCorners(tiltYawDeg, tiltPitchDeg, tiltPerspective)
+    : {
+        tl: point('tl'),
+        tr: point('tr'),
+        br: point('br'),
+        bl: point('bl'),
+      };
   return {
     enabled: !!warp?.enabled,
+    mode,
+    projection: warp?.projection ?? DEFAULT_LAYER_WARP_DATA.projection,
+    tiltYawDeg,
+    tiltPitchDeg,
+    tiltPerspective,
     subdivisions: Math.round(clampFinite(warp?.subdivisions, 2, 32, DEFAULT_LAYER_WARP_DATA.subdivisions)),
-    tl: point('tl'),
-    tr: point('tr'),
-    br: point('br'),
-    bl: point('bl'),
+    ...corners,
   };
 }
 
@@ -633,6 +681,44 @@ function bilerpWarpPoint(
   return lerpPoint(top, bottom, v);
 }
 
+function projectiveWarpPoint(
+  tl: LayerWarpPoint,
+  tr: LayerWarpPoint,
+  br: LayerWarpPoint,
+  bl: LayerWarpPoint,
+  u: number,
+  v: number,
+): LayerWarpPoint {
+  const x0 = tl.x, y0 = tl.y;
+  const x1 = tr.x, y1 = tr.y;
+  const x2 = br.x, y2 = br.y;
+  const x3 = bl.x, y3 = bl.y;
+  const dx1 = x1 - x2;
+  const dy1 = y1 - y2;
+  const dx2 = x3 - x2;
+  const dy2 = y3 - y2;
+  const dx3 = x0 - x1 + x2 - x3;
+  const dy3 = y0 - y1 + y2 - y3;
+  const det = dx1 * dy2 - dx2 * dy1;
+  if (Math.abs(det) < 1e-9 || (Math.abs(dx3) < 1e-9 && Math.abs(dy3) < 1e-9)) {
+    return bilerpWarpPoint(tl, tr, br, bl, u, v);
+  }
+  const g = (dx3 * dy2 - dx2 * dy3) / det;
+  const h = (dx1 * dy3 - dx3 * dy1) / det;
+  const a = x1 - x0 + g * x1;
+  const b = x3 - x0 + h * x3;
+  const c = x0;
+  const d = y1 - y0 + g * y1;
+  const e = y3 - y0 + h * y3;
+  const f = y0;
+  const denom = g * u + h * v + 1;
+  if (Math.abs(denom) < 1e-9) return bilerpWarpPoint(tl, tr, br, bl, u, v);
+  return {
+    x: (a * u + b * v + c) / denom,
+    y: (d * u + e * v + f) / denom,
+  };
+}
+
 function drawImageTriangle(
   c: Ctx2D,
   image: CanvasImageSource,
@@ -692,6 +778,7 @@ export function drawWarpedCanvas(
     return;
   }
   const n = resolved.subdivisions;
+  const mapPoint = resolved.projection === 'bilinear' ? bilerpWarpPoint : projectiveWarpPoint;
   for (let y = 0; y < n; y++) {
     const v0 = y / n;
     const v1 = (y + 1) / n;
@@ -702,10 +789,10 @@ export function drawWarpedCanvas(
       const s10 = { x: u1, y: v0 };
       const s11 = { x: u1, y: v1 };
       const s01 = { x: u0, y: v1 };
-      const d00 = bilerpWarpPoint(resolved.tl, resolved.tr, resolved.br, resolved.bl, u0, v0);
-      const d10 = bilerpWarpPoint(resolved.tl, resolved.tr, resolved.br, resolved.bl, u1, v0);
-      const d11 = bilerpWarpPoint(resolved.tl, resolved.tr, resolved.br, resolved.bl, u1, v1);
-      const d01 = bilerpWarpPoint(resolved.tl, resolved.tr, resolved.br, resolved.bl, u0, v1);
+      const d00 = mapPoint(resolved.tl, resolved.tr, resolved.br, resolved.bl, u0, v0);
+      const d10 = mapPoint(resolved.tl, resolved.tr, resolved.br, resolved.bl, u1, v0);
+      const d11 = mapPoint(resolved.tl, resolved.tr, resolved.br, resolved.bl, u1, v1);
+      const d01 = mapPoint(resolved.tl, resolved.tr, resolved.br, resolved.bl, u0, v1);
       drawImageTriangle(c, image, w, h, s00, s10, s11, d00, d10, d11);
       drawImageTriangle(c, image, w, h, s00, s11, s01, d00, d11, d01);
     }
