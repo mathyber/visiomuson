@@ -4677,6 +4677,43 @@ p.demo-projects-empty {
    GUIDE HOTKEYS TAB
    ============================================================ */
 
+.guide-project-doc {
+  max-width: 880px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.guide-project-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.guide-project-section-title {
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.guide-project-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.guide-project-copy p {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
 .guide-hotkeys-list {
   max-width: 760px;
   display: flex;
@@ -4738,7 +4775,38 @@ p.demo-projects-empty {
   line-height: 1.45;
 }
 
+.guide-legal-links {
+  max-width: 760px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.guide-legal-link {
+  min-height: 48px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  border: 1px solid color-mix(in srgb, var(--border-strong) 75%, transparent);
+  background: color-mix(in srgb, var(--surface2) 42%, transparent);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+
+.guide-legal-link:hover {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
 @media (max-width: 720px) {
+  .guide-legal-links {
+    grid-template-columns: 1fr;
+  }
+
   .guide-hotkeys-row {
     grid-template-columns: 1fr;
     gap: 6px;
