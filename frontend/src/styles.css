@@ -4720,6 +4720,11 @@ p.demo-projects-empty {
   line-height: 1.65;
 }
 
+.guide-i18n-term {
+  color: var(--text);
+  font-weight: 700;
+}
+
 .guide-screenshots {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));

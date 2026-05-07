@@ -28,15 +28,6 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const legalTitle = t('topbarLegalTitle');
-  const legalLinks = [
-    { to: '/privacy', label: t('legalPrivacyPolicy') },
-    { to: '/terms', label: t('legalTermsOfService') },
-    { to: '/cookies', label: t('legalCookiePolicy') },
-    { to: '/data-rights', label: t('legalDataSubjectRights') },
-    { to: '/security', label: t('legalSecurity') },
-    { to: '/copyright', label: t('legalCopyright') },
-  ];
 
   const settingsRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -127,21 +118,6 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
                     <option key={th} value={th}>{themeLabels[th]}</option>
                   ))}
                 </select>
-              </div>
-              <div className="topbar-settings-legal">
-                <div className="topbar-settings-legal-title">{legalTitle}</div>
-                <div className="topbar-settings-legal-links">
-                  {legalLinks.map((item) => (
-                    <Link
-                      key={item.to}
-                      to={item.to}
-                      className="topbar-settings-legal-link"
-                      onClick={() => setSettingsOpen(false)}
-                    >
-                      {item.label}
-                    </Link>
-                  ))}
-                </div>
               </div>
             </div>
           )}

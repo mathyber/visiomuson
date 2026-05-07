@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom';
 import { FileText, Keyboard, Layers, SlidersHorizontal } from 'lucide-react';
+import type { ReactNode } from 'react';
 import AppTabNav from '../components/AppTabNav.js';
 import TabContentBlock from '../components/TabContentBlock.js';
 import { HOTKEY_SECTIONS } from '../hotkeys.js';
@@ -543,6 +544,44 @@ function formatGuideParagraph(
   });
 }
 
+function renderGuideText(
+  text: string,
+  labels: Record<LabelToken, string>,
+  paletteNames: string,
+): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  const tokenPattern = /\{([a-zA-Z0-9]+)\}/g;
+
+  while ((match = tokenPattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+
+    const token = match[1];
+    if (token === 'palettes') {
+      nodes.push(paletteNames);
+    } else if (token in labels) {
+      nodes.push(
+        <span key={`${token}-${match.index}`} className="guide-i18n-term">
+          {labels[token as LabelToken]}
+        </span>,
+      );
+    } else {
+      nodes.push(match[0]);
+    }
+
+    lastIndex = tokenPattern.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+
+  return nodes;
+}
+
 function resolveGuideScreenshotSrc(src: string, lang: GuideLocale): string {
   if (/^(?:[a-z]+:)?\/\//i.test(src) || src.startsWith('/')) return src;
   return `${GUIDE_SCREENSHOT_BASE}/${lang}/${src}`;
@@ -585,7 +624,7 @@ function GuideDocContent({
                 const screenshots = typeof item === 'string' ? [] : (item.screenshots ?? []);
                 return (
                   <div key={`${paragraph}-${paragraphIndex}`} className="guide-doc-block">
-                    <p>{formatGuideParagraph(paragraph, labels, paletteNames)}</p>
+                    <p>{renderGuideText(paragraph, labels, paletteNames)}</p>
                     {screenshots.length > 0 ? (
                       <div className="guide-screenshots">
                         {screenshots.map((screenshot, screenshotIndex) => {
@@ -601,7 +640,7 @@ function GuideDocContent({
                           return (
                             <figure key={`${src}-${screenshotIndex}`} className={figureClassName} style={figureStyle}>
                               <img src={src} alt={alt} loading="lazy" decoding="async" />
-                              {caption ? <figcaption>{caption}</figcaption> : null}
+                              {caption ? <figcaption>{renderGuideText(screenshot.caption ?? '', labels, paletteNames)}</figcaption> : null}
                             </figure>
                           );
                         })}
