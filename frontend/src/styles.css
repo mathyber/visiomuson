@@ -4769,6 +4769,18 @@ p.demo-projects-empty {
   object-fit: contain;
 }
 
+.guide-about-footer {
+  display: flex;
+  color: var(--text-dim);
+  align-items: flex-start;
+}
+
+.guide-about-footer .guide-about-logo {
+  width: 30px;
+  height: auto;
+  margin-right: 10px;
+}
+
 .guide-about-main {
   min-width: 0;
   display: flex;

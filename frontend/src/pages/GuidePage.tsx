@@ -1713,31 +1713,23 @@ function GuideProjectTab() {
 
 function GuideAboutTab() {
   const { lang, t } = useT();
-  const paletteNames = getPaletteNames().map((name) => name.charAt(0).toUpperCase() + name.slice(1)).join(', ');
-  const labels = buildGuideLabels(t);
   const text = aboutGuideCopy[lang];
 
   return (
     <TabContentBlock label="guideAboutTab">
       <div className="guide-about">
-        <div className="guide-about-identity">
-          <img className="guide-about-logo" src="/miniLogo.svg" alt="Visiomuson" loading="eager" decoding="async" />
-          <div className="guide-about-main">
-            <h2>Visiomuson</h2>
-            <p>{text.lead}</p>
-            <div className="guide-about-meta" aria-label={t('guideAboutTab')}>
-              <div className="guide-about-meta-item">
-                <span>{t('guideAboutVersion')}</span>
-                <strong>{SITE_VERSION}</strong>
-              </div>
-              <div className="guide-about-meta-item">
-                <span>{t('guideAboutYear')}</span>
-                <strong>{CURRENT_YEAR}</strong>
-              </div>
-            </div>
-          </div>
+        <img className="guide-about-logo" src="/miniLogo.svg" alt="Visiomuson" loading="eager" decoding="async" />
+        <div className="guide-about-main">
+          <h2>Visiomuson</h2>
+          <p>{SITE_VERSION}</p>
+          <p>{text.lead}</p>
         </div>
-        <GuideDocContent sections={text.sections} labels={labels} lang={lang} paletteNames={paletteNames} t={t} />
+
+        <div className='guide-about-footer'>
+          <img className="guide-about-logo" src="/miniLogo.svg" alt="Visiomuson" loading="eager" decoding="async" />
+          <div>© {CURRENT_YEAR} Visiomuson</div>
+        </div>
+
       </div>
     </TabContentBlock>
   );
