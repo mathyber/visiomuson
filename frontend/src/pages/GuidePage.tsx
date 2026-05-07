@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { Activity, FileText, FolderOpen, Headphones, Info, Keyboard, Layers, LogIn, PanelTop, SlidersHorizontal } from 'lucide-react';
+import { Activity, FileText, FolderOpen, Headphones, Info, Keyboard, Layers, LogIn, PanelTop, Rocket, SlidersHorizontal } from 'lucide-react';
 import type { ReactNode } from 'react';
 import AppTabNav from '../components/AppTabNav.js';
 import TabContentBlock from '../components/TabContentBlock.js';
@@ -10,7 +10,7 @@ import { getPaletteNames } from '../visualizer/palettes.js';
 import type { TabDef } from './app/tabs.js';
 
 const TAB_PARAM = 'tab';
-const DEFAULT_TAB_ID = 'project';
+const DEFAULT_TAB_ID = 'getting-started';
 const AUDIO_FORMATS = 'MP3, WAV, OGG, FLAC, AAC, M4A';
 const GUIDE_SCREENSHOT_BASE = '/screenshots/guide';
 const CURRENT_YEAR = new Date().getFullYear();
@@ -22,6 +22,8 @@ const LABEL_TOKEN_KEYS = {
   sectionTransform: 'sectionTransform',
   openProject: 'openProject',
   newProject: 'newProject',
+  demoProjectsTitle: 'demoProjectsTitle',
+  demoProjectsOpen: 'demoProjectsOpen',
   copyProjectTitle: 'copyProjectTitle',
   saveProject: 'saveProject',
   demoSaveCopy: 'demoSaveCopy',
@@ -172,7 +174,9 @@ const LABEL_TOKEN_KEYS = {
   textStrokeWidth: 'textStrokeWidth',
   textAlign: 'textAlign',
   guideAboutTab: 'guideAboutTab',
+  guideGettingStartedTab: 'guideGettingStartedTab',
   guideHeaderTab: 'guideHeaderTab',
+  hotkeysTitle: 'hotkeysTitle',
   guideAudioDataTab: 'guideAudioDataTab',
   userGuide: 'userGuide',
   settings: 'settings',
@@ -315,6 +319,123 @@ const aboutGuideCopy = {
     ],
   },
 } as const satisfies Record<string, { lead: string; sections: readonly ProjectGuideSection[] }>;
+
+const gettingStartedGuideCopy = {
+  en: {
+    sections: [
+      {
+        titleKey: 'guideGettingStartedTab',
+        body: [
+          'This page is the shortest route from an empty account to the first rendered visual. Detailed explanations are in the neighboring guide tabs; here the goal is to get a working project quickly.',
+          'You can start from a clean project or from an example. {newProject} opens an empty editor. {demoProjectsTitle} contains ready-made projects; {demoProjectsOpen} opens one of them so you can inspect the layer setup before making your own version.',
+        ],
+      },
+      {
+        title: '1. Choose audio',
+        body: [
+          'Open {sectionSource}. For the first project, {loadFile} is the most predictable source because the track has fixed duration and can be replayed exactly.',
+          '{mic} is useful for live input, and {displayAudio} is useful when you need sound from the device. Browser permissions are required for both live sources.',
+          'After audio is connected, use {sectionAudio} to set the basic reaction. Raise {sensitivity} if the visuals barely move; lower it if the project is always at maximum intensity. Increase {smoothing} if motion is too sharp. Adjust {beatMinLevel} if beat reactions fire too often or too rarely.',
+        ],
+      },
+      {
+        title: '2. Build the scene',
+        body: [
+          'Use {addLayer} to add the visual parts of the project. A simple first setup is one {addSpectrumLayer} for the visible audio shape and one {addEffectLayer} or {addShapeLayer} for motion accents.',
+          'Select a layer to edit its parameters. Start with {layerAppearance}, {opacity}, {blendMode}, and {layerTransform}; then adjust the layer-specific controls in {effectParameters} or {spectrumParameters}.',
+          'If the project needs text or a fixed image, add {addTextLayer} or {addImageLayer}. Saved layer setups can be reused later with {addLayerTemplate}.',
+        ],
+      },
+      {
+        title: '3. Set the canvas',
+        body: [
+          'In {sectionProject}, choose {aspectRatio}, {background}, and the project colors. {paletteColorsTitle} collects project colors in one place, and {choosePalette} can quickly replace them with a ready palette.',
+          '{sectionTransform} moves the whole final picture. Use it for global {rotation}, {mirrorX}, {mirrorY}, offsets, and scale when the entire composition needs a final framing adjustment.',
+          'Use the preview while tuning. The preview uses the same rendering logic as export, so layer order, blends, transforms, audio reactions, and background are visible before you create a video file.',
+        ],
+      },
+      {
+        title: '4. Save the project',
+        body: [
+          'Use {saveProject} when the project starts to look right. Guests are asked to {loginToSave}; saved projects appear in {myProjects}.',
+          'The project name field in the header controls the saved project name. Empty names are stored as {untitledProject}.',
+          'If you started from a demo project, the save action is shown as {demoSaveCopy}; it creates your own editable copy instead of changing the demo.',
+        ],
+      },
+      {
+        title: '5. Export video',
+        body: [
+          'Open {exportVideo} when the preview is ready. Choose {exportResolution} and {recordFps}; higher values create heavier renders.',
+          'For {loadFile}, set {exportRangeFrom} and {exportRangeTo} only if you need a fragment of the track. Leave both fields empty to render the whole track.',
+          'For {mic} and {displayAudio}, press {record}, perform or play the audio, then press {stopRec}. After recording is complete, the normal render process starts.',
+        ],
+      },
+      {
+        title: 'Where to go next',
+        body: [
+          'Read {sectionProject} for all editor controls, {layers} for layer types and settings, {guideAudioDataTab} for the technical audio analysis fields, and {hotkeysTitle} for keyboard shortcuts.',
+        ],
+      },
+    ],
+  },
+  ru: {
+    sections: [
+      {
+        titleKey: 'guideGettingStartedTab',
+        body: [
+          'Эта страница - самый короткий путь от пустого аккаунта до первого отрендеренного визуала. Подробные объяснения находятся в соседних вкладках руководства; здесь цель - быстро получить рабочий проект.',
+          'Можно начать с чистого проекта или с примера. {newProject} открывает пустой редактор. В {demoProjectsTitle} находятся готовые проекты; {demoProjectsOpen} открывает один из них, чтобы можно было посмотреть устройство слоев перед созданием своей версии.',
+        ],
+      },
+      {
+        title: '1. Выберите аудио',
+        body: [
+          'Откройте {sectionSource}. Для первого проекта самый предсказуемый источник - {loadFile}, потому что у трека есть фиксированная длительность и его можно воспроизводить одинаково.',
+          '{mic} полезен для живого входа, а {displayAudio} - когда нужен звук с устройства. Для обоих живых источников требуются разрешения браузера.',
+          'После подключения аудио настройте базовую реакцию в {sectionAudio}. Увеличьте {sensitivity}, если визуал почти не двигается; уменьшите, если проект постоянно находится на максимальной интенсивности. Увеличьте {smoothing}, если движение слишком резкое. Настройте {beatMinLevel}, если реакции на бит срабатывают слишком часто или слишком редко.',
+        ],
+      },
+      {
+        title: '2. Соберите сцену',
+        body: [
+          'Используйте {addLayer}, чтобы добавить визуальные части проекта. Простой первый набор - один {addSpectrumLayer} для видимой формы аудио и один {addEffectLayer} или {addShapeLayer} для акцентов движения.',
+          'Выберите слой, чтобы редактировать его параметры. Начните с {layerAppearance}, {opacity}, {blendMode} и {layerTransform}; затем настройте параметры конкретного слоя в {effectParameters} или {spectrumParameters}.',
+          'Если в проекте нужен текст или статичное изображение, добавьте {addTextLayer} или {addImageLayer}. Сохраненные наборы слоев можно позже переиспользовать через {addLayerTemplate}.',
+        ],
+      },
+      {
+        title: '3. Настройте холст',
+        body: [
+          'В {sectionProject} выберите {aspectRatio}, {background} и цвета проекта. {paletteColorsTitle} собирает цвета проекта в одном месте, а {choosePalette} может быстро заменить их готовой палитрой.',
+          '{sectionTransform} двигает всю итоговую картинку. Используйте его для глобального {rotation}, {mirrorX}, {mirrorY}, смещений и масштаба, когда всей композиции нужна финальная подгонка кадра.',
+          'Во время настройки смотрите на предпросмотр. Предпросмотр использует ту же логику рендера, что и экспорт, поэтому порядок слоев, режимы наложения, трансформы, аудиореакции и фон видны до создания видеофайла.',
+        ],
+      },
+      {
+        title: '4. Сохраните проект',
+        body: [
+          'Используйте {saveProject}, когда проект начинает выглядеть правильно. Гостям будет предложено {loginToSave}; сохраненные проекты появляются в {myProjects}.',
+          'Поле имени проекта в шапке управляет названием сохраненного проекта. Пустые названия сохраняются как {untitledProject}.',
+          'Если вы начали с демо-проекта, действие сохранения отображается как {demoSaveCopy}; оно создает вашу собственную редактируемую копию, а не меняет демо.',
+        ],
+      },
+      {
+        title: '5. Экспортируйте видео',
+        body: [
+          'Откройте {exportVideo}, когда предпросмотр готов. Выберите {exportResolution} и {recordFps}; более высокие значения делают рендер тяжелее.',
+          'Для {loadFile} заполните {exportRangeFrom} и {exportRangeTo} только если нужен фрагмент трека. Оставьте оба поля пустыми, чтобы отрендерить весь трек.',
+          'Для {mic} и {displayAudio} нажмите {record}, выполните или воспроизведите аудио, затем нажмите {stopRec}. После завершения записи запускается обычный процесс рендера.',
+        ],
+      },
+      {
+        title: 'Что читать дальше',
+        body: [
+          'Читайте {sectionProject} для всех элементов редактора, {layers} для типов и настроек слоев, {guideAudioDataTab} для технических полей аудиоанализа и {hotkeysTitle} для горячих клавиш.',
+        ],
+      },
+    ],
+  },
+} as const satisfies Record<string, { sections: readonly ProjectGuideSection[] }>;
 
 const projectGuideCopy = {
   en: {
@@ -1466,6 +1587,19 @@ function GuideAboutTab() {
   );
 }
 
+function GuideGettingStartedTab() {
+  const { lang, t } = useT();
+  const paletteNames = getPaletteNames().map((name) => name.charAt(0).toUpperCase() + name.slice(1)).join(', ');
+  const labels = buildGuideLabels(t);
+  const sections: readonly ProjectGuideSection[] = gettingStartedGuideCopy[lang].sections;
+
+  return (
+    <TabContentBlock label="guideGettingStartedTab">
+      <GuideDocContent sections={sections} labels={labels} lang={lang} paletteNames={paletteNames} t={t} />
+    </TabContentBlock>
+  );
+}
+
 function GuideHeaderTab() {
   const { lang, t } = useT();
   const paletteNames = getPaletteNames().map((name) => name.charAt(0).toUpperCase() + name.slice(1)).join(', ');
@@ -1595,7 +1729,8 @@ function GuideLegalTab() {
 
 const GUIDE_TABS: readonly TabDef[] = [
   { id: 'about', labelKey: 'guideAboutTab', icon: Info, component: GuideAboutTab },
-  { id: DEFAULT_TAB_ID, labelKey: 'sectionProject', icon: SlidersHorizontal, component: GuideProjectTab },
+  { id: DEFAULT_TAB_ID, labelKey: 'guideGettingStartedTab', icon: Rocket, component: GuideGettingStartedTab },
+  { id: 'project', labelKey: 'sectionProject', icon: SlidersHorizontal, component: GuideProjectTab },
   { id: 'header', labelKey: 'guideHeaderTab', icon: PanelTop, component: GuideHeaderTab },
   { id: 'auth', labelKey: 'guideAuthTab', icon: LogIn, component: GuideAuthTab },
   { id: 'my-projects', labelKey: 'myProjects', icon: FolderOpen, component: GuideMyProjectsTab },
