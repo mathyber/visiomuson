@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { FileText, Keyboard, Layers, SlidersHorizontal } from 'lucide-react';
+import { Activity, FileText, FolderOpen, Headphones, Keyboard, Layers, LogIn, PanelTop, SlidersHorizontal } from 'lucide-react';
 import type { ReactNode } from 'react';
 import AppTabNav from '../components/AppTabNav.js';
 import TabContentBlock from '../components/TabContentBlock.js';
@@ -18,6 +18,33 @@ const LABEL_TOKEN_KEYS = {
   sectionAudio: 'sectionAudio',
   sectionProject: 'sectionProject',
   sectionTransform: 'sectionTransform',
+  openProject: 'openProject',
+  newProject: 'newProject',
+  copyProjectTitle: 'copyProjectTitle',
+  saveProject: 'saveProject',
+  demoSaveCopy: 'demoSaveCopy',
+  loginToSave: 'loginToSave',
+  noProjects: 'noProjects',
+  untitledProject: 'untitledProject',
+  deleteProjectTitle: 'deleteProjectTitle',
+  deleteProjectConfirm: 'deleteProjectConfirm',
+  myProjects: 'myProjects',
+  projectLoadFailed: 'projectLoadFailed',
+  projectDeleteFailed: 'projectDeleteFailed',
+  projectCopyFailed: 'projectCopyFailed',
+  loading: 'loading',
+  cancel: 'cancel',
+  tabMyAudio: 'tabMyAudio',
+  myAudioTabHint: 'myAudioTabHint',
+  myAudioEmpty: 'myAudioEmpty',
+  myAudioUsedIn: 'myAudioUsedIn',
+  myAudioLoadFailed: 'myAudioLoadFailed',
+  myAudioTrackBuffering: 'myAudioTrackBuffering',
+  play: 'play',
+  pause: 'pause',
+  mute: 'mute',
+  unmute: 'unmute',
+  failedToLoadAudio: 'failedToLoadAudio',
   loadFile: 'loadFile',
   mic: 'mic',
   displayAudio: 'displayAudio',
@@ -142,6 +169,85 @@ const LABEL_TOKEN_KEYS = {
   textStrokeOpacity: 'textStrokeOpacity',
   textStrokeWidth: 'textStrokeWidth',
   textAlign: 'textAlign',
+  guideHeaderTab: 'guideHeaderTab',
+  guideAudioDataTab: 'guideAudioDataTab',
+  userGuide: 'userGuide',
+  settings: 'settings',
+  language: 'language',
+  theme: 'theme',
+  themeStandard: 'themeStandard',
+  themeLight: 'themeLight',
+  themeBlue: 'themeBlue',
+  themeUltraBlack: 'themeUltraBlack',
+  accountSettings: 'accountSettings',
+  logout: 'logout',
+  login: 'login',
+  guideAuthTab: 'guideAuthTab',
+  register: 'register',
+  email: 'email',
+  password: 'password',
+  confirmPassword: 'confirmPassword',
+  forgotPassword: 'forgotPassword',
+  forgotPasswordTitle: 'forgotPasswordTitle',
+  forgotPasswordDesc: 'forgotPasswordDesc',
+  sendResetLink: 'sendResetLink',
+  resetLinkSent: 'resetLinkSent',
+  resetPasswordTitle: 'resetPasswordTitle',
+  newPassword: 'newPassword',
+  resetPassword: 'resetPassword',
+  passwordResetSuccess: 'passwordResetSuccess',
+  verifyEmailNotice: 'verifyEmailNotice',
+  resendVerification: 'resendVerification',
+  verificationSent: 'verificationSent',
+  emailVerifiedSuccess: 'emailVerifiedSuccess',
+  emailVerifyFailed: 'emailVerifyFailed',
+  emailVerificationRequiredTitle: 'emailVerificationRequiredTitle',
+  agreeToPolicy: 'agreeToPolicy',
+  agreeToPolicyTerms: 'agreeToPolicyTerms',
+  privacyPolicy: 'privacyPolicy',
+  mustAgreeToPolicy: 'mustAgreeToPolicy',
+  authMoreLegalDocs: 'authMoreLegalDocs',
+  legalCookiePolicy: 'legalCookiePolicy',
+  legalDataRights: 'legalDataRights',
+  legalSecurity: 'legalSecurity',
+  legalCopyright: 'legalCopyright',
+  tabProfile: 'tabProfile',
+  yourEmail: 'yourEmail',
+  emailStatusVerified: 'emailStatusVerified',
+  emailStatusUnverified: 'emailStatusUnverified',
+  changePasswordSection: 'changePasswordSection',
+  changePassword: 'changePassword',
+  currentPassword: 'currentPassword',
+  changePasswordSuccess: 'changePasswordSuccess',
+  changeEmailSection: 'changeEmailSection',
+  changeEmail: 'changeEmail',
+  newEmail: 'newEmail',
+  changeEmailSuccess: 'changeEmailSuccess',
+  profileChangeEmailHint: 'profileChangeEmailHint',
+  profilePendingEmailPrefix: 'profilePendingEmailPrefix',
+  storageSectionTitle: 'storageSectionTitle',
+  storageUsed: 'storageUsed',
+  storageProjectMedia: 'storageProjectMedia',
+  storageNearLimitWarning: 'storageNearLimitWarning',
+  storageExceededWarning: 'storageExceededWarning',
+  profileDataExportSectionTitle: 'profileDataExportSectionTitle',
+  profileDataExportHint: 'profileDataExportHint',
+  profileDataExportAction: 'profileDataExportAction',
+  profileDataExportSuccess: 'profileDataExportSuccess',
+  profileLegalSectionTitle: 'profileLegalSectionTitle',
+  profileLegalPrivacyPolicy: 'profileLegalPrivacyPolicy',
+  profileLegalTerms: 'profileLegalTerms',
+  profileLegalCookies: 'profileLegalCookies',
+  profileLegalDataSubjectRights: 'profileLegalDataSubjectRights',
+  profileLegalSecurity: 'profileLegalSecurity',
+  profileLegalCopyright: 'profileLegalCopyright',
+  dangerZone: 'dangerZone',
+  deleteAccount: 'deleteAccount',
+  deleteAccountTitle: 'deleteAccountTitle',
+  deleteAccountConfirm: 'deleteAccountConfirm',
+  deleteAccountWarning: 'deleteAccountWarning',
+  deleteAccountSuccess: 'deleteAccountSuccess',
+  deleteAccountPasswordHint: 'deleteAccountPasswordHint',
 } as const satisfies Record<string, TranslationKey>;
 
 type LabelToken = keyof typeof LABEL_TOKEN_KEYS;
@@ -218,6 +324,17 @@ const projectGuideCopy = {
         ],
       },
       {
+        title: 'Project header',
+        body: [
+          'On the project page the header contains project-specific controls before the common site controls.',
+          '{openProject} opens the saved projects dropdown. Selecting a row loads that project. If the account has no saved projects, the dropdown shows {noProjects}. The delete icon in a project row opens {deleteProjectTitle}; {deleteProjectConfirm} removes the saved project after confirmation.',
+          '{newProject} clears the current editor state and starts a new unsaved project.',
+          '{copyProjectTitle} creates a copy of the current saved project and opens that copy. The button is disabled for unsaved projects and demo projects.',
+          '{saveProject} saves the current project. For guests, save-related actions ask for {loginToSave}. For demo projects, the same save action is shown as {demoSaveCopy}.',
+          'The project name field edits the saved project name. If the field is left empty, the project uses {untitledProject}. Press Enter to apply the name; press Escape to return to the current saved name.',
+        ],
+      },
+      {
         titleKey: 'sectionTransform',
         body: [
           '{sectionTransform} controls the position of the whole canvas image before export. It is useful when you need to slightly rotate, mirror, shift, or scale the entire composition without editing every layer separately.',
@@ -286,6 +403,17 @@ const projectGuideCopy = {
         ],
       },
       {
+        title: 'Шапка проекта',
+        body: [
+          'На странице проекта в шапке перед общими элементами сайта отображаются элементы управления текущим проектом.',
+          '{openProject} открывает выпадающий список сохраненных проектов. Выбор строки загружает этот проект. Если сохраненных проектов нет, в списке отображается {noProjects}. Иконка удаления в строке проекта открывает {deleteProjectTitle}; {deleteProjectConfirm} удаляет сохраненный проект после подтверждения.',
+          '{newProject} очищает текущее состояние редактора и начинает новый несохраненный проект.',
+          '{copyProjectTitle} создает копию текущего сохраненного проекта и открывает эту копию. Кнопка недоступна для несохраненных проектов и демо-проектов.',
+          '{saveProject} сохраняет текущий проект. Для гостей действия сохранения требуют {loginToSave}. Для демо-проектов это же действие сохранения отображается как {demoSaveCopy}.',
+          'Поле имени проекта редактирует название сохраненного проекта. Если оставить поле пустым, используется {untitledProject}. Enter применяет название, Escape возвращает текущее сохраненное название.',
+        ],
+      },
+      {
         titleKey: 'sectionTransform',
         body: [
           '{sectionTransform} - сектор настройки позиции всего холста перед выводом в превью и экспорт. Он нужен, если нужно повернуть, отзеркалить, сдвинуть или масштабировать всю композицию целиком, не меняя каждый слой отдельно.',
@@ -311,6 +439,609 @@ const projectGuideCopy = {
           'Если API выбора файла недоступен, был отменен или браузер использует запасной путь, рендер сначала пишется во внутреннее хранилище браузера или в память. В таком режиме обычное скачивание через "Загрузки" запускается только после завершения рендера и финализации файла. Если в браузере нет WebCodecs, локальный экспорт видео в нем не запускается.',
           'Для источников "{mic}" и "{displayAudio}" в разделе находится кнопка "{record}", по нажатию на которую начинается запись аудиопотока для дальнейшего рендера видеофайла. Нажатие на "{stopRec}" завершает запись - после этого выполняется стандартный алгоритм рендера видео.',
           'Для источника "{loadFile}" есть возможность отрендерить кусок аудиофайла, для этого требуется указать время начала и конца куска аудио. Пустое значение в поле "{exportRangeFrom}" равнозначно "с самого начала", пустое значение в "{exportRangeTo}" - "до самого конца". Поддерживается формат m:ss, h:mm:ss и секунды. Чтобы экспортировать весь трек, нужно оставить оба поля пустыми.',
+        ],
+      },
+    ],
+  },
+} as const satisfies Record<string, { sections: readonly ProjectGuideSection[] }>;
+
+const headerGuideCopy = {
+  en: {
+    sections: [
+      {
+        titleKey: 'guideHeaderTab',
+        body: [
+          'The site header is the fixed top navigation shared by application pages. This section describes only global controls: navigation, settings, and account actions.',
+          'The Visiomuson logo on the left works as a home link. For signed-in users it opens the main application area; for guests it opens the public start page.',
+          '{userGuide} opens this guide. It is available from the help icon in the header, so reference information can be opened from any main page.',
+        ],
+      },
+      {
+        titleKey: 'settings',
+        body: [
+          '{settings} opens a compact menu with interface preferences.',
+          '{language} switches the interface language. The guide content follows the selected language, including localized screenshots when they are added.',
+          '{theme} changes the visual theme of the interface. Available options are {themeStandard}, {themeLight}, {themeBlue}, and {themeUltraBlack}.',
+        ],
+      },
+      {
+        titleKey: 'accountSettings',
+        body: [
+          'When you are signed in, the email button opens the account menu.',
+          '{accountSettings} opens the account/profile area. It contains personal settings, email management, legal links, data export, and account deletion controls.',
+          '{logout} ends the current session and returns the interface to the guest state.',
+          'When you are not signed in, the header shows {login}. It opens the authentication dialog.',
+        ],
+      },
+    ],
+  },
+  ru: {
+    sections: [
+      {
+        titleKey: 'guideHeaderTab',
+        body: [
+          'Шапка сайта - это верхняя навигация, общая для основных страниц приложения. В этом разделе описаны только общие элементы: навигация, настройки и действия аккаунта.',
+          'Логотип Visiomuson слева работает как ссылка домой. Для авторизованного пользователя он открывает основную область приложения, для гостя - публичную стартовую страницу.',
+          '{userGuide} открывает это руководство. Кнопка доступна через иконку помощи в шапке, поэтому справку можно открыть с любой основной страницы.',
+        ],
+      },
+      {
+        titleKey: 'settings',
+        body: [
+          '{settings} открывают компактное меню с настройками интерфейса.',
+          '{language} переключает язык интерфейса. Содержимое руководства следует выбранному языку, включая локализованные скриншоты, когда они добавлены.',
+          '{theme} меняет визуальную тему интерфейса. Доступные варианты: {themeStandard}, {themeLight}, {themeBlue} и {themeUltraBlack}.',
+        ],
+      },
+      {
+        titleKey: 'accountSettings',
+        body: [
+          'Когда пользователь авторизован, кнопка с email открывает меню аккаунта.',
+          '{accountSettings} открывает область аккаунта и профиля. В ней находятся личные настройки, управление email, юридические ссылки, экспорт данных и удаление аккаунта.',
+          '{logout} завершает текущую сессию и возвращает интерфейс в состояние гостя.',
+          'Когда пользователь не авторизован, в шапке отображается {login}. Кнопка открывает окно авторизации.',
+        ],
+      },
+    ],
+  },
+} as const satisfies Record<string, { sections: readonly ProjectGuideSection[] }>;
+
+const myProjectsGuideCopy = {
+  en: {
+    sections: [
+      {
+        titleKey: 'myProjects',
+        body: [
+          '{myProjects} is the account page with saved projects. It is available only after login and opens as the first tab in the app area.',
+          'The page loads projects in pages. While the first page is loading, it shows {loading}; if loading fails, the app shows {projectLoadFailed}.',
+        ],
+      },
+      {
+        titleKey: 'newProject',
+        body: [
+          'The first card in the grid is {newProject}. It opens a clean editor state for creating a new project.',
+          'The card can be activated with a mouse click or with Enter when focused from the keyboard.',
+        ],
+      },
+      {
+        title: 'Project cards',
+        body: [
+          'Each saved project is shown as a card. Clicking the card opens that project in the editor.',
+          'If the project has a thumbnail, the card displays it. The card also shows the project name, or {untitledProject} when the name is empty.',
+          'If the project has an attached audio file, the card shows the audio file name. The footer shows the last update date and time.',
+        ],
+      },
+      {
+        titleKey: 'copyProjectTitle',
+        body: [
+          '{copyProjectTitle} creates a separate copy of the selected project.',
+          'After the copy is created, the app opens the copied project in the editor. If copying fails, the app shows {projectCopyFailed}.',
+        ],
+      },
+      {
+        titleKey: 'deleteProjectTitle',
+        body: [
+          '{deleteProjectTitle} opens a confirmation dialog for the selected project.',
+          'The dialog shows {deleteProjectWarning}. {deleteProjectConfirm} permanently removes the project and its files; {cancel} closes the dialog without deleting anything.',
+          'If deletion fails, the app shows {projectDeleteFailed}.',
+        ],
+      },
+      {
+        title: 'Loading more',
+        body: [
+          'The page uses automatic loading when there are more projects than the first page can show. Scrolling near the end of the grid loads the next group.',
+          'During this background load the page shows {loading} near the end of the list.',
+        ],
+      },
+    ],
+  },
+  ru: {
+    sections: [
+      {
+        titleKey: 'myProjects',
+        body: [
+          '{myProjects} - страница аккаунта с сохраненными проектами. Она доступна после входа и открывается первой вкладкой в области приложения.',
+          'Страница загружает проекты порциями. Пока загружается первая порция, отображается {loading}; если загрузка не удалась, приложение показывает {projectLoadFailed}.',
+        ],
+      },
+      {
+        titleKey: 'newProject',
+        body: [
+          'Первая карточка в сетке - {newProject}. Она открывает чистое состояние редактора для создания нового проекта.',
+          'Карточку можно активировать кликом мыши или клавишей Enter, если она выбрана с клавиатуры.',
+        ],
+      },
+      {
+        title: 'Карточки проектов',
+        body: [
+          'Каждый сохраненный проект отображается отдельной карточкой. Клик по карточке открывает этот проект в редакторе.',
+          'Если у проекта есть миниатюра, карточка показывает ее. Также карточка показывает название проекта или {untitledProject}, если название пустое.',
+          'Если к проекту привязан аудиофайл, карточка показывает имя этого файла. В нижней части отображаются дата и время последнего изменения.',
+        ],
+      },
+      {
+        titleKey: 'copyProjectTitle',
+        body: [
+          '{copyProjectTitle} создает отдельную копию выбранного проекта.',
+          'После создания копии приложение открывает скопированный проект в редакторе. Если копирование не удалось, приложение показывает {projectCopyFailed}.',
+        ],
+      },
+      {
+        titleKey: 'deleteProjectTitle',
+        body: [
+          '{deleteProjectTitle} открывает окно подтверждения для выбранного проекта.',
+          'Окно показывает {deleteProjectWarning}. {deleteProjectConfirm} безвозвратно удаляет проект и его файлы; {cancel} закрывает окно без удаления.',
+          'Если удаление не удалось, приложение показывает {projectDeleteFailed}.',
+        ],
+      },
+      {
+        title: 'Подгрузка проектов',
+        body: [
+          'Страница автоматически подгружает проекты, когда их больше, чем помещается в первую порцию. При прокрутке к концу сетки загружается следующая группа.',
+          'Во время такой фоновой загрузки внизу списка отображается {loading}.',
+        ],
+      },
+    ],
+  },
+} as const satisfies Record<string, { sections: readonly ProjectGuideSection[] }>;
+
+const myAudioGuideCopy = {
+  en: {
+    sections: [
+      {
+        titleKey: 'tabMyAudio',
+        body: [
+          '{tabMyAudio} is a project audio overview, not a file exchange page and not a cloud drive for arbitrary audio files.',
+          '{myAudioTabHint}',
+          'Audio appears here because it is attached to at least one project. If a track is removed from all projects, it is removed from the server and disappears from {tabMyAudio}.',
+        ],
+      },
+      {
+        title: 'What the list shows',
+        body: [
+          'Each row represents one audio asset used by your projects. The row shows the file name and upload date.',
+          '{myAudioUsedIn} shows which projects currently reference that audio. Project names are links; opening one takes you to the corresponding project.',
+          'If the account has no project audio, the page shows {myAudioEmpty}. If loading fails, it shows {myAudioLoadFailed}.',
+        ],
+      },
+      {
+        title: 'Preview player',
+        body: [
+          'The player at the top is for previewing project audio from the list. It does not detach, replace, upload, or manage files by itself.',
+          '{play} starts preview playback for the selected row. {pause} pauses it. While the track is being prepared, the row can show {myAudioTrackBuffering}.',
+          'The timeline seeks inside the selected track. {mute} and {unmute} toggle preview audio output; the volume slider changes preview volume only.',
+          'If preview loading fails, the app shows {failedToLoadAudio}.',
+        ],
+      },
+      {
+        title: 'Where audio is managed',
+        body: [
+          'Audio lifecycle is controlled from projects. To add audio, open a project and use {loadFile} in {sectionSource}.',
+          'To stop using a track in a project, use {sidebarRemoveProjectAudio} from that project. If no other project uses the same audio, the file is deleted from the server.',
+          'Because of that, {tabMyAudio} should be read as an index of project audio, not as a place to store personal audio files independently from projects.',
+        ],
+      },
+    ],
+  },
+  ru: {
+    sections: [
+      {
+        titleKey: 'tabMyAudio',
+        body: [
+          '{tabMyAudio} - это обзор аудио из проектов, а не файлообменник и не облачный диск для произвольных аудиофайлов.',
+          '{myAudioTabHint}',
+          'Аудио появляется здесь потому, что оно привязано хотя бы к одному проекту. Если трек отвязан от всех проектов, он удаляется с сервера и пропадает из {tabMyAudio}.',
+        ],
+      },
+      {
+        title: 'Что показывает список',
+        body: [
+          'Каждая строка представляет один аудиофайл, используемый вашими проектами. В строке отображаются имя файла и дата загрузки.',
+          '{myAudioUsedIn} показывает, какие проекты сейчас ссылаются на это аудио. Названия проектов являются ссылками: по ним открывается соответствующий проект.',
+          'Если в аккаунте нет аудио из проектов, страница показывает {myAudioEmpty}. Если список не удалось загрузить, отображается {myAudioLoadFailed}.',
+        ],
+      },
+      {
+        title: 'Плеер предпрослушивания',
+        body: [
+          'Плеер сверху нужен для предпрослушивания аудио из списка. Сам по себе он не отвязывает, не заменяет, не загружает и не управляет файлами.',
+          '{play} запускает предпрослушивание выбранной строки. {pause} ставит воспроизведение на паузу. Пока трек подготавливается, строка может показывать {myAudioTrackBuffering}.',
+          'Таймлайн перематывает выбранный трек. {mute} и {unmute} переключают звук предпрослушивания; ползунок громкости меняет только громкость предпрослушивания.',
+          'Если предпрослушивание не удалось загрузить, приложение показывает {failedToLoadAudio}.',
+        ],
+      },
+      {
+        title: 'Где управляется аудио',
+        body: [
+          'Жизненный цикл аудио управляется через проекты. Чтобы добавить аудио, откройте проект и используйте {loadFile} в разделе {sectionSource}.',
+          'Чтобы перестать использовать трек в проекте, используйте {sidebarRemoveProjectAudio} в этом проекте. Если это аудио больше не используется ни в одном другом проекте, файл удаляется с сервера.',
+          'Поэтому {tabMyAudio} нужно воспринимать как индекс аудио из проектов, а не как место для самостоятельного хранения личных аудиофайлов отдельно от проектов.',
+        ],
+      },
+    ],
+  },
+} as const satisfies Record<string, { sections: readonly ProjectGuideSection[] }>;
+
+const audioDataGuideCopy = {
+  en: {
+    sections: [
+      {
+        title: 'Analysis pipeline',
+        body: [
+          'The visualizer does not draw directly from the encoded file or from a microphone stream. Every layer receives an AudioData frame: a structured snapshot of the current audio moment with waveform, spectrum, dynamics, beat, pitch, and transient fields.',
+          'All {sectionSource} variants are converted to PCM samples first. {loadFile} is decoded by the browser into an AudioBuffer. {mic} and {displayAudio} are connected as MediaStream audio sources. For {displayAudio}, the screen capture API is used only to get the audio track; video tracks are stopped and are not used for analysis.',
+          'The live editor reads time-domain samples through Web Audio. Export uses the same shared analysis code, but runs it offline from decoded or recorded PCM so the render can request deterministic audio data for each video frame.',
+        ],
+      },
+      {
+        title: 'Frame and timing',
+        body: [
+          'The base analysis window is 8192 samples. With a 48 kHz device that is about 170 ms of source audio; with 44.1 kHz it is about 186 ms. The actual frequency step is sampleRate / 8192, so 48 kHz gives about 5.86 Hz per FFT bin.',
+          'Each analysis call receives the current FPS. The returned deltaTime is 1 / FPS and is used by visual code to make frame-based movement independent from the display or export frame rate.',
+          'During offline video export, audio analysis is intentionally advanced at 30 Hz. Render frames then reuse the latest analysis frame for their timestamp. One-frame events such as isBeat and feltHit are suppressed on duplicate render frames so a single detected hit is not fired several times at high export FPS.',
+        ],
+      },
+      {
+        title: 'Waveform',
+        body: [
+          'waveform is a Float32Array with 4096 values derived from the time-domain PCM window. It is the data used by waveform-style effects and by logic that needs the shape of the signal rather than its frequencies.',
+          'When the input window is large enough, pairs of samples are averaged down to 4096 points. A short automatic gain stage keeps the visible waveform readable: it targets about 0.95 peak level, limits gain to 4x, and uses different attack and release speeds so the scale does not jump aggressively.',
+          'Values that exceed the normal range are softened with tanh-style limiting. This protects visuals from sharp clipping while still preserving the shape of loud attacks.',
+        ],
+      },
+      {
+        title: 'Spectrum',
+        body: [
+          'The spectrum starts from the same 8192-sample window. Samples are multiplied by a Hann window, then an FFT is calculated. Only the single-sided result is kept, so frequencies contains 4096 bins from 0 Hz up to the Nyquist frequency.',
+          'Magnitude values are normalized with Hann-window correction and then mapped through a decibel curve. {sensitivity} scales the normalized magnitudes. {smoothing} blends the new spectrum with the previous spectrum; higher values make spectrum movement slower and more stable.',
+          'octaveBands contains 30 logarithmic one-third-octave bands from about 20 Hz to 20 kHz. This is useful for effects that need musical bands rather than raw linear FFT bins.',
+        ],
+      },
+      {
+        title: 'Frequency bands',
+        body: [
+          'Broad bands are calculated from FFT power: bass is 0-250 Hz, mid is 250-4000 Hz, and treble is 4000 Hz to Nyquist.',
+          'Additional narrow bands are calculated for common musical regions: subBass is 0-60 Hz, presence is 2000-5000 Hz, air is 10000 Hz to Nyquist, kick is 40-120 Hz, snare is 180-2500 Hz, and hat is 6000-12000 Hz.',
+          'Band fields are normalized scalar values and clamped to the visual range. They are used by effect layers for direct reaction to low-end weight, vocal or attack presence, cymbals, and drum-like hits without making every layer inspect the raw FFT.',
+        ],
+      },
+      {
+        title: 'Dynamics and spectral shape',
+        body: [
+          'energy is RMS level multiplied by {sensitivity}. energySmoothed is a slower exponential average used when an effect needs stable loudness rather than instant peaks. energySlope is the change of that smoothed energy from the previous frame.',
+          'crestFactor is peak / RMS. loudnessDb is RMS converted to dBFS. dynamicRangeDb is the crest factor expressed in decibels. These values describe whether the signal is dense, quiet, peaky, compressed, or transient-heavy.',
+          'spectralCentroid is the spectrum center of gravity normalized by Nyquist. spectralRolloff is the point where 85% of spectral power has accumulated, with spectralRolloffHz holding the same point in Hz. spectralSpread, spectralSkewness, and spectralKurtosis describe width, asymmetry, and peakiness of the spectrum.',
+          'spectralFlatness estimates noise-like content. noiseRatio follows flatness; tonalRatio is the opposite side of the same interpretation. spectralFlux measures positive spectral change from the previous frame and is one of the inputs for onset and beat detection.',
+        ],
+      },
+      {
+        title: 'Pitch',
+        body: [
+          'pitchHz is estimated with an autocorrelation/YIN-style pass over the time-domain window. The detector searches roughly 50-1000 Hz and returns 0 when confidence is too low.',
+          'pitchConfidence describes how reliable that estimate is. pitchClass is the musical pitch class 0-11 when a pitch is known, or -1 when the detector cannot determine it.',
+          'Pitch detection is meant as analysis data for visuals. It is not a tuner and it will be less stable on drums, noisy material, chords, and heavily processed audio.',
+        ],
+      },
+      {
+        title: 'Beats, hits, and onsets',
+        body: [
+          'Beat detection is based on a short rolling history of energy and band changes. The analysis keeps 43 recent frames, requires a minimum gap of about 250 ms between beats, and waits for enough recent frames before trusting the adaptive thresholds.',
+          'A beat candidate uses low-frequency body, fresh attack, kick and bass spectral flux, energy excess over the recent floor, and the {beatMinLevel} gate. Mid/snare-dominant frames can be rejected so sharp high-frequency hits do not become bass beats automatically.',
+          'isBeat is a one-frame event. beatStrength is the normalized strength of the detected beat. bpm, beatPhase, timeSinceLastBeat, beatConfidence, tempoStability, and transientRate describe the current rhythmic state for effects that need tempo-aware motion.',
+          'feltImpact, feltHit, feltHitStrength, rawImpact, impactFloor, impactPeak, impactEventCandidate, freshAttack, novelty, and onsetStrength are more detailed transient fields. They are used when a layer needs a perceived punch or new attack instead of a strict tempo beat.',
+        ],
+      },
+      {
+        titleKey: 'sectionAudio',
+        body: [
+          '{sensitivity} changes analysis values; it does not increase the playback volume. Globally it is applied while building the base audio data. Layer-level {layerSensitivity} can then scale the data again for only one layer.',
+          '{smoothing} affects how quickly the spectrum and derived layer data move toward new values. Global smoothing is applied in the analyzer, and {layerSmoothing} can add additional per-layer smoothing after the shared AudioData frame is created.',
+          '{beatMinLevel} gates beat detection with the kick/sub-bass level. Lower values allow weaker low-frequency hits to fire isBeat; higher values require stronger low-frequency impact.',
+        ],
+      },
+    ],
+  },
+  ru: {
+    sections: [
+      {
+        title: 'Пайплайн анализа',
+        body: [
+          'Визуализатор не рисует напрямую из закодированного файла или потока микрофона. Каждый слой получает кадр AudioData: структурированный снимок текущего момента аудио с waveform, spectrum, dynamics, beat, pitch и transient-полями.',
+          'Все варианты {sectionSource} сначала приводятся к PCM-сэмплам. {loadFile} декодируется браузером в AudioBuffer. {mic} и {displayAudio} подключаются как MediaStream-источники аудио. Для {displayAudio} API захвата экрана используется только для получения аудиодорожки; видеодорожки останавливаются и не участвуют в анализе.',
+          'В живом редакторе временные сэмплы читаются через Web Audio. Экспорт использует тот же общий код анализа, но выполняет его офлайн по декодированному или записанному PCM, чтобы рендер мог получать детерминированные аудиоданные для каждого кадра видео.',
+        ],
+      },
+      {
+        title: 'Кадр и время',
+        body: [
+          'Базовое окно анализа - 8192 сэмпла. При 48 кГц это примерно 170 мс исходного аудио; при 44.1 кГц - примерно 186 мс. Шаг частоты равен sampleRate / 8192, поэтому 48 кГц дает около 5.86 Гц на один FFT-бин.',
+          'Каждый вызов анализа получает текущий FPS. Возвращаемый deltaTime равен 1 / FPS и используется визуальным кодом, чтобы покадровое движение не зависело от частоты экрана или FPS экспорта.',
+          'Во время офлайн-экспорта видео аудиоанализ намеренно продвигается с частотой 30 Гц. Кадры рендера затем используют последний кадр анализа для своего timestamp. Однокадровые события вроде isBeat и feltHit подавляются на повторных кадрах рендера, чтобы один найденный удар не срабатывал несколько раз при высоком FPS экспорта.',
+        ],
+      },
+      {
+        title: 'Waveform',
+        body: [
+          'waveform - это Float32Array из 4096 значений, полученных из временного PCM-окна. Эти данные используют waveform-эффекты и логика, которой нужна форма сигнала, а не его частоты.',
+          'Когда входное окно достаточно большое, пары сэмплов усредняются до 4096 точек. Короткий auto-gain делает видимую форму сигнала читаемой: целевой peak около 0.95, максимальное усиление 4x, attack и release разные, чтобы масштаб не дергался слишком резко.',
+          'Значения, выходящие за нормальный диапазон, смягчаются tanh-лимитером. Это защищает визуализацию от жесткого клиппинга, но сохраняет форму громких атак.',
+        ],
+      },
+      {
+        title: 'Spectrum',
+        body: [
+          'Спектр строится из того же окна на 8192 сэмпла. На сэмплы накладывается Hann window, затем считается FFT. Сохраняется только односторонний результат, поэтому frequencies содержит 4096 бинов от 0 Гц до частоты Найквиста.',
+          'Амплитуды нормализуются с поправкой на Hann window и затем переводятся через децибельную кривую. {sensitivity} масштабирует нормализованные амплитуды. {smoothing} смешивает новый спектр с предыдущим; чем выше значение, тем медленнее и стабильнее движется спектр.',
+          'octaveBands содержит 30 логарифмических третьоктавных полос примерно от 20 Гц до 20 кГц. Это нужно эффектам, которым важнее музыкальные диапазоны, чем сырые линейные FFT-бины.',
+        ],
+      },
+      {
+        title: 'Частотные полосы',
+        body: [
+          'Широкие полосы считаются по мощности FFT: bass - 0-250 Гц, mid - 250-4000 Гц, treble - от 4000 Гц до частоты Найквиста.',
+          'Дополнительные узкие полосы считаются для типичных музыкальных областей: subBass - 0-60 Гц, presence - 2000-5000 Гц, air - от 10000 Гц до Найквиста, kick - 40-120 Гц, snare - 180-2500 Гц, hat - 6000-12000 Гц.',
+          'Поля полос нормализованы и ограничены визуальным диапазоном. Слои эффектов используют их для прямой реакции на низ, присутствие вокала или атаки, тарелки и ударные события без необходимости разбирать сырой FFT в каждом слое.',
+        ],
+      },
+      {
+        title: 'Динамика и форма спектра',
+        body: [
+          'energy - это RMS-уровень, умноженный на {sensitivity}. energySmoothed - более медленное экспоненциальное среднее для эффектов, которым нужна стабильная громкость, а не мгновенные пики. energySlope - изменение этой сглаженной энергии относительно предыдущего кадра.',
+          'crestFactor - это peak / RMS. loudnessDb - RMS, переведенный в dBFS. dynamicRangeDb - crest factor в децибелах. Эти значения описывают, является ли сигнал плотным, тихим, пиковым, сжатым или насыщенным транзиентами.',
+          'spectralCentroid - центр тяжести спектра, нормализованный частотой Найквиста. spectralRolloff - точка, в которой накоплено 85% спектральной мощности, а spectralRolloffHz хранит ту же точку в Гц. spectralSpread, spectralSkewness и spectralKurtosis описывают ширину, асимметрию и пиковость спектра.',
+          'spectralFlatness оценивает шумоподобность. noiseRatio следует flatness; tonalRatio является противоположной стороной этой же интерпретации. spectralFlux измеряет положительное изменение спектра относительно предыдущего кадра и используется как один из входов для определения onset и beat.',
+        ],
+      },
+      {
+        title: 'Pitch',
+        body: [
+          'pitchHz оценивается через autocorrelation/YIN-проход по временному окну. Детектор ищет примерно в диапазоне 50-1000 Гц и возвращает 0, когда confidence слишком низкий.',
+          'pitchConfidence показывает надежность оценки. pitchClass - музыкальный класс высоты 0-11, если высота определена, или -1, если детектор не может ее определить.',
+          'Pitch detection здесь нужен как аналитические данные для визуализации. Это не тюнер: на барабанах, шумном материале, аккордах и сильно обработанном аудио значение будет менее стабильным.',
+        ],
+      },
+      {
+        title: 'Beats, hits и onsets',
+        body: [
+          'Beat detection основан на короткой скользящей истории energy и изменений полос. Анализ хранит 43 последних кадра, требует минимальный разрыв около 250 мс между beat-событиями и ждет достаточного числа недавних кадров, прежде чем доверять адаптивным порогам.',
+          'Beat-кандидат использует low-frequency body, fresh attack, kick/bass spectral flux, превышение energy над недавним floor и gate {beatMinLevel}. Mid/snare-dominant кадры могут быть отклонены, чтобы резкие высокочастотные удары не становились басовыми битами автоматически.',
+          'isBeat - однокадровое событие. beatStrength - нормализованная сила найденного beat. bpm, beatPhase, timeSinceLastBeat, beatConfidence, tempoStability и transientRate описывают текущее ритмическое состояние для эффектов, которым нужно движение с учетом темпа.',
+          'feltImpact, feltHit, feltHitStrength, rawImpact, impactFloor, impactPeak, impactEventCandidate, freshAttack, novelty и onsetStrength - более детальные поля транзиентов. Они используются, когда слою нужен воспринимаемый punch или новая атака, а не строгий tempo beat.',
+        ],
+      },
+      {
+        titleKey: 'sectionAudio',
+        body: [
+          '{sensitivity} меняет значения анализа; она не увеличивает громкость воспроизведения. Глобально она применяется при сборке базовых аудиоданных. Затем {layerSensitivity} может дополнительно масштабировать данные только для одного слоя.',
+          '{smoothing} влияет на то, как быстро спектр и производные данные слоя движутся к новым значениям. Глобальное сглаживание применяется в анализаторе, а {layerSmoothing} может добавить дополнительное сглаживание на уровне конкретного слоя после создания общего кадра AudioData.',
+          '{beatMinLevel} ограничивает beat detection уровнем kick/sub-bass. Более низкие значения позволяют слабым низкочастотным ударам запускать isBeat; более высокие требуют более сильного low-frequency impact.',
+        ],
+      },
+    ],
+  },
+} as const satisfies Record<string, { sections: readonly ProjectGuideSection[] }>;
+
+const authGuideCopy = {
+  en: {
+    sections: [
+      {
+        titleKey: 'guideAuthTab',
+        body: [
+          'The authentication dialog is opened from {login} in the site header, or automatically when a guest tries to use an action that requires an account.',
+          'The dialog has three main modes: {login}, {register}, and {forgotPassword}. Each mode keeps only the fields needed for the current action.',
+        ],
+      },
+      {
+        titleKey: 'login',
+        body: [
+          '{login} uses {email} and {password}. After successful login, the dialog closes and the account session becomes active.',
+          '{forgotPassword} switches the dialog to password recovery.',
+          '{register} switches the dialog to account creation.',
+        ],
+      },
+      {
+        titleKey: 'register',
+        body: [
+          '{register} asks for {email}, {password}, and {confirmPassword}. The two password fields must match; otherwise the dialog shows {passwordMismatch}.',
+          'Before creating an account, the user must accept the legal agreement row: {agreeToPolicy} {agreeToPolicyTerms} and {privacyPolicy}. If it is not accepted, the dialog shows {mustAgreeToPolicy}.',
+          'The registration form also shows {authMoreLegalDocs}: {legalCookiePolicy}, {legalDataRights}, {legalSecurity}, and {legalCopyright}.',
+          'After successful registration, the dialog shows {verifyEmailNotice}. {resendVerification} sends the verification email again; after sending, the dialog shows {verificationSent}.',
+        ],
+      },
+      {
+        titleKey: 'forgotPasswordTitle',
+        body: [
+          '{forgotPasswordTitle} is opened from {forgotPassword}. The form asks only for {email}.',
+          '{forgotPasswordDesc}',
+          '{sendResetLink} sends a password reset email. After a successful request, the dialog shows {resetLinkSent} and offers returning to {login}.',
+        ],
+      },
+      {
+        titleKey: 'resetPasswordTitle',
+        body: [
+          '{resetPasswordTitle} opens from a password reset link. It uses {newPassword} and {confirmPassword}.',
+          '{resetPassword} saves the new password. If both fields do not match, the dialog shows {passwordMismatch}.',
+          'After a successful reset, the app shows {passwordResetSuccess}.',
+        ],
+      },
+      {
+        titleKey: 'emailVerificationRequiredTitle',
+        body: [
+          'Email verification protects the account and confirms that the address belongs to the user.',
+          'A successful verification link shows {emailVerifiedSuccess}. An expired or invalid link shows {emailVerifyFailed}.',
+        ],
+      },
+      {
+        titleKey: 'tabProfile',
+        body: [
+          '{tabProfile} is opened from {accountSettings} in the account menu. It contains account state, security settings, storage information, legal links, data export, and account deletion.',
+          'The top card shows {yourEmail} and the email status: {emailStatusVerified} or {emailStatusUnverified}. If the email is not verified, the profile shows {emailVerificationRequiredTitle} with {resendVerification}.',
+        ],
+      },
+      {
+        titleKey: 'storageSectionTitle',
+        body: [
+          '{storageSectionTitle} shows how much account storage is used. {storageUsed} displays the current percentage and total size, while {storageProjectMedia} shows the media size used by projects.',
+          'When storage is close to the limit, the profile shows {storageNearLimitWarning}. If the limit is exceeded, it shows {storageExceededWarning}; new uploads are blocked until storage usage is reduced.',
+        ],
+      },
+      {
+        titleKey: 'changePasswordSection',
+        body: [
+          '{changePasswordSection} changes the account password. The form uses {currentPassword}, {newPassword}, and {confirmPassword}.',
+          '{changePassword} saves the new password. If the new password fields do not match, the form shows {passwordMismatch}. After success, it shows {changePasswordSuccess}.',
+        ],
+      },
+      {
+        titleKey: 'changeEmailSection',
+        body: [
+          '{changeEmailSection} changes the account email. The form uses {newEmail} and {currentPassword}.',
+          '{profileChangeEmailHint}',
+          'If there is a pending email change, the profile shows {profilePendingEmailPrefix}. After submitting the form successfully, it shows {changeEmailSuccess}.',
+        ],
+      },
+      {
+        titleKey: 'profileDataExportSectionTitle',
+        body: [
+          '{profileDataExportSectionTitle} lets the user download account data.',
+          '{profileDataExportHint}',
+          '{profileDataExportAction} starts the download. After success, the app shows {profileDataExportSuccess}.',
+        ],
+      },
+      {
+        titleKey: 'profileLegalSectionTitle',
+        body: [
+          '{profileLegalSectionTitle} contains links to user-facing legal documents: {profileLegalPrivacyPolicy}, {profileLegalTerms}, {profileLegalCookies}, {profileLegalDataSubjectRights}, {profileLegalSecurity}, and {profileLegalCopyright}.',
+        ],
+      },
+      {
+        titleKey: 'dangerZone',
+        body: [
+          '{dangerZone} contains irreversible account actions.',
+          '{deleteAccount} opens {deleteAccountTitle}. The dialog shows {deleteAccountWarning}, asks for the current password with {deleteAccountPasswordHint}, and completes the deletion through {deleteAccountConfirm}.',
+          'After successful deletion, the app shows {deleteAccountSuccess}, logs the user out, and returns to the public page.',
+        ],
+      },
+    ],
+  },
+  ru: {
+    sections: [
+      {
+        titleKey: 'guideAuthTab',
+        body: [
+          'Окно авторизации открывается через {login} в шапке сайта или автоматически, когда гость пытается выполнить действие, требующее аккаунт.',
+          'В окне есть три основных режима: {login}, {register} и {forgotPassword}. В каждом режиме отображаются только поля, нужные для текущего действия.',
+        ],
+      },
+      {
+        titleKey: 'login',
+        body: [
+          '{login} использует поля {email} и {password}. После успешного входа окно закрывается, а сессия аккаунта становится активной.',
+          '{forgotPassword} переключает окно в режим восстановления пароля.',
+          '{register} переключает окно в режим создания аккаунта.',
+        ],
+      },
+      {
+        titleKey: 'register',
+        body: [
+          '{register} запрашивает {email}, {password} и {confirmPassword}. Оба поля пароля должны совпадать; иначе окно показывает {passwordMismatch}.',
+          'Перед созданием аккаунта пользователь должен принять юридическое согласие: {agreeToPolicy} {agreeToPolicyTerms} и {privacyPolicy}. Если согласие не принято, окно показывает {mustAgreeToPolicy}.',
+          'В форме регистрации также отображается блок {authMoreLegalDocs}: {legalCookiePolicy}, {legalDataRights}, {legalSecurity} и {legalCopyright}.',
+          'После успешной регистрации окно показывает {verifyEmailNotice}. {resendVerification} отправляет письмо подтверждения повторно; после отправки отображается {verificationSent}.',
+        ],
+      },
+      {
+        titleKey: 'forgotPasswordTitle',
+        body: [
+          '{forgotPasswordTitle} открывается через {forgotPassword}. Форма запрашивает только {email}.',
+          '{forgotPasswordDesc}',
+          '{sendResetLink} отправляет письмо для сброса пароля. После успешного запроса окно показывает {resetLinkSent} и предлагает вернуться к {login}.',
+        ],
+      },
+      {
+        titleKey: 'resetPasswordTitle',
+        body: [
+          '{resetPasswordTitle} открывается по ссылке сброса пароля. В нем используются поля {newPassword} и {confirmPassword}.',
+          '{resetPassword} сохраняет новый пароль. Если оба поля не совпадают, окно показывает {passwordMismatch}.',
+          'После успешного сброса приложение показывает {passwordResetSuccess}.',
+        ],
+      },
+      {
+        titleKey: 'emailVerificationRequiredTitle',
+        body: [
+          'Подтверждение email защищает аккаунт и подтверждает, что адрес принадлежит пользователю.',
+          'Успешная ссылка подтверждения показывает {emailVerifiedSuccess}. Устаревшая или недействительная ссылка показывает {emailVerifyFailed}.',
+        ],
+      },
+      {
+        titleKey: 'tabProfile',
+        body: [
+          '{tabProfile} открывается через {accountSettings} в меню аккаунта. Здесь находятся состояние аккаунта, настройки безопасности, информация о хранилище, юридические ссылки, экспорт данных и удаление аккаунта.',
+          'Верхняя карточка показывает {yourEmail} и статус email: {emailStatusVerified} или {emailStatusUnverified}. Если email не подтвержден, в профиле отображается {emailVerificationRequiredTitle} с кнопкой {resendVerification}.',
+        ],
+      },
+      {
+        titleKey: 'storageSectionTitle',
+        body: [
+          '{storageSectionTitle} показывает, сколько места занято аккаунтом. {storageUsed} отображает текущий процент и общий объем, а {storageProjectMedia} показывает размер медиафайлов, используемых проектами.',
+          'Когда место близко к лимиту, профиль показывает {storageNearLimitWarning}. Если лимит превышен, отображается {storageExceededWarning}; новые загрузки блокируются, пока пользователь не освободит место.',
+        ],
+      },
+      {
+        titleKey: 'changePasswordSection',
+        body: [
+          '{changePasswordSection} меняет пароль аккаунта. Форма использует {currentPassword}, {newPassword} и {confirmPassword}.',
+          '{changePassword} сохраняет новый пароль. Если поля нового пароля не совпадают, форма показывает {passwordMismatch}. После успешного изменения отображается {changePasswordSuccess}.',
+        ],
+      },
+      {
+        titleKey: 'changeEmailSection',
+        body: [
+          '{changeEmailSection} меняет email аккаунта. Форма использует {newEmail} и {currentPassword}.',
+          '{profileChangeEmailHint}',
+          'Если уже есть ожидающая смена email, профиль показывает {profilePendingEmailPrefix}. После успешной отправки формы отображается {changeEmailSuccess}.',
+        ],
+      },
+      {
+        titleKey: 'profileDataExportSectionTitle',
+        body: [
+          '{profileDataExportSectionTitle} позволяет скачать данные аккаунта.',
+          '{profileDataExportHint}',
+          '{profileDataExportAction} запускает скачивание. После успеха приложение показывает {profileDataExportSuccess}.',
+        ],
+      },
+      {
+        titleKey: 'profileLegalSectionTitle',
+        body: [
+          '{profileLegalSectionTitle} содержит ссылки на пользовательские юридические документы: {profileLegalPrivacyPolicy}, {profileLegalTerms}, {profileLegalCookies}, {profileLegalDataSubjectRights}, {profileLegalSecurity} и {profileLegalCopyright}.',
+        ],
+      },
+      {
+        titleKey: 'dangerZone',
+        body: [
+          '{dangerZone} содержит необратимые действия с аккаунтом.',
+          '{deleteAccount} открывает {deleteAccountTitle}. Окно показывает {deleteAccountWarning}, запрашивает текущий пароль через {deleteAccountPasswordHint} и завершает удаление через {deleteAccountConfirm}.',
+          'После успешного удаления приложение показывает {deleteAccountSuccess}, выходит из аккаунта и возвращает пользователя на публичную страницу.',
         ],
       },
     ],
@@ -671,6 +1402,71 @@ function GuideProjectTab() {
   );
 }
 
+function GuideHeaderTab() {
+  const { lang, t } = useT();
+  const paletteNames = getPaletteNames().map((name) => name.charAt(0).toUpperCase() + name.slice(1)).join(', ');
+  const labels = buildGuideLabels(t);
+  const sections: readonly ProjectGuideSection[] = headerGuideCopy[lang].sections;
+
+  return (
+    <TabContentBlock label="guideHeaderTab">
+      <GuideDocContent sections={sections} labels={labels} lang={lang} paletteNames={paletteNames} t={t} />
+    </TabContentBlock>
+  );
+}
+
+function GuideMyProjectsTab() {
+  const { lang, t } = useT();
+  const paletteNames = getPaletteNames().map((name) => name.charAt(0).toUpperCase() + name.slice(1)).join(', ');
+  const labels = buildGuideLabels(t);
+  const sections: readonly ProjectGuideSection[] = myProjectsGuideCopy[lang].sections;
+
+  return (
+    <TabContentBlock label="myProjects">
+      <GuideDocContent sections={sections} labels={labels} lang={lang} paletteNames={paletteNames} t={t} />
+    </TabContentBlock>
+  );
+}
+
+function GuideMyAudioTab() {
+  const { lang, t } = useT();
+  const paletteNames = getPaletteNames().map((name) => name.charAt(0).toUpperCase() + name.slice(1)).join(', ');
+  const labels = buildGuideLabels(t);
+  const sections: readonly ProjectGuideSection[] = myAudioGuideCopy[lang].sections;
+
+  return (
+    <TabContentBlock label="tabMyAudio">
+      <GuideDocContent sections={sections} labels={labels} lang={lang} paletteNames={paletteNames} t={t} />
+    </TabContentBlock>
+  );
+}
+
+function GuideAudioDataTab() {
+  const { lang, t } = useT();
+  const paletteNames = getPaletteNames().map((name) => name.charAt(0).toUpperCase() + name.slice(1)).join(', ');
+  const labels = buildGuideLabels(t);
+  const sections: readonly ProjectGuideSection[] = audioDataGuideCopy[lang].sections;
+
+  return (
+    <TabContentBlock label="guideAudioDataTab">
+      <GuideDocContent sections={sections} labels={labels} lang={lang} paletteNames={paletteNames} t={t} />
+    </TabContentBlock>
+  );
+}
+
+function GuideAuthTab() {
+  const { lang, t } = useT();
+  const paletteNames = getPaletteNames().map((name) => name.charAt(0).toUpperCase() + name.slice(1)).join(', ');
+  const labels = buildGuideLabels(t);
+  const sections: readonly ProjectGuideSection[] = authGuideCopy[lang].sections;
+
+  return (
+    <TabContentBlock label="guideAuthTab">
+      <GuideDocContent sections={sections} labels={labels} lang={lang} paletteNames={paletteNames} t={t} />
+    </TabContentBlock>
+  );
+}
+
 function GuideLayersTab() {
   const { lang, t } = useT();
   const paletteNames = getPaletteNames().map((name) => name.charAt(0).toUpperCase() + name.slice(1)).join(', ');
@@ -735,6 +1531,11 @@ function GuideLegalTab() {
 
 const GUIDE_TABS: readonly TabDef[] = [
   { id: DEFAULT_TAB_ID, labelKey: 'sectionProject', icon: SlidersHorizontal, component: GuideProjectTab },
+  { id: 'header', labelKey: 'guideHeaderTab', icon: PanelTop, component: GuideHeaderTab },
+  { id: 'auth', labelKey: 'guideAuthTab', icon: LogIn, component: GuideAuthTab },
+  { id: 'my-projects', labelKey: 'myProjects', icon: FolderOpen, component: GuideMyProjectsTab },
+  { id: 'my-audio', labelKey: 'tabMyAudio', icon: Headphones, component: GuideMyAudioTab },
+  { id: 'audio-data', labelKey: 'guideAudioDataTab', icon: Activity, component: GuideAudioDataTab },
   { id: 'layers', labelKey: 'layers', icon: Layers, component: GuideLayersTab },
   { id: 'hotkeys', labelKey: 'hotkeysTitle', icon: Keyboard, component: GuideHotkeysTab },
   { id: 'legal', labelKey: 'topbarLegalTitle', icon: FileText, component: GuideLegalTab },
