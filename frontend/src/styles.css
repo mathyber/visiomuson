@@ -3168,7 +3168,7 @@ select:focus {
 
 .account-audio-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(480px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
   gap: 12px;
 }
 
@@ -3310,6 +3310,14 @@ a.account-audio-pill--link:hover {
 }
 
 @media (max-width: 720px) {
+  .account-audio-list {
+    grid-template-columns: 1fr;
+  }
+
+  .account-audio-item {
+    min-width: 0;
+  }
+
   .account-audio-player-bar .player-volume {
     width: 100%;
     justify-content: flex-start;
@@ -3324,6 +3332,18 @@ a.account-audio-pill--link:hover {
   .account-audio-top {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .account-audio-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .account-audio-pill {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
 
   .account-audio-date {
