@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-export default function Logo() {
+export default function Logo({ className }: { className?: string }) {
     const gid = useId().replace(/:/g, '');
     const gradId = `hl-grad-${gid}`;
     const fillRef = `url(#${gradId})`;
@@ -8,7 +8,7 @@ export default function Logo() {
     return (
         <svg
             viewBox="0 0 4137 455"
-            className="hl-wordmark"
+            className={className}
             xmlns="http://www.w3.org/2000/svg"
             aria-label="Visiomuson"
             role="img"

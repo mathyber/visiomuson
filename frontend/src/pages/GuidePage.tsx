@@ -8,6 +8,7 @@ import { HOTKEY_SECTIONS } from '../hotkeys.js';
 import { useT, type TranslationKey } from '../i18n/index.js';
 import { getPaletteNames } from '../visualizer/palettes.js';
 import type { TabDef } from './app/tabs.js';
+import Logo from '../components/Logo.js';
 
 const TAB_PARAM = 'tab';
 const DEFAULT_TAB_ID = 'getting-started';
@@ -1712,21 +1713,20 @@ function GuideProjectTab() {
 }
 
 function GuideAboutTab() {
-  const { lang, t } = useT();
+  const { lang } = useT();
   const text = aboutGuideCopy[lang];
 
   return (
     <TabContentBlock label="guideAboutTab">
       <div className="guide-about">
-        <img className="guide-about-logo" src="/miniLogo.svg" alt="Visiomuson" loading="eager" decoding="async" />
+        <Logo className="guide-about-logo" />
         <div className="guide-about-main">
-          <h2>Visiomuson</h2>
           <p>{SITE_VERSION}</p>
           <p>{text.lead}</p>
         </div>
 
         <div className='guide-about-footer'>
-          <img className="guide-about-logo" src="/miniLogo.svg" alt="Visiomuson" loading="eager" decoding="async" />
+          <img className="guide-about-mini-logo" src="/miniLogo.svg" alt="Visiomuson" loading="eager" decoding="async" />
           <div>© {CURRENT_YEAR} Visiomuson</div>
         </div>
 

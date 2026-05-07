@@ -4763,10 +4763,14 @@ p.demo-projects-empty {
   background: color-mix(in srgb, var(--surface2) 42%, transparent);
 }
 
-.guide-about-logo {
+.guide-about-mini-logo {
   width: 104px;
   height: 70px;
   object-fit: contain;
+}
+
+.guide-about-logo {
+  width: 400px;
 }
 
 .guide-about-footer {
@@ -4775,7 +4779,7 @@ p.demo-projects-empty {
   align-items: flex-start;
 }
 
-.guide-about-footer .guide-about-logo {
+.guide-about-footer .guide-about-mini-logo {
   width: 30px;
   height: auto;
   margin-right: 10px;
@@ -4955,9 +4959,13 @@ p.demo-projects-empty {
     align-items: start;
   }
 
-  .guide-about-logo {
+  .guide-about-mini-logo {
     width: 84px;
     height: 56px;
+  }
+
+  .guide-about-logo {
+    width: 100%;
   }
 
   .guide-legal-links {

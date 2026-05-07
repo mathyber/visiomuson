@@ -43,7 +43,7 @@ export default function LandingPage() {
       <main className="hl-main">
         <div className="hl-logo-ring" aria-hidden />
         <div className="hl-logo">
-          <Logo/>
+          <Logo className='hl-wordmark' />
         </div>
 
         <p className="hl-tagline">{t('landingV2Tagline')}</p>
