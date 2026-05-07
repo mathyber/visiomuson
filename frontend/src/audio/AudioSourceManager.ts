@@ -91,6 +91,17 @@ export class AudioSourceManager {
     return this.context;
   }
 
+  /**
+   * iOS Safari requires explicit user-gesture unlock for Web Audio.
+   * Caller should invoke this from click/touch handlers.
+   */
+  async unlockAudio(): Promise<void> {
+    const ctx = this.ensureContext();
+    if (ctx.state !== 'running') {
+      await ctx.resume();
+    }
+  }
+
   /** Reject so callers do not commit refs/UI after a superseding `loadUrl` / `loadFile` / `stopAll`. */
   private rejectIfStale(seq: number): void {
     if (seq !== this.loadSeq) {
@@ -242,12 +253,12 @@ export class AudioSourceManager {
     this.startTimeUpdate();
   }
 
-  play(): void {
-    if (this.state.sourceType !== 'file' || !this.audioBuffer || !this.context || !this.analyser) return;
-    if (this.state.isPlaying) return;
+  async play(): Promise<boolean> {
+    if (this.state.sourceType !== 'file' || !this.audioBuffer || !this.context || !this.analyser) return false;
+    if (this.state.isPlaying) return true;
 
-    if (this.context.state === 'suspended') {
-      this.context.resume();
+    if (this.context.state !== 'running') {
+      await this.context.resume();
     }
 
     this.sourceNode = this.context.createBufferSource();
@@ -269,6 +280,7 @@ export class AudioSourceManager {
     this.state = { ...this.state, isPlaying: true };
     this.emit('statechange');
     this.startTimeUpdate();
+    return true;
   }
 
   pause(): void {
@@ -290,7 +302,7 @@ export class AudioSourceManager {
     this.state = { ...this.state, isPlaying: false, currentTime: clampedTime };
 
     if (wasPlaying) {
-      this.play();
+      void this.play();
     } else {
       this.emit('statechange');
     }

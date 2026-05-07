@@ -479,8 +479,10 @@ export default function App() {
       // After a superseded `loadUrl`/`stopAll`, the engine can be `none` while refs still point at project/file audio — do not jump to demo.
       if (loadedFileRef.current || loadedUrlRef.current || pendingAudioUploadRef.current) {
         try {
+          await am.unlockAudio();
           await restorePrimaryAudioSource(am, { setTrackNameFromFile: true, clearTrackNameIfNone: true });
-          am.play();
+          const started = await am.play();
+          if (!started) showToast(t('failedToLoadAudio'), 'error');
         } catch (e) {
           if (isSupersededAudioLoad(e)) return;
           showToast(t('failedToLoadAudio'), 'error');
@@ -488,16 +490,24 @@ export default function App() {
         return;
       }
       try {
+        await am.unlockAudio();
         await am.loadUrl('/demo.mp3');
         demoAudioUrl.current = '/demo.mp3';
         setTrackName(t('demoTrackName'));
-        am.play();
+        const started = await am.play();
+        if (!started) showToast(t('failedToLoadAudio'), 'error');
       } catch (e) {
         if (isSupersededAudioLoad(e)) return;
         // demo not available
       }
     } else {
-      am.play();
+      try {
+        await am.unlockAudio();
+        const started = await am.play();
+        if (!started) showToast(t('failedToLoadAudio'), 'error');
+      } catch {
+        showToast(t('failedToLoadAudio'), 'error');
+      }
     }
   }, [t, restorePrimaryAudioSource, showToast]);
 

@@ -104,7 +104,8 @@ export default function MyAudioTab() {
       }
       if (same && !st.isPlaying && st.sourceType === 'file') {
         am.setVolume(isMuted ? 0 : Math.min(1, volume));
-        am.play();
+        await am.unlockAudio();
+        await am.play();
         return;
       }
 
@@ -121,9 +122,10 @@ export default function MyAudioTab() {
       const gen = ++previewLoadGenRef.current;
       setIsPreviewLoading(true);
       try {
+        await am.unlockAudio();
         await am.loadUrl(url);
         am.setVolume(isMuted ? 0 : Math.min(1, volume));
-        am.play();
+        await am.play();
       } catch (e) {
         if (isSupersededAudioLoad(e)) return;
         showToast(t('failedToLoadAudio'), 'error');
@@ -143,20 +145,20 @@ export default function MyAudioTab() {
   );
 
   const onTogglePlay = useCallback(() => {
-    const am = audioManagerRef.current;
-    if (!am || !activeItemId) return;
-    const st = am.getState();
-    if (st.isPlaying) {
-      am.pause();
-      return;
-    }
-    if (st.sourceType !== 'file') return;
-    am.setVolume(isMuted ? 0 : Math.min(1, volume));
-    try {
-      am.play();
-    } catch {
-      showToast(t('failedToLoadAudio'), 'error');
-    }
+    const run = async () => {
+      const am = audioManagerRef.current;
+      if (!am || !activeItemId) return;
+      const st = am.getState();
+      if (st.isPlaying) {
+        am.pause();
+        return;
+      }
+      if (st.sourceType !== 'file') return;
+      am.setVolume(isMuted ? 0 : Math.min(1, volume));
+      await am.unlockAudio();
+      await am.play();
+    };
+    void run().catch(() => showToast(t('failedToLoadAudio'), 'error'));
   }, [activeItemId, volume, isMuted, showToast, t]);
 
   const onVolumeChange = useCallback((v: number) => {
