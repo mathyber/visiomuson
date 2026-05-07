@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useClickOutside } from '../hooks/useClickOutside.js';
-import { LogIn, LogOut, Settings, HelpCircle, ChevronDown, User, Shield, Keyboard } from 'lucide-react';
+import { LogIn, LogOut, Settings, HelpCircle, ChevronDown, User, Shield } from 'lucide-react';
 import { isLang, langObjects, useT } from '../i18n/index.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { THEMES, useTheme, type Theme } from '../theme.js';
@@ -10,10 +10,9 @@ import RenderStatusBadge from './RenderStatusBadge.js';
 
 interface TopBarProps {
   onAuthRequest: () => void;
-  onShowHotkeys?: () => void;
 }
 
-export default function TopBar({ onAuthRequest, onShowHotkeys }: TopBarProps) {
+export default function TopBar({ onAuthRequest }: TopBarProps) {
   const { lang, setLang, t } = useT();
   const { user, logout } = useAuth();
   const [theme, setTheme] = useTheme();
@@ -129,18 +128,6 @@ export default function TopBar({ onAuthRequest, onShowHotkeys }: TopBarProps) {
                   ))}
                 </select>
               </div>
-              {onShowHotkeys && (
-                <button
-                  className="topbar-settings-action"
-                  onClick={() => {
-                    setSettingsOpen(false);
-                    onShowHotkeys();
-                  }}
-                >
-                  <Keyboard size={14} />
-                  <span>{t('hotkeysTitle')}</span>
-                </button>
-              )}
               <div className="topbar-settings-legal">
                 <div className="topbar-settings-legal-title">{legalTitle}</div>
                 <div className="topbar-settings-legal-links">

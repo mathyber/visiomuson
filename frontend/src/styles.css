@@ -701,25 +701,6 @@ body {
   white-space: nowrap;
 }
 
-.topbar-settings-action {
-  width: 100%;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 8px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.topbar-settings-action:hover {
-  background: var(--bg);
-  border-color: var(--border);
-}
-
 .topbar-theme-select {
   width: 130px !important;
 }
@@ -1142,60 +1123,6 @@ body {
 }
 
 /* ── Hotkeys modal ── */
-.hotkeys-modal {
-  display: flex;
-  flex-direction: column;
-  width: 460px;
-  max-width: calc(100vw - 40px);
-  max-height: calc(100vh - 80px);
-  overflow: hidden;
-}
-
-.hotkeys-body {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  padding: 14px 16px 18px;
-  overflow-y: auto;
-}
-
-.hotkeys-section-title {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-dim);
-  margin-bottom: 10px;
-}
-
-.hotkeys-row {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 3px 0;
-}
-
-.hotkeys-key {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 116px;
-  padding: 4px 9px;
-  background: color-mix(in srgb, var(--bg) 86%, #000);
-  border: 1px solid color-mix(in srgb, var(--border-strong) 70%, transparent);
-  border-radius: 0;
-  font-family: inherit;
-  font-size: 11px;
-  color: var(--text);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.hotkeys-desc {
-  font-size: 12px;
-  color: var(--text);
-}
-
 /* ============================================================
    CANVAS AREA
    ============================================================ */
@@ -1775,7 +1702,6 @@ select:focus {
 .modal-shell,
 .auth-modal,
 .effect-picker-modal,
-.hotkeys-modal,
 .offline-modal {
   position: relative;
   background: var(--surface);
@@ -4745,6 +4671,78 @@ p.demo-projects-empty {
 .tab-content-block-description {
   color: var(--text-dim);
   font-size: 12px;
+}
+
+/* ============================================================
+   GUIDE HOTKEYS TAB
+   ============================================================ */
+
+.guide-hotkeys-list {
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.guide-hotkeys-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.guide-hotkeys-section-title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+}
+
+.guide-hotkeys-rows {
+  border: 1px solid color-mix(in srgb, var(--border-strong) 75%, transparent);
+  background: color-mix(in srgb, var(--surface2) 42%, transparent);
+}
+
+.guide-hotkeys-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 180px) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+}
+
+.guide-hotkeys-row:last-child {
+  border-bottom: none;
+}
+
+.guide-hotkeys-key {
+  width: fit-content;
+  min-width: 116px;
+  padding: 5px 9px;
+  display: inline-flex;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--border-strong) 70%, transparent);
+  background: color-mix(in srgb, var(--bg) 86%, #000);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.guide-hotkeys-desc {
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+@media (max-width: 720px) {
+  .guide-hotkeys-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
 }
 
 /* ============================================================
