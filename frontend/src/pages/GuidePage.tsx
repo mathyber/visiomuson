@@ -1,8 +1,9 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { Activity, FileText, FolderOpen, Headphones, Keyboard, Layers, LogIn, PanelTop, SlidersHorizontal } from 'lucide-react';
+import { Activity, FileText, FolderOpen, Headphones, Info, Keyboard, Layers, LogIn, PanelTop, SlidersHorizontal } from 'lucide-react';
 import type { ReactNode } from 'react';
 import AppTabNav from '../components/AppTabNav.js';
 import TabContentBlock from '../components/TabContentBlock.js';
+import { SITE_VERSION } from '../config/siteMeta.js';
 import { HOTKEY_SECTIONS } from '../hotkeys.js';
 import { useT, type TranslationKey } from '../i18n/index.js';
 import { getPaletteNames } from '../visualizer/palettes.js';
@@ -12,6 +13,7 @@ const TAB_PARAM = 'tab';
 const DEFAULT_TAB_ID = 'project';
 const AUDIO_FORMATS = 'MP3, WAV, OGG, FLAC, AAC, M4A';
 const GUIDE_SCREENSHOT_BASE = '/screenshots/guide';
+const CURRENT_YEAR = new Date().getFullYear();
 
 const LABEL_TOKEN_KEYS = {
   sectionSource: 'sectionSource',
@@ -169,6 +171,7 @@ const LABEL_TOKEN_KEYS = {
   textStrokeOpacity: 'textStrokeOpacity',
   textStrokeWidth: 'textStrokeWidth',
   textAlign: 'textAlign',
+  guideAboutTab: 'guideAboutTab',
   guideHeaderTab: 'guideHeaderTab',
   guideAudioDataTab: 'guideAudioDataTab',
   userGuide: 'userGuide',
@@ -283,6 +286,35 @@ export function guideScreenshot(src: string, options: Omit<GuideScreenshot, 'src
     ...options,
   };
 }
+
+const aboutGuideCopy = {
+  en: {
+    lead: 'Visiomuson is a browser-based audio visualization system. It turns audio from files, a microphone, or system capture into animated visual projects that can be previewed live and exported as video.',
+    sections: [
+      {
+        titleKey: 'guideAboutTab',
+        body: [
+          'The system is built around a project editor: you choose {sectionSource}, configure audio analysis in {sectionAudio}, create layers, tune the canvas, and render the result locally in the browser.',
+          'Audio analysis and video rendering run on the user device. The server stores account data, projects, and project audio files, but the visual render itself is produced locally through browser APIs.',
+          'This guide describes the user-facing parts of the system: project editing, layers, audio sources, export, account pages, and the technical audio data used by the visualizer.',
+        ],
+      },
+    ],
+  },
+  ru: {
+    lead: 'Visiomuson - браузерная система визуализации аудио. Она превращает звук из файлов, микрофона или системного захвата в анимированные визуальные проекты, которые можно смотреть вживую и экспортировать как видео.',
+    sections: [
+      {
+        titleKey: 'guideAboutTab',
+        body: [
+          'Система построена вокруг редактора проекта: вы выбираете {sectionSource}, настраиваете аудиоанализ в {sectionAudio}, создаете слои, настраиваете холст и рендерите результат локально в браузере.',
+          'Анализ аудио и рендер видео выполняются на устройстве пользователя. Сервер хранит данные аккаунта, проекты и аудиофайлы проектов, но сам визуальный рендер создается локально через API браузера.',
+          'Это руководство описывает пользовательские части системы: редактирование проекта, слои, источники аудио, экспорт, страницы аккаунта и технические аудиоданные, которые использует визуализатор.',
+        ],
+      },
+    ],
+  },
+} as const satisfies Record<string, { lead: string; sections: readonly ProjectGuideSection[] }>;
 
 const projectGuideCopy = {
   en: {
@@ -1402,6 +1434,38 @@ function GuideProjectTab() {
   );
 }
 
+function GuideAboutTab() {
+  const { lang, t } = useT();
+  const paletteNames = getPaletteNames().map((name) => name.charAt(0).toUpperCase() + name.slice(1)).join(', ');
+  const labels = buildGuideLabels(t);
+  const text = aboutGuideCopy[lang];
+
+  return (
+    <TabContentBlock label="guideAboutTab">
+      <div className="guide-about">
+        <div className="guide-about-identity">
+          <img className="guide-about-logo" src="/miniLogo.svg" alt="Visiomuson" loading="eager" decoding="async" />
+          <div className="guide-about-main">
+            <h2>Visiomuson</h2>
+            <p>{text.lead}</p>
+            <div className="guide-about-meta" aria-label={t('guideAboutTab')}>
+              <div className="guide-about-meta-item">
+                <span>{t('guideAboutVersion')}</span>
+                <strong>{SITE_VERSION}</strong>
+              </div>
+              <div className="guide-about-meta-item">
+                <span>{t('guideAboutYear')}</span>
+                <strong>{CURRENT_YEAR}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+        <GuideDocContent sections={text.sections} labels={labels} lang={lang} paletteNames={paletteNames} t={t} />
+      </div>
+    </TabContentBlock>
+  );
+}
+
 function GuideHeaderTab() {
   const { lang, t } = useT();
   const paletteNames = getPaletteNames().map((name) => name.charAt(0).toUpperCase() + name.slice(1)).join(', ');
@@ -1530,6 +1594,7 @@ function GuideLegalTab() {
 }
 
 const GUIDE_TABS: readonly TabDef[] = [
+  { id: 'about', labelKey: 'guideAboutTab', icon: Info, component: GuideAboutTab },
   { id: DEFAULT_TAB_ID, labelKey: 'sectionProject', icon: SlidersHorizontal, component: GuideProjectTab },
   { id: 'header', labelKey: 'guideHeaderTab', icon: PanelTop, component: GuideHeaderTab },
   { id: 'auth', labelKey: 'guideAuthTab', icon: LogIn, component: GuideAuthTab },
