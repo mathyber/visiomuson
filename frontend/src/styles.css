@@ -2611,7 +2611,7 @@ select:focus {
 .custom-color.draggable:hover {
   cursor: grab !important;
   transform: translateY(-1px);
-  box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
 }
 
 .custom-color.draggable:hover input[type="color"] {
@@ -2621,7 +2621,7 @@ select:focus {
 .custom-color.drag-over {
   cursor: grabbing !important;
   transform: translateY(-1px);
-  box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
   border-color: var(--accent);
 }
 
@@ -2745,7 +2745,7 @@ select:focus {
   overflow-y: auto;
 }
 
-.effect-picker-content > .effect-picker-grid {
+.effect-picker-content>.effect-picker-grid {
   overflow-y: visible;
 }
 
@@ -4582,19 +4582,22 @@ p.demo-projects-empty {
   line-height: 1;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 720px) {
   .app-tab-nav {
     width: 52px;
     padding: 20px 5px;
     border-right: none;
   }
+
   .tab-content-block {
     padding: 20px 10px !important;
   }
+
   .app-tab-nav-item {
     padding: 0;
     justify-content: center;
   }
+
   .app-tab-nav-item-label {
     display: none !important;
   }
@@ -5305,7 +5308,7 @@ p.demo-projects-empty {
   overflow: visible;
 }
 
-.lt-wrap--collapsed .lt > :not(.lt__collapse-btn) {
+.lt-wrap--collapsed .lt> :not(.lt__collapse-btn) {
   display: none;
 }
 
@@ -5788,8 +5791,8 @@ p.demo-projects-empty {
   padding-left: 20px;
 }
 
-.legal-section li + li,
-.privacy-legal-section li + li {
+.legal-section li+li,
+.privacy-legal-section li+li {
   margin-top: 4px;
 }
 
