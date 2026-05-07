@@ -441,6 +441,19 @@ const projectGuideCopy = {
   en: {
     sections: [
       {
+        body: [
+          {
+            text: 'This page describes the project editor interface and its functions, as well as the video export process.',
+            screenshots: [
+              guideScreenshot('project/project.png', {
+                alt: 'Project editor interface',
+                caption: 'Project editor interface',
+              }),
+            ],
+          },
+        ]
+      },
+      {
         titleKey: 'sectionSource',
         body: [
           {
@@ -461,7 +474,15 @@ const projectGuideCopy = {
       {
         titleKey: 'sectionAudio',
         body: [
-          '{sectionAudio} contains controls for how the incoming stream is interpreted by visual layers.',
+          {
+            text: '{sectionAudio} contains controls for how the incoming stream is interpreted by visual layers.',
+            screenshots: [
+              guideScreenshot('project/audio.png', {
+                alt: 'Audio settings controls',
+                caption: 'Audio settings block',
+              }),
+            ],
+          },
           '{sensitivity} - changes how strongly layers react to volume and spectrum data. Increase it for quiet tracks or subtle microphone input; reduce it if effects are constantly overdriven.',
           '{smoothing} - averages audio changes over time. Low values make motion sharper and more nervous; high values make animation calmer and less jumpy.',
           '{beatMinLevel} - the minimum level that is treated as a beat. Lower values catch more hits, including weak ones; higher values react only to stronger accents.',
@@ -470,6 +491,15 @@ const projectGuideCopy = {
       {
         titleKey: 'sectionProject',
         body: [
+          {
+            text: '',
+            screenshots: [
+              guideScreenshot('project/prj.png', {
+                alt: 'Project settings controls',
+                caption: 'Project settings block',
+              }),
+            ],
+          },
           '{timelineMode} - enables timeline editing. It is available only when the source is {loadFile}, because {mic} and {displayAudio} are live streams without a known fixed duration.',
           '{paletteColorsTitle} - all colors used by project layers in one place. {choosePalette} replaces the current colors with a ready-made palette: {palettes}. Editing colors here updates the colors used in layers.',
           '{background} - the canvas background color.',
@@ -479,7 +509,15 @@ const projectGuideCopy = {
       {
         title: 'Project header',
         body: [
-          'On the project page the header contains project-specific controls before the common site controls.',
+          {
+            text: 'On the project page the header contains project-specific controls before the common site controls.',
+            screenshots: [
+              guideScreenshot('project/header.png', {
+                alt: 'Project header controls',
+                caption: 'Project header controls',
+              }),
+            ],
+          },
           '{openProject} opens the saved projects dropdown. Selecting a row loads that project. If the account has no saved projects, the dropdown shows {noProjects}. The delete icon in a project row opens {deleteProjectTitle}; {deleteProjectConfirm} removes the saved project after confirmation.',
           '{newProject} clears the current editor state and starts a new unsaved project.',
           '{copyProjectTitle} creates a copy of the current saved project and opens that copy. The button is disabled for unsaved projects and demo projects.',
@@ -490,24 +528,64 @@ const projectGuideCopy = {
       {
         titleKey: 'sectionTransform',
         body: [
-          '{sectionTransform} controls the position of the whole canvas image before export. It is useful when you need to slightly rotate, mirror, shift, or scale the entire composition without editing every layer separately.',
+          {
+            text: '{sectionTransform} controls the position of the whole canvas image before export. It is useful when you need to slightly rotate, mirror, shift, or scale the entire composition without editing every layer separately.',
+            screenshots: [
+              guideScreenshot('project/canvas-transform.png', {
+                alt: 'Canvas transform controls',
+                caption: 'Canvas transform controls',
+              }),
+            ],
+          },
           '{rotation} turns the whole scene. {mirrorX} and {mirrorY} flip it horizontally or vertically. {offsetX} and {offsetY} move the canvas inside the frame. {scale} changes the overall size, while {scaleX} and {scaleY} stretch only one axis.',
-          'These settings affect preview and export equally.',
         ],
       },
       {
         title: 'Preview and layers',
         body: [
-          'The center of the editor is the live preview. It shows the same composition logic that export uses: {background}, {sectionTransform}, and layers drawn in order.',
+          {
+            text: 'The center of the editor is the live preview. It shows the same composition logic that export uses: {background}, {sectionTransform}, and layers drawn in order.',
+            screenshots: [
+              guideScreenshot('project/preview.png', {
+                alt: 'Project preview area',
+                caption: 'Project preview area',
+              }),
+            ],
+          },
           'The player bar controls playback for {loadFile} sources and shows the current position. {fullscreen} opens the preview area in fullscreen mode.',
-          'Layers are rendered from bottom to top. A project can contain effect, spectrum, shape, text, and image layers. Layer settings are edited in the layer sidebar: opacity, blend mode, transform, crop or mask settings, text settings, image settings, and effect-specific parameters.',
-          'When {timelineMode} is enabled, the timeline controls when layers appear and how long they stay active during the track.',
+          {
+            text: 'Layers are rendered from bottom to top. A project can contain effect, spectrum, shape, text, and image layers. Layer settings are edited in the layer sidebar: opacity, blend mode, transform, crop or mask settings, text settings, image settings, and effect-specific parameters.',
+            screenshots: [
+              guideScreenshot('project/layers.png', {
+                alt: 'Project layers',
+                caption: 'Project layers',
+              }),
+            ],
+          },
+          {
+            text: 'When {timelineMode} is enabled, the timeline controls when layers appear and how long they stay active during the track.',
+            screenshots: [
+              guideScreenshot('project/timelines.png', {
+                alt: 'Project timelines',
+                caption: 'Project timelines',
+              }),
+            ],
+          },
+          'Changing the preview resolution only affects the display quality in the editor, it does not affect video export.',
         ],
       },
       {
         titleKey: 'exportVideo',
         body: [
-          'Video files are created by local rendering with WebCodecs. Chromium-based browsers such as Google Chrome and Microsoft Edge are recommended because they provide the fastest and most reliable result.',
+          {
+            text: 'Video files are created by local rendering with WebCodecs. Chromium-based browsers such as Google Chrome and Microsoft Edge are recommended because they provide the fastest and most reliable result.',
+            screenshots: [
+              guideScreenshot('project/export.png', {
+                alt: 'Project export',
+                caption: 'Project export',
+              }),
+            ],
+          },
           'During render the editor redraws the project frame by frame at the selected {exportResolution} and {recordFps}, reads audio analysis for each moment of the track or recording, encodes video in the browser, and then combines it with the audio stream.',
           'In the normal Chromium flow, the browser first opens a save dialog. After you choose the location and file name, rendering starts and the worker writes directly into that selected file through the File System Access API. The file may already appear on disk during rendering, but it is only complete after the render finishes.',
           'If the save dialog API is unavailable, rejected, or the browser falls back to another path, the render is written to browser storage or memory first. In that mode the browser starts a regular download only after rendering and finalization are complete. If WebCodecs itself is unavailable, local video export cannot run in that browser.',
@@ -519,6 +597,19 @@ const projectGuideCopy = {
   },
   ru: {
     sections: [
+      {
+        body: [
+          {
+            text: 'На этой странице руководства пользователя описывается интерфейс редактора проекта и его функции, а также процесс экспорта видео.',
+            screenshots: [
+              guideScreenshot('project/project.png', {
+                alt: 'Интерфейс редактора проекта',
+                caption: 'Интерфейс редактора проекта',
+              }),
+            ],
+          },
+        ]
+      },
       {
         titleKey: 'sectionSource',
         body: [
@@ -540,7 +631,15 @@ const projectGuideCopy = {
       {
         titleKey: 'sectionAudio',
         body: [
-          '{sectionAudio} - это настройка того, как входящий аудиопоток считывается и передается визуальным слоям.',
+          {
+            text: '{sectionAudio} - это настройка того, как входящий аудиопоток считывается и передается визуальным слоям.',
+            screenshots: [
+              guideScreenshot('project/audio.png', {
+                alt: 'Настройки аудиоанализа',
+                caption: 'Блок аудиоанализа',
+              }),
+            ],
+          },
           '{sensitivity} - сила реакции визуализации на громкость и спектр. Увеличивайте значение для тихих треков или слабого сигнала микрофона; уменьшайте, если эффекты постоянно перегружены и почти не возвращаются в спокойное состояние.',
           '{smoothing} - усреднение изменений аудиосигнала во времени. Низкие значения дают резкую, быструю и нервную анимацию; высокие делают движение плавнее и спокойнее.',
           '{beatMinLevel} - минимальный уровень, который считается битовым ударом. Чем ниже значение, тем чаще система отмечает биты, включая слабые акценты; чем выше значение, тем сильнее должен быть удар для реакции.',
@@ -549,6 +648,15 @@ const projectGuideCopy = {
       {
         titleKey: 'sectionProject',
         body: [
+          {
+            text: '',
+            screenshots: [
+              guideScreenshot('project/prj.png', {
+                alt: 'Настройки проекта',
+                caption: 'Блок настроек проекта',
+              }),
+            ],
+          },
           '{timelineMode} - флаг включения режима работы с таймлайном. Доступен только для источника "{loadFile}", потому что у {mic} и {displayAudio} нет заранее известной длительности.',
           '{paletteColorsTitle} - собранные в одном месте все используемые в проекте цвета. Кнопка "{choosePalette}" позволяет заменить цвета на готовую палитру цветов: {palettes}. Изменение цветов здесь приводит к изменению цветов в слоях.',
           '{background} - цвет холста проекта.',
@@ -558,7 +666,15 @@ const projectGuideCopy = {
       {
         title: 'Шапка проекта',
         body: [
-          'На странице проекта в шапке перед общими элементами сайта отображаются элементы управления текущим проектом.',
+          {
+            text: 'На странице проекта в шапке перед общими элементами сайта отображаются элементы управления текущим проектом.',
+            screenshots: [
+              guideScreenshot('project/header.png', {
+                alt: 'Элементы управления проектом в шапке',
+                caption: 'Элементы управления проектом в шапке',
+              }),
+            ],
+          },
           '{openProject} открывает выпадающий список сохраненных проектов. Выбор строки загружает этот проект. Если сохраненных проектов нет, в списке отображается {noProjects}. Иконка удаления в строке проекта открывает {deleteProjectTitle}; {deleteProjectConfirm} удаляет сохраненный проект после подтверждения.',
           '{newProject} очищает текущее состояние редактора и начинает новый несохраненный проект.',
           '{copyProjectTitle} создает копию текущего сохраненного проекта и открывает эту копию. Кнопка недоступна для несохраненных проектов и демо-проектов.',
@@ -569,24 +685,64 @@ const projectGuideCopy = {
       {
         titleKey: 'sectionTransform',
         body: [
-          '{sectionTransform} - сектор настройки позиции всего холста перед выводом в превью и экспорт. Он нужен, если нужно повернуть, отзеркалить, сдвинуть или масштабировать всю композицию целиком, не меняя каждый слой отдельно.',
+          {
+            text: '{sectionTransform} - сектор настройки позиции всего холста перед выводом в превью и экспорт. Он нужен, если нужно повернуть, отзеркалить, сдвинуть или масштабировать всю композицию целиком, не меняя каждый слой отдельно.',
+            screenshots: [
+              guideScreenshot('project/canvas-transform.png', {
+                alt: 'Настройки трансформации холста',
+                caption: 'Настройки трансформации холста',
+              }),
+            ],
+          },
           '{rotation} поворачивает сцену. {mirrorX} и {mirrorY} отражают холст по горизонтали или вертикали. {offsetX} и {offsetY} сдвигают холст внутри кадра. {scale} меняет общий масштаб, а {scaleX} и {scaleY} растягивают только одну ось.',
-          'Эти настройки одинаково влияют на предпросмотр и итоговый видеофайл.',
         ],
       },
       {
         title: 'Превью и слои',
         body: [
-          'Центральная область редактора - живое превью проекта. Здесь отображается та же логика композиции, которая используется при экспорте: {background}, {sectionTransform} и слои в порядке отрисовки.',
+          {
+            text: 'Центральная область редактора - живое превью проекта. Здесь отображается та же логика композиции, которая используется при экспорте: {background}, {sectionTransform} и слои в порядке отрисовки.',
+            screenshots: [
+              guideScreenshot('project/preview.png', {
+                alt: 'Превью проекта',
+                caption: 'Превью проекта',
+              }),
+            ],
+          },
           'Панель плеера управляет воспроизведением для источника "{loadFile}" и показывает текущую позицию. Кнопка "{fullscreen}" раскрывает область превью на весь экран.',
-          'Слои рисуются снизу вверх. В проекте можно использовать слои эффектов, спектра, фигур, текста и изображений. Настройки активного слоя открываются в боковой панели: прозрачность, режим наложения, трансформ, обрезка или маска, параметры текста, изображения и конкретного эффекта.',
-          'При включенном {timelineMode} можно управлять тем, когда слой появляется и сколько времени он активен на протяжении трека.',
+          {
+            text: 'Слои рисуются снизу вверх. В проекте можно использовать слои эффектов, спектра, фигур, текста и изображений. Настройки активного слоя открываются в боковой панели: прозрачность, режим наложения, трансформ, обрезка или маска, параметры текста, изображения и конкретного эффекта.',
+            screenshots: [
+              guideScreenshot('project/layers.png', {
+                alt: 'Слои проекта',
+                caption: 'Слои проекта',
+              }),
+            ],
+          },
+          {
+            text: 'При включенном {timelineMode} можно управлять тем, когда слой появляется и сколько времени он активен на протяжении трека.',
+            screenshots: [
+              guideScreenshot('project/timelines.png', {
+                alt: 'Слои проекта с таймлайном',
+                caption: 'Слои проекта с таймлайном',
+              }),
+            ],
+          },
+          'Изменение разрешения превью влияет только на качество отображения в редакторе, никак не влияет на экспорт видео.',
         ],
       },
       {
         titleKey: 'exportVideo',
         body: [
-          'Для создания видеофайла в системе используется локальный рендер с использованием WebCodecs. Рекомендуется использовать браузеры на базе Chromium, например Google Chrome или Microsoft Edge: в них обычно самый быстрый и качественный результат.',
+          {
+            text: 'Для создания видеофайла в системе используется локальный рендер с использованием WebCodecs. Рекомендуется использовать браузеры на базе Chromium, например Google Chrome или Microsoft Edge: в них обычно самый быстрый и качественный результат.',
+            screenshots: [
+              guideScreenshot('project/export.png', {
+                alt: 'Экспорт проекта',
+                caption: 'Экспорт проекта',
+              }),
+            ],
+          },
           'Во время рендера редактор покадрово перерисовывает проект в выбранном {exportResolution} и {recordFps}, считывает аудиоанализ для каждого момента трека или записи, кодирует видеопоток в браузере и затем собирает его вместе с аудио.',
           'В нормальном сценарии Chromium браузер сначала открывает диалог выбора места сохранения. После выбора папки и имени файла начинается рендер, а worker записывает данные напрямую в выбранный файл через File System Access API. Файл может появиться на диске уже во время рендера, но полностью готовым он становится только после завершения записи.',
           'Если API выбора файла недоступен, был отменен или браузер использует запасной путь, рендер сначала пишется во внутреннее хранилище браузера или в память. В таком режиме обычное скачивание через "Загрузки" запускается только после завершения рендера и финализации файла. Если в браузере нет WebCodecs, локальный экспорт видео в нем не запускается.',
@@ -1501,7 +1657,7 @@ function GuideDocContent({
         const sectionTitle = section.titleKey ? t(section.titleKey) : (section.title ?? '');
         return (
           <section key={`${sectionTitle}-${index}`} className="guide-project-section">
-            <h2 className="guide-project-section-title">{sectionTitle}</h2>
+            {sectionTitle && <h2 className="guide-project-section-title">{sectionTitle}</h2>}
             <div className="guide-project-copy">
               {section.body.map((item, paragraphIndex) => {
                 const paragraph = typeof item === 'string' ? item : item.text;
@@ -1728,7 +1884,6 @@ function GuideLegalTab() {
 }
 
 const GUIDE_TABS: readonly TabDef[] = [
-  { id: 'about', labelKey: 'guideAboutTab', icon: Info, component: GuideAboutTab },
   { id: DEFAULT_TAB_ID, labelKey: 'guideGettingStartedTab', icon: Rocket, component: GuideGettingStartedTab },
   { id: 'project', labelKey: 'sectionProject', icon: SlidersHorizontal, component: GuideProjectTab },
   { id: 'header', labelKey: 'guideHeaderTab', icon: PanelTop, component: GuideHeaderTab },
@@ -1739,6 +1894,7 @@ const GUIDE_TABS: readonly TabDef[] = [
   { id: 'layers', labelKey: 'layers', icon: Layers, component: GuideLayersTab },
   { id: 'hotkeys', labelKey: 'hotkeysTitle', icon: Keyboard, component: GuideHotkeysTab },
   { id: 'legal', labelKey: 'topbarLegalTitle', icon: FileText, component: GuideLegalTab },
+  { id: 'about', labelKey: 'guideAboutTab', icon: Info, component: GuideAboutTab },
 ];
 
 export default function GuidePage() {
