@@ -10,6 +10,7 @@ import type { TabDef } from './app/tabs.js';
 const TAB_PARAM = 'tab';
 const DEFAULT_TAB_ID = 'project';
 const AUDIO_FORMATS = 'MP3, WAV, OGG, FLAC, AAC, M4A';
+const GUIDE_SCREENSHOT_BASE = '/screenshots/guide';
 
 const LABEL_TOKEN_KEYS = {
   sectionSource: 'sectionSource',
@@ -144,11 +145,37 @@ const LABEL_TOKEN_KEYS = {
 
 type LabelToken = keyof typeof LABEL_TOKEN_KEYS;
 
+type GuideLocale = 'en' | 'ru';
+
+type GuideScreenshot = {
+  src: string;
+  alt?: string;
+  caption?: string;
+  width?: number | string;
+  maxWidth?: number | string;
+  fullWidth?: boolean;
+};
+
+type GuideParagraph = string | {
+  text: string;
+  screenshots?: readonly GuideScreenshot[];
+};
+
 type ProjectGuideSection = {
   titleKey?: TranslationKey;
   title?: string;
-  body: readonly string[];
+  body: readonly GuideParagraph[];
 };
+
+// To place screenshots after any paragraph, replace a body string with:
+// { text: 'Paragraph text', screenshots: [guideScreenshot('project/source.png', { width: 315 })] }
+// Relative paths resolve under /screenshots/guide/en or /screenshots/guide/ru.
+export function guideScreenshot(src: string, options: Omit<GuideScreenshot, 'src'> = {}): GuideScreenshot {
+  return {
+    src,
+    ...options,
+  };
+}
 
 const projectGuideCopy = {
   en: {
@@ -156,7 +183,15 @@ const projectGuideCopy = {
       {
         titleKey: 'sectionSource',
         body: [
-          'Sound is required to visualize sound. In Visiomuson the audio stream can come from an audio file, {mic}, or {displayAudio} from your device.',
+          {
+            text: 'Sound is required to visualize sound. In Visiomuson the audio stream can come from an audio file, {mic}, or {displayAudio} from your device.',
+            screenshots: [
+              guideScreenshot('project/source.png', {
+                alt: 'Audio source controls',
+                caption: 'Source block',
+              }),
+            ],
+          },
           `{loadFile} - load an audio file from disk. Supported formats: ${AUDIO_FORMATS}.`,
           'Hovering the {loadFile} button shows recent audio files from your other projects. One audio file can be reused in several projects. If the current project has linked audio, the same menu contains {sidebarRemoveProjectAudio}. It unlinks the audio from this project; files that are no longer linked to any project are removed from the server.',
           '{mic} - uses the live audio stream from your microphone. The browser must be allowed to access the microphone.',
@@ -216,7 +251,15 @@ const projectGuideCopy = {
       {
         titleKey: 'sectionSource',
         body: [
-          'Для визуализации звука необходим сам звук. В качестве источника аудиопотока в Visiomuson можно использовать аудиофайлы, {mic} и {displayAudio} вашего устройства.',
+          {
+            text: 'Для визуализации звука необходим сам звук. В качестве источника аудиопотока в Visiomuson можно использовать аудиофайлы, {mic} и {displayAudio} вашего устройства.',
+            screenshots: [
+              guideScreenshot('project/source.png', {
+                alt: 'Настройки источника аудио',
+                caption: 'Блок источника',
+              }),
+            ],
+          },
           `{loadFile} - загрузите аудиофайл с вашего диска. Поддерживаемые форматы: ${AUDIO_FORMATS}.`,
           'При наведении на кнопку "{loadFile}" отобразится список недавних аудиофайлов из других ваших проектов. В Visiomuson аудиофайл может быть использован в нескольких проектах. Также здесь есть кнопка "{sidebarRemoveProjectAudio}" при наличии привязанного к проекту аудиофайла, она позволяет отвязать аудио от проекта. Аудиофайлы, отвязанные от всех проектов, удаляются с сервера.',
           '{mic} - использование потока звука с вашего микрофона. Для использования этого источника требуется разрешить доступ к микрофону в вашем браузере.',
@@ -500,6 +543,16 @@ function formatGuideParagraph(
   });
 }
 
+function resolveGuideScreenshotSrc(src: string, lang: GuideLocale): string {
+  if (/^(?:[a-z]+:)?\/\//i.test(src) || src.startsWith('/')) return src;
+  return `${GUIDE_SCREENSHOT_BASE}/${lang}/${src}`;
+}
+
+function guideCssSize(value: number | string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  return typeof value === 'number' ? `${value}px` : value;
+}
+
 function buildGuideLabels(t: (key: TranslationKey) => string): Record<LabelToken, string> {
   return Object.fromEntries(
     Object.entries(LABEL_TOKEN_KEYS).map(([token, key]) => [token, t(key)]),
@@ -509,11 +562,13 @@ function buildGuideLabels(t: (key: TranslationKey) => string): Record<LabelToken
 function GuideDocContent({
   sections,
   labels,
+  lang,
   paletteNames,
   t,
 }: {
   sections: readonly ProjectGuideSection[];
   labels: Record<LabelToken, string>;
+  lang: GuideLocale;
   paletteNames: string;
   t: (key: TranslationKey) => string;
 }) {
@@ -525,9 +580,36 @@ function GuideDocContent({
           <section key={`${sectionTitle}-${index}`} className="guide-project-section">
             <h2 className="guide-project-section-title">{sectionTitle}</h2>
             <div className="guide-project-copy">
-              {section.body.map((paragraph) => (
-                <p key={paragraph}>{formatGuideParagraph(paragraph, labels, paletteNames)}</p>
-              ))}
+              {section.body.map((item, paragraphIndex) => {
+                const paragraph = typeof item === 'string' ? item : item.text;
+                const screenshots = typeof item === 'string' ? [] : (item.screenshots ?? []);
+                return (
+                  <div key={`${paragraph}-${paragraphIndex}`} className="guide-doc-block">
+                    <p>{formatGuideParagraph(paragraph, labels, paletteNames)}</p>
+                    {screenshots.length > 0 ? (
+                      <div className="guide-screenshots">
+                        {screenshots.map((screenshot, screenshotIndex) => {
+                          const src = resolveGuideScreenshotSrc(screenshot.src, lang);
+                          const alt = formatGuideParagraph(screenshot.alt ?? '', labels, paletteNames);
+                          const caption = formatGuideParagraph(screenshot.caption ?? '', labels, paletteNames);
+                          const figureStyle = {
+                            width: guideCssSize(screenshot.width),
+                            maxWidth: guideCssSize(screenshot.maxWidth),
+                          };
+                          const figureClassName = `guide-screenshot${screenshot.fullWidth ? ' guide-screenshot-full' : ''}`;
+                          if (!src) return null;
+                          return (
+                            <figure key={`${src}-${screenshotIndex}`} className={figureClassName} style={figureStyle}>
+                              <img src={src} alt={alt} loading="lazy" decoding="async" />
+                              {caption ? <figcaption>{caption}</figcaption> : null}
+                            </figure>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
             </div>
           </section>
         );
@@ -545,7 +627,7 @@ function GuideProjectTab() {
 
   return (
     <TabContentBlock label="sectionProject">
-      <GuideDocContent sections={sections} labels={labels} paletteNames={paletteNames} t={t} />
+      <GuideDocContent sections={sections} labels={labels} lang={lang} paletteNames={paletteNames} t={t} />
     </TabContentBlock>
   );
 }
@@ -558,7 +640,7 @@ function GuideLayersTab() {
 
   return (
     <TabContentBlock label="layers">
-      <GuideDocContent sections={sections} labels={labels} paletteNames={paletteNames} t={t} />
+      <GuideDocContent sections={sections} labels={labels} lang={lang} paletteNames={paletteNames} t={t} />
     </TabContentBlock>
   );
 }
