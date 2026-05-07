@@ -22,7 +22,8 @@
   --border: #383838;
   --border-strong: #696969;
   --control-h: 24px;
-  --sidebar-w: 320px;
+  --sidebar-left-w: 320px;
+  --sidebar-right-w: 320px;
   --topbar-h: 36px;
 }
 
@@ -779,14 +780,14 @@ body {
 }
 
 .sidebar-wrapper--left {
-  width: var(--sidebar-w);
+  width: var(--sidebar-left-w);
   /* Canvas column comes later in DOM; transforms/stacking can steal hits — keep sidebar above hit-testing */
   position: relative;
   z-index: 20;
 }
 
 .sidebar-wrapper--right {
-  width: var(--sidebar-w);
+  width: var(--sidebar-right-w);
 }
 
 .sidebar-wrapper.closed {
@@ -818,11 +819,11 @@ body {
 }
 
 .sidebar-toggle--left.sidebar-toggle--open {
-  left: var(--sidebar-w);
+  left: var(--sidebar-left-w);
 }
 
 .sidebar-toggle--right.sidebar-toggle--open {
-  right: var(--sidebar-w);
+  right: var(--sidebar-right-w);
 }
 
 .sidebar-toggle--left.sidebar-toggle--closed {
@@ -844,7 +845,7 @@ body {
 }
 
 #sidebar {
-  width: var(--sidebar-w);
+  width: var(--sidebar-left-w);
   flex-shrink: 0;
   height: 100%;
   overflow-y: auto;
@@ -860,7 +861,7 @@ body {
 }
 
 #right-sidebar {
-  width: var(--sidebar-w);
+  width: var(--sidebar-right-w);
   flex-shrink: 0;
   height: 100%;
   overflow: hidden;
@@ -3076,7 +3077,7 @@ select:focus {
 /* Same panel styles as `.topbar-dropdown`; positioning + hover fade for sidebar source. */
 .sb-file-source-hover .sb-account-audio-popover.topbar-dropdown {
   left: 0;
-  width: calc(var(--sidebar-w) - 24px);
+  width: calc(var(--sidebar-left-w) - 24px);
   min-width: 0;
   box-sizing: border-box;
   visibility: hidden;

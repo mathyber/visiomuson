@@ -64,7 +64,7 @@ export const THEMES = ['standard', 'light', 'ultra-black', 'my-theme'] as const;
 | `--border` | Стандартная граница |
 | `--border-strong` | Граница при hover и акцентных рамках |
 
-Переменные `--control-h`, `--sidebar-w`, `--topbar-h` — размерные, тему не касаются.
+Переменные `--control-h`, `--sidebar-left-w`, `--sidebar-right-w`, `--topbar-h` — размерные, тему не касаются.
 
 ### 3. Добавить переводы в `frontend/src/i18n/index.tsx`
 
