@@ -2031,7 +2031,7 @@ select:focus {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 20px;
+  padding: 12px;
   border-bottom: 1px solid var(--border);
   font-size: 11px;
   font-weight: 600;
@@ -2054,7 +2054,7 @@ select:focus {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 20px;
+  padding: 10px;
 }
 
 .profile-field {
@@ -4557,23 +4557,9 @@ p.demo-projects-empty {
 
 .app-tab-nav-item--active {
   color: var(--accent);
-  background: linear-gradient(90deg,
-      color-mix(in srgb, var(--accent-dim) 88%, transparent),
-      color-mix(in srgb, var(--accent-dim) 24%, transparent));
+  background: var(--accent-dim);
   border-color: color-mix(in srgb, var(--accent) 24%, var(--border));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent);
-}
-
-.app-tab-nav-item::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 2px;
-  background: transparent;
-  border-radius: 999px;
-  transition: background 0.16s ease;
 }
 
 .app-tab-nav-item:focus-visible {
@@ -4589,21 +4575,29 @@ p.demo-projects-empty {
   justify-content: center;
   color: inherit;
   border-radius: 0;
-  background: color-mix(in srgb, var(--surface2) 50%, transparent);
-  transition: background-color 0.16s ease, color 0.16s ease;
-}
-
-.app-tab-nav-item:hover .app-tab-nav-item-icon {
-  background: color-mix(in srgb, var(--surface2) 72%, transparent);
-}
-
-.app-tab-nav-item--active .app-tab-nav-item-icon {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .app-tab-nav-item-label {
   text-align: left;
   line-height: 1;
+}
+
+@media (max-width: 700px) {
+  .app-tab-nav {
+    width: 52px;
+    padding: 20px 5px;
+    border-right: none;
+  }
+  .tab-content-block {
+    padding: 20px 10px !important;
+  }
+  .app-tab-nav-item {
+    padding: 0;
+    justify-content: center;
+  }
+  .app-tab-nav-item-label {
+    display: none !important;
+  }
 }
 
 .app-tab-content {
