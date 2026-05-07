@@ -782,9 +782,9 @@ export default function App() {
   }, [handleRecordToggle, sourceType]);
 
   const handleFullscreen = useCallback(() => {
-    const wrapper = canvasRef.current?.parentElement;
+    const canvasArea = canvasRef.current?.parentElement?.parentElement;
     if (!document.fullscreenElement) {
-      wrapper?.requestFullscreen().catch(err => console.error('Fullscreen failed:', err));
+      canvasArea?.requestFullscreen().catch(err => console.error('Fullscreen failed:', err));
     } else {
       document.exitFullscreen();
     }

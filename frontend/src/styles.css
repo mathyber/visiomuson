@@ -1222,11 +1222,13 @@ body {
   height: 100%;
 }
 
-#canvas-wrapper:fullscreen {
-  width: 100vw !important;
-  height: 100vh !important;
-  border: none;
-  outline: none;
+#canvas-area:fullscreen {
+  padding: 0;
+  background: #000;
+}
+
+#canvas-area:fullscreen #canvas-wrapper {
+  box-shadow: none;
 }
 
 #drop-overlay {

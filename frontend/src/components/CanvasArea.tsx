@@ -48,14 +48,18 @@ export default function CanvasArea({ canvasRef, isDragOver, aspectRatio, globalT
     const outer = outerRef.current;
     if (!outer) return;
 
-    const PAD = 32;
     const parsed = parseRatio(aspectRatio);
     const targetRatio = parsed ? parsed[0] / parsed[1] : 16 / 9;
 
     const compute = () => {
+      const fs = document.fullscreenElement;
+      const isFullscreen = Boolean(
+        fs && (fs === outer || outer.contains(fs) || fs.contains(outer)),
+      );
+      const pad = isFullscreen ? 0 : 32;
       const { width, height } = outer.getBoundingClientRect();
-      const availW = Math.max(1, width - PAD);
-      const availH = Math.max(1, height - PAD);
+      const availW = Math.max(1, width - pad);
+      const availH = Math.max(1, height - pad);
       const containerRatio = availW / availH;
 
       let w: number, h: number;
@@ -66,13 +70,19 @@ export default function CanvasArea({ canvasRef, isDragOver, aspectRatio, globalT
         w = availW;
         h = w / targetRatio;
       }
-      setSize({ width: Math.floor(w), height: Math.floor(h) });
+      const widthPx = Math.max(1, Math.min(Math.round(w), Math.floor(availW)));
+      const heightPx = Math.max(1, Math.min(Math.round(h), Math.floor(availH)));
+      setSize({ width: widthPx, height: heightPx });
     };
 
     const ro = new ResizeObserver(compute);
     ro.observe(outer);
+    document.addEventListener('fullscreenchange', compute);
     compute();
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      document.removeEventListener('fullscreenchange', compute);
+    };
   }, [aspectRatio]);
 
   return (
