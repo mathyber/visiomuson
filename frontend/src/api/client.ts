@@ -229,6 +229,13 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ code }),
       }),
+    scanUploadOrphans: (limit = 200) =>
+      request<{ result: AdminUploadOrphanScanResult }>(withQuery('/api/admin/uploads/orphans', { limit })),
+    cleanupUploadOrphans: (limit = 200) =>
+      request<{ ok: boolean; result: AdminUploadOrphanCleanupResult }>('/api/admin/uploads/orphans/cleanup', {
+        method: 'POST',
+        body: JSON.stringify({ limit }),
+      }),
     downloadBackupUrl: (backupId: string) => `${BASE}/api/admin/backup/${encodeURIComponent(backupId)}/download`,
   },
   storage: {
@@ -483,6 +490,28 @@ export interface AdminBackupResult {
   uploadsBytes: number;
   filesCount: number;
   totalBytes: number;
+}
+
+export interface AdminUploadOrphanItem {
+  path: string;
+  relativePath: string;
+  bytes: number;
+  reason: 'untracked-file' | 'orphan-image';
+}
+
+export interface AdminUploadOrphanScanResult {
+  uploadsRoot: string;
+  totalFilesScanned: number;
+  orphanFiles: number;
+  orphanBytes: number;
+  byReason: Record<'untracked-file' | 'orphan-image', { files: number; bytes: number }>;
+  top: AdminUploadOrphanItem[];
+}
+
+export interface AdminUploadOrphanCleanupResult extends AdminUploadOrphanScanResult {
+  deletedFiles: number;
+  deletedBytes: number;
+  deleted: AdminUploadOrphanItem[];
 }
 
 export interface StoragePolicyConfig {

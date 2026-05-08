@@ -10,8 +10,9 @@ import { authenticate, requireAdmin, requireVerifiedEmail } from '../auth/middle
 import { deleteUserAccountData } from '../auth/userDeletion.js';
 import { sendAdminBackupConfirmationEmail } from '../auth/email.js';
 import { getStoragePolicySnapshot, rollbackStoragePolicy, updateStoragePolicy, type StoragePolicyConfig } from '../storage/policy.js';
-import { getUserStorageUsage, recalculateUserStorageStats } from '../storage/stats.js';
+import { getUserStorageUsage, recalculateAllUsersStorageStats, recalculateUserStorageStats } from '../storage/stats.js';
 import { createAdminBackupSnapshot, getAdminBackupRootDir } from './backup.js';
+import { cleanupUploadOrphans, scanUploadOrphans } from './uploadsOrphans.js';
 
 interface BanBody {
   durationMinutes?: number;
@@ -29,6 +30,10 @@ interface RollbackStoragePolicyBody {
 
 interface AdminBackupCreateBody {
   code?: string;
+}
+
+interface AdminUploadOrphansCleanupBody {
+  limit?: number;
 }
 
 const ADMIN_BACKUP_CODE_TTL_MS = 10 * 60 * 1000;
@@ -388,6 +393,28 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
       reply.header('Content-Type', 'application/gzip');
       reply.header('Content-Disposition', `attachment; filename="${backupId}.tar.gz"`);
       return reply.send(tar.stdout);
+    },
+  );
+
+  app.get<{ Querystring: { limit?: string } }>(
+    '/uploads/orphans',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const parsedLimit = Number.parseInt(String(request.query?.limit ?? ''), 10);
+      const result = scanUploadOrphans(Number.isFinite(parsedLimit) ? parsedLimit : undefined);
+      return reply.send({ result });
+    },
+  );
+
+  app.post<{ Body: AdminUploadOrphansCleanupBody }>(
+    '/uploads/orphans/cleanup',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const rawLimit = request.body?.limit;
+      const limit = typeof rawLimit === 'number' ? rawLimit : undefined;
+      const result = cleanupUploadOrphans({ limit: limit ?? 200 });
+      recalculateAllUsersStorageStats();
+      return reply.send({ ok: true, result });
     },
   );
 }
