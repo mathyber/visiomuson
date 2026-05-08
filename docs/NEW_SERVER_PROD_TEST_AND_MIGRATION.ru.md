@@ -685,9 +685,24 @@ chmod +x /opt/visiomuson/bin/deploy-test.sh
 
 ```bash
 exit
-echo "deploy ALL=(ALL) NOPASSWD: /bin/systemctl restart visiomuson-prod.service, /bin/systemctl restart visiomuson-test.service" | sudo tee /etc/sudoers.d/visiomuson-deploy >/dev/null
+sudo tee /etc/sudoers.d/visiomuson-deploy >/dev/null << 'EOF'
+deploy ALL=(ALL) NOPASSWD: /usr/bin/systemctl restart visiomuson-prod.service, /usr/bin/systemctl restart visiomuson-test.service, /bin/systemctl restart visiomuson-prod.service, /bin/systemctl restart visiomuson-test.service
+EOF
 sudo chmod 440 /etc/sudoers.d/visiomuson-deploy
 sudo visudo -cf /etc/sudoers.d/visiomuson-deploy
+```
+
+Проверить, что GitHub Actions сможет перезапустить сервис без интерактивного пароля:
+
+```bash
+sudo -iu deploy
+sudo -n systemctl restart visiomuson-test.service
+```
+
+Если команда просит пароль или пишет `a terminal is required`, значит sudoers не применился или указан не тот путь до `systemctl`. Проверить путь:
+
+```bash
+which systemctl
 ```
 
 Проверка deploy:
