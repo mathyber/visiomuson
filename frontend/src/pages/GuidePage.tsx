@@ -16,251 +16,9 @@ const AUDIO_FORMATS = 'MP3, WAV, OGG, FLAC, AAC, M4A';
 const GUIDE_SCREENSHOT_BASE = '/screenshots/guide';
 const CURRENT_YEAR = new Date().getFullYear();
 
-const LABEL_TOKEN_KEYS = {
-  sectionSource: 'sectionSource',
-  sectionAudio: 'sectionAudio',
-  sectionProject: 'sectionProject',
-  sectionTransform: 'sectionTransform',
-  openProject: 'openProject',
-  newProject: 'newProject',
-  demoProjectsTitle: 'demoProjectsTitle',
-  demoProjectsOpen: 'demoProjectsOpen',
-  copyProjectTitle: 'copyProjectTitle',
-  saveProject: 'saveProject',
-  demoSaveCopy: 'demoSaveCopy',
-  loginToSave: 'loginToSave',
-  noProjects: 'noProjects',
-  untitledProject: 'untitledProject',
-  deleteProjectTitle: 'deleteProjectTitle',
-  deleteProjectConfirm: 'deleteProjectConfirm',
-  myProjects: 'myProjects',
-  projectLoadFailed: 'projectLoadFailed',
-  projectDeleteFailed: 'projectDeleteFailed',
-  projectCopyFailed: 'projectCopyFailed',
-  loading: 'loading',
-  cancel: 'cancel',
-  tabMyAudio: 'tabMyAudio',
-  myAudioTabHint: 'myAudioTabHint',
-  myAudioEmpty: 'myAudioEmpty',
-  myAudioUsedIn: 'myAudioUsedIn',
-  myAudioLoadFailed: 'myAudioLoadFailed',
-  myAudioTrackBuffering: 'myAudioTrackBuffering',
-  play: 'play',
-  pause: 'pause',
-  mute: 'mute',
-  unmute: 'unmute',
-  failedToLoadAudio: 'failedToLoadAudio',
-  loadFile: 'loadFile',
-  mic: 'mic',
-  displayAudio: 'displayAudio',
-  sidebarRemoveProjectAudio: 'sidebarRemoveProjectAudio',
-  sensitivity: 'sensitivity',
-  smoothing: 'smoothing',
-  beatMinLevel: 'beatMinLevel',
-  timelineMode: 'timelineMode',
-  paletteColorsTitle: 'paletteColorsTitle',
-  choosePalette: 'choosePalette',
-  background: 'background',
-  aspectRatio: 'aspectRatio',
-  fullscreen: 'fullscreen',
-  exportVideo: 'exportVideo',
-  exportResolution: 'exportResolution',
-  recordFps: 'recordFps',
-  record: 'record',
-  stopRec: 'stopRec',
-  exportRangeFrom: 'exportRangeFrom',
-  exportRangeTo: 'exportRangeTo',
-  rotation: 'rotation',
-  mirrorX: 'mirrorX',
-  mirrorY: 'mirrorY',
-  offsetX: 'offsetX',
-  offsetY: 'offsetY',
-  scale: 'scale',
-  scaleX: 'scaleX',
-  scaleY: 'scaleY',
-  layers: 'layers',
-  addLayer: 'addLayer',
-  removeLayer: 'removeLayer',
-  copyLayer: 'copyLayer',
-  hideLayer: 'hideLayer',
-  showLayer: 'showLayer',
-  layerAppearance: 'layerAppearance',
-  opacity: 'opacity',
-  blendMode: 'blendMode',
-  blendNormal: 'blendNormal',
-  blendScreen: 'blendScreen',
-  blendLighter: 'blendLighter',
-  blendMultiply: 'blendMultiply',
-  layerTransform: 'layerTransform',
-  layerWarp: 'layerWarp',
-  layerCrop: 'layerCrop',
-  cropLeft: 'cropLeft',
-  cropRight: 'cropRight',
-  cropTop: 'cropTop',
-  cropBottom: 'cropBottom',
-  resetCrop: 'resetCrop',
-  layerSensitivity: 'layerSensitivity',
-  layerSmoothing: 'layerSmoothing',
-  layerAudioGlobal: 'layerAudioGlobal',
-  layerAnimation: 'layerAnimation',
-  layerSpin: 'layerSpin',
-  layerSpinSpeed: 'layerSpinSpeed',
-  effectLayer: 'effectLayer',
-  spectrumLayer: 'spectrumLayer',
-  imageLayer: 'imageLayer',
-  textLayer: 'textLayer',
-  shapeLayer: 'shapeLayer',
-  chooseEffect: 'chooseEffect',
-  effectParameters: 'effectParameters',
-  spectrumParameters: 'spectrumParameters',
-  spectrumProcessing: 'spectrumProcessing',
-  chooseSpectrumStyle: 'chooseSpectrumStyle',
-  addEffectLayer: 'addEffectLayer',
-  addSpectrumLayer: 'addSpectrumLayer',
-  addImageLayer: 'addImageLayer',
-  addTextLayer: 'addTextLayer',
-  addShapeLayer: 'addShapeLayer',
-  addLayerTemplate: 'addLayerTemplate',
-  chooseLayerTemplate: 'chooseLayerTemplate',
-  saveAsLayerTemplate: 'saveAsLayerTemplate',
-  shapeKind: 'shapeKind',
-  shapeStyle: 'shapeStyle',
-  shapeRenderMode: 'shapeRenderMode',
-  shapeFill: 'shapeFill',
-  shapeStroke: 'shapeStroke',
-  shapeFillStroke: 'shapeFillStroke',
-  shapeFillColor: 'shapeFillColor',
-  shapeFillOpacity: 'shapeFillOpacity',
-  shapeStrokeColor: 'shapeStrokeColor',
-  shapeStrokeOpacity: 'shapeStrokeOpacity',
-  shapeStrokeWidth: 'shapeStrokeWidth',
-  shapeGeometry: 'shapeGeometry',
-  shapeWidth: 'shapeWidth',
-  shapeHeight: 'shapeHeight',
-  shapeLockAspect: 'shapeLockAspect',
-  shapeCornerRadius: 'shapeCornerRadius',
-  shapeSides: 'shapeSides',
-  shapeDistribution: 'shapeDistribution',
-  shapeRepeatCount: 'shapeRepeatCount',
-  shapeLayout: 'shapeLayout',
-  shapeGrid: 'shapeGrid',
-  shapeRadial: 'shapeRadial',
-  shapeGapX: 'shapeGapX',
-  shapeGapY: 'shapeGapY',
-  shapeRadialRadius: 'shapeRadialRadius',
-  shapeRadialStartAngle: 'shapeRadialStartAngle',
-  shapePulseMode: 'shapePulseMode',
-  shapePulseNone: 'shapePulseNone',
-  shapePulseScale: 'shapePulseScale',
-  shapePulseStrokeWidth: 'shapePulseStrokeWidth',
-  shapePulseFillOpacity: 'shapePulseFillOpacity',
-  shapePulseAmount: 'shapePulseAmount',
-  imageFit: 'imageFit',
-  imageClipMaskSection: 'imageClipMaskSection',
-  imageClipMaskApply: 'imageClipMaskApply',
-  imageClipPanX: 'imageClipPanX',
-  imageClipPanY: 'imageClipPanY',
-  imagePulse: 'imagePulse',
-  textContent: 'textContent',
-  textFont: 'textFont',
-  textSize: 'textSize',
-  textColor: 'textColor',
-  textBold: 'textBold',
-  textItalic: 'textItalic',
-  textUnderline: 'textUnderline',
-  textStrikethrough: 'textStrikethrough',
-  textStroke: 'textStroke',
-  textStrokeColor: 'textStrokeColor',
-  textStrokeOpacity: 'textStrokeOpacity',
-  textStrokeWidth: 'textStrokeWidth',
-  textAlign: 'textAlign',
-  guideAboutTab: 'guideAboutTab',
-  guideGettingStartedTab: 'guideGettingStartedTab',
-  guideHeaderTab: 'guideHeaderTab',
-  hotkeysTitle: 'hotkeysTitle',
-  guideAudioDataTab: 'guideAudioDataTab',
-  userGuide: 'userGuide',
-  settings: 'settings',
-  language: 'language',
-  theme: 'theme',
-  themeStandard: 'themeStandard',
-  themeLight: 'themeLight',
-  themeBlue: 'themeBlue',
-  themeUltraBlack: 'themeUltraBlack',
-  accountSettings: 'accountSettings',
-  logout: 'logout',
-  login: 'login',
-  guideAuthTab: 'guideAuthTab',
-  register: 'register',
-  email: 'email',
-  password: 'password',
-  confirmPassword: 'confirmPassword',
-  forgotPassword: 'forgotPassword',
-  forgotPasswordTitle: 'forgotPasswordTitle',
-  forgotPasswordDesc: 'forgotPasswordDesc',
-  sendResetLink: 'sendResetLink',
-  resetLinkSent: 'resetLinkSent',
-  resetPasswordTitle: 'resetPasswordTitle',
-  newPassword: 'newPassword',
-  resetPassword: 'resetPassword',
-  passwordResetSuccess: 'passwordResetSuccess',
-  verifyEmailNotice: 'verifyEmailNotice',
-  resendVerification: 'resendVerification',
-  verificationSent: 'verificationSent',
-  emailVerifiedSuccess: 'emailVerifiedSuccess',
-  emailVerifyFailed: 'emailVerifyFailed',
-  emailVerificationRequiredTitle: 'emailVerificationRequiredTitle',
-  agreeToPolicy: 'agreeToPolicy',
-  agreeToPolicyTerms: 'agreeToPolicyTerms',
-  privacyPolicy: 'privacyPolicy',
-  mustAgreeToPolicy: 'mustAgreeToPolicy',
-  authMoreLegalDocs: 'authMoreLegalDocs',
-  legalCookiePolicy: 'legalCookiePolicy',
-  legalDataRights: 'legalDataRights',
-  legalSecurity: 'legalSecurity',
-  legalCopyright: 'legalCopyright',
-  tabProfile: 'tabProfile',
-  yourEmail: 'yourEmail',
-  emailStatusVerified: 'emailStatusVerified',
-  emailStatusUnverified: 'emailStatusUnverified',
-  changePasswordSection: 'changePasswordSection',
-  changePassword: 'changePassword',
-  currentPassword: 'currentPassword',
-  changePasswordSuccess: 'changePasswordSuccess',
-  changeEmailSection: 'changeEmailSection',
-  changeEmail: 'changeEmail',
-  newEmail: 'newEmail',
-  changeEmailSuccess: 'changeEmailSuccess',
-  profileChangeEmailHint: 'profileChangeEmailHint',
-  profilePendingEmailPrefix: 'profilePendingEmailPrefix',
-  storageSectionTitle: 'storageSectionTitle',
-  storageUsed: 'storageUsed',
-  storageProjectMedia: 'storageProjectMedia',
-  storageNearLimitWarning: 'storageNearLimitWarning',
-  storageExceededWarning: 'storageExceededWarning',
-  profileDataExportSectionTitle: 'profileDataExportSectionTitle',
-  profileDataExportHint: 'profileDataExportHint',
-  profileDataExportAction: 'profileDataExportAction',
-  profileDataExportSuccess: 'profileDataExportSuccess',
-  profileLegalSectionTitle: 'profileLegalSectionTitle',
-  profileLegalPrivacyPolicy: 'profileLegalPrivacyPolicy',
-  profileLegalTerms: 'profileLegalTerms',
-  profileLegalCookies: 'profileLegalCookies',
-  profileLegalDataSubjectRights: 'profileLegalDataSubjectRights',
-  profileLegalSecurity: 'profileLegalSecurity',
-  profileLegalCopyright: 'profileLegalCopyright',
-  dangerZone: 'dangerZone',
-  deleteAccount: 'deleteAccount',
-  deleteAccountTitle: 'deleteAccountTitle',
-  deleteAccountConfirm: 'deleteAccountConfirm',
-  deleteAccountWarning: 'deleteAccountWarning',
-  deleteAccountSuccess: 'deleteAccountSuccess',
-  deleteAccountPasswordHint: 'deleteAccountPasswordHint',
-  passwordMismatch: 'passwordMismatch',
-} as const satisfies Record<string, TranslationKey>;
+const GUIDE_TOKEN_PATTERN = /\{([a-zA-Z0-9]+)\}/g;
 
-type LabelToken = keyof typeof LABEL_TOKEN_KEYS;
-
+type LabelToken = TranslationKey;
 type GuideLocale = 'en' | 'ru';
 
 type GuideScreenshot = {
@@ -1664,27 +1422,28 @@ const layersGuideCopy = {
 
 function formatGuideParagraph(
   paragraph: string,
-  labels: Record<LabelToken, string>,
+  labels: Partial<Record<LabelToken, string>>,
   paletteNames: string,
 ): string {
-  return paragraph.replace(/\{([a-zA-Z0-9]+)\}/g, (match, token: string) => {
+  GUIDE_TOKEN_PATTERN.lastIndex = 0;
+  return paragraph.replace(GUIDE_TOKEN_PATTERN, (match, token: string) => {
     if (token === 'palettes') return paletteNames;
-    if (token in labels) return labels[token as LabelToken];
+    if (token in labels) return labels[token as LabelToken] ?? match;
     return match;
   });
 }
 
 function renderGuideText(
   text: string,
-  labels: Record<LabelToken, string>,
+  labels: Partial<Record<LabelToken, string>>,
   paletteNames: string,
 ): ReactNode[] {
   const nodes: ReactNode[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
-  const tokenPattern = /\{([a-zA-Z0-9]+)\}/g;
+  GUIDE_TOKEN_PATTERN.lastIndex = 0;
 
-  while ((match = tokenPattern.exec(text)) !== null) {
+  while ((match = GUIDE_TOKEN_PATTERN.exec(text)) !== null) {
     if (match.index > lastIndex) {
       nodes.push(text.slice(lastIndex, match.index));
     }
@@ -1693,16 +1452,22 @@ function renderGuideText(
     if (token === 'palettes') {
       nodes.push(paletteNames);
     } else if (token in labels) {
+      const label = labels[token as LabelToken];
+      if (!label) {
+        nodes.push(match[0]);
+        lastIndex = GUIDE_TOKEN_PATTERN.lastIndex;
+        continue;
+      }
       nodes.push(
         <span key={`${token}-${match.index}`} className="guide-i18n-term">
-          {labels[token as LabelToken]}
+          {label}
         </span>,
       );
     } else {
       nodes.push(match[0]);
     }
 
-    lastIndex = tokenPattern.lastIndex;
+    lastIndex = GUIDE_TOKEN_PATTERN.lastIndex;
   }
 
   if (lastIndex < text.length) {
@@ -1722,10 +1487,43 @@ function guideCssSize(value: number | string | undefined): string | undefined {
   return typeof value === 'number' ? `${value}px` : value;
 }
 
-function buildGuideLabels(t: (key: TranslationKey) => string): Record<LabelToken, string> {
-  return Object.fromEntries(
-    Object.entries(LABEL_TOKEN_KEYS).map(([token, key]) => [token, t(key)]),
-  ) as Record<LabelToken, string>;
+function buildGuideLabels(t: (key: TranslationKey) => string): Partial<Record<LabelToken, string>> {
+  const labels: Partial<Record<LabelToken, string>> = {};
+  const sectionGroups = [
+    aboutGuideCopy,
+    gettingStartedGuideCopy,
+    headerGuideCopy,
+    projectGuideCopy,
+    myProjectsGuideCopy,
+    myAudioGuideCopy,
+    audioDataGuideCopy,
+    authGuideCopy,
+    layersGuideCopy,
+  ] as const;
+
+  for (const group of sectionGroups) {
+    for (const locale of ['en', 'ru'] as const) {
+      for (const rawSection of group[locale].sections) {
+        const section = rawSection as ProjectGuideSection;
+        if (section.titleKey) {
+          labels[section.titleKey] = t(section.titleKey);
+        }
+
+        for (const item of section.body) {
+          const text = typeof item === 'string' ? item : item.text;
+          GUIDE_TOKEN_PATTERN.lastIndex = 0;
+          let match: RegExpExecArray | null;
+          while ((match = GUIDE_TOKEN_PATTERN.exec(text)) !== null) {
+            const token = match[1];
+            if (token === 'palettes') continue;
+            labels[token as LabelToken] = t(token as TranslationKey);
+          }
+        }
+      }
+    }
+  }
+
+  return labels;
 }
 
 function GuideDocContent({
@@ -1736,7 +1534,7 @@ function GuideDocContent({
   t,
 }: {
   sections: readonly ProjectGuideSection[];
-  labels: Record<LabelToken, string>;
+  labels: Partial<Record<LabelToken, string>>;
   lang: GuideLocale;
   paletteNames: string;
   t: (key: TranslationKey) => string;
