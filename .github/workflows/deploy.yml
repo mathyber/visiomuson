@@ -6,95 +6,67 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
-
-concurrency:
-  group: production-deploy
-  cancel-in-progress: true
+    inputs:
+      target:
+        description: "Environment to deploy"
+        required: true
+        default: test
+        type: choice
+        options:
+          - test
+          - prod
 
 jobs:
-  deploy:
+  deploy-test:
+    name: Deploy test
     if: >
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == 'main')
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.target == 'test')
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: production
+    environment: test
+    concurrency:
+      group: deploy-test
+      cancel-in-progress: false
 
     steps:
-      - name: Deploy over SSH
+      - name: Run test deploy script over SSH
         uses: appleboy/ssh-action@v1.2.0
         with:
-          host: ${{ secrets.PROD_HOST }}
-          username: ${{ secrets.PROD_USER }}
-          key: ${{ secrets.PROD_SSH_KEY }}
-          passphrase: ${{ secrets.PROD_SSH_PASSPHRASE }}
-          port: ${{ secrets.PROD_PORT || 22 }}
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          passphrase: ${{ secrets.DEPLOY_SSH_PASSPHRASE }}
+          port: ${{ secrets.DEPLOY_PORT }}
           script_stop: true
           command_timeout: 30m
           script: |
             set -euo pipefail
+            /opt/visiomuson/bin/deploy-test.sh
 
-            APP_DIR="/opt/visiomuson/app"
-            WEB_SERVICE="visiomuson-web@deploy"
-            WORKER_SERVICE="visiomuson-worker@deploy"
-            WEB_PORT="43119"
-            PUBLIC_HEALTH_URL="https://visiomuson.com/api/health"
-            NPM_CACHE_DIR="$APP_DIR/.npm-cache"
+  deploy-prod:
+    name: Deploy prod
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'prod'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
 
-            cd "$APP_DIR"
-
-            git fetch --prune origin main
-            git checkout -B main origin/main
-            git reset --hard origin/main
-
-            mkdir -p "$NPM_CACHE_DIR"
-
-            run_npm_ci() {
-              local target_dir="$1"
-              shift
-
-              cd "$target_dir"
-              if npm ci --cache "$NPM_CACHE_DIR" --prefer-online "$@"; then
-                cd "$APP_DIR"
-                return 0
-              fi
-
-              echo "WARN: npm ci failed in $target_dir. Cleaning npm cache and retrying once."
-              rm -rf node_modules
-              npm cache clean --force --cache "$NPM_CACHE_DIR"
-              npm ci --cache "$NPM_CACHE_DIR" --prefer-online "$@"
-              cd "$APP_DIR"
-            }
-
-            run_npm_ci "$APP_DIR"
-            run_npm_ci "$APP_DIR/frontend"
-            run_npm_ci "$APP_DIR/backend" --include=dev
-
-            npm --prefix frontend run build
-            npm --prefix backend run build
-            npm --prefix backend run migrate
-
-            if ! sudo -n /bin/systemctl restart "$WEB_SERVICE"; then
-              echo "ERROR: deploy user has no passwordless sudo for systemctl restart."
-              echo "Configure /etc/sudoers.d/visiomuson-deploy for /bin/systemctl or /usr/bin/systemctl."
-              exit 1
-            fi
-            if ! sudo -n /bin/systemctl restart "$WORKER_SERVICE"; then
-              echo "ERROR: deploy user has no passwordless sudo for systemctl restart."
-              echo "Configure /etc/sudoers.d/visiomuson-deploy for /bin/systemctl or /usr/bin/systemctl."
-              exit 1
-            fi
-
-            for i in $(seq 1 60); do
-              if curl -fsS "http://127.0.0.1:${WEB_PORT}/api/health" >/dev/null; then
-                break
-              fi
-              sleep 1
-            done
-
-            curl -fsS "http://127.0.0.1:${WEB_PORT}/api/health" >/dev/null
-            curl -fsS "http://127.0.0.1:${WEB_PORT}/api/readiness" >/dev/null
-            curl -fsS "$PUBLIC_HEALTH_URL" >/dev/null
-
-            echo "Deploy OK"
+    steps:
+      - name: Run prod deploy script over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          passphrase: ${{ secrets.DEPLOY_SSH_PASSPHRASE }}
+          port: ${{ secrets.DEPLOY_PORT }}
+          script_stop: true
+          command_timeout: 30m
+          script: |
+            set -euo pipefail
+            /opt/visiomuson/bin/deploy-prod.sh

@@ -703,7 +703,89 @@ Prod запускать после проверки test:
 /opt/visiomuson/bin/deploy-prod.sh
 ```
 
-## 16. Диагностика
+## 16. GitHub Actions deploy
+
+В репозитории есть workflow:
+
+```text
+.github/workflows/deploy.yml
+```
+
+Логика:
+
+1. После успешного `CI` на ветке `main` автоматически запускается deploy на `test`.
+2. `prod` запускается вручную через `Actions -> Deploy -> Run workflow -> target: prod`.
+3. Ручной deploy на `test` тоже доступен через `target: test`.
+
+### 16.1. SSH-ключ для GitHub Actions
+
+На новом сервере создать отдельный ключ под пользователем `deploy`:
+
+```bash
+sudo -iu deploy
+ssh-keygen -t ed25519 -C "github-actions@visiomuson" -N "" -f ~/.ssh/github_actions_deploy
+cat ~/.ssh/github_actions_deploy.pub >> ~/.ssh/authorized_keys
+chmod 700 ~/.ssh
+chmod 600 ~/.ssh/authorized_keys
+cat ~/.ssh/github_actions_deploy
+```
+
+Приватный ключ из последней команды добавить в GitHub Secret `DEPLOY_SSH_KEY`.
+
+### 16.2. Secrets в GitHub
+
+В GitHub открыть:
+
+```text
+Repository -> Settings -> Secrets and variables -> Actions -> New repository secret
+```
+
+Добавить:
+
+```text
+DEPLOY_HOST=NEW_SERVER_IP
+DEPLOY_USER=deploy
+DEPLOY_PORT=22
+DEPLOY_SSH_KEY=<private key from ~/.ssh/github_actions_deploy>
+DEPLOY_SSH_PASSPHRASE=
+```
+
+Если у ключа нет passphrase, `DEPLOY_SSH_PASSPHRASE` можно оставить пустым secret или не создавать. Если action начнёт ругаться на отсутствие секрета, создай его пустым значением.
+
+### 16.3. Environments в GitHub
+
+Создать environments:
+
+```text
+Repository -> Settings -> Environments
+```
+
+1. `test` - без обязательного approval.
+2. `production` - желательно включить Required reviewers, чтобы prod нельзя было случайно выкатить одним кликом.
+
+### 16.4. Проверка
+
+Сначала проверить с сервера:
+
+```bash
+sudo -iu deploy
+/opt/visiomuson/bin/deploy-test.sh
+```
+
+Потом проверить из GitHub:
+
+1. Открыть `Actions`.
+2. Выбрать `Deploy`.
+3. `Run workflow`.
+4. `target: test`.
+
+Если `test` прошёл, запустить:
+
+```text
+target: prod
+```
+
+## 17. Диагностика
 
 Проверить Node:
 
@@ -751,7 +833,7 @@ du -sh /opt/visiomuson/prod/data/uploads
 du -sh /opt/visiomuson/test/data
 ```
 
-## 17. Финальный чеклист
+## 18. Финальный чеклист
 
 Перед тем как считать переезд завершенным:
 
