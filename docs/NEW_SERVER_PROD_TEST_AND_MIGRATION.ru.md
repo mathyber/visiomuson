@@ -6,6 +6,7 @@
 
 1. Поднять проект на новом сервере так, чтобы на одном VPS жили `prod` и `test`.
 2. Перенести `prod` со старого сервера с сохранением SQLite-БД и пользовательских файлов, но без старых серверных рендеров.
+3. Обновлять `test` и `prod` напрямую из GitHub-репозитория через deploy-скрипты.
 
 В текущей версии серверного рендера больше нет, поэтому на новом сервере нужен только один backend web-процесс на окружение. Worker, ffmpeg, Playwright/браузер для серверного рендера и `outputs` больше не нужны.
 
@@ -127,6 +128,8 @@ git checkout YOUR_TEST_BRANCH
 ```
 
 Если тест пока должен быть тем же кодом, что prod, оставь ту же ветку.
+
+Важно: оба окружения (`prod` и `test`) должны быть привязаны к вашему GitHub-репозиторию (`origin`), чтобы дальнейший деплой выполнялся только через `git fetch/git pull` из GitHub.
 
 ## 6. `.env` для prod
 
@@ -446,9 +449,12 @@ set -euo pipefail
 
 APP_DIR="/opt/visiomuson/prod/app"
 SERVICE="visiomuson-prod.service"
+BRANCH="main"
 
 cd "$APP_DIR"
-git pull --ff-only
+git fetch origin
+git checkout "$BRANCH"
+git pull --ff-only origin "$BRANCH"
 
 npm ci
 npm --prefix frontend ci
@@ -463,6 +469,8 @@ sleep 2
 curl -fsS http://127.0.0.1:43119/api/readiness >/dev/null
 echo "Prod deploy OK"
 ```
+
+Если `prod` должен деплоиться не из `main`, замени `BRANCH` на нужную ветку.
 
 ```bash
 chmod +x /opt/visiomuson/bin/deploy-prod.sh
@@ -557,6 +565,43 @@ Uploads тоже надо периодически копировать нару
 Цель: перенести только БД и пользовательские файлы `uploads`. Старые серверные рендеры `outputs` не переносим.
 
 Если в старой SQLite-БД останутся таблицы старого серверного рендера, это нормально: новая версия приложения их не использует. Отдельно чистить SQLite перед переездом не нужно.
+
+### 16.0. Рекомендуемый путь: восстановление из админ-бэкапа (вкладка «Бэкапы»)
+
+Если у вас уже есть бэкап, созданный админом через UI (вкладка «Бэкапы»), используй его как основной источник для миграции `prod`.
+
+На старом `prod`:
+
+1. В админке открой вкладку «Бэкапы» и создай свежий бэкап перед переключением.
+2. Скачай архив бэкапа локально или сразу на новый сервер.
+3. Убедись, что это самый свежий файл по времени создания.
+
+На новом сервере:
+
+```bash
+sudo systemctl stop visiomuson-prod.service
+mkdir -p /opt/visiomuson/prod/data/uploads
+```
+
+Распакуй архив и скопируй данные в рабочие пути `prod`:
+
+```bash
+# пример: подставь реальные имена файлов/папок из распакованного бэкапа
+cp /path/from-backup/db.sqlite /opt/visiomuson/prod/data/db.sqlite
+rsync -av --delete /path/from-backup/uploads/ /opt/visiomuson/prod/data/uploads/
+sudo chown -R deploy:deploy /opt/visiomuson/prod/data
+```
+
+После восстановления:
+
+```bash
+cd /opt/visiomuson/prod/app
+npm --prefix backend run migrate
+sudo systemctl start visiomuson-prod.service
+curl -fsS http://127.0.0.1:43119/api/readiness
+```
+
+Ниже (16.1-16.9) оставлен альтернативный путь прямого переноса через `rsync` со старого сервера, если админ-бэкапа нет или он неполный.
 
 ### 16.1. На старом сервере найди реальные пути
 
@@ -869,9 +914,10 @@ du -sh /opt/visiomuson/test/data
 2. `https://test.visiomuson.com/api/readiness` возвращает `ok: true`.
 3. На новом `prod` лежит перенесённый `db.sqlite`.
 4. На новом `prod` перенесён `uploads`.
-5. `outputs` не перенесён.
-6. Старый backend остановлен перед финальным snapshot.
-7. Новый backend проходит `/api/health` и `/api/readiness`.
-8. В браузере проверены логин, проекты и открытие проекта.
-9. DNS TTL снижен заранее.
-10. Старый сервер оставлен выключенным для записи, но доступным для rollback 24-48 часов.
+5. Для миграции использован свежий админ-бэкап из вкладки «Бэкапы» (или документирован fallback через прямой `rsync`).
+6. `outputs` не перенесён.
+7. Старый backend остановлен перед финальным snapshot.
+8. Новый backend проходит `/api/health` и `/api/readiness`.
+9. В браузере проверены логин, проекты и открытие проекта.
+10. DNS TTL снижен заранее.
+11. Старый сервер оставлен выключенным для записи, но доступным для rollback 24-48 часов.
