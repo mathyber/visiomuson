@@ -1,51 +1,51 @@
-# Visiomuson: ����� ������, prod+test � ������� ������
+# Visiomuson: новый сервер, prod+test и перенос данных
 
-���������: 2026-05-06
+Обновлено: 2026-05-06
 
-�������� ��������� ��� ������:
+Документ описывает две задачи:
 
-1. ������� ������ �� ����� ������� ���, ����� �� ����� VPS ���� `prod` � `test`.
-2. ��������� `prod` �� ������� ������� � ����������� SQLite-�� � ���������������� ������, �� ��� ������ ��������� ��������.
+1. Поднять проект на новом сервере так, чтобы на одном VPS жили `prod` и `test`.
+2. Перенести `prod` со старого сервера с сохранением SQLite-БД и пользовательских файлов, но без старых серверных рендеров.
 
-� ������� ������ ���������� ������� ������ ���, ������� �� ����� ������� ����� ������ ���� backend web-������� �� ���������. Worker, ffmpeg, Playwright/������� ��� ���������� ������� � `outputs` ������ �� �����.
+В текущей версии серверного рендера больше нет, поэтому на новом сервере нужен только один backend web-процесс на окружение. Worker, ffmpeg, Playwright/браузер для серверного рендера и `outputs` больше не нужны.
 
-## 0. ������ ��� Docker
+## 0. Почему без Docker
 
-��� ���� ������ Docker �� ���������� � ������ �������� ������������:
+Для этой версии Docker не обязателен и скорее усложнит эксплуатацию:
 
-1. ���������� - ���� Node backend + ����������� frontend ����� Nginx.
-2. ������ - SQLite-���� � ����� `uploads`, �� ����� � ���������� ������� �� �����.
-3. `prod` � `test` ����� �������� ����� �������, ����� `.env`, ����� systemd-��������� � ����� �������.
+1. Приложение - один Node backend + статический frontend через Nginx.
+2. Данные - SQLite-файл и папка `uploads`, их проще и безопаснее держать на хосте.
+3. `prod` и `test` проще развести двумя папками, двумя `.env`, двумя systemd-сервисами и двумя портами.
 
-Docker ����� �������� �����, ���� �������� ��������� ��������, ��������� ��, ������� ��� CI/CD ����� registry. ��� �������� �� ������� VPS ������� ����� �����.
+Docker можно добавить позже, если появится несколько сервисов, отдельная БД, очереди или CI/CD через registry. Для переезда на дешёвый VPS текущая схема проще.
 
-## 1. ����� �� ����� �������
+## 1. Схема на новом сервере
 
-������ ���� ���������� ����� ���� � �����:
+Пример ниже использует такие пути и порты:
 
 ```text
-/opt/visiomuson/prod/app       ��� prod
-/opt/visiomuson/prod/data      �� � uploads prod
-/opt/visiomuson/test/app       ��� test
-/opt/visiomuson/test/data      �� � uploads test
-/opt/visiomuson/bin            deploy/backup �������
+/opt/visiomuson/prod/app       код prod
+/opt/visiomuson/prod/data      БД и uploads prod
+/opt/visiomuson/test/app       код test
+/opt/visiomuson/test/data      БД и uploads test
+/opt/visiomuson/bin            deploy/backup скрипты
 
 prod backend: 127.0.0.1:43119
 test backend: 127.0.0.1:43129
 ```
 
-������ � ��������:
+Домены в примерах:
 
 ```text
 PROD_DOMAIN=visiomuson.com
 TEST_DOMAIN=test.visiomuson.com
 ```
 
-������ �� �� ���� �������� ������.
+Замени их на свои реальные домены.
 
-## 2. ���������� DNS
+## 2. Подготовка DNS
 
-�� ��������� ������� ������ DNS `A`-������:
+До настройки сервера создай DNS `A`-записи:
 
 ```text
 visiomuson.com       -> NEW_SERVER_IP
@@ -53,11 +53,11 @@ www.visiomuson.com   -> NEW_SERVER_IP
 test.visiomuson.com  -> NEW_SERVER_IP
 ```
 
-��� �������� prod ����� ������� ������� TTL � ������ �� `300` ������. ������ ��� �� ��������� ����� �� ���������� ������������.
+Для переезда prod лучше заранее снизить TTL у домена до `300` секунд. Сделай это за несколько часов до финального переключения.
 
-## 3. ��������� ���������� ������ VPS
+## 3. Первичная подготовка нового VPS
 
-����� �� ����� ������ ��� sudo-�������������.
+Зайди на новый сервер под sudo-пользователем.
 
 ```bash
 sudo apt update
@@ -69,7 +69,7 @@ node -v
 npm -v
 ```
 
-�������:
+Фаервол:
 
 ```bash
 sudo ufw allow OpenSSH
@@ -78,20 +78,20 @@ sudo ufw --force enable
 sudo ufw status
 ```
 
-���� ������������ `deploy` ��� ���:
+Если пользователя `deploy` ещё нет:
 
 ```bash
 sudo adduser deploy
 sudo usermod -aG sudo deploy
 ```
 
-������ ������� �������� ��� `deploy`:
+Дальше удобнее работать под `deploy`:
 
 ```bash
 su - deploy
 ```
 
-## 4. �������� ��������� �����
+## 4. Создание структуры папок
 
 ```bash
 sudo mkdir -p /opt/visiomuson/{prod,test}/{app,data/uploads,data/backups}
@@ -99,7 +99,7 @@ sudo mkdir -p /opt/visiomuson/bin
 sudo chown -R deploy:deploy /opt/visiomuson
 ```
 
-�������:
+Проверь:
 
 ```bash
 ls -lah /opt/visiomuson
@@ -107,9 +107,9 @@ ls -lah /opt/visiomuson/prod
 ls -lah /opt/visiomuson/test
 ```
 
-## 5. ������������ ����
+## 5. Клонирование кода
 
-������� � ����� ���������� checkout-���:
+Вариант с двумя отдельными checkout-ами:
 
 ```bash
 cd /opt/visiomuson/prod/app
@@ -119,24 +119,24 @@ cd /opt/visiomuson/test/app
 git clone YOUR_REPO_SSH_OR_HTTPS_URL .
 ```
 
-���� ��� ����� ���� ��������� �����:
+Если для теста есть отдельная ветка:
 
 ```bash
 cd /opt/visiomuson/test/app
 git checkout YOUR_TEST_BRANCH
 ```
 
-���� ���� ���� ������ ���� ��� �� �����, ��� prod, ������ �� �� �����.
+Если тест пока должен быть тем же кодом, что prod, оставь ту же ветку.
 
-## 6. `.env` ��� prod
+## 6. `.env` для prod
 
-������ ����:
+Создай файл:
 
 ```bash
 nano /opt/visiomuson/prod/app/backend/.env
 ```
 
-����������:
+Содержимое:
 
 ```env
 NODE_ENV=production
@@ -171,14 +171,14 @@ ALERTS_POLL_MS=60000
 ALERTS_COOLDOWN_MS=900000
 ```
 
-������� ���������� ���:
+Секреты сгенерируй так:
 
 ```bash
 openssl rand -hex 48
 openssl rand -hex 48
 ```
 
-� `.env` ������ �� ���������:
+В `.env` больше не добавлять:
 
 ```text
 OUTPUTS_DIR
@@ -189,15 +189,15 @@ MAX_QUEUED_RENDER_JOBS_PER_USER
 MAX_PROCESSING_RENDER_JOBS_PER_USER
 ```
 
-## 7. `.env` ��� test
+## 7. `.env` для test
 
-������ ����:
+Создай файл:
 
 ```bash
 nano /opt/visiomuson/test/app/backend/.env
 ```
 
-����������:
+Содержимое:
 
 ```env
 NODE_ENV=production
@@ -232,9 +232,9 @@ ALERTS_POLL_MS=60000
 ALERTS_COOLDOWN_MS=900000
 ```
 
-��� ����� ����� ������������ ��������� JWT-������� � ��������� ��. �� ��������� test �� prod DB.
+Для теста лучше использовать отдельные JWT-секреты и отдельную БД. Не направляй test на prod DB.
 
-## 8. ��������� ������������ � ������ prod
+## 8. Установка зависимостей и сборка prod
 
 ```bash
 cd /opt/visiomuson/prod/app
@@ -246,13 +246,13 @@ npm --prefix backend run build
 npm --prefix backend run migrate
 ```
 
-�������, ��� backend ��������:
+Проверь, что backend собрался:
 
 ```bash
 ls -lah /opt/visiomuson/prod/app/backend/dist/backend/src/index.js
 ```
 
-## 9. ��������� ������������ � ������ test
+## 9. Установка зависимостей и сборка test
 
 ```bash
 cd /opt/visiomuson/test/app
@@ -264,21 +264,21 @@ npm --prefix backend run build
 npm --prefix backend run migrate
 ```
 
-�������:
+Проверь:
 
 ```bash
 ls -lah /opt/visiomuson/test/app/backend/dist/backend/src/index.js
 ```
 
-## 10. Systemd ��� prod
+## 10. Systemd для prod
 
-������ ������:
+Создай сервис:
 
 ```bash
 sudo nano /etc/systemd/system/visiomuson-prod.service
 ```
 
-����������:
+Содержимое:
 
 ```ini
 [Unit]
@@ -299,15 +299,15 @@ LimitNOFILE=65535
 WantedBy=multi-user.target
 ```
 
-## 11. Systemd ��� test
+## 11. Systemd для test
 
-������ ������:
+Создай сервис:
 
 ```bash
 sudo nano /etc/systemd/system/visiomuson-test.service
 ```
 
-����������:
+Содержимое:
 
 ```ini
 [Unit]
@@ -328,7 +328,7 @@ LimitNOFILE=65535
 WantedBy=multi-user.target
 ```
 
-���������:
+Применить:
 
 ```bash
 sudo systemctl daemon-reload
@@ -338,22 +338,22 @@ sudo systemctl status visiomuson-prod.service --no-pager -l
 sudo systemctl status visiomuson-test.service --no-pager -l
 ```
 
-��������� ��������:
+Проверить локально:
 
 ```bash
 curl -fsS http://127.0.0.1:43119/api/health
 curl -fsS http://127.0.0.1:43129/api/health
 ```
 
-## 12. Nginx ��� prod � test
+## 12. Nginx для prod и test
 
-������ ������:
+Создай конфиг:
 
 ```bash
 sudo nano /etc/nginx/sites-available/visiomuson.conf
 ```
 
-����������:
+Содержимое:
 
 ```nginx
 server {
@@ -407,7 +407,7 @@ server {
 }
 ```
 
-���������:
+Активируй:
 
 ```bash
 sudo ln -sf /etc/nginx/sites-available/visiomuson.conf /etc/nginx/sites-enabled/visiomuson.conf
@@ -416,14 +416,14 @@ sudo systemctl enable --now nginx
 sudo systemctl reload nginx
 ```
 
-������� SSL-�����������:
+Выпусти SSL-сертификаты:
 
 ```bash
 sudo certbot --nginx -d visiomuson.com -d www.visiomuson.com --redirect -m YOUR_EMAIL --agree-tos -n
 sudo certbot --nginx -d test.visiomuson.com --redirect -m YOUR_EMAIL --agree-tos -n
 ```
 
-�������:
+Проверь:
 
 ```bash
 curl -fsS https://visiomuson.com/api/health
@@ -432,13 +432,13 @@ curl -fsS https://visiomuson.com/api/readiness
 curl -fsS https://test.visiomuson.com/api/readiness
 ```
 
-## 13. Deploy-������ ��� prod
+## 13. Deploy-скрипт для prod
 
 ```bash
 nano /opt/visiomuson/bin/deploy-prod.sh
 ```
 
-����������:
+Содержимое:
 
 ```bash
 #!/usr/bin/env bash
@@ -468,13 +468,13 @@ echo "Prod deploy OK"
 chmod +x /opt/visiomuson/bin/deploy-prod.sh
 ```
 
-## 14. Deploy-������ ��� test
+## 14. Deploy-скрипт для test
 
 ```bash
 nano /opt/visiomuson/bin/deploy-test.sh
 ```
 
-����������:
+Содержимое:
 
 ```bash
 #!/usr/bin/env bash
@@ -503,13 +503,13 @@ curl -fsS http://127.0.0.1:43129/api/readiness >/dev/null
 echo "Test deploy OK"
 ```
 
-���� ���� ������ ���� � `main`, ������ `YOUR_TEST_BRANCH` �� `main`.
+Если тест должен идти с `main`, замени `YOUR_TEST_BRANCH` на `main`.
 
 ```bash
 chmod +x /opt/visiomuson/bin/deploy-test.sh
 ```
 
-����� deploy-������� �� ���������� ������ �� restart:
+Чтобы deploy-скрипты не спрашивали пароль на restart:
 
 ```bash
 echo "deploy ALL=(ALL) NOPASSWD: /bin/systemctl restart visiomuson-prod.service, /bin/systemctl restart visiomuson-test.service" | sudo tee /etc/sudoers.d/visiomuson-deploy >/dev/null
@@ -517,15 +517,15 @@ sudo chmod 440 /etc/sudoers.d/visiomuson-deploy
 sudo visudo -cf /etc/sudoers.d/visiomuson-deploy
 ```
 
-## 15. ����� prod �� ����� �������
+## 15. Бэкап prod на новом сервере
 
-����������� ���������� ����� SQLite:
+Минимальный регулярный бэкап SQLite:
 
 ```bash
 nano /opt/visiomuson/bin/backup-prod-db.sh
 ```
 
-����������:
+Содержимое:
 
 ```bash
 #!/usr/bin/env bash
@@ -544,36 +544,36 @@ ls -1t "$BKP"/db_*.sqlite 2>/dev/null | tail -n +8 | xargs -r rm -f
 chmod +x /opt/visiomuson/bin/backup-prod-db.sh
 ```
 
-Cron ��� � ����:
+Cron раз в день:
 
 ```bash
 (crontab -l 2>/dev/null | grep -v 'backup-prod-db.sh'; echo "20 4 * * * /opt/visiomuson/bin/backup-prod-db.sh >> /opt/visiomuson/prod/data/backups/backup.log 2>&1") | crontab -
 ```
 
-Uploads ���� ���� ������������ ���������� ������: �� ������ ������, S3 ��� ���� �� ������� ������� ����� ��������.
+Uploads тоже надо периодически копировать наружу: на другой сервер, S3 или хотя бы архивом вручную перед релизами.
 
-## 16. ������� prod �� ������� �������
+## 16. Перенос prod со старого сервера
 
-����: ��������� ������ �� � ���������������� ����� `uploads`. ������ ��������� ������� `outputs` �� ���������.
+Цель: перенести только БД и пользовательские файлы `uploads`. Старые серверные рендеры `outputs` не переносим.
 
-���� � ������ SQLite-�� ��������� ������� ������� ���������� �������, ��� ���������: ����� ������ ���������� �� �� ����������. �������� ������� SQLite ����� ��������� �� �����.
+Если в старой SQLite-БД останутся таблицы старого серверного рендера, это нормально: новая версия приложения их не использует. Отдельно чистить SQLite перед переездом не нужно.
 
-### 16.1. �� ������ ������� ����� �������� ����
+### 16.1. На старом сервере найди реальные пути
 
-�� ������ �������:
+На старом сервере:
 
 ```bash
 ps aux | grep -E "node|tsx|npm|pm2" | grep -v grep
 systemctl list-units --type=service | grep -Ei "visio|music|node|backend|render"
 ```
 
-�������� ������ ���� ������ �� `.env`, �� ������ JWT/SMTP-�������:
+Посмотри только пути данных из `.env`, не выводя JWT/SMTP-секреты:
 
 ```bash
 grep -E '^(DB_PATH|UPLOADS_DIR|OUTPUTS_DIR)=' /opt/visiomuson/app/backend/.env
 ```
 
-�������� ������ ��������:
+Типичные старые варианты:
 
 ```text
 DB_PATH=./data/db.sqlite
@@ -581,7 +581,7 @@ UPLOADS_DIR=./data/uploads
 OUTPUTS_DIR=./data/outputs
 ```
 
-���� backend ���������� �� `/opt/visiomuson/app/backend`, �� �������� ����:
+Если backend запускался из `/opt/visiomuson/app/backend`, то реальные пути:
 
 ```text
 /opt/visiomuson/app/backend/data/db.sqlite
@@ -589,7 +589,7 @@ OUTPUTS_DIR=./data/outputs
 /opt/visiomuson/app/backend/data/outputs
 ```
 
-���� �� ������ ������� ��� ���� ���������� data-�����, ���� ����� ����:
+Если на старом сервере уже была вынесенная data-папка, пути могут быть:
 
 ```text
 /opt/visiomuson/data/db.sqlite
@@ -597,7 +597,7 @@ OUTPUTS_DIR=./data/outputs
 /opt/visiomuson/data/outputs
 ```
 
-������� ����������:
+Проверь фактически:
 
 ```bash
 ls -lah /opt/visiomuson/app/backend/data/db.sqlite 2>/dev/null || true
@@ -606,7 +606,7 @@ ls -lah /opt/visiomuson/data/db.sqlite 2>/dev/null || true
 ls -lah /opt/visiomuson/data/uploads 2>/dev/null || true
 ```
 
-������ � �������� ���� ������� ���������� ��� ���� �������� ������ ����. ��� �������� ������� �������, ���� �� ������� �� `/opt/visiomuson/app/backend/dist/...`, ������ ����� ������� ������ �������:
+Дальше в командах ниже выставь переменные под свой реальный старый путь. Для текущего старого сервера, судя по запуску из `/opt/visiomuson/app/backend/dist/...`, скорее всего подойдёт первый вариант:
 
 ```bash
 OLD_DB="/opt/visiomuson/app/backend/data/db.sqlite"
@@ -614,7 +614,7 @@ OLD_UPLOADS="/opt/visiomuson/app/backend/data/uploads"
 OLD_OUTPUTS="/opt/visiomuson/app/backend/data/outputs"
 ```
 
-��������:
+Проверка:
 
 ```bash
 ls -lah "$OLD_DB"
@@ -622,9 +622,9 @@ du -sh "$OLD_UPLOADS"
 du -sh "$OLD_OUTPUTS" 2>/dev/null || true
 ```
 
-### 16.2. ��������� ����� prod � ����� ������
+### 16.2. Подготовь новый prod к приёму данных
 
-�� ����� �������:
+На новом сервере:
 
 ```bash
 sudo systemctl stop visiomuson-prod.service
@@ -632,30 +632,30 @@ mkdir -p /opt/visiomuson/prod/data/uploads
 sudo chown -R deploy:deploy /opt/visiomuson/prod/data
 ```
 
-���� ����� prod ��� ����� ������� ������ ��, ������� � �� ������ ������:
+Если новый prod уже успел создать пустую БД, сохрани её на всякий случай:
 
 ```bash
 cp /opt/visiomuson/prod/data/db.sqlite /opt/visiomuson/prod/data/db.sqlite.before-migration.$(date +%F_%H-%M-%S) 2>/dev/null || true
 ```
 
-### 16.3. �������� ������ prod, ����� �� ���� ������ � SQLite
+### 16.3. Останови старый prod, чтобы не было записи в SQLite
 
-�� ������ �������:
+На старом сервере:
 
 ```bash
 sudo systemctl stop visiomuson-web@deploy.service 2>/dev/null || sudo systemctl stop visiomuson-web@deploy
 sudo systemctl stop visiomuson-worker@deploy.service 2>/dev/null || sudo systemctl stop visiomuson-worker@deploy || true
 ```
 
-�������, ��� Node-�������� ������� ���������� ������������:
+Проверь, что Node-процессы старого приложения остановились:
 
 ```bash
 ps aux | grep -E "node|tsx|npm|pm2" | grep -v grep || true
 ```
 
-### 16.4. ������ ������������� snapshot �� �� ������ �������
+### 16.4. Сделай консистентный snapshot БД на старом сервере
 
-�� ������ �������:
+На старом сервере:
 
 ```bash
 mkdir -p ~/visiomuson-migration
@@ -663,15 +663,15 @@ sqlite3 "$OLD_DB" ".backup '$HOME/visiomuson-migration/db.sqlite'"
 ls -lh ~/visiomuson-migration/db.sqlite
 ```
 
-Uploads ���������� ������� �� �����������, ������� ����� `rsync`. �� ����� ������� ����������� ������:
+Uploads копировать архивом не обязательно, удобнее через `rsync`. Но можно сделать контрольный размер:
 
 ```bash
 du -sh "$OLD_UPLOADS"
 ```
 
-### 16.5. ������� �� � uploads �� ����� ������
+### 16.5. Передай БД и uploads на новый сервер
 
-�� ������ �������, ������ `NEW_SERVER_IP`:
+На старом сервере, замени `NEW_SERVER_IP`:
 
 ```bash
 rsync -avz --progress \
@@ -679,7 +679,7 @@ rsync -avz --progress \
   deploy@NEW_SERVER_IP:/opt/visiomuson/prod/data/db.sqlite
 ```
 
-�������� uploads:
+Передача uploads:
 
 ```bash
 rsync -avz --delete --progress \
@@ -687,9 +687,9 @@ rsync -avz --delete --progress \
   deploy@NEW_SERVER_IP:/opt/visiomuson/prod/data/uploads/
 ```
 
-�����: `outputs` �� ��������. �� �������� `rsync` �� ��� ����� `data`, ���� �� ������ `--exclude='outputs'`.
+Важно: `outputs` не копируем. Не запускай `rsync` на всю папку `data`, если не указал `--exclude='outputs'`.
 
-���� �� �� ������ ���������� ��� `data` ����� ��������, ��������� ������ ���:
+Если всё же хочешь копировать всю `data` одним проходом, используй только так:
 
 ```bash
 rsync -avz --progress \
@@ -699,11 +699,11 @@ rsync -avz --progress \
   deploy@NEW_SERVER_IP:/opt/visiomuson/prod/data/
 ```
 
-�� ���������������� ���������� `db.sqlite` � `uploads` ��������, ��� ����.
+Но предпочтительнее копировать `db.sqlite` и `uploads` отдельно, как выше.
 
-### 16.6. �� ����� ������� ������� ������
+### 16.6. На новом сервере проверь данные
 
-�� ����� �������:
+На новом сервере:
 
 ```bash
 ls -lah /opt/visiomuson/prod/data/db.sqlite
@@ -712,31 +712,31 @@ ls -lah /opt/visiomuson/prod/data/outputs 2>/dev/null || true
 sudo chown -R deploy:deploy /opt/visiomuson/prod/data
 ```
 
-���� �������� ��������� ����� `outputs` ����� �����������, � ����� �������, ������ ��� ������ ��������� ������� ������ �� �����:
+Если случайно появилась папка `outputs` после копирования, её можно удалить, потому что старые серверные рендеры больше не нужны:
 
 ```bash
 rm -rf /opt/visiomuson/prod/data/outputs
 ```
 
-����� `rm -rf` ����������� ������� ����:
+Перед `rm -rf` обязательно проверь путь:
 
 ```bash
 pwd
 ls -lah /opt/visiomuson/prod/data
 ```
 
-### 16.7. ������� �������� �� ����� prod
+### 16.7. Прогони миграции на новом prod
 
-�� ����� �������:
+На новом сервере:
 
 ```bash
 cd /opt/visiomuson/prod/app
 npm --prefix backend run migrate
 ```
 
-### 16.8. ������� ����� prod � �������
+### 16.8. Запусти новый prod и проверь
 
-�� ����� �������:
+На новом сервере:
 
 ```bash
 sudo systemctl start visiomuson-prod.service
@@ -745,55 +745,55 @@ curl -fsS http://127.0.0.1:43119/api/health
 curl -fsS http://127.0.0.1:43119/api/readiness
 ```
 
-���� DNS ��� ��������� �� ����� ������:
+Если DNS уже направлен на новый сервер:
 
 ```bash
 curl -fsS https://visiomuson.com/api/health
 curl -fsS https://visiomuson.com/api/readiness
 ```
 
-������� � ��������:
+Проверь в браузере:
 
-1. �����.
-2. ������ ��������.
-3. �������� �������.
-4. ������� ����������� �����/����������� � ��������.
-5. ������� � ��������.
+1. Логин.
+2. Список проектов.
+3. Открытие проекта.
+4. Наличие загруженных аудио/изображений в проектах.
+5. Экспорт в браузере.
 
-### 16.9. ��������� DNS
+### 16.9. Переключи DNS
 
-���� �� �������� �� IP/��������� ���������, ��������� DNS `A`-������ prod-������ �� ����� IP.
+Если всё работает по IP/локальным проверкам, переключи DNS `A`-записи prod-домена на новый IP.
 
-����� ������������:
+После переключения:
 
 ```bash
 dig +short visiomuson.com
 curl -fsS https://visiomuson.com/api/readiness
 ```
 
-������ ������ �� �������� �������, ���� DNS ��������� �� ���������, ����� ����� ������������� ����� ������ � ������ ��.
+Старый сервер не запускай обратно, пока DNS полностью не разойдётся, иначе часть пользователей может писать в старую БД.
 
-## 17. Rollback ��� ��������� ��������
+## 17. Rollback при неудачном переезде
 
-���� ����� ������ �� ��������:
+Если новый сервер не работает:
 
-1. ����� DNS �� ������ IP.
-2. �� ������ ������� ������� ������ �������:
+1. Верни DNS на старый IP.
+2. На старом сервере запусти старые сервисы:
 
 ```bash
 sudo systemctl start visiomuson-web@deploy.service 2>/dev/null || sudo systemctl start visiomuson-web@deploy
 sudo systemctl start visiomuson-worker@deploy.service 2>/dev/null || sudo systemctl start visiomuson-worker@deploy || true
 ```
 
-3. �������:
+3. Проверь:
 
 ```bash
 curl -fsS https://visiomuson.com/api/readiness
 ```
 
-���� ����� ���������� ������������ ������������ ��� ������ ���-�� ������� �� ����� �������, �� �������� �� �������. ������� ������, ����� �� �������� ���������� ������.
+Если после неудачного переключения пользователи уже успели что-то создать на новом сервере, не смешивай БД вручную. Сначала выбери, какая БД является источником истины.
 
-## 18. ��� ��������� test � prod ����� ��������
+## 18. Как обновлять test и prod после переезда
 
 Test:
 
@@ -807,25 +807,25 @@ Prod:
 /opt/visiomuson/bin/deploy-prod.sh
 ```
 
-�������: ������� ���������� ��������� �� `test.visiomuson.com`, ����� �������� `prod`.
+Правило: сначала проверяешь изменения на `test.visiomuson.com`, потом деплоишь `prod`.
 
-## 19. ������� �����������
+## 19. Быстрая диагностика
 
-�������:
+Статусы:
 
 ```bash
 sudo systemctl status visiomuson-prod.service --no-pager -l
 sudo systemctl status visiomuson-test.service --no-pager -l
 ```
 
-����:
+Логи:
 
 ```bash
 sudo journalctl -u visiomuson-prod.service -n 200 --no-pager
 sudo journalctl -u visiomuson-test.service -n 200 --no-pager
 ```
 
-Live-����:
+Live-логи:
 
 ```bash
 sudo journalctl -u visiomuson-prod.service -f
@@ -840,7 +840,7 @@ sudo systemctl status nginx --no-pager -l
 sudo tail -n 100 /var/log/nginx/error.log
 ```
 
-�����:
+Порты:
 
 ```bash
 ss -ltnp | grep -E '43119|43129|:80|:443'
@@ -853,7 +853,7 @@ sqlite3 /opt/visiomuson/prod/data/db.sqlite ".tables"
 sqlite3 /opt/visiomuson/prod/data/db.sqlite "pragma integrity_check;"
 ```
 
-������� ������:
+Размеры данных:
 
 ```bash
 du -sh /opt/visiomuson/prod/data
@@ -861,17 +861,17 @@ du -sh /opt/visiomuson/prod/data/uploads
 du -sh /opt/visiomuson/test/data
 ```
 
-## 20. ����������� �������
+## 20. Контрольный чеклист
 
-����� ������������� prod:
+Перед переключением prod:
 
-1. `prod` � `test` ������� �� ����� ������� �����������.
-2. `https://test.visiomuson.com/api/readiness` ���������� `ok: true`.
-3. �� ����� `prod` ����� ����������� `db.sqlite`.
-4. �� ����� `prod` �������� `uploads`.
-5. `outputs` �� ��������.
-6. ������ backend ���������� ����� ��������� snapshot.
-7. ����� backend �������� `/api/health` � `/api/readiness`.
-8. � �������� ��������� �����, ������� � �������� �������.
-9. DNS TTL ������ �������.
-10. ������ ������ �������� ����������� ��� ������, �� ��������� ��� rollback 24-48 �����.
+1. `prod` и `test` сервисы на новом сервере запускаются.
+2. `https://test.visiomuson.com/api/readiness` возвращает `ok: true`.
+3. На новом `prod` лежит перенесённый `db.sqlite`.
+4. На новом `prod` перенесён `uploads`.
+5. `outputs` не перенесён.
+6. Старый backend остановлен перед финальным snapshot.
+7. Новый backend проходит `/api/health` и `/api/readiness`.
+8. В браузере проверены логин, проекты и открытие проекта.
+9. DNS TTL снижен заранее.
+10. Старый сервер оставлен выключенным для записи, но доступным для rollback 24-48 часов.
