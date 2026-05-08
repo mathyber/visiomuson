@@ -780,6 +780,20 @@ body {
 }
 
 @media (max-width: 500px) {
+  #player-bar {
+    display: flex;
+    justify-content: space-around;
+    height: 80px !important;
+    padding: 10px 10px 40px 10px !important;
+  }
+  .player-track-name {
+    width: 10vh !important;
+  }
+  .player-timeline {
+    position: fixed;
+    width: calc(100% - 32px) !important;
+    bottom: 10px;
+  }
   .sidebar-wrapper {
     position: absolute !important;
     top: 0;
@@ -3558,7 +3572,7 @@ a.account-audio-pill--link:hover {
 .player-res-select {
   font-size: 11px;
   padding: 0 2px;
-  height: 24px;
+  height: 30px;
   width: 62px;
 }
 

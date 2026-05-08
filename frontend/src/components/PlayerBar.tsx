@@ -40,14 +40,10 @@ export default function PlayerBar({
       >
         {isAudioLoading ? <span className="player-btn-spinner" aria-hidden="true" /> : (isPlaying ? <Pause size={16} /> : <Play size={16} />)}
       </button>
-
-      {isAudioLoading && (
-        <span className="player-track-name" title={t('loading')}>{t('loading')}</span>
-      )}
-
-      {!isAudioLoading && trackName && (
-        <span className="player-track-name" title={trackName}>{trackName}</span>
-      )}
+      
+      <span className="player-track-name" title={isAudioLoading ? t('loading') : trackName}>
+        {isAudioLoading ? t('loading') : trackName || ''}
+      </span>
 
       <div className="player-timeline">
         <TimelineBar
