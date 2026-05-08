@@ -53,28 +53,18 @@ export function guideScreenshot(src: string, options: Omit<GuideScreenshot, 'src
 
 const aboutGuideCopy = {
   en: {
-    lead: 'Visiomuson is a browser-based audio visualization system. It turns audio from files, a microphone, or system capture into animated visual projects that can be previewed live and exported as video.',
+    lead: 'Visiomuson is a audio visualization system.',
     sections: [
       {
-        titleKey: 'guideAboutTab',
-        body: [
-          'The system is built around a project editor: you choose {sectionSource}, configure audio analysis in {sectionAudio}, create layers, tune the canvas, and render the result locally in the browser.',
-          'Audio analysis and video rendering run on the user device. The server stores account data, projects, and project audio files, but the visual render itself is produced locally through browser APIs.',
-          'This guide describes the user-facing parts of the system: project editing, layers, audio sources, export, account pages, and the technical audio data used by the visualizer.',
-        ],
+        body: [],
       },
     ],
   },
   ru: {
-    lead: 'Visiomuson - браузерная система визуализации аудио. Она превращает звук из файлов, микрофона или системного захвата в анимированные визуальные проекты, которые можно смотреть вживую и экспортировать как видео.',
+    lead: 'Visiomuson - система визуализации аудио.',
     sections: [
       {
-        titleKey: 'guideAboutTab',
-        body: [
-          'Система построена вокруг редактора проекта: вы выбираете {sectionSource}, настраиваете аудиоанализ в {sectionAudio}, создаете слои, настраиваете холст и рендерите результат локально в браузере.',
-          'Анализ аудио и рендер видео выполняются на устройстве пользователя. Сервер хранит данные аккаунта, проекты и аудиофайлы проектов, но сам визуальный рендер создается локально через API браузера.',
-          'Это руководство описывает пользовательские части системы: редактирование проекта, слои, источники аудио, экспорт, страницы аккаунта и технические аудиоданные, которые использует визуализатор.',
-        ],
+        body: [],
       },
     ],
   },
