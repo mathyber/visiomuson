@@ -780,20 +780,34 @@ body {
 }
 
 @media (max-width: 500px) {
-  #player-bar {
+  #player-bar, .account-audio-player-bar {
     display: flex;
-    justify-content: space-around;
+    justify-content: start;
     height: 80px !important;
     padding: 10px 10px 40px 10px !important;
   }
   .player-track-name {
-    width: 10vh !important;
+    width: calc(100vw - 330px) !important;
+    max-width: 100% !important;
+  }
+  .account-audio-player-bar .player-track-name {
+    width: calc(80vw - 150px) !important;
+    max-width: 100% !important;
+  }
+  .account-audio-player-bar .player-volume {
+    width: 20vw !important;
+  }
+  .account-audio-player-bar .player-volume input[type="range"] {
+    flex: 1;
+    width: auto;
+    min-width: 0;
   }
   .player-timeline {
-    position: fixed;
+    position: absolute !important;
     width: calc(100% - 32px) !important;
     bottom: 10px;
   }
+
   .sidebar-wrapper {
     position: absolute !important;
     top: 0;
@@ -3397,17 +3411,6 @@ a.account-audio-pill--link:hover {
   }
 
   .account-audio-item {
-    min-width: 0;
-  }
-
-  .account-audio-player-bar .player-volume {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
-  .account-audio-player-bar .player-volume input[type="range"] {
-    flex: 1;
-    width: auto;
     min-width: 0;
   }
 
