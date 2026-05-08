@@ -110,6 +110,58 @@ ls -lah /opt/visiomuson/test
 
 ## 5. Клонирование кода
 
+Важно про доступ к GitHub: пароль аккаунта GitHub для `git clone` по HTTPS не работает. Используй один из вариантов:
+
+1. SSH-ключ (рекомендуется для сервера).
+2. HTTPS + Personal Access Token (PAT).
+
+### 5.1. Вариант A: SSH (рекомендуется)
+
+Под пользователем `deploy`:
+
+```bash
+ssh-keygen -t ed25519 -C "deploy@visiomuson"
+cat ~/.ssh/id_ed25519.pub
+```
+
+Добавь ключ в GitHub:
+
+1. `Repository -> Settings -> Deploy keys -> Add deploy key`.
+2. Вставь публичный ключ.
+3. Для деплоя достаточно read-only; write доступ включай только если реально нужен.
+
+Проверка:
+
+```bash
+ssh -T git@github.com
+```
+
+Клонирование:
+
+```bash
+cd /opt/visiomuson/prod/app
+git clone git@github.com:mathyber/visiomuson.git .
+
+cd /opt/visiomuson/test/app
+git clone git@github.com:mathyber/visiomuson.git .
+```
+
+### 5.2. Вариант B: HTTPS + PAT
+
+Если SSH не используешь, создай PAT в GitHub с правом чтения репозитория и клонируй так:
+
+```bash
+cd /opt/visiomuson/prod/app
+git clone https://<GITHUB_USERNAME>:<PAT>@github.com/mathyber/visiomuson.git .
+
+cd /opt/visiomuson/test/app
+git clone https://<GITHUB_USERNAME>:<PAT>@github.com/mathyber/visiomuson.git .
+```
+
+После клонирования убери токен из shell history и не храни PAT в скриптах/файлах.
+
+### 5.3. Общий шаблон
+
 Вариант с двумя отдельными checkout-ами:
 
 ```bash
@@ -119,6 +171,8 @@ git clone YOUR_REPO_SSH_OR_HTTPS_URL .
 cd /opt/visiomuson/test/app
 git clone YOUR_REPO_SSH_OR_HTTPS_URL .
 ```
+
+Важно: в конце команды должен быть `.` (точка), чтобы код клонировался прямо в `/opt/visiomuson/*/app`, а не во вложенную папку `visiomuson`.
 
 Если для теста есть отдельная ветка:
 
