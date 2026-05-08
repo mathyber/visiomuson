@@ -256,6 +256,7 @@ const LABEL_TOKEN_KEYS = {
   deleteAccountWarning: 'deleteAccountWarning',
   deleteAccountSuccess: 'deleteAccountSuccess',
   deleteAccountPasswordHint: 'deleteAccountPasswordHint',
+  passwordMismatch: 'passwordMismatch',
 } as const satisfies Record<string, TranslationKey>;
 
 type LabelToken = keyof typeof LABEL_TOKEN_KEYS;
@@ -1201,34 +1202,55 @@ const authGuideCopy = {
   en: {
     sections: [
       {
-        titleKey: 'guideAuthTab',
         body: [
-          'The authentication dialog is opened from {login} in the site header, or automatically when a guest tries to use an action that requires an account.',
-          'The dialog has three main modes: {login}, {register}, and {forgotPassword}. Each mode keeps only the fields needed for the current action.',
+          'This page of the guide describes account and authentication features. It covers the login, registration, password recovery processes, as well as the user profile with security settings, legal links, data export, and account deletion.',
         ],
       },
       {
         titleKey: 'login',
         body: [
+          {
+            text: 'The authentication dialog is opened from {login} in the site header, or automatically when a guest tries to use an action that requires an account.',
+            screenshots: [
+              guideScreenshot('account/login.png', {
+                alt: 'Authentication dialog',
+                caption: 'Authentication dialog',
+              }),
+            ],
+          },
           '{login} uses {email} and {password}. After successful login, the dialog closes and the account session becomes active.',
           '{forgotPassword} switches the dialog to password recovery.',
-          '{register} switches the dialog to account creation.',
+          '{register} switches the dialog to account creation.'
         ],
       },
       {
         titleKey: 'register',
         body: [
-          '{register} asks for {email}, {password}, and {confirmPassword}. The two password fields must match; otherwise the dialog shows {passwordMismatch}.',
+          {
+            text: '{register} asks for {email}, {password}, and {confirmPassword}. The two password fields must match; otherwise the dialog shows {passwordMismatch}.',
+            screenshots: [
+              guideScreenshot('account/register.png', {
+                alt: 'Account registration form',
+                caption: 'Account registration form',
+              }),
+            ],
+          },
           'Before creating an account, the user must accept the legal agreement row: {agreeToPolicy} {agreeToPolicyTerms} and {privacyPolicy}. If it is not accepted, the dialog shows {mustAgreeToPolicy}.',
-          'The registration form also shows {authMoreLegalDocs}: {legalCookiePolicy}, {legalDataRights}, {legalSecurity}, and {legalCopyright}.',
           'After successful registration, the dialog shows {verifyEmailNotice}. {resendVerification} sends the verification email again; after sending, the dialog shows {verificationSent}.',
         ],
       },
       {
         titleKey: 'forgotPasswordTitle',
         body: [
-          '{forgotPasswordTitle} is opened from {forgotPassword}. The form asks only for {email}.',
-          '{forgotPasswordDesc}',
+          {
+            text: '{forgotPasswordTitle} is opened from {forgotPassword}. The form asks only for {email}.',
+            screenshots: [
+              guideScreenshot('account/reset-password.png', {
+                alt: 'Password recovery form',
+                caption: 'Password recovery form',
+              }),
+            ],
+          },
           '{sendResetLink} sends a password reset email. After a successful request, the dialog shows {resetLinkSent} and offers returning to {login}.',
         ],
       },
@@ -1303,34 +1325,55 @@ const authGuideCopy = {
   ru: {
     sections: [
       {
-        titleKey: 'guideAuthTab',
         body: [
-          'Окно авторизации открывается через {login} в шапке сайта или автоматически, когда гость пытается выполнить действие, требующее аккаунт.',
-          'В окне есть три основных режима: {login}, {register} и {forgotPassword}. В каждом режиме отображаются только поля, нужные для текущего действия.',
+          'Эта страница руководства описывает функции аккаунта и авторизации. Она охватывает процесс входа, регистрации, восстановления пароля, а также профиль пользователя с настройками безопасности, юридическими ссылками, экспортом данных и удалением аккаунта.',
         ],
       },
       {
         titleKey: 'login',
         body: [
+          {
+            text: 'Окно авторизации открывается через {login} в шапке сайта или автоматически, когда гость пытается выполнить действие, требующее аккаунт.',
+            screenshots: [
+              guideScreenshot('account/login.png', {
+                alt: 'Окно авторизации',
+                caption: 'Окно авторизации',
+              }),
+            ],
+          },
           '{login} использует поля {email} и {password}. После успешного входа окно закрывается, а сессия аккаунта становится активной.',
           '{forgotPassword} переключает окно в режим восстановления пароля.',
-          '{register} переключает окно в режим создания аккаунта.',
+          '{register} переключает окно в режим создания аккаунта.'
         ],
       },
       {
         titleKey: 'register',
         body: [
-          '{register} запрашивает {email}, {password} и {confirmPassword}. Оба поля пароля должны совпадать; иначе окно показывает {passwordMismatch}.',
+          {
+            text: '{register} запрашивает {email}, {password} и {confirmPassword}. Оба поля пароля должны совпадать; иначе окно показывает {passwordMismatch}.',
+            screenshots: [
+              guideScreenshot('account/register.png', {
+                alt: 'Форма регистрации аккаунта',
+                caption: 'Форма регистрации аккаунта',
+              }),
+            ],
+          },
           'Перед созданием аккаунта пользователь должен принять юридическое согласие: {agreeToPolicy} {agreeToPolicyTerms} и {privacyPolicy}. Если согласие не принято, окно показывает {mustAgreeToPolicy}.',
-          'В форме регистрации также отображается блок {authMoreLegalDocs}: {legalCookiePolicy}, {legalDataRights}, {legalSecurity} и {legalCopyright}.',
           'После успешной регистрации окно показывает {verifyEmailNotice}. {resendVerification} отправляет письмо подтверждения повторно; после отправки отображается {verificationSent}.',
         ],
       },
       {
         titleKey: 'forgotPasswordTitle',
         body: [
-          '{forgotPasswordTitle} открывается через {forgotPassword}. Форма запрашивает только {email}.',
-          '{forgotPasswordDesc}',
+          {
+            text: '{forgotPasswordTitle} открывается через {forgotPassword}. Форма запрашивает только {email}.',
+            screenshots: [
+              guideScreenshot('account/reset-password.png', {
+                alt: 'Форма восстановления пароля',
+                caption: 'Форма восстановления пароля',
+              }),
+            ],
+          },
           '{sendResetLink} отправляет письмо для сброса пароля. После успешного запроса окно показывает {resetLinkSent} и предлагает вернуться к {login}.',
         ],
       },

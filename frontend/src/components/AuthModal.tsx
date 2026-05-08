@@ -16,7 +16,6 @@ interface Props {
 export default function AuthModal({ onClose, resetToken, onToast, initialTab = 'login' }: Props) {
   const { login, register } = useAuth();
   const { t } = useT();
-  const legalLinksLabel = t('authMoreLegalDocs');
 
   const [view, setView] = useState<View>(initialTab);
   const [email, setEmail] = useState('');
@@ -217,17 +216,6 @@ export default function AuthModal({ onClose, resetToken, onToast, initialTab = '
                   </a>
                 </span>
               </label>
-              <div className="auth-legal-links">
-                <span>{legalLinksLabel}</span>
-                <a href="/cookies" target="_blank" rel="noopener noreferrer" className="auth-policy-link">{t('legalCookiePolicy')}</a>
-                <a href="/data-rights" target="_blank" rel="noopener noreferrer" className="auth-policy-link">
-                  {t('legalDataRights')}
-                </a>
-                <a href="/security" target="_blank" rel="noopener noreferrer" className="auth-policy-link">{t('legalSecurity')}</a>
-                <a href="/copyright" target="_blank" rel="noopener noreferrer" className="auth-policy-link">
-                  {t('legalCopyright')}
-                </a>
-              </div>
             </>
           )}
 
