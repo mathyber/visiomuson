@@ -759,9 +759,16 @@ const headerGuideCopy = {
   en: {
     sections: [
       {
-        titleKey: 'guideHeaderTab',
         body: [
-          'The site header is the fixed top navigation shared by application pages. This section describes only global controls: navigation, settings, and account actions.',
+          {
+            text: 'The site header is the fixed top navigation shared by application pages. This section describes only global controls: navigation, settings, and account actions.',
+            screenshots: [
+              guideScreenshot('header/header.png', {
+                alt: 'Site header',
+                caption: 'Site header',
+              }),
+            ],
+          },
           'The Visiomuson logo on the left works as a home link. For signed-in users it opens the main application area; for guests it opens the public start page.',
           '{userGuide} opens this guide. It is available from the help icon in the header, so reference information can be opened from any main page.',
         ],
@@ -769,15 +776,31 @@ const headerGuideCopy = {
       {
         titleKey: 'settings',
         body: [
-          '{settings} opens a compact menu with interface preferences.',
-          '{language} switches the interface language. The guide content follows the selected language, including localized screenshots when they are added.',
+          {
+            text: '{settings} opens a compact menu with interface preferences.',
+            screenshots: [
+              guideScreenshot('header/settings.png', {
+                alt: 'Site header settings menu',
+                caption: 'Site header settings menu',
+              }),
+            ],
+          },
+          '{language} switches the interface language.',
           '{theme} changes the visual theme of the interface. Available options are {themeStandard}, {themeLight}, {themeBlue}, and {themeUltraBlack}.',
         ],
       },
       {
         titleKey: 'accountSettings',
         body: [
-          'When you are signed in, the email button opens the account menu.',
+          {
+            text: 'When you are signed in, the email button opens the account menu.',
+            screenshots: [
+              guideScreenshot('header/account.png', {
+                alt: 'Site header account menu',
+                caption: 'Site header account menu',
+              }),
+            ],
+          },
           '{accountSettings} opens the account/profile area. It contains personal settings, email management, legal links, data export, and account deletion controls.',
           '{logout} ends the current session and returns the interface to the guest state.',
           'When you are not signed in, the header shows {login}. It opens the authentication dialog.',
@@ -788,9 +811,16 @@ const headerGuideCopy = {
   ru: {
     sections: [
       {
-        titleKey: 'guideHeaderTab',
         body: [
-          'Шапка сайта - это верхняя навигация, общая для основных страниц приложения. В этом разделе описаны только общие элементы: навигация, настройки и действия аккаунта.',
+          {
+            text: 'Шапка сайта - это верхняя навигация, общая для основных страниц приложения. В этом разделе описаны только общие элементы: навигация, настройки и действия аккаунта.',
+            screenshots: [
+              guideScreenshot('header/header.png', {
+                alt: 'Шапка сайта',
+                caption: 'Шапка сайта',
+              }),
+            ],
+          },
           'Логотип Visiomuson слева работает как ссылка домой. Для авторизованного пользователя он открывает основную область приложения, для гостя - публичную стартовую страницу.',
           '{userGuide} открывает это руководство. Кнопка доступна через иконку помощи в шапке, поэтому справку можно открыть с любой основной страницы.',
         ],
@@ -798,15 +828,31 @@ const headerGuideCopy = {
       {
         titleKey: 'settings',
         body: [
-          '{settings} открывают компактное меню с настройками интерфейса.',
-          '{language} переключает язык интерфейса. Содержимое руководства следует выбранному языку, включая локализованные скриншоты, когда они добавлены.',
+          {
+            text: '{settings} открывают компактное меню с настройками интерфейса.',
+            screenshots: [
+              guideScreenshot('header/settings.png', {
+                alt: 'Меню настроек в шапке сайта',
+                caption: 'Меню настроек в шапке сайта',
+              }),
+            ],
+          },
+          '{language} переключает язык интерфейса.',
           '{theme} меняет визуальную тему интерфейса. Доступные варианты: {themeStandard}, {themeLight}, {themeBlue} и {themeUltraBlack}.',
         ],
       },
       {
         titleKey: 'accountSettings',
         body: [
-          'Когда пользователь авторизован, кнопка с email открывает меню аккаунта.',
+          {
+            text: 'Когда пользователь авторизован, кнопка с email открывает меню аккаунта.',
+            screenshots: [
+              guideScreenshot('header/account.png', {
+                alt: 'Меню аккаунта в шапке сайта',
+                caption: 'Меню аккаунта в шапке сайта',
+              }),
+            ],
+          },
           '{accountSettings} открывает область аккаунта и профиля. В ней находятся личные настройки, управление email, юридические ссылки, экспорт данных и удаление аккаунта.',
           '{logout} завершает текущую сессию и возвращает интерфейс в состояние гостя.',
           'Когда пользователь не авторизован, в шапке отображается {login}. Кнопка открывает окно авторизации.',
