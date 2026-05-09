@@ -1173,6 +1173,26 @@ body {
   border: 1px solid var(--danger);
 }
 
+.audio-upload-badge {
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  background: var(--accent-dim);
+  white-space: nowrap;
+}
+
+.audio-upload-badge .loader {
+  color: inherit;
+  gap: 5px;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.audio-upload-badge .loader-spinner {
+  width: 9px;
+  height: 9px;
+  border-width: 1.5px;
+}
+
 .rec-indicator {
   width: 7px;
   height: 7px;

@@ -24,6 +24,7 @@ interface Props {
   onToggleDemoProject?: () => Promise<void>;
   canCreateLayerTemplate?: boolean;
   onCreateLayerTemplate?: () => Promise<void>;
+  isAudioUploading?: boolean;
 }
 
 function formatRecDuration(ms: number): string {
@@ -48,6 +49,7 @@ export default function ProjectTopBarActions({
   onToggleDemoProject,
   canCreateLayerTemplate,
   onCreateLayerTemplate,
+  isAudioUploading,
 }: Props) {
   const { t } = useT();
   const { user } = useAuth();
@@ -195,6 +197,11 @@ export default function ProjectTopBarActions({
             <span className="rec-indicator" />
             <span>REC</span>
             {recDurationMs > 0 && <span>{formatRecDuration(recDurationMs)}</span>}
+          </div>
+        )}
+        {isAudioUploading && (
+          <div className="badge audio-upload-badge">
+            <Loader compact label={t('audioUploadSavingShort')} />
           </div>
         )}
         <div className="topbar-projects-wrap" ref={dropdownRef}>

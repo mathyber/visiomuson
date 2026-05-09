@@ -18,6 +18,7 @@ interface Params {
   layers: Layer[];
   activeLayerId: string | null;
   isDirtyRef: RefObject<boolean>;
+  isUnloadBlockedRef?: RefObject<boolean>;
 }
 
 export function useEditorHotkeys({
@@ -25,6 +26,7 @@ export function useEditorHotkeys({
   layers,
   activeLayerId,
   isDirtyRef,
+  isUnloadBlockedRef,
 }: Params) {
   const handlersRef = useRef(handlers);
   const activeLayerRef = useRef<{ layers: Layer[]; activeLayerId: string | null }>({
@@ -108,10 +110,11 @@ export function useEditorHotkeys({
 
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (!isDirtyRef.current) return;
+      if (!isDirtyRef.current && !isUnloadBlockedRef?.current) return;
       e.preventDefault();
+      e.returnValue = '';
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [isDirtyRef]);
+  }, [isDirtyRef, isUnloadBlockedRef]);
 }

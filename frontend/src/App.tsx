@@ -88,6 +88,7 @@ export default function App() {
   const loadedUrlRef = useRef<string | null>(null);   // URL for server-loaded project audio
   const loadedUrlTrackNameRef = useRef<string>('');
   const pendingAudioUploadRef = useRef<File | null>(null);
+  const isProjectAudioUploadingRef = useRef(false);
   const audioUploadInFlightRef = useRef<{
     projectId: string;
     file: File;
@@ -156,6 +157,7 @@ export default function App() {
   const [projectName, setProjectName] = useState<string>('');
   const [isProjectLoading, setIsProjectLoading] = useState(false);
   const [isProjectAudioLoading, setIsProjectAudioLoading] = useState(false);
+  const [isProjectAudioUploading, setIsProjectAudioUploading] = useState(false);
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [layerTemplatePickerOpen, setLayerTemplatePickerOpen] = useState(false);
   const [accountAudioItems, setAccountAudioItems] = useState<UserAudioListItem[]>([]);
@@ -372,7 +374,6 @@ export default function App() {
       loadedUrlRef.current = null;
       loadedUrlTrackNameRef.current = '';
       pendingAudioUploadRef.current = file;
-      audioUploadInFlightRef.current = null;
       setPendingAccountAudioAssetId(null);
       markDirty();
       demoAudioUrl.current = null;
@@ -1060,16 +1061,30 @@ export default function App() {
 
     const promise = api.projects.uploadAudio(projectId, file);
     audioUploadInFlightRef.current = { projectId, file, promise };
+    isProjectAudioUploadingRef.current = true;
+    setIsProjectAudioUploading(true);
+    showToast(t('audioUploadSaving'), 'info');
 
     const clearUpload = () => {
       if (audioUploadInFlightRef.current?.promise === promise) {
         audioUploadInFlightRef.current = null;
+        isProjectAudioUploadingRef.current = false;
+        setIsProjectAudioUploading(false);
       }
     };
-    promise.then(clearUpload, clearUpload);
+    promise.then(
+      () => {
+        clearUpload();
+        showToast(t('audioUploadSaved'), 'success');
+      },
+      () => {
+        clearUpload();
+        showToast(t('audioUploadFailed'), 'error');
+      },
+    );
 
     return promise;
-  }, []);
+  }, [showToast, t]);
 
   const handleProjectSave = useCallback(async (name: string, options?: { awaitThumbnail?: boolean }): Promise<Project | null> => {
     if (!user) {
@@ -1118,19 +1133,19 @@ export default function App() {
       const up = await uploadPendingProjectAudio(project.id, pendingFile);
       if (pendingAudioUploadRef.current === pendingFile) {
         pendingAudioUploadRef.current = null;
-      }
-      uploadAudioPatch = {
-        audioFileName: up.audioFileName,
-        ...(up.audioAssetId ? { audioAssetId: up.audioAssetId } : {}),
-        ...(up.audioUrl ? { audioUrl: up.audioUrl } : {}),
-      };
-      loadedFileRef.current = null;
-      if (up.audioUrl) {
-        loadedUrlRef.current = up.audioUrl;
-        loadedUrlTrackNameRef.current = (up.audioFileName ?? 'track').replace(/\.[^/.]+$/, '');
-        setTrackName(loadedUrlTrackNameRef.current);
-        // Do not call `loadUrl` here: the engine already holds the decoded buffer from `loadFile`.
-        // Re-loading would clear output (stop playback) and re-decode the same audio from the network.
+        uploadAudioPatch = {
+          audioFileName: up.audioFileName,
+          ...(up.audioAssetId ? { audioAssetId: up.audioAssetId } : {}),
+          ...(up.audioUrl ? { audioUrl: up.audioUrl } : {}),
+        };
+        loadedFileRef.current = null;
+        if (up.audioUrl) {
+          loadedUrlRef.current = up.audioUrl;
+          loadedUrlTrackNameRef.current = (up.audioFileName ?? 'track').replace(/\.[^/.]+$/, '');
+          setTrackName(loadedUrlTrackNameRef.current);
+          // Do not call `loadUrl` here: the engine already holds the decoded buffer from `loadFile`.
+          // Re-loading would clear output (stop playback) and re-decode the same audio from the network.
+        }
       }
     }
     const { layers: uploadedLayers, changed } = await uploadInlineImages(project.id, baseSettings.layers);
@@ -1145,7 +1160,11 @@ export default function App() {
       setPendingAccountAudioAssetId(null);
     }
     setCurrentProject({ ...updated, ...uploadAudioPatch });
-    markPristine();
+    if (pendingAudioUploadRef.current) {
+      markDirty();
+    } else {
+      markPristine();
+    }
 
     // Fire-and-forget thumbnail upload — non-blocking (JPEG aspect matches project canvas)
     const viz = visualizerRef.current;
@@ -1156,7 +1175,7 @@ export default function App() {
       await thumbnailUpload;
     }
     return updated;
-  }, [user, buildProjectSettings, ensureProjectForSave, uploadPendingProjectAudio, uploadInlineImages, showToast, t, markPristine, pendingAccountAudioAssetId, currentProject, aspectRatio]);
+  }, [user, buildProjectSettings, ensureProjectForSave, uploadPendingProjectAudio, uploadInlineImages, showToast, t, markDirty, markPristine, pendingAccountAudioAssetId, currentProject, aspectRatio]);
 
   const handleCreateLayerTemplate = useCallback(async () => {
     if (!user || user.role !== 'admin') return;
@@ -1363,6 +1382,7 @@ export default function App() {
     layers,
     activeLayerId,
     isDirtyRef,
+    isUnloadBlockedRef: isProjectAudioUploadingRef,
   });
 
   const resetProjectContext = useCallback((options?: { navigateToNew?: boolean; replace?: boolean }) => {
@@ -1374,6 +1394,9 @@ export default function App() {
     loadedUrlRef.current = null;
     loadedUrlTrackNameRef.current = '';
     pendingAudioUploadRef.current = null;
+    audioUploadInFlightRef.current = null;
+    isProjectAudioUploadingRef.current = false;
+    setIsProjectAudioUploading(false);
     setPendingAccountAudioAssetId(null);
     demoAudioUrl.current = null;
     setTrackName('');
@@ -1435,6 +1458,7 @@ export default function App() {
           onToggleDemoProject={handleToggleDemoProject}
           canCreateLayerTemplate={Boolean(user && user.role === 'admin')}
           onCreateLayerTemplate={handleCreateLayerTemplate}
+          isAudioUploading={isProjectAudioUploading}
         />
       </TopBarSlot>
       <div id="main">
