@@ -12,7 +12,7 @@ import {
 } from '../visualizer/previewFakeAudio.js';
 
 export type PreviewRenderer = {
-  draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[]): void;
+  draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[], params?: Record<string, unknown>): void;
 };
 
 interface Props<T extends string> {
@@ -27,6 +27,8 @@ interface Props<T extends string> {
   sensitivity?: number;
   staticFrameCount?: number;
   staticFrameStepSec?: number;
+  rendererParams?: Record<string, unknown>;
+  transformAudioData?: (data: AudioData) => AudioData;
 }
 
 export default function VisualPickerPreviewCanvas<T extends string>({
@@ -41,6 +43,8 @@ export default function VisualPickerPreviewCanvas<T extends string>({
   sensitivity,
   staticFrameCount = 1,
   staticFrameStepSec = 1 / 30,
+  rendererParams,
+  transformAudioData,
 }: Props<T>) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -71,12 +75,13 @@ export default function VisualPickerPreviewCanvas<T extends string>({
       if (!previewCtx) return;
 
       const rawData = makeVisualPreviewAudioData(time, bias);
-      const data = sensitivity === 1
+      const scaledData = sensitivity === 1
         ? rawData
         : scaleAudioData(rawData, sensitivity ?? VISUAL_PREVIEW_SENSITIVITY);
+      const data = transformAudioData ? transformAudioData(scaledData) : scaledData;
 
       previewCtx.clearRect(0, 0, VISUAL_PREVIEW_W, VISUAL_PREVIEW_H);
-      rendererRef.current.draw(previewCtx as unknown as Ctx2D, data, VISUAL_PREVIEW_W, VISUAL_PREVIEW_H, palette);
+      rendererRef.current.draw(previewCtx as unknown as Ctx2D, data, VISUAL_PREVIEW_W, VISUAL_PREVIEW_H, palette, rendererParams);
       ctx.clearRect(0, 0, width, height);
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
@@ -108,7 +113,7 @@ export default function VisualPickerPreviewCanvas<T extends string>({
       cancelled = true;
       cancelAnimationFrame(rafRef.current);
     };
-  }, [animated, bias, height, palette, sensitivity, staticFrameCount, staticFrameStepSec, width]);
+  }, [animated, bias, height, palette, rendererParams, sensitivity, staticFrameCount, staticFrameStepSec, transformAudioData, width]);
 
   return <canvas ref={canvasRef} width={width} height={height} className={className} />;
 }

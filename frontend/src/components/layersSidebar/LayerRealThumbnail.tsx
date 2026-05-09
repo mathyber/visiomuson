@@ -7,17 +7,23 @@ import type { Ctx2D } from '@shared/canvas.js';
 import {
   createEffectInstance,
   EFFECT_REGISTRY,
+  effectUsesSpectrum,
+  getEffectDefaults,
+  getEffectSpectrumCommonDefaults,
   type EffectName,
 } from '@shared/effects/registry.js';
 import {
   createSpectrumRenderer,
   DEFAULT_SPECTRUM_STYLE,
+  getSpectrumDefaults,
+  getSpectrumStyleCommonDefaults,
   SPECTRUM_REGISTRY,
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
 import {
   applyImageShapeClip,
   applyLayerTransform,
+  applySpectrumCommonSettings,
   buildLayerPostFxFilter,
   computeDrawRect,
   computeImageClipPanPixelShift,
@@ -66,6 +72,12 @@ function PickerLayerThumbnail({ layer }: { layer: Layer }) {
 
   if (layer.layerType === 'spectrum') {
     const style = (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle;
+    const spectrumParams = {
+      ...getSpectrumStyleCommonDefaults(style),
+      ...(layer.spectrumCommon ?? {}),
+      ...getSpectrumDefaults(style),
+      ...(layer.spectrumParams ?? {}),
+    };
     return (
       <div className="layer-real-thumbnail" aria-hidden="true">
         <VisualPickerPreviewCanvas
@@ -76,6 +88,7 @@ function PickerLayerThumbnail({ layer }: { layer: Layer }) {
           width={THUMB_W}
           height={THUMB_H}
           sensitivity={6}
+          rendererParams={spectrumParams}
           className="layer-real-thumbnail-canvas"
         />
       </div>
@@ -84,6 +97,16 @@ function PickerLayerThumbnail({ layer }: { layer: Layer }) {
 
   const effectName = (layer.effect ?? 'waveform') as EffectName;
   const needsSparsePreviewWarmup = effectName === 'randomshapes' || effectName === 'laserbeams' || effectName === 'paletteblink';
+  const effectParams = {
+    ...getEffectDefaults(effectName),
+    ...(layer.effectParams ?? {}),
+  };
+  const effectSpectrumCommon = effectUsesSpectrum(effectName)
+    ? {
+      ...getEffectSpectrumCommonDefaults(effectName),
+      ...(layer.effectSpectrumCommon ?? {}),
+    }
+    : null;
   return (
     <div className="layer-real-thumbnail" aria-hidden="true">
       <VisualPickerPreviewCanvas
@@ -95,6 +118,10 @@ function PickerLayerThumbnail({ layer }: { layer: Layer }) {
         height={THUMB_H}
         staticFrameCount={needsSparsePreviewWarmup ? 24 : 1}
         staticFrameStepSec={1 / 24}
+        rendererParams={effectParams}
+        transformAudioData={effectSpectrumCommon
+          ? (data) => applySpectrumCommonSettings(data, effectSpectrumCommon)
+          : undefined}
         className="layer-real-thumbnail-canvas"
       />
     </div>
