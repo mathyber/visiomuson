@@ -1,14 +1,34 @@
 import { Fragment } from 'react';
 import type { Layer } from '../../api/client.js';
+import type { TranslationKey } from '../../i18n/index.js';
+import { useT } from '../../i18n/index.js';
 import type { EffectTransform } from '../../visualizer/transform.js';
+import type { EffectLayerPreviewData } from '../LayersSidebar.js';
+import type { SpectrumStylePreviewData } from '../SpectrumPickerModal.js';
 import LayerCommonSections from './LayerCommonSections.js';
 import LayerRealThumbnail from './LayerRealThumbnail.js';
 import { getLayerDisplayName, getLayerTypeLabel } from './layerPresentation.js';
-import { useT } from '../../i18n/index.js';
-import { SpectrumStylePreviewData } from '../SpectrumPickerModal.js';
-import { EffectLayerPreviewData } from '../LayersSidebar.js';
+import {
+  effectUsesSpectrum,
+  getEffectDefaults,
+  getEffectSchema,
+  getEffectSpectrumCommonDefaults,
+  getEffectSpectrumCommonSchema,
+  type EffectName,
+} from '@shared/effects/registry.js';
+import type { ParamDef, ParamSchema } from '@shared/effects/definitions.js';
+import {
+  DEFAULT_SPECTRUM_STYLE,
+  getSpectrumCommonSchema,
+  getSpectrumDefaults,
+  getSpectrumSchema,
+  getSpectrumStyleCommonDefaults,
+  type SpectrumStyle,
+} from '@shared/spectrum/registry.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
+type Lang = 'ru' | 'en';
+type Translate = (key: TranslationKey) => string;
 
 export interface LayerCommonProps {
   activeLayer: Layer;
@@ -25,25 +45,212 @@ interface Props {
   commonProps: LayerCommonProps;
 }
 
+function isImageMaskActive(layer: Layer): boolean {
+  return !!(layer.imageClipShapeKind && layer.imageClipMaskEnabled !== false);
+}
+
+function fmtNumber(value: number): string {
+  if (!Number.isFinite(value)) return '0';
+  if (Math.abs(value) >= 100) return String(Math.round(value));
+  if (Math.abs(value) >= 10) return String(Math.round(value * 10) / 10);
+  return String(Math.round(value * 100) / 100);
+}
+
+function fmtValue(value: unknown, def?: ParamDef, lang?: Lang): string {
+  if (def?.type === 'select' && typeof value === 'string') {
+    return def.options.find(o => o.value === value)?.label[lang ?? 'en'] ?? value;
+  }
+  if (typeof value === 'number') return fmtNumber(value);
+  if (typeof value === 'boolean') return value ? 'on' : 'off';
+  if (typeof value === 'string') return value;
+  return String(value ?? '');
+}
+
+function valuesEqual(a: unknown, b: unknown): boolean {
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 1e-6;
+  return a === b;
+}
+
+function schemaDiffSummary(
+  schema: ParamSchema | undefined,
+  defaults: Record<string, unknown>,
+  current: Record<string, unknown> | undefined,
+  lang: Lang,
+  maxItems = 3,
+): string[] {
+  if (!schema) return [];
+  const merged = { ...defaults, ...(current ?? {}) };
+  const out: string[] = [];
+  for (const [key, def] of Object.entries(schema)) {
+    if (def.hidden) continue;
+    const value = merged[key];
+    if (valuesEqual(value, def.default)) continue;
+    out.push(`${def.label[lang]} ${fmtValue(value, def, lang)}`);
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
+function shapeSummary(layer: Layer): string {
+  const geom = layer.shapeGeometry ?? {};
+  const repeatCount = Math.round(layer.shapeRepeat?.repeatCount ?? 1);
+  const size = layer.shapeKind === 'line'
+    ? `${Math.round(geom.width ?? 200)}px`
+    : `${Math.round(geom.width ?? 200)}x${Math.round(geom.height ?? 200)}`;
+  return [
+    layer.shapeKind ?? 'rect',
+    layer.shapeStyle?.renderMode ?? 'fill+stroke',
+    size,
+    repeatCount > 1 ? `${repeatCount}x ${layer.shapeRepeat?.layout ?? 'grid'}` : null,
+    layer.shapeAudio?.pulseMode && layer.shapeAudio.pulseMode !== 'none' ? `pulse ${layer.shapeAudio.pulseMode}` : null,
+  ].filter(Boolean).join(' / ');
+}
+
+function textSummary(layer: Layer): string {
+  return [
+    layer.fontFamily ?? 'Roboto',
+    `${Math.round(layer.fontSize ?? 64)}px`,
+    layer.textAlign ?? 'center',
+    layer.fontWeight === 'bold' ? 'bold' : null,
+    layer.fontStyle === 'italic' ? 'italic' : null,
+    layer.textDecoration && layer.textDecoration !== 'none' ? layer.textDecoration : null,
+    layer.textStrokeEnabled ? 'stroke' : null,
+  ].filter(Boolean).join(' / ');
+}
+
+function imageSummary(layer: Layer, t: Translate): string {
+  return [
+    layer.imageName ?? t('imageLayer'),
+    `fit ${layer.fit ?? 'contain'}`,
+    isImageMaskActive(layer) ? `mask ${layer.imageClipShapeKind}` : null,
+  ].filter(Boolean).join(' / ');
+}
+
+function postFxSummary(layer: Layer): string {
+  const blur = layer.postFx?.blurPx ?? 0;
+  const brightness = layer.postFx?.brightness ?? 1;
+  const parts = [
+    blur > 0.001 ? `blur ${fmtNumber(blur)}` : null,
+    Math.abs(brightness - 1) > 0.001 ? `bright ${fmtNumber(brightness)}` : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? `fx ${parts.join(' ')}` : 'fx off';
+}
+
+function audioSummary(layer: Layer, globalSensitivity: number, globalSmoothing: number): string {
+  const sensitivity = layer.layerSensitivity ?? globalSensitivity;
+  const smoothing = layer.layerSmoothing ?? globalSmoothing;
+  const inherited = layer.layerSensitivity == null && layer.layerSmoothing == null;
+  return `audio ${fmtNumber(sensitivity)}/${fmtNumber(smoothing)}${inherited ? ' global' : ''}`;
+}
+
+function commonLayerSummary(layer: Layer, globalSensitivity: number, globalSmoothing: number): string[] {
+  return [
+    `${Math.round((layer.opacity ?? 1) * 100)}%`,
+    `blend ${layer.blendMode ?? 'source-over'}`,
+    postFxSummary(layer),
+    audioSummary(layer, globalSensitivity, globalSmoothing),
+  ];
+}
+
+function spectrumSummary(
+  layer: Layer,
+  t: Translate,
+  lang: Lang,
+  spectrumStylePreviewData: SpectrumStylePreviewData,
+): string {
+  const style = (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle;
+  const name = spectrumStylePreviewData[style]?.label[lang] ?? t('spectrumLayer');
+  const commonChanged = schemaDiffSummary(
+    getSpectrumCommonSchema(style),
+    getSpectrumStyleCommonDefaults(style),
+    layer.spectrumCommon,
+    lang,
+    2,
+  );
+  const paramChanged = schemaDiffSummary(
+    getSpectrumSchema(style),
+    getSpectrumDefaults(style),
+    layer.spectrumParams,
+    lang,
+    3,
+  );
+  return [name, ...commonChanged, ...paramChanged].slice(0, 4).join(' / ');
+}
+
+function effectSummary(
+  layer: Layer,
+  t: Translate,
+  lang: Lang,
+  effectLayerPreviewData: EffectLayerPreviewData,
+): string {
+  const effectName = (layer.effect ?? 'waveform') as EffectName;
+  const name = effectLayerPreviewData[effectName]?.label[lang] ?? t('effectLayer');
+  const paramChanged = schemaDiffSummary(
+    getEffectSchema(effectName),
+    getEffectDefaults(effectName),
+    layer.effectParams,
+    lang,
+    3,
+  );
+  const commonChanged = effectUsesSpectrum(effectName)
+    ? schemaDiffSummary(
+      getEffectSpectrumCommonSchema(effectName),
+      getEffectSpectrumCommonDefaults(effectName) ?? {},
+      layer.effectSpectrumCommon,
+      lang,
+      2,
+    )
+    : [];
+  return [name, ...commonChanged, ...paramChanged].slice(0, 4).join(' / ');
+}
+
+function makeLayerSettingsSummary(
+  layer: Layer,
+  t: Translate,
+  lang: Lang,
+  effectLayerPreviewData: EffectLayerPreviewData,
+  spectrumStylePreviewData: SpectrumStylePreviewData,
+  globalSensitivity: number,
+  globalSmoothing: number,
+): string {
+  const typed = (() => {
+    if (layer.layerType === 'image') return imageSummary(layer, t);
+    if (layer.layerType === 'text') return textSummary(layer);
+    if (layer.layerType === 'shape') return shapeSummary(layer);
+    if (layer.layerType === 'spectrum') return spectrumSummary(layer, t, lang, spectrumStylePreviewData);
+    return effectSummary(layer, t, lang, effectLayerPreviewData);
+  })();
+  return [typed, ...commonLayerSummary(layer, globalSensitivity, globalSmoothing)].filter(Boolean).join(' / ');
+}
+
 export default function LayerEditorFrame({ specific, sections = [], commonProps }: Props) {
   const { t, lang } = useT();
-
-  const label = <div className="sb-label">
-    {commonProps.activeLayer ? getLayerDisplayName(commonProps.activeLayer, t, lang, commonProps.effectLayerPreviewData, commonProps.spectrumStylePreviewData, 24) : '—'}
-  </div>
+  const activeLayer = commonProps.activeLayer;
+  const label = (
+    <div className="sb-label">
+      {getLayerDisplayName(activeLayer, t, lang, commonProps.effectLayerPreviewData, commonProps.spectrumStylePreviewData, 24)}
+    </div>
+  );
+  const summary = makeLayerSettingsSummary(
+    activeLayer,
+    t,
+    lang,
+    commonProps.effectLayerPreviewData,
+    commonProps.spectrumStylePreviewData,
+    commonProps.globalSensitivity,
+    commonProps.globalSmoothing,
+  );
 
   return (
     <div className="layer-body">
       <div className="layers-bottom-header">
-        {commonProps.activeLayer && (
-          <span className="layers-bottom-type">{getLayerTypeLabel(commonProps.activeLayer, t)}</span>
-        )}
+        <span className="layers-bottom-type">{getLayerTypeLabel(activeLayer, t)}</span>
         {label}
       </div>
       <div className="layer-specific-section">
         <div className="layer-specific-header">
-          <LayerRealThumbnail layer={commonProps.activeLayer} />
-          {label}
+          <LayerRealThumbnail layer={activeLayer} />
+          <div className="layer-specific-summary" title={summary}>{summary}</div>
         </div>
         {specific}
       </div>

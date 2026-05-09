@@ -728,7 +728,7 @@ export const studioSpectrumDefinition = {
     },
     radialDirection: {
       type: 'select',
-      label: { en: 'Radial Direction', ru: 'Направление радиуса' },
+      label: { en: 'Radial Direction', ru: 'Направление' },
       default: 'out',
       visibleWhen: { field: 'layout', equals: 'radial' },
       options: [

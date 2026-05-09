@@ -1089,14 +1089,19 @@ body {
 
 .layer-specific-header {
   display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.layer-specific-header .sb-label {
-  margin: auto 10px;
-  max-width: 174px;
-  white-space: pre-wrap;
+.layer-specific-summary {
+  flex: 1;
+  min-width: 0;
+  max-height: 58px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-dim);
   overflow: hidden;
-  text-overflow: initial;
 }
 
 .layers-bottom-type {
