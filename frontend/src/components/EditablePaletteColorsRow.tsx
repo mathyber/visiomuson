@@ -1,5 +1,5 @@
 import { useT } from '../i18n/index.js';
-import { useState, type DragEvent } from 'react';
+import { useRef, useState, type DragEvent } from 'react';
 import { normalizeHexColor } from '../layerColorRemap.js';
 
 export interface EditablePaletteColorsRowProps {
@@ -30,6 +30,7 @@ export default function EditablePaletteColorsRow({
   const canRemove = allowRemoveLast ? colors.length > 0 : colors.length > 1;
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [dragStartIndex, setDragStartIndex] = useState<number | null>(null);
+  const suppressNextClickRef = useRef(false);
 
   const handleDragStart = (index: number, event: DragEvent<HTMLDivElement>) => {
     if (!onColorReorder) return;
@@ -72,6 +73,63 @@ export default function EditablePaletteColorsRow({
     }
   };
 
+  const handleTouchDragStart = (index: number, event: React.PointerEvent<HTMLDivElement>) => {
+    if (!onColorReorder || event.pointerType === 'mouse') return;
+    if ((event.target as HTMLElement).closest('button')) return;
+
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let hasMoved = false;
+    let currentOverIndex = index;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+
+    const onPointerMove = (ev: PointerEvent) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (!hasMoved && Math.hypot(dx, dy) < 8) return;
+
+      ev.preventDefault();
+      if (!hasMoved) {
+        hasMoved = true;
+        setDragStartIndex(index);
+        setDragOverIndex(index);
+      }
+
+      const target = document.elementFromPoint(ev.clientX, ev.clientY);
+      const item = target?.closest<HTMLElement>('[data-color-index]');
+      if (!item) return;
+      const nextIndex = Number(item.dataset.colorIndex);
+      if (!Number.isFinite(nextIndex)) return;
+      currentOverIndex = nextIndex;
+      setDragOverIndex(nextIndex);
+    };
+
+    const onPointerUp = () => {
+      if (hasMoved) {
+        suppressNextClickRef.current = true;
+        window.setTimeout(() => { suppressNextClickRef.current = false; }, 0);
+        if (currentOverIndex !== index) {
+          onColorReorder(index, currentOverIndex);
+        }
+      }
+      setDragOverIndex(null);
+      setDragStartIndex(null);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: false });
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+  };
+
+  const handleClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!suppressNextClickRef.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
   return (
     <div className="custom-palette-row">
       {colors.map((color, colorIdx) => {
@@ -79,6 +137,7 @@ export default function EditablePaletteColorsRow({
         return (
           <div
             key={`${reactKeyPrefix}-color-${colorIdx}`}
+            data-color-index={colorIdx}
             className={`custom-color${dragOverIndex === colorIdx ? ' drag-over' : ''}${onColorReorder ? ' draggable' : ''}`}
             draggable={Boolean(onColorReorder)}
             onDragStart={(event) => handleDragStart(colorIdx, event)}
@@ -86,6 +145,8 @@ export default function EditablePaletteColorsRow({
             onDragLeave={(event) => handleDragLeave(colorIdx, event)}
             onDragEnd={handleDragEnd}
             onDrop={(event) => handleDrop(colorIdx, event)}
+            onPointerDown={(event) => handleTouchDragStart(colorIdx, event)}
+            onClickCapture={handleClickCapture}
           >
             <input
               type="color"

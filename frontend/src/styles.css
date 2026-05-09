@@ -2507,6 +2507,7 @@ select:focus {
   line-height: 1;
   padding: 0 2px;
   flex-shrink: 0;
+  touch-action: none;
 }
 
 .layer-drag-handle:active {
@@ -2703,6 +2704,7 @@ select:focus {
 
 .custom-color.draggable {
   cursor: grab !important;
+  touch-action: none;
 }
 
 .custom-color.draggable:hover {

@@ -52,6 +52,42 @@ export default function LayersListSection({
   setDragOverIdx,
   markAddPending,
 }: Props) {
+  const startTouchLayerDrag = (e: React.PointerEvent<HTMLDivElement>, idx: number) => {
+    if (e.pointerType === 'mouse') return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    dragIdxRef.current = idx;
+    let currentOverIdx = idx;
+    setDragOverIdx(idx);
+
+    const onPointerMove = (ev: PointerEvent) => {
+      ev.preventDefault();
+      const target = document.elementFromPoint(ev.clientX, ev.clientY);
+      const item = target?.closest<HTMLElement>('[data-layer-index]');
+      if (!item) return;
+      const nextIdx = Number(item.dataset.layerIndex);
+      if (!Number.isFinite(nextIdx)) return;
+      currentOverIdx = nextIdx;
+      setDragOverIdx(nextIdx);
+    };
+
+    const onPointerUp = () => {
+      if (dragIdxRef.current !== null && currentOverIdx !== dragIdxRef.current) {
+        onLayerReorder(dragIdxRef.current, currentOverIdx);
+      }
+      dragIdxRef.current = null;
+      setDragOverIdx(null);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: false });
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+  };
+
   return (
     <SidebarSection title={t('layers')} noCollapse actions={
       <div className="sb-section-actions">
@@ -82,6 +118,7 @@ export default function LayersListSection({
         return (
           <div
             key={layer.id}
+            data-layer-index={idx}
             className={`layer-item${dragOverIdx === idx ? ' layer-drag-over' : ''}${isVisible ? '' : ' layer-hidden'}${isActive ? ' layer-active' : ''}`}
             onDragOver={(e) => { e.preventDefault(); setDragOverIdx(idx); }}
             onDrop={(e) => { e.preventDefault(); if (dragIdxRef.current !== null && dragIdxRef.current !== idx) { onLayerReorder(dragIdxRef.current, idx); } dragIdxRef.current = null; setDragOverIdx(null); }}
@@ -94,7 +131,11 @@ export default function LayersListSection({
               onMouseDown={(e) => e.stopPropagation()}
               onClick={() => onLayerSelect?.(layer.id)}
             >
-              <div className="layer-drag-handle" onClick={e => e.stopPropagation()}>⠿</div>
+              <div
+                className="layer-drag-handle"
+                onPointerDown={(e) => startTouchLayerDrag(e, idx)}
+                onClick={e => e.stopPropagation()}
+              >⠿</div>
 
               {renderLayerPreview(layer, effectLayerPreviewData, spectrumStylePreviewData, resolvePalette)}
 
