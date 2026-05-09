@@ -837,7 +837,7 @@ body {
   }
   .player-timeline {
     position: absolute !important;
-    width: calc(100% - 32px) !important;
+    width: calc(100% - 20px) !important;
     bottom: 10px;
   }
 
