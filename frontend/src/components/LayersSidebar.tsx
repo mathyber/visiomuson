@@ -79,28 +79,32 @@ function LayersSidebar({
     return stored ? Math.max(15, Math.min(85, parseFloat(stored))) : 50;
   });
 
-  const handleDividerMouseDown = useCallback((e: React.MouseEvent) => {
+  const handleDividerPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     const container = containerRef.current;
     if (!container) return;
 
-    const onMouseMove = (ev: MouseEvent) => {
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+
+    const onPointerMove = (ev: PointerEvent) => {
       const rect = container.getBoundingClientRect();
       const pct = Math.max(15, Math.min(85, ((ev.clientY - rect.top) / rect.height) * 100));
       setSplitPercent(pct);
     };
 
-    const onMouseUp = () => {
+    const onPointerUp = () => {
       setSplitPercent(pct => {
         localStorage.setItem(SPLIT_KEY, String(pct));
         return pct;
       });
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
     };
 
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
   }, []);
 
   useEffect(() => {
@@ -198,7 +202,7 @@ function LayersSidebar({
           markAddPending={() => { addPendingRef.current = true; }}
         />
       </div>
-      <div className="layers-divider" onMouseDown={handleDividerMouseDown} />
+      <div className="layers-divider" onPointerDown={handleDividerPointerDown} />
 
       <div className="scroll-pane scroll-pane--bottom">
         <div className="layers-bottom-header">

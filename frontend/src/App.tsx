@@ -53,6 +53,7 @@ import { readMlVolume, writeMlVolume } from './utils/mlVolumeStorage.js';
 
 const HISTORY_MAX = 50;
 const DEFAULT_LIVE_RECORD_FPS: RecordFps = 60;
+const MOBILE_SIDEBAR_QUERY = '(max-width: 500px)';
 
 // Bitrates in bps per resolution × quality
 
@@ -103,8 +104,11 @@ export default function App() {
   const [trackName, setTrackName] = useState('');
   const [sourceType, setSourceType] = useState<AudioSourceType>('none');
   const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
-  const { isOpen: leftSidebarOpen, toggle: toggleLeftSidebar } = usePersistentSidebarState('sidebar-left');
-  const { isOpen: rightSidebarOpen, toggle: toggleRightSidebar } = usePersistentSidebarState('sidebar-right');
+  const isMobileSidebarViewport = typeof window !== 'undefined' && window.matchMedia(MOBILE_SIDEBAR_QUERY).matches;
+  const sidebarStorageSuffix = isMobileSidebarViewport ? '-mobile' : '';
+  const defaultSidebarOpen = !isMobileSidebarViewport;
+  const { isOpen: leftSidebarOpen, toggle: toggleLeftSidebar } = usePersistentSidebarState(`sidebar-left${sidebarStorageSuffix}`, defaultSidebarOpen);
+  const { isOpen: rightSidebarOpen, toggle: toggleRightSidebar } = usePersistentSidebarState(`sidebar-right${sidebarStorageSuffix}`, defaultSidebarOpen);
   // Visual settings
   const [layers, setLayers] = useState<Layer[]>([createDefaultSpectrumLayer()]);
   /** Drop or re-point selection when the active id is no longer in the list (e.g. after delete or project load). */

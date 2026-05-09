@@ -995,6 +995,7 @@ body {
   height: 5px;
   background: var(--border);
   cursor: row-resize;
+  touch-action: none;
   transition: background 0.15s;
 }
 
@@ -5259,6 +5260,7 @@ p.demo-projects-empty {
   height: 5px;
   background: var(--border);
   cursor: row-resize;
+  touch-action: none;
   transition: background 0.15s;
 }
 

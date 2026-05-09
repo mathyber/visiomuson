@@ -106,14 +106,15 @@ export default function LayerTimeline({
   }, []);
 
   // Resize handle drag
-  const handleResizeMouseDown = useCallback((e: React.MouseEvent) => {
+  const handleResizePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     const startY = e.clientY;
     const wrap = wrapRef.current;
     if (!wrap) return;
     const startH = wrap.getBoundingClientRect().height - RESIZE_HANDLE_H;
 
-    const onMove = (ev: MouseEvent) => {
+    const onMove = (ev: PointerEvent) => {
       const delta = startY - ev.clientY; // dragging up = taller
       const newH = Math.max(MIN_PANEL_H, startH + delta);
       setUserHeight(newH);
@@ -123,11 +124,13 @@ export default function LayerTimeline({
         if (h !== null) localStorage.setItem(LS_HEIGHT, String(h));
         return h;
       });
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   }, []);
 
   // Derived: total virtual width of the track area
@@ -346,7 +349,7 @@ export default function LayerTimeline({
   return (
     <div ref={wrapRef} className={`lt-wrap${collapsed ? ' lt-wrap--collapsed' : ''}`}>
       {/* Resize handle — drag up/down to change height */}
-      <div className="lt__resize-handle" onMouseDown={handleResizeMouseDown} />
+      <div className="lt__resize-handle" onPointerDown={handleResizePointerDown} />
 
       {/* Main panel */}
       <div className="lt" style={collapsed ? undefined : { height: panelH + AXIS_HEIGHT }}>
