@@ -135,12 +135,10 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
               }}
             >
               <User size={15} />
-              <ChevronDown size={13} />
             </button>
             {userMenuOpen && (
               <div className="topbar-user-dropdown">
                 <div className="topbar-user-dropdown-email" title={user.email}>
-                  <User size={14} className="topbar-user-dropdown-item-icon" />
                   <span className="topbar-user-email">{user.email}</span>
                 </div>
                 <button

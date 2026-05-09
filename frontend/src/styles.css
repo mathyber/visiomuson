@@ -218,7 +218,7 @@ body {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 3px;
 }
 
 .topbar-user-email {
@@ -248,9 +248,9 @@ body {
 
 .topbar-user-trigger {
   height: var(--control-h);
-  min-width: 38px;
-  padding: 0 7px;
-  gap: 4px;
+  width: 28px;
+  padding: 0;
+  /* gap: 4px; */
 }
 
 .topbar-user-dropdown {
@@ -265,7 +265,6 @@ body {
   flex-direction: column;
   padding: 4px;
   gap: 2px;
-  min-width: 210px;
 }
 
 .topbar-user-dropdown-email {
@@ -315,7 +314,7 @@ body {
 .topbar-project-name-wrap {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 3px;
 }
 
 .topbar-project-name {
