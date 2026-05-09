@@ -252,7 +252,9 @@ export default function LayerEditorFrame({ specific, sections = [], commonProps 
           <LayerRealThumbnail layer={activeLayer} />
           <div className="layer-specific-summary" title={summary}>{summary}</div>
         </div>
-        {specific}
+        <div className="layer-specific-content">
+          {specific}
+        </div>
       </div>
       {sections.map((section, idx) => <Fragment key={`layer-section-${idx}`}>{section}</Fragment>)}
       <LayerCommonSections {...commonProps} />

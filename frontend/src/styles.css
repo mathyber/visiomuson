@@ -2697,6 +2697,20 @@ select:focus {
   gap: 6px;
 }
 
+.layer-specific-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.layer-specific-content > :is(.sb-textarea, .effect-trigger-btn, .btn-full, .image-compress-note) {
+  margin-inline: 8px;
+}
+
+.layer-specific-content > :is(.sb-textarea, .effect-trigger-btn, .btn-full) {
+  width: auto;
+}
+
 .layer-real-thumbnail {
   width: 120px;
   aspect-ratio: 16 / 9;
