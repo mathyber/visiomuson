@@ -1091,6 +1091,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 4px 8px;
 }
 
 .layer-specific-summary {
@@ -2690,7 +2691,6 @@ select:focus {
 }
 
 .layer-specific-section {
-  padding: 2px 6px 6px 6px;
   border-bottom: 1px solid var(--border);
   display: flex;
   flex-direction: column;
