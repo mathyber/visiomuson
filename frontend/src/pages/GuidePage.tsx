@@ -74,7 +74,6 @@ const gettingStartedGuideCopy = {
   en: {
     sections: [
       {
-        titleKey: 'guideGettingStartedTab',
         body: [
           'This page is the shortest route from an empty account to the first rendered visual. Detailed explanations are in the neighboring guide tabs; here the goal is to get a working project quickly.',
           'You can start from a clean project or from an example. {newProject} opens an empty editor. {demoProjectsTitle} contains ready-made projects; {demoProjectsOpen} opens one of them so you can inspect the layer setup before making your own version.',
@@ -131,7 +130,6 @@ const gettingStartedGuideCopy = {
   ru: {
     sections: [
       {
-        titleKey: 'guideGettingStartedTab',
         body: [
           'Эта страница - самый короткий путь от пустого аккаунта до первого отрендеренного визуала. Подробные объяснения находятся в соседних вкладках руководства; здесь цель - быстро получить рабочий проект.',
           'Можно начать с чистого проекта или с примера. {newProject} открывает пустой редактор. В {demoProjectsTitle} находятся готовые проекты; {demoProjectsOpen} открывает один из них, чтобы можно было посмотреть устройство слоев перед созданием своей версии.',
@@ -1620,6 +1618,12 @@ function GuideGettingStartedTab() {
 
   return (
     <TabContentBlock label="guideGettingStartedTab">
+      <div className="guide-start-links">
+        <Link to="/demo-projects" className="guide-start-link">
+          <FolderOpen size={16} aria-hidden />
+          <span>{t('demoProjectsTitle')}</span>
+        </Link>
+      </div>
       <GuideDocContent sections={sections} labels={labels} lang={lang} paletteNames={paletteNames} t={t} />
     </TabContentBlock>
   );
