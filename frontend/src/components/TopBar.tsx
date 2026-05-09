@@ -128,16 +128,21 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
             <button
               className="topbar-user-trigger"
               title={user.email}
+              aria-label={t('accountSettings')}
               onClick={() => {
                 setUserMenuOpen(o => !o);
                 setSettingsOpen(false);
               }}
             >
-              <span className="topbar-user-email">{user.email}</span>
+              <User size={15} />
               <ChevronDown size={13} />
             </button>
             {userMenuOpen && (
               <div className="topbar-user-dropdown">
+                <div className="topbar-user-dropdown-email" title={user.email}>
+                  <User size={14} className="topbar-user-dropdown-item-icon" />
+                  <span className="topbar-user-email">{user.email}</span>
+                </div>
                 <button
                   className="topbar-user-dropdown-item"
                   onClick={() => {
