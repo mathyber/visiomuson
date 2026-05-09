@@ -12,8 +12,7 @@ export abstract class BaseEffect {
 
   /**
    * Update internal state for one frame without drawing.
-   * Used by the server pre-simulation pass to advance effect state
-   * across chunk boundaries without requiring a canvas.
+   * Used by local export preroll to advance effect state without requiring a canvas.
    * Default: no-op (stateless effects don't need this).
    */
   tick(_data: AudioData, _width: number, _height: number, _palette: string[], _params?: EffectParams): void {}
@@ -26,7 +25,7 @@ export abstract class BaseEffect {
 
   /**
    * Bind RNG-driven layout to a stable key (usually `layer.id`) so preview,
-   * preview, recording, and local export match for this layer.
+   * recording, and local export match for this layer.
    */
   reseedFromLayerKey(_layerKey: string): void {}
 }

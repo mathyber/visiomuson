@@ -20,7 +20,6 @@
    - `/opt/visiomuson/data/db.sqlite`
 2. `UPLOADS_DIR` (исходные пользовательские файлы):
    - `/opt/visiomuson/data/uploads`
-   - `/opt/visiomuson/data/outputs`
 
 Важно:
 
@@ -32,7 +31,6 @@
 
 1. Ежедневно: backup SQLite.
 2. Ежедневно: архив `uploads`.
-3. `outputs` не бэкапить (или бэкапить только при необходимости).
 4. Хранить копии вне текущего сервера (S3/другой VPS).
 
 ## 2.2 Ретеншн
@@ -58,7 +56,6 @@ mkdir -p "$BKP"
 DB_SRC="$DATA/db.sqlite"
 DB_BKP="$BKP/db_${TS}.sqlite"
 UPL_BKP="$BKP/uploads_${TS}.tar.gz"
-OUT_BKP="$BKP/outputs_${TS}.tar.gz"
 
 echo "[backup] start: $TS"
 
@@ -69,12 +66,10 @@ sqlite3 "$DB_SRC" ".backup '$DB_BKP'"
 tar -czf "$UPL_BKP" -C "$DATA" uploads
 
 # 3) Бэкап outputs (опционально: закомментируйте, если не нужен)
-tar -czf "$OUT_BKP" -C "$DATA" outputs || true
 
 # 4) Очистка старых локальных копий (7 дней)
 find "$BKP" -type f -name "db_*.sqlite" -mtime +7 -delete
 find "$BKP" -type f -name "uploads_*.tar.gz" -mtime +7 -delete
-find "$BKP" -type f -name "outputs_*.tar.gz" -mtime +7 -delete
 
 echo "[backup] done"
 ```
@@ -122,7 +117,6 @@ rclone copy /opt/visiomuson/data/backups remote:visiomuson-backups --progress
 
 1. `db_YYYY-mm-dd_HH-MM-SS.sqlite`
 2. `uploads_YYYY-mm-dd_HH-MM-SS.tar.gz`
-3. (опционально) `outputs_...tar.gz`
 
 Шаги:
 
@@ -153,7 +147,6 @@ tar -xzf /path/to/uploads_YYYY-mm-dd_HH-MM-SS.tar.gz -C /opt/visiomuson/data
 5. (Опционально) восстановите outputs:
 
 ```bash
-tar -xzf /path/to/outputs_YYYY-mm-dd_HH-MM-SS.tar.gz -C /opt/visiomuson/data || true
 ```
 
 6. Запустите сервисы:
@@ -203,7 +196,6 @@ sudo systemctl stop visiomuson-web@<DEPLOY_USER> visiomuson-worker@<DEPLOY_USER>
 ```bash
 sqlite3 /opt/visiomuson/data/db.sqlite ".backup '/opt/visiomuson/data/db_migrate.sqlite'"
 tar -czf /opt/visiomuson/data/uploads_migrate.tar.gz -C /opt/visiomuson/data uploads
-tar -czf /opt/visiomuson/data/outputs_migrate.tar.gz -C /opt/visiomuson/data outputs || true
 ```
 
 3. Передать файлы на новый сервер:
@@ -211,7 +203,6 @@ tar -czf /opt/visiomuson/data/outputs_migrate.tar.gz -C /opt/visiomuson/data out
 ```bash
 scp /opt/visiomuson/data/db_migrate.sqlite <USER>@<NEW_HOST>:/opt/visiomuson/data/db.sqlite
 scp /opt/visiomuson/data/uploads_migrate.tar.gz <USER>@<NEW_HOST>:/opt/visiomuson/data/
-scp /opt/visiomuson/data/outputs_migrate.tar.gz <USER>@<NEW_HOST>:/opt/visiomuson/data/ || true
 ```
 
 На новом сервере:
@@ -220,7 +211,6 @@ scp /opt/visiomuson/data/outputs_migrate.tar.gz <USER>@<NEW_HOST>:/opt/visiomuso
 
 ```bash
 tar -xzf /opt/visiomuson/data/uploads_migrate.tar.gz -C /opt/visiomuson/data
-tar -xzf /opt/visiomuson/data/outputs_migrate.tar.gz -C /opt/visiomuson/data || true
 ```
 
 5. Проверить права:
@@ -273,6 +263,4 @@ curl -fsS https://OLD_DOMAIN/api/readiness
 После миграции:
 
 1. Логин работает.
-2. Рендер ставится в очередь и завершается.
-3. Скачивание готового рендера работает.
 4. Ошибок в `journalctl` нет.

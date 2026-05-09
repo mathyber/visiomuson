@@ -103,7 +103,6 @@ Last updated: 2026-05-05
 
 ## 2. Целевая архитектура
 
-Перенести в браузер серверный pattern (`docs/RENDER_PIPELINE.md`), плюс использовать FSA API для прямой записи на диск.
 
 ```
 [Main thread — OfflineRenderer.ts]
@@ -263,7 +262,6 @@ export type LocalRenderState =
 
 #### 3.7. Сегментированный output
 
-Для треков >10 мин повторить серверный pattern:
 - Делить на 60-секундные сегменты.
 - Каждый — отдельный фрагмент в **fragmented MP4**.
 - Пользователь может прервать рендер и получить уже готовую часть (fragmented MP4 валиден на любой границе фрагмента).
@@ -277,7 +275,6 @@ export type LocalRenderState =
 #### 3.9. Multi-thread render для мощных машин
 
 
-**Не делать сразу** — это 200+ строк сложного кода (pre-simulation, reorder buffer). Сначала P0, измерить, потом решать.
 
 ---
 
@@ -324,7 +321,6 @@ export type LocalRenderState =
 - **Дневник памяти:** запускать на длинном треке (5/10/15 мин) и снимать `performance.memory.usedJSHeapSize` в воркере раз в секунду; убедиться, что не растёт линейно.
 - **Совместимость fragmented MP4:** проверить, что выходной mp4 открывается в QuickTime / VLC / Premiere / DaVinci Resolve / медиа-просмотрщике Windows. Fragmented MP4 — стандарт, но для совместимости в Blob-fallback можно оставить `fastStart: 'in-memory'`, а в FSA — `'fragmented'`.
 - **Cancel mid-flight:** проверить, что после `cancel` нет утечек: воркер terminate'ится, FSA stream `.abort()` или удаление файла, муксер не падает с unhandled rejection.
-- **`MAX_VIDEO_QUEUE`:** подобрать опытно. `videoEncoder.encodeQueueSize` лучше держать ≤8. Серверный default `MAX_INFLIGHT_FRAMES=60` — это про raw RGBA в reorder buffer, у нас другой контекст (VideoFrame'ы GPU-side, дёшево).
 - **Fragmented MP4 + AAC sample alignment:** проверить, что AAC chunks (1024 samples) корректно ложатся в timestamp grid. `firstTimestampBehavior: 'offset'` сейчас уже стоит — оставить.
 - **Длительность от end-frame:** в новом цикле финализация — это просто `await videoEncoder.flush()` после последней итерации, без `if (framesEncoded === totalFrames) flush()` логики.
 - **Warmup для stateful-эффектов** (smoke, fire, particles): если `range.startFrame > 0`, нужно отрисовать N preroll-кадров до start, чтобы trail и particles были в правильном состоянии. Это уже частично есть в `OfflineRenderer.ts` через `'preroll'`, нужно перенести в воркер.

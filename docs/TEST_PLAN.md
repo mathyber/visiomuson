@@ -41,7 +41,6 @@
 ### 1.3 Вне области охвата
 
 - Нагрузочное тестирование (конкурентные пользователи)
-- Тестирование ffmpeg internals
 - Мобильные устройства (приложение не оптимизировано для мобильных)
 - Тестирование конкретных GPU/драйверов для WebGL
 
@@ -70,7 +69,6 @@ Frontend: http://localhost:43117
 Backend:  http://localhost:43119
 DB: SQLite (./data/db.sqlite)
 Node.js: 18+
-ffmpeg: в PATH
 ```
 
 ### 2.4 Тестовые данные
@@ -784,13 +782,11 @@ ffmpeg: в PATH
   3. Открыть проект
 - Ожидаемый результат: effectParams восстановлены корректно, визуальный результат идентичен
 
-**TC-EFF-021: effectParams проходят через parseSettings на сервере**
 - Приоритет: Critical
 - Тип: Позитивный
 - Предусловия: Effect-слой с `effectParams.barDensity` (нестандартное значение)
 - Шаги:
   3. Проверить видео
-- Ожидаемый результат: effectParams не дропается в parseSettings, видео содержит визуализацию с заданными параметрами
 
 ---
 
@@ -1071,12 +1067,10 @@ ffmpeg: в PATH
   3. Открыть проект
 - Ожидаемый результат: layerSensitivity и layerSmoothing восстановлены
 
-**TC-LAY-028: Per-layer audio — проходят через parseSettings**
 - Приоритет: Critical
 - Тип: Позитивный
 - Предусловия: Effect-слой с layerSensitivity=2.0
 - Шаги:
-- Ожидаемый результат: `layerSensitivity` и `layerSmoothing` присутствуют в сериализованных слоях, не дропаются в parseSettings
 
 **TC-LAY-029: Per-layer audio — null (использует глобальный)**
 - Приоритет: Medium
@@ -1141,13 +1135,11 @@ ffmpeg: в PATH
   2. Сохранить, перезагрузить, открыть проект
 - Ожидаемый результат: Значения восстановлены корректно
 
-**TC-LAY-036: Layer timeline — проходят через parseSettings**
 - Приоритет: Critical
 - Тип: Позитивный
 - Предусловия: Effect-слой с startTime=5, endTime=15
 - Шаги:
   3. Проверить видео — слой должен появиться только в указанном диапазоне
-- Ожидаемый результат: startTime и endTime не дропаются в parseSettings, видео отражает временное ограничение слоя
 
 ---
 
@@ -1276,7 +1268,6 @@ ffmpeg: в PATH
 - Предусловия: Image-слой с cropLeft: 0.3
 - Шаги:
   2. Проверить видео
-- Ожидаемый результат: Экспортированное видео имеет то же кроп-обрезание, что и live preview (поле не дропается в parseSettings)
 
 ---
 
@@ -1315,28 +1306,22 @@ ffmpeg: в PATH
 - Тип: Позитивный
 - Предусловия: Аудио загружено, backend запущен
 - Шаги:
-  1. Открыть Export Panel, выбрать "Via Server"
   2. Выбрать 720p, 30fps, High quality
   3. Нажать "Export Video"
   4. Дождаться завершения
-- Ожидаемый результат: Прогресс от 0 до 100%, скачивается render-{jobId}.mp4, Content-Type: video/mp4
 
 - Приоритет: High
 - Тип: Позитивный
 - Шаги:
   1. Запустить export
-- Ожидаемый результат: Endpoint опрашивается регулярно, `progress` растёт от 0 до 100, `status` меняется: pending → processing → done; `queuePosition` отображается пока задание в очереди
 
 **TC-EXP-006: Download до завершения рендера**
 - Приоритет: Medium
 - Тип: Негативный
-- Предусловия: Рендер запущен (status=processing)
 - Шаги:
-- Ожидаемый результат: HTTP 409, `{ "error": "Job is not done (status: processing)" }`
 
 - Приоритет: High
 - Тип: Позитивный
-- Предусловия: Backend с ffmpeg
 - Шаги:
   1. Последовательно экспортировать в 720p, 1080p, 1440p, 4k
 - Ожидаемый результат: Каждый файл успешно создаётся с корректными разрешениями
@@ -1346,14 +1331,13 @@ ffmpeg: в PATH
 - Предусловия: Авторизован
 - Шаги:
   1. Отметить чекбокс "Remove watermark"
-- Ожидаемый результат: В настройках `removeWatermark: true` передаётся на сервер
+- Ожидаемый результат: В настройках экспорта используется `removeWatermark: true`
 
 - Приоритет: Medium
 - Тип: Негативный
 - Предусловия: нет
 - Шаги:
   1. Загрузить повреждённый аудиофайл
-- Ожидаемый результат: status=error, отображается сообщение об ошибке, кнопка Close активна
 
 **TC-EXP-010: Export без аудио файла**
 - Приоритет: High
@@ -1376,7 +1360,6 @@ ffmpeg: в PATH
 - Тип: Позитивный
 - Предусловия: Text-слой с fontFamily=Roboto, textColor=#ff0000, rotation=30
 - Шаги:
-- Ожидаемый результат: Все поля слоя присутствуют в JSON, проходят через parseSettings без потерь
 
 - Приоритет: High
 - Тип: Позитивный
@@ -1720,7 +1703,6 @@ ffmpeg: в PATH
   4. Сравнить визуально
 - Ожидаемый результат: Кадры визуально идентичны по цветам, форме, размеру элементов
 
-**TC-REND-002: Text-слой — live vs server vs local export**
 - Приоритет: Critical
 - Тип: Позитивный
 - Предусловия: Text-слой с Roboto, #ff0000, Bold, rotation=30
@@ -1732,10 +1714,8 @@ ffmpeg: в PATH
 - Тип: Позитивный
 - Предусловия: Image-слой с cropLeft=0.2, cropRight=0.1
 - Шаги:
-  1. Сравнить отображение в live, local, server
 - Ожидаемый результат: Crop применяется идентично во всех трёх контекстах
 
-**TC-REND-004: Blend mode screen — live vs server**
 - Приоритет: High
 - Тип: Позитивный
 - Предусловия: 2 слоя, blend mode=screen на верхнем
@@ -1748,13 +1728,11 @@ ffmpeg: в PATH
 - Шаги:
 - Ожидаемый результат: Поворот на 45 градусов присутствует в обоих
 
-**TC-REND-006: fontStyle italic — live vs server**
 - Приоритет: High
 - Тип: Позитивный
 - Предусловия: Text-слой с fontStyle='italic'
 - Шаги:
   1. Проверить live preview — курсив
-- Ожидаемый результат: Курсив корректно применяется в обоих контекстах (fontStyle проходит через parseSettings)
 
 - Приоритет: High
 - Тип: Позитивный
@@ -1955,12 +1933,10 @@ ffmpeg: в PATH
   2. GET, PUT, DELETE /api/projects/{foreign_id}
 - Ожидаемый результат: HTTP 404 для всех операций (WHERE userId AND projectId в запросах)
 
-**TC-SEC-005: Прямой доступ к render download без jobId**
 - Приоритет: Medium
 - Тип: Негативный
 - Предусловия: нет
 - Шаги:
-  2. Попробовать path traversal в jobId
 - Ожидаемый результат: HTTP 404 или 400, нет доступа к файловой системе
 
 **TC-SEC-006: Brute force защита (rate limiting)**
@@ -1987,14 +1963,12 @@ ffmpeg: в PATH
 - Предусловия: Авторизован, проект существует
 - Шаги:
   1. Загрузить .exe файл, переименованный в audio.mp3 через POST /api/projects/:id/audio
-- Ожидаемый результат: Файл сохраняется (сервер хранит как есть), но ffmpeg при рендере вернёт ошибку; файл не выполняется
 
 - Приоритет: High
 - Тип: Негативный
 - Предусловия: Два пользователя, у qa+02 есть job
 - Шаги:
   1. Авторизоваться как qa+01
-- Ожидаемый результат: Render endpoint использует optionalAuth — jobId не привязан к userId. Проверить: если возвращает данные — это потенциальная уязвимость (задокументировать)
 
 **TC-SEC-010: settings fieldSize limit (> 50 MB)**
 - Приоритет: Medium
@@ -2010,7 +1984,6 @@ ffmpeg: в PATH
 - Шаги:
   1. Установить effectParams поле в строку `<script>alert(1)</script>` через DevTools (прямое манипулирование state)
   2. Сохранить проект, перезагрузить
-- Ожидаемый результат: Строка отображается буквально (если вообще), скрипт не выполняется; сервер валидирует типы в parseSettings
 
 **TC-SEC-012: Forgot password — enumeration атака**
 - Приоритет: High
@@ -2046,7 +2019,6 @@ ffmpeg: в PATH
 
 - Приоритет: Medium
 - Тип: Позитивный
-- Предусловия: Аудио 3 мин, backend с ffmpeg
 - Шаги:
   2. Измерить время выполнения
 - Ожидаемый результат: Завершается без таймаута, progress монотонно растёт
@@ -2153,7 +2125,6 @@ ffmpeg: в PATH
 
 ### При изменении storage quota/policy
 - [ ] `GET/PUT/POST rollback /api/admin/storage-policy` работают и сохраняют историю версий
-- [ ] `GET /api/storage/me` возвращает корректные агрегаты (`projectMediaBytes`, `renderOutputsBytes`, `reservedRenderBytes`, `%`)
 - [ ] Near-limit предупреждение видно в TopBar и Profile
 - [ ] Upload audio/image/thumbnail блокируются при нехватке места с `STORAGE_QUOTA_EXCEEDED`
 
@@ -2194,9 +2165,7 @@ ffmpeg: в PATH
 1. TC-AUTH-001, TC-AUTH-002, TC-AUTH-003, TC-AUTH-008
 2. TC-PROJ-001, TC-PROJ-002, TC-PROJ-007, TC-PROJ-008
 3. TC-LAY-001, TC-LAY-002, TC-LAY-003
-4. TC-LAY-028, TC-LAY-036 (per-layer audio и timeline через parseSettings)
 5. TC-EXP-001, TC-EXP-004
-6. TC-EFF-021 (effectParams через parseSettings)
 7. TC-REND-001, TC-REND-002, TC-REND-003, TC-REND-008, TC-REND-009, TC-REND-010
 8. TC-SEC-001, TC-SEC-003, TC-SEC-004
 9. TC-API-006, TC-API-007, TC-API-016
@@ -2301,10 +2270,9 @@ TC-REND-006
 Текст в видео не курсивный — отображается как normal
 
 ### Гипотеза о причине
-поле дропалось до передачи в renderer.ts
+поле дропалось до передачи в export worker
 
 ### Рекомендованное исправление
-Добавить в parseSettings() text-блок:
 fontStyle: (l.fontStyle === 'italic' ? 'italic' : 'normal') as 'normal' | 'italic',
 ```
 
@@ -2361,7 +2329,6 @@ fontStyle: (l.fontStyle === 'italic' ? 'italic' : 'normal') as 'normal' | 'itali
 **TC-ADMIN-010: API `/api/storage/me` возвращает usage**
 - Предусловие: авторизованный пользователь с медиа/рендерами.
 - Шаги: вызвать `GET /api/storage/me`.
-- Ожидаемо: есть поля `projectMediaBytes`, `renderOutputsBytes`, `reservedRenderBytes`, `totalBytes`, `usagePercent`, `nearLimit`, `exceeded`.
 
 **TC-ADMIN-011: Near-limit warning в TopBar и Profile**
 - Предусловие: `warnAtPercent` настроен, usage пользователя выше порога и ниже max.
@@ -2373,10 +2340,6 @@ fontStyle: (l.fontStyle === 'italic' ? 'italic' : 'normal') as 'normal' | 'itali
 - Шаги: попытаться загрузить audio/image/thumbnail в проект.
 - Ожидаемо: backend отвечает `429`, `errorCode=STORAGE_QUOTA_EXCEEDED`, файл не сохраняется.
 
-- Предусловие: usage + reserved недостаточны для `estimatedOutputBytes`.
 - Ожидаемо: backend отвечает `429`, `errorCode=STORAGE_QUOTA_EXCEEDED`, job не создаётся в очереди.
 
 **TC-ADMIN-014: Reserved bytes учитываются и освобождаются**
-- Предусловие: запущен один queued/processing render с ненулевым `estimatedOutputBytes`.
-- Шаги: проверить `reservedRenderBytes` через `/api/storage/me`, затем отменить job.
-- Ожидаемо: во время job `reservedRenderBytes > 0`; после отмены/завершения резерв уменьшается.

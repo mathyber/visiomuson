@@ -7,7 +7,6 @@
 
 ## 1. Суть фичи
 
-Новый режим проекта **Timeline Mode** позволяет назначить каждому слою временной интервал (начало / конец). В этом режиме под превью-канвасом появляется отдельная панель-таймлайн, где слои отображаются горизонтальными полосками; их можно тянуть и ресайзить. При рендере (локальном и серверном) слои вне своего интервала не рисуются.
 
 ---
 
@@ -130,7 +129,6 @@ isLayerVisible(layer, currentTimeSeconds):
 | Live preview | `VisualizerEngine.ts` | ✅ |
 | Local recording worker | `VisualizerWorker.ts` | ✅ |
 | Local WebCodecs export | `OfflineRenderWorker.ts` | ✅ |
-| Server video export | `renderer.ts` | ✅ |
 
 `timelineMode` и `startTime`/`endTime` проброшены через все интерфейсы настроек.
 

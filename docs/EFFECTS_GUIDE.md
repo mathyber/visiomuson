@@ -3,7 +3,7 @@
 Эффекты и спектры реализуются в `shared/` и используются во всех средах рендера:
 
 - live preview: `frontend/src/visualizer/VisualizerEngine.ts`
-- preview/recording workers: `frontend/src/visualizer/VisualizerWorker.ts`, `frontend/src/offline/OfflineRenderWorker.ts`
+- preview/recording/export workers: `frontend/src/visualizer/VisualizerWorker.ts`, `frontend/src/offline/OfflineRenderWorker.ts`
 
 
 - `shared/effects/*` и `shared/effects/registry.ts` для `layerType: 'effect'`
@@ -240,7 +240,6 @@ export const EFFECT_REGISTRY = reg({
 - `getState()` — отдаёт JSON-совместимый снимок состояния;
 - `setState()` — восстанавливает снимок состояния.
 
-Сервер использует эти методы для пре-симуляции stateful-эффектов при параллельном рендере.
 
 В `tick()` нельзя обращаться к canvas. Данные вроде `Uint8Array` нужно сериализовать через `Array.from()`.
 
@@ -272,7 +271,6 @@ export const myEffectDefinition = {
 [ ] shared/effects/registry.ts
 ```
 
-Если для `usesSpectrum` понадобились правки в `VisualizerEngine`, workers, backend renderer или `routes.ts`, сначала проверь текущие универсальные ветки рендера: поддержка `effectSpectrumCommon` уже проходит через общую модель слоя.
 
 ## Новый Spectrum Renderer
 

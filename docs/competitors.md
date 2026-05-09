@@ -8,7 +8,6 @@
 
 Веб-приложение для создания музыкальных визуализаций с:
 - Слоями (текст, изображения, эффекты визуализатора)
-- Живым превью + экспортом видео (локально через WebCodecs или серверный рендеринг)
 - Учётными записями и проектами
 - Поддержкой RU/EN
 
@@ -26,7 +25,6 @@
 | **Слои** | Да — текст, изображения, спектр, эффекты |
 | **Уникальное** | Маппинг текста/лирики на аудио, эффекты Glitch/VHS/Fisheye, библиотека стоковых медиа |
 
-**Вывод:** Самый близкий конкурент по функциональности. Бесплатен, без ограничений экспорта — серьёзное давление на ценовую модель. Нет серверного рендеринга (ограничение браузера).
 
 ---
 
@@ -100,26 +98,25 @@
 
 ---
 
-## Сравнительная таблица
+## Comparison
 
-| Продукт | Слои | Серверный рендер | Бесплатно без водяного знака | Макс. качество | Основная ниша |
-|---|---|---|---|---|---|
-| **Visiomuson** | ✅ Да | ✅ Да | — | 4K (сервер) | Музыканты, создатели контента |
-| Vizzy | ✅ Да | ❌ Нет | ✅ Да | 4K браузер | То же |
-| Specterr | ⚠️ Шаблоны | ✅ Да (облако) | ❌ Нет | 1080p+ | Быстрые промо-видео |
-| Renderforest | ⚠️ Шаблоны | ✅ Да | ❌ Нет | 4K (дорого) | Маркетинг/бренды |
-| VEED.io | ✅ Timeline | ✅ Да | ❌ Нет | 1080p+ | Видеоредактор общего назначения |
-| Banger.Show | ✅ 3D-сцены | ✅ Да | ⚠️ Частично | Н/Д | 3D-музыкальные видео |
-| SongRender | ⚠️ Минимальные | ✅ Да | ❌ 7 дней | 1080p | Подкасты/простые клипы |
+| Product | Layers | Free without watermark | Max quality | Niche |
+|---|---|---|---|---|
+| **Visiomuson** | Yes | - | 4K local export | Musicians, content creators |
+| Vizzy | Yes | Yes | 4K browser export | Similar |
+| Specterr | Templates | No | 1080p+ | Fast promo videos |
+| Renderforest | Templates | No | 4K paid | Marketing/brands |
+| VEED.io | Timeline | No | 1080p+ | General video editor |
+| Banger.Show | 3D scenes | Partly | N/A | 3D music videos |
+| SongRender | Minimal | Trial | 1080p | Podcasts/simple clips |
 
 ---
 
-## Выводы для Visiomuson
+## Notes for Visiomuson
 
-1. **Главный прямой конкурент — Vizzy**: бесплатен, без водяного знака, похожий набор функций. Необходимо чёткое отличие по UX или серверным возможностям.
-2. **Серверный рендеринг** — реальное конкурентное преимущество: Vizzy его не имеет, Specterr берёт за это деньги.
-3. **Незанятая ниша**: продвинутый слой-редактор + серверный рендеринг + бесплатная или дешёвая tier — такой комбинации нет ни у кого.
-4. **Рынок растёт**: ~$210M в 2026, +31%/год. Момент для захвата позиций подходящий.
+1. Vizzy remains the closest direct competitor: free, no watermark, similar feature set.
+2. Differentiation should focus on UX, flexible layers, and reliable local export.
+3. The market is growing, so a focused browser-first product still has room.
 
 ---
 

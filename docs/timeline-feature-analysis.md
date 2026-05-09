@@ -81,11 +81,8 @@
 Таймлайн — это ещё одно поле в `Layer`, которое надо пробросить через **все 7 мест** из CLAUDE.md:
 
 - `client.ts` — интерфейс Layer
-- `backend/render/types.ts` — серверный Layer
-- `backend/render/routes.ts` — `parseSettings()` **← самая частая ловушка**
 - `VisualizerEngine.ts` — лайв-превью
 - `VisualizerWorker.ts` — локальная запись
-- `renderer.ts` — серверный экспорт
 - `OfflineRenderWorker.ts` — WebCodecs экспорт
 
 В рендерере логика будет: на каждом кадре проверять `currentTime` против `layer.startTime` /
@@ -112,13 +109,6 @@ segments: [{ start: 10, end: 20 }, { start: 40, end: 55 }]
 В лайв-превью (`VisualizerEngine`) это легко — RAF-цикл и так проверяет время.
 Но надо убедиться что `currentTime` прокидывается в движок на каждом кадре — сейчас
 он может приходить только через аудио-события.
-
-### Экспорт на сервере
-
-Серверный рендерер (`renderer.ts`) итерирует кадры по FPS. Ему нужно знать `currentTime`
-каждого кадра. Сейчас это уже есть (рендер идёт от 0 до конца трека). Добавить
-проверку `layer.startTime <= frameTime <= layer.endTime` — тривиально, если поле дошло
-через `parseSettings()`.
 
 ### Синхронизация таймлайн-UI с PlayerBar
 

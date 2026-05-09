@@ -1,4 +1,4 @@
-export type ExportFileType = 'server' | 'local' | 'recording';
+export type ExportFileType = 'local' | 'recording';
 const DEFAULT_BRAND_SUFFIX = 'VISIOMUSON';
 
 function pad2(value: number): string {

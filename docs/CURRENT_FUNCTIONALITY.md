@@ -29,8 +29,6 @@ Visiomuson — веб-приложение для создания аудиор�
 - Название проекта (редактируемое)
 - Кнопки: New, Save, Load
 - Список проектов (dropdown с удалением)
-- Индикатор активного рендера в шапке (server/local)
-- Popover по клику на индикатор: прогресс, очередь, cancel server job, предупреждение для local render
 - Кнопки auth: Login / Register / Logout
 - Выбор темы: `standard`, `light`, `blue`, `ultra-black`
 - Выбор языка: `EN` / `RU`
@@ -92,7 +90,6 @@ Visiomuson — веб-приложение для создания аудиор�
 - Валидация email и пароля (min 8 символов)
 
 ### 2.7 ExportPanel
-- Переключатель режима: "On This Device" / "Via Server"
 - Настройки разрешения, FPS, качества
 - Чекбокс "Remove watermark"
 - Подсказка о блокировке запуска нового экспорта
@@ -112,13 +109,10 @@ Visiomuson — веб-приложение для создания аудиор�
 ### 2.10 App `/app` tabs
 - `Мои проекты` (`projects`)
 - `My audio` / `Мои аудио` (`my-audio`, ключ `tabMyAudio`)
-- `Рендеры` (`renders`)
 - `Профиль` (`profile`)
 
 Админ-панель: отдельный маршрут **`/admin`** (только `role = admin`), не вкладка внутри `/app`.
 
-### 2.11 Renders page (`/app?tab=renders`)
-- Список активных (`queued`/`processing`) и готовых (`done + hasOutput`) рендеров пользователя
 - Компактные карточки: миниатюра слева, метаданные и действия справа
 - Плейсхолдер с иконкой для рендеров без миниатюры
 - Для активных: статус + progress bar
@@ -132,8 +126,6 @@ Visiomuson — веб-приложение для создания аудиор�
 - Отображение суммарного объёма: `used / max`
 - Детализация по категориям:
   - Project media (audio, images, project thumbnails)
-  - Rendered files (output MP4 + render thumbnails)
-  - Reserved for queued renders (зарезервированный объём)
 - Предупреждение near-limit и отдельное сообщение при exceeded
 
 ---
@@ -399,28 +391,6 @@ Visiomuson — веб-приложение для создания аудиор�
 - Прогресс: frames encoded
 - Всё на устройстве, без сервера
 
-- Работает в любом браузере
-- Загружает аудио + настройки на сервер
-- Необязательный export range: поля `От` / `До`
-- Формат ввода диапазона: `m:ss`, `h:mm:ss` или просто секунды
-- Пустое `От` = с начала трека; пустое `До` = до конца трека
-- Backend нормализует диапазон под frame grid текущего FPS и сохраняет уже нормализованные `renderStartSec` / `renderEndSec` в job settings
-- Preflight, storage estimate и duration summary считаются по длительности выбранного диапазона, а не по длине всего трека
-- Audio в итоговом MP4 mux'ится только для выбранного диапазона
-- `timelineMode` при export продолжает работать по абсолютному времени исходного трека, а не по локальному времени куска
-  - frontend получает coarse capabilities через `GET /api/config`
-  - backend сам считает финальный preflight по длительности выбранного диапазона (или всего трека, если range не задан) + настройкам рендера
-  - preflight используется как advisory-сигнал (warning), а не как отдельная блокировка постановки job в очередь
-- Web API ставит job в БД (`queued`)
-- Прогресс: polling API (`queuePosition` если в очереди)
-- Чекбокс "Remove watermark" (требует auth)
-- Перед постановкой job оценивается размер будущего output (`estimatedOutputBytes`) и резервируется в user quota
-- При нехватке доступного места backend возвращает `429` + `errorCode: STORAGE_QUOTA_EXCEEDED` (новый рендер не ставится в очередь)
-- Зарезервированный объём снимается автоматически после завершения/ошибки/отмены job; фактически занятый объём пересчитывается по output/thumbnail
-- История и файлы доступны на странице `/app?tab=renders`
-- Для каждого готового рендера может быть thumbnail (small jpeg)
-- TTL хранения output-файлов: до 24 часов после завершения
-
 ### 8.4 Битрейты по умолчанию
 | Разрешение | high | ultra |
 |---|---|---|
@@ -482,11 +452,6 @@ Visiomuson — веб-приложение для создания аудиор�
 | Endpoint | Метод | Описание |
 |---|---|---|
 | `/` | POST | создать задание рендера (multipart: `audio`, `settings`, optional `projectId`) |
-| `/:jobId` | GET | статус (queued/processing/done/error/cancelled, 0–100%, queuePosition) |
-| `/:jobId/download` | GET | скачать готовое видео |
-| `/:jobId/thumbnail` | GET | скачать миниатюру рендера (jpeg) |
-| `/:jobId/output` | DELETE | удалить output-файл рендера (без удаления job записи) |
-| `/:jobId` | DELETE | отменить задание |
 
 ### Admin (`/api/admin/*`, требует `auth + role=admin`)
 | Endpoint | Метод | Описание |
@@ -498,18 +463,15 @@ Visiomuson — веб-приложение для создания аудиор�
 | `/storage-policy/rollback` | POST | откат storage policy по `historyId` |
 | `/users/:userId/storage/recalculate` | POST | форс-пересчёт storage usage пользователя |
 | `/backup/request` | POST | отправить одноразовый код подтверждения backup на email админа |
-| `/backup/create` | POST | создать backup snapshot (`db.sqlite + uploads`, без `outputs`) по коду |
 
 ### Storage (`/api/storage/*`, требует auth)
 | Endpoint | Метод | Описание |
 |---|---|---|
-| `/me` | GET | текущее usage пользователя (`total`, `projectMedia`, `renderOutputs`, `reserved`, `%`, nearLimit/exceeded) |
 
 ### Прочее
 | Endpoint | Описание |
 |---|---|
 | `GET /api/health` | `{ ok: true }` |
-| `GET /api/readiness` | readiness-проверки: DB, writable dirs, ffmpeg, worker heartbeat |
 
 ### Security headers (backend)
 - `X-Content-Type-Options: nosniff`
@@ -605,7 +567,6 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 | `users` | id, email, passwordHash, role, banPermanent, bannedUntil, emailVerified, verification/reset fields, createdAt |
 | `projects` | id, userId, isDemoProject, name, settings (JSON), audioPath, audioFileName, thumbnailPath, createdAt, updatedAt |
 | `storagePolicy` + `storagePolicyHistory` | активная storage policy + история версий (rollback) |
-| `userStorageStats` | агрегированные байты пользователя: projectMedia, renderOutputs, total, updated/recalculated |
 
 ---
 
@@ -620,7 +581,6 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 - Добавлены временные и вечные баны пользователя.
 - Для admin добавлен маршрут **`/admin`** со списком пользователей, баном (время/навсегда), разбаном и удалением пользователя.
 - Для admin добавлена секция управления storage policy: `maxStorageBytesPerUser` + `warnAtPercent`, история версий и rollback.
-- Для admin добавлена секция backup: запрос OTP-кода на email и ручной запуск backup snapshot (`db.sqlite + uploads`, без `outputs`).
 - В поле storage policy (bytes) в UI показывается подсказка перевода введённого значения в `GB` и `MB`.
 - Для admin нет bypass-режима рендера: действуют те же ограничения policy, что и для остальных пользователей.
 

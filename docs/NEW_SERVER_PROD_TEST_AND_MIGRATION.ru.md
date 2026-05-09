@@ -10,7 +10,6 @@
 2. `test` на `https://test.visiomuson.com`.
 3. Оба окружения деплоятся из GitHub.
 4. `prod` восстанавливается из админского бэкапа, созданного во вкладке «Бэкапы».
-5. Старые server-render артефакты (`outputs`, worker, ffmpeg-настройки) не переносятся и не настраиваются.
 
 Важно: секреты из старого `.env`, которые уже были отправлены в чат или куда-то вставлялись руками, считаются скомпрометированными. После запуска нужно заменить `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` и `SMTP_PASS`.
 
@@ -196,7 +195,6 @@ ls -lah
 
 ```text
 UPLOADS_DIR=/opt/visiomuson/data/uploads
-OUTPUTS_DIR=/opt/visiomuson/data/outputs
 DB_PATH=/opt/visiomuson/data/db.sqlite
 ```
 
@@ -212,12 +210,6 @@ test db:      /opt/visiomuson/test/data/db.sqlite
 В новом `.env` не добавлять:
 
 ```text
-OUTPUTS_DIR
-FFMPEG_PATH
-RENDER_WORKER_CONCURRENCY
-MAX_RENDER_*
-MAX_QUEUED_RENDER_JOBS_PER_USER
-MAX_PROCESSING_RENDER_JOBS_PER_USER
 ```
 
 Создать prod `.env`:
@@ -254,8 +246,6 @@ SMTP_FROM=visiomuson <noreply@mail.visiomuson.com>
 ALERTS_ENABLED=true
 ALERTS_POLL_MS=60000
 ALERTS_COOLDOWN_MS=900000
-ALERTS_QUEUE_STUCK_MS=600000
-ALERTS_PROCESSING_STUCK_MS=1800000
 ```
 
 Сгенерировать JWT-секреты:
@@ -301,8 +291,6 @@ SMTP_FROM=visiomuson <noreply@mail.visiomuson.com>
 ALERTS_ENABLED=false
 ALERTS_POLL_MS=60000
 ALERTS_COOLDOWN_MS=900000
-ALERTS_QUEUE_STUCK_MS=600000
-ALERTS_PROCESSING_STUCK_MS=1800000
 ```
 
 Сгенерировать отдельные JWT-секреты для test:
@@ -844,7 +832,6 @@ du -sh /opt/visiomuson/test/data
 5. `prod` восстановлен из свежего админ-бэкапа.
 6. `prod` БД проходит `pragma integrity_check;` со значением `ok`.
 7. `uploads` восстановлены в `/opt/visiomuson/prod/data/uploads`.
-8. `outputs` не переносились.
 9. `curl http://127.0.0.1:43119/api/readiness` проходит.
 10. `curl http://127.0.0.1:43129/api/readiness` проходит.
 11. `https://visiomuson.com/api/readiness` проходит после DNS/SSL.

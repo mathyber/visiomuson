@@ -327,7 +327,6 @@ const tunedData = typeof spectrumParams.spectrumFloorCut === 'number'
 SPECTRUM_RENDERERS[layer.spectrumStyle].draw(ctx, tunedData, width, height, palette, spectrumParams);
 ```
 
-### Серверная sanitization
 
 Изменить:
 
@@ -443,9 +442,7 @@ if (l.layerType === 'spectrum') {
 renderSpectrumLayer(ctx, layer, audioData, width, height)
 ```
 
-Если возможно, положить его в shared-утилиту, совместимую с browser/server canvas types.
 
-### Шаг 6. Обновить server parse settings
 
 Изменить:
 

@@ -126,7 +126,7 @@ export class FireEffect extends BaseEffect {
     }
   }
 
-  /** Advance fire simulation state without drawing — for server pre-simulation. */
+  /** Advance fire simulation state without drawing for local export preroll. */
   tick(data: AudioData, width: number, height: number, _palette: string[]): void {
     if (!this.cells) {
       // Initialize cells only (no offscreen canvas needed for state simulation)

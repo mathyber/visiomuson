@@ -1,6 +1,5 @@
 export type ExportResolution = 'screen' | '720p' | '1080p' | '1440p' | '4k';
 export type RecordFps = 30 | 60;
-export type ServerExportFps = 30 | 60 | 120;
 export type RecordQuality = 'auto' | 'high' | 'ultra';
 
 export const RESOLUTION_HEIGHTS: Partial<Record<ExportResolution, number>> = {

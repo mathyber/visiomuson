@@ -26,11 +26,11 @@
 
 ```bash
 sudo apt update
-sudo apt install -y curl ca-certificates gnupg git ffmpeg sqlite3 nginx certbot python3-certbot-nginx
+sudo apt install -y curl ca-certificates gnupg git sqlite3 nginx certbot python3-certbot-nginx
 curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
 sudo apt install -y nodejs
 
-sudo mkdir -p /opt/visiomuson/{app,bin,data/{uploads,outputs,backups}}
+sudo mkdir -p /opt/visiomuson/{app,bin,data/{uploads,backups}}
 sudo chown -R deploy:deploy /opt/visiomuson
 ```
 
@@ -342,10 +342,8 @@ chmod +x /opt/visiomuson/bin/backup-db-lite.sh
 Причина: запуск через `npm exec/npx` в systemd + битый кэш.  
 Фикс: в проде не использовать `tsx` сервисом; запускать `node dist`.
 
-4. `readiness: ffmpeg ENOENT`  
 Фикс:
 ```bash
-sudo apt install -y ffmpeg
 sudo systemctl restart visiomuson-web@deploy visiomuson-worker@deploy
 ```
 

@@ -86,7 +86,6 @@ export async function createAdminBackupSnapshot(initiatedByUserId: string): Prom
       createdAt,
       initiatedByUserId,
       includes: ['db.sqlite', 'uploads/'],
-      excludes: ['outputs/'],
       dbPath: dbBackupPath,
       uploadsPath: uploadsTargetDir,
       dbBytes: dbStat.size,

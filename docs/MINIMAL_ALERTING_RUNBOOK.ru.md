@@ -8,10 +8,6 @@
 
 1. `readiness` деградацию:
    - DB недоступна
-   - `uploads`/`outputs` недоступны на запись
-   - `ffmpeg` недоступен
-   - слишком старый `queued` job
-   - слишком старый `processing` job
 
 При восстановлении отправляется отдельное письмо `... recovered`.
 
@@ -29,8 +25,6 @@
 ALERTS_ENABLED=true
 ALERTS_POLL_MS=60000
 ALERTS_COOLDOWN_MS=900000
-ALERTS_QUEUE_STUCK_MS=600000
-ALERTS_PROCESSING_STUCK_MS=1800000
 ```
 
 Важно: для отправки нужен рабочий SMTP/Resend конфиг (`SMTP_*`).

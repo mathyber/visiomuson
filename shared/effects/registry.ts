@@ -34,9 +34,8 @@ export type { Bias, EffectDefinition, L10n, ParamDef, ParamSchema } from './defi
  * Everything else is derived automatically:
  *   - EffectName union type
  *   - effectInstances / createEffectInstance
- *   - Backend validation list (routes.ts)
  *   - /api/config effects list (index.ts)
- *   - STATEFUL_EFFECT_NAMES for server pre-simulation (worker.ts)
+ *   - STATEFUL_EFFECT_NAMES for local export preroll
  *   - UI effect picker with icons, labels, audio biasing (Sidebar/EffectPickerModal)
  */
 function reg<const T extends Record<string, EffectDefinition>>(r: T): { [K in keyof T]: EffectDefinition } {
@@ -77,7 +76,7 @@ export function getEffectNamesForRole(role: 'user' | 'admin' | null | undefined)
   return effectNames.filter((name) => !EFFECT_REGISTRY[name].adminOnly);
 }
 
-/** Effects with internal state that need pre-simulation on the server. */
+/** Effects with internal state that need local export preroll. */
 export const STATEFUL_EFFECT_NAMES: ReadonlySet<EffectName> = new Set(
   effectNames.filter((name) => EFFECT_REGISTRY[name].stateful),
 );

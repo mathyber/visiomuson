@@ -1,6 +1,6 @@
 const BEAT_HISTORY_SIZE = 43;
-// Lower than the server's 1.3 because AnalyserNode smoothingTimeConstant=0.8
-// attenuates kick peaks by ~10–20%, so a threshold of 1.3 misses most real beats.
+// Tuned for AnalyserNode smoothingTimeConstant=0.8, which attenuates kick peaks
+// by ~10-20%; higher thresholds miss most real beats.
 const BEAT_THRESHOLD_MULTIPLIER = 1.15;
 const MIN_BEAT_INTERVAL_MS = 250;
 const BPM_HISTORY_SIZE = 8;
@@ -44,8 +44,8 @@ export class BeatDetector {
     this.historyIndex++;
 
     const averageEnergy = this.computeAverage();
-    // Mirror the server's warmup guard: don't fire beats until the history
-    // is fully populated, so the threshold is calibrated from real signal levels.
+    // Don't fire beats until the history is fully populated, so the threshold is
+    // calibrated from real signal levels.
     // kickFlux gate rejects sustained bass lines that trip the energy threshold
     // without a sharp onset (real kicks always produce a detectable flux spike).
     const isBeat =

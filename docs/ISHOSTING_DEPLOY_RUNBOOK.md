@@ -15,7 +15,6 @@ After this runbook:
 
 ## 1. Recommended VPS for this project
 
-For current architecture (CPU-heavy FFmpeg + canvas):
 
 1. Minimum stable start: `4 CPU / 8 GB RAM / 100+ GB SSD`.
 2. Comfortable: `6 CPU / 16 GB RAM / 120+ GB SSD`.
@@ -33,12 +32,11 @@ Run as sudo user:
 
 ```bash
 sudo apt update && sudo apt upgrade -y
-sudo apt install -y git curl ca-certificates gnupg nginx certbot python3-certbot-nginx ffmpeg sqlite3 ufw build-essential
+sudo apt install -y git curl ca-certificates gnupg nginx certbot python3-certbot-nginx sqlite3 ufw build-essential
 curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
 sudo apt install -y nodejs
 node -v
 npm -v
-ffmpeg -version | head -n 1
 ```
 
 Firewall:

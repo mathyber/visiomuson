@@ -68,16 +68,14 @@
   - `{ permanent: true }` — вечный бан
   - `{ clear: true }` — снять бан
 - `DELETE /api/admin/users/:userId` — удалить пользователя
-- `POST /api/admin/render-policy/rollback` — откат к одной из последних конфигураций (`historyId`)
 - `GET /api/admin/storage-policy` — получить текущую storage policy + env caps + историю
 - `PUT /api/admin/storage-policy` — сохранить изменённую storage policy (явно по кнопке Save)
 - `POST /api/admin/storage-policy/rollback` — откат к одной из последних конфигураций (`historyId`)
 - `POST /api/admin/users/:userId/storage/recalculate` — принудительно пересчитать storage usage пользователя
 - `POST /api/admin/backup/request` — отправить одноразовый код подтверждения на email админа
-- `POST /api/admin/backup/create` — создать snapshot backup (`db.sqlite + uploads`, без `outputs`) по 6-значному коду
 - `GET /api/admin/backup/:backupId/download` — скачать backup как `tar.gz` архив (требует admin-авторизацию)
 
-## 5. Render/Storage Policy и ограничения
+## 5. Storage Policy и ограничения
 
 Актуальная модель:
 

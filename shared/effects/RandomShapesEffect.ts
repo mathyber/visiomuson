@@ -57,7 +57,7 @@ export class RandomShapesEffect extends BaseEffect {
   private shapes: ShapeBlob[] = [];
   private seed = toUint32(DEFAULT_SEED);
   private rng = this.seed;
-  /** Fractional spawns — kept in state for server pre-sim parity. */
+  /** Fractional spawns kept in state so preroll and drawing stay in sync. */
   private spawnCredit = 0;
 
   private rand(): number {

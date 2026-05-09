@@ -188,7 +188,6 @@ Shape layer рендерится как объектный слой, анало�
 - `VisualizerEngine`
 - `VisualizerWorker`
 - `OfflineRenderWorker`
-- backend renderer
 
 ### 6.3. Repeat-режим
 
@@ -391,7 +390,6 @@ UI должен быть условным и коротким. Нельзя по
 
 - пользователь может создать новый shape-layer из UI
 - shape-layer сохраняется в проект и корректно восстанавливается
-- preview, local export и backend render дают визуально одинаковый результат
 - доступны режимы `fill`, `stroke`, `fill+stroke`
 - доступны минимум 4 фигуры: `rect`, `ellipse`, `line`, `polygon`
 - доступен режим `single`

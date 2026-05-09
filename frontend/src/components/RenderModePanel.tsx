@@ -2,7 +2,7 @@ import VideoSettingsControls from './VideoSettingsControls.js';
 import LabeledToggle from './LabeledToggle.js';
 import { useT } from '../i18n/index.js';
 
-export type RenderPhase = 'idle' | 'queued' | 'rendering' | 'done' | 'error';
+export type RenderPhase = 'idle' | 'rendering' | 'done' | 'error';
 type QualityOption<Q extends string> = {
   value: Q;
   label: string;
@@ -58,7 +58,7 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
   phase,
 }: Props<R, F, Q>) {
   const { t } = useT();
-  const settingsDisabled = controlsDisabled ?? (phase === 'rendering' || phase === 'queued');
+  const settingsDisabled = controlsDisabled ?? phase === 'rendering';
 
   return (
     <>
@@ -125,7 +125,7 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
             {bitrateHint}
           </p>
         )}
-        {phase !== 'rendering' && phase !== 'queued' && (
+        {phase !== 'rendering' && (
            <button className="btn-right" onClick={onExport} disabled={disabled}>
             {exportLabel}
            </button>

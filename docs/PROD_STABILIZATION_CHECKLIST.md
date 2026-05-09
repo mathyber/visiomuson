@@ -47,7 +47,6 @@
   - нет обязательного smoke/regression прогона перед релизом
 - Что сделать:
   - добавить `test`, `test:e2e`, `test:smoke`
-  - покрыть auth, projects, render routes, queue recovery, TTL cleanup
   - вынести auth e2e из ad-hoc скрипта в воспроизводимый CI-friendly сценарий
 
 ### 4. Закрепить процесс миграций БД как обязательный deploy-шаг
@@ -67,7 +66,6 @@
   - проверки восстановления
   - retention policy
 - Что сделать:
-  - зафиксировать manual backup policy для solo-режима (без `outputs`)
   - фиксированный retention (например: 5 последних архивов)
   - добавить защищённую ручную admin-операцию backup (OTP на email + одноразовый код + audit trail)
   - документированный restore runbook + минимум один реальный restore drill report
@@ -111,7 +109,6 @@
 - Нет общих ограничений на:
   - объем файлов на пользователя
   - количество проектов/jobs
-  - общий рост `uploads` и `outputs`
 - Что сделать:
   - per-user quota
   - cleanup abandoned uploads
@@ -248,7 +245,6 @@
 - Неделя 2 (выполнено):
   - Inline-миграции убраны из `backend/src/db/client.ts`
   - Добавлен SQL-migrations раннер и отдельная команда `npm --prefix backend run migrate`
-  - Добавлен readiness endpoint: `GET /api/readiness` (DB, writable dirs, ffmpeg, worker heartbeat)
   - Добавлена валидация image uploads (MIME/extension/size, ограничение 10MB, политика SVG)
 - Неделя 3 (частично выполнено):
   - Добавлены per-user quotas:
@@ -269,7 +265,6 @@
 
 2. Тестовый контур
    - Добавить команды `test`, `test:e2e`, `test:smoke`.
-   - Покрыть минимум: auth, projects, render API, queue recovery, TTL cleanup.
 
 3. Миграции БД
    - Убрать inline SQL-миграции из рантайма.
@@ -277,11 +272,9 @@
    - Описать rollback-процедуру.
 
 4. Readiness и защитные ограничения
-   - Добавить readiness endpoint: DB, writable directories, ffmpeg, worker loop.
    - Добавить валидацию image upload (MIME/extension/size + политика SVG).
    - Ввести базовые квоты и лимиты на тяжелые рендеры.
 
-5. Надежность рендер-очереди
    - Ввести retry policy.
    - Добавить dead-letter/quarantine для регулярно падающих jobs.
    - Вернуть клиенту операционные коды ошибок и явные причины фейла.
@@ -302,7 +295,6 @@
    - Поддержка: мониторинг доставляемости, ротация секретов, периодическая e2e-проверка auth email flows.
 
 2. Backup/restore в реальной среде
-   - Статус: частично реализовано (есть admin manual backup endpoint с email OTP и snapshot `db + uploads`, без `outputs`).
    - Зафиксировать manual backup policy (solo-friendly) + фиксированный retention.
    - Провести и задокументировать реальный restore drill.
    - Критерии закрытия: см. `docs/BACKUP_RETENTION_AND_RESTORE_DRILL.ru.md`.

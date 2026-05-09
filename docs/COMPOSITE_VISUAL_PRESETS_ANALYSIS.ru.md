@@ -205,7 +205,6 @@ Admin exporter можно развить в два режима:
 
 - live preview;
 - offline renderer;
-- backend segmented render;
 
 Если composite содержит stateful child, composite renderer тоже должен считаться stateful. Его state должен включать state каждого child:
 
@@ -215,7 +214,6 @@ type CompositeState = {
 };
 ```
 
-Иначе серверный segmented render может дать разрывы между сегментами.
 
 ### 4. Preview renderer
 
@@ -279,16 +277,6 @@ bindings: {
 - лимит children;
 - предупреждения в render preflight;
 - возможно `previewQuality` для карточек модалки.
-
-### 3. Stateful render на сервере
-
-Это главный риск.
-
-
-- включить composite в pre-simulation;
-- уметь получить/set state composite-а;
-- учитывать child states при сегментации.
-
 
 ### 4. Несовпадение frontend/backend
 
@@ -397,7 +385,6 @@ Child-level timeline внутри composite лучше не поддержива
 
 - `getState` / `setState` для composite renderer;
 - child state map;
-- поддержку в server pre-simulation;
 - complexity cost.
 
 ### Шаг 4. Admin exporter
@@ -457,7 +444,6 @@ neonReactor: {
 - Не поддерживать image children до решения asset packaging.
 - Не позволять child timeline внутри одного composite layer.
 - Не смешивать child params с top-level params без binding layer.
-- Не добавлять stateful effects, пока server pre-simulation не умеет composite state.
 - Не называть все composite "spectrum"; часть должна быть `effect`.
 
 ## Итог

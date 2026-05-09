@@ -38,7 +38,6 @@ musiclights/
 │   ├── layers/layerFactories.ts   # Фабрики слоёв (effect/image/text/shape)
 │   ├── offline/OfflineRenderWorker.ts  # WebCodecs экспорт
 │   ├── pages/                     # Страницы роутера (`/app` — `app/tabs.ts`: projects, my-audio, renders, profile; `/admin` — отдельно)
-│   ├── render/exportOptions.ts    # Типы и битрейты export/record
 │   ├── visualizer/
 │   │   ├── VisualizerEngine.ts    # RAF рендеринг (main thread)
 │   │   ├── VisualizerWorker.ts    # Web Worker рендеринг (запись)
@@ -49,13 +48,6 @@ musiclights/
 │   ├── index.ts                   # Fastify, регистрация роутов
 │   ├── auth/                      # JWT, хэши паролей, верификация email
 │   ├── projects/                  # CRUD проектов
-│   └── render/
-│       ├── types.ts               # Серверный Layer интерфейс
-│       ├── routes.ts              # HTTP handlers + parseSettings() ← ЛОВУШКА
-│       ├── renderer.ts            # Skia рендеринг кадров
-│       ├── analyzer.ts            # FFT анализ аудио на сервере
-│       ├── worker.ts              # Выполнение рендера (Skia + FFmpeg)
-│       └── fonts.ts               # Регистрация шрифтов (GlobalFonts)
 │
 └── shared/
     ├── effects/
@@ -111,18 +103,13 @@ Frontend проксирует `/api/*` на `:43119` через Vite proxy.
 
 ---
 
-## Render Runtime Architecture (2026-04-07)
 
 
 - `backend web`:
   - отдаёт статус/список jobs/скачивание
   - не выполняет тяжёлый рендер
   - читает очередь из БД
-  - берёт `queued` jobs, переводит в `processing`
-  - запускает рендер в child-process
-  - пишет `progress/status/error/outputPath` в БД
 
-Это убирает зависимость от in-memory queue в web-процессе и делает jobs восстанавливаемыми после перезапуска.
 
 ---
 
@@ -135,9 +122,7 @@ Frontend проксирует `/api/*` на `:43119` через Vite proxy.
    - не использует preflight как жёсткий стоп: это advisory-подсказка до отправки запроса
 
 2. **Backend**
-   - после загрузки multipart-а сам определяет длительность аудио через `ffmpeg -i`
    - если в export заданы `От` / `До`, сначала нормализует диапазон через `shared/renderRange.ts`, затем считает preflight и итоговую длительность уже по выбранному куску
-   - считает тот же preflight на сервере (результат сейчас **не используется** для отказа в постановке job — см. комментарий в `routes.ts`: preflight advisory)
 
 ### Где лежит логика
 
@@ -162,53 +147,6 @@ complexityScore =
 
 Где:
 
-- `durationSec` — длительность аудио или выбранного export range, если заданы `От` / `До`
-- `fps` — выбранный FPS
-- `width * height` — целевое разрешение
-- `qualityMultiplier`:
-  - `high` / `auto` → `1`
-  - `ultra` → `4`
-- `layerMultiplier` — штраф за большое число видимых слоёв сверх базового порога
-- `statefulEffectPenalty` — дополнительный множитель, если есть stateful effects (`fire`, `colorsmoke`, `tunnelribbons`, и т.п.), потому что они дороже по warmup/state handling
-
-Отдельно есть правило для `120 fps`:
-
-- preflight может показывать warning для тяжёлых комбинаций, но это не отдельный backend-stop
-
-### Что такое server tier
-
-Preflight не раскрывает наружу реальные параметры машины. Вместо этого backend переводит реальный сервер в один из **укрупнённых tier**:
-
-- `baseline`
-- `standard`
-- `high`
-
-Каждому tier соответствует набор безопасных лимитов:
-
-- разрешён ли `120 fps` (policy hint)
-- какой `maxRecommendedFps`
-- при каком `complexityScore` начинать warning
-- какие рекомендации действуют для `120 fps`
-
-По умолчанию tier определяется из ресурсов машины (`os.totalmem()`, `availableParallelism()`), но в production его можно зафиксировать через env:
-
-```bash
-```
-
-Это нужно, чтобы:
-
-- не светить наружу реальный объём RAM/CPU
-- не привязывать публичный контракт к конкретному железу
-- при необходимости держать политику консервативнее реальных ресурсов
-
-### Почему capabilities можно отдавать клиенту
-
-Клиент получает только **policy-level limits**, а не hardware telemetry. Из `GET /api/config` нельзя узнать:
-
-- сколько у сервера RAM
-- сколько CPU/ядер
-- текущую загрузку
-- лимиты контейнера/cgroup
 
 Можно узнать только то, какие render-конфигурации приложение **разрешает** или **не рекомендует**. Это безопасный контракт уровня продукта, а не уровня инфраструктуры.
 
@@ -218,11 +156,9 @@ Preflight не раскрывает наружу реальные парамет
 - общего давления по памяти от нескольких параллельных job
 - рестарта worker-процесса
 - внешних лимитов хостинга
-- багов в FFmpeg / child-process / renderer
 
 Но после введения preflight система должна гораздо реже доходить до сценария:
 
-`retry -> retry -> SIGKILL -> QUARANTINED_MAX_RETRIES`
 
 ---
 
@@ -235,9 +171,7 @@ Preflight не раскрывает наружу реальные парамет
 | **Live preview** | `frontend/src/visualizer/VisualizerEngine.ts` | `CanvasRenderingContext2D` | RAF на main thread |
 | **Локальная запись** | `frontend/src/visualizer/VisualizerWorker.ts` | `OffscreenCanvasRenderingContext2D` | Web Worker |
 
-Есть ещё четвёртый — **`frontend/src/offline/OfflineRenderWorker.ts`** — WebCodecs экспорт (Chrome 94+, без сервера).
 
-**Ключевое следствие:** если что-то работает в превью, но ломается в экспорте — искать нужно в `routes.ts` или `renderer.ts`. Если работает в браузере, но не на сервере — скорее всего шрифт не зарегистрирован.
 
 ---
 
@@ -288,7 +222,6 @@ if (l.layerType === 'text') {
 **Типы эффектов:**
 
 - **Stateless** — только метод `draw()`. Чистая функция `(AudioData, ctx) → void`.
-- **Stateful** — плюс методы `tick()`, `getState()`, `setState()`. Нужны для частиц и персистентных анимаций. Сервер использует их для предварительной симуляции, чтобы не было "швов" между чанками рендера.
 
 **Параметры эффекта:** если в записи реестра есть поле `params` со схемой — UI автоматически генерирует слайдеры/переключатели/колорпикеры. Ничего руками не надо.
 
@@ -392,21 +325,13 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 
 `POST /` — создать задание (multipart: `audio`, `settings`, optional `projectId`)
-`GET /:jobId` — статус (`queued`/`processing`/`done`/`error`/`cancelled`, прогресс 0–100%, `errorCode`, `retryCount`)
-`GET /:jobId/download` — скачать MP4
-`GET /:jobId/thumbnail` — скачать миниатюру рендера (jpeg)
-`DELETE /:jobId/output` — удалить только output-файл (job остаётся в истории)
-`DELETE /:jobId` — отменить queued/processing job
 
 Ограничения и надежность:
-- На уровне воркера включены retry + quarantine:
-  - после исчерпания попыток job переводится в `error` с `errorCode: QUARANTINED_MAX_RETRIES`
 
 ### Прочее
 
 `GET /api/config` — список палитр и эффектов
 `GET /api/health` — `{ ok: true }`
-`GET /api/readiness` — readiness-проверки (DB, writable dirs, ffmpeg, worker heartbeat)
 
 ---
 
@@ -414,7 +339,6 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 Ниже перечислены места, которые при беглом прочтении кода кажутся странными, но имеют причину.
 
-### 1. `parseSettings()` реконструирует каждое поле вручную
 
 
 **Выглядит как:** излишняя многословность — можно было сделать `{ ...l }`.
@@ -427,7 +351,6 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 ### 2. Три (четыре) независимые копии рендер-логики
 
-**Где:** `VisualizerEngine`, `VisualizerWorker`, `OfflineRenderWorker`, `renderer.ts`
 
 **Выглядит как:** нарушение DRY, потенциальный рассинхрон.
 
@@ -459,7 +382,6 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 ### 5. `imageDataUrl` — и base64 и URL одновременно
 
-**Где:** `Layer.imageDataUrl` в типах, обработка в `renderer.ts`
 
 **Выглядит как:** поле должно содержать одно — либо data URL, либо путь к файлу, но не оба.
 
@@ -474,9 +396,7 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 **Выглядит как:** всё ещё высокий уровень связности, но уже не "всё в одном".
 
 **Статус на май 2026:** из `App.tsx` уже вынесены:
-- `useRenderAndRecording` — серверный экспорт, локальный export, recording toggle и сборка `renderSettings`
 - `useVisualHistory` — debounced snapshots, `isDirty`, `undo/redo`, reset после внешней загрузки состояния
-- `render/exportOptions.ts` — типы `ExportResolution`/`RecordFps` и таблицы битрейтов/разрешений
 - `layers/layerFactories.ts` — фабрики `createDefaultEffectLayer` и `createLayerByType` (включая `shape`)
 
 **Причина остаточной сложности:** аудио/рендер/UI по-прежнему сильно связаны по времени и side effects. Следующий безопасный шаг — выделять группами (routing/project loading, autosave/history, layer mutations), не ломая синхронизацию с worker и audio engine.
@@ -499,8 +419,6 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 - Слои: `effect`, `image`, `text`, `shape`, `spectrum` — с трансформами, crop, blend mode (где применимо)
 - В реестре **16** эффектов (`shared/effects/registry.ts`); для обычного пользователя в пикере **13** (без `adminOnly`: `testeffect`, `audiofields`, `renderdiagnostics`); 6 встроенных палитр + custom palette
 - 4 темы UI, 2 языка (EN/RU, ~540 ключей в `i18n/index.tsx`)
-- Живой превью (RAF), локальный WebM-экспорт (WebCodecs), серверный MP4-экспорт
-- Страница `/app?tab=renders`: история рендеров, скачивание, удаление файла, срок хранения
 - Undo/Redo (50 шагов), autosave, drag-and-drop сортировка слоёв
 - Hotkeys: Space, F, R, Ctrl+Z, Ctrl+S
 
@@ -522,7 +440,6 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 ## Деплой
 
-**Нагрузка:** CPU-bound (Skia + FFmpeg). GPU не помогает.
 
 - Минимум: 4 vCPU, 8 GB RAM
 - Комфортно: 8 vCPU, 16 GB RAM (3–4 параллельных рендера)
@@ -531,7 +448,6 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 **Чеклист:**
 
 1. SQLite-файл на персистентном томе
-2. `data/outputs/` очищается по TTL (24 часа после завершения рендера)
 3. Env vars: `JWT_SECRET`, `JWT_REFRESH_SECRET`, `ALLOWED_ORIGINS`, `SMTP_*`
 4. Nginx reverse proxy + SSL
 5. PM2 или systemd для перезапуска
@@ -541,16 +457,7 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 ## Частые вопросы
 
-**Видео из сервера выглядит иначе, чем превью в браузере?**
-→ Поле слоя, скорее всего, не добавлено в `parseSettings()` (`routes.ts`) — оно теряется до рендерера.
 
-**Текст рендерится нормально в браузере, но на сервере — квадратики?**
-
-**Эффект со швами на стыке чанков при серверном рендере?**
-→ Реализовать `tick()`, `getState()`, `setState()` и пометить `stateful: true` в реестре.
-
-**Слой теряется при серверном экспорте, но виден в превью?**
-→ Скорее всего не добавлено поле в `parseSettings()`. Реже — не используется в `renderer.ts`.
 
 **`GlobalFonts.registerFromData` не работает?**
 → Метода нет в установленной версии. Использовать `GlobalFonts.register(Buffer, familyName)`.
