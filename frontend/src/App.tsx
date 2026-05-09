@@ -88,6 +88,11 @@ export default function App() {
   const loadedUrlRef = useRef<string | null>(null);   // URL for server-loaded project audio
   const loadedUrlTrackNameRef = useRef<string>('');
   const pendingAudioUploadRef = useRef<File | null>(null);
+  const audioUploadInFlightRef = useRef<{
+    projectId: string;
+    file: File;
+    promise: ReturnType<typeof api.projects.uploadAudio>;
+  } | null>(null);
   const demoAudioUrl = useRef<string | null>(null);
   /** Bumped when starting a project `loadUrl` so stale loads do not clear `isProjectAudioLoading` or overwrite UI. */
   const projectAudioLoadGenerationRef = useRef(0);
@@ -367,6 +372,7 @@ export default function App() {
       loadedUrlRef.current = null;
       loadedUrlTrackNameRef.current = '';
       pendingAudioUploadRef.current = file;
+      audioUploadInFlightRef.current = null;
       setPendingAccountAudioAssetId(null);
       markDirty();
       demoAudioUrl.current = null;
@@ -1046,6 +1052,25 @@ export default function App() {
 
   const uploadInlineImages = useInlineImageUpload(api.projects.uploadImage);
 
+  const uploadPendingProjectAudio = useCallback((projectId: string, file: File) => {
+    const existingUpload = audioUploadInFlightRef.current;
+    if (existingUpload && existingUpload.projectId === projectId && existingUpload.file === file) {
+      return existingUpload.promise;
+    }
+
+    const promise = api.projects.uploadAudio(projectId, file);
+    audioUploadInFlightRef.current = { projectId, file, promise };
+
+    const clearUpload = () => {
+      if (audioUploadInFlightRef.current?.promise === promise) {
+        audioUploadInFlightRef.current = null;
+      }
+    };
+    promise.then(clearUpload, clearUpload);
+
+    return promise;
+  }, []);
+
   const handleProjectSave = useCallback(async (name: string, options?: { awaitThumbnail?: boolean }): Promise<Project | null> => {
     if (!user) {
       showToast(t('loginToSave'));
@@ -1089,8 +1114,11 @@ export default function App() {
     const project = await ensureProjectForSave(effectiveName, baseSettings);
     let uploadAudioPatch: Partial<Project> = {};
     if (pendingAudioUploadRef.current) {
-      const up = await api.projects.uploadAudio(project.id, pendingAudioUploadRef.current);
-      pendingAudioUploadRef.current = null;
+      const pendingFile = pendingAudioUploadRef.current;
+      const up = await uploadPendingProjectAudio(project.id, pendingFile);
+      if (pendingAudioUploadRef.current === pendingFile) {
+        pendingAudioUploadRef.current = null;
+      }
       uploadAudioPatch = {
         audioFileName: up.audioFileName,
         ...(up.audioAssetId ? { audioAssetId: up.audioAssetId } : {}),
@@ -1128,7 +1156,7 @@ export default function App() {
       await thumbnailUpload;
     }
     return updated;
-  }, [user, buildProjectSettings, ensureProjectForSave, uploadInlineImages, showToast, t, markPristine, pendingAccountAudioAssetId, currentProject, aspectRatio]);
+  }, [user, buildProjectSettings, ensureProjectForSave, uploadPendingProjectAudio, uploadInlineImages, showToast, t, markPristine, pendingAccountAudioAssetId, currentProject, aspectRatio]);
 
   const handleCreateLayerTemplate = useCallback(async () => {
     if (!user || user.role !== 'admin') return;
