@@ -2650,7 +2650,7 @@ select:focus {
 
 /* Collapsible body */
 .layer-body {
-  padding: 6px 8px 8px;
+  padding: 6px 0;
   border-top: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -2658,13 +2658,8 @@ select:focus {
 }
 
 .layer-specific-section {
-  padding-bottom: 6px;
+  padding: 2px 6px 6px 6px;
   border-bottom: 1px solid var(--border);
-}
-
-.layer-body .sb-section {
-  padding-right: 0;
-  padding-left: 0;
 }
 
 .layer-transform {
