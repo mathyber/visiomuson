@@ -378,6 +378,12 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
 
+function isStructuredCloneError(err: unknown): boolean {
+  if (err instanceof DOMException && err.name === 'DataCloneError') return true;
+  const message = err instanceof Error ? err.message : String(err);
+  return /can ?not be cloned|could not be cloned|DataCloneError/i.test(message);
+}
+
 /**
  * Estimate the size of the final video file (video bitrate × duration / 8 plus
  * a small audio overhead). Used for the disk-quota check and for the UI hint.
@@ -680,43 +686,112 @@ async function runOfflineRender(
     void cleanup(true).then(() => cbs.onError(e.message ?? 'Worker error'));
   };
 
-  // Ship the init message with all transferables.
-  const transfer: Transferable[] = [offCanvas, audioLeft.buffer];
-  if (audioLeft !== audioRight) transfer.push(audioRight.buffer);
-  for (const p of preloadedBitmaps) transfer.push(p.bitmap);
+  const buildInitMessage = (
+    fileHandle: FileSystemFileHandle | null,
+    bitmaps: PreloadedBitmap[],
+  ) => ({
+    type: 'init' as const,
+    canvas: offCanvas,
+    width: settings.width,
+    height: settings.height,
+    fps: settings.fps,
+    startFrame: range.startFrame,
+    totalFrames: range.totalFrames,
+    audioLeft,
+    audioRight,
+    audioSampleRate: TARGET_SR,
+    audioChannels: Math.max(1, audioChannels),
+    audioStartSample,
+    audioEndSample,
+    beatMinLevel: settings.beatMinLevel,
+    layers: settings.layers,
+    transform: settings.transform,
+    backgroundColor: settings.backgroundColor,
+    sensitivity: settings.sensitivity,
+    smoothing: settings.smoothing,
+    removeWatermark: settings.removeWatermark ?? false,
+    timelineMode: settings.timelineMode ?? false,
+    videoBitrate: settings.videoBitrate,
+    format: exportFormat,
+    encoderCodec: mp4Codecs.useMp4 ? mp4Codecs.encoderCodec : undefined,
+    mp4MuxerCodec: mp4Codecs.useMp4 ? mp4Codecs.muxerCodec : undefined,
+    fileHandle,
+    preloadedBitmaps: bitmaps,
+  });
 
-  worker.postMessage(
-    {
-      type: 'init',
-      canvas: offCanvas,
-      width: settings.width,
-      height: settings.height,
-      fps: settings.fps,
-      startFrame: range.startFrame,
-      totalFrames: range.totalFrames,
-      audioLeft,
-      audioRight,
-      audioSampleRate: TARGET_SR,
-      audioChannels: Math.max(1, audioChannels),
-      audioStartSample,
-      audioEndSample,
-      beatMinLevel: settings.beatMinLevel,
-      layers: settings.layers,
-      transform: settings.transform,
-      backgroundColor: settings.backgroundColor,
-      sensitivity: settings.sensitivity,
-      smoothing: settings.smoothing,
-      removeWatermark: settings.removeWatermark ?? false,
-      timelineMode: settings.timelineMode ?? false,
-      videoBitrate: settings.videoBitrate,
-      format: exportFormat,
-      encoderCodec: mp4Codecs.useMp4 ? mp4Codecs.encoderCodec : undefined,
-      mp4MuxerCodec: mp4Codecs.useMp4 ? mp4Codecs.muxerCodec : undefined,
-      fileHandle: outputHandle,
-      preloadedBitmaps,
-    },
-    transfer,
-  );
+  const buildTransferList = (bitmaps: PreloadedBitmap[]): Transferable[] => {
+    const transfer: Transferable[] = [offCanvas, audioLeft.buffer];
+    if (audioLeft !== audioRight) transfer.push(audioRight.buffer);
+    for (const p of bitmaps) transfer.push(p.bitmap);
+    return transfer;
+  };
+
+  const postInit = (fileHandle: FileSystemFileHandle | null, bitmaps: PreloadedBitmap[]) => {
+    worker.postMessage(buildInitMessage(fileHandle, bitmaps), buildTransferList(bitmaps));
+  };
+
+  let initPosted = false;
+  try {
+    postInit(outputHandle, preloadedBitmaps);
+    initPosted = true;
+  } catch (err) {
+    if (!isStructuredCloneError(err)) {
+      await cleanup(true);
+      throw err;
+    }
+
+    // WebKit/iOS can expose OPFS or File System Access handles but reject
+    // cloning them into a worker. Fall back to the worker's in-memory muxer.
+    if (outputHandle) {
+      cbs.onWarning?.('This browser cannot stream the export to a file from a worker. Falling back to a browser download.');
+      if (opfs) {
+        await deleteOpfsFile(opfs.root, opfsFileName);
+        opfs = null;
+        opfsFileName = '';
+      }
+      outputHandle = null;
+      outputMode = 'memory';
+      try {
+        postInit(null, preloadedBitmaps);
+        initPosted = true;
+      } catch (retryErr) {
+        if (!isStructuredCloneError(retryErr)) {
+          await cleanup(true);
+          throw retryErr;
+        }
+        for (const p of preloadedBitmaps) p.bitmap.close();
+        try {
+          postInit(null, []);
+          initPosted = true;
+        } catch (finalErr) {
+          if (isStructuredCloneError(finalErr)) {
+            await cleanup(true);
+            throw new Error('This browser cannot start the local export worker because one of the required render objects is not transferable.');
+          }
+          await cleanup(true);
+          throw finalErr;
+        }
+      }
+    } else {
+      for (const p of preloadedBitmaps) p.bitmap.close();
+      try {
+        postInit(null, []);
+        initPosted = true;
+      } catch (retryErr) {
+        if (isStructuredCloneError(retryErr)) {
+          await cleanup(true);
+          throw new Error('This browser cannot start the local export worker because one of the required render objects is not transferable.');
+        }
+        await cleanup(true);
+        throw retryErr;
+      }
+    }
+  }
+
+  if (!initPosted) {
+    await cleanup(true);
+    throw new Error('This browser cannot start the local export worker.');
+  }
 
   // If cancellation was requested before init reached the worker, push the
   // cancel message right after init.
