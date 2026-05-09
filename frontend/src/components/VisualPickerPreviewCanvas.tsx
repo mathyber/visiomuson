@@ -25,6 +25,8 @@ interface Props<T extends string> {
   className?: string;
   animated?: boolean;
   sensitivity?: number;
+  staticFrameCount?: number;
+  staticFrameStepSec?: number;
 }
 
 export default function VisualPickerPreviewCanvas<T extends string>({
@@ -37,6 +39,8 @@ export default function VisualPickerPreviewCanvas<T extends string>({
   className,
   animated = false,
   sensitivity,
+  staticFrameCount = 1,
+  staticFrameStepSec = 1 / 30,
 }: Props<T>) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -80,7 +84,11 @@ export default function VisualPickerPreviewCanvas<T extends string>({
     };
 
     if (!animated) {
-      drawFrame(VISUAL_PREVIEW_STATIC_T);
+      const count = Math.max(1, Math.min(90, Math.round(staticFrameCount)));
+      const step = Math.max(1 / 240, Math.min(0.2, staticFrameStepSec));
+      for (let i = 0; i < count; i += 1) {
+        drawFrame(VISUAL_PREVIEW_STATIC_T + i * step);
+      }
       return () => {
         cancelled = true;
         cancelAnimationFrame(rafRef.current);
@@ -100,7 +108,7 @@ export default function VisualPickerPreviewCanvas<T extends string>({
       cancelled = true;
       cancelAnimationFrame(rafRef.current);
     };
-  }, [animated, bias, height, palette, sensitivity, width]);
+  }, [animated, bias, height, palette, sensitivity, staticFrameCount, staticFrameStepSec, width]);
 
   return <canvas ref={canvasRef} width={width} height={height} className={className} />;
 }

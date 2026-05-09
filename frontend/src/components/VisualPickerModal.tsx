@@ -33,6 +33,7 @@ function PickerCard<T extends string>({
   sensitivity?: number;
 }) {
   const [hovered, setHovered] = useState(false);
+  const needsSparsePreviewWarmup = item === 'randomshapes' || item === 'laserbeams' || item === 'paletteblink';
 
   return (
     <button
@@ -51,6 +52,8 @@ function PickerCard<T extends string>({
         height={CARD_H}
         animated={hovered}
         sensitivity={sensitivity}
+        staticFrameCount={needsSparsePreviewWarmup ? 24 : 1}
+        staticFrameStepSec={1 / 24}
         className="effect-card-canvas"
       />
       <span className="effect-card-label">{label}</span>

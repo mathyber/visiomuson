@@ -83,6 +83,7 @@ function PickerLayerThumbnail({ layer }: { layer: Layer }) {
   }
 
   const effectName = (layer.effect ?? 'waveform') as EffectName;
+  const needsSparsePreviewWarmup = effectName === 'randomshapes' || effectName === 'laserbeams' || effectName === 'paletteblink';
   return (
     <div className="layer-real-thumbnail" aria-hidden="true">
       <VisualPickerPreviewCanvas
@@ -92,6 +93,8 @@ function PickerLayerThumbnail({ layer }: { layer: Layer }) {
         createRenderer={(name) => createEffectInstance(name, `layer-thumbnail:${layer.id}:${name}`)}
         width={THUMB_W}
         height={THUMB_H}
+        staticFrameCount={needsSparsePreviewWarmup ? 24 : 1}
+        staticFrameStepSec={1 / 24}
         className="layer-real-thumbnail-canvas"
       />
     </div>
