@@ -391,12 +391,14 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
     const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
     const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
     const hasCrop = cl > 0 || cr > 0 || ct > 0 || cb > 0;
+    const pulseAfterWarp = !!(warpActive && layer.pulse && layer.layerType === 'image');
     const pulseNeedsPrecomposite =
       layer.layerType === 'image'
         ? hasCrop || isImageClipMaskActive(layer)
         : hasCrop;
     const needsPulseCrop = !!(
       layer.pulse
+      && !pulseAfterWarp
       && pulseNeedsPrecomposite
       && (layer.layerType === 'image' || layer.layerType === 'text' || layer.text !== undefined)
     );
@@ -405,7 +407,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
       || layer.layerType === 'text'
       || layer.text !== undefined
       || layer.layerType === 'shape';
-    const applyGenericPulse = !!(layer.pulse && !needsPulseCrop && !usesBuiltinPulse);
+    const applyGenericPulse = !!(layer.pulse && !pulseAfterWarp && !needsPulseCrop && !usesBuiltinPulse);
 
     if (hasCrop && !needsPulseCrop) {
       renderCtx.beginPath();
@@ -490,7 +492,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         if (isImageClipMaskActive(layer)) {
           applyImageShapeClip(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData);
         }
-        const pulseScale = computePulseScale(layerData, layer.pulseIntensity ?? 0.3, layer.pulse);
+        const pulseScale = computePulseScale(layerData, layer.pulseIntensity ?? 0.3, pulseAfterWarp ? false : layer.pulse);
         const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, LW, lh, layer.fit);
         const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
         if (pulseScale !== 1) {
@@ -531,6 +533,14 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         targetCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
       }
       applyLayerTransform(targetCtx as unknown as Ctx2D, layer, LW, lh, currentTimeSec);
+      if (pulseAfterWarp) {
+        const pulseScale = computePulseScale(layerData, layer.pulseIntensity ?? 0.3, true);
+        if (pulseScale !== 1) {
+          targetCtx.translate(LW / 2, lh / 2);
+          targetCtx.scale(pulseScale, pulseScale);
+          targetCtx.translate(-LW / 2, -lh / 2);
+        }
+      }
       drawWarpedCanvas(targetCtx as unknown as Ctx2D, warpCanvas!, layer.warp, LW, lh);
       targetCtx.restore();
     }
