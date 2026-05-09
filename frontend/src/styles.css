@@ -5289,10 +5289,13 @@ p.demo-projects-empty {
 
 .lt__labels-axis {
   display: flex;
+  align-items: stretch;
+  overflow: hidden;
 }
 
 .lt__collapse-btn,
-.lt__follow-btn {
+.lt__follow-btn,
+.lt__zoom-btn {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -5316,11 +5319,34 @@ p.demo-projects-empty {
 }
 
 .lt__follow-btn {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 22px;
   height: 100%;
   background: none;
   border: none;
   transition: color 0.15s, background 0.15s;
+}
+
+.lt__zoom-controls {
+  flex: 0 0 44px;
+  display: grid;
+  grid-template-columns: repeat(2, 22px);
+  border-right: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.04));
+}
+
+.lt__zoom-btn {
+  width: 22px;
+  min-width: 22px;
+  height: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  border-right: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.04));
+  transition: color 0.15s, background 0.15s, opacity 0.15s;
+}
+
+.lt__zoom-btn:last-child {
+  border-right: none;
 }
 
 .lt__collapse-btn:hover {
@@ -5328,13 +5354,19 @@ p.demo-projects-empty {
   color: var(--accent);
 }
 
-.lt__follow-btn:hover {
+.lt__follow-btn:hover,
+.lt__zoom-btn:hover:not(:disabled) {
   color: var(--accent);
   background: var(--surface2);
 }
 
 .lt__follow-btn--active {
   color: var(--accent);
+}
+
+.lt__zoom-btn:disabled {
+  cursor: default;
+  opacity: 0.35;
 }
 
 .lt__labels-body {

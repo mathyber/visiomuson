@@ -1,5 +1,5 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
-import { ChevronDown, ChevronUp, LocateFixed, LocateOff } from 'lucide-react';
+import { ChevronDown, ChevronUp, LocateFixed, LocateOff, Minus, Plus } from 'lucide-react';
 import type { Layer } from '../api/client.js';
 import { EFFECT_REGISTRY, type EffectName } from '@shared/effects/registry.js';
 import { DEFAULT_SPECTRUM_STYLE, SPECTRUM_REGISTRY, type SpectrumStyle } from '@shared/spectrum/registry.js';
@@ -13,6 +13,9 @@ const MAX_VISIBLE_ROWS = 8;
 const RESIZE_HANDLE_H = 5;
 const SNAP_PX = 8; // pixel threshold for snapping
 const MIN_PANEL_H = ROW_HEIGHT + AXIS_HEIGHT + SCROLLBAR_H + 2;
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 50;
+const ZOOM_STEP = 1.25;
 
 const LS_COLLAPSED = 'timeline-collapsed';
 const LS_HEIGHT    = 'timeline-height';
@@ -22,6 +25,10 @@ function formatTime(secs: number): string {
   const m = Math.floor(secs / 60);
   const s = Math.floor(secs % 60);
   return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function clampZoom(value: number): number {
+  return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, value));
 }
 
 interface Props {
@@ -175,6 +182,37 @@ export default function LayerTimeline({
   const effectiveDurationRef = useRef(effectiveDuration);
   useEffect(() => { effectiveDurationRef.current = effectiveDuration; }, [effectiveDuration]);
 
+  const setZoomAroundViewportCenter = useCallback((nextZoomValue: number) => {
+    const container = scrollRef.current;
+    const oldZoom = zoomRef.current;
+    const newZoom = clampZoom(nextZoomValue);
+    if (newZoom === oldZoom) return;
+
+    const dur = effectiveDurationRef.current;
+    const tw = trackAreaWidthRef.current;
+    const centerX = container
+      ? container.scrollLeft + container.clientWidth / 2
+      : (tw * oldZoom) / 2;
+    const timePivot = (centerX / (tw * oldZoom)) * dur;
+
+    zoomRef.current = newZoom;
+    setZoom(newZoom);
+
+    if (!container) return;
+    requestAnimationFrame(() => {
+      const newX = (timePivot / dur) * (tw * newZoom);
+      container.scrollLeft = Math.max(0, newX - container.clientWidth / 2);
+    });
+  }, []);
+
+  const handleZoomOut = useCallback(() => {
+    setZoomAroundViewportCenter(zoomRef.current / ZOOM_STEP);
+  }, [setZoomAroundViewportCenter]);
+
+  const handleZoomIn = useCallback(() => {
+    setZoomAroundViewportCenter(zoomRef.current * ZOOM_STEP);
+  }, [setZoomAroundViewportCenter]);
+
   useEffect(() => {
     const container = scrollRef.current;
     if (!container) return;
@@ -198,7 +236,8 @@ export default function LayerTimeline({
       const timePivot = (mouseX / (tw * zoomRef.current)) * dur;
 
       const factor = Math.pow(0.999, e.deltaY);
-      const newZoom = Math.max(1, Math.min(50, zoomRef.current * factor));
+      const newZoom = clampZoom(zoomRef.current * factor);
+      zoomRef.current = newZoom;
       setZoom(newZoom);
 
       requestAnimationFrame(() => {
@@ -360,6 +399,7 @@ export default function LayerTimeline({
       {/* Main panel */}
       <div className="lt" style={collapsed ? undefined : { height: panelH + AXIS_HEIGHT }}>
         <button
+          type="button"
           className="lt__collapse-btn"
           onClick={toggleCollapsed}
           title={collapsed ? t('showTimeline') : t('hideTimeline')}
@@ -369,12 +409,33 @@ export default function LayerTimeline({
         <div className="lt__labels">
           <div className="lt__labels-axis">
             <button
+              type="button"
               className={`lt__follow-btn${followPlayhead ? ' lt__follow-btn--active' : ''}`}
               onClick={toggleFollowPlayhead}
               title={t('followPlayhead')}
             >
               {followPlayhead ? <LocateFixed size={11} /> : <LocateOff size={11} />}
             </button>
+                        <div className="lt__zoom-controls" aria-label={t('timelineZoom')}>
+              <button
+                type="button"
+                className="lt__zoom-btn"
+                onClick={handleZoomOut}
+                title={t('timelineZoomOut')}
+                disabled={zoom <= MIN_ZOOM}
+              >
+                <Minus size={9} />
+              </button>
+              <button
+                type="button"
+                className="lt__zoom-btn"
+                onClick={handleZoomIn}
+                title={t('timelineZoomIn')}
+                disabled={zoom >= MAX_ZOOM}
+              >
+                <Plus size={9} />
+              </button>
+            </div>
           </div>
           <div ref={labelsBodyRef} className="lt__labels-body" style={collapsed ? { display: 'none' } : undefined}>
             {displayLayers.map((layer) => (
