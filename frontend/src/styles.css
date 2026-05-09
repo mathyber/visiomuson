@@ -813,9 +813,6 @@ body {
   .topbar-project-name-input {
     width: calc(100vw - 160px) !important;
   }
-  .topbar-right {
-    /* margin-left: calc(100vw - 307px) !important; */
-  }
   #player-bar, .account-audio-player-bar {
     display: flex;
     justify-content: start;

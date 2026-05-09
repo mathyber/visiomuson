@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useClickOutside } from '../hooks/useClickOutside.js';
-import { LogIn, LogOut, Settings, HelpCircle, ChevronDown, User, Shield } from 'lucide-react';
+import { LogIn, LogOut, Settings, HelpCircle, User, Shield } from 'lucide-react';
 import { isLang, langObjects, useT } from '../i18n/index.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { THEMES, useTheme, type Theme } from '../theme.js';
