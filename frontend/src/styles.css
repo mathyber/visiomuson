@@ -790,6 +790,32 @@ body {
 }
 
 @media (max-width: 500px) {
+  #topbar {
+    height: auto !important;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding-top: 5px;
+    padding-bottom: 5px;
+    gap: 2px;
+  }
+  .topbar-project-name-wrap:not(:has(.topbar-project-name-input)) {
+    order: 10;
+    width: 100%;
+  }
+  .topbar-sep {
+    display: none;
+  }
+  .topbar-project-name-wrap:has(.topbar-project-name-input) {
+    position: absolute;
+    left: 140px;
+    top: 32px
+  }
+  .topbar-project-name-input {
+    width: calc(100vw - 160px) !important;
+  }
+  .topbar-right {
+    /* margin-left: calc(100vw - 307px) !important; */
+  }
   #player-bar, .account-audio-player-bar {
     display: flex;
     justify-content: start;
