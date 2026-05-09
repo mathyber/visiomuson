@@ -40,11 +40,6 @@ export default function ImageLayerEditor({
         style={{ display: 'none' }}
         onChange={onImageFileInputChange}
       />
-      {activeLayer.imageDataUrl && (
-        <div className="sb-image-preview-wrap">
-          <img src={activeLayer.imageDataUrl} alt={activeLayer.imageName ?? ''} className="sb-image-preview" />
-        </div>
-      )}
       <button
         type="button"
         className="btn-full sb-upload-label"

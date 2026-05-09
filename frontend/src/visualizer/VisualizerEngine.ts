@@ -17,6 +17,7 @@ import {
 import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, resolveTextFrame, resolveTextLineHeight, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerWarpActive, drawWarpedCanvas } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
+import { makeStaticVisualPreviewAudioData } from './previewFakeAudio.js';
 
 export class VisualizerEngine {
   private canvas: HTMLCanvasElement;
@@ -598,7 +599,7 @@ export class VisualizerEngine {
     // (layers go there without global transform), then blit with global transform.
     const mid = new OffscreenCanvas(THUMB_W, THUMB_H);
     const mCtx = mid.getContext('2d')!;
-    const data = makeDemoAudioData();
+    const data = makeStaticVisualPreviewAudioData();
     mCtx.fillStyle = this.backgroundColor;
     mCtx.fillRect(0, 0, THUMB_W, THUMB_H);
 
@@ -676,57 +677,3 @@ function thumbnailPixelsForAspect(aspectRatio: string, maxLongEdge = 480): { w: 
   return { w: Math.max(1, Math.round(maxLongEdge * rw / rh)), h: maxLongEdge };
 }
 
-function makeDemoAudioData(): AudioData {
-  const frequencies = new Float32Array(1024);
-  for (let i = 0; i < 1024; i++) {
-    // Bass-heavy curve with some mid presence and high rolloff
-    const norm = i / 1024;
-    const bass = Math.exp(-norm * 6) * 0.85;
-    const mid = Math.exp(-Math.pow((norm - 0.18) * 8, 2)) * 0.55;
-    const peaks = Math.sin(i / 4.5) * 0.12 * Math.exp(-norm * 3);
-    frequencies[i] = Math.max(0, Math.min(1, bass + mid + peaks));
-  }
-  const waveform = new Float32Array(1024);
-  for (let i = 0; i < 1024; i++) {
-    waveform[i] = Math.sin(i / 8) * 0.5 + Math.sin(i / 3.3) * 0.2;
-  }
-  const octaveBands = new Float32Array(30);
-  // Simulate 1/3 octave bands with bass-heavy profile (like real music)
-  for (let i = 0; i < 30; i++) {
-    const norm = i / 30;
-    // Bass-heavy exponential decay + some mid presence
-    const bass = Math.exp(-norm * 5) * 0.85;
-    const mid = Math.exp(-Math.pow((norm - 0.2) * 6, 2)) * 0.45;
-    const treble = Math.exp(-Math.pow((norm - 0.7) * 4, 2)) * 0.25;
-    const noise = Math.sin(i * 0.5) * 0.08 * Math.exp(-norm * 3);
-    octaveBands[i] = Math.max(0, Math.min(1, bass + mid + treble + noise));
-  }
-  return {
-    frequencies, waveform, octaveBands,
-    bass: 0.72, mid: 0.48, treble: 0.22,
-    subBass: 0.65, presence: 0.38, air: 0.15,
-    energy: 0.62, energySmoothed: 0.58,
-    spectralCentroid: 0.22, spectralFlux: 0.4,
-    isBeat: false, bpm: 128, beatStrength: 0,
-    timeSinceLastBeat: 300, beatPhase: 0.5,
-    deltaTime: 1 / 30,
-    onsetStrength: 0.3, kick: 0.6, snare: 0.3, hat: 0.15,
-    beatConfidence: 0.8, tempoStability: 0.9, transientRate: 0.3,
-    pitchHz: 0, pitchClass: -1, pitchConfidence: 0,
-    tonalRatio: 0.6, noiseRatio: 0.4,
-    spectralRolloff: 0.35, spectralRolloffHz: 3500,
-    spectralFlatness: 0.3, spectralSpread: 0.25,
-    spectralSkewness: 0.5, spectralKurtosis: 2.0,
-    crestFactor: 4, loudnessDb: -14, dynamicRangeDb: 12,
-    energySlope: 0,
-    novelty: 0.2,
-    feltImpact: 0.42,
-    feltHit: false,
-    feltHitStrength: 0,
-    rawImpact: 0.28,
-    impactFloor: 0.12,
-    impactPeak: 0.5,
-    impactEventCandidate: 0.18,
-    freshAttack: 0.16,
-  };
-}
