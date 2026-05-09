@@ -5454,6 +5454,7 @@ p.demo-projects-empty {
   cursor: grab;
   overflow: hidden;
   user-select: none;
+  touch-action: none;
 }
 
 .lt__block--active {
@@ -5467,6 +5468,7 @@ p.demo-projects-empty {
   height: 100%;
   cursor: ew-resize;
   background: rgba(255, 255, 255, 0.2);
+  touch-action: none;
 }
 
 .lt__block-handle--left {
@@ -5502,6 +5504,7 @@ p.demo-projects-empty {
   display: flex;
   align-items: center;
   justify-content: center;
+  touch-action: none;
 }
 
 .lt__playhead-handle-line {

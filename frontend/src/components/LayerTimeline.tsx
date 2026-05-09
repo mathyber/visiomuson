@@ -214,24 +214,27 @@ export default function LayerTimeline({
   // Playhead drag
   const playheadDragging = useRef(false);
 
-  const handlePlayheadMouseDown = useCallback((e: React.MouseEvent) => {
+  const handlePlayheadPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     playheadDragging.current = true;
     const container = scrollRef.current!;
 
-    const onMove = (ev: MouseEvent) => {
+    const onMove = (ev: PointerEvent) => {
       const rect = container.getBoundingClientRect();
       const x = ev.clientX - rect.left + container.scrollLeft;
       onSeek(Math.max(0, Math.min(effectiveDuration, xToTime(x))));
     };
     const onUp = () => {
       playheadDragging.current = false;
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   }, [xToTime, effectiveDuration, onSeek]);
 
   // Click on track to seek
@@ -247,12 +250,13 @@ export default function LayerTimeline({
   type DragTarget = 'start' | 'end' | 'move';
 
   const startBlockDrag = useCallback((
-    e: React.MouseEvent,
+    e: React.PointerEvent<HTMLDivElement>,
     layer: Layer,
     target: DragTarget,
   ) => {
     e.preventDefault();
     e.stopPropagation();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     onLayerSelect(layer.id);
 
     const startX = e.clientX;
@@ -285,7 +289,7 @@ export default function LayerTimeline({
       return best;
     };
 
-    const onMove = (ev: MouseEvent) => {
+    const onMove = (ev: PointerEvent) => {
       const dx = ev.clientX - startX;
       const dt = xToTime(dx);
 
@@ -309,11 +313,13 @@ export default function LayerTimeline({
       }
     };
     const onUp = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   }, [xToTime, effectiveDuration, trackAreaWidth, layers, onLayerSelect, onLayerChange]);
 
   // Time axis tick marks
@@ -422,10 +428,10 @@ export default function LayerTimeline({
                       className={`lt__block${isActive ? ' lt__block--active' : ''}`}
                       style={{ left: x, width: w }}
                       draggable={false}
-                      onMouseDown={(e) => startBlockDrag(e, layer, 'move')}
+                      onPointerDown={(e) => startBlockDrag(e, layer, 'move')}
                     >
-                      <div className="lt__block-handle lt__block-handle--left"  onMouseDown={(e) => startBlockDrag(e, layer, 'start')} />
-                      <div className="lt__block-handle lt__block-handle--right" onMouseDown={(e) => startBlockDrag(e, layer, 'end')} />
+                      <div className="lt__block-handle lt__block-handle--left"  onPointerDown={(e) => startBlockDrag(e, layer, 'start')} />
+                      <div className="lt__block-handle lt__block-handle--right" onPointerDown={(e) => startBlockDrag(e, layer, 'end')} />
                     </div>
                   </div>
                 );
@@ -433,7 +439,7 @@ export default function LayerTimeline({
             </div>
 
             <div className="lt__playhead" style={{ left: playheadX }}>
-              <div className="lt__playhead-handle" draggable={false} onMouseDown={handlePlayheadMouseDown}>
+              <div className="lt__playhead-handle" draggable={false} onPointerDown={handlePlayheadPointerDown}>
                 <div className="lt__playhead-handle-line" />
               </div>
             </div>
