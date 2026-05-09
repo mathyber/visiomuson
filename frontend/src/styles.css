@@ -1034,6 +1034,10 @@ body {
   flex: 1 1 0;
 }
 
+.scroll-pane--bottom .layer-body {
+  padding-top: 0;
+}
+
 .layers-divider {
   flex-shrink: 0;
   height: 5px;
@@ -1075,12 +1079,24 @@ body {
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: 10px 12px;
+  padding: 12px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.layer-specific-header {
+  display: flex;
+}
+
+.layer-specific-header .sb-label {
+  margin: auto 10px;
+  max-width: 174px;
+  white-space: pre-wrap;
+  overflow: hidden;
+  text-overflow: initial;
 }
 
 .layers-bottom-type {
@@ -3549,13 +3565,6 @@ a.account-audio-pill--link:hover {
   object-fit: cover;
   border-radius: 4px;
   display: block;
-}
-
-/* ── Image upload label ── */
-.sb-upload-label {
-  cursor: pointer;
-  display: block;
-  text-align: center;
 }
 
 /* ── Font family preview ── */

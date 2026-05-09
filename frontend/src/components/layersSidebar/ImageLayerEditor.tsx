@@ -5,6 +5,7 @@ import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
 import Loader from '../Loader.js';
 import ImageClipMaskEditor from './ImageClipMaskEditor.js';
+import { Upload } from 'lucide-react';
 
 const IMAGE_FIT_OPTIONS = [
   { value: 'contain', labelKey: 'fitContain' },
@@ -42,13 +43,16 @@ export default function ImageLayerEditor({
       />
       <button
         type="button"
-        className="btn-full sb-upload-label"
+        className="btn-full"
         disabled={isImageProcessing}
         onClick={() => fileInputRef.current?.click()}
       >
         {isImageProcessing
           ? <Loader compact label={t('loading')} />
-          : (activeLayer.imageName ?? t('uploadImage'))}
+          : <>
+            <Upload size={13}/>
+            {t('uploadImage')}
+            </>}
       </button>
       {showImageCompressedNote && <div className="image-compress-note">{t('imageCompressed')}</div>}
       <SidebarSection title={t('imageDisplay')}>

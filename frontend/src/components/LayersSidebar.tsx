@@ -20,7 +20,6 @@ import ImageLayerPanel from './layersSidebar/ImageLayerPanel.js';
 import ShapeLayerPanel from './layersSidebar/ShapeLayerPanel.js';
 import EffectLayerPanel from './layersSidebar/EffectLayerPanel.js';
 import SpectrumLayerPanel from './layersSidebar/SpectrumLayerPanel.js';
-import { getLayerDisplayName, getLayerTypeLabel } from './layersSidebar/layerPresentation.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 
@@ -167,6 +166,8 @@ function LayersSidebar({
     globalSensitivity,
     globalSmoothing,
     onLayerChange,
+    effectLayerPreviewData, 
+    spectrumStylePreviewData
   } : null;
 
   return (
@@ -205,14 +206,6 @@ function LayersSidebar({
       <div className="layers-divider" onPointerDown={handleDividerPointerDown} />
 
       <div className="scroll-pane scroll-pane--bottom">
-        <div className="layers-bottom-header">
-          {activeLayer && (
-            <span className="layers-bottom-type">{getLayerTypeLabel(activeLayer, t)}</span>
-          )}
-          <span className="sb-label">
-            {activeLayer ? getLayerDisplayName(activeLayer, t, lang, effectLayerPreviewData, spectrumStylePreviewData, 24) : '—'}
-          </span>
-        </div>
         {activeLayer ? (
           {
             text: <TextLayerPanel activeLayer={activeLayer} commonProps={commonProps!} onLayerChange={onLayerChange} />,
