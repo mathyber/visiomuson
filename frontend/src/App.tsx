@@ -1470,6 +1470,8 @@ export default function App() {
     }
   }, [authLoading, user, projectId, demoProjectId, currentProject, resetProjectContext]);
 
+  const [openAdminCompare, setOpenAdminCompare] = useState(false);
+
   return (
     <div id="app">
       <TopBarSlot>
@@ -1590,9 +1592,16 @@ export default function App() {
             onPreviewWidthChange={setPreviewWidth}
           />
           {user?.role === 'admin' && (
+            <button
+              className="btn btn--admin-compare-toggle"
+              onClick={() => setOpenAdminCompare(!openAdminCompare)}
+            >
+              Compare video
+            </button>
+          )}
+          {user?.role === 'admin' && openAdminCompare && (
             <div className="admin-compare-mini">
               <div className="admin-compare-mini-head">
-                <span>Compare video</span>
                 <input
                   type="file"
                   accept="video/*"
