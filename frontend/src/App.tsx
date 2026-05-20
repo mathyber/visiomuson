@@ -158,6 +158,7 @@ export default function App() {
   const [isProjectLoading, setIsProjectLoading] = useState(false);
   const [isProjectAudioLoading, setIsProjectAudioLoading] = useState(false);
   const [isProjectAudioUploading, setIsProjectAudioUploading] = useState(false);
+  const [adminCompareVideoUrl, setAdminCompareVideoUrl] = useState<string | null>(null);
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [layerTemplatePickerOpen, setLayerTemplatePickerOpen] = useState(false);
   const [accountAudioItems, setAccountAudioItems] = useState<UserAudioListItem[]>([]);
@@ -212,6 +213,7 @@ export default function App() {
 
   const { user, loading: authLoading } = useAuth();
   const canEditDemoProject = user?.role === 'admin';
+  const adminCompareVideoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     if (!user || isDemoMode) {
@@ -256,6 +258,20 @@ export default function App() {
       navigate('/app?tab=profile', { replace: true });
     }
   }, [authLoading, navigate, user]);
+
+  useEffect(() => {
+    const video = adminCompareVideoRef.current;
+    if (!video || !adminCompareVideoUrl) return;
+    const previewTime = currentTimeRef.current;
+    if (Math.abs(video.currentTime - previewTime) > 0.08) {
+      video.currentTime = previewTime;
+    }
+    if (isPlaying) {
+      void video.play().catch(() => {});
+      return;
+    }
+    video.pause();
+  }, [adminCompareVideoUrl, isPlaying]);
 
   // Snapshot of current visual settings for offscreen engine initialization
   const visualSettingsRef = useRef({
@@ -1429,6 +1445,20 @@ export default function App() {
     resetProjectContext({ navigateToNew: true });
   }, [resetProjectContext]);
 
+  const handleAdminCompareVideoPick = useCallback((file: File | null) => {
+    setAdminCompareVideoUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      if (!file) return null;
+      return URL.createObjectURL(file);
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (adminCompareVideoUrl) URL.revokeObjectURL(adminCompareVideoUrl);
+    };
+  }, [adminCompareVideoUrl]);
+
   useEffect(() => {
     if (authLoading || user || demoProjectId) return;
     if (projectId) {
@@ -1559,6 +1589,39 @@ export default function App() {
             onFullscreen={handleFullscreen}
             onPreviewWidthChange={setPreviewWidth}
           />
+          {user?.role === 'admin' && (
+            <div className="admin-compare-mini">
+              <div className="admin-compare-mini-head">
+                <span>Compare video</span>
+                <input
+                  type="file"
+                  accept="video/*"
+                  onChange={(event) => handleAdminCompareVideoPick(event.target.files?.[0] ?? null)}
+                />
+                <button
+                  className="btn"
+                  disabled={!adminCompareVideoUrl}
+                  onClick={() => {
+                    if (!isPlaying) {
+                      void handlePlayPause();
+                    }
+                  }}
+                >
+                  Sync start
+                </button>
+              </div>
+              {adminCompareVideoUrl && (
+                <video
+                  ref={adminCompareVideoRef}
+                  src={adminCompareVideoUrl}
+                  className="admin-compare-mini-video"
+                  muted
+                  playsInline
+                  controls
+                />
+              )}
+            </div>
+          )}
         </div>
         <SidebarToggle
           side="right"
