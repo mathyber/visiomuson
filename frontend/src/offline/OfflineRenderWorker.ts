@@ -623,10 +623,25 @@ function createStreamingAnalyzer(
   let lastAnalysisIndex = -1;
   let prevMappedAnalysisIndex = -1;
 
+  // When the render fps is lower than PREVIEW_ANALYSIS_FPS, advance() may
+  // process several analysis frames in one step.  We track whether ANY of
+  // those frames fired isBeat / feltHit so the result is not silently lost
+  // when lastAnalysisData gets overwritten by the final frame.
+  let batchIsBeat = false;
+  let batchFeltHit = false;
+  let batchFeltHitStrength = 0;
+
   const advance = (targetIndex: number): void => {
+    batchIsBeat = false;
+    batchFeltHit = false;
+    batchFeltHitStrength = 0;
     while (nextAnalysisIndex <= targetIndex) {
       const i = nextAnalysisIndex;
-      const endSample = Math.round(((i + 1) / PREVIEW_ANALYSIS_FPS) * source.sampleRate);
+      // Window ends at i/fps (the frame's own virtual timestamp), matching the
+      // live-preview path where getFloatTimeDomainData is called at time i*33ms
+      // and returns samples up to that moment.  Using (i+1) would shift the
+      // window 33 ms forward, causing isBeat to fire one analysis frame early.
+      const endSample = Math.round((i / PREVIEW_ANALYSIS_FPS) * source.sampleRate);
       const start = endSample - FFT_SIZE;
       for (let k = 0; k < FFT_SIZE; k++) {
         const idx = start + k;
@@ -641,6 +656,9 @@ function createStreamingAnalyzer(
         state,
         beatMinLevel,
       );
+      if (lastAnalysisData.isBeat) batchIsBeat = true;
+      if (lastAnalysisData.feltHit) batchFeltHit = true;
+      batchFeltHitStrength = Math.max(batchFeltHitStrength, lastAnalysisData.feltHitStrength);
       lastAnalysisIndex = i;
       nextAnalysisIndex++;
     }
@@ -662,9 +680,12 @@ function createStreamingAnalyzer(
       deltaTime: 1 / renderFps,
       timeSinceLastBeat,
       beatPhase,
-      isBeat: repeat ? false : src.isBeat,
-      feltHit: repeat ? false : src.feltHit,
-      feltHitStrength: repeat ? 0 : src.feltHitStrength,
+      // Propagate isBeat/feltHit from any analysis frame processed in this
+      // batch — at render fps < 30 a single render step may consume multiple
+      // analysis frames and we must not silently drop one-shot events.
+      isBeat: repeat ? false : (src.isBeat || batchIsBeat),
+      feltHit: repeat ? false : (src.feltHit || batchFeltHit),
+      feltHitStrength: repeat ? 0 : Math.max(src.feltHitStrength, batchFeltHitStrength),
     };
   };
 
@@ -677,10 +698,13 @@ function createStreamingAnalyzer(
       const src = lastAnalysisData!;
       const repeat = wantedIndex === prevMappedAnalysisIndex;
       prevMappedAnalysisIndex = wantedIndex;
+      // analysisTimeMs is the virtual clock time of the last processed analysis
+      // frame (lastAnalysisIndex / fps).  Using (lastAnalysisIndex + 1) would
+      // introduce a 33 ms error in timeSinceLastBeat / beatPhase interpolation.
       return cloneForRenderFrame(
         src,
         renderTimeSec * 1000,
-        ((lastAnalysisIndex + 1) / PREVIEW_ANALYSIS_FPS) * 1000,
+        (lastAnalysisIndex / PREVIEW_ANALYSIS_FPS) * 1000,
         repeat,
       );
     },

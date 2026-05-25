@@ -339,7 +339,11 @@ export default function App() {
 
     const viz = new VisualizerEngine(canvas);
     visualizerRef.current = viz;
-    viz.setAudioDataSource(() => audioManagerRef.current?.getAnalyser()?.getRawAudioData(30) ?? null);
+    viz.setAudioDataSource(() =>
+      audioManagerRef.current?.getPcmAudioData()
+      ?? audioManagerRef.current?.getAnalyser()?.getRawAudioData(30)
+      ?? null,
+    );
     viz.setAudioSettings(sensitivity, smoothing);
     viz.setRealtime(false);
     return () => { viz.destroy(); visualizerRef.current = null; };

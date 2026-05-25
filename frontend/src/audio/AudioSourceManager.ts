@@ -1,6 +1,14 @@
 import { AudioAnalyser } from './AudioAnalyser.js';
 import type { PlaybackState } from './types.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_MIN_LEVEL } from '@shared/audioDefaults.js';
+import type { AudioData } from './types.js';
+import {
+  analyzeFrameFromSamples,
+  createAnalyzerState,
+  resetAnalyzerState,
+  FFT_SIZE,
+  type AnalyzerState,
+} from '@shared/audioAnalysis.js';
 
 export type PlaybackEventType = 'statechange' | 'ended' | 'timeupdate';
 export type PlaybackListener = (state: PlaybackState) => void;
@@ -25,6 +33,19 @@ export class AudioSourceManager {
   private loadSeq = 0;
   /** Cancels in-flight `fetch` from the previous `loadUrl` when a new URL load or `stopAll` starts. */
   private urlFetchAbort: AbortController | null = null;
+
+  // ── PCM-based beat analysis ─────────────────────────────────────────────────
+  // Rather than reading from the AnalyserNode (which has non-deterministic RAF
+  // timing), we analyze the same pre-decoded PCM buffer that the offline render
+  // uses. This ensures isBeat fires at identical audio positions in both paths.
+  private readonly PCM_ANALYSIS_FPS = 30;
+  private pcmMono: Float32Array | null = null;
+  private pcmSampleRate = 48000;
+  private pcmState: AnalyzerState = createAnalyzerState();
+  private pcmScratch: Float32Array = new Float32Array(FFT_SIZE);
+  private pcmNextFrame = 0;
+  private pcmLastData: AudioData | null = null;
+  private pcmBatchIsBeat = false;
 
   private state: PlaybackState = {
     isPlaying: false,
@@ -261,6 +282,13 @@ export class AudioSourceManager {
       await this.context.resume();
     }
 
+    // Reset both the AnalyserNode state and the PCM-based analyzer when
+    // starting from the beginning. Skip when resuming from a mid-track pause.
+    if (this.pauseOffset < 1 / 30) {
+      this.analyser.resetBeatDetector();
+      this.resetPcmAnalyzer();
+    }
+
     this.sourceNode = this.context.createBufferSource();
     this.sourceNode.buffer = this.audioBuffer;
     this.sourceNode.connect(this.analyser.inputNode);
@@ -425,6 +453,68 @@ export class AudioSourceManager {
       cancelAnimationFrame(this.animationFrameId);
       this.animationFrameId = null;
     }
+  }
+
+  // ── PCM-based analysis ──────────────────────────────────────────────────────
+
+  private resetPcmAnalyzer(): void {
+    if (!this.audioBuffer) return;
+    const buf = this.audioBuffer;
+    const ch0 = buf.getChannelData(0);
+    if (buf.numberOfChannels === 1) {
+      this.pcmMono = new Float32Array(ch0);
+    } else {
+      const ch1 = buf.getChannelData(1);
+      const mono = new Float32Array(ch0.length);
+      for (let i = 0; i < ch0.length; i++) mono[i] = (ch0[i] + ch1[i]) * 0.5;
+      this.pcmMono = mono;
+    }
+    this.pcmSampleRate = buf.sampleRate;
+    resetAnalyzerState(this.pcmState);
+    this.pcmNextFrame = 0;
+    this.pcmLastData = null;
+    this.pcmBatchIsBeat = false;
+  }
+
+  /**
+   * Returns the latest audio analysis derived from the decoded PCM buffer at
+   * the current playback position. This mirrors the offline render's algorithm
+   * exactly: same audio data, same deterministic frame positions, same state.
+   * Falls back to null when no PCM buffer is available (mic/display sources).
+   */
+  getPcmAudioData(): AudioData | null {
+    if (!this.pcmMono || !this.context || !this.state.isPlaying) return null;
+
+    const currentTimeSec = this.getCurrentTime();
+    const targetFrame = Math.max(0, Math.floor(currentTimeSec * this.PCM_ANALYSIS_FPS));
+
+    this.pcmBatchIsBeat = false;
+    while (this.pcmNextFrame <= targetFrame) {
+      const i = this.pcmNextFrame;
+      const endSample = Math.round((i / this.PCM_ANALYSIS_FPS) * this.pcmSampleRate);
+      const start = endSample - FFT_SIZE;
+      for (let k = 0; k < FFT_SIZE; k++) {
+        const idx = start + k;
+        this.pcmScratch[k] = idx >= 0 && idx < this.pcmMono.length ? this.pcmMono[idx] : 0;
+      }
+      this.pcmLastData = analyzeFrameFromSamples(
+        this.pcmScratch,
+        this.pcmSampleRate,
+        this.PCM_ANALYSIS_FPS,
+        1,
+        0,
+        this.pcmState,
+        this.beatMinLevel,
+      );
+      if (this.pcmLastData.isBeat) this.pcmBatchIsBeat = true;
+      this.pcmNextFrame++;
+    }
+
+    if (!this.pcmLastData) return null;
+    if (this.pcmBatchIsBeat && !this.pcmLastData.isBeat) {
+      return { ...this.pcmLastData, isBeat: true };
+    }
+    return this.pcmLastData;
   }
 
   destroy(): void {
