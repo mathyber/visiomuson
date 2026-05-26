@@ -166,6 +166,84 @@ export default function LayerCommonSections({
               defaultValue={45}
             />
           )}
+          <LabeledToggle
+            label={t('layerSwing')}
+            checked={!!activeLayer.swing}
+            onChange={v => onLayerChange(activeLayer.id, { swing: v })}
+          />
+          {activeLayer.swing && (
+            <>
+              <FieldSlider
+                label={'layerSwingAmplitude'}
+                min={0}
+                max={180}
+                step={1}
+                value={activeLayer.swingAmplitudeDeg ?? 15}
+                onChange={v => onLayerChange(activeLayer.id, { swingAmplitudeDeg: v })}
+                getValueString={v => `${Math.round(v)}°`}
+                defaultValue={15}
+              />
+              <FieldSlider
+                label={'layerSwingSpeed'}
+                min={0.05}
+                max={5}
+                step={0.05}
+                value={activeLayer.swingSpeedHz ?? 0.5}
+                onChange={v => onLayerChange(activeLayer.id, { swingSpeedHz: v })}
+                getValueString={v => `${v.toFixed(2)} Hz`}
+                defaultValue={0.5}
+              />
+            </>
+          )}
+          <LabeledToggle
+            label={t('layerSway')}
+            checked={!!activeLayer.sway}
+            onChange={v => onLayerChange(activeLayer.id, { sway: v })}
+          />
+          {activeLayer.sway && (
+            <>
+              <FieldSlider
+                label={'layerSwayAmplitudeX'}
+                min={0}
+                max={100}
+                step={0.5}
+                value={activeLayer.swayAmplitudeX ?? 5}
+                onChange={v => onLayerChange(activeLayer.id, { swayAmplitudeX: v })}
+                getValueString={v => `${v.toFixed(1)}%`}
+                defaultValue={5}
+              />
+              <FieldSlider
+                label={'layerSwayAmplitudeY'}
+                min={0}
+                max={100}
+                step={0.5}
+                value={activeLayer.swayAmplitudeY ?? 0}
+                onChange={v => onLayerChange(activeLayer.id, { swayAmplitudeY: v })}
+                getValueString={v => `${v.toFixed(1)}%`}
+                defaultValue={0}
+              />
+              <FieldSlider
+                label={'layerSwaySpeed'}
+                min={0.05}
+                max={5}
+                step={0.05}
+                value={activeLayer.swaySpeedHz ?? 0.5}
+                onChange={v => onLayerChange(activeLayer.id, { swaySpeedHz: v })}
+                getValueString={v => `${v.toFixed(2)} Hz`}
+                defaultValue={0.5}
+              />
+              <FieldSlider
+                label={'layerSwayPhase'}
+                min={0}
+                max={360}
+                step={1}
+                value={activeLayer.swayPhase ?? 90}
+                onChange={v => onLayerChange(activeLayer.id, { swayPhase: v })}
+                getValueString={v => `${Math.round(v)}°`}
+                defaultValue={90}
+              />
+            </>
+          )}
         </SidebarSection>
       )}
 

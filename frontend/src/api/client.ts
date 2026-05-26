@@ -441,6 +441,16 @@ export interface Layer {
   /** Continuous rotation around layer center; speed in degrees per second of audio time. */
   spin?: boolean;
   spinSpeedDegPerSec?: number;
+  /** Sinusoidal oscillation (swing) of the layer rotation — pendulum effect. */
+  swing?: boolean;
+  swingAmplitudeDeg?: number;  // 0..180, default 15
+  swingSpeedHz?: number;       // 0.05..5, cycles per second, default 0.5
+  /** Sinusoidal oscillation (sway) of the layer position over time. */
+  sway?: boolean;
+  swayAmplitudeX?: number;  // 0..100 (% of half-width), default 5
+  swayAmplitudeY?: number;  // 0..100 (% of half-height), default 0
+  swaySpeedHz?: number;     // 0.05..5, cycles per second, default 0.5
+  swayPhase?: number;       // 0..360 deg, phase offset between X and Y axes, default 90
   // Crop (fraction of canvas to clip from each edge, 0..1)
   cropLeft?: number;
   cropRight?: number;

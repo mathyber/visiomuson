@@ -267,6 +267,14 @@ export type LayerWithSpinAndTransform = {
   transform?: Partial<TransformData> | TransformData | null;
   spin?: boolean;
   spinSpeedDegPerSec?: number;
+  swing?: boolean;
+  swingAmplitudeDeg?: number;
+  swingSpeedHz?: number;
+  sway?: boolean;
+  swayAmplitudeX?: number;
+  swayAmplitudeY?: number;
+  swaySpeedHz?: number;
+  swayPhase?: number;
 };
 
 export function computeLayerSpinRotationDeg(
@@ -280,7 +288,35 @@ export function computeLayerSpinRotationDeg(
   return t * speed;
 }
 
-/** Per-layer transform including time-based spin; `audioTimeSec` is timeline / playback time in seconds. */
+export function computeLayerSwingRotationDeg(
+  layer: Pick<LayerWithSpinAndTransform, 'swing' | 'swingAmplitudeDeg' | 'swingSpeedHz'>,
+  audioTimeSec: number,
+): number {
+  if (!layer.swing) return 0;
+  const t = typeof audioTimeSec === 'number' && Number.isFinite(audioTimeSec) ? audioTimeSec : 0;
+  const amp = typeof layer.swingAmplitudeDeg === 'number' && Number.isFinite(layer.swingAmplitudeDeg) ? layer.swingAmplitudeDeg : 15;
+  const speed = typeof layer.swingSpeedHz === 'number' && layer.swingSpeedHz > 0 ? Math.min(layer.swingSpeedHz, 20) : 0.5;
+  return amp * Math.sin(2 * Math.PI * speed * t);
+}
+
+export function computeLayerSwayOffset(
+  layer: Pick<LayerWithSpinAndTransform, 'sway' | 'swayAmplitudeX' | 'swayAmplitudeY' | 'swaySpeedHz' | 'swayPhase'>,
+  audioTimeSec: number,
+): { x: number; y: number } {
+  if (!layer.sway) return { x: 0, y: 0 };
+  const t = typeof audioTimeSec === 'number' && Number.isFinite(audioTimeSec) ? audioTimeSec : 0;
+  const ampX = typeof layer.swayAmplitudeX === 'number' && Number.isFinite(layer.swayAmplitudeX) ? layer.swayAmplitudeX : 5;
+  const ampY = typeof layer.swayAmplitudeY === 'number' && Number.isFinite(layer.swayAmplitudeY) ? layer.swayAmplitudeY : 0;
+  const speed = typeof layer.swaySpeedHz === 'number' && layer.swaySpeedHz > 0 ? Math.min(layer.swaySpeedHz, 20) : 0.5;
+  const phaseDeg = typeof layer.swayPhase === 'number' && Number.isFinite(layer.swayPhase) ? layer.swayPhase : 90;
+  const angle = 2 * Math.PI * speed * t;
+  return {
+    x: ampX * Math.sin(angle),
+    y: ampY * Math.sin(angle + (phaseDeg * Math.PI) / 180),
+  };
+}
+
+/** Per-layer transform including time-based spin and sway; `audioTimeSec` is timeline / playback time in seconds. */
 export function applyLayerTransform(
   c: Ctx2D,
   layer: LayerWithSpinAndTransform,
@@ -290,7 +326,9 @@ export function applyLayerTransform(
 ): void {
   const t = { ...DEFAULT_TRANSFORM_DATA, ...(layer.transform ?? {}) };
   const spinDeg = computeLayerSpinRotationDeg(layer, audioTimeSec);
-  applyTransform(c, { ...t, rotation: t.rotation + spinDeg }, w, h);
+  const swingDeg = computeLayerSwingRotationDeg(layer, audioTimeSec);
+  const sway = computeLayerSwayOffset(layer, audioTimeSec);
+  applyTransform(c, { ...t, rotation: t.rotation + spinDeg + swingDeg, offsetX: t.offsetX + sway.x, offsetY: t.offsetY + sway.y }, w, h);
 }
 
 function clampFinite(v: unknown, min: number, max: number, fallback: number): number {
