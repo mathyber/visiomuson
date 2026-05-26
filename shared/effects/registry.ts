@@ -22,6 +22,7 @@ import { snowEffectDefinition } from './SnowEffect.js';
 import { laserFanEffectDefinition } from './LaserFanEffect.js';
 import { laserBeamsEffectDefinition } from './LaserBeamsEffect.js';
 import { prismCurtainEffectDefinition } from './PrismCurtainEffect.js';
+import { mandalaEffectDefinition } from './MandalaEffect.js';
 export type { Bias, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -63,6 +64,7 @@ export const EFFECT_REGISTRY = reg({
   laserfan: laserFanEffectDefinition,
   laserbeams: laserBeamsEffectDefinition,
   prismcurtain: prismCurtainEffectDefinition,
+  mandala: mandalaEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
