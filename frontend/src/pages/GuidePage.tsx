@@ -1011,21 +1011,45 @@ const authGuideCopy = {
       {
         titleKey: 'emailVerificationRequiredTitle',
         body: [
-          'Email verification protects the account and confirms that the address belongs to the user.',
+          {
+            text: 'Email verification protects the account and confirms that the address belongs to the user.',
+            screenshots: [
+              guideScreenshot('account/email-verification.png', {
+                alt: 'Email verification warning',
+                caption: 'Email verification warning in the profile',
+              }),
+            ],
+          },
           'A successful verification link shows {emailVerifiedSuccess}. An expired or invalid link shows {emailVerifyFailed}.',
         ],
       },
       {
         titleKey: 'tabProfile',
         body: [
-          '{tabProfile} is opened from {accountSettings} in the account menu. It contains account state, security settings, storage information, legal links, data export, and account deletion.',
+          {
+            text: '{tabProfile} is opened from {accountSettings} in the account menu. It contains account state, security settings, storage information, legal links, data export, and account deletion.',
+            screenshots: [
+              guideScreenshot('account/profile.png', {
+                alt: 'Profile tab overview',
+                caption: 'Profile tab with security settings, storage, and legal links',
+              }),
+            ],
+          },
           'The top card shows {yourEmail} and the email status: {emailStatusVerified} or {emailStatusUnverified}. If the email is not verified, the profile shows {emailVerificationRequiredTitle} with {resendVerification}.',
         ],
       },
       {
         titleKey: 'storageSectionTitle',
         body: [
-          '{storageSectionTitle} shows how much account storage is used. {storageUsed} displays the current percentage and total size, while {storageProjectMedia} shows the media size used by projects.',
+          {
+            text: '{storageSectionTitle} shows how much account storage is used. {storageUsed} displays the current percentage and total size, while {storageProjectMedia} shows the media size used by projects.',
+            screenshots: [
+              guideScreenshot('account/storage.png', {
+                alt: 'Storage usage block',
+                caption: 'Storage usage with percentage bar and breakdown by category',
+              }),
+            ],
+          },
           'When storage is close to the limit, the profile shows {storageNearLimitWarning}. If the limit is exceeded, it shows {storageExceededWarning}; new uploads are blocked until storage usage is reduced.',
         ],
       },
@@ -1134,21 +1158,45 @@ const authGuideCopy = {
       {
         titleKey: 'emailVerificationRequiredTitle',
         body: [
-          'Подтверждение email защищает аккаунт и подтверждает, что адрес принадлежит пользователю.',
+          {
+            text: 'Подтверждение email защищает аккаунт и подтверждает, что адрес принадлежит пользователю.',
+            screenshots: [
+              guideScreenshot('account/email-verification.png', {
+                alt: 'Предупреждение о подтверждении email',
+                caption: 'Предупреждение о верификации email в профиле',
+              }),
+            ],
+          },
           'Успешная ссылка подтверждения показывает {emailVerifiedSuccess}. Устаревшая или недействительная ссылка показывает {emailVerifyFailed}.',
         ],
       },
       {
         titleKey: 'tabProfile',
         body: [
-          '{tabProfile} открывается через {accountSettings} в меню аккаунта. Здесь находятся состояние аккаунта, настройки безопасности, информация о хранилище, юридические ссылки, экспорт данных и удаление аккаунта.',
+          {
+            text: '{tabProfile} открывается через {accountSettings} в меню аккаунта. Здесь находятся состояние аккаунта, настройки безопасности, информация о хранилище, юридические ссылки, экспорт данных и удаление аккаунта.',
+            screenshots: [
+              guideScreenshot('account/profile.png', {
+                alt: 'Обзор вкладки профиля',
+                caption: 'Профиль с настройками безопасности, хранилищем и юридическими ссылками',
+              }),
+            ],
+          },
           'Верхняя карточка показывает {yourEmail} и статус email: {emailStatusVerified} или {emailStatusUnverified}. Если email не подтвержден, в профиле отображается {emailVerificationRequiredTitle} с кнопкой {resendVerification}.',
         ],
       },
       {
         titleKey: 'storageSectionTitle',
         body: [
-          '{storageSectionTitle} показывает, сколько места занято аккаунтом. {storageUsed} отображает текущий процент и общий объем, а {storageProjectMedia} показывает размер медиафайлов, используемых проектами.',
+          {
+            text: '{storageSectionTitle} показывает, сколько места занято аккаунтом. {storageUsed} отображает текущий процент и общий объем, а {storageProjectMedia} показывает размер медиафайлов, используемых проектами.',
+            screenshots: [
+              guideScreenshot('account/storage.png', {
+                alt: 'Блок использования хранилища',
+                caption: 'Использование хранилища: полоса заполнения и разбивка по категориям',
+              }),
+            ],
+          },
           'Когда место близко к лимиту, профиль показывает {storageNearLimitWarning}. Если лимит превышен, отображается {storageExceededWarning}; новые загрузки блокируются, пока пользователь не освободит место.',
         ],
       },
