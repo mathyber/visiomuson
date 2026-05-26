@@ -748,9 +748,10 @@ export function analyzeFrameFromSamples(
     midBeatFlux * 0.24,
   );
   const hasLowBody = kick > 0.08 || subBass > 0.08 || lowAttack > 0.035 || kickFlux >= KICK_FLUX_GATE * 0.6;
+  // midBeatFlux < 0.5 rejects mid-band transients that leak into the kick band.
   const hasFreshLowOnset =
-    kickFlux >= KICK_FLUX_GATE * 0.75 ||
-    lowAttack > 0.045;
+    midBeatFlux < 0.5 &&
+    (kickFlux >= KICK_FLUX_GATE * 0.75 || lowAttack > 0.045);
   const beatColumnLevel = Math.max(kick, subBass);
   const passesBeatMinLevel = beatColumnLevel >= clamp01(beatMinLevel);
   const midGrowthDominant =
@@ -763,9 +764,6 @@ export function analyzeFrameFromSamples(
     snare > Math.max(0.35, subBass * 1.1) &&
     spectralRolloffHz > 500 &&
     lowAttack < 0.24;
-  const risingOrStrongFlux =
-    energySlope > -0.0005 ||
-    flux > 0.18;
   const hasFreshOnset =
     feltHit ||
     freshAttack > 0.16 ||
@@ -779,7 +777,6 @@ export function analyzeFrameFromSamples(
     historyCount >= minHistory &&
     gapOk &&
     loudEnoughForBeat &&
-    risingOrStrongFlux &&
     passesBeatMinLevel &&
     hasLowBody &&
     hasFreshLowOnset &&
