@@ -42,7 +42,6 @@ type ResolvedP = {
   reactivity: number;
   speed: number;
   thickness: number;
-  brightness: number;
 };
 
 function resolve(p: EffectParams): ResolvedP {
@@ -51,7 +50,6 @@ function resolve(p: EffectParams): ResolvedP {
     reactivity: clamp(readNum(p, 'reactivity', 1.0), 0, 2),
     speed: clamp(readNum(p, 'speed', 0.5), 0, 2),
     thickness: clamp(readNum(p, 'thickness', 1.0), 0.3, 3),
-    brightness: clamp(readNum(p, 'brightness', 1.0), 0.2, 2),
   };
 }
 
@@ -104,11 +102,9 @@ export class MandalaEffect extends BaseEffect {
 
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
 
     // ── Layer 1: Spectrum rings ───────────────────────────────────────────────
-    // Each of the 30 octave bands becomes a concentric arc rotated `folds` times.
     const nBands = bands.length;
     for (let bi = 0; bi < nBands; bi++) {
       const t = bi / (nBands - 1);
@@ -117,15 +113,13 @@ export class MandalaEffect extends BaseEffect {
 
       const r = maxR * (0.16 + t * 0.80) * (1 + beat * 0.07);
       const [r0, g0, b0] = paletteColor(palette, t);
-      const alpha = clamp01((amp * 0.38 + beat * 0.10) * p.brightness);
+      const alpha = clamp01(amp * 0.6 + beat * 0.15);
       const lw = minDim * (0.0012 + amp * 0.005 * p.thickness);
 
       ctx.lineWidth = lw;
 
       for (let fi = 0; fi < folds; fi++) {
         const baseAngle = fi * foldAngle + this.phase;
-        // Each arc covers slightly less than one full sector so the gaps between
-        // sectors remain visible, giving the mandala its segmented look.
         const arcHalf = foldAngle * 0.46;
 
         ctx.beginPath();
@@ -136,24 +130,20 @@ export class MandalaEffect extends BaseEffect {
     }
 
     // ── Layer 2: Waveform petals ──────────────────────────────────────────────
-    // The full waveform is distributed across all folds. Each fold gets its own
-    // slice of audio, mirrored on alternate folds so adjacent petals connect
-    // smoothly — the classic kaleidoscope seam effect.
     const SAMPLES = 80;
     const baseR = maxR * (0.22 + kick * 0.06 + beat * 0.05);
     const deviation = maxR * 0.22 * p.reactivity;
     const [wr, wg, wb] = paletteColor(palette, (0.08 + energy * 0.28) % 1);
-    const wAlpha = clamp01((0.12 + energy * 0.22 + beat * 0.18) * p.brightness);
+    const wAlpha = clamp01(0.25 + energy * 0.45 + beat * 0.25);
     const wLW = minDim * (0.0018 + kick * 0.003 * p.thickness);
+    // shadowBlur replaces the bloom that 'lighter' blending gave for free
+    const glowBlur = minDim * (0.012 + beat * 0.018);
 
     for (let fi = 0; fi < folds; fi++) {
-      // Each fold maps a distinct section of the waveform.
       const wfSliceStart = Math.floor((fi / folds) * wf.length);
       const wfSliceLen = Math.floor(wf.length / folds);
 
       ctx.save();
-      // Slightly different angular speed from the spectrum rings creates a
-      // slow, organic "breathing" feel as the two layers drift relative to each other.
       ctx.rotate(fi * foldAngle + this.phase * 0.93);
       if (fi % 2 === 1) ctx.scale(1, -1);
 
@@ -170,7 +160,10 @@ export class MandalaEffect extends BaseEffect {
 
       ctx.strokeStyle = `rgba(${wr},${wg},${wb},${wAlpha})`;
       ctx.lineWidth = wLW;
+      ctx.shadowBlur = glowBlur;
+      ctx.shadowColor = `rgba(${wr},${wg},${wb},0.7)`;
       ctx.stroke();
+      ctx.shadowBlur = 0;
       ctx.restore();
     }
 
@@ -180,7 +173,7 @@ export class MandalaEffect extends BaseEffect {
       const cR = maxR * (0.07 + coreAmp * 0.07);
       const [cr, cg, cb] = paletteColor(palette, 0);
       const g = ctx.createRadialGradient(0, 0, 0, 0, 0, cR);
-      g.addColorStop(0, `rgba(${cr},${cg},${cb},${clamp01(coreAmp * 0.55 * p.brightness)})`);
+      g.addColorStop(0, `rgba(${cr},${cg},${cb},${clamp01(coreAmp * 0.7)})`);
       g.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
       ctx.fillStyle = g;
       ctx.beginPath();
@@ -244,14 +237,6 @@ export const mandalaEffectDefinition = {
       min: 0.3,
       max: 3,
       step: 0.1,
-    },
-    brightness: {
-      type: 'number',
-      label: { en: 'Brightness', ru: 'Яркость' },
-      default: 1.0,
-      min: 0.2,
-      max: 2,
-      step: 0.05,
     },
   },
 } satisfies EffectDefinition;
