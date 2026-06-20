@@ -4,20 +4,31 @@ export const FFT_SIZE = 8192;  // 4x больше = намного лучше к
 export const BINS = FFT_SIZE / 2;
 const AUTOCORR_FFT_SIZE = FFT_SIZE * 2;
 
-const BEAT_HISTORY = 43;
-const BEAT_THRESHOLD = 1.3;
-const BEAT_MIN_HISTORY_FRAMES = 8;
 const MIN_BEAT_GAP_MS = 250;
-const KICK_FLUX_GATE = 0.2;
-const DEFAULT_BEAT_MIN_LEVEL = 0.18;
-const BEAT_MIN_RMS = 0.006;   // ~-44 dBFS over the analysis window
-const BEAT_MIN_PEAK = 0.025;  // ~-32 dBFS transient peak
+const BEAT_MIN_RMS = 0.006;
+const BEAT_MIN_PEAK = 0.025;
 const ENERGY_SMOOTH_COEF = 0.92;
-const IMPACT_FLOOR_RISE = 0.9;
-const IMPACT_FLOOR_FALL = 0.985;
-const IMPACT_PEAK_DECAY = 0.986;
-const IMPACT_PEAK_ATTACK = 0.35;
-const IMPACT_EVENT_REFRACTORY_FRAMES = 5;
+// Per-bin average log-flux required to count as an onset.
+// Low enough that even a moderate kick registers; high enough that
+// a perfectly steady signal (flux=0) never fires.
+const LOG_FLUX_ONSET_THRESHOLD = 0.04;
+
+export type BeatDetectMode = 'transient' | 'tempoLock';
+export type BeatDetectSource = 'kick' | 'snare' | 'sub' | 'full';
+
+export interface BeatDetectConfig {
+  mode: BeatDetectMode;
+  source: BeatDetectSource;
+  beatMinLevel: number;
+  beatOffsetMs: number;
+}
+
+export const DEFAULT_BEAT_DETECT_CONFIG: BeatDetectConfig = {
+  mode: 'transient',
+  source: 'kick',
+  beatMinLevel: 0.18,
+  beatOffsetMs: 0,
+};
 
 const PITCH_MIN_FREQ = 50;
 const PITCH_MAX_FREQ = 1000;
@@ -39,10 +50,9 @@ const FFT_DC_NORM = 1 / HANN_SUM;
 export interface AnalyzerState {
   smoothedMag: Float32Array;
   prevSmoothedMag: Float32Array;
+  /** Stores log1p(rawNorm) from the previous frame — used for log-domain spectral flux. */
   prevRawMag: Float32Array;
   powerSpectrum: Float32Array;
-  energyHistory: Float32Array;
-  historyIndex: number;
   lastBeatTime: number;
   beatTimes: number[];
   estimatedBpm: number;
@@ -52,10 +62,6 @@ export interface AnalyzerState {
   isFirstFrame: boolean;
   frameIndex: number;
   waveformGain: number;
-  transientWindow: Uint8Array;
-  transientIndex: number;
-  transientCount: number;
-  transientWindowSize: number;
   re: Float32Array;
   im: Float32Array;
   acRe: Float32Array;
@@ -66,10 +72,8 @@ export interface AnalyzerState {
   prevKickLevel: number;
   prevSubBassLevel: number;
   prevSnareLevel: number;
-  impactFloor: number;
-  impactPeak: number;
-  prevRawImpact: number;
-  impactCooldownFrames: number;
+  tempoLockPredictedNext: number;
+  pendingBeatDelayFrames: number;
 }
 
 export function createAnalyzerState(): AnalyzerState {
@@ -78,8 +82,6 @@ export function createAnalyzerState(): AnalyzerState {
     prevSmoothedMag: new Float32Array(BINS),
     prevRawMag: new Float32Array(BINS),
     powerSpectrum: new Float32Array(BINS),
-    energyHistory: new Float32Array(BEAT_HISTORY),
-    historyIndex: 0,
     lastBeatTime: -MIN_BEAT_GAP_MS,
     beatTimes: [],
     estimatedBpm: 0,
@@ -89,10 +91,6 @@ export function createAnalyzerState(): AnalyzerState {
     isFirstFrame: true,
     frameIndex: 0,
     waveformGain: 1,
-    transientWindow: new Uint8Array(60),
-    transientIndex: 0,
-    transientCount: 0,
-    transientWindowSize: 60,
     re: new Float32Array(FFT_SIZE),
     im: new Float32Array(FFT_SIZE),
     acRe: new Float32Array(AUTOCORR_FFT_SIZE),
@@ -103,10 +101,8 @@ export function createAnalyzerState(): AnalyzerState {
     prevKickLevel: 0,
     prevSubBassLevel: 0,
     prevSnareLevel: 0,
-    impactFloor: 0,
-    impactPeak: 0.2,
-    prevRawImpact: 0,
-    impactCooldownFrames: 0,
+    tempoLockPredictedNext: -1,
+    pendingBeatDelayFrames: 0,
   };
 }
 
@@ -115,8 +111,6 @@ export function resetAnalyzerState(state: AnalyzerState): void {
   state.prevSmoothedMag.fill(0);
   state.prevRawMag.fill(0);
   state.powerSpectrum.fill(0);
-  state.energyHistory.fill(0);
-  state.historyIndex = 0;
   state.lastBeatTime = -MIN_BEAT_GAP_MS;
   state.beatTimes = [];
   state.estimatedBpm = 0;
@@ -126,10 +120,6 @@ export function resetAnalyzerState(state: AnalyzerState): void {
   state.isFirstFrame = true;
   state.frameIndex = 0;
   state.waveformGain = 1;
-  state.transientWindow.fill(0);
-  state.transientIndex = 0;
-  state.transientCount = 0;
-  state.transientWindowSize = state.transientWindow.length;
   state.re.fill(0);
   state.im.fill(0);
   state.acRe.fill(0);
@@ -140,10 +130,8 @@ export function resetAnalyzerState(state: AnalyzerState): void {
   state.prevKickLevel = 0;
   state.prevSubBassLevel = 0;
   state.prevSnareLevel = 0;
-  state.impactFloor = 0;
-  state.impactPeak = 0.2;
-  state.prevRawImpact = 0;
-  state.impactCooldownFrames = 0;
+  state.tempoLockPredictedNext = -1;
+  state.pendingBeatDelayFrames = 0;
 }
 
 /**
@@ -216,9 +204,6 @@ function amplitudeToUnit(amplitude: number): number {
   return Math.max(0, (db + 100) / 100);
 }
 
-function rawFluxToImpactHint(flux: number, transientRate: number): number {
-  return Math.max(0, flux - transientRate * 0.35);
-}
 
 function bandPowerMean(data: Float32Array, start: number, end: number): number {
   const clampedStart = Math.max(0, Math.min(start, data.length));
@@ -426,8 +411,11 @@ export function analyzeFrameFromSamples(
   sensitivity: number,
   smoothing: number,
   state: AnalyzerState,
-  beatMinLevel = DEFAULT_BEAT_MIN_LEVEL,
+  beatConfig: BeatDetectConfig | number = DEFAULT_BEAT_DETECT_CONFIG,
 ): AudioData {
+  const config: BeatDetectConfig = typeof beatConfig === 'number'
+    ? { ...DEFAULT_BEAT_DETECT_CONFIG, beatMinLevel: beatConfig }
+    : beatConfig;
   const frameTimeMs = (state.frameIndex / fps) * 1000;
   state.frameIndex += 1;
 
@@ -480,30 +468,36 @@ export function analyzeFrameFromSamples(
   const clampSmoothing = Math.max(0, Math.min(1, smoothing));
   const kEnd = Math.min(kickEnd, BINS);
   const kBins = Math.max(1, kEnd - kickStart);
-  const bEnd = Math.min(bassEnd, BINS);
-  const bBins = Math.max(1, bEnd);
-  const midBeatEnd = Math.min(presenceEnd, BINS);
-  const midBeatBins = Math.max(1, midBeatEnd - bEnd);
-  let rawFluxSum = 0;
-  let rawKickFluxSum = 0;
-  let rawBassFluxSum = 0;
-  let rawMidBeatFluxSum = 0;
+  const snareEndBin = Math.min(snareEnd, BINS);
+  const snareBins = Math.max(1, snareEndBin - snareStart);
+  const subBins = Math.max(1, subBassEnd);
+
+  // Log-domain spectral flux accumulators (per source band).
+  // prevRawMag stores log1p(rawNorm) from the previous frame.
+  let kickLogFluxSum = 0;
+  let snareLogFluxSum = 0;
+  let subLogFluxSum = 0;
+  let fullLogFluxSum = 0;
+  // Use frameIndex (already incremented) to skip the first two diffs
+  // (frame 0 has no prev; frame 1 diff = "music starting", often misleading).
+  const canComputeFlux = state.frameIndex >= 3;
 
   for (let b = 0; b < BINS; b++) {
     const binNorm = b === 0 ? FFT_DC_NORM : FFT_SINGLE_SIDED_NORM;
     const mag = Math.sqrt(re[b] * re[b] + im[b] * im[b]) * binNorm;
     powerSpectrum[b] = mag * mag;
     const rawNorm = amplitudeToUnit(mag) * sensitivity;
-    if (!state.isFirstFrame) {
-      const diff = rawNorm - prevRawMag[b];
+    const logMag = Math.log1p(rawNorm);
+    if (canComputeFlux) {
+      const diff = logMag - prevRawMag[b];
       if (diff > 0) {
-        rawFluxSum += diff;
-        if (b < bEnd) rawBassFluxSum += diff;
-        if (b >= kickStart && b < kEnd) rawKickFluxSum += diff;
-        if (b >= bEnd && b < midBeatEnd) rawMidBeatFluxSum += diff;
+        fullLogFluxSum += diff;
+        if (b >= kickStart && b < kEnd) kickLogFluxSum += diff;
+        if (b >= snareStart && b < snareEndBin) snareLogFluxSum += diff;
+        if (b < subBassEnd) subLogFluxSum += diff;
       }
     }
-    prevRawMag[b] = rawNorm;
+    prevRawMag[b] = logMag;
     smoothedMag[b] = smoothedMag[b] * clampSmoothing + rawNorm * (1 - clampSmoothing);
   }
 
@@ -581,10 +575,14 @@ export function analyzeFrameFromSamples(
   const noiseRatio = spectralFlatness;
   const tonalRatio = 1 - noiseRatio;
 
-  const flux = state.isFirstFrame ? 0 : Math.min(1, (rawFluxSum / BINS) * 14);
-  const kickFlux = state.isFirstFrame ? 0 : Math.min(1, (rawKickFluxSum / kBins) * 3.5);
-  const bassFlux = state.isFirstFrame ? 0 : Math.min(1, (rawBassFluxSum / bBins) * 4.5);
-  const midBeatFlux = state.isFirstFrame ? 0 : Math.min(1, (rawMidBeatFluxSum / midBeatBins) * 4.5);
+  // Per-band per-bin-average log-domain flux (zero during warmup frames).
+  const kickLogFlux = canComputeFlux ? kickLogFluxSum / kBins : 0;
+  const snareLogFlux = canComputeFlux ? snareLogFluxSum / snareBins : 0;
+  const subLogFlux = canComputeFlux ? subLogFluxSum / subBins : 0;
+  const fullLogFlux = canComputeFlux ? fullLogFluxSum / BINS : 0;
+  // spectralFlux: overall log flux scaled to a 0-1 display range.
+  const flux = Math.min(1, fullLogFlux * 4);
+
   state.prevSmoothedMag.set(smoothedMag);
   state.isFirstFrame = false;
 
@@ -613,27 +611,6 @@ export function analyzeFrameFromSamples(
   const energy = energyRaw;
   state.energySmoothed = state.energySmoothed * ENERGY_SMOOTH_COEF + energy * (1 - ENERGY_SMOOTH_COEF);
 
-  state.energyHistory[state.historyIndex % BEAT_HISTORY] = energy;
-  state.historyIndex += 1;
-  const historyCount = Math.min(state.historyIndex, BEAT_HISTORY);
-  let avgEnergy = 0;
-  for (let i = 0; i < historyCount; i++) avgEnergy += state.energyHistory[i];
-  avgEnergy /= historyCount;
-
-  const targetWindow = Math.max(15, Math.round(fps));
-  if (state.transientWindowSize !== targetWindow) {
-    state.transientWindow = new Uint8Array(targetWindow);
-    state.transientIndex = 0;
-    state.transientCount = 0;
-    state.transientWindowSize = targetWindow;
-  }
-  const isTransient = flux > 0.08 ? 1 : 0;
-  const transientPrev = state.transientWindow[state.transientIndex];
-  state.transientWindow[state.transientIndex] = isTransient;
-  state.transientIndex = (state.transientIndex + 1) % state.transientWindowSize;
-  state.transientCount = state.transientCount + isTransient - transientPrev;
-  const transientRate = state.transientCount / state.transientWindowSize;
-
   let pitchHz = 0;
   let pitchConfidence = 0;
   const pitchSampleCount = autocorrelationFFT(samples, state.acRe, state.acIm, state.acPrefixSquares);
@@ -657,141 +634,51 @@ export function analyzeFrameFromSamples(
 
   const energySlope = state.energySmoothed - state.prevEnergySmoothed;
   state.prevEnergySmoothed = state.energySmoothed;
-  const novelty = Math.max(0, Math.min(1, flux * 0.7 + Math.max(0, energySlope) * 2));
-  const kickAttack = Math.max(0, kick - state.prevKickLevel);
-  const subAttack = Math.max(0, subBass - state.prevSubBassLevel);
-  const snareAttack = Math.max(0, snare - state.prevSnareLevel);
-  const lowAttack = Math.max(0, kickAttack * 0.72 + subAttack * 0.42);
-  const punch = clamp01((crestFactor - 1.7) / 3.4);
-  const lowExciter = clamp01(
-    kickFlux * 0.95 +
-    lowAttack * 0.6 +
-    punch * 0.75 +
-    Math.max(0, energySlope) * 5.5,
-  );
+  const novelty = Math.max(0, Math.min(1, flux * 0.6 + Math.max(0, energySlope) * 1.5));
 
-  // Penalise sustained low-end rumble without real attack.
-  const sustainPenalty = Math.max(0, subBass - lowAttack * 1.6 - kickFlux * 0.85) * 0.45;
-  // Penalise bright/noisy frames that often feel less like a "heart thump".
-  const noisePenalty = Math.max(0, hat - kick * 0.9) * 0.16 + noiseRatio * 0.08;
-  const freshAttack = clamp01(
-    kickFlux * 1.05 +
-    lowAttack * 0.82 +
-    snareAttack * 0.16 +
-    Math.max(0, energySlope) * 4.2,
-  );
-  const staleLowPenalty = clamp01((kick * 0.7 + subBass * 0.52) - freshAttack * 1.02) * 0.22;
-  const staleBroadPenalty = clamp01((rawFluxToImpactHint(flux, transientRate) + punch * 0.16) < 0.1 ? energy * 0.16 : 0);
-
-  const rawImpact = clamp01(
-    kick * 0.42 * lowExciter +
-    kickFlux * 0.35 +
-    lowAttack * 0.28 +
-    rawFluxToImpactHint(flux, transientRate) * 0.25 +
-    punch * 0.2 +
-    snareAttack * 0.08 +
-    Math.max(0, energySlope) * 0.5 -
-    sustainPenalty -
-    noisePenalty -
-    staleLowPenalty -
-    staleBroadPenalty,
-  );
-
-  const floorCoef = rawImpact > state.impactFloor ? IMPACT_FLOOR_RISE : IMPACT_FLOOR_FALL;
-  state.impactFloor = state.impactFloor * floorCoef + rawImpact * (1 - floorCoef);
-  const peakTarget = Math.max(rawImpact, state.impactFloor + 0.08);
-  if (peakTarget > state.impactPeak) {
-    state.impactPeak += (peakTarget - state.impactPeak) * IMPACT_PEAK_ATTACK;
-  } else {
-    state.impactPeak *= IMPACT_PEAK_DECAY;
-    if (state.impactPeak < state.impactFloor + 0.08) {
-      state.impactPeak = state.impactFloor + 0.08;
-    }
+  // --- Beat detection: log-domain spectral flux, no history accumulation ---
+  // Map config.source to the relevant per-band flux and a corresponding level field.
+  let srcLogFlux: number;
+  let srcBandLevel: number;
+  switch (config.source) {
+    case 'snare':
+      srcLogFlux = snareLogFlux;
+      srcBandLevel = snare;
+      break;
+    case 'sub':
+      srcLogFlux = subLogFlux;
+      srcBandLevel = subBass;
+      break;
+    case 'full':
+      srcLogFlux = fullLogFlux;
+      srcBandLevel = Math.max(kick, snare, bass);
+      break;
+    default: // 'kick'
+      srcLogFlux = kickLogFlux;
+      srcBandLevel = Math.max(kick, subBass);
   }
-  const impactRange = Math.max(0.08, state.impactPeak - state.impactFloor);
-  const feltImpact = clamp01((rawImpact - state.impactFloor) / impactRange);
-  const rawImpactRise = Math.max(0, rawImpact - state.prevRawImpact);
-  const feltImpactRise = Math.max(0, feltImpact - clamp01((state.prevRawImpact - state.impactFloor) / impactRange));
-  const eventCandidate = clamp01(
-    feltImpact * 0.55 +
-    rawImpactRise * 1.5 +
-    freshAttack * 0.45 +
-    rawFluxToImpactHint(flux, transientRate) * 0.18,
-  );
-  const cooldownReady = state.impactCooldownFrames <= 0;
-  const feltHit =
-    cooldownReady &&
-    eventCandidate > 0.5 &&
-    (rawImpactRise > 0.035 || freshAttack > 0.16 || feltImpactRise > 0.08);
-  const feltHitStrength = feltHit
-    ? clamp01(
-      feltImpact * 0.58 +
-      rawImpactRise * 1.15 +
-      freshAttack * 0.28 +
-      rawFluxToImpactHint(flux, transientRate) * 0.14,
-    )
-    : 0;
-  state.prevRawImpact = rawImpact;
-  state.impactCooldownFrames = feltHit
-    ? IMPACT_EVENT_REFRACTORY_FRAMES
-    : Math.max(0, state.impactCooldownFrames - 1);
 
-  const energyRatio = energy / Math.max(0.0001, avgEnergy);
-  const energyExcess = clamp01((energyRatio - 1) / (BEAT_THRESHOLD - 1));
-  const beatCandidate = clamp01(
-    eventCandidate * 0.42 +
-    freshAttack * 0.52 +
-    bassFlux * 0.22 +
-    kickFlux * 0.36 +
-    Math.max(0, energySlope) * 2.4 +
-    energyExcess * 0.28 -
-    midBeatFlux * 0.24,
-  );
-  const hasLowBody = kick > 0.08 || subBass > 0.08 || lowAttack > 0.035 || kickFlux >= KICK_FLUX_GATE * 0.6;
-  // midBeatFlux < 0.5 rejects mid-band transients that leak into the kick band.
-  const hasFreshLowOnset =
-    midBeatFlux < 0.5 &&
-    (kickFlux >= KICK_FLUX_GATE * 0.75 || lowAttack > 0.045);
-  const beatColumnLevel = Math.max(kick, subBass);
-  const passesBeatMinLevel = beatColumnLevel >= clamp01(beatMinLevel);
-  const midGrowthDominant =
-    midBeatFlux > Math.max(0.08, bassFlux * 1.35, kickFlux * 1.2) &&
-    lowAttack < 0.06;
-  const snareAttackDominant =
-    snareAttack > Math.max(0.08, kickAttack * 1.2, subAttack * 1.6) &&
-    kickFlux < KICK_FLUX_GATE * 1.75;
-  const midBodyDominant =
-    snare > Math.max(0.35, subBass * 1.1) &&
-    spectralRolloffHz > 500 &&
-    lowAttack < 0.24;
-  const hasFreshOnset =
-    feltHit ||
-    freshAttack > 0.16 ||
-    kickFlux >= KICK_FLUX_GATE ||
-    rawImpactRise > 0.035 ||
-    energyExcess > 0.55;
   const gapOk = frameTimeMs - state.lastBeatTime >= MIN_BEAT_GAP_MS;
-  const loudEnoughForBeat = rmsRaw >= BEAT_MIN_RMS || peakRaw >= BEAT_MIN_PEAK;
-  const minHistory = Math.min(BEAT_HISTORY, Math.max(BEAT_MIN_HISTORY_FRAMES, Math.round(fps * 0.3)));
-  const isBeat =
-    historyCount >= minHistory &&
-    gapOk &&
-    loudEnoughForBeat &&
-    passesBeatMinLevel &&
-    hasLowBody &&
-    hasFreshLowOnset &&
-    hasFreshOnset &&
-    !snareAttackDominant &&
-    !midBodyDominant &&
-    (!midGrowthDominant || kickFlux >= KICK_FLUX_GATE || lowAttack > 0.075) &&
-    beatCandidate > 0.34;
+  // Silence gate uses raw waveform RMS/peak so sensitivity cannot fake it.
+  const notSilence = rmsRaw >= BEAT_MIN_RMS || peakRaw >= BEAT_MIN_PEAK;
+  // beatMinLevel gates on the actual band level (not affected by flux threshold).
+  const passesBeatMinLevel = srcBandLevel >= clamp01(config.beatMinLevel);
+  const hasLogOnset = srcLogFlux >= LOG_FLUX_ONSET_THRESHOLD;
+
+  let isBeat: boolean;
+  if (config.mode === 'tempoLock' && state.estimatedBpm > 0) {
+    const beatIntervalFrames = (60000 / state.estimatedBpm) / (1000 / fps);
+    const windowFrames = beatIntervalFrames * 0.3;
+    const frameDist = state.tempoLockPredictedNext >= 0
+      ? Math.abs(state.frameIndex - state.tempoLockPredictedNext)
+      : Infinity;
+    isBeat = gapOk && notSilence && passesBeatMinLevel && hasLogOnset && frameDist <= windowFrames;
+  } else {
+    isBeat = gapOk && notSilence && passesBeatMinLevel && hasLogOnset;
+  }
 
   if (isBeat) {
-    state.lastBeatStrength = Math.max(
-      feltHitStrength,
-      Math.min(1, beatCandidate),
-      Math.min(1, energyExcess),
-    );
+    state.lastBeatStrength = clamp01(srcLogFlux / LOG_FLUX_ONSET_THRESHOLD);
     state.lastBeatTime = frameTimeMs;
     state.beatTimes.push(frameTimeMs);
     if (state.beatTimes.length > 8) state.beatTimes.shift();
@@ -805,9 +692,18 @@ export function analyzeFrameFromSamples(
       const avgInterval = intervalSum / (recent.length - 1);
       if (avgInterval > 0) {
         state.estimatedBpm = Math.round(60000 / avgInterval);
+        state.tempoLockPredictedNext = state.frameIndex + Math.round(avgInterval * fps / 1000);
       }
     }
   }
+
+  // Derived perceptual fields for visualizers (mapped from log-flux values).
+  const freshAttack = clamp01(srcLogFlux / LOG_FLUX_ONSET_THRESHOLD);
+  const rawImpact = srcLogFlux;
+  const feltImpact = freshAttack;
+  const feltHit = isBeat;
+  const feltHitStrength = isBeat ? state.lastBeatStrength : 0;
+  const transientRate = clamp01(srcLogFlux / (LOG_FLUX_ONSET_THRESHOLD * 2));
 
   const timeSinceLastBeat = state.lastBeatTime >= 0 ? frameTimeMs - state.lastBeatTime : 999999;
   const beatIntervalMs = state.estimatedBpm > 0 ? 60000 / state.estimatedBpm : 0;
@@ -884,9 +780,9 @@ export function analyzeFrameFromSamples(
     feltHit,
     feltHitStrength,
     rawImpact,
-    impactFloor: state.impactFloor,
-    impactPeak: state.impactPeak,
-    impactEventCandidate: eventCandidate,
+    impactFloor: 0,
+    impactPeak: 0,
+    impactEventCandidate: srcLogFlux,
     freshAttack,
   };
 }

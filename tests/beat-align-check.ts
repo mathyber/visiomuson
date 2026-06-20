@@ -7,7 +7,7 @@
  *   node --experimental-strip-types tests/beat-align-check.ts /tmp/test_audio.raw 48000
  */
 import { readFileSync } from 'node:fs';
-import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE } from '../shared/audioAnalysis.ts';
+import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE, DEFAULT_BEAT_DETECT_CONFIG } from '../shared/audioAnalysis.ts';
 
 const PREVIEW_ANALYSIS_FPS = 30;
 const DEFAULT_BEAT_MIN_LEVEL = 0.18;
@@ -36,7 +36,7 @@ function runAnalysis(
     }
     const data = analyzeFrameFromSamples(
       scratch, sampleRate, PREVIEW_ANALYSIS_FPS,
-      1, 0, state, DEFAULT_BEAT_MIN_LEVEL,
+      1, 0, state, { ...DEFAULT_BEAT_DETECT_CONFIG, beatMinLevel: DEFAULT_BEAT_MIN_LEVEL },
     );
     const frameTimeMs = (i / PREVIEW_ANALYSIS_FPS) * 1000;
     const windowEndMsVal = (endSample / sampleRate) * 1000;
