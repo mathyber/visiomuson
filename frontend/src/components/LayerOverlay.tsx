@@ -104,10 +104,12 @@ export default function LayerOverlay({
   const warp = resolveLayerWarp(layer.warp);
   const warpActive = warp.enabled;
 
-  const handleMoveMouseDown = useCallback((e: React.MouseEvent) => {
+  const handleMovePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
     const startX = e.clientX;
     const startY = e.clientY;
     const startOffX = tr.offsetX;
@@ -120,7 +122,7 @@ export default function LayerOverlay({
     const dOffPerCropX = (scaleF * LW) / 200;
     const dOffPerCropY = (scaleF * lh) / 200;
 
-    const onMove = (ev: MouseEvent) => {
+    const onMove = (ev: PointerEvent) => {
       let nextOffX = startOffX + ((ev.clientX - startX) * 200) / w;
       let nextOffY = startOffY + ((ev.clientY - startY) * 200) / h;
 
@@ -163,17 +165,21 @@ export default function LayerOverlay({
     const onUp = () => {
       setSnapGuideX(null);
       setSnapGuideY(null);
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
     };
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
   }, [allLayers, layer, tr.offsetX, tr.offsetY, tr.mirrorX, tr.mirrorY, canvasSize.width, canvasSize.height, elW, elH, cropL, cropT, cropW, cropH, cropCenterLocalX, cropCenterLocalY, scaleF, LW, lh, onTransformChange]);
 
-  const handleCropMouseDown = useCallback((e: React.MouseEvent, side: 'left' | 'right' | 'top' | 'bottom') => {
+  const handleCropPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>, side: 'left' | 'right' | 'top' | 'bottom') => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
     const startX = e.clientX;
     const startY = e.clientY;
     const startCl = cl, startCr = cr, startCt = ct, startCb = cb;
@@ -182,7 +188,7 @@ export default function LayerOverlay({
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
 
-    const onMove = (ev: MouseEvent) => {
+    const onMove = (ev: PointerEvent) => {
       const dx = ev.clientX - startX;
       const dy = ev.clientY - startY;
       const localDx = (dx * cos + dy * sin) * mirrorSignX;
@@ -198,17 +204,21 @@ export default function LayerOverlay({
       }
     };
     const onUp = () => {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
     };
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
   }, [cl, cr, ct, cb, elW, elH, displayRotation, mirrorSignX, mirrorSignY, onLayerChange]);
 
-  const handleScaleCornerMouseDown = useCallback((e: React.MouseEvent, hSide: 'left' | 'right', vSide: 'top' | 'bottom') => {
+  const handleScaleCornerPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>, hSide: 'left' | 'right', vSide: 'top' | 'bottom') => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
     const startX = e.clientX;
     const startY = e.clientY;
     const startScaleX = tr.scaleX;
@@ -220,7 +230,7 @@ export default function LayerOverlay({
     const sin = Math.sin(rot);
     const clampScale = (v: number) => Math.max(0.01, Math.min(4, v));
 
-    const onMove = (ev: MouseEvent) => {
+    const onMove = (ev: PointerEvent) => {
       const dx = ev.clientX - startX;
       const dy = ev.clientY - startY;
       const localDx = dx * cos + dy * sin;
@@ -245,17 +255,21 @@ export default function LayerOverlay({
       }
     };
     const onUp = () => {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
     };
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
   }, [tr.scaleX, tr.scaleY, displayRotation, elW, elH, mirrorSignX, mirrorSignY, onTransformChange]);
 
-  const handleRotateMouseDown = useCallback((e: React.MouseEvent) => {
+  const handleRotatePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
     const rect = cropBoxRef.current?.getBoundingClientRect();
     if (!rect) return;
     const cx = rect.left + rect.width / 2;
@@ -263,17 +277,19 @@ export default function LayerOverlay({
     const startAngle = Math.atan2(e.clientY - cy, e.clientX - cx);
     const startRot = tr.rotation;
 
-    const onMove = (ev: MouseEvent) => {
+    const onMove = (ev: PointerEvent) => {
       const angle = Math.atan2(ev.clientY - cy, ev.clientX - cx);
       const delta = (angle - startAngle) * 180 / Math.PI;
       onTransformChange({ rotation: startRot + delta });
     };
     const onUp = () => {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
     };
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
   }, [tr.rotation, onTransformChange]);
 
   const handleCropReset = useCallback((e: React.MouseEvent) => {
@@ -282,10 +298,12 @@ export default function LayerOverlay({
     onLayerChange({ cropLeft: 0, cropRight: 0, cropTop: 0, cropBottom: 0 });
   }, [onLayerChange]);
 
-  const handleWarpCornerMouseDown = useCallback((e: React.MouseEvent, corner: LayerWarpCornerKey) => {
+  const handleWarpCornerPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>, corner: LayerWarpCornerKey) => {
     if (e.button !== 0 || !warpActive) return;
     e.preventDefault();
     e.stopPropagation();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
     const startMx = e.clientX;
     const startMy = e.clientY;
     const startCorner = { ...warp[corner] };
@@ -293,7 +311,7 @@ export default function LayerOverlay({
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
 
-    const onMove = (ev: MouseEvent) => {
+    const onMove = (ev: PointerEvent) => {
       const dx = ev.clientX - startMx;
       const dy = ev.clientY - startMy;
       const localDx = (dx * cos + dy * sin) * mirrorSignX;
@@ -314,17 +332,21 @@ export default function LayerOverlay({
       });
     };
     const onUp = () => {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
     };
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
   }, [warpActive, warp, displayRotation, mirrorSignX, mirrorSignY, elW, elH, onLayerChange, layer.warp]);
 
-  const handleTextFrameMoveMouseDown = useCallback((e: React.MouseEvent) => {
+  const handleTextFrameMovePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !isTextLayer) return;
     e.preventDefault();
     e.stopPropagation();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
     const startMx = e.clientX;
     const startMy = e.clientY;
     const startTf = { ...resolveTextFrame(layer.textFrame) };
@@ -337,7 +359,7 @@ export default function LayerOverlay({
     const guidesX = buildVerticalSnapGuides(snapLayers, w, h, LW, lh, { skipTextFrameOnLayerId: layer.id });
     const guidesY = buildHorizontalSnapGuides(snapLayers, w, h, LW, lh, { skipTextFrameOnLayerId: layer.id });
 
-    const onMove = (ev: MouseEvent) => {
+    const onMove = (ev: PointerEvent) => {
       const dx = ev.clientX - startMx;
       const dy = ev.clientY - startMy;
       const localDx = (dx * cos + dy * sin) * mirrorSignX;
@@ -383,11 +405,13 @@ export default function LayerOverlay({
     const onUp = () => {
       setSnapGuideX(null);
       setSnapGuideY(null);
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
     };
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
   }, [
     isTextLayer,
     layer.id,
@@ -410,10 +434,12 @@ export default function LayerOverlay({
     onLayerChange,
   ]);
 
-  const handleTextFrameEdgeMouseDown = useCallback((e: React.MouseEvent, side: 'left' | 'right' | 'top' | 'bottom') => {
+  const handleTextFrameEdgePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>, side: 'left' | 'right' | 'top' | 'bottom') => {
     if (e.button !== 0 || !isTextLayer) return;
     e.preventDefault();
     e.stopPropagation();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
     const startMx = e.clientX;
     const startMy = e.clientY;
     const startTf = { ...resolveTextFrame(layer.textFrame) };
@@ -421,7 +447,7 @@ export default function LayerOverlay({
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
 
-    const onMove = (ev: MouseEvent) => {
+    const onMove = (ev: PointerEvent) => {
       const dx = ev.clientX - startMx;
       const dy = ev.clientY - startMy;
       const localDx = (dx * cos + dy * sin) * mirrorSignX;
@@ -462,17 +488,21 @@ export default function LayerOverlay({
       }
     };
     const onUp = () => {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
     };
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
   }, [isTextLayer, layer.textFrame, elW, elH, displayRotation, mirrorSignX, mirrorSignY, onLayerChange, TF_MIN]);
 
-  const handleTextFrameCornerMouseDown = useCallback((e: React.MouseEvent, hSide: 'left' | 'right', vSide: 'top' | 'bottom') => {
+  const handleTextFrameCornerPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>, hSide: 'left' | 'right', vSide: 'top' | 'bottom') => {
     if (e.button !== 0 || !isTextLayer) return;
     e.preventDefault();
     e.stopPropagation();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
     const startMx = e.clientX;
     const startMy = e.clientY;
     const startTf = { ...resolveTextFrame(layer.textFrame) };
@@ -480,7 +510,7 @@ export default function LayerOverlay({
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
 
-    const onMove = (ev: MouseEvent) => {
+    const onMove = (ev: PointerEvent) => {
       const dx = ev.clientX - startMx;
       const dy = ev.clientY - startMy;
       const localDx = (dx * cos + dy * sin) * mirrorSignX;
@@ -543,19 +573,23 @@ export default function LayerOverlay({
       }
     };
     const onUp = () => {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
     };
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
   }, [isTextLayer, layer.textFrame, elW, elH, displayRotation, mirrorSignX, mirrorSignY, onLayerChange, TF_MIN]);
 
-  const handleImageClipMaskPanMouseDown = useCallback((e: React.MouseEvent) => {
+  const handleImageClipMaskPanPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || layer.layerType !== 'image') return;
     e.preventDefault();
     e.stopPropagation();
     const norm = getImageClipMaskSingleCellNormRect(layer, LW, lh);
     if (!norm) return;
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
     const startMx = e.clientX;
     const startMy = e.clientY;
     const startPanX = layer.imageClipPanX ?? 0;
@@ -566,7 +600,7 @@ export default function LayerOverlay({
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
 
-    const onMove = (ev: MouseEvent) => {
+    const onMove = (ev: PointerEvent) => {
       const dx = ev.clientX - startMx;
       const dy = ev.clientY - startMy;
       const localDx = (dx * cos + dy * sin) * mirrorSignX;
@@ -579,19 +613,23 @@ export default function LayerOverlay({
       });
     };
     const onUp = () => {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
     };
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
   }, [layer.layerType, layer.imageClipPanX, layer.imageClipPanY, layer, LW, lh, elW, elH, displayRotation, mirrorSignX, mirrorSignY, onLayerChange]);
 
-  const handleImageClipMaskResizeMouseDown = useCallback((e: React.MouseEvent, mode: ImageClipResizeMode) => {
+  const handleImageClipMaskResizePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>, mode: ImageClipResizeMode) => {
     if (e.button !== 0 || layer.layerType !== 'image') return;
     e.preventDefault();
     e.stopPropagation();
     const norm = getImageClipMaskSingleCellNormRect(layer, LW, lh);
     if (!norm) return;
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
     const startMx = e.clientX;
     const startMy = e.clientY;
     const startSw = norm.nw;
@@ -610,7 +648,7 @@ export default function LayerOverlay({
       onLayerChange({ imageClipGeometry: { ...g0, width: gw, height: gh } });
     };
 
-    const onMove = (ev: MouseEvent) => {
+    const onMove = (ev: PointerEvent) => {
       const dx = ev.clientX - startMx;
       const dy = ev.clientY - startMy;
       const localDx = (dx * cos + dy * sin) * mirrorSignX;
@@ -651,11 +689,13 @@ export default function LayerOverlay({
       applyGeom(nw, nh);
     };
     const onUp = () => {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
     };
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
   }, [layer, LW, lh, elW, elH, displayRotation, mirrorSignX, mirrorSignY, onLayerChange, IC_MASK_N_MIN]);
 
   if (canvasSize.width === 0 || canvasSize.height === 0) return null;
@@ -769,7 +809,7 @@ export default function LayerOverlay({
           boxSizing: 'border-box',
           pointerEvents: 'auto',
         }}
-        onMouseDown={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
       >
         {warpActive && (
           <>
@@ -806,7 +846,7 @@ export default function LayerOverlay({
                   background: 'rgba(34, 211, 238, 0.95)',
                   zIndex: 5,
                 }}
-                onMouseDown={(e) => handleWarpCornerMouseDown(e, corner)}
+                onPointerDown={(e) => handleWarpCornerPointerDown(e, corner)}
                 title={`Warp ${corner}`}
               />
             ))}
@@ -840,7 +880,7 @@ export default function LayerOverlay({
             pointerEvents: 'auto',
           }}
           ref={cropBoxRef}
-          onMouseDown={handleMoveMouseDown}
+          onPointerDown={handleMovePointerDown}
           onDoubleClick={hasCrop ? handleCropReset : undefined}
           title={hasCrop ? 'Drag to move · Double-click to reset crop' : 'Drag to move'}
         />
@@ -855,7 +895,7 @@ export default function LayerOverlay({
             width: HANDLE_CORNER,
             height: HANDLE_CORNER,
           }}
-          onMouseDown={(e) => handleScaleCornerMouseDown(e, 'left', 'top')}
+          onPointerDown={(e) => handleScaleCornerPointerDown(e, 'left', 'top')}
           title="Scale top-left"
         />
         <div
@@ -866,7 +906,7 @@ export default function LayerOverlay({
             width: HANDLE_CORNER,
             height: HANDLE_CORNER,
           }}
-          onMouseDown={(e) => handleScaleCornerMouseDown(e, 'right', 'top')}
+          onPointerDown={(e) => handleScaleCornerPointerDown(e, 'right', 'top')}
           title="Scale top-right"
         />
         <div
@@ -877,7 +917,7 @@ export default function LayerOverlay({
             width: HANDLE_CORNER,
             height: HANDLE_CORNER,
           }}
-          onMouseDown={(e) => handleScaleCornerMouseDown(e, 'left', 'bottom')}
+          onPointerDown={(e) => handleScaleCornerPointerDown(e, 'left', 'bottom')}
           title="Scale bottom-left"
         />
         <div
@@ -888,7 +928,7 @@ export default function LayerOverlay({
             width: HANDLE_CORNER,
             height: HANDLE_CORNER,
           }}
-          onMouseDown={(e) => handleScaleCornerMouseDown(e, 'right', 'bottom')}
+          onPointerDown={(e) => handleScaleCornerPointerDown(e, 'right', 'bottom')}
           title="Scale bottom-right"
         />
 
@@ -899,7 +939,7 @@ export default function LayerOverlay({
             left: cropL - ROTATE_OFFSET - ROTATE_SIZE / 2,
             top: cropT - ROTATE_OFFSET - ROTATE_SIZE / 2,
           }}
-          onMouseDown={handleRotateMouseDown}
+          onPointerDown={handleRotatePointerDown}
           title="Rotate"
         />
         <div
@@ -908,7 +948,7 @@ export default function LayerOverlay({
             left: cropL + cropW + ROTATE_OFFSET - ROTATE_SIZE / 2,
             top: cropT - ROTATE_OFFSET - ROTATE_SIZE / 2,
           }}
-          onMouseDown={handleRotateMouseDown}
+          onPointerDown={handleRotatePointerDown}
           title="Rotate"
         />
         <div
@@ -917,7 +957,7 @@ export default function LayerOverlay({
             left: cropL - ROTATE_OFFSET - ROTATE_SIZE / 2,
             top: cropT + cropH + ROTATE_OFFSET - ROTATE_SIZE / 2,
           }}
-          onMouseDown={handleRotateMouseDown}
+          onPointerDown={handleRotatePointerDown}
           title="Rotate"
         />
         <div
@@ -926,7 +966,7 @@ export default function LayerOverlay({
             left: cropL + cropW + ROTATE_OFFSET - ROTATE_SIZE / 2,
             top: cropT + cropH + ROTATE_OFFSET - ROTATE_SIZE / 2,
           }}
-          onMouseDown={handleRotateMouseDown}
+          onPointerDown={handleRotatePointerDown}
           title="Rotate"
         />
 
@@ -939,7 +979,7 @@ export default function LayerOverlay({
             width: HANDLE_SHORT,
             height: HANDLE_LONG,
           }}
-          onMouseDown={(e) => handleCropMouseDown(e, 'left')}
+          onPointerDown={(e) => handleCropPointerDown(e, 'left')}
           title="Crop left"
         />
         {/* Crop handle — right */}
@@ -951,7 +991,7 @@ export default function LayerOverlay({
             width: HANDLE_SHORT,
             height: HANDLE_LONG,
           }}
-          onMouseDown={(e) => handleCropMouseDown(e, 'right')}
+          onPointerDown={(e) => handleCropPointerDown(e, 'right')}
           title="Crop right"
         />
         {/* Crop handle — top */}
@@ -963,7 +1003,7 @@ export default function LayerOverlay({
             width: HANDLE_LONG,
             height: HANDLE_SHORT,
           }}
-          onMouseDown={(e) => handleCropMouseDown(e, 'top')}
+          onPointerDown={(e) => handleCropPointerDown(e, 'top')}
           title="Crop top"
         />
         {/* Crop handle — bottom */}
@@ -975,7 +1015,7 @@ export default function LayerOverlay({
             width: HANDLE_LONG,
             height: HANDLE_SHORT,
           }}
-          onMouseDown={(e) => handleCropMouseDown(e, 'bottom')}
+          onPointerDown={(e) => handleCropPointerDown(e, 'bottom')}
           title="Crop bottom"
         />
 
@@ -994,7 +1034,7 @@ export default function LayerOverlay({
                 pointerEvents: 'auto',
                 zIndex: 3,
               }}
-              onMouseDown={handleTextFrameMoveMouseDown}
+              onPointerDown={handleTextFrameMovePointerDown}
               title={t('textFrameOverlayMove')}
             />
             <div
@@ -1005,7 +1045,7 @@ export default function LayerOverlay({
                 width: TF_CORNER,
                 height: TF_CORNER,
               }}
-              onMouseDown={(e) => handleTextFrameCornerMouseDown(e, 'left', 'top')}
+              onPointerDown={(e) => handleTextFrameCornerPointerDown(e, 'left', 'top')}
               title={t('textFrameOverlayResize')}
             />
             <div
@@ -1016,7 +1056,7 @@ export default function LayerOverlay({
                 width: TF_CORNER,
                 height: TF_CORNER,
               }}
-              onMouseDown={(e) => handleTextFrameCornerMouseDown(e, 'right', 'top')}
+              onPointerDown={(e) => handleTextFrameCornerPointerDown(e, 'right', 'top')}
               title={t('textFrameOverlayResize')}
             />
             <div
@@ -1027,7 +1067,7 @@ export default function LayerOverlay({
                 width: TF_CORNER,
                 height: TF_CORNER,
               }}
-              onMouseDown={(e) => handleTextFrameCornerMouseDown(e, 'left', 'bottom')}
+              onPointerDown={(e) => handleTextFrameCornerPointerDown(e, 'left', 'bottom')}
               title={t('textFrameOverlayResize')}
             />
             <div
@@ -1038,7 +1078,7 @@ export default function LayerOverlay({
                 width: TF_CORNER,
                 height: TF_CORNER,
               }}
-              onMouseDown={(e) => handleTextFrameCornerMouseDown(e, 'right', 'bottom')}
+              onPointerDown={(e) => handleTextFrameCornerPointerDown(e, 'right', 'bottom')}
               title={t('textFrameOverlayResize')}
             />
             <div
@@ -1049,7 +1089,7 @@ export default function LayerOverlay({
                 width: TF_SHORT,
                 height: TF_LONG,
               }}
-              onMouseDown={(e) => handleTextFrameEdgeMouseDown(e, 'left')}
+              onPointerDown={(e) => handleTextFrameEdgePointerDown(e, 'left')}
               title={t('textFrameOverlayResize')}
             />
             <div
@@ -1060,7 +1100,7 @@ export default function LayerOverlay({
                 width: TF_SHORT,
                 height: TF_LONG,
               }}
-              onMouseDown={(e) => handleTextFrameEdgeMouseDown(e, 'right')}
+              onPointerDown={(e) => handleTextFrameEdgePointerDown(e, 'right')}
               title={t('textFrameOverlayResize')}
             />
             <div
@@ -1071,7 +1111,7 @@ export default function LayerOverlay({
                 width: TF_LONG,
                 height: TF_SHORT,
               }}
-              onMouseDown={(e) => handleTextFrameEdgeMouseDown(e, 'top')}
+              onPointerDown={(e) => handleTextFrameEdgePointerDown(e, 'top')}
               title={t('textFrameOverlayResize')}
             />
             <div
@@ -1082,7 +1122,7 @@ export default function LayerOverlay({
                 width: TF_LONG,
                 height: TF_SHORT,
               }}
-              onMouseDown={(e) => handleTextFrameEdgeMouseDown(e, 'bottom')}
+              onPointerDown={(e) => handleTextFrameEdgePointerDown(e, 'bottom')}
               title={t('textFrameOverlayResize')}
             />
           </>
@@ -1103,7 +1143,7 @@ export default function LayerOverlay({
                 pointerEvents: 'auto',
                 zIndex: 3,
               }}
-              onMouseDown={handleImageClipMaskPanMouseDown}
+              onPointerDown={handleImageClipMaskPanPointerDown}
               title={t('imageClipMaskOverlayPan')}
             />
             <div
@@ -1114,7 +1154,7 @@ export default function LayerOverlay({
                 width: TF_CORNER,
                 height: TF_CORNER,
               }}
-              onMouseDown={(e) => handleImageClipMaskResizeMouseDown(e, 'tl')}
+              onPointerDown={(e) => handleImageClipMaskResizePointerDown(e, 'tl')}
               title={t('imageClipMaskOverlayResize')}
             />
             <div
@@ -1125,7 +1165,7 @@ export default function LayerOverlay({
                 width: TF_CORNER,
                 height: TF_CORNER,
               }}
-              onMouseDown={(e) => handleImageClipMaskResizeMouseDown(e, 'tr')}
+              onPointerDown={(e) => handleImageClipMaskResizePointerDown(e, 'tr')}
               title={t('imageClipMaskOverlayResize')}
             />
             <div
@@ -1136,7 +1176,7 @@ export default function LayerOverlay({
                 width: TF_CORNER,
                 height: TF_CORNER,
               }}
-              onMouseDown={(e) => handleImageClipMaskResizeMouseDown(e, 'bl')}
+              onPointerDown={(e) => handleImageClipMaskResizePointerDown(e, 'bl')}
               title={t('imageClipMaskOverlayResize')}
             />
             <div
@@ -1147,7 +1187,7 @@ export default function LayerOverlay({
                 width: TF_CORNER,
                 height: TF_CORNER,
               }}
-              onMouseDown={(e) => handleImageClipMaskResizeMouseDown(e, 'br')}
+              onPointerDown={(e) => handleImageClipMaskResizePointerDown(e, 'br')}
               title={t('imageClipMaskOverlayResize')}
             />
             <div
@@ -1158,7 +1198,7 @@ export default function LayerOverlay({
                 width: TF_SHORT,
                 height: TF_LONG,
               }}
-              onMouseDown={(e) => handleImageClipMaskResizeMouseDown(e, 'w')}
+              onPointerDown={(e) => handleImageClipMaskResizePointerDown(e, 'w')}
               title={t('imageClipMaskOverlayResize')}
             />
             <div
@@ -1169,7 +1209,7 @@ export default function LayerOverlay({
                 width: TF_SHORT,
                 height: TF_LONG,
               }}
-              onMouseDown={(e) => handleImageClipMaskResizeMouseDown(e, 'e')}
+              onPointerDown={(e) => handleImageClipMaskResizePointerDown(e, 'e')}
               title={t('imageClipMaskOverlayResize')}
             />
             <div
@@ -1180,7 +1220,7 @@ export default function LayerOverlay({
                 width: TF_LONG,
                 height: TF_SHORT,
               }}
-              onMouseDown={(e) => handleImageClipMaskResizeMouseDown(e, 'n')}
+              onPointerDown={(e) => handleImageClipMaskResizePointerDown(e, 'n')}
               title={t('imageClipMaskOverlayResize')}
             />
             <div
@@ -1191,7 +1231,7 @@ export default function LayerOverlay({
                 width: TF_LONG,
                 height: TF_SHORT,
               }}
-              onMouseDown={(e) => handleImageClipMaskResizeMouseDown(e, 's')}
+              onPointerDown={(e) => handleImageClipMaskResizePointerDown(e, 's')}
               title={t('imageClipMaskOverlayResize')}
             />
           </>
@@ -1201,10 +1241,3 @@ export default function LayerOverlay({
     </div>
   );
 }
-
-
-
-
-
-
-

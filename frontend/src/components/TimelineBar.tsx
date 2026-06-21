@@ -1,4 +1,4 @@
-import { useRef, useEffect, useCallback } from 'react';
+import { useRef, useCallback } from 'react';
 
 interface Props {
   currentTime: number;
@@ -33,7 +33,6 @@ export default function TimelineBar({
   getSeekDuration,
 }: Props) {
   const trackRef = useRef<HTMLDivElement>(null);
-  const isDraggingRef = useRef(false);
   const barDuration = duration > 0 ? duration : Math.max(0, getSeekDuration?.() ?? 0);
   const progress = barDuration > 0 ? Math.min(1, currentTime / barDuration) : 0;
 
@@ -56,31 +55,28 @@ export default function TimelineBar({
     [duration, getSeekDuration, onSeek, onSeekFromRatio],
   );
 
-  useEffect(() => {
-    const onMouseMove = (e: MouseEvent) => { if (isDraggingRef.current) seek(e.clientX); };
-    const onMouseUp = () => { isDraggingRef.current = false; };
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
-    return () => {
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
-    };
-  }, [seek]);
-
   return (
     <div className={`timeline${disabled ? ' timeline--disabled' : ''}`}>
       <span className="time-current">{formatTime(currentTime)}</span>
       <div
         className="timeline-track"
         ref={trackRef}
-        onMouseDown={(e) => {
-          if (!disabled) e.preventDefault();
-          isDraggingRef.current = true;
+        onPointerDown={(e) => {
+          if (disabled) return;
+          e.preventDefault();
+          const el = e.currentTarget;
+          el.setPointerCapture(e.pointerId);
           seek(e.clientX);
+          const onMove = (ev: PointerEvent) => seek(ev.clientX);
+          const cleanup = () => {
+            el.removeEventListener('pointermove', onMove);
+            el.removeEventListener('pointerup', cleanup);
+            el.removeEventListener('pointercancel', cleanup);
+          };
+          el.addEventListener('pointermove', onMove);
+          el.addEventListener('pointerup', cleanup);
+          el.addEventListener('pointercancel', cleanup);
         }}
-        onTouchStart={(e) => { isDraggingRef.current = true; seek(e.touches[0].clientX); }}
-        onTouchMove={(e) => { if (isDraggingRef.current) seek(e.touches[0].clientX); }}
-        onTouchEnd={() => { isDraggingRef.current = false; }}
       >
         <div className="timeline-track-bg">
           <div className="timeline-progress" style={{ width: `${progress * 100}%` }} />
