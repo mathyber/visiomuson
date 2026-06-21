@@ -1,15 +1,18 @@
 import { useState } from "react";
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useT } from "../i18n";
 import { FieldSlider, GetValueString, NumericFieldDef } from "./FieldSlider";
 import SidebarSection from "./SidebarSection";
 import { DEFAULT_AUDIO_SETTINGS } from "@shared/audioDefaults.js";
 
-// Master slider maps 0..1 → all three beat params
-// At 0.3: minLevel≈0.15, flux≈0.06, broadness≈0.21 (near defaults)
-const STRICTNESS_TO_MIN_LEVEL = 0.5;
-const STRICTNESS_TO_FLUX = 0.2;
-const STRICTNESS_TO_BROADNESS = 0.7;
-const DEFAULT_BEAT_STRICTNESS = +(DEFAULT_AUDIO_SETTINGS.beatMinLevel / STRICTNESS_TO_MIN_LEVEL).toFixed(2);
+// Master slider: 0.5 = all three at their defaults; 0 = all zeros; 1 = 2× defaults.
+// Multipliers derived so (0.5 * M = default), making the center the "sweet spot".
+const STRICTNESS_TO_MIN_LEVEL  = DEFAULT_AUDIO_SETTINGS.beatMinLevel      / 0.5; // 0.36
+const STRICTNESS_TO_FLUX       = DEFAULT_AUDIO_SETTINGS.beatFluxThreshold  / 0.5; // 0.08
+const STRICTNESS_TO_BROADNESS  = DEFAULT_AUDIO_SETTINGS.beatBroadnessRatio / 0.5; // 0.50
+const DEFAULT_BEAT_STRICTNESS  = 0.5;
+
+const r2 = (v: number) => Math.round(v * 100) / 100;
 
 const getValueString: GetValueString = (v) => `${v.toFixed(2)}`;
 
@@ -126,37 +129,31 @@ export function AudioSidebarSection({
 }) {
     const { t } = useT();
     const [beatStrictness, setBeatStrictness] = useState(DEFAULT_BEAT_STRICTNESS);
+    const [beatDetailsOpen, setBeatDetailsOpen] = useState(false);
 
     const handleStrictnessChange = (value: number) => {
         setBeatStrictness(value);
-        onBeatMinLevelChange?.(+(value * STRICTNESS_TO_MIN_LEVEL).toFixed(2));
-        onBeatFluxThresholdChange?.(+(value * STRICTNESS_TO_FLUX).toFixed(2));
-        onBeatBroadnessRatioChange?.(+(value * STRICTNESS_TO_BROADNESS).toFixed(2));
+        onBeatMinLevelChange?.(r2(value * STRICTNESS_TO_MIN_LEVEL));
+        onBeatFluxThresholdChange?.(r2(value * STRICTNESS_TO_FLUX));
+        onBeatBroadnessRatioChange?.(r2(value * STRICTNESS_TO_BROADNESS));
     };
 
-    const values: AudioSettingsValues = { sensitivity, smoothing };
-    if (beatMinLevel !== undefined) values.beatMinLevel = beatMinLevel;
-    if (beatFluxThreshold !== undefined) values.beatFluxThreshold = beatFluxThreshold;
-    if (beatBroadnessRatio !== undefined) values.beatBroadnessRatio = beatBroadnessRatio;
-    const defaultValues: AudioSettingsValues = {
+    // Manual mode: individual sliders diverge from what the master would produce.
+    // In that state the master value display shows "—" to signal it's not in control.
+    const isManualMode = (
+        (beatMinLevel      !== undefined && r2(beatMinLevel)      !== r2(beatStrictness * STRICTNESS_TO_MIN_LEVEL))  ||
+        (beatFluxThreshold !== undefined && r2(beatFluxThreshold) !== r2(beatStrictness * STRICTNESS_TO_FLUX))       ||
+        (beatBroadnessRatio !== undefined && r2(beatBroadnessRatio) !== r2(beatStrictness * STRICTNESS_TO_BROADNESS))
+    );
+
+    const baseValues: AudioSettingsValues = { sensitivity, smoothing };
+    const baseDefaultValues: AudioSettingsValues = {
         sensitivity: defaultSensitivity,
         smoothing: defaultSmoothing,
     };
-    if (beatMinLevel !== undefined) defaultValues.beatMinLevel = defaultBeatMinLevel;
-    if (beatFluxThreshold !== undefined) defaultValues.beatFluxThreshold = defaultBeatFluxThreshold;
-    if (beatBroadnessRatio !== undefined) defaultValues.beatBroadnessRatio = defaultBeatBroadnessRatio;
-    const onChange = (label: string, value: number) => {
-        if (label === 'sensitivity') {
-            onSensitivityChange(value);
-        } else if (label === 'smoothing') {
-            onSmoothingChange(value);
-        } else if (label === 'beatMinLevel') {
-            onBeatMinLevelChange?.(value);
-        } else if (label === 'beatFluxThreshold') {
-            onBeatFluxThresholdChange?.(value);
-        } else if (label === 'beatBroadnessRatio') {
-            onBeatBroadnessRatioChange?.(value);
-        }
+    const onBaseChange = (label: string, value: number) => {
+        if (label === 'sensitivity') onSensitivityChange(value);
+        else if (label === 'smoothing') onSmoothingChange(value);
     };
 
     const showBeatControls = beatMinLevel !== undefined || beatFluxThreshold !== undefined || beatBroadnessRatio !== undefined;
@@ -164,23 +161,70 @@ export function AudioSidebarSection({
     return (
         <SidebarSection title={t('sectionAudio')}>
             <AudioSettings
-                values={values}
-                defaultValues={defaultValues}
-                onChange={onChange}
+                values={baseValues}
+                defaultValues={baseDefaultValues}
+                onChange={onBaseChange}
             />
-            {showBeatControls && (
-                <FieldSlider
-                    label="beatStrictness"
-                    min={0}
-                    max={1}
-                    step={0.01}
-                    value={beatStrictness}
-                    defaultValue={DEFAULT_BEAT_STRICTNESS}
-                    resetLabel="resetTransform"
-                    onChange={handleStrictnessChange}
-                    getValueString={(v) => v.toFixed(2)}
-                />
-            )}
+            {showBeatControls && <>
+                <div className="beat-master-row">
+                    <FieldSlider
+                        label="beatStrictness"
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        value={beatStrictness}
+                        defaultValue={DEFAULT_BEAT_STRICTNESS}
+                        resetLabel="resetTransform"
+                        onChange={handleStrictnessChange}
+                        getValueString={(v) => isManualMode ? '—' : v.toFixed(2)}
+                    />
+                    <button
+                        className={`beat-expand-btn${beatDetailsOpen ? ' beat-expand-btn--open' : ''}`}
+                        title={t('beatFineTune')}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            setBeatDetailsOpen(v => !v);
+                        }}
+                    >
+                        {beatDetailsOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+                    </button>
+                </div>
+                {beatDetailsOpen && <>
+                    {beatMinLevel !== undefined && (
+                        <FieldSlider
+                            label="beatMinLevel"
+                            min={0} max={1} step={0.01}
+                            value={beatMinLevel}
+                            defaultValue={defaultBeatMinLevel}
+                            resetLabel="resetTransform"
+                            onChange={v => onBeatMinLevelChange?.(v)}
+                            getValueString={getValueString}
+                        />
+                    )}
+                    {beatFluxThreshold !== undefined && (
+                        <FieldSlider
+                            label="beatFluxThreshold"
+                            min={0} max={0.5} step={0.01}
+                            value={beatFluxThreshold}
+                            defaultValue={defaultBeatFluxThreshold}
+                            resetLabel="resetTransform"
+                            onChange={v => onBeatFluxThresholdChange?.(v)}
+                            getValueString={getValueString}
+                        />
+                    )}
+                    {beatBroadnessRatio !== undefined && (
+                        <FieldSlider
+                            label="beatBroadnessRatio"
+                            min={0} max={1} step={0.05}
+                            value={beatBroadnessRatio}
+                            defaultValue={defaultBeatBroadnessRatio}
+                            resetLabel="resetTransform"
+                            onChange={v => onBeatBroadnessRatioChange?.(v)}
+                            getValueString={getValueString}
+                        />
+                    )}
+                </>}
+            </>}
         </SidebarSection>
     )
 };

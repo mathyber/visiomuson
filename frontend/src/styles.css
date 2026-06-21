@@ -6106,3 +6106,37 @@ p.demo-projects-empty {
     font-size: 28px;
   }
 }
+
+/* ── Beat master slider: expand button to the right of range input ── */
+.beat-master-row {
+  position: relative;
+  padding-right: 20px;
+}
+
+.beat-expand-btn {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  opacity: 0.4;
+  transition: opacity 120ms ease, border-color 120ms ease;
+}
+
+.beat-master-row:hover .beat-expand-btn,
+.beat-expand-btn.beat-expand-btn--open {
+  opacity: 0.8;
+}
+
+.beat-expand-btn:hover {
+  border-color: var(--border);
+  opacity: 1;
+}
