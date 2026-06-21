@@ -622,6 +622,8 @@ export interface ProjectSettings {
   sensitivity: number;
   smoothing: number;
   beatMinLevel: number;
+  beatFluxThreshold?: number;
+  beatBroadnessRatio?: number;
   aspectRatio?: string;
   timelineMode?: boolean;
 }

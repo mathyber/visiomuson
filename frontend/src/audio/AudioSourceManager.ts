@@ -1,12 +1,13 @@
 import { AudioAnalyser } from './AudioAnalyser.js';
 import type { PlaybackState } from './types.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_MIN_LEVEL } from '@shared/audioDefaults.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_MIN_LEVEL, DEFAULT_BEAT_FLUX_THRESHOLD, DEFAULT_BEAT_BROADNESS_RATIO } from '@shared/audioDefaults.js';
 import type { AudioData } from './types.js';
 import {
   analyzeFrameFromSamples,
   createAnalyzerState,
   resetAnalyzerState,
   FFT_SIZE,
+  DEFAULT_BEAT_DETECT_CONFIG,
   type AnalyzerState,
 } from '@shared/audioAnalysis.js';
 
@@ -29,6 +30,8 @@ export class AudioSourceManager {
   private sensitivity = DEFAULT_AUDIO_SENSITIVITY;
   private smoothing = DEFAULT_AUDIO_SMOOTHING;
   private beatMinLevel = DEFAULT_BEAT_MIN_LEVEL;
+  private beatFluxThreshold = DEFAULT_BEAT_FLUX_THRESHOLD;
+  private beatBroadnessRatio = DEFAULT_BEAT_BROADNESS_RATIO;
   /** Bumped on every new file/URL intent and on `stopAll()` so stale async loads cannot commit after a superseding load. */
   private loadSeq = 0;
   /** Cancels in-flight `fetch` from the previous `loadUrl` when a new URL load or `stopAll` starts. */
@@ -108,6 +111,8 @@ export class AudioSourceManager {
       this.analyser.setSensitivity(this.sensitivity);
       this.analyser.setSmoothing(this.smoothing);
       this.analyser.setBeatMinLevel(this.beatMinLevel);
+      this.analyser.setBeatFluxThreshold(this.beatFluxThreshold);
+      this.analyser.setBeatBroadnessRatio(this.beatBroadnessRatio);
     }
     return this.context;
   }
@@ -358,6 +363,16 @@ export class AudioSourceManager {
     this.analyser?.setBeatMinLevel(value);
   }
 
+  setBeatFluxThreshold(value: number): void {
+    this.beatFluxThreshold = value;
+    this.analyser?.setBeatFluxThreshold(value);
+  }
+
+  setBeatBroadnessRatio(value: number): void {
+    this.beatBroadnessRatio = value;
+    this.analyser?.setBeatBroadnessRatio(value);
+  }
+
   async stopAll(): Promise<void> {
     this.loadSeq++;
     this.urlFetchAbort?.abort();
@@ -504,7 +519,7 @@ export class AudioSourceManager {
         1,
         0,
         this.pcmState,
-        this.beatMinLevel,
+        { ...DEFAULT_BEAT_DETECT_CONFIG, beatMinLevel: this.beatMinLevel, fluxThreshold: this.beatFluxThreshold, broadnessRatio: this.beatBroadnessRatio },
       );
       if (this.pcmLastData.isBeat) this.pcmBatchIsBeat = true;
       this.pcmNextFrame++;

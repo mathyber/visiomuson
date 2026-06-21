@@ -8,10 +8,6 @@ const MIN_BEAT_GAP_MS = 250;
 const BEAT_MIN_RMS = 0.006;
 const BEAT_MIN_PEAK = 0.025;
 const ENERGY_SMOOTH_COEF = 0.92;
-// Per-bin average log-flux required to count as an onset.
-// Low enough that even a moderate kick registers; high enough that
-// a perfectly steady signal (flux=0) never fires.
-const LOG_FLUX_ONSET_THRESHOLD = 0.04;
 
 export type BeatDetectMode = 'transient' | 'tempoLock';
 export type BeatDetectSource = 'kick' | 'snare' | 'sub' | 'full';
@@ -21,6 +17,8 @@ export interface BeatDetectConfig {
   source: BeatDetectSource;
   beatMinLevel: number;
   beatOffsetMs: number;
+  fluxThreshold: number;
+  broadnessRatio: number;
 }
 
 export const DEFAULT_BEAT_DETECT_CONFIG: BeatDetectConfig = {
@@ -28,6 +26,8 @@ export const DEFAULT_BEAT_DETECT_CONFIG: BeatDetectConfig = {
   source: 'kick',
   beatMinLevel: 0.18,
   beatOffsetMs: 0,
+  fluxThreshold: 0.04,
+  broadnessRatio: 0.25,
 };
 
 const PITCH_MIN_FREQ = 50;
@@ -478,6 +478,8 @@ export function analyzeFrameFromSamples(
   let snareLogFluxSum = 0;
   let subLogFluxSum = 0;
   let fullLogFluxSum = 0;
+  // Count of kick-band bins that showed positive flux this frame.
+  let kickPosBinCount = 0;
   // Use frameIndex (already incremented) to skip the first two diffs
   // (frame 0 has no prev; frame 1 diff = "music starting", often misleading).
   const canComputeFlux = state.frameIndex >= 3;
@@ -492,7 +494,7 @@ export function analyzeFrameFromSamples(
       const diff = logMag - prevRawMag[b];
       if (diff > 0) {
         fullLogFluxSum += diff;
-        if (b >= kickStart && b < kEnd) kickLogFluxSum += diff;
+        if (b >= kickStart && b < kEnd) { kickLogFluxSum += diff; kickPosBinCount++; }
         if (b >= snareStart && b < snareEndBin) snareLogFluxSum += diff;
         if (b < subBassEnd) subLogFluxSum += diff;
       }
@@ -663,7 +665,14 @@ export function analyzeFrameFromSamples(
   const notSilence = rmsRaw >= BEAT_MIN_RMS || peakRaw >= BEAT_MIN_PEAK;
   // beatMinLevel gates on the actual band level (not affected by flux threshold).
   const passesBeatMinLevel = srcBandLevel >= clamp01(config.beatMinLevel);
-  const hasLogOnset = srcLogFlux >= LOG_FLUX_ONSET_THRESHOLD;
+  // For kick: require flux above threshold AND that it spreads across most kick-band
+  // bins (broadness).  A kick transient lights up all kick bins simultaneously;
+  // a bass note change only lights up the 2-4 bins around the new pitch.
+  // For other sources just use the absolute threshold (they aren't pitch-specific).
+  const kickBroadnessOk = kickPosBinCount >= Math.ceil(kBins * config.broadnessRatio);
+  const hasLogOnset = config.source === 'kick'
+    ? srcLogFlux >= config.fluxThreshold && kickBroadnessOk
+    : srcLogFlux >= config.fluxThreshold;
 
   let isBeat: boolean;
   if (config.mode === 'tempoLock' && state.estimatedBpm > 0) {
@@ -678,7 +687,7 @@ export function analyzeFrameFromSamples(
   }
 
   if (isBeat) {
-    state.lastBeatStrength = clamp01(srcLogFlux / LOG_FLUX_ONSET_THRESHOLD);
+    state.lastBeatStrength = config.fluxThreshold > 0 ? clamp01(srcLogFlux / config.fluxThreshold) : clamp01(srcLogFlux * 10);
     state.lastBeatTime = frameTimeMs;
     state.beatTimes.push(frameTimeMs);
     if (state.beatTimes.length > 8) state.beatTimes.shift();
@@ -698,12 +707,13 @@ export function analyzeFrameFromSamples(
   }
 
   // Derived perceptual fields for visualizers (mapped from log-flux values).
-  const freshAttack = clamp01(srcLogFlux / LOG_FLUX_ONSET_THRESHOLD);
+  const fluxRef = config.fluxThreshold > 0 ? config.fluxThreshold : 0.1;
+  const freshAttack = clamp01(srcLogFlux / fluxRef);
   const rawImpact = srcLogFlux;
   const feltImpact = freshAttack;
   const feltHit = isBeat;
   const feltHitStrength = isBeat ? state.lastBeatStrength : 0;
-  const transientRate = clamp01(srcLogFlux / (LOG_FLUX_ONSET_THRESHOLD * 2));
+  const transientRate = clamp01(srcLogFlux / (fluxRef * 2));
 
   const timeSinceLastBeat = state.lastBeatTime >= 0 ? frameTimeMs - state.lastBeatTime : 999999;
   const beatIntervalMs = state.estimatedBpm > 0 ? 60000 / state.estimatedBpm : 0;

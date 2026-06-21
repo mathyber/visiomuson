@@ -10,6 +10,8 @@ export interface OfflineRenderSettings {
   sensitivity: number;
   smoothing: number;
   beatMinLevel: number;
+  beatFluxThreshold: number;
+  beatBroadnessRatio: number;
   width: number;
   height: number;
   fps: number;
@@ -704,6 +706,8 @@ async function runOfflineRender(
     audioStartSample,
     audioEndSample,
     beatMinLevel: settings.beatMinLevel,
+    beatFluxThreshold: settings.beatFluxThreshold,
+    beatBroadnessRatio: settings.beatBroadnessRatio,
     layers: settings.layers,
     transform: settings.transform,
     backgroundColor: settings.backgroundColor,

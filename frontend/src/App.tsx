@@ -33,7 +33,7 @@ import { useProjectRouting } from './hooks/useProjectRouting.js';
 import { useInlineImageUpload } from './hooks/useInlineImageUpload.js';
 import { useRenderAndRecording } from './hooks/useRenderAndRecording.js';
 import { useVisualHistory, type VisualSnapshot } from './hooks/useVisualHistory.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_MIN_LEVEL } from '@shared/audioDefaults.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_MIN_LEVEL, DEFAULT_BEAT_FLUX_THRESHOLD, DEFAULT_BEAT_BROADNESS_RATIO } from '@shared/audioDefaults.js';
 import {
   type ExportResolution,
   type RecordFps,
@@ -130,6 +130,8 @@ export default function App() {
   const [sensitivity, setSensitivity] = useState(DEFAULT_AUDIO_SENSITIVITY);
   const [smoothing, setSmoothing] = useState(DEFAULT_AUDIO_SMOOTHING);
   const [beatMinLevel, setBeatMinLevel] = useState(DEFAULT_BEAT_MIN_LEVEL);
+  const [beatFluxThreshold, setBeatFluxThreshold] = useState(DEFAULT_BEAT_FLUX_THRESHOLD);
+  const [beatBroadnessRatio, setBeatBroadnessRatio] = useState(DEFAULT_BEAT_BROADNESS_RATIO);
   const [backgroundColor, setBackgroundColor] = useState('#0a0a0f');
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
   const [previewWidth, setPreviewWidth] = useState<PreviewWidth>(1280);
@@ -202,7 +204,7 @@ export default function App() {
     undo,
     redo,
   } = useVisualHistory({
-    snapshot: { layers, backgroundColor, sensitivity, smoothing, beatMinLevel, aspectRatio, transform },
+    snapshot: { layers, backgroundColor, sensitivity, smoothing, beatMinLevel, beatFluxThreshold, beatBroadnessRatio, aspectRatio, transform },
     historyMax: HISTORY_MAX,
   });
 
@@ -377,6 +379,12 @@ export default function App() {
   useEffect(() => {
     audioManagerRef.current?.setBeatMinLevel(beatMinLevel);
   }, [beatMinLevel]);
+  useEffect(() => {
+    audioManagerRef.current?.setBeatFluxThreshold(beatFluxThreshold);
+  }, [beatFluxThreshold]);
+  useEffect(() => {
+    audioManagerRef.current?.setBeatBroadnessRatio(beatBroadnessRatio);
+  }, [beatBroadnessRatio]);
   useEffect(() => {
     visualizerRef.current?.setTimelineMode(timelineMode);
     previewWorkerRef.current?.postMessage({ type: 'setTimelineMode', timelineMode });
@@ -709,10 +717,12 @@ export default function App() {
       sensitivity,
       smoothing,
       beatMinLevel,
+      beatFluxThreshold,
+      beatBroadnessRatio,
       aspectRatio,
       timelineMode,
     };
-  }, [backgroundColor, sensitivity, smoothing, beatMinLevel, aspectRatio, timelineMode]);
+  }, [backgroundColor, sensitivity, smoothing, beatMinLevel, beatFluxThreshold, beatBroadnessRatio, aspectRatio, timelineMode]);
 
   const stripInlineImages = useCallback((layersInput: Layer[]) => {
     return layersInput.map((layer) => {
@@ -799,6 +809,8 @@ export default function App() {
     sensitivity,
     smoothing,
     beatMinLevel,
+    beatFluxThreshold,
+    beatBroadnessRatio,
     timelineMode,
     aspectRatio,
     exportResolution,
@@ -827,11 +839,15 @@ export default function App() {
     setSensitivity(snapshot.sensitivity);
     setSmoothing(snapshot.smoothing);
     setBeatMinLevel(snapshot.beatMinLevel);
+    setBeatFluxThreshold(snapshot.beatFluxThreshold);
+    setBeatBroadnessRatio(snapshot.beatBroadnessRatio);
     setAspectRatio(snapshot.aspectRatio);
     setTransform(snapshot.transform);
     audioManagerRef.current?.setSensitivity(snapshot.sensitivity);
     audioManagerRef.current?.setSmoothing(snapshot.smoothing);
     audioManagerRef.current?.setBeatMinLevel(snapshot.beatMinLevel);
+    audioManagerRef.current?.setBeatFluxThreshold(snapshot.beatFluxThreshold);
+    audioManagerRef.current?.setBeatBroadnessRatio(snapshot.beatBroadnessRatio);
   }, []);
 
   // Apply all settings from a loaded project to the visualizer
@@ -849,6 +865,8 @@ export default function App() {
         sensitivity: typeof s.sensitivity === 'number' && Number.isFinite(s.sensitivity) ? s.sensitivity : DEFAULT_AUDIO_SENSITIVITY,
         smoothing: typeof s.smoothing === 'number' && Number.isFinite(s.smoothing) ? s.smoothing : DEFAULT_AUDIO_SMOOTHING,
         beatMinLevel: typeof s.beatMinLevel === 'number' && Number.isFinite(s.beatMinLevel) ? s.beatMinLevel : DEFAULT_BEAT_MIN_LEVEL,
+        beatFluxThreshold: typeof s.beatFluxThreshold === 'number' && Number.isFinite(s.beatFluxThreshold) ? s.beatFluxThreshold : DEFAULT_BEAT_FLUX_THRESHOLD,
+        beatBroadnessRatio: typeof s.beatBroadnessRatio === 'number' && Number.isFinite(s.beatBroadnessRatio) ? s.beatBroadnessRatio : DEFAULT_BEAT_BROADNESS_RATIO,
         aspectRatio: typeof s.aspectRatio === 'string' ? s.aspectRatio : '16:9',
         transform: { ...DEFAULT_TRANSFORM, ...(s.transform as Partial<EffectTransform>) },
       });
@@ -856,15 +874,21 @@ export default function App() {
       const loadedSensitivity = typeof s.sensitivity === 'number' && Number.isFinite(s.sensitivity) ? s.sensitivity : DEFAULT_AUDIO_SENSITIVITY;
       const loadedSmoothing = typeof s.smoothing === 'number' && Number.isFinite(s.smoothing) ? s.smoothing : DEFAULT_AUDIO_SMOOTHING;
       const loadedBeatMinLevel = typeof s.beatMinLevel === 'number' && Number.isFinite(s.beatMinLevel) ? s.beatMinLevel : DEFAULT_BEAT_MIN_LEVEL;
+      const loadedBeatFluxThreshold = typeof s.beatFluxThreshold === 'number' && Number.isFinite(s.beatFluxThreshold) ? s.beatFluxThreshold : DEFAULT_BEAT_FLUX_THRESHOLD;
+      const loadedBeatBroadnessRatio = typeof s.beatBroadnessRatio === 'number' && Number.isFinite(s.beatBroadnessRatio) ? s.beatBroadnessRatio : DEFAULT_BEAT_BROADNESS_RATIO;
       setBackgroundColor(typeof s.backgroundColor === 'string' ? s.backgroundColor : '#0a0a0f');
       setSensitivity(loadedSensitivity);
       setSmoothing(loadedSmoothing);
       setBeatMinLevel(loadedBeatMinLevel);
+      setBeatFluxThreshold(loadedBeatFluxThreshold);
+      setBeatBroadnessRatio(loadedBeatBroadnessRatio);
       setAspectRatio(typeof s.aspectRatio === 'string' ? s.aspectRatio : '16:9');
       setTransform(prev => ({ ...prev, ...(s.transform as Partial<EffectTransform>) }));
       audioManagerRef.current?.setSensitivity(loadedSensitivity);
       audioManagerRef.current?.setSmoothing(loadedSmoothing);
       audioManagerRef.current?.setBeatMinLevel(loadedBeatMinLevel);
+      audioManagerRef.current?.setBeatFluxThreshold(loadedBeatFluxThreshold);
+      audioManagerRef.current?.setBeatBroadnessRatio(loadedBeatBroadnessRatio);
     }
     setTimelineMode(typeof s.timelineMode === 'boolean' ? s.timelineMode : false);
     setCurrentProject(project);
@@ -1432,6 +1456,8 @@ export default function App() {
     setSensitivity(DEFAULT_AUDIO_SENSITIVITY);
     setSmoothing(DEFAULT_AUDIO_SMOOTHING);
     setBeatMinLevel(DEFAULT_BEAT_MIN_LEVEL);
+    setBeatFluxThreshold(DEFAULT_BEAT_FLUX_THRESHOLD);
+    setBeatBroadnessRatio(DEFAULT_BEAT_BROADNESS_RATIO);
     setAspectRatio('16:9');
     setTimelineMode(false);
     setTransform({ ...DEFAULT_TRANSFORM });
@@ -1439,6 +1465,8 @@ export default function App() {
     audioManagerRef.current?.setSensitivity(DEFAULT_AUDIO_SENSITIVITY);
     audioManagerRef.current?.setSmoothing(DEFAULT_AUDIO_SMOOTHING);
     audioManagerRef.current?.setBeatMinLevel(DEFAULT_BEAT_MIN_LEVEL);
+    audioManagerRef.current?.setBeatFluxThreshold(DEFAULT_BEAT_FLUX_THRESHOLD);
+    audioManagerRef.current?.setBeatBroadnessRatio(DEFAULT_BEAT_BROADNESS_RATIO);
     resetForExternalState();
     if (options?.navigateToNew) {
       navigate('/projects/new', { replace: options.replace ?? false });
@@ -1507,6 +1535,8 @@ export default function App() {
             sensitivity={sensitivity}
             smoothing={smoothing}
             beatMinLevel={beatMinLevel}
+            beatFluxThreshold={beatFluxThreshold}
+            beatBroadnessRatio={beatBroadnessRatio}
             aspectRatio={aspectRatio}
             onFileLoad={guardedFileLoad}
             onMicToggle={guardedMicToggle}
@@ -1514,6 +1544,8 @@ export default function App() {
             onSensitivityChange={guardedSensitivityChange}
             onSmoothingChange={guardedSmoothingChange}
             onBeatMinLevelChange={guardedBeatMinLevelChange}
+            onBeatFluxThresholdChange={setBeatFluxThreshold}
+            onBeatBroadnessRatioChange={setBeatBroadnessRatio}
             backgroundColor={backgroundColor}
             onBackgroundColorChange={guardedBackgroundColorChange}
             onAspectRatioChange={guardedAspectRatioChange}

@@ -46,7 +46,7 @@ import {
 } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
-import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE } from '@shared/audioAnalysis.js';
+import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE, DEFAULT_BEAT_DETECT_CONFIG } from '@shared/audioAnalysis.js';
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -86,6 +86,8 @@ type InitMsg = {
   audioStartSample: number;
   audioEndSample: number;
   beatMinLevel: number;
+  beatFluxThreshold: number;
+  beatBroadnessRatio: number;
 
   layers: Layer[];
   transform: EffectTransform;
@@ -612,6 +614,8 @@ function createStreamingAnalyzer(
   source: AudioSourceWindow,
   renderFps: number,
   beatMinLevel: number,
+  beatFluxThreshold: number,
+  beatBroadnessRatio: number,
 ): StreamingAnalyzer {
   const state = createAnalyzerState();
   const scratch = new Float32Array(FFT_SIZE);
@@ -651,7 +655,7 @@ function createStreamingAnalyzer(
         1,
         0,
         state,
-        beatMinLevel,
+        { ...DEFAULT_BEAT_DETECT_CONFIG, beatMinLevel, fluxThreshold: beatFluxThreshold, broadnessRatio: beatBroadnessRatio },
       );
       if (lastAnalysisData.isBeat) batchIsBeat = true;
       if (lastAnalysisData.feltHit) batchFeltHit = true;
@@ -929,7 +933,7 @@ async function runRender(msg: InitMsg): Promise<void> {
   // Build mono buffer once for analysis (does NOT free original L/R — encoder still needs them).
   const monoBuf = mixToMonoFromChannels(msg.audioLeft, msg.audioRight);
   const audioSource: AudioSourceWindow = { mono: monoBuf, sampleRate: msg.audioSampleRate };
-  const analyzer = createStreamingAnalyzer(audioSource, fps, msg.beatMinLevel);
+  const analyzer = createStreamingAnalyzer(audioSource, fps, msg.beatMinLevel, msg.beatFluxThreshold, msg.beatBroadnessRatio);
 
   // ── Phase 1: preroll (warmup analyzer state, canvas trail, stateful effects) ──
   if (msg.startFrame > 0) {

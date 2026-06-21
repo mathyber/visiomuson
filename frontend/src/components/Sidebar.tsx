@@ -207,6 +207,8 @@ interface Props {
   sensitivity: number;
   smoothing: number;
   beatMinLevel: number;
+  beatFluxThreshold: number;
+  beatBroadnessRatio: number;
   backgroundColor: string;
   aspectRatio: AspectRatio;
   transform: EffectTransform;
@@ -217,6 +219,8 @@ interface Props {
   onSensitivityChange: (v: number) => void;
   onSmoothingChange: (v: number) => void;
   onBeatMinLevelChange: (v: number) => void;
+  onBeatFluxThresholdChange: (v: number) => void;
+  onBeatBroadnessRatioChange: (v: number) => void;
   onBackgroundColorChange: (value: string) => void;
   onAspectRatioChange: (ar: AspectRatio) => void;
   onTransformChange: (t: Partial<EffectTransform>) => void;
@@ -257,10 +261,10 @@ interface Props {
 
 function Sidebar({
   sourceType, isMicActive, isRecording, projectLocked = false,
-  sensitivity, smoothing, beatMinLevel, backgroundColor, aspectRatio, transform,
+  sensitivity, smoothing, beatMinLevel, beatFluxThreshold, beatBroadnessRatio, backgroundColor, aspectRatio, transform,
   exportResolution, onExportResolutionChange,
   recordQuality, onRecordQualityChange,
-  onFileLoad, onMicToggle, onDisplayToggle, onSensitivityChange, onSmoothingChange, onBeatMinLevelChange,
+  onFileLoad, onMicToggle, onDisplayToggle, onSensitivityChange, onSmoothingChange, onBeatMinLevelChange, onBeatFluxThresholdChange, onBeatBroadnessRatioChange,
   onBackgroundColorChange, onAspectRatioChange, onTransformChange,
   onRecordToggle,
   duration,
@@ -477,9 +481,13 @@ function Sidebar({
           sensitivity={sensitivity}
           smoothing={smoothing}
           beatMinLevel={beatMinLevel}
+          beatFluxThreshold={beatFluxThreshold}
+          beatBroadnessRatio={beatBroadnessRatio}
           onSensitivityChange={onSensitivityChange}
           onSmoothingChange={onSmoothingChange}
           onBeatMinLevelChange={onBeatMinLevelChange}
+          onBeatFluxThresholdChange={onBeatFluxThresholdChange}
+          onBeatBroadnessRatioChange={onBeatBroadnessRatioChange}
         />
 
         {/* ── Project settings ── */}
