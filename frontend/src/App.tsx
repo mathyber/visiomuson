@@ -314,6 +314,9 @@ export default function App() {
         }
         return state.sourceType;
       });
+      // Immediately sync visualizer realtime mode without waiting for React re-render
+      const liveInput = state.sourceType === 'microphone' || state.sourceType === 'display';
+      visualizerRef.current?.setRealtime(state.isPlaying || liveInput);
     });
     am.on('timeupdate', (state) => {
       currentTimeRef.current = state.currentTime;
@@ -446,7 +449,7 @@ export default function App() {
   const handleDisplayToggle = useCallback(async () => {
     const am = audioManagerRef.current;
     if (!am) return;
-    if (sourceType === 'display') {
+    if (am.getState().sourceType === 'display') {
       await am.stopAll();
       const hadSourceBefore = Boolean(loadedFileRef.current || loadedUrlRef.current || demoAudioUrl.current);
       if (!hadSourceBefore) {
@@ -484,7 +487,7 @@ export default function App() {
         }
       }
     }
-  }, [sourceType, t, trackName, showToast, restorePrimaryAudioSource]);
+  }, [t, trackName, showToast, restorePrimaryAudioSource]);
 
   const handleMicToggle = useCallback(async () => {
     const am = audioManagerRef.current;

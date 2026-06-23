@@ -232,6 +232,11 @@ export class AudioSourceManager {
 
     const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
 
+    // Resume AudioContext if it was auto-suspended by Chrome (tab switch, silence, etc.)
+    if (ctx.state !== 'running') {
+      await ctx.resume();
+    }
+
     // Stop video track — we only need audio
     stream.getVideoTracks().forEach(t => t.stop());
 
@@ -244,6 +249,7 @@ export class AudioSourceManager {
     this.displayStream = stream;
     this.displaySource = ctx.createMediaStreamSource(stream);
     this.displaySource.connect(this.analyser!.inputNode);
+    this.analyser!.resetBeatDetector();
     this.startTime = ctx.currentTime;
 
     // When user stops sharing from browser UI
@@ -264,8 +270,12 @@ export class AudioSourceManager {
     const ctx = this.ensureContext();
 
     this.microphoneStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    if (ctx.state !== 'running') {
+      await ctx.resume();
+    }
     this.microphoneSource = ctx.createMediaStreamSource(this.microphoneStream);
     this.microphoneSource.connect(this.analyser!.inputNode);
+    this.analyser!.resetBeatDetector();
     this.startTime = ctx.currentTime;
 
     this.state = {
@@ -333,6 +343,7 @@ export class AudioSourceManager {
     this.stopSourceNode();
     this.pauseOffset = clampedTime;
     this.state = { ...this.state, isPlaying: false, currentTime: clampedTime };
+    this.resetPcmAnalyzer(clampedTime);
 
     if (wasPlaying) {
       void this.play();
@@ -472,7 +483,7 @@ export class AudioSourceManager {
 
   // ── PCM-based analysis ──────────────────────────────────────────────────────
 
-  private resetPcmAnalyzer(): void {
+  private resetPcmAnalyzer(startTimeSec = 0): void {
     if (!this.audioBuffer) return;
     const buf = this.audioBuffer;
     const ch0 = buf.getChannelData(0);
@@ -486,7 +497,7 @@ export class AudioSourceManager {
     }
     this.pcmSampleRate = buf.sampleRate;
     resetAnalyzerState(this.pcmState);
-    this.pcmNextFrame = 0;
+    this.pcmNextFrame = Math.max(0, Math.floor(startTimeSec * this.PCM_ANALYSIS_FPS));
     this.pcmLastData = null;
     this.pcmBatchIsBeat = false;
   }
