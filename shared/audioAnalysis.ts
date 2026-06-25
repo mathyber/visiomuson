@@ -4,31 +4,7 @@ export const FFT_SIZE = 8192;  // 4x больше = намного лучше к
 export const BINS = FFT_SIZE / 2;
 const AUTOCORR_FFT_SIZE = FFT_SIZE * 2;
 
-const MIN_BEAT_GAP_MS = 250;
-const BEAT_MIN_RMS = 0.006;
-const BEAT_MIN_PEAK = 0.025;
 const ENERGY_SMOOTH_COEF = 0.92;
-
-export type BeatDetectMode = 'transient' | 'tempoLock';
-export type BeatDetectSource = 'kick' | 'snare' | 'sub' | 'full';
-
-export interface BeatDetectConfig {
-  mode: BeatDetectMode;
-  source: BeatDetectSource;
-  beatMinLevel: number;
-  beatOffsetMs: number;
-  fluxThreshold: number;
-  broadnessRatio: number;
-}
-
-export const DEFAULT_BEAT_DETECT_CONFIG: BeatDetectConfig = {
-  mode: 'transient',
-  source: 'kick',
-  beatMinLevel: 0.18,
-  beatOffsetMs: 0,
-  fluxThreshold: 0.04,
-  broadnessRatio: 0.25,
-};
 
 const PITCH_MIN_FREQ = 50;
 const PITCH_MAX_FREQ = 1000;
@@ -53,10 +29,6 @@ export interface AnalyzerState {
   /** Stores log1p(rawNorm) from the previous frame — used for log-domain spectral flux. */
   prevRawMag: Float32Array;
   powerSpectrum: Float32Array;
-  lastBeatTime: number;
-  beatTimes: number[];
-  estimatedBpm: number;
-  lastBeatStrength: number;
   energySmoothed: number;
   prevEnergySmoothed: number;
   isFirstFrame: boolean;
@@ -69,11 +41,6 @@ export interface AnalyzerState {
   acPrefixSquares: Float64Array;
   yinDiff: Float32Array;
   yinCmndf: Float32Array;
-  prevKickLevel: number;
-  prevSubBassLevel: number;
-  prevSnareLevel: number;
-  tempoLockPredictedNext: number;
-  pendingBeatDelayFrames: number;
 }
 
 export function createAnalyzerState(): AnalyzerState {
@@ -82,10 +49,6 @@ export function createAnalyzerState(): AnalyzerState {
     prevSmoothedMag: new Float32Array(BINS),
     prevRawMag: new Float32Array(BINS),
     powerSpectrum: new Float32Array(BINS),
-    lastBeatTime: -MIN_BEAT_GAP_MS,
-    beatTimes: [],
-    estimatedBpm: 0,
-    lastBeatStrength: 0,
     energySmoothed: 0,
     prevEnergySmoothed: 0,
     isFirstFrame: true,
@@ -98,11 +61,6 @@ export function createAnalyzerState(): AnalyzerState {
     acPrefixSquares: new Float64Array(FFT_SIZE + 1),
     yinDiff: new Float32Array(FFT_SIZE),
     yinCmndf: new Float32Array(FFT_SIZE),
-    prevKickLevel: 0,
-    prevSubBassLevel: 0,
-    prevSnareLevel: 0,
-    tempoLockPredictedNext: -1,
-    pendingBeatDelayFrames: 0,
   };
 }
 
@@ -111,10 +69,6 @@ export function resetAnalyzerState(state: AnalyzerState): void {
   state.prevSmoothedMag.fill(0);
   state.prevRawMag.fill(0);
   state.powerSpectrum.fill(0);
-  state.lastBeatTime = -MIN_BEAT_GAP_MS;
-  state.beatTimes = [];
-  state.estimatedBpm = 0;
-  state.lastBeatStrength = 0;
   state.energySmoothed = 0;
   state.prevEnergySmoothed = 0;
   state.isFirstFrame = true;
@@ -127,11 +81,6 @@ export function resetAnalyzerState(state: AnalyzerState): void {
   state.acPrefixSquares.fill(0);
   state.yinDiff.fill(0);
   state.yinCmndf.fill(0);
-  state.prevKickLevel = 0;
-  state.prevSubBassLevel = 0;
-  state.prevSnareLevel = 0;
-  state.tempoLockPredictedNext = -1;
-  state.pendingBeatDelayFrames = 0;
 }
 
 /**
@@ -402,7 +351,8 @@ function estimatePitchHz(
 
 /**
  * Analyse a single time-domain window (length FFT_SIZE is ideal).
- * Uses state.frameIndex and fps to compute beat timing.
+ * Beat detection fields in the returned AudioData are always zero/false —
+ * beat tracking has been removed; plug in an external algorithm if needed.
  */
 export function analyzeFrameFromSamples(
   samples: Float32Array,
@@ -411,12 +361,7 @@ export function analyzeFrameFromSamples(
   sensitivity: number,
   smoothing: number,
   state: AnalyzerState,
-  beatConfig: BeatDetectConfig | number = DEFAULT_BEAT_DETECT_CONFIG,
 ): AudioData {
-  const config: BeatDetectConfig = typeof beatConfig === 'number'
-    ? { ...DEFAULT_BEAT_DETECT_CONFIG, beatMinLevel: beatConfig }
-    : beatConfig;
-  const frameTimeMs = (state.frameIndex / fps) * 1000;
   state.frameIndex += 1;
 
   let peakRaw = 0;
@@ -432,8 +377,6 @@ export function analyzeFrameFromSamples(
   const loudnessDb = 20 * Math.log10(Math.max(1e-9, rmsRaw));
   const dynamicRangeDb = 20 * Math.log10(Math.max(1e-9, crestFactor));
 
-  // Keep the function's legacy standalone API semantics:
-  // callers that pass sensitivity>1 still get a boosted energy field.
   const energyRaw = Math.min(1, rmsRaw * sensitivity);
 
   const re = state.re;
@@ -466,22 +409,9 @@ export function analyzeFrameFromSamples(
   const prevRawMag = state.prevRawMag;
   const powerSpectrum = state.powerSpectrum;
   const clampSmoothing = Math.max(0, Math.min(1, smoothing));
-  const kEnd = Math.min(kickEnd, BINS);
-  const kBins = Math.max(1, kEnd - kickStart);
-  const snareEndBin = Math.min(snareEnd, BINS);
-  const snareBins = Math.max(1, snareEndBin - snareStart);
-  const subBins = Math.max(1, subBassEnd);
 
-  // Log-domain spectral flux accumulators (per source band).
-  // prevRawMag stores log1p(rawNorm) from the previous frame.
-  let kickLogFluxSum = 0;
-  let snareLogFluxSum = 0;
-  let subLogFluxSum = 0;
+  // Log-domain spectral flux (full-spectrum only — used for onsetStrength / novelty).
   let fullLogFluxSum = 0;
-  // Count of kick-band bins that showed positive flux this frame.
-  let kickPosBinCount = 0;
-  // Use frameIndex (already incremented) to skip the first two diffs
-  // (frame 0 has no prev; frame 1 diff = "music starting", often misleading).
   const canComputeFlux = state.frameIndex >= 3;
 
   for (let b = 0; b < BINS; b++) {
@@ -492,12 +422,7 @@ export function analyzeFrameFromSamples(
     const logMag = Math.log1p(rawNorm);
     if (canComputeFlux) {
       const diff = logMag - prevRawMag[b];
-      if (diff > 0) {
-        fullLogFluxSum += diff;
-        if (b >= kickStart && b < kEnd) { kickLogFluxSum += diff; kickPosBinCount++; }
-        if (b >= snareStart && b < snareEndBin) snareLogFluxSum += diff;
-        if (b < subBassEnd) subLogFluxSum += diff;
-      }
+      if (diff > 0) fullLogFluxSum += diff;
     }
     prevRawMag[b] = logMag;
     smoothedMag[b] = smoothedMag[b] * clampSmoothing + rawNorm * (1 - clampSmoothing);
@@ -577,12 +502,7 @@ export function analyzeFrameFromSamples(
   const noiseRatio = spectralFlatness;
   const tonalRatio = 1 - noiseRatio;
 
-  // Per-band per-bin-average log-domain flux (zero during warmup frames).
-  const kickLogFlux = canComputeFlux ? kickLogFluxSum / kBins : 0;
-  const snareLogFlux = canComputeFlux ? snareLogFluxSum / snareBins : 0;
-  const subLogFlux = canComputeFlux ? subLogFluxSum / subBins : 0;
   const fullLogFlux = canComputeFlux ? fullLogFluxSum / BINS : 0;
-  // spectralFlux: overall log flux scaled to a 0-1 display range.
   const flux = Math.min(1, fullLogFlux * 4);
 
   state.prevSmoothedMag.set(smoothedMag);
@@ -638,107 +558,11 @@ export function analyzeFrameFromSamples(
   state.prevEnergySmoothed = state.energySmoothed;
   const novelty = Math.max(0, Math.min(1, flux * 0.6 + Math.max(0, energySlope) * 1.5));
 
-  // --- Beat detection: log-domain spectral flux, no history accumulation ---
-  // Map config.source to the relevant per-band flux and a corresponding level field.
-  let srcLogFlux: number;
-  let srcBandLevel: number;
-  switch (config.source) {
-    case 'snare':
-      srcLogFlux = snareLogFlux;
-      srcBandLevel = snare;
-      break;
-    case 'sub':
-      srcLogFlux = subLogFlux;
-      srcBandLevel = subBass;
-      break;
-    case 'full':
-      srcLogFlux = fullLogFlux;
-      srcBandLevel = Math.max(kick, snare, bass);
-      break;
-    default: // 'kick'
-      srcLogFlux = kickLogFlux;
-      srcBandLevel = Math.max(kick, subBass);
-  }
-
-  const gapOk = frameTimeMs - state.lastBeatTime >= MIN_BEAT_GAP_MS;
-  // Silence gate uses raw waveform RMS/peak so sensitivity cannot fake it.
-  const notSilence = rmsRaw >= BEAT_MIN_RMS || peakRaw >= BEAT_MIN_PEAK;
-  // beatMinLevel gates on the actual band level (not affected by flux threshold).
-  const passesBeatMinLevel = srcBandLevel >= clamp01(config.beatMinLevel);
-  // For kick: require flux above threshold AND that it spreads across most kick-band
-  // bins (broadness).  A kick transient lights up all kick bins simultaneously;
-  // a bass note change only lights up the 2-4 bins around the new pitch.
-  // For other sources just use the absolute threshold (they aren't pitch-specific).
-  const kickBroadnessOk = kickPosBinCount >= Math.ceil(kBins * config.broadnessRatio);
-  const hasLogOnset = config.source === 'kick'
-    ? srcLogFlux >= config.fluxThreshold && kickBroadnessOk
-    : srcLogFlux >= config.fluxThreshold;
-
-  let isBeat: boolean;
-  if (config.mode === 'tempoLock' && state.estimatedBpm > 0) {
-    const beatIntervalFrames = (60000 / state.estimatedBpm) / (1000 / fps);
-    const windowFrames = beatIntervalFrames * 0.3;
-    const frameDist = state.tempoLockPredictedNext >= 0
-      ? Math.abs(state.frameIndex - state.tempoLockPredictedNext)
-      : Infinity;
-    isBeat = gapOk && notSilence && passesBeatMinLevel && hasLogOnset && frameDist <= windowFrames;
-  } else {
-    isBeat = gapOk && notSilence && passesBeatMinLevel && hasLogOnset;
-  }
-
-  if (isBeat) {
-    state.lastBeatStrength = config.fluxThreshold > 0 ? clamp01(srcLogFlux / config.fluxThreshold) : clamp01(srcLogFlux * 10);
-    state.lastBeatTime = frameTimeMs;
-    state.beatTimes.push(frameTimeMs);
-    if (state.beatTimes.length > 8) state.beatTimes.shift();
-
-    if (state.beatTimes.length >= 4) {
-      const recent = state.beatTimes.slice(-8);
-      let intervalSum = 0;
-      for (let i = 1; i < recent.length; i++) {
-        intervalSum += recent[i] - recent[i - 1];
-      }
-      const avgInterval = intervalSum / (recent.length - 1);
-      if (avgInterval > 0) {
-        state.estimatedBpm = Math.round(60000 / avgInterval);
-        state.tempoLockPredictedNext = state.frameIndex + Math.round(avgInterval * fps / 1000);
-      }
-    }
-  }
-
-  // Derived perceptual fields for visualizers (mapped from log-flux values).
-  const fluxRef = config.fluxThreshold > 0 ? config.fluxThreshold : 0.1;
-  const freshAttack = clamp01(srcLogFlux / fluxRef);
-  const rawImpact = srcLogFlux;
+  // Transient/impact proxies derived from spectral flux (no beat detection).
+  const freshAttack = Math.min(1, fullLogFlux * 25);
+  const rawImpact = fullLogFlux;
   const feltImpact = freshAttack;
-  const feltHit = isBeat;
-  const feltHitStrength = isBeat ? state.lastBeatStrength : 0;
-  const transientRate = clamp01(srcLogFlux / (fluxRef * 2));
-
-  const timeSinceLastBeat = state.lastBeatTime >= 0 ? frameTimeMs - state.lastBeatTime : 999999;
-  const beatIntervalMs = state.estimatedBpm > 0 ? 60000 / state.estimatedBpm : 0;
-  const beatPhase =
-    beatIntervalMs > 0 && state.lastBeatTime >= 0
-      ? (timeSinceLastBeat % beatIntervalMs) / beatIntervalMs
-      : 0;
-
-  let tempoStability = 0;
-  if (state.beatTimes.length >= 4) {
-    const recent = state.beatTimes.slice(-8);
-    const intervals: number[] = [];
-    for (let i = 1; i < recent.length; i++) intervals.push(recent[i] - recent[i - 1]);
-    const mean = intervals.reduce((a, b) => a + b, 0) / intervals.length;
-    if (mean > 0) {
-      const varSum = intervals.reduce((a, b) => a + (b - mean) * (b - mean), 0) / intervals.length;
-      const cv = Math.sqrt(varSum) / mean;
-      tempoStability = Math.max(0, Math.min(1, 1 - cv / 0.3));
-    }
-  }
-  const beatConfidence = Math.min(1, state.lastBeatStrength * 0.7 + tempoStability * 0.3);
-
-  state.prevKickLevel = kick;
-  state.prevSubBassLevel = subBass;
-  state.prevSnareLevel = snare;
+  const transientRate = Math.min(1, fullLogFlux * 12);
 
   const octaveBands = computeOctaveBands(frequencies, sampleRate);
 
@@ -756,19 +580,20 @@ export function analyzeFrameFromSamples(
     spectralFlux: flux,
     energy,
     energySmoothed: Math.min(1, state.energySmoothed),
-    isBeat,
-    bpm: state.estimatedBpm,
-    beatStrength: state.lastBeatStrength,
-    timeSinceLastBeat,
-    beatPhase,
+    // Beat detection removed — all beat fields are stubs.
+    isBeat: false,
+    bpm: 0,
+    beatStrength: 0,
+    timeSinceLastBeat: 999999,
+    beatPhase: 0,
     deltaTime: 1 / fps,
 
     onsetStrength: flux,
     kick,
     snare,
     hat,
-    beatConfidence,
-    tempoStability,
+    beatConfidence: 0,
+    tempoStability: 0,
     transientRate,
     pitchHz,
     pitchClass,
@@ -787,12 +612,12 @@ export function analyzeFrameFromSamples(
     energySlope,
     novelty,
     feltImpact,
-    feltHit,
-    feltHitStrength,
+    feltHit: false,
+    feltHitStrength: 0,
     rawImpact,
     impactFloor: 0,
     impactPeak: 0,
-    impactEventCandidate: srcLogFlux,
+    impactEventCandidate: fullLogFlux,
     freshAttack,
   };
 }

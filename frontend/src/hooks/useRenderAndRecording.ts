@@ -33,9 +33,6 @@ interface Params {
   backgroundColor: string;
   sensitivity: number;
   smoothing: number;
-  beatMinLevel: number;
-  beatFluxThreshold: number;
-  beatBroadnessRatio: number;
   timelineMode: boolean;
   aspectRatio: string;
   exportResolution: ExportResolution;
@@ -65,9 +62,6 @@ export function useRenderAndRecording(params: Params) {
     backgroundColor,
     sensitivity,
     smoothing,
-    beatMinLevel,
-    beatFluxThreshold,
-    beatBroadnessRatio,
     timelineMode,
     aspectRatio,
     exportResolution,
@@ -141,9 +135,6 @@ export function useRenderAndRecording(params: Params) {
         backgroundColor,
         sensitivity,
         smoothing,
-        beatMinLevel,
-        beatFluxThreshold,
-        beatBroadnessRatio,
         width,
         height,
         fps,
@@ -221,9 +212,6 @@ export function useRenderAndRecording(params: Params) {
     backgroundColor,
     sensitivity,
     smoothing,
-    beatMinLevel,
-    beatFluxThreshold,
-    beatBroadnessRatio,
     timelineMode,
     setLocalRenderState,
     registerLocalCancel,

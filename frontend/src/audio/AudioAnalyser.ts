@@ -1,7 +1,6 @@
 import type { AudioData } from './types.js';
 import { analyzeFrameFromSamples, createAnalyzerState, resetAnalyzerState, FFT_SIZE } from '@shared/audioAnalysis.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_MIN_LEVEL, DEFAULT_BEAT_FLUX_THRESHOLD, DEFAULT_BEAT_BROADNESS_RATIO } from '@shared/audioDefaults.js';
-import { DEFAULT_BEAT_DETECT_CONFIG } from '@shared/audioAnalysis.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 
 export class AudioAnalyser {
   readonly context: AudioContext;
@@ -12,9 +11,6 @@ export class AudioAnalyser {
   private rawAnalyzerState = createAnalyzerState();
   private sensitivity = DEFAULT_AUDIO_SENSITIVITY;
   private smoothing = DEFAULT_AUDIO_SMOOTHING;
-  private beatMinLevel = DEFAULT_BEAT_MIN_LEVEL;
-  private beatFluxThreshold = DEFAULT_BEAT_FLUX_THRESHOLD;
-  private beatBroadnessRatio = DEFAULT_BEAT_BROADNESS_RATIO;
 
   constructor(context: AudioContext) {
     this.context = context;
@@ -52,27 +48,6 @@ export class AudioAnalyser {
     this.smoothing = v;
   }
 
-  setBeatMinLevel(value: number): void {
-    this.beatMinLevel = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : DEFAULT_BEAT_MIN_LEVEL;
-  }
-
-  setBeatFluxThreshold(value: number): void {
-    this.beatFluxThreshold = Number.isFinite(value) ? Math.max(0, value) : DEFAULT_BEAT_FLUX_THRESHOLD;
-  }
-
-  setBeatBroadnessRatio(value: number): void {
-    this.beatBroadnessRatio = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : DEFAULT_BEAT_BROADNESS_RATIO;
-  }
-
-  private getBeatConfig() {
-    return {
-      ...DEFAULT_BEAT_DETECT_CONFIG,
-      beatMinLevel: this.beatMinLevel,
-      fluxThreshold: this.beatFluxThreshold,
-      broadnessRatio: this.beatBroadnessRatio,
-    };
-  }
-
   getAudioData(fps = 30): AudioData {
     this.analyserNode.getFloatTimeDomainData(this.timeDomainData);
     return analyzeFrameFromSamples(
@@ -82,7 +57,6 @@ export class AudioAnalyser {
       this.sensitivity,
       this.smoothing,
       this.analyzerState,
-      this.getBeatConfig(),
     );
   }
 
@@ -95,7 +69,6 @@ export class AudioAnalyser {
       1,
       0,
       this.rawAnalyzerState,
-      this.getBeatConfig(),
     );
   }
 

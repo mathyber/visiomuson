@@ -46,7 +46,7 @@ import {
 } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
-import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE, DEFAULT_BEAT_DETECT_CONFIG } from '@shared/audioAnalysis.js';
+import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE } from '@shared/audioAnalysis.js';
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -85,10 +85,6 @@ type InitMsg = {
   /** Sample range in the resampled buffer that corresponds to the export range. */
   audioStartSample: number;
   audioEndSample: number;
-  beatMinLevel: number;
-  beatFluxThreshold: number;
-  beatBroadnessRatio: number;
-
   layers: Layer[];
   transform: EffectTransform;
   backgroundColor: string;
@@ -613,9 +609,6 @@ interface StreamingAnalyzer {
 function createStreamingAnalyzer(
   source: AudioSourceWindow,
   renderFps: number,
-  beatMinLevel: number,
-  beatFluxThreshold: number,
-  beatBroadnessRatio: number,
 ): StreamingAnalyzer {
   const state = createAnalyzerState();
   const scratch = new Float32Array(FFT_SIZE);
@@ -624,18 +617,7 @@ function createStreamingAnalyzer(
   let lastAnalysisIndex = -1;
   let prevMappedAnalysisIndex = -1;
 
-  // When the render fps is lower than PREVIEW_ANALYSIS_FPS, advance() may
-  // process several analysis frames in one step.  We track whether ANY of
-  // those frames fired isBeat / feltHit so the result is not silently lost
-  // when lastAnalysisData gets overwritten by the final frame.
-  let batchIsBeat = false;
-  let batchFeltHit = false;
-  let batchFeltHitStrength = 0;
-
   const advance = (targetIndex: number): void => {
-    batchIsBeat = false;
-    batchFeltHit = false;
-    batchFeltHitStrength = 0;
     while (nextAnalysisIndex <= targetIndex) {
       const i = nextAnalysisIndex;
       // Window ends at i/fps (the frame's own virtual timestamp), matching the
@@ -655,11 +637,7 @@ function createStreamingAnalyzer(
         1,
         0,
         state,
-        { ...DEFAULT_BEAT_DETECT_CONFIG, beatMinLevel, fluxThreshold: beatFluxThreshold, broadnessRatio: beatBroadnessRatio },
       );
-      if (lastAnalysisData.isBeat) batchIsBeat = true;
-      if (lastAnalysisData.feltHit) batchFeltHit = true;
-      batchFeltHitStrength = Math.max(batchFeltHitStrength, lastAnalysisData.feltHitStrength);
       lastAnalysisIndex = i;
       nextAnalysisIndex++;
     }
@@ -669,7 +647,7 @@ function createStreamingAnalyzer(
     src: AudioData,
     renderTimeMs: number,
     analysisTimeMs: number,
-    repeat: boolean,
+    _repeat: boolean,
   ): AudioData => {
     const timeSinceLastBeat = Math.max(0, src.timeSinceLastBeat + renderTimeMs - analysisTimeMs);
     const beatIntervalMs = src.bpm > 0 ? 60000 / src.bpm : 0;
@@ -681,12 +659,9 @@ function createStreamingAnalyzer(
       deltaTime: 1 / renderFps,
       timeSinceLastBeat,
       beatPhase,
-      // Propagate isBeat/feltHit from any analysis frame processed in this
-      // batch — at render fps < 30 a single render step may consume multiple
-      // analysis frames and we must not silently drop one-shot events.
-      isBeat: repeat ? false : (src.isBeat || batchIsBeat),
-      feltHit: repeat ? false : (src.feltHit || batchFeltHit),
-      feltHitStrength: repeat ? 0 : Math.max(src.feltHitStrength, batchFeltHitStrength),
+      isBeat: false,
+      feltHit: false,
+      feltHitStrength: 0,
     };
   };
 
@@ -933,7 +908,7 @@ async function runRender(msg: InitMsg): Promise<void> {
   // Build mono buffer once for analysis (does NOT free original L/R — encoder still needs them).
   const monoBuf = mixToMonoFromChannels(msg.audioLeft, msg.audioRight);
   const audioSource: AudioSourceWindow = { mono: monoBuf, sampleRate: msg.audioSampleRate };
-  const analyzer = createStreamingAnalyzer(audioSource, fps, msg.beatMinLevel, msg.beatFluxThreshold, msg.beatBroadnessRatio);
+  const analyzer = createStreamingAnalyzer(audioSource, fps);
 
   // ── Phase 1: preroll (warmup analyzer state, canvas trail, stateful effects) ──
   if (msg.startFrame > 0) {
