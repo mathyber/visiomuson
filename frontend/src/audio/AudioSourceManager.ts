@@ -375,6 +375,7 @@ export class AudioSourceManager {
     this.stopTimeUpdate();
 
     this.audioBuffer = null;
+    this.pcmMono = null;
     this.state = {
       ...this.state,
       isPlaying: false,

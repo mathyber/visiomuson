@@ -6,6 +6,7 @@ const AUTOCORR_FFT_SIZE = FFT_SIZE * 2;
 
 const ENERGY_SMOOTH_COEF = 0.92;
 
+
 const PITCH_MIN_FREQ = 50;
 const PITCH_MAX_FREQ = 1000;
 const PITCH_YIN_THRESHOLD = 0.12;
@@ -410,7 +411,7 @@ export function analyzeFrameFromSamples(
   const powerSpectrum = state.powerSpectrum;
   const clampSmoothing = Math.max(0, Math.min(1, smoothing));
 
-  // Log-domain spectral flux (full-spectrum only — used for onsetStrength / novelty).
+  // Log-domain spectral flux (full-spectrum — used for onsetStrength / novelty).
   let fullLogFluxSum = 0;
   const canComputeFlux = state.frameIndex >= 3;
 
@@ -558,10 +559,8 @@ export function analyzeFrameFromSamples(
   state.prevEnergySmoothed = state.energySmoothed;
   const novelty = Math.max(0, Math.min(1, flux * 0.6 + Math.max(0, energySlope) * 1.5));
 
-  // Transient/impact proxies derived from spectral flux (no beat detection).
   const freshAttack = Math.min(1, fullLogFlux * 25);
   const rawImpact = fullLogFlux;
-  const feltImpact = freshAttack;
   const transientRate = Math.min(1, fullLogFlux * 12);
 
   const octaveBands = computeOctaveBands(frequencies, sampleRate);
@@ -580,7 +579,6 @@ export function analyzeFrameFromSamples(
     spectralFlux: flux,
     energy,
     energySmoothed: Math.min(1, state.energySmoothed),
-    // Beat detection removed — all beat fields are stubs.
     isBeat: false,
     bpm: 0,
     beatStrength: 0,
@@ -611,13 +609,13 @@ export function analyzeFrameFromSamples(
     dynamicRangeDb,
     energySlope,
     novelty,
-    feltImpact,
+    feltImpact: 0,
     feltHit: false,
     feltHitStrength: 0,
     rawImpact,
     impactFloor: 0,
     impactPeak: 0,
-    impactEventCandidate: fullLogFlux,
+    impactEventCandidate: 0,
     freshAttack,
   };
 }

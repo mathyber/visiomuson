@@ -647,21 +647,23 @@ function createStreamingAnalyzer(
     src: AudioData,
     renderTimeMs: number,
     analysisTimeMs: number,
-    _repeat: boolean,
+    repeat: boolean,
   ): AudioData => {
     const timeSinceLastBeat = Math.max(0, src.timeSinceLastBeat + renderTimeMs - analysisTimeMs);
     const beatIntervalMs = src.bpm > 0 ? 60000 / src.bpm : 0;
     const beatPhase = beatIntervalMs > 0
       ? (((timeSinceLastBeat % beatIntervalMs) + beatIntervalMs) % beatIntervalMs) / beatIntervalMs
       : src.beatPhase;
+    // Fire isBeat/feltHit only on the first render frame that maps to this
+    // analysis frame; suppress on duplicates (when render fps > analysis fps).
     return {
       ...src,
       deltaTime: 1 / renderFps,
       timeSinceLastBeat,
       beatPhase,
-      isBeat: false,
-      feltHit: false,
-      feltHitStrength: 0,
+      isBeat: src.isBeat && !repeat,
+      feltHit: src.feltHit && !repeat,
+      feltHitStrength: repeat ? 0 : src.feltHitStrength,
     };
   };
 
