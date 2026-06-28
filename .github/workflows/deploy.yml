@@ -44,7 +44,7 @@ jobs:
           command_timeout: 30m
           script: |
             set -euo pipefail
-            cd /opt/visiomuson
+            cd /opt/visiomuson/test/app
             git fetch origin
             git reset --hard origin/main
             /opt/visiomuson/bin/deploy-test.sh
