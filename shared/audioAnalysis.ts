@@ -7,13 +7,17 @@ const AUTOCORR_FFT_SIZE = FFT_SIZE * 2;
 const ENERGY_SMOOTH_COEF = 0.92;
 
 // ── Beat detection ──────────────────────────────────────────────────────────
-const BEAT_INTERVAL_BUF_SIZE = 8;   // last N beat intervals for BPM estimation
-const BEAT_LP_ALPHA = 0.02;         // IIR single-pole lowpass α ≈ 150 Hz at 48 kHz
-// Slow EMA of LP amplitude: background level tracks sustained bass (~1 s window).
-// Threshold scales with this level → kick fires only if its onset is >> current bass.
-const BEAT_SLOW_ALPHA = 0.04;       // EMA coeff (~25 frames / ~0.8 s at 30 fps)
-const BEAT_THRESHOLD_MULT = 1.8;    // onset must be 1.8× background LP level
-const BEAT_MIN_FLUX = 0.003;        // absolute minimum onset amplitude
+const BEAT_INTERVAL_BUF_SIZE = 8;
+// Two cascaded single-pole IIR lowpass filters at 40 Hz and 120 Hz form a
+// bandpass 40–120 Hz (kick body). α = 1 − exp(−2π·fc/fs).
+const BEAT_BP_LP1_ALPHA = 0.01557;  // LP at 120 Hz, fs = 48 000
+const BEAT_BP_LP2_ALPHA = 0.00523;  // LP at  40 Hz, fs = 48 000
+// Slow EMA of RMS energy in the kick band. Threshold = floor × MULT.
+// Sustained bass keeps floor elevated → only genuine amplitude spikes (kicks)
+// cross the threshold. Avoids misfires on bass note onsets.
+const BEAT_SLOW_ALPHA = 0.05;       // EMA coeff (~20 frames / ~0.67 s at 30 fps)
+const BEAT_THRESHOLD_MULT = 3.0;    // kick RMS must be 3× above background RMS
+const BEAT_FLOOR_INIT = 0.0005;     // initial floor value
 const BEAT_REFRACTORY_SEC = 0.32;   // minimum gap between beats (~187 BPM max)
 const BEAT_WARMUP = 25;             // frames before detection enables (~0.8 s at 30 fps)
 
@@ -55,8 +59,8 @@ export interface AnalyzerState {
   yinCmndf: Float32Array;
   // Beat detection
   beatFloor: number;
-  beatLpState: number;
-  beatLpPrevPeak: number;
+  beatLp1State: number;
+  beatLp2State: number;
   beatTimeSec: number;
   beatIntervalBuf: Float32Array;
   beatIntervalBufIdx: number;
@@ -83,9 +87,9 @@ export function createAnalyzerState(): AnalyzerState {
     acPrefixSquares: new Float64Array(FFT_SIZE + 1),
     yinDiff: new Float32Array(FFT_SIZE),
     yinCmndf: new Float32Array(FFT_SIZE),
-    beatFloor: BEAT_MIN_FLUX,
-    beatLpState: 0,
-    beatLpPrevPeak: 0,
+    beatFloor: BEAT_FLOOR_INIT,
+    beatLp1State: 0,
+    beatLp2State: 0,
     beatTimeSec: 999,
     beatIntervalBuf: new Float32Array(BEAT_INTERVAL_BUF_SIZE),
     beatIntervalBufIdx: 0,
@@ -112,9 +116,9 @@ export function resetAnalyzerState(state: AnalyzerState): void {
   state.acPrefixSquares.fill(0);
   state.yinDiff.fill(0);
   state.yinCmndf.fill(0);
-  state.beatFloor = BEAT_MIN_FLUX;
-  state.beatLpState = 0;
-  state.beatLpPrevPeak = 0;
+  state.beatFloor = BEAT_FLOOR_INIT;
+  state.beatLp1State = 0;
+  state.beatLp2State = 0;
   state.beatTimeSec = 999;
   state.beatIntervalBuf.fill(0);
   state.beatIntervalBufIdx = 0;
@@ -547,46 +551,43 @@ export function analyzeFrameFromSamples(
   const flux = Math.min(1, fullLogFlux * 4);
 
   // ── Beat detection ──────────────────────────────────────────────────────
-  // IIR single-pole lowpass (~150 Hz) applied only to the newest hopLen
-  // samples.  Processing just the new hop (instead of all 8192) avoids the
-  // Hann-window edge-weighting latency of the FFT approach and gives
-  // near-zero algorithmic delay.
+  // Bandpass 40–120 Hz via two cascaded single-pole IIR lowpass filters.
+  // Energy ratio: sustained bass keeps the EMA floor elevated, so only genuine
+  // amplitude spikes (kick hits) clear the threshold. No misfires on bass onsets.
   const hopLen = Math.min(samples.length, Math.max(1, Math.round(sampleRate / fps)));
-  let lpY = state.beatLpState;
-  let kickLpPeak = 0;
+  let lp1 = state.beatLp1State;
+  let lp2 = state.beatLp2State;
+  let kickBpSumSq = 0;
   for (let i = samples.length - hopLen; i < samples.length; i++) {
-    lpY = BEAT_LP_ALPHA * samples[i] + (1 - BEAT_LP_ALPHA) * lpY;
-    const a = Math.abs(lpY);
-    if (a > kickLpPeak) kickLpPeak = a;
+    lp1 = BEAT_BP_LP1_ALPHA * samples[i] + (1 - BEAT_BP_LP1_ALPHA) * lp1;
+    lp2 = BEAT_BP_LP2_ALPHA * samples[i] + (1 - BEAT_BP_LP2_ALPHA) * lp2;
+    const bp = lp1 - lp2;
+    kickBpSumSq += bp * bp;
   }
-  state.beatLpState = lpY;
+  state.beatLp1State = lp1;
+  state.beatLp2State = lp2;
+  const kickBpRms = Math.sqrt(kickBpSumSq / hopLen);
 
-  // Positive rising edge of LP envelope = onset (kick or bass note attack).
-  const kickLpOnset = Math.max(0, kickLpPeak - state.beatLpPrevPeak);
-  state.beatLpPrevPeak = kickLpPeak;
-
-  // Slow EMA of LP peak = background level.
-  // Tracks sustained bass over ~0.8 s so the threshold stays above bass fluctuations.
-  state.beatFloor += (kickLpPeak - state.beatFloor) * BEAT_SLOW_ALPHA;
+  state.beatFloor += (kickBpRms - state.beatFloor) * BEAT_SLOW_ALPHA;
   const beatThreshold = state.beatFloor * (BEAT_THRESHOLD_MULT / Math.max(0.1, beatSensitivity));
 
   // Advance time since last beat.
   state.beatTimeSec += 1 / fps;
 
-  const beatEventCand = Math.min(1, kickLpOnset / Math.max(beatThreshold, 1e-9));
+  const beatEventCand = Math.min(1, kickBpRms / Math.max(beatThreshold, 1e-9));
 
   let isBeat = false;
   let beatStrengthNow = 0;
 
   if (
     state.frameIndex >= BEAT_WARMUP &&
-    kickLpOnset > beatThreshold &&
+    kickBpRms > beatThreshold &&
     state.beatTimeSec >= BEAT_REFRACTORY_SEC &&
     rmsRaw > 0.003
   ) {
     isBeat = true;
     beatStrengthNow = clamp01(
-      (kickLpOnset - beatThreshold) / Math.max(beatThreshold, 1e-9),
+      (kickBpRms - beatThreshold) / Math.max(beatThreshold, 1e-9),
     );
 
     // Only store intervals that imply a plausible tempo (45–250 BPM).
@@ -736,7 +737,7 @@ export function analyzeFrameFromSamples(
     feltImpact: feltImpactOut,
     feltHit: isBeat,
     feltHitStrength: isBeat ? beatStrengthNow : 0,
-    rawImpact: kickLpPeak,
+    rawImpact: kickBpRms,
     impactFloor: state.beatFloor,
     impactPeak: beatThreshold,
     impactEventCandidate: beatEventCand,
