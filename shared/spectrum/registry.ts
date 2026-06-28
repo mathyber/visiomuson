@@ -9,6 +9,7 @@ import type { SpectrumDefinition } from './definitions.js';
 import type { ParamSchema } from '../effects/definitions.js';
 import { getSpectrumCommonDefaults, SPECTRUM_COMMON_SCHEMA, type SpectrumCommonSettings } from './common.js';
 import { customizableSpectrumDefinition } from './CustomizableSpectrum.js';
+import { crossingDetectorDefinition, CrossingDetector } from './CrossingDetector.js';
 
 function reg<const T extends Record<string, SpectrumDefinition>>(r: T): { [K in keyof T]: SpectrumDefinition } {
   return r;
@@ -19,6 +20,7 @@ export const SPECTRUM_REGISTRY = reg({
   circular: circularSpectrumDefinition,
   studio: studioSpectrumDefinition,
   customizable: customizableSpectrumDefinition,
+  crossingDetector: crossingDetectorDefinition,
   BarsSpectrum: {
     ...customizableSpectrumDefinition,
     baseStyle: "customizable",
@@ -483,7 +485,8 @@ function spectrumStyleUsesStatefulRenderer(style: SpectrumStyle): boolean {
   return (
     ctor === studioSpectrumDefinition.ctor ||
     ctor === circularSpectrumDefinition.ctor ||
-    ctor === customizableSpectrumDefinition.ctor
+    ctor === customizableSpectrumDefinition.ctor ||
+    ctor === CrossingDetector
   );
 }
 
