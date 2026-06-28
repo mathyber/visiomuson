@@ -12,14 +12,24 @@ const BEAT_INTERVAL_BUF_SIZE = 8;
 // bandpass 40–120 Hz (kick body). α = 1 − exp(−2π·fc/fs).
 const BEAT_BP_LP1_ALPHA = 0.01557;  // LP at 120 Hz, fs = 48 000
 const BEAT_BP_LP2_ALPHA = 0.00523;  // LP at  40 Hz, fs = 48 000
-// Slow EMA of RMS energy in the kick band. Threshold = floor × MULT.
-// Sustained bass keeps floor elevated → only genuine amplitude spikes (kicks)
-// cross the threshold. Avoids misfires on bass note onsets.
-const BEAT_SLOW_ALPHA = 0.05;       // EMA coeff (~20 frames / ~0.67 s at 30 fps)
-const BEAT_THRESHOLD_MULT = 3.0;    // kick RMS must be 3× above background RMS
-const BEAT_FLOOR_INIT = 0.0005;     // initial floor value
-const BEAT_REFRACTORY_SEC = 0.32;   // minimum gap between beats (~187 BPM max)
-const BEAT_WARMUP = 25;             // frames before detection enables (~0.8 s at 30 fps)
+// Asymmetric floor tracking:
+//   warmup         — fast EMA so floor reaches bass level before detection starts
+//   signal falling — moderate drop (τ ≈ 100 frames / 3.3 s) so floor returns to
+//                    bass level within a couple of seconds after kicks stop
+//   signal rising  — VERY slow rise (τ ≈ 3333 frames / ~110 s) so kick transients
+//                    barely inflate the floor; at 120 BPM, kicks contribute < 1%
+//                    above the bass baseline (floor_ss ≈ bass_level + 2%)
+// BEAT_FLOOR_MIN: absolute minimum floor so the threshold never drops into noise
+// after a long silence; set so that threshold_min (= min × MULT) stays above a
+// typical bass BP level, preventing spam when music restarts after silence.
+const BEAT_WARMUP_ALPHA   = 0.10;    // fast init during warmup
+const BEAT_FLOOR_DROP     = 0.01;    // moderate drop toward new minimum
+const BEAT_FLOOR_RISE     = 0.0003;  // very slow rise (kicks barely inflate floor)
+const BEAT_FLOOR_MIN      = 0.020;   // absolute floor minimum (threshold ≥ 0.06)
+const BEAT_THRESHOLD_MULT = 3.0;     // kick peak must be 3× above background peak
+const BEAT_FLOOR_INIT     = 0.025;   // initial floor (threshold starts at 0.075)
+const BEAT_REFRACTORY_SEC = 0.32;    // minimum gap between beats (~187 BPM max)
+const BEAT_WARMUP         = 20;      // frames before detection enables (~0.67 s at 30 fps)
 
 
 const PITCH_MIN_FREQ = 50;
@@ -552,42 +562,52 @@ export function analyzeFrameFromSamples(
 
   // ── Beat detection ──────────────────────────────────────────────────────
   // Bandpass 40–120 Hz via two cascaded single-pole IIR lowpass filters.
-  // Energy ratio: sustained bass keeps the EMA floor elevated, so only genuine
-  // amplitude spikes (kick hits) clear the threshold. No misfires on bass onsets.
+  // Use peak (max |bp|) per hop — reacts faster than RMS to the kick onset.
+  // Floor = EMA of recent peaks, but ONLY updated on non-beat frames so that
+  // the kick does not inflate the threshold for the next beat.
   const hopLen = Math.min(samples.length, Math.max(1, Math.round(sampleRate / fps)));
   let lp1 = state.beatLp1State;
   let lp2 = state.beatLp2State;
-  let kickBpSumSq = 0;
+  let kickBpPeak = 0;
   for (let i = samples.length - hopLen; i < samples.length; i++) {
     lp1 = BEAT_BP_LP1_ALPHA * samples[i] + (1 - BEAT_BP_LP1_ALPHA) * lp1;
     lp2 = BEAT_BP_LP2_ALPHA * samples[i] + (1 - BEAT_BP_LP2_ALPHA) * lp2;
-    const bp = lp1 - lp2;
-    kickBpSumSq += bp * bp;
+    const bp = Math.abs(lp1 - lp2);
+    if (bp > kickBpPeak) kickBpPeak = bp;
   }
   state.beatLp1State = lp1;
   state.beatLp2State = lp2;
-  const kickBpRms = Math.sqrt(kickBpSumSq / hopLen);
 
-  state.beatFloor += (kickBpRms - state.beatFloor) * BEAT_SLOW_ALPHA;
+  // Asymmetric floor:
+  //   warmup         — fast EMA so floor settles to bass level before detection starts
+  //   signal falling — slow decay so threshold doesn't drop into noise between notes
+  //   signal rising  — very slow rise so brief kick spikes don't inflate the threshold
+  if (state.frameIndex < BEAT_WARMUP) {
+    state.beatFloor += (kickBpPeak - state.beatFloor) * BEAT_WARMUP_ALPHA;
+  } else if (kickBpPeak < state.beatFloor) {
+    state.beatFloor = Math.max(BEAT_FLOOR_MIN, state.beatFloor * (1 - BEAT_FLOOR_DROP) + kickBpPeak * BEAT_FLOOR_DROP);
+  } else {
+    state.beatFloor += (kickBpPeak - state.beatFloor) * BEAT_FLOOR_RISE;
+  }
   const beatThreshold = state.beatFloor * (BEAT_THRESHOLD_MULT / Math.max(0.1, beatSensitivity));
 
   // Advance time since last beat.
   state.beatTimeSec += 1 / fps;
 
-  const beatEventCand = Math.min(1, kickBpRms / Math.max(beatThreshold, 1e-9));
+  const beatEventCand = Math.min(1, kickBpPeak / Math.max(beatThreshold, 1e-9));
 
   let isBeat = false;
   let beatStrengthNow = 0;
 
   if (
     state.frameIndex >= BEAT_WARMUP &&
-    kickBpRms > beatThreshold &&
+    kickBpPeak > beatThreshold &&
     state.beatTimeSec >= BEAT_REFRACTORY_SEC &&
     rmsRaw > 0.003
   ) {
     isBeat = true;
     beatStrengthNow = clamp01(
-      (kickBpRms - beatThreshold) / Math.max(beatThreshold, 1e-9),
+      (kickBpPeak - beatThreshold) / Math.max(beatThreshold, 1e-9),
     );
 
     // Only store intervals that imply a plausible tempo (45–250 BPM).
@@ -737,7 +757,7 @@ export function analyzeFrameFromSamples(
     feltImpact: feltImpactOut,
     feltHit: isBeat,
     feltHitStrength: isBeat ? beatStrengthNow : 0,
-    rawImpact: kickBpRms,
+    rawImpact: kickBpPeak,
     impactFloor: state.beatFloor,
     impactPeak: beatThreshold,
     impactEventCandidate: beatEventCand,
