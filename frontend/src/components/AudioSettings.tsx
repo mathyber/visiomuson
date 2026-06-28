@@ -8,17 +8,23 @@ const getValueString = (v: number) => `${v.toFixed(2)}`;
 export function AudioSidebarSection({
     sensitivity,
     smoothing,
+    beatSensitivity,
     defaultSensitivity = DEFAULT_AUDIO_SETTINGS.sensitivity,
     defaultSmoothing = DEFAULT_AUDIO_SETTINGS.smoothing,
+    defaultBeatSensitivity = DEFAULT_AUDIO_SETTINGS.beatSensitivity,
     onSensitivityChange,
     onSmoothingChange,
+    onBeatSensitivityChange,
 }: {
     sensitivity: number;
     smoothing: number;
+    beatSensitivity: number;
     defaultSensitivity?: number;
     defaultSmoothing?: number;
+    defaultBeatSensitivity?: number;
     onSensitivityChange: (value: number) => void;
     onSmoothingChange: (value: number) => void;
+    onBeatSensitivityChange: (value: number) => void;
 }) {
     const { t } = useT();
 
@@ -44,6 +50,17 @@ export function AudioSidebarSection({
                 defaultValue={defaultSmoothing}
                 resetLabel="resetTransform"
                 onChange={onSmoothingChange}
+                getValueString={getValueString}
+            />
+            <FieldSlider
+                label="beatSensitivity"
+                min={0.3}
+                max={10}
+                step={0.1}
+                value={beatSensitivity}
+                defaultValue={defaultBeatSensitivity}
+                resetLabel="resetTransform"
+                onChange={onBeatSensitivityChange}
                 getValueString={getValueString}
             />
         </SidebarSection>

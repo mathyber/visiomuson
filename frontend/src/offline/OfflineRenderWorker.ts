@@ -90,6 +90,7 @@ type InitMsg = {
   backgroundColor: string;
   sensitivity: number;
   smoothing: number;
+  beatSensitivity?: number;
   removeWatermark?: boolean;
   timelineMode?: boolean;
 
@@ -157,6 +158,7 @@ let globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
 let backgroundColor = '#0a0a0f';
 let globalSensitivity = DEFAULT_AUDIO_SENSITIVITY;
 let globalSmoothing = DEFAULT_AUDIO_SMOOTHING;
+let globalBeatSensitivity = 1;
 let workingCanvas: OffscreenCanvas | null = null;
 let workingCtx: OffscreenCanvasRenderingContext2D | null = null;
 let postFxCanvas: OffscreenCanvas | null = null;
@@ -637,6 +639,7 @@ function createStreamingAnalyzer(
         1,
         0,
         state,
+        globalBeatSensitivity,
       );
       lastAnalysisIndex = i;
       nextAnalysisIndex++;
@@ -797,6 +800,7 @@ async function runRender(msg: InitMsg): Promise<void> {
   backgroundColor = msg.backgroundColor;
   globalSensitivity = msg.sensitivity;
   globalSmoothing = msg.smoothing;
+  globalBeatSensitivity = msg.beatSensitivity ?? 1;
   canvas = msg.canvas;
   ctx = canvas.getContext('2d');
   if (ctx) ctx.imageSmoothingQuality = 'high';

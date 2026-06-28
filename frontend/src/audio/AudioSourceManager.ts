@@ -1,6 +1,6 @@
 import { AudioAnalyser } from './AudioAnalyser.js';
 import type { PlaybackState } from './types.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_SENSITIVITY } from '@shared/audioDefaults.js';
 import type { AudioData } from './types.js';
 import {
   analyzeFrameFromSamples,
@@ -28,6 +28,7 @@ export class AudioSourceManager {
   private listeners = new Map<PlaybackEventType, Set<PlaybackListener>>();
   private sensitivity = DEFAULT_AUDIO_SENSITIVITY;
   private smoothing = DEFAULT_AUDIO_SMOOTHING;
+  private beatSensitivity = DEFAULT_BEAT_SENSITIVITY;
   /** Bumped on every new file/URL intent and on `stopAll()` so stale async loads cannot commit after a superseding load. */
   private loadSeq = 0;
   /** Cancels in-flight `fetch` from the previous `loadUrl` when a new URL load or `stopAll` starts. */
@@ -105,6 +106,7 @@ export class AudioSourceManager {
       this.analyser.setVolume(this.state.volume);
       this.analyser.setSensitivity(this.sensitivity);
       this.analyser.setSmoothing(this.smoothing);
+      this.analyser.setBeatSensitivity(this.beatSensitivity);
     }
     return this.context;
   }
@@ -361,6 +363,11 @@ export class AudioSourceManager {
     this.analyser?.setSmoothing(value);
   }
 
+  setBeatSensitivity(value: number): void {
+    this.beatSensitivity = value;
+    this.analyser?.setBeatSensitivity(value);
+  }
+
   async stopAll(): Promise<void> {
     this.loadSeq++;
     this.urlFetchAbort?.abort();
@@ -506,6 +513,7 @@ export class AudioSourceManager {
         1,
         0,
         this.pcmState,
+        this.beatSensitivity,
       );
       this.pcmNextFrame++;
     }

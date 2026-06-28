@@ -33,7 +33,7 @@ import { useProjectRouting } from './hooks/useProjectRouting.js';
 import { useInlineImageUpload } from './hooks/useInlineImageUpload.js';
 import { useRenderAndRecording } from './hooks/useRenderAndRecording.js';
 import { useVisualHistory, type VisualSnapshot } from './hooks/useVisualHistory.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_SENSITIVITY } from '@shared/audioDefaults.js';
 import {
   type ExportResolution,
   type RecordFps,
@@ -129,6 +129,7 @@ export default function App() {
   const [isMuted, setIsMuted] = useState(false);
   const [sensitivity, setSensitivity] = useState(DEFAULT_AUDIO_SENSITIVITY);
   const [smoothing, setSmoothing] = useState(DEFAULT_AUDIO_SMOOTHING);
+  const [beatSensitivity, setBeatSensitivity] = useState(DEFAULT_BEAT_SENSITIVITY);
   const [backgroundColor, setBackgroundColor] = useState('#0a0a0f');
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
   const [previewWidth, setPreviewWidth] = useState<PreviewWidth>(1280);
@@ -201,7 +202,7 @@ export default function App() {
     undo,
     redo,
   } = useVisualHistory({
-    snapshot: { layers, backgroundColor, sensitivity, smoothing, aspectRatio, transform },
+    snapshot: { layers, backgroundColor, sensitivity, smoothing, beatSensitivity, aspectRatio, transform },
     historyMax: HISTORY_MAX,
   });
 
@@ -570,6 +571,11 @@ export default function App() {
     setSmoothing(v);
   }, []);
 
+  const handleBeatSensitivityChange = useCallback((v: number) => {
+    audioManagerRef.current?.setBeatSensitivity(v);
+    setBeatSensitivity(v);
+  }, []);
+
   const handleTransformChange = useCallback((patch: Partial<EffectTransform>) => {
     setTransform(prev => ({ ...prev, ...patch }));
   }, []);
@@ -702,10 +708,11 @@ export default function App() {
       backgroundColor,
       sensitivity,
       smoothing,
+      beatSensitivity,
       aspectRatio,
       timelineMode,
     };
-  }, [backgroundColor, sensitivity, smoothing, aspectRatio, timelineMode]);
+  }, [backgroundColor, sensitivity, smoothing, beatSensitivity, aspectRatio, timelineMode]);
 
   const stripInlineImages = useCallback((layersInput: Layer[]) => {
     return layersInput.map((layer) => {
@@ -818,10 +825,12 @@ export default function App() {
     setBackgroundColor(snapshot.backgroundColor);
     setSensitivity(snapshot.sensitivity);
     setSmoothing(snapshot.smoothing);
+    setBeatSensitivity(snapshot.beatSensitivity);
     setAspectRatio(snapshot.aspectRatio);
     setTransform(snapshot.transform);
     audioManagerRef.current?.setSensitivity(snapshot.sensitivity);
     audioManagerRef.current?.setSmoothing(snapshot.smoothing);
+    audioManagerRef.current?.setBeatSensitivity(snapshot.beatSensitivity);
   }, []);
 
   // Apply all settings from a loaded project to the visualizer
@@ -838,19 +847,23 @@ export default function App() {
         backgroundColor: typeof s.backgroundColor === 'string' ? s.backgroundColor : '#0a0a0f',
         sensitivity: typeof s.sensitivity === 'number' && Number.isFinite(s.sensitivity) ? s.sensitivity : DEFAULT_AUDIO_SENSITIVITY,
         smoothing: typeof s.smoothing === 'number' && Number.isFinite(s.smoothing) ? s.smoothing : DEFAULT_AUDIO_SMOOTHING,
+        beatSensitivity: typeof s.beatSensitivity === 'number' && Number.isFinite(s.beatSensitivity) ? s.beatSensitivity : DEFAULT_BEAT_SENSITIVITY,
         aspectRatio: typeof s.aspectRatio === 'string' ? s.aspectRatio : '16:9',
         transform: { ...DEFAULT_TRANSFORM, ...(s.transform as Partial<EffectTransform>) },
       });
     } else {
       const loadedSensitivity = typeof s.sensitivity === 'number' && Number.isFinite(s.sensitivity) ? s.sensitivity : DEFAULT_AUDIO_SENSITIVITY;
       const loadedSmoothing = typeof s.smoothing === 'number' && Number.isFinite(s.smoothing) ? s.smoothing : DEFAULT_AUDIO_SMOOTHING;
+      const loadedBeatSensitivity = typeof s.beatSensitivity === 'number' && Number.isFinite(s.beatSensitivity) ? s.beatSensitivity : DEFAULT_BEAT_SENSITIVITY;
       setBackgroundColor(typeof s.backgroundColor === 'string' ? s.backgroundColor : '#0a0a0f');
       setSensitivity(loadedSensitivity);
       setSmoothing(loadedSmoothing);
+      setBeatSensitivity(loadedBeatSensitivity);
       setAspectRatio(typeof s.aspectRatio === 'string' ? s.aspectRatio : '16:9');
       setTransform(prev => ({ ...prev, ...(s.transform as Partial<EffectTransform>) }));
       audioManagerRef.current?.setSensitivity(loadedSensitivity);
       audioManagerRef.current?.setSmoothing(loadedSmoothing);
+      audioManagerRef.current?.setBeatSensitivity(loadedBeatSensitivity);
     }
     setTimelineMode(typeof s.timelineMode === 'boolean' ? s.timelineMode : false);
     setCurrentProject(project);
@@ -1253,6 +1266,11 @@ export default function App() {
     handleSmoothingChange(value);
   }, [handleSmoothingChange, projectLockedForRecording]);
 
+  const guardedBeatSensitivityChange = useCallback((value: number) => {
+    if (projectLockedForRecording) return;
+    handleBeatSensitivityChange(value);
+  }, [handleBeatSensitivityChange, projectLockedForRecording]);
+
   const guardedTransformChange = useCallback((patch: Partial<EffectTransform>) => {
     if (projectLockedForRecording) return;
     handleTransformChange(patch);
@@ -1412,12 +1430,14 @@ export default function App() {
     setBackgroundColor('#0a0a0f');
     setSensitivity(DEFAULT_AUDIO_SENSITIVITY);
     setSmoothing(DEFAULT_AUDIO_SMOOTHING);
+    setBeatSensitivity(DEFAULT_BEAT_SENSITIVITY);
     setAspectRatio('16:9');
     setTimelineMode(false);
     setTransform({ ...DEFAULT_TRANSFORM });
     setIsProjectAudioLoading(false);
     audioManagerRef.current?.setSensitivity(DEFAULT_AUDIO_SENSITIVITY);
     audioManagerRef.current?.setSmoothing(DEFAULT_AUDIO_SMOOTHING);
+    audioManagerRef.current?.setBeatSensitivity(DEFAULT_BEAT_SENSITIVITY);
     resetForExternalState();
     if (options?.navigateToNew) {
       navigate('/projects/new', { replace: options.replace ?? false });
@@ -1485,12 +1505,14 @@ export default function App() {
             projectLocked={projectLockedForRecording}
             sensitivity={sensitivity}
             smoothing={smoothing}
+            beatSensitivity={beatSensitivity}
             aspectRatio={aspectRatio}
             onFileLoad={guardedFileLoad}
             onMicToggle={guardedMicToggle}
             onDisplayToggle={guardedDisplayToggle}
             onSensitivityChange={guardedSensitivityChange}
             onSmoothingChange={guardedSmoothingChange}
+            onBeatSensitivityChange={guardedBeatSensitivityChange}
             backgroundColor={backgroundColor}
             onBackgroundColorChange={guardedBackgroundColorChange}
             onAspectRatioChange={guardedAspectRatioChange}

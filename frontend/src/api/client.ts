@@ -621,6 +621,7 @@ export interface ProjectSettings {
   backgroundColor: string;
   sensitivity: number;
   smoothing: number;
+  beatSensitivity?: number;
   aspectRatio?: string;
   timelineMode?: boolean;
 }

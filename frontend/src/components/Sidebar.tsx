@@ -206,6 +206,7 @@ interface Props {
   projectLocked?: boolean;
   sensitivity: number;
   smoothing: number;
+  beatSensitivity: number;
   backgroundColor: string;
   aspectRatio: AspectRatio;
   transform: EffectTransform;
@@ -215,6 +216,7 @@ interface Props {
   onDisplayToggle: () => void;
   onSensitivityChange: (v: number) => void;
   onSmoothingChange: (v: number) => void;
+  onBeatSensitivityChange: (v: number) => void;
   onBackgroundColorChange: (value: string) => void;
   onAspectRatioChange: (ar: AspectRatio) => void;
   onTransformChange: (t: Partial<EffectTransform>) => void;
@@ -255,10 +257,10 @@ interface Props {
 
 function Sidebar({
   sourceType, isMicActive, isRecording, projectLocked = false,
-  sensitivity, smoothing, backgroundColor, aspectRatio, transform,
+  sensitivity, smoothing, beatSensitivity, backgroundColor, aspectRatio, transform,
   exportResolution, onExportResolutionChange,
   recordQuality, onRecordQualityChange,
-  onFileLoad, onMicToggle, onDisplayToggle, onSensitivityChange, onSmoothingChange,
+  onFileLoad, onMicToggle, onDisplayToggle, onSensitivityChange, onSmoothingChange, onBeatSensitivityChange,
   onBackgroundColorChange, onAspectRatioChange, onTransformChange,
   onRecordToggle,
   duration,
@@ -474,8 +476,10 @@ function Sidebar({
         <AudioSidebarSection
           sensitivity={sensitivity}
           smoothing={smoothing}
+          beatSensitivity={beatSensitivity}
           onSensitivityChange={onSensitivityChange}
           onSmoothingChange={onSmoothingChange}
+          onBeatSensitivityChange={onBeatSensitivityChange}
         />
 
         {/* ── Project settings ── */}

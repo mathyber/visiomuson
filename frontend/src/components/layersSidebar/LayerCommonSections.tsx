@@ -120,6 +120,7 @@ export default function LayerCommonSections({
       <AudioSidebarSection
         sensitivity={activeLayer.layerSensitivity ?? globalSensitivity}
         smoothing={activeLayer.layerSmoothing ?? globalSmoothing}
+        beatSensitivity={1}
         defaultSensitivity={globalSensitivity}
         defaultSmoothing={globalSmoothing}
         onSensitivityChange={(value) => onLayerChange(activeLayer.id, {
@@ -128,6 +129,7 @@ export default function LayerCommonSections({
         onSmoothingChange={(value) => onLayerChange(activeLayer.id, {
           layerSmoothing: Math.abs(value - globalSmoothing) <= 1e-6 ? undefined : value,
         })}
+        onBeatSensitivityChange={() => {}}
       />
 
       {showPulseAnimation && (

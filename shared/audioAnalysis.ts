@@ -6,6 +6,17 @@ const AUTOCORR_FFT_SIZE = FFT_SIZE * 2;
 
 const ENERGY_SMOOTH_COEF = 0.92;
 
+// ── Beat detection ──────────────────────────────────────────────────────────
+const BEAT_INTERVAL_BUF_SIZE = 8;   // last N beat intervals for BPM estimation
+const BEAT_LP_ALPHA = 0.02;         // IIR single-pole lowpass α ≈ 150 Hz at 48 kHz
+// Slow EMA of LP amplitude: background level tracks sustained bass (~1 s window).
+// Threshold scales with this level → kick fires only if its onset is >> current bass.
+const BEAT_SLOW_ALPHA = 0.04;       // EMA coeff (~25 frames / ~0.8 s at 30 fps)
+const BEAT_THRESHOLD_MULT = 1.8;    // onset must be 1.8× background LP level
+const BEAT_MIN_FLUX = 0.003;        // absolute minimum onset amplitude
+const BEAT_REFRACTORY_SEC = 0.32;   // minimum gap between beats (~187 BPM max)
+const BEAT_WARMUP = 25;             // frames before detection enables (~0.8 s at 30 fps)
+
 
 const PITCH_MIN_FREQ = 50;
 const PITCH_MAX_FREQ = 1000;
@@ -42,6 +53,16 @@ export interface AnalyzerState {
   acPrefixSquares: Float64Array;
   yinDiff: Float32Array;
   yinCmndf: Float32Array;
+  // Beat detection
+  beatFloor: number;
+  beatLpState: number;
+  beatLpPrevPeak: number;
+  beatTimeSec: number;
+  beatIntervalBuf: Float32Array;
+  beatIntervalBufIdx: number;
+  beatIntervalBufFilled: number;
+  beatBpm: number;
+  beatStrengthLast: number;
 }
 
 export function createAnalyzerState(): AnalyzerState {
@@ -62,6 +83,15 @@ export function createAnalyzerState(): AnalyzerState {
     acPrefixSquares: new Float64Array(FFT_SIZE + 1),
     yinDiff: new Float32Array(FFT_SIZE),
     yinCmndf: new Float32Array(FFT_SIZE),
+    beatFloor: BEAT_MIN_FLUX,
+    beatLpState: 0,
+    beatLpPrevPeak: 0,
+    beatTimeSec: 999,
+    beatIntervalBuf: new Float32Array(BEAT_INTERVAL_BUF_SIZE),
+    beatIntervalBufIdx: 0,
+    beatIntervalBufFilled: 0,
+    beatBpm: 0,
+    beatStrengthLast: 0,
   };
 }
 
@@ -82,6 +112,15 @@ export function resetAnalyzerState(state: AnalyzerState): void {
   state.acPrefixSquares.fill(0);
   state.yinDiff.fill(0);
   state.yinCmndf.fill(0);
+  state.beatFloor = BEAT_MIN_FLUX;
+  state.beatLpState = 0;
+  state.beatLpPrevPeak = 0;
+  state.beatTimeSec = 999;
+  state.beatIntervalBuf.fill(0);
+  state.beatIntervalBufIdx = 0;
+  state.beatIntervalBufFilled = 0;
+  state.beatBpm = 0;
+  state.beatStrengthLast = 0;
 }
 
 /**
@@ -362,6 +401,7 @@ export function analyzeFrameFromSamples(
   sensitivity: number,
   smoothing: number,
   state: AnalyzerState,
+  beatSensitivity = 1,
 ): AudioData {
   state.frameIndex += 1;
 
@@ -506,6 +546,92 @@ export function analyzeFrameFromSamples(
   const fullLogFlux = canComputeFlux ? fullLogFluxSum / BINS : 0;
   const flux = Math.min(1, fullLogFlux * 4);
 
+  // ── Beat detection ──────────────────────────────────────────────────────
+  // IIR single-pole lowpass (~150 Hz) applied only to the newest hopLen
+  // samples.  Processing just the new hop (instead of all 8192) avoids the
+  // Hann-window edge-weighting latency of the FFT approach and gives
+  // near-zero algorithmic delay.
+  const hopLen = Math.min(samples.length, Math.max(1, Math.round(sampleRate / fps)));
+  let lpY = state.beatLpState;
+  let kickLpPeak = 0;
+  for (let i = samples.length - hopLen; i < samples.length; i++) {
+    lpY = BEAT_LP_ALPHA * samples[i] + (1 - BEAT_LP_ALPHA) * lpY;
+    const a = Math.abs(lpY);
+    if (a > kickLpPeak) kickLpPeak = a;
+  }
+  state.beatLpState = lpY;
+
+  // Positive rising edge of LP envelope = onset (kick or bass note attack).
+  const kickLpOnset = Math.max(0, kickLpPeak - state.beatLpPrevPeak);
+  state.beatLpPrevPeak = kickLpPeak;
+
+  // Slow EMA of LP peak = background level.
+  // Tracks sustained bass over ~0.8 s so the threshold stays above bass fluctuations.
+  state.beatFloor += (kickLpPeak - state.beatFloor) * BEAT_SLOW_ALPHA;
+  const beatThreshold = state.beatFloor * (BEAT_THRESHOLD_MULT / Math.max(0.1, beatSensitivity));
+
+  // Advance time since last beat.
+  state.beatTimeSec += 1 / fps;
+
+  const beatEventCand = Math.min(1, kickLpOnset / Math.max(beatThreshold, 1e-9));
+
+  let isBeat = false;
+  let beatStrengthNow = 0;
+
+  if (
+    state.frameIndex >= BEAT_WARMUP &&
+    kickLpOnset > beatThreshold &&
+    state.beatTimeSec >= BEAT_REFRACTORY_SEC &&
+    rmsRaw > 0.003
+  ) {
+    isBeat = true;
+    beatStrengthNow = clamp01(
+      (kickLpOnset - beatThreshold) / Math.max(beatThreshold, 1e-9),
+    );
+
+    // Only store intervals that imply a plausible tempo (45–250 BPM).
+    const interval = state.beatTimeSec;
+    if (interval >= 60 / 250 && interval <= 60 / 45) {
+      state.beatIntervalBuf[state.beatIntervalBufIdx] = interval;
+      state.beatIntervalBufIdx = (state.beatIntervalBufIdx + 1) % BEAT_INTERVAL_BUF_SIZE;
+      if (state.beatIntervalBufFilled < BEAT_INTERVAL_BUF_SIZE) state.beatIntervalBufFilled++;
+    }
+
+    state.beatTimeSec = 0;
+    state.beatStrengthLast = beatStrengthNow;
+  }
+
+  // BPM and tempo stability from recent intervals.
+  let beatBpmOut = state.beatBpm;
+  let tempoStabOut = 0;
+  const beatIntN = state.beatIntervalBufFilled;
+  if (beatIntN >= 2) {
+    let iSum = 0;
+    for (let i = 0; i < beatIntN; i++) iSum += state.beatIntervalBuf[i];
+    const iMean = iSum / beatIntN;
+    let iVar = 0;
+    for (let i = 0; i < beatIntN; i++) {
+      const d = state.beatIntervalBuf[i] - iMean;
+      iVar += d * d;
+    }
+    iVar /= beatIntN;
+    beatBpmOut = Math.round(60 / iMean);
+    state.beatBpm = beatBpmOut;
+    const cv = iMean > 0 ? Math.sqrt(iVar) / iMean : 1;
+    tempoStabOut = Math.max(0, 1 - cv * 3);
+  }
+
+  const beatPeriodSec = beatBpmOut > 0 ? 60 / beatBpmOut : 0;
+  const beatPhaseOut = beatPeriodSec > 0
+    ? Math.min(1, state.beatTimeSec / beatPeriodSec)
+    : 0;
+  const timeSinceLastBeatMs = state.beatTimeSec * 1000;
+  const beatConfOut = tempoStabOut * Math.min(1, beatIntN / 4);
+  // Decaying envelopes after each beat.
+  const feltImpactOut = state.beatStrengthLast * Math.exp(-state.beatTimeSec / 0.25);
+  const freshAttackOut = state.beatStrengthLast * Math.exp(-state.beatTimeSec / 0.06);
+  // ── End beat detection ─────────────────────────────────────────────────
+
   state.prevSmoothedMag.set(smoothedMag);
   state.isFirstFrame = false;
 
@@ -559,8 +685,6 @@ export function analyzeFrameFromSamples(
   state.prevEnergySmoothed = state.energySmoothed;
   const novelty = Math.max(0, Math.min(1, flux * 0.6 + Math.max(0, energySlope) * 1.5));
 
-  const freshAttack = Math.min(1, fullLogFlux * 25);
-  const rawImpact = fullLogFlux;
   const transientRate = Math.min(1, fullLogFlux * 12);
 
   const octaveBands = computeOctaveBands(frequencies, sampleRate);
@@ -579,19 +703,19 @@ export function analyzeFrameFromSamples(
     spectralFlux: flux,
     energy,
     energySmoothed: Math.min(1, state.energySmoothed),
-    isBeat: false,
-    bpm: 0,
-    beatStrength: 0,
-    timeSinceLastBeat: 999999,
-    beatPhase: 0,
+    isBeat,
+    bpm: beatBpmOut,
+    beatStrength: state.beatStrengthLast,
+    timeSinceLastBeat: timeSinceLastBeatMs,
+    beatPhase: beatPhaseOut,
     deltaTime: 1 / fps,
 
     onsetStrength: flux,
     kick,
     snare,
     hat,
-    beatConfidence: 0,
-    tempoStability: 0,
+    beatConfidence: beatConfOut,
+    tempoStability: tempoStabOut,
     transientRate,
     pitchHz,
     pitchClass,
@@ -609,13 +733,13 @@ export function analyzeFrameFromSamples(
     dynamicRangeDb,
     energySlope,
     novelty,
-    feltImpact: 0,
-    feltHit: false,
-    feltHitStrength: 0,
-    rawImpact,
-    impactFloor: 0,
-    impactPeak: 0,
-    impactEventCandidate: 0,
-    freshAttack,
+    feltImpact: feltImpactOut,
+    feltHit: isBeat,
+    feltHitStrength: isBeat ? beatStrengthNow : 0,
+    rawImpact: kickLpPeak,
+    impactFloor: state.beatFloor,
+    impactPeak: beatThreshold,
+    impactEventCandidate: beatEventCand,
+    freshAttack: freshAttackOut,
   };
 }

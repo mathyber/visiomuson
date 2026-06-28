@@ -9,6 +9,7 @@ export interface OfflineRenderSettings {
   backgroundColor: string;
   sensitivity: number;
   smoothing: number;
+  beatSensitivity?: number;
   width: number;
   height: number;
   fps: number;
@@ -707,6 +708,7 @@ async function runOfflineRender(
     backgroundColor: settings.backgroundColor,
     sensitivity: settings.sensitivity,
     smoothing: settings.smoothing,
+    beatSensitivity: settings.beatSensitivity ?? 1,
     removeWatermark: settings.removeWatermark ?? false,
     timelineMode: settings.timelineMode ?? false,
     videoBitrate: settings.videoBitrate,
