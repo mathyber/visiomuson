@@ -11,6 +11,7 @@ export class HeartPulseEffect extends BaseEffect {
   private beatProgressSec = -1;
   private beatAmp = 0;
   private impactEnvelope = 0;
+  private prevCrossingActive = false;
 
   private getHeartPoint(x: number, y: number, size: number, t: number): { x: number; y: number } {
     const hw = size * 1.0;
@@ -221,10 +222,11 @@ export class HeartPulseEffect extends BaseEffect {
     const dt = Math.max(1 / 240, Math.min(0.1, data.deltaTime || 1 / 30));
     this.clockSec += dt;
 
-    if (crossingActive) {
+    if (crossingActive && !this.prevCrossingActive) {
       this.beatProgressSec = 0;
       this.beatAmp = clamp01(crossingLevel || 1);
     }
+    this.prevCrossingActive = crossingActive;
 
     const beatCycleSec = 0.34;
     let beatPulse = 0;

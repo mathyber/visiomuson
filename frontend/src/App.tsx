@@ -575,10 +575,23 @@ export default function App() {
     setSmoothing(v);
   }, []);
 
-  const handleCrossingDetectorsChange = useCallback((detectors: CrossingConfig[]) => {
-    audioManagerRef.current?.setCrossingDetectors(detectors);
-    setCrossingDetectors(detectors);
-  }, []);
+  const handleCrossingDetectorsChange = useCallback((newDetectors: CrossingConfig[]) => {
+    audioManagerRef.current?.setCrossingDetectors(newDetectors);
+    if (newDetectors.length === crossingDetectors.length - 1) {
+      let removedIdx = crossingDetectors.length - 1;
+      for (let i = 0; i < newDetectors.length; i++) {
+        if (newDetectors[i] !== crossingDetectors[i]) { removedIdx = i; break; }
+      }
+      setLayers(prev => prev.map(layer => {
+        const sources = layer.crossingSources;
+        if (!sources || sources.length === 0) return layer;
+        const next = sources.filter(s => s !== removedIdx).map(s => s > removedIdx ? s - 1 : s);
+        const normalized = next.length === 1 && next[0] === 0 ? [] : next;
+        return { ...layer, crossingSources: normalized };
+      }));
+    }
+    setCrossingDetectors(newDetectors);
+  }, [crossingDetectors, setLayers]);
 
   const handleTransformChange = useCallback((patch: Partial<EffectTransform>) => {
     setTransform(prev => ({ ...prev, ...patch }));
