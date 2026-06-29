@@ -16,6 +16,8 @@ import ProjectLayerColorsSection from './ProjectLayerColorsSection.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import { TransformSidebarSection } from './Transform.js';
 import { AudioSidebarSection } from './AudioSettings.js';
+import type { CrossingConfig } from '@shared/audioDefaults.js';
+import type { AudioSourceManager } from '../audio/AudioSourceManager.js';
 import { EffectTransform } from '../visualizer/transform.js';
 import { SliderResetButton } from './SliderResetButton.js';
 
@@ -207,6 +209,9 @@ interface Props {
   sensitivity: number;
   smoothing: number;
   beatSensitivity: number;
+  crossingConfig: CrossingConfig;
+  onCrossingConfigChange: (config: CrossingConfig) => void;
+  audioManager?: AudioSourceManager | null;
   backgroundColor: string;
   aspectRatio: AspectRatio;
   transform: EffectTransform;
@@ -257,7 +262,7 @@ interface Props {
 
 function Sidebar({
   sourceType, isMicActive, isRecording, projectLocked = false,
-  sensitivity, smoothing, beatSensitivity, backgroundColor, aspectRatio, transform,
+  sensitivity, smoothing, beatSensitivity, crossingConfig, onCrossingConfigChange, audioManager, backgroundColor, aspectRatio, transform,
   exportResolution, onExportResolutionChange,
   recordQuality, onRecordQualityChange,
   onFileLoad, onMicToggle, onDisplayToggle, onSensitivityChange, onSmoothingChange, onBeatSensitivityChange,
@@ -477,9 +482,12 @@ function Sidebar({
           sensitivity={sensitivity}
           smoothing={smoothing}
           beatSensitivity={beatSensitivity}
+          crossingConfig={crossingConfig}
+          audioManager={audioManager}
           onSensitivityChange={onSensitivityChange}
           onSmoothingChange={onSmoothingChange}
           onBeatSensitivityChange={onBeatSensitivityChange}
+          onCrossingConfigChange={onCrossingConfigChange}
         />
 
         {/* ── Project settings ── */}

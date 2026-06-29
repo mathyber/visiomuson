@@ -1,6 +1,7 @@
 import type { AudioData } from './types.js';
 import { analyzeFrameFromSamples, createAnalyzerState, resetAnalyzerState, FFT_SIZE } from '@shared/audioAnalysis.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_SENSITIVITY } from '@shared/audioDefaults.js';
+import type { CrossingConfig } from '@shared/audioDefaults.js';
 
 export class AudioAnalyser {
   readonly context: AudioContext;
@@ -12,6 +13,7 @@ export class AudioAnalyser {
   private sensitivity = DEFAULT_AUDIO_SENSITIVITY;
   private smoothing = DEFAULT_AUDIO_SMOOTHING;
   private beatSensitivity = DEFAULT_BEAT_SENSITIVITY;
+  private crossingConfig: CrossingConfig | undefined = undefined;
 
   constructor(context: AudioContext) {
     this.context = context;
@@ -53,6 +55,10 @@ export class AudioAnalyser {
     this.beatSensitivity = value;
   }
 
+  setCrossingConfig(config: CrossingConfig | undefined): void {
+    this.crossingConfig = config;
+  }
+
   getAudioData(fps = 30): AudioData {
     this.analyserNode.getFloatTimeDomainData(this.timeDomainData);
     return analyzeFrameFromSamples(
@@ -63,6 +69,7 @@ export class AudioAnalyser {
       this.smoothing,
       this.analyzerState,
       this.beatSensitivity,
+      this.crossingConfig,
     );
   }
 

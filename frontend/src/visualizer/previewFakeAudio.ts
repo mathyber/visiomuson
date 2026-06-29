@@ -132,6 +132,12 @@ export function makeVisualPreviewAudioData(t: number, bias: PreviewAudioBias): A
     impactPeak: 0.42 + kickEnv * 0.4,
     impactEventCandidate: kickEnv * 0.85,
     freshAttack: beatPhase < 0.05 ? 0.85 : 0.08,
+    rawOctaveBands: octaveBands,
+    crossingActive: false,
+    crossingLevel: 0,
+    crossingFreqMin: 0,
+    crossingFreqMax: 0.3,
+    crossingThreshold: 0.5,
   };
 }
 

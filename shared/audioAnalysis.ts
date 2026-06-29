@@ -1,4 +1,5 @@
 import type { AudioData } from './audioData.js';
+import type { CrossingConfig } from './audioDefaults.js';
 
 export const FFT_SIZE = 8192;  // 4x больше = намного лучше качество спектра как в audioMotion
 export const BINS = FFT_SIZE / 2;
@@ -77,6 +78,11 @@ export interface AnalyzerState {
   beatIntervalBufFilled: number;
   beatBpm: number;
   beatStrengthLast: number;
+  // Crossing detector
+  crossingRawBins: Float32Array;     // BINS — raw mag (sensitivity=1) populated each FFT frame
+  crossingRawBandsBuf: Float32Array; // 30 — reusable output buffer for raw octave bands
+  crossingPrevAbove: boolean;
+  crossingHoldCounter: number;
 }
 
 export function createAnalyzerState(): AnalyzerState {
@@ -106,6 +112,10 @@ export function createAnalyzerState(): AnalyzerState {
     beatIntervalBufFilled: 0,
     beatBpm: 0,
     beatStrengthLast: 0,
+    crossingRawBins: new Float32Array(BINS),
+    crossingRawBandsBuf: new Float32Array(30),
+    crossingPrevAbove: false,
+    crossingHoldCounter: 0,
   };
 }
 
@@ -135,6 +145,10 @@ export function resetAnalyzerState(state: AnalyzerState): void {
   state.beatIntervalBufFilled = 0;
   state.beatBpm = 0;
   state.beatStrengthLast = 0;
+  state.crossingRawBins.fill(0);
+  state.crossingRawBandsBuf.fill(0);
+  state.crossingPrevAbove = false;
+  state.crossingHoldCounter = 0;
 }
 
 /**
@@ -238,9 +252,10 @@ function bandLevelFromPower(
 function computeOctaveBands(
   magnitudes: Float32Array,  // can be smoothedMag or raw, should be normalized (0-1)
   sampleRate: number,
+  out?: Float32Array,        // optional pre-allocated output buffer (length 30)
 ): Float32Array {
   const OCTAVE_BANDS = 30;  // 1/3-octave bands = more musical than discrete frequencies
-  const bands = new Float32Array(OCTAVE_BANDS);
+  const bands = out ?? new Float32Array(OCTAVE_BANDS);
   const binHz = sampleRate / FFT_SIZE;
 
   // Geometric center frequencies for 1/3-octave starting from ~20 Hz to ~20 kHz
@@ -416,6 +431,7 @@ export function analyzeFrameFromSamples(
   smoothing: number,
   state: AnalyzerState,
   beatSensitivity = 1,
+  crossingConfig?: CrossingConfig,
 ): AudioData {
   state.frameIndex += 1;
 
@@ -473,7 +489,8 @@ export function analyzeFrameFromSamples(
     const binNorm = b === 0 ? FFT_DC_NORM : FFT_SINGLE_SIDED_NORM;
     const mag = Math.sqrt(re[b] * re[b] + im[b] * im[b]) * binNorm;
     powerSpectrum[b] = mag * mag;
-    const rawNorm = amplitudeToUnit(mag) * sensitivity;
+    const rawUnit = amplitudeToUnit(mag);
+    const rawNorm = rawUnit * sensitivity;
     const logMag = Math.log1p(rawNorm);
     if (canComputeFlux) {
       const diff = logMag - prevRawMag[b];
@@ -481,6 +498,7 @@ export function analyzeFrameFromSamples(
     }
     prevRawMag[b] = logMag;
     smoothedMag[b] = smoothedMag[b] * clampSmoothing + rawNorm * (1 - clampSmoothing);
+    state.crossingRawBins[b] = rawUnit;
   }
 
   const frequencies = smoothedMag.slice(0, BINS);
@@ -709,6 +727,30 @@ export function analyzeFrameFromSamples(
   const transientRate = Math.min(1, fullLogFlux * 12);
 
   const octaveBands = computeOctaveBands(frequencies, sampleRate);
+  const rawOctaveBands = computeOctaveBands(state.crossingRawBins, sampleRate, state.crossingRawBandsBuf);
+
+  // ── Crossing detector ──────────────────────────────────────────────────────
+  let crossingActive = false;
+  let crossingLevel = 0;
+  if (crossingConfig?.enabled) {
+    const BANDS = 30;
+    const leftIdx  = Math.max(0, Math.floor(crossingConfig.freqMin * BANDS));
+    const rightIdx = Math.min(BANDS - 1, Math.ceil(crossingConfig.freqMax * BANDS));
+    let maxInZone = 0;
+    for (let i = leftIdx; i <= rightIdx; i++) {
+      if (rawOctaveBands[i] > maxInZone) maxInZone = rawOctaveBands[i];
+    }
+    crossingLevel = maxInZone;
+    const exitThreshold = crossingConfig.threshold - crossingConfig.hysteresis;
+    const isAbove = state.crossingPrevAbove
+      ? maxInZone > exitThreshold
+      : maxInZone > crossingConfig.threshold;
+    const crossed = isAbove && !state.crossingPrevAbove;
+    state.crossingPrevAbove = isAbove;
+    if (crossed) state.crossingHoldCounter = crossingConfig.holdFrames;
+    else if (state.crossingHoldCounter > 0) state.crossingHoldCounter--;
+    crossingActive = state.crossingHoldCounter > 0;
+  }
 
   return {
     frequencies,
@@ -762,5 +804,11 @@ export function analyzeFrameFromSamples(
     impactPeak: beatThreshold,
     impactEventCandidate: beatEventCand,
     freshAttack: freshAttackOut,
+    rawOctaveBands,
+    crossingActive,
+    crossingLevel,
+    crossingFreqMin: crossingConfig?.freqMin ?? 0,
+    crossingFreqMax: crossingConfig?.freqMax ?? 0.3,
+    crossingThreshold: crossingConfig?.threshold ?? 0.5,
   };
 }

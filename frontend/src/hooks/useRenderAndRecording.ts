@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
 import type { Layer } from '../api/client.js';
 import type { EffectTransform } from '../visualizer/transform.js';
+import type { CrossingConfig } from '@shared/audioDefaults.js';
 import type { AudioSourceManager } from '../audio/AudioSourceManager.js';
 import { parseRatio } from '../components/CanvasArea.js';
 import {
@@ -33,6 +34,8 @@ interface Params {
   backgroundColor: string;
   sensitivity: number;
   smoothing: number;
+  beatSensitivity?: number;
+  crossingConfig?: CrossingConfig;
   timelineMode: boolean;
   aspectRatio: string;
   exportResolution: ExportResolution;
@@ -62,6 +65,8 @@ export function useRenderAndRecording(params: Params) {
     backgroundColor,
     sensitivity,
     smoothing,
+    beatSensitivity,
+    crossingConfig,
     timelineMode,
     aspectRatio,
     exportResolution,
@@ -135,6 +140,8 @@ export function useRenderAndRecording(params: Params) {
         backgroundColor,
         sensitivity,
         smoothing,
+        beatSensitivity,
+        crossingConfig,
         width,
         height,
         fps,

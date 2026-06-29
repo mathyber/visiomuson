@@ -46,6 +46,7 @@ import {
 } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
+import type { CrossingConfig } from '@shared/audioDefaults.js';
 import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE } from '@shared/audioAnalysis.js';
 
 // ── Types ────────────────────────────────────────────────────
@@ -91,6 +92,7 @@ type InitMsg = {
   sensitivity: number;
   smoothing: number;
   beatSensitivity?: number;
+  crossingConfig?: CrossingConfig;
   removeWatermark?: boolean;
   timelineMode?: boolean;
 
@@ -159,6 +161,7 @@ let backgroundColor = '#0a0a0f';
 let globalSensitivity = DEFAULT_AUDIO_SENSITIVITY;
 let globalSmoothing = DEFAULT_AUDIO_SMOOTHING;
 let globalBeatSensitivity = 1;
+let globalCrossingConfig: CrossingConfig | undefined = undefined;
 let workingCanvas: OffscreenCanvas | null = null;
 let workingCtx: OffscreenCanvasRenderingContext2D | null = null;
 let postFxCanvas: OffscreenCanvas | null = null;
@@ -640,6 +643,7 @@ function createStreamingAnalyzer(
         0,
         state,
         globalBeatSensitivity,
+        globalCrossingConfig,
       );
       lastAnalysisIndex = i;
       nextAnalysisIndex++;
@@ -801,6 +805,7 @@ async function runRender(msg: InitMsg): Promise<void> {
   globalSensitivity = msg.sensitivity;
   globalSmoothing = msg.smoothing;
   globalBeatSensitivity = msg.beatSensitivity ?? 1;
+  globalCrossingConfig = msg.crossingConfig;
   canvas = msg.canvas;
   ctx = canvas.getContext('2d');
   if (ctx) ctx.imageSmoothingQuality = 'high';

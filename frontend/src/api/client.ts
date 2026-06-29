@@ -622,6 +622,7 @@ export interface ProjectSettings {
   sensitivity: number;
   smoothing: number;
   beatSensitivity?: number;
+  crossingConfig?: import('@shared/audioDefaults.js').CrossingConfig;
   aspectRatio?: string;
   timelineMode?: boolean;
 }

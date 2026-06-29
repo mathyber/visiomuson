@@ -61,4 +61,18 @@ export interface AudioData {
   impactPeak: number;         // adaptive peak used for feltImpact normalisation
   impactEventCandidate: number; // 0-1 event score before refractory gating
   freshAttack: number;        // 0-1 "new attack" score used by hit detection
+
+  // ── Crossing detector (project-level) ─────────────────────────────────────
+  /** 30 octave bands computed from raw magnitudes (sensitivity=1, no smoothing).
+   *  Use for CrossingDetector visualization and for calibrating crossing thresholds. */
+  rawOctaveBands: Float32Array;
+  /** true for holdFrames frames after rising-edge crossing of threshold in the configured zone. */
+  crossingActive: boolean;
+  /** 0-1 max raw level in the crossing zone this frame (same scale as rawOctaveBands). */
+  crossingLevel: number;
+  /** Mirror of CrossingConfig values — lets the CrossingDetector spectrum layer draw
+   *  its visual markers directly from the project settings without duplicating params. */
+  crossingFreqMin: number;
+  crossingFreqMax: number;
+  crossingThreshold: number;
 }

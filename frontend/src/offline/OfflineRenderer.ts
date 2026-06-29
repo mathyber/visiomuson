@@ -10,6 +10,7 @@ export interface OfflineRenderSettings {
   sensitivity: number;
   smoothing: number;
   beatSensitivity?: number;
+  crossingConfig?: import('@shared/audioDefaults.js').CrossingConfig;
   width: number;
   height: number;
   fps: number;
@@ -709,6 +710,7 @@ async function runOfflineRender(
     sensitivity: settings.sensitivity,
     smoothing: settings.smoothing,
     beatSensitivity: settings.beatSensitivity ?? 1,
+    crossingConfig: settings.crossingConfig,
     removeWatermark: settings.removeWatermark ?? false,
     timelineMode: settings.timelineMode ?? false,
     videoBitrate: settings.videoBitrate,

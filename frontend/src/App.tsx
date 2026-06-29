@@ -33,7 +33,8 @@ import { useProjectRouting } from './hooks/useProjectRouting.js';
 import { useInlineImageUpload } from './hooks/useInlineImageUpload.js';
 import { useRenderAndRecording } from './hooks/useRenderAndRecording.js';
 import { useVisualHistory, type VisualSnapshot } from './hooks/useVisualHistory.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_SENSITIVITY } from '@shared/audioDefaults.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_SENSITIVITY, DEFAULT_CROSSING_CONFIG } from '@shared/audioDefaults.js';
+import type { CrossingConfig } from '@shared/audioDefaults.js';
 import {
   type ExportResolution,
   type RecordFps,
@@ -130,6 +131,7 @@ export default function App() {
   const [sensitivity, setSensitivity] = useState(DEFAULT_AUDIO_SENSITIVITY);
   const [smoothing, setSmoothing] = useState(DEFAULT_AUDIO_SMOOTHING);
   const [beatSensitivity, setBeatSensitivity] = useState(DEFAULT_BEAT_SENSITIVITY);
+  const [crossingConfig, setCrossingConfig] = useState<CrossingConfig>({ ...DEFAULT_CROSSING_CONFIG });
   const [backgroundColor, setBackgroundColor] = useState('#0a0a0f');
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
   const [previewWidth, setPreviewWidth] = useState<PreviewWidth>(1280);
@@ -576,6 +578,11 @@ export default function App() {
     setBeatSensitivity(v);
   }, []);
 
+  const handleCrossingConfigChange = useCallback((config: CrossingConfig) => {
+    audioManagerRef.current?.setCrossingConfig(config);
+    setCrossingConfig(config);
+  }, []);
+
   const handleTransformChange = useCallback((patch: Partial<EffectTransform>) => {
     setTransform(prev => ({ ...prev, ...patch }));
   }, []);
@@ -709,10 +716,11 @@ export default function App() {
       sensitivity,
       smoothing,
       beatSensitivity,
+      crossingConfig,
       aspectRatio,
       timelineMode,
     };
-  }, [backgroundColor, sensitivity, smoothing, beatSensitivity, aspectRatio, timelineMode]);
+  }, [backgroundColor, sensitivity, smoothing, beatSensitivity, crossingConfig, aspectRatio, timelineMode]);
 
   const stripInlineImages = useCallback((layersInput: Layer[]) => {
     return layersInput.map((layer) => {
@@ -798,6 +806,8 @@ export default function App() {
     backgroundColor,
     sensitivity,
     smoothing,
+    beatSensitivity,
+    crossingConfig,
     timelineMode,
     aspectRatio,
     exportResolution,
@@ -865,6 +875,11 @@ export default function App() {
       audioManagerRef.current?.setSmoothing(loadedSmoothing);
       audioManagerRef.current?.setBeatSensitivity(loadedBeatSensitivity);
     }
+    const loadedCrossingConfig = (s.crossingConfig && typeof s.crossingConfig === 'object')
+      ? { ...DEFAULT_CROSSING_CONFIG, ...s.crossingConfig }
+      : { ...DEFAULT_CROSSING_CONFIG };
+    setCrossingConfig(loadedCrossingConfig);
+    audioManagerRef.current?.setCrossingConfig(loadedCrossingConfig);
     setTimelineMode(typeof s.timelineMode === 'boolean' ? s.timelineMode : false);
     setCurrentProject(project);
     resetForExternalState();
@@ -1271,6 +1286,11 @@ export default function App() {
     handleBeatSensitivityChange(value);
   }, [handleBeatSensitivityChange, projectLockedForRecording]);
 
+  const guardedCrossingConfigChange = useCallback((config: CrossingConfig) => {
+    if (projectLockedForRecording) return;
+    handleCrossingConfigChange(config);
+  }, [handleCrossingConfigChange, projectLockedForRecording]);
+
   const guardedTransformChange = useCallback((patch: Partial<EffectTransform>) => {
     if (projectLockedForRecording) return;
     handleTransformChange(patch);
@@ -1438,6 +1458,8 @@ export default function App() {
     audioManagerRef.current?.setSensitivity(DEFAULT_AUDIO_SENSITIVITY);
     audioManagerRef.current?.setSmoothing(DEFAULT_AUDIO_SMOOTHING);
     audioManagerRef.current?.setBeatSensitivity(DEFAULT_BEAT_SENSITIVITY);
+    setCrossingConfig({ ...DEFAULT_CROSSING_CONFIG });
+    audioManagerRef.current?.setCrossingConfig({ ...DEFAULT_CROSSING_CONFIG });
     resetForExternalState();
     if (options?.navigateToNew) {
       navigate('/projects/new', { replace: options.replace ?? false });
@@ -1506,6 +1528,9 @@ export default function App() {
             sensitivity={sensitivity}
             smoothing={smoothing}
             beatSensitivity={beatSensitivity}
+            crossingConfig={crossingConfig}
+            onCrossingConfigChange={guardedCrossingConfigChange}
+            audioManager={audioManager}
             aspectRatio={aspectRatio}
             onFileLoad={guardedFileLoad}
             onMicToggle={guardedMicToggle}

@@ -525,6 +525,8 @@ export function scaleAudioData(data: AudioData, sensitivity: number): AudioData 
     frequencies: scaleSpectrumF32(data.frequencies),
     waveform: scaleWaveformF32(data.waveform),
     octaveBands: scaleSpectrumF32(data.octaveBands),
+    // rawOctaveBands, crossingActive, crossingLevel intentionally NOT scaled —
+    // they are raw/sensitivity-independent and must remain unchanged.
     bass: cl(data.bass), mid: cl(data.mid), treble: cl(data.treble),
     subBass: cl(data.subBass), presence: cl(data.presence), air: cl(data.air),
     energy: cl(data.energy), energySmoothed: cl(data.energySmoothed),
