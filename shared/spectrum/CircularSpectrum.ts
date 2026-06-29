@@ -2,6 +2,7 @@ import { BaseSpectrumRenderer, type SpectrumParams } from './BaseSpectrumRendere
 import type { SpectrumDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
+import { resolveCrossings } from '../renderUtils.js';
 
 const SEGMENT_COUNT = 100;
 const BASE_RADIUS_RATIO = 0.25;
@@ -21,6 +22,7 @@ export class CircularSpectrum extends BaseSpectrumRenderer {
   ): void {
     const rotate = typeof params.rotate === 'boolean' ? params.rotate : true;
     const amplitudeScale = typeof params.__amplitudeScale === 'number' ? Math.max(0.1, Math.min(3, params.__amplitudeScale)) : 1;
+    const { active: crossingActive } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
     const sourceData = data.octaveBands;
     const cx = width / 2;
     const cy = height / 2;
@@ -29,7 +31,7 @@ export class CircularSpectrum extends BaseSpectrumRenderer {
     const maxAmp = minDim * AMPLITUDE_RATIO * amplitudeScale;
 
     if (rotate) {
-      this.rotation += data.crossingActive ? 0.008 : 0.004;
+      this.rotation += crossingActive ? 0.008 : 0.004;
     } else {
       this.rotation = 0;
     }
@@ -91,7 +93,7 @@ export class CircularSpectrum extends BaseSpectrumRenderer {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    if (data.crossingActive) {
+    if (crossingActive) {
       ctx.beginPath();
       ctx.arc(0, 0, baseRadius + data.energy * maxAmp * 0.5, 0, Math.PI * 2);
       ctx.strokeStyle = this.dim(glowColor, 0.5);

@@ -25,17 +25,15 @@ export class CrossingDetector extends BaseSpectrumRenderer {
     width: number,
     height: number,
     _palette: string[],
-    _params: SpectrumParams = {},
+    params: SpectrumParams = {},
   ): void {
-    // Read zone and threshold from project-level config (mirrored through AudioData)
-    const leftBound  = data.crossingFreqMin;
-    const rightBound = data.crossingFreqMax;
-    const threshold  = data.crossingThreshold;
+    const leftBound  = typeof params.__crossingFreqMin  === 'number' ? params.__crossingFreqMin  : 0;
+    const rightBound = typeof params.__crossingFreqMax  === 'number' ? params.__crossingFreqMax  : 0.3;
+    const threshold  = typeof params.__crossingThreshold === 'number' ? params.__crossingThreshold : 0.5;
 
-    // Use raw bands (sensitivity=1, no smoothing) — same scale as detection threshold
+    const detectorIdx = typeof params.__crossingDetectorIndex === 'number' ? params.__crossingDetectorIndex : 0;
     const bands = data.rawOctaveBands;
-    const active = data.crossingActive;
-    const level  = data.crossingLevel;
+    const { active, level } = data.crossings[detectorIdx] ?? { active: false, level: 0 };
 
     // Determine if currently above threshold in the configured zone (for bar coloring)
     const leftIdx  = Math.floor(leftBound  * OCTAVE_BANDS);

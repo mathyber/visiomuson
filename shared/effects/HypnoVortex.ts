@@ -2,6 +2,7 @@ import { BaseEffect, type EffectState, type EffectParams } from './BaseEffect.js
 import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
+import { resolveCrossings } from '../renderUtils.js';
 
 export class HypnoVortex extends BaseEffect {
   readonly name = 'Hypno Vortex';
@@ -23,6 +24,7 @@ export class HypnoVortex extends BaseEffect {
     palette: string[],
     params: EffectParams = {},
   ): void {
+    const { active: crossingActive } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
     const speed = typeof params.rotationSpeed === 'number' ? params.rotationSpeed : 1;
     // плавное вращение (чем громче — тем быстрее)
     this.rotation += (data.energy * 0.022 + 0.004) * speed;
@@ -39,7 +41,7 @@ export class HypnoVortex extends BaseEffect {
       let radius = progress * maxRadius * (0.6 + data.energy * 0.7);
 
       // всплеск на бите
-      if (data.crossingActive) radius *= 1.35;
+      if (crossingActive) radius *= 1.35;
 
       const color = palette[i % palette.length] ?? '#ffffff';
 

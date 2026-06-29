@@ -2,6 +2,7 @@ import { BaseEffect, type EffectParams, type EffectState } from './BaseEffect.js
 import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
+import { resolveCrossings } from '../renderUtils.js';
 
 const TWO_PI = Math.PI * 2;
 
@@ -68,8 +69,9 @@ export class LaserFanEffect extends BaseEffect {
     const minDim = Math.min(width, height);
     const maxReach = minDim * 0.52 * r.lengthScale;
 
+    const { level: crossingLevel } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
     const bass = clamp01(data.bass);
-    const hitBoost = clamp01(data.crossingLevel * 1.5);
+    const hitBoost = clamp01(crossingLevel * 1.5);
     const flash = hitBoost;
     const wobble = 0;
 

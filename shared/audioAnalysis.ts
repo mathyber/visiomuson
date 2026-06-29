@@ -42,11 +42,11 @@ export interface AnalyzerState {
   acPrefixSquares: Float64Array;
   yinDiff: Float32Array;
   yinCmndf: Float32Array;
-  // Crossing detector
-  crossingRawBins: Float32Array;     // BINS — raw mag (sensitivity=1) populated each FFT frame
-  crossingRawBandsBuf: Float32Array; // 30 — reusable output buffer for raw octave bands
-  crossingPrevAbove: boolean;
-  crossingHoldCounter: number;
+  // Crossing detectors
+  crossingRawBins: Float32Array;      // BINS — raw mag (sensitivity=1) populated each FFT frame
+  crossingRawBandsBuf: Float32Array;  // 30 — reusable output buffer for raw octave bands
+  crossingPrevAbove: boolean[];       // per-detector
+  crossingHoldCounter: number[];      // per-detector
 }
 
 export function createAnalyzerState(): AnalyzerState {
@@ -69,8 +69,8 @@ export function createAnalyzerState(): AnalyzerState {
     yinCmndf: new Float32Array(FFT_SIZE),
     crossingRawBins: new Float32Array(BINS),
     crossingRawBandsBuf: new Float32Array(30),
-    crossingPrevAbove: false,
-    crossingHoldCounter: 0,
+    crossingPrevAbove: [],
+    crossingHoldCounter: [],
   };
 }
 
@@ -93,8 +93,8 @@ export function resetAnalyzerState(state: AnalyzerState): void {
   state.yinCmndf.fill(0);
   state.crossingRawBins.fill(0);
   state.crossingRawBandsBuf.fill(0);
-  state.crossingPrevAbove = false;
-  state.crossingHoldCounter = 0;
+  state.crossingPrevAbove = [];
+  state.crossingHoldCounter = [];
 }
 
 /**
@@ -374,7 +374,7 @@ export function analyzeFrameFromSamples(
   sensitivity: number,
   smoothing: number,
   state: AnalyzerState,
-  crossingConfig?: CrossingConfig,
+  crossingDetectors?: CrossingConfig[],
 ): AudioData {
   state.frameIndex += 1;
 
@@ -579,27 +579,26 @@ export function analyzeFrameFromSamples(
   const octaveBands = computeOctaveBands(frequencies, sampleRate);
   const rawOctaveBands = computeOctaveBands(state.crossingRawBins, sampleRate, state.crossingRawBandsBuf);
 
-  // ── Crossing detector ──────────────────────────────────────────────────────
-  let crossingActive = false;
-  let crossingLevel = 0;
-  if (crossingConfig) {
-    const BANDS = 30;
-    const leftIdx  = Math.max(0, Math.floor(crossingConfig.freqMin * BANDS));
-    const rightIdx = Math.min(BANDS - 1, Math.ceil(crossingConfig.freqMax * BANDS));
+  // ── Crossing detectors ────────────────────────────────────────────────────
+  const BANDS = 30;
+  const crossings: Array<{ active: boolean; level: number }> = [];
+  const detectors = crossingDetectors ?? [];
+  for (let d = 0; d < detectors.length; d++) {
+    const cfg = detectors[d];
+    const leftIdx  = Math.max(0, Math.floor(cfg.freqMin * BANDS));
+    const rightIdx = Math.min(BANDS - 1, Math.ceil(cfg.freqMax * BANDS));
     let maxInZone = 0;
     for (let i = leftIdx; i <= rightIdx; i++) {
       if (rawOctaveBands[i] > maxInZone) maxInZone = rawOctaveBands[i];
     }
-    crossingLevel = maxInZone;
-    const exitThreshold = crossingConfig.threshold - crossingConfig.hysteresis;
-    const isAbove = state.crossingPrevAbove
-      ? maxInZone > exitThreshold
-      : maxInZone > crossingConfig.threshold;
-    const crossed = isAbove && !state.crossingPrevAbove;
-    state.crossingPrevAbove = isAbove;
-    if (crossed) state.crossingHoldCounter = crossingConfig.holdFrames;
-    else if (state.crossingHoldCounter > 0) state.crossingHoldCounter--;
-    crossingActive = state.crossingHoldCounter > 0;
+    const exitThreshold = cfg.threshold - cfg.hysteresis;
+    const prevAbove = state.crossingPrevAbove[d] ?? false;
+    const isAbove = prevAbove ? maxInZone > exitThreshold : maxInZone > cfg.threshold;
+    const crossed = isAbove && !prevAbove;
+    state.crossingPrevAbove[d] = isAbove;
+    if (crossed) state.crossingHoldCounter[d] = cfg.holdFrames;
+    else if ((state.crossingHoldCounter[d] ?? 0) > 0) state.crossingHoldCounter[d]--;
+    crossings.push({ active: (state.crossingHoldCounter[d] ?? 0) > 0, level: maxInZone });
   }
 
   return {
@@ -640,10 +639,6 @@ export function analyzeFrameFromSamples(
     energySlope,
     novelty,
     rawOctaveBands,
-    crossingActive,
-    crossingLevel,
-    crossingFreqMin: crossingConfig?.freqMin ?? 0,
-    crossingFreqMax: crossingConfig?.freqMax ?? 0.3,
-    crossingThreshold: crossingConfig?.threshold ?? 0.5,
+    crossings,
   };
 }

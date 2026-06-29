@@ -2,6 +2,7 @@ import { BaseEffect, type EffectParams, type EffectState } from './BaseEffect.js
 import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
+import { resolveCrossings } from '../renderUtils.js';
 
 const TWO_PI = Math.PI * 2;
 
@@ -82,6 +83,7 @@ export class MandalaEffect extends BaseEffect {
     params: EffectParams = {},
   ): void {
     const p = resolve(params);
+    const { level: crossingLevel } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
     if (!this.advancedInTick) this.advance(data, p);
     this.advancedInTick = false;
 
@@ -96,7 +98,7 @@ export class MandalaEffect extends BaseEffect {
     const bands = data.octaveBands;
     const wf = data.waveform;
     const energy = clamp01(data.energySmoothed);
-    const beat = clamp01(data.crossingLevel);
+    const beat = clamp01(crossingLevel);
     const kick = clamp01(data.kick);
 
     ctx.save();
@@ -186,7 +188,7 @@ export class MandalaEffect extends BaseEffect {
   private advance(data: AudioData, p: ResolvedP): void {
     const dt = clamp(data.deltaTime ?? 1 / 60, 0.001, 0.1);
     const e = clamp01(data.energySmoothed);
-    const beat = clamp01(data.crossingLevel);
+    const beat = clamp01(data.crossings[0]?.level ?? 0);
     this.phase += dt * p.speed * (0.07 + e * 0.13 + beat * 0.20);
   }
 }

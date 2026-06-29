@@ -1,9 +1,9 @@
-import { BaseEffect, type EffectState } from './BaseEffect.js';
+import { BaseEffect, type EffectParams, type EffectState } from './BaseEffect.js';
 import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 import { createOffscreenCanvas, type CanvasLike } from '../canvasFactory.js';
-import { toRgba } from '../renderUtils.js';
+import { toRgba, resolveCrossings } from '../renderUtils.js';
 import { layerKeyToSeed32 } from './layerInstanceSeed.js';
 
 type Ribbon = {
@@ -105,7 +105,7 @@ export class AuroraBloom extends BaseEffect {
     }
   }
 
-  private advanceState(data: AudioData, width: number, height: number, palette: string[]): void {
+  private advanceState(data: AudioData, width: number, height: number, palette: string[], crossingLevel = 0): void {
     this.ensureRibbons(width, height, palette);
 
     const dt = (data.deltaTime ?? 1 / 30) * 30;
@@ -137,7 +137,7 @@ export class AuroraBloom extends BaseEffect {
     // Spawn sparks from transients / beats
     const flux = Number.isFinite(data.spectralFlux) ? data.spectralFlux : 0;
     const onset = Number.isFinite(data.onsetStrength) ? data.onsetStrength : 0;
-    const beat = data.crossingLevel;
+    const beat = crossingLevel;
     const spawnPower = Math.min(1, flux * 0.8 + onset * 0.7 + beat * 0.6);
     const spawnCount = Math.min(5, Math.floor(spawnPower * 6));
     if (spawnCount > 0 && this.sparks.length < 120) {
@@ -161,7 +161,7 @@ export class AuroraBloom extends BaseEffect {
   }
 
   tick(data: AudioData, width: number, height: number, palette: string[]): void {
-    this.advanceState(data, width, height, palette);
+    this.advanceState(data, width, height, palette, data.crossings[0]?.level ?? 0);
   }
 
   getState(): EffectState {
@@ -188,8 +188,9 @@ export class AuroraBloom extends BaseEffect {
     this.texturesReady = false;
   }
 
-  draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[]): void {
-    this.advanceState(data, width, height, palette);
+  draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[], params: EffectParams = {}): void {
+    const { level: crossingLevel } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
+    this.advanceState(data, width, height, palette, crossingLevel);
     this.ensureTextures(palette);
 
     const minDim = Math.min(width, height);
@@ -268,7 +269,7 @@ export class AuroraBloom extends BaseEffect {
     }
 
     // Crossing ring
-    const flash = data.crossingLevel;
+    const flash = crossingLevel;
     if (flash > 0.01) {
       ctx.globalAlpha = 1;
       ctx.strokeStyle = toRgba(c1, 0.25 + flash * 0.6);

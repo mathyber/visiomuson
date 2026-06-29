@@ -33,7 +33,7 @@ import { useProjectRouting } from './hooks/useProjectRouting.js';
 import { useInlineImageUpload } from './hooks/useInlineImageUpload.js';
 import { useRenderAndRecording } from './hooks/useRenderAndRecording.js';
 import { useVisualHistory, type VisualSnapshot } from './hooks/useVisualHistory.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_CROSSING_CONFIG } from '@shared/audioDefaults.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_CROSSING_CONFIG, DEFAULT_CROSSING_DETECTORS } from '@shared/audioDefaults.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
 import {
   type ExportResolution,
@@ -130,7 +130,7 @@ export default function App() {
   const [isMuted, setIsMuted] = useState(false);
   const [sensitivity, setSensitivity] = useState(DEFAULT_AUDIO_SENSITIVITY);
   const [smoothing, setSmoothing] = useState(DEFAULT_AUDIO_SMOOTHING);
-  const [crossingConfig, setCrossingConfig] = useState<CrossingConfig>({ ...DEFAULT_CROSSING_CONFIG });
+  const [crossingDetectors, setCrossingDetectors] = useState<CrossingConfig[]>([...DEFAULT_CROSSING_DETECTORS]);
   const [backgroundColor, setBackgroundColor] = useState('#0a0a0f');
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
   const [previewWidth, setPreviewWidth] = useState<PreviewWidth>(1280);
@@ -376,8 +376,11 @@ export default function App() {
   }, [previewWidth]);
   useEffect(() => {
     visualizerRef.current?.setAudioSettings(sensitivity, smoothing);
-    previewWorkerRef.current?.postMessage({ type: 'setAudioSettings', sensitivity, smoothing });
-  }, [sensitivity, smoothing]);
+    previewWorkerRef.current?.postMessage({ type: 'setAudioSettings', sensitivity, smoothing, crossingDetectors });
+  }, [sensitivity, smoothing, crossingDetectors]);
+  useEffect(() => {
+    visualizerRef.current?.setCrossingDetectors(crossingDetectors);
+  }, [crossingDetectors]);
   useEffect(() => {
     visualizerRef.current?.setTimelineMode(timelineMode);
     previewWorkerRef.current?.postMessage({ type: 'setTimelineMode', timelineMode });
@@ -572,9 +575,9 @@ export default function App() {
     setSmoothing(v);
   }, []);
 
-  const handleCrossingConfigChange = useCallback((config: CrossingConfig) => {
-    audioManagerRef.current?.setCrossingConfig(config);
-    setCrossingConfig(config);
+  const handleCrossingDetectorsChange = useCallback((detectors: CrossingConfig[]) => {
+    audioManagerRef.current?.setCrossingDetectors(detectors);
+    setCrossingDetectors(detectors);
   }, []);
 
   const handleTransformChange = useCallback((patch: Partial<EffectTransform>) => {
@@ -709,11 +712,11 @@ export default function App() {
       backgroundColor,
       sensitivity,
       smoothing,
-      crossingConfig,
+      crossingDetectors,
       aspectRatio,
       timelineMode,
     };
-  }, [backgroundColor, sensitivity, smoothing, crossingConfig, aspectRatio, timelineMode]);
+  }, [backgroundColor, sensitivity, smoothing, crossingDetectors, aspectRatio, timelineMode]);
 
   const stripInlineImages = useCallback((layersInput: Layer[]) => {
     return layersInput.map((layer) => {
@@ -799,7 +802,7 @@ export default function App() {
     backgroundColor,
     sensitivity,
     smoothing,
-    crossingConfig,
+    crossingDetectors,
     timelineMode,
     aspectRatio,
     exportResolution,
@@ -861,11 +864,14 @@ export default function App() {
       audioManagerRef.current?.setSensitivity(loadedSensitivity);
       audioManagerRef.current?.setSmoothing(loadedSmoothing);
     }
-    const loadedCrossingConfig = (s.crossingConfig && typeof s.crossingConfig === 'object')
-      ? { ...DEFAULT_CROSSING_CONFIG, ...s.crossingConfig }
-      : { ...DEFAULT_CROSSING_CONFIG };
-    setCrossingConfig(loadedCrossingConfig);
-    audioManagerRef.current?.setCrossingConfig(loadedCrossingConfig);
+    const sAny = s as unknown as Record<string, unknown>;
+    const loadedCrossingDetectors: CrossingConfig[] = Array.isArray(s.crossingDetectors) && s.crossingDetectors.length > 0
+      ? (s.crossingDetectors as CrossingConfig[]).map(d => ({ ...DEFAULT_CROSSING_CONFIG, ...d }))
+      : sAny.crossingConfig && typeof sAny.crossingConfig === 'object'
+        ? [{ ...DEFAULT_CROSSING_CONFIG, ...(sAny.crossingConfig as Partial<CrossingConfig>) }]
+        : [...DEFAULT_CROSSING_DETECTORS];
+    setCrossingDetectors(loadedCrossingDetectors);
+    audioManagerRef.current?.setCrossingDetectors(loadedCrossingDetectors);
     setTimelineMode(typeof s.timelineMode === 'boolean' ? s.timelineMode : false);
     setCurrentProject(project);
     resetForExternalState();
@@ -1267,10 +1273,10 @@ export default function App() {
     handleSmoothingChange(value);
   }, [handleSmoothingChange, projectLockedForRecording]);
 
-  const guardedCrossingConfigChange = useCallback((config: CrossingConfig) => {
+  const guardedCrossingDetectorsChange = useCallback((detectors: CrossingConfig[]) => {
     if (projectLockedForRecording) return;
-    handleCrossingConfigChange(config);
-  }, [handleCrossingConfigChange, projectLockedForRecording]);
+    handleCrossingDetectorsChange(detectors);
+  }, [handleCrossingDetectorsChange, projectLockedForRecording]);
 
   const guardedTransformChange = useCallback((patch: Partial<EffectTransform>) => {
     if (projectLockedForRecording) return;
@@ -1437,8 +1443,8 @@ export default function App() {
     setIsProjectAudioLoading(false);
     audioManagerRef.current?.setSensitivity(DEFAULT_AUDIO_SENSITIVITY);
     audioManagerRef.current?.setSmoothing(DEFAULT_AUDIO_SMOOTHING);
-    setCrossingConfig({ ...DEFAULT_CROSSING_CONFIG });
-    audioManagerRef.current?.setCrossingConfig({ ...DEFAULT_CROSSING_CONFIG });
+    setCrossingDetectors([...DEFAULT_CROSSING_DETECTORS]);
+    audioManagerRef.current?.setCrossingDetectors([...DEFAULT_CROSSING_DETECTORS]);
     resetForExternalState();
     if (options?.navigateToNew) {
       navigate('/projects/new', { replace: options.replace ?? false });
@@ -1506,8 +1512,8 @@ export default function App() {
             projectLocked={projectLockedForRecording}
             sensitivity={sensitivity}
             smoothing={smoothing}
-            crossingConfig={crossingConfig}
-            onCrossingConfigChange={guardedCrossingConfigChange}
+            crossingDetectors={crossingDetectors}
+            onCrossingDetectorsChange={guardedCrossingDetectorsChange}
             audioManager={audioManager}
             aspectRatio={aspectRatio}
             onFileLoad={guardedFileLoad}
@@ -1650,6 +1656,7 @@ export default function App() {
             layers={layers}
             globalSensitivity={sensitivity}
             globalSmoothing={smoothing}
+            crossingDetectors={crossingDetectors}
             userRole={user?.role ?? 'user'}
             activeLayerId={activeLayerId}
             onLayerSelect={setActiveLayerId}

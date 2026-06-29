@@ -2,14 +2,16 @@ import { BaseEffect, type EffectState, type EffectParams } from './BaseEffect.js
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 import type { EffectDefinition } from './definitions.js';
+import { resolveCrossings } from '../renderUtils.js';
 
 export class BeatGradientMirrorEffect extends BaseEffect {
   readonly name = 'Beat Gradient Mirror';
 
   private mirrored = false;
 
-  private update(data: AudioData): void {
-    if (data.crossingActive) {
+  private update(data: AudioData, sources: number[] = []): void {
+    const { active } = resolveCrossings(data, sources);
+    if (active) {
       this.mirrored = !this.mirrored;
     }
   }
@@ -38,7 +40,7 @@ export class BeatGradientMirrorEffect extends BaseEffect {
     palette: string[],
     params: EffectParams = {},
   ): void {
-    this.update(data);
+    this.update(data, params.crossingSources as number[] | undefined ?? []);
 
     const angleDeg =
       typeof params.angle === 'number' ? params.angle : 45;

@@ -2,6 +2,7 @@ import { BaseSpectrumRenderer, type SpectrumParams } from './BaseSpectrumRendere
 import type { SpectrumDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
+import { resolveCrossings } from '../renderUtils.js';
 
 type ResolvedParams = {
   layout: 'cartesian' | 'radial';
@@ -67,11 +68,12 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
     params: SpectrumParams = {},
   ): void {
     const p = resolveParams(params);
+    const { active: crossingActive } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
     const spectrum = data.octaveBands;
     if (spectrum.length === 0) return;
 
     if (p.rotate) {
-      this.rotation += (data.crossingActive ? 0.01 : 0.0035) * p.rotationSpeed;
+      this.rotation += (crossingActive ? 0.01 : 0.0035) * p.rotationSpeed;
     } else {
       this.rotation = 0;
     }
@@ -82,7 +84,7 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
       p.sampleSmoothing,
       p.minValue,
       p.beatBoost,
-      data.crossingActive,
+      crossingActive,
     );
 
     if (p.spatialSmoothingEnabled) {

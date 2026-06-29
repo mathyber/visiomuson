@@ -7,12 +7,12 @@ export const DEFAULT_AUDIO_SETTINGS = {
 };
 
 /**
- * Configuration for the project-level crossing detector.
+ * Configuration for one crossing detector.
  * freqMin/freqMax are 0-1 positions in the 30 octave-band spectrum (0=20 Hz, 1=20 kHz).
- * threshold and crossingLevel are raw (sensitivity=1, no smoothing) — stable
- * regardless of the project sensitivity/smoothing settings.
+ * threshold/level are raw (sensitivity=1, no smoothing).
  */
 export interface CrossingConfig {
+  label: string;
   freqMin: number;    // 0-1 octave-band position of left gate
   freqMax: number;    // 0-1 octave-band position of right gate
   threshold: number;  // 0-1 raw level (matches rawOctaveBands scale)
@@ -21,9 +21,14 @@ export interface CrossingConfig {
 }
 
 export const DEFAULT_CROSSING_CONFIG: CrossingConfig = {
+  label: 'Detector 1',
   freqMin: 0.0,
   freqMax: 0.3,
   threshold: 0.5,
-  hysteresis: 0.05,
+  hysteresis: 0,
   holdFrames: 6,
 };
+
+export const DEFAULT_CROSSING_DETECTORS: CrossingConfig[] = [
+  { ...DEFAULT_CROSSING_CONFIG },
+];

@@ -2,6 +2,7 @@ import { BaseEffect, type EffectParams, type EffectState } from './BaseEffect.js
 import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
+import { resolveCrossings } from '../renderUtils.js';
 
 type BlinkStyle = 'solid' | 'barsVertical' | 'barsHorizontal' | 'checker' | 'radial' | 'gradient';
 
@@ -35,7 +36,7 @@ export class PaletteBlinkEffect extends BaseEffect {
     const dt = clamp(Number.isFinite(data.deltaTime) ? data.deltaTime : 1 / 30, 1 / 240, 0.2);
 
     this.flashTimeSec = Math.max(0, this.flashTimeSec - dt);
-    const trigger = data.crossingActive;
+    const { active: trigger } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
     if (!trigger) return;
 
     this.flashTimeSec = Math.max(0.01, holdMs / 1000);

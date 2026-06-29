@@ -2,6 +2,7 @@ import { BaseEffect, type EffectParams, type EffectState } from './BaseEffect.js
 import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
+import { resolveCrossings } from '../renderUtils.js';
 
 type Flake = {
   x: number;
@@ -139,20 +140,21 @@ export class SnowEffect extends BaseEffect {
     const rMax = flakeMaxSize;
 
     this.ensureFlakeCount(width, height, flakeCount, rMin, rMax);
+    const { active: crossingActive, level: crossingLevel } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
 
     const dt = clamp(typeof data.deltaTime === 'number' ? data.deltaTime : 1 / 60, 0.0005, 0.12);
     const frameScale = dt * 60;
     const minDim = Math.min(width, height);
 
-    if (data.crossingActive) {
-      this.gust = Math.min(1.4, this.gust + 0.35 + data.crossingLevel * 0.4);
+    if (crossingActive) {
+      this.gust = Math.min(1.4, this.gust + 0.35 + crossingLevel * 0.4);
     }
     this.gust *= 0.92;
 
-    if (data.crossingActive) {
+    if (crossingActive) {
       this.glowPulse = Math.min(
         1,
-        this.glowPulse + 0.5 + clamp(data.crossingLevel, 0, 1) * 0.45,
+        this.glowPulse + 0.5 + clamp(crossingLevel, 0, 1) * 0.45,
       );
     }
     this.glowPulse *= 0.93;

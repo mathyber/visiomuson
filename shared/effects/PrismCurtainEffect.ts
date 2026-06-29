@@ -2,6 +2,7 @@ import { BaseEffect, type EffectParams, type EffectState } from './BaseEffect.js
 import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
+import { resolveCrossings } from '../renderUtils.js';
 
 const TWO_PI = Math.PI * 2;
 
@@ -57,6 +58,7 @@ export class PrismCurtainEffect extends BaseEffect {
     params: EffectParams = {},
   ): void {
     const settings = resolveParams(params);
+    const { level: beatFlash } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
     if (!this.advancedInTick) {
       this.advance(data, settings);
     }
@@ -66,7 +68,6 @@ export class PrismCurtainEffect extends BaseEffect {
     const minDim = Math.min(width, height);
     const energy = clamp01(data.energySmoothed);
     const air = clamp01(data.air);
-    const beatFlash = data.crossingLevel;
     const centroid = clamp01(data.spectralCentroid);
 
     ctx.save();

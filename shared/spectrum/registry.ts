@@ -1,5 +1,6 @@
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
+import type { CrossingConfig } from '../audioDefaults.js';
 import { applySpectrumCommonSettings } from '../renderUtils.js';
 import { spectrumBarsDefinition } from './SpectrumBars.js';
 import { circularSpectrumDefinition } from './CircularSpectrum.js';
@@ -551,12 +552,21 @@ export function renderSpectrum(
   common: SpectrumCommonSettings | undefined,
   params: SpectrumParams = {},
   layerBinding?: SpectrumDrawLayerBinding,
+  crossingDetectors?: CrossingConfig[],
 ): void {
   const resolvedCommon = getResolvedSpectrumCommon(style, common, params);
+  const detectorIdx = typeof params.__crossingDetectorIndex === 'number' ? params.__crossingDetectorIndex : 0;
+  const activeCrossing = crossingDetectors?.[detectorIdx];
   const resolvedParams = {
     ...getSpectrumRenderDefaults(style),
     ...getUnlockedSpectrumParams(style, params),
     __amplitudeScale: resolvedCommon.amplitude,
+    ...(style === 'crossingDetector' && activeCrossing ? {
+      __crossingFreqMin: activeCrossing.freqMin,
+      __crossingFreqMax: activeCrossing.freqMax,
+      __crossingThreshold: activeCrossing.threshold,
+      __crossingDetectorIndex: detectorIdx,
+    } : {}),
   };
   const tunedData = applySpectrumCommonSettings(
     data,

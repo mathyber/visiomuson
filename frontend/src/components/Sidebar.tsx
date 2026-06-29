@@ -208,8 +208,8 @@ interface Props {
   projectLocked?: boolean;
   sensitivity: number;
   smoothing: number;
-  crossingConfig: CrossingConfig;
-  onCrossingConfigChange: (config: CrossingConfig) => void;
+  crossingDetectors: CrossingConfig[];
+  onCrossingDetectorsChange: (detectors: CrossingConfig[]) => void;
   audioManager?: AudioSourceManager | null;
   backgroundColor: string;
   aspectRatio: AspectRatio;
@@ -260,7 +260,7 @@ interface Props {
 
 function Sidebar({
   sourceType, isMicActive, isRecording, projectLocked = false,
-  sensitivity, smoothing, crossingConfig, onCrossingConfigChange, audioManager, backgroundColor, aspectRatio, transform,
+  sensitivity, smoothing, crossingDetectors, onCrossingDetectorsChange, audioManager, backgroundColor, aspectRatio, transform,
   exportResolution, onExportResolutionChange,
   recordQuality, onRecordQualityChange,
   onFileLoad, onMicToggle, onDisplayToggle, onSensitivityChange, onSmoothingChange,
@@ -479,11 +479,11 @@ function Sidebar({
         <AudioSidebarSection
           sensitivity={sensitivity}
           smoothing={smoothing}
-          crossingConfig={crossingConfig}
+          crossingDetectors={crossingDetectors}
           audioManager={audioManager}
           onSensitivityChange={onSensitivityChange}
           onSmoothingChange={onSmoothingChange}
-          onCrossingConfigChange={onCrossingConfigChange}
+          onCrossingDetectorsChange={onCrossingDetectorsChange}
         />
 
         {/* ── Project settings ── */}

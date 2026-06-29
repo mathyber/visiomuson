@@ -2,6 +2,7 @@ import { BaseSpectrumRenderer, type SpectrumParams } from './BaseSpectrumRendere
 import type { SpectrumDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
+import { resolveCrossings } from '../renderUtils.js';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
@@ -75,12 +76,13 @@ export class CustomizableSpectrum extends BaseSpectrumRenderer {
       this._peaks = new Float32Array(N);
     }
 
+    const { active: crossingActive, level: crossingLevel } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
     for (let i = 0; i < N; i++) {
       const raw = sampleSpectrum(spectrum, i / Math.max(1, N - 1));
       this.smoothed[i] = lerp(raw, this.smoothed[i]!, inertia);
 
       // beat reactivity: briefly boost amplitude on beat
-      const val = this.smoothed[i]! + (data.crossingActive ? data.crossingLevel * beatReact : 0);
+      const val = this.smoothed[i]! + (crossingActive ? crossingLevel * beatReact : 0);
       this.smoothed[i] = Math.min(1, val);
 
       // peak hold

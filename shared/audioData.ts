@@ -46,17 +46,9 @@ export interface AudioData {
   energySlope: number;        // delta of smoothed energy vs previous frame
   novelty: number;            // 0-1 section/change hint
 
-  // ── Crossing detector (project-level) ─────────────────────────────────────
-  /** 30 octave bands computed from raw magnitudes (sensitivity=1, no smoothing).
-   *  Use for CrossingDetector visualization and for calibrating crossing thresholds. */
+  // ── Crossing detectors ────────────────────────────────────────────────────
+  /** 30 octave bands from raw magnitudes (sensitivity=1, no smoothing) — for CrossingDetector visualization. */
   rawOctaveBands: Float32Array;
-  /** true for holdFrames frames after rising-edge crossing of threshold in the configured zone. */
-  crossingActive: boolean;
-  /** 0-1 max raw level in the crossing zone this frame (same scale as rawOctaveBands). */
-  crossingLevel: number;
-  /** Mirror of CrossingConfig values — lets the CrossingDetector spectrum layer draw
-   *  its visual markers directly from the project settings without duplicating params. */
-  crossingFreqMin: number;
-  crossingFreqMax: number;
-  crossingThreshold: number;
+  /** Per-detector results, parallel to project crossingDetectors[]. */
+  crossings: Array<{ active: boolean; level: number }>;
 }

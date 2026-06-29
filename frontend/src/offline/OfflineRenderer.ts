@@ -9,7 +9,7 @@ export interface OfflineRenderSettings {
   backgroundColor: string;
   sensitivity: number;
   smoothing: number;
-  crossingConfig?: import('@shared/audioDefaults.js').CrossingConfig;
+  crossingDetectors?: import('@shared/audioDefaults.js').CrossingConfig[];
   width: number;
   height: number;
   fps: number;
@@ -708,7 +708,7 @@ async function runOfflineRender(
     backgroundColor: settings.backgroundColor,
     sensitivity: settings.sensitivity,
     smoothing: settings.smoothing,
-    crossingConfig: settings.crossingConfig,
+    crossingDetectors: settings.crossingDetectors,
     removeWatermark: settings.removeWatermark ?? false,
     timelineMode: settings.timelineMode ?? false,
     videoBitrate: settings.videoBitrate,

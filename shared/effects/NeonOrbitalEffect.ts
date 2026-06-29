@@ -2,6 +2,7 @@ import { BaseEffect, type EffectParams, type EffectState } from './BaseEffect.js
 import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
+import { resolveCrossings } from '../renderUtils.js';
 
 /**
  * NeonOrbital — concentric neon ellipses viewed at a perspective angle,
@@ -16,7 +17,7 @@ export class NeonOrbitalEffect extends BaseEffect {
 
   tick(data: AudioData, _w: number, _h: number, _p: string[]): void {
     this.phase += 0.004 + data.energySmoothed * 0.012;
-    if (data.crossingActive) {
+    if (data.crossings[0]?.active) {
       this.beatFlash = 1;
     } else {
       this.beatFlash = Math.max(0, this.beatFlash - 0.055);
@@ -41,8 +42,9 @@ export class NeonOrbitalEffect extends BaseEffect {
     params: EffectParams = {},
   ): void {
     // Advance state (mirrors tick)
+    const { active: crossingActive } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
     this.phase += 0.004 + data.energySmoothed * 0.012;
-    if (data.crossingActive) {
+    if (crossingActive) {
       this.beatFlash = 1;
     } else {
       this.beatFlash = Math.max(0, this.beatFlash - 0.055);

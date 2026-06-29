@@ -2,6 +2,7 @@ import { BaseSpectrumRenderer, type SpectrumParams } from './BaseSpectrumRendere
 import type { SpectrumDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
+import { resolveCrossings } from '../renderUtils.js';
 
 const DEFAULT_BAR_DENSITY = 10;
 const BAR_GAP_RATIO = 0.25;
@@ -24,8 +25,9 @@ export class SpectrumBars extends BaseSpectrumRenderer {
     const amplitudeScale = typeof params.__amplitudeScale === 'number' ? Math.max(0.1, Math.min(3, params.__amplitudeScale)) : 1;
     const sourceData = data.octaveBands;
 
+    const { active: crossingActive } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
     const barCount = Math.max(10, Math.min(512, Math.round(width / barDensity)));
-    const brightness = data.crossingActive ? 1.4 : 1.0;
+    const brightness = crossingActive ? 1.4 : 1.0;
     const totalWidth = width / barCount;
     const barWidth = totalWidth * (1 - BAR_GAP_RATIO);
     const gap = totalWidth * BAR_GAP_RATIO;

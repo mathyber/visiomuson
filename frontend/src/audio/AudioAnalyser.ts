@@ -12,7 +12,7 @@ export class AudioAnalyser {
   private rawAnalyzerState = createAnalyzerState();
   private sensitivity = DEFAULT_AUDIO_SENSITIVITY;
   private smoothing = DEFAULT_AUDIO_SMOOTHING;
-  private crossingConfig: CrossingConfig | undefined = undefined;
+  private crossingDetectors: CrossingConfig[] = [];
 
   constructor(context: AudioContext) {
     this.context = context;
@@ -50,8 +50,8 @@ export class AudioAnalyser {
     this.smoothing = v;
   }
 
-  setCrossingConfig(config: CrossingConfig | undefined): void {
-    this.crossingConfig = config;
+  setCrossingDetectors(detectors: CrossingConfig[]): void {
+    this.crossingDetectors = detectors;
   }
 
   getAudioData(fps = 30): AudioData {
@@ -63,7 +63,7 @@ export class AudioAnalyser {
       this.sensitivity,
       this.smoothing,
       this.analyzerState,
-      this.crossingConfig,
+      this.crossingDetectors,
     );
   }
 
@@ -76,8 +76,12 @@ export class AudioAnalyser {
       1,
       0,
       this.rawAnalyzerState,
-      this.crossingConfig,
+      this.crossingDetectors,
     );
+  }
+
+  getRawOctaveBands(): Float32Array {
+    return this.analyzerState.crossingRawBandsBuf;
   }
 
   resetState(): void {

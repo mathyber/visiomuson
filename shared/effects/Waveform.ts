@@ -2,6 +2,7 @@ import { BaseEffect, type EffectParams } from './BaseEffect.js';
 import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
+import { resolveCrossings } from '../renderUtils.js';
 
 export class Waveform extends BaseEffect {
   readonly name = 'Waveform';
@@ -14,8 +15,9 @@ export class Waveform extends BaseEffect {
     palette: string[],
     params: EffectParams = {},
   ): void {
+    const { active: crossingActive } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
     const base = typeof params.lineWidth === 'number' ? params.lineWidth : 3;
-    const lineWidth = data.crossingActive ? base * (5 / 3) : base;
+    const lineWidth = crossingActive ? base * (5 / 3) : base;
     const midY = height / 2;
     const amp = height * 0.45;
     const sliceWidth = width / data.waveform.length;

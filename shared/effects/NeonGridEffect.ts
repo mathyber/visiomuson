@@ -1,7 +1,8 @@
-import { BaseEffect } from './BaseEffect.js';
+import { BaseEffect, type EffectParams } from './BaseEffect.js';
 import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
+import { resolveCrossings } from '../renderUtils.js';
 
 export class NeonGridEffect extends BaseEffect {
   readonly name = 'Neon Grid';
@@ -12,7 +13,9 @@ export class NeonGridEffect extends BaseEffect {
     width: number,
     height: number,
     palette: string[],
+    params: EffectParams = {},
   ): void {
+    const { active: crossingActive } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
     const cellSize = width / 16;
     const cols = 16;
     const rows = Math.max(1, Math.round(height / cellSize));
@@ -37,7 +40,7 @@ export class NeonGridEffect extends BaseEffect {
 
         ctx.fillStyle = color;
 
-        if (data.crossingActive) {
+        if (crossingActive) {
           ctx.shadowBlur = 20 + intensity * 30;
           ctx.shadowColor = color;
         } else {

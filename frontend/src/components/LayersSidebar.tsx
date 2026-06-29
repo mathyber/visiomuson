@@ -49,6 +49,7 @@ interface Props {
   layers: Layer[];
   globalSensitivity: number;
   globalSmoothing: number;
+  crossingDetectors: import('@shared/audioDefaults.js').CrossingConfig[];
   projectLocked?: boolean;
   userRole?: 'user' | 'admin';
   activeLayerId?: string | null;
@@ -63,7 +64,7 @@ interface Props {
 }
 
 function LayersSidebar({
-  layers, globalSensitivity, globalSmoothing, projectLocked = false, userRole = 'user', activeLayerId, onLayerSelect,
+  layers, globalSensitivity, globalSmoothing, crossingDetectors, projectLocked = false, userRole = 'user', activeLayerId, onLayerSelect,
   onLayerAdd, onLayerTemplateAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder,
   onImageUpload,
 }: Props) {
@@ -165,8 +166,9 @@ function LayersSidebar({
     activeLayer,
     globalSensitivity,
     globalSmoothing,
+    crossingDetectors,
     onLayerChange,
-    effectLayerPreviewData, 
+    effectLayerPreviewData,
     spectrumStylePreviewData
   } : null;
 

@@ -34,6 +34,7 @@ export interface LayerCommonProps {
   activeLayer: Layer;
   globalSensitivity: number;
   globalSmoothing: number;
+  crossingDetectors: import('@shared/audioDefaults.js').CrossingConfig[];
   onLayerChange: (id: string, patch: LayerPatch) => void;
   effectLayerPreviewData: EffectLayerPreviewData;
   spectrumStylePreviewData: SpectrumStylePreviewData;

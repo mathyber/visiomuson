@@ -2,6 +2,7 @@ import { BaseEffect, type EffectParams, type EffectState } from './BaseEffect.js
 import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
+import { resolveCrossings } from '../renderUtils.js';
 
 /** Resolved drawable shape (never `mixed`). */
 type ShapeKind = 'square' | 'circle' | 'triangle' | 'diamond' | 'rounded';
@@ -152,14 +153,15 @@ export class RandomShapesEffect extends BaseEffect {
     const dt = clampDt(data.deltaTime);
     const paletteLen = Math.max(1, palette.length);
     const { maxShapes, spawnRate } = this.readParams(params);
+    const { active: crossingActive, level: crossingLevel } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
 
     for (const sh of this.shapes) {
       sh.age += dt;
     }
     this.shapes = this.shapes.filter((sh) => sh.age < sh.life);
 
-    const beatBoost = data.crossingActive ? 2.8 : 0;
-    const hitBoost = data.crossingLevel * 2.2;
+    const beatBoost = crossingActive ? 2.8 : 0;
+    const hitBoost = crossingLevel * 2.2;
     const audioBoost = 0.45 + data.energySmoothed * 1.55 + beatBoost + hitBoost;
 
     this.spawnCredit += dt * spawnRate * audioBoost;

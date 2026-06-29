@@ -34,7 +34,7 @@ interface Params {
   backgroundColor: string;
   sensitivity: number;
   smoothing: number;
-  crossingConfig?: CrossingConfig;
+  crossingDetectors?: CrossingConfig[];
   timelineMode: boolean;
   aspectRatio: string;
   exportResolution: ExportResolution;
@@ -64,7 +64,7 @@ export function useRenderAndRecording(params: Params) {
     backgroundColor,
     sensitivity,
     smoothing,
-    crossingConfig,
+    crossingDetectors,
     timelineMode,
     aspectRatio,
     exportResolution,
@@ -138,7 +138,7 @@ export function useRenderAndRecording(params: Params) {
         backgroundColor,
         sensitivity,
         smoothing,
-        crossingConfig,
+        crossingDetectors,
         width,
         height,
         fps,

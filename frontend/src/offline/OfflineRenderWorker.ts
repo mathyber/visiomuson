@@ -91,7 +91,7 @@ type InitMsg = {
   backgroundColor: string;
   sensitivity: number;
   smoothing: number;
-  crossingConfig?: CrossingConfig;
+  crossingDetectors?: CrossingConfig[];
   removeWatermark?: boolean;
   timelineMode?: boolean;
 
@@ -159,7 +159,7 @@ let globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
 let backgroundColor = '#0a0a0f';
 let globalSensitivity = DEFAULT_AUDIO_SENSITIVITY;
 let globalSmoothing = DEFAULT_AUDIO_SMOOTHING;
-let globalCrossingConfig: CrossingConfig | undefined = undefined;
+let globalCrossingDetectors: CrossingConfig[] = [];
 let workingCanvas: OffscreenCanvas | null = null;
 let workingCtx: OffscreenCanvasRenderingContext2D | null = null;
 let postFxCanvas: OffscreenCanvas | null = null;
@@ -480,8 +480,9 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         palette,
         (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle,
         layer.spectrumCommon,
-        layer.spectrumParams,
+        { ...(layer.spectrumParams ?? {}), crossingSources: layer.crossingSources ?? [] },
         { cache: statefulSpectrumCache, layerId: layer.id },
+        globalCrossingDetectors,
       );
     } else if (layer.layerType === 'shape') {
       drawShape(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData);
@@ -508,7 +509,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         ? layer.customPalette
         : getPalette(layer.palette ?? 'neon');
       const effectName = (layer.effect ?? 'waveform') as EffectName;
-      const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
+      const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams, crossingSources: layer.crossingSources ?? [] };
       const tunedData = applySpectrumCommonSettings(
         layerData,
         { ...getEffectSpectrumCommonDefaults(effectName), ...layer.effectSpectrumCommon },
@@ -640,7 +641,7 @@ function createStreamingAnalyzer(
         1,
         0,
         state,
-        globalCrossingConfig,
+        globalCrossingDetectors,
       );
       lastAnalysisIndex = i;
       nextAnalysisIndex++;
@@ -781,7 +782,7 @@ async function runRender(msg: InitMsg): Promise<void> {
   backgroundColor = msg.backgroundColor;
   globalSensitivity = msg.sensitivity;
   globalSmoothing = msg.smoothing;
-  globalCrossingConfig = msg.crossingConfig;
+  globalCrossingDetectors = msg.crossingDetectors ?? [];
   canvas = msg.canvas;
   ctx = canvas.getContext('2d');
   if (ctx) ctx.imageSmoothingQuality = 'high';

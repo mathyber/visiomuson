@@ -17,6 +17,7 @@ import {
 import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, resolveTextFrame, resolveTextLineHeight, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerWarpActive, drawWarpedCanvas } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
+import type { CrossingConfig } from '@shared/audioDefaults.js';
 import { makeStaticVisualPreviewAudioData } from './previewFakeAudio.js';
 
 export class VisualizerEngine {
@@ -48,6 +49,7 @@ export class VisualizerEngine {
   private layerPrevAudio = new Map<string, AudioData>();
   private globalPrevAudio: AudioData | null = null;
   private globalSensitivity = DEFAULT_AUDIO_SENSITIVITY;
+  private crossingDetectors: CrossingConfig[] = [];
   private globalSmoothing = DEFAULT_AUDIO_SMOOTHING;
   private timelineMode = false;
   private currentTimeSec = 0;
@@ -191,6 +193,10 @@ export class VisualizerEngine {
     this.globalPrevAudio = null;
     this.layerPrevAudio.clear();
     this.requestRender();
+  }
+
+  setCrossingDetectors(detectors: CrossingConfig[]): void {
+    this.crossingDetectors = detectors;
   }
 
   setPreviewWidth(lw: number): void {
@@ -452,8 +458,9 @@ export class VisualizerEngine {
           palette,
           (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle,
           layer.spectrumCommon,
-          layer.spectrumParams,
+          { ...(layer.spectrumParams ?? {}), crossingSources: layer.crossingSources ?? [] },
           { cache: this.statefulSpectrumCache, layerId: layer.id },
+          this.crossingDetectors,
         );
       } else if (layer.layerType === 'shape') {
         drawShape(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
@@ -484,7 +491,7 @@ export class VisualizerEngine {
           ? layer.customPalette
           : getPalette(layer.palette ?? 'neon');
         const effectName = (layer.effect ?? 'waveform') as EffectName;
-        const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
+        const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams, crossingSources: layer.crossingSources ?? [] };
         const tunedData = applySpectrumCommonSettings(
           layerData,
           { ...getEffectSpectrumCommonDefaults(effectName), ...layer.effectSpectrumCommon },
@@ -620,15 +627,16 @@ export class VisualizerEngine {
           palette,
           (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle,
           layer.spectrumCommon,
-          layer.spectrumParams,
+          { ...(layer.spectrumParams ?? {}), crossingSources: layer.crossingSources ?? [] },
           { cache: this.statefulSpectrumCache, layerId: layer.id },
+          this.crossingDetectors,
         );
       } else if (layer.layerType !== 'text' && layer.layerType !== 'image') {
         const palette = layer.palette === 'custom' && layer.customPalette?.length
           ? layer.customPalette
           : getPalette(layer.palette ?? 'neon');
         const effectName = (layer.effect ?? 'waveform') as EffectName;
-        const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
+        const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams, crossingSources: layer.crossingSources ?? [] };
         const tunedData = applySpectrumCommonSettings(
           data,
           { ...getEffectSpectrumCommonDefaults(effectName), ...layer.effectSpectrumCommon },

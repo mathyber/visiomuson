@@ -6,6 +6,7 @@ import { DEFAULT_TRANSFORM, type EffectTransform } from '../../visualizer/transf
 import { DEFAULT_PALETTE, getPalette } from '../../visualizer/palettes.js';
 import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
+import type { CrossingConfig } from '@shared/audioDefaults.js';
 import LabeledToggle from '../LabeledToggle.js';
 import { FieldSlider } from '../FieldSlider.js';
 import PaletteColorsBlock from '../PaletteColorsBlock.js';
@@ -22,6 +23,7 @@ interface Props {
   activeLayer: Layer;
   globalSensitivity: number;
   globalSmoothing: number;
+  crossingDetectors: CrossingConfig[];
   onLayerChange: (id: string, patch: LayerPatch) => void;
 }
 
@@ -29,6 +31,7 @@ export default function LayerCommonSections({
   activeLayer,
   globalSensitivity,
   globalSmoothing,
+  crossingDetectors,
   onLayerChange,
 }: Props) {
   const { t } = useT();
@@ -116,6 +119,30 @@ export default function LayerCommonSections({
           defaultValue={1}
         />
       </SidebarSection>
+
+      {crossingDetectors.length > 1 && (activeLayer.layerType === 'effect' || activeLayer.layerType === 'spectrum' || activeLayer.layerType == null) && (
+        <SidebarSection title={t('layerCrossingSources')}>
+          {crossingDetectors.map((det, i) => {
+            const sources = activeLayer.crossingSources ?? [];
+            const checked = sources.length === 0 ? i === 0 : sources.includes(i);
+            return (
+              <LabeledToggle
+                key={i}
+                label={det.label}
+                checked={checked}
+                onChange={(on) => {
+                  const current = activeLayer.crossingSources ?? [];
+                  const effective = current.length === 0 ? [0] : current;
+                  const next = on
+                    ? effective.includes(i) ? effective : [...effective, i].sort((a, b) => a - b)
+                    : effective.filter(s => s !== i);
+                  onLayerChange(activeLayer.id, { crossingSources: next.length === 1 && next[0] === 0 ? [] : next });
+                }}
+              />
+            );
+          })}
+        </SidebarSection>
+      )}
 
       <AudioSidebarSection
         sensitivity={activeLayer.layerSensitivity ?? globalSensitivity}

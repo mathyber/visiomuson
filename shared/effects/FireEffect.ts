@@ -143,7 +143,7 @@ export class FireEffect extends BaseEffect {
         this._pendingWindPhase = null;
       }
     }
-    this.step(data.bass, data.energy, data.crossingActive, data.waveform);
+    this.step(data.bass, data.energy, data.crossings[0]?.active ?? false, data.waveform);
   }
 
   getState(): EffectState {
@@ -177,7 +177,7 @@ export class FireEffect extends BaseEffect {
     if (!this.offscreen) this.init(width, height, palette);
     if (palette.join(',') !== this.lastPaletteKey) this.buildPalette(palette);
 
-    this.step(data.bass, data.energy, data.crossingActive, data.waveform);
+    this.step(data.bass, data.energy, data.crossings[0]?.active ?? false, data.waveform);
 
     const W = this.fw;
     const H = this.fh;

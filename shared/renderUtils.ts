@@ -1,6 +1,29 @@
 import type { Ctx2D } from './canvas.js';
 import type { AudioData } from './audioData.js';
 
+// ── Crossing detector helpers ──────────────────────────────────────────────
+
+/**
+ * Merge one or more detectors into a single active/level result.
+ * sources is an array of detector indices (parallel to data.crossings[]).
+ * Falls back to detector 0 when sources is empty.
+ */
+export function resolveCrossings(
+  data: AudioData,
+  sources: number[],
+): { active: boolean; level: number } {
+  const indices = sources.length > 0 ? sources : [0];
+  let active = false;
+  let level = 0;
+  for (const idx of indices) {
+    const c = data.crossings[idx];
+    if (!c) continue;
+    if (c.active) active = true;
+    if (c.level > level) level = c.level;
+  }
+  return { active, level };
+}
+
 // ── Minimal layer types ───────────────────────────────────────────────────────
 
 /** Normalized text box within the layer canvas (0..1 on each axis). */

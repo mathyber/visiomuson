@@ -1,7 +1,8 @@
-import { BaseEffect, type EffectState } from './BaseEffect.js';
+import { BaseEffect, type EffectParams, type EffectState } from './BaseEffect.js';
 import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
+import { resolveCrossings } from '../renderUtils.js';
 
 function hexToRgb(hex: string): [number, number, number] {
   const h = parseInt(hex.replace('#', ''), 16);
@@ -32,7 +33,8 @@ export class TunnelRibbons extends BaseEffect {
   getState(): EffectState { return { phase: this.phase }; }
   setState(state: EffectState): void { this.phase = state.phase as number; }
 
-  draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[]): void {
+  draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[], params: EffectParams = {}): void {
+    const { active: crossingActive } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
     const cx = width / 2;
     const cy = height / 2;
 
@@ -68,10 +70,10 @@ export class TunnelRibbons extends BaseEffect {
       const colorHex = palette[i % palette.length] ?? '#ffffff';
       const [r, g, b] = hexToRgb(colorHex);
 
-      const beatBoost = data.crossingActive ? 1.45 : 1.0;
+      const beatBoost = crossingActive ? 1.45 : 1.0;
       const baseRadius = (30 + avg * 55) * beatBoost;
 
-      if (data.crossingActive) {
+      if (crossingActive) {
         ctx.shadowColor = colorHex;
         ctx.shadowBlur  = 18 + avg * 25;
       } else {

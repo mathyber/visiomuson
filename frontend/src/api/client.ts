@@ -360,6 +360,7 @@ export interface Layer {
   warp?: LayerWarpData;
   visible?: boolean;
   // Effect fields
+  crossingSources?: number[];
   effect?: EffectName;
   palette?: string;
   customPalette?: string[];
@@ -621,7 +622,7 @@ export interface ProjectSettings {
   backgroundColor: string;
   sensitivity: number;
   smoothing: number;
-  crossingConfig?: import('@shared/audioDefaults.js').CrossingConfig;
+  crossingDetectors?: import('@shared/audioDefaults.js').CrossingConfig[];
   aspectRatio?: string;
   timelineMode?: boolean;
 }

@@ -29,7 +29,7 @@ export class AudioSourceManager {
   private listeners = new Map<PlaybackEventType, Set<PlaybackListener>>();
   private sensitivity = DEFAULT_AUDIO_SENSITIVITY;
   private smoothing = DEFAULT_AUDIO_SMOOTHING;
-  private crossingConfig: CrossingConfig | undefined = undefined;
+  private crossingDetectors: CrossingConfig[] = [];
   /** Bumped on every new file/URL intent and on `stopAll()` so stale async loads cannot commit after a superseding load. */
   private loadSeq = 0;
   /** Cancels in-flight `fetch` from the previous `loadUrl` when a new URL load or `stopAll` starts. */
@@ -104,7 +104,7 @@ export class AudioSourceManager {
       this.analyser.setVolume(this.state.volume);
       this.analyser.setSensitivity(this.sensitivity);
       this.analyser.setSmoothing(this.smoothing);
-      this.analyser.setCrossingConfig(this.crossingConfig);
+      this.analyser.setCrossingDetectors(this.crossingDetectors);
     }
     return this.context;
   }
@@ -361,9 +361,9 @@ export class AudioSourceManager {
     this.analyser?.setSmoothing(value);
   }
 
-  setCrossingConfig(config: CrossingConfig | undefined): void {
-    this.crossingConfig = config;
-    this.analyser?.setCrossingConfig(config);
+  setCrossingDetectors(detectors: CrossingConfig[]): void {
+    this.crossingDetectors = detectors;
+    this.analyser?.setCrossingDetectors(detectors);
   }
 
   async stopAll(): Promise<void> {
@@ -511,12 +511,17 @@ export class AudioSourceManager {
         1,
         0,
         this.pcmState,
-        this.crossingConfig,
+        this.crossingDetectors,
       );
       this.pcmNextFrame++;
     }
 
     return this.pcmLastData;
+  }
+
+  getRawOctaveBands(): Float32Array | null {
+    if (this.pcmMono && this.state.isPlaying) return this.pcmState.crossingRawBandsBuf;
+    return this.analyser?.getRawOctaveBands() ?? null;
   }
 
   destroy(): void {

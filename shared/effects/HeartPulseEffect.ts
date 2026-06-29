@@ -2,6 +2,7 @@
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 import type { EffectDefinition } from './definitions.js';
+import { resolveCrossings } from '../renderUtils.js';
 
 export class HeartPulseEffect extends BaseEffect {
   readonly name = 'Heart Pulse';
@@ -205,6 +206,7 @@ export class HeartPulseEffect extends BaseEffect {
     palette: string[],
     params: EffectParams = {},
   ): void {
+    const { active: crossingActive, level: crossingLevel } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
     const lineWidth = typeof params.lineWidth === 'number' ? params.lineWidth : 6;
     const glowIntensity = typeof params.glowIntensity === 'number' ? params.glowIntensity : 1;
     const minSize = typeof params.minSize === 'number' ? params.minSize : 100;
@@ -219,9 +221,9 @@ export class HeartPulseEffect extends BaseEffect {
     const dt = Math.max(1 / 240, Math.min(0.1, data.deltaTime || 1 / 30));
     this.clockSec += dt;
 
-    if (data.crossingActive) {
+    if (crossingActive) {
       this.beatProgressSec = 0;
-      this.beatAmp = clamp01(data.crossingLevel || 1);
+      this.beatAmp = clamp01(crossingLevel || 1);
     }
 
     const beatCycleSec = 0.34;
@@ -239,7 +241,7 @@ export class HeartPulseEffect extends BaseEffect {
 
     const envAttack = 1 - Math.exp(-dt / 0.03);
     const envRelease = Math.exp(-dt / 0.2);
-    const beatSignal = data.crossingActive ? this.beatAmp : 0;
+    const beatSignal = crossingActive ? this.beatAmp : 0;
 
     if (beatSignal >= this.impactEnvelope) {
       this.impactEnvelope += (beatSignal - this.impactEnvelope) * envAttack;

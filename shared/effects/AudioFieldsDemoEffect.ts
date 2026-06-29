@@ -45,9 +45,9 @@ export class AudioFieldsDemoEffect extends BaseEffect {
       spectralCentroid = 0.5,
       spectralFlux    = 0,
       energySmoothed  = 0,
-      crossingActive  = false,
-      crossingLevel   = 0,
     } = data;
+    const crossingActive = data.crossings[0]?.active ?? false;
+    const crossingLevel  = data.crossings[0]?.level ?? 0;
 
     this.frame++;
     const cx = width / 2;

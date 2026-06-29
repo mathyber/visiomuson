@@ -3394,6 +3394,25 @@ select:focus {
   cursor: not-allowed;
 }
 
+/* ── Crossing detector list ── */
+.sb-detector-item {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sb-detector-item + .sb-detector-item {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  margin-top: 6px;
+}
+
+.sb-detector-name-input {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
 /* ── /app My audio tab (preview bar matches #player-bar / TimelineBar) ── */
 .account-audio-element {
   position: absolute;

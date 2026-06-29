@@ -4,6 +4,7 @@ import SidebarSection from "./SidebarSection";
 import { DEFAULT_AUDIO_SETTINGS, DEFAULT_CROSSING_CONFIG } from "@shared/audioDefaults.js";
 import type { CrossingConfig } from "@shared/audioDefaults.js";
 import { useEffect, useRef } from "react";
+import { Plus, X } from "lucide-react";
 import type { AudioSourceManager } from "../audio/AudioSourceManager.js";
 
 const getValueString = (v: number) => `${v.toFixed(2)}`;
@@ -15,9 +16,11 @@ const GAP_RATIO = 0.2;
 function CrossingCanvas({
     audioManager,
     crossingConfig,
+    detectorIndex = 0,
 }: {
     audioManager: AudioSourceManager;
     crossingConfig: CrossingConfig;
+    detectorIndex?: number;
 }) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const rafRef = useRef<number | null>(null);
@@ -31,6 +34,7 @@ function CrossingCanvas({
         if (!ctx) return;
 
         const draw = () => {
+            const bands = audioManager.getRawOctaveBands();
             const data = audioManager.getPcmAudioData() ?? audioManager.getAnalyser()?.getAudioData();
             const cfg = cfgRef.current;
             const w = canvas.width;
@@ -44,9 +48,7 @@ function CrossingCanvas({
             const rightBound = cfg.freqMax;
             const threshold = cfg.threshold;
 
-            if (data) {
-                const bands = data.rawOctaveBands;
-
+            if (bands) {
                 const li = Math.max(0, Math.floor(leftBound * BANDS));
                 const ri = Math.min(BANDS - 1, Math.ceil(rightBound * BANDS));
                 let maxInZone = 0;
@@ -69,7 +71,7 @@ function CrossingCanvas({
                 }
                 ctx.globalAlpha = 1.0;
 
-                if (data.crossingActive) {
+                if (data?.crossings?.[detectorIndex]?.active) {
                     ctx.fillStyle = 'rgba(0, 255, 80, 0.35)';
                     ctx.fillRect(0, 0, w, h);
                 }
@@ -81,7 +83,6 @@ function CrossingCanvas({
                 ctx.fillText('no audio', w / 2, h / 2);
             }
 
-            // Zone lines — always visible so you can set bounds without audio
             const leftX = leftBound * w;
             const rightX = rightBound * w;
             ctx.strokeStyle = '#00ff44';
@@ -92,7 +93,7 @@ function CrossingCanvas({
             ctx.setLineDash([]);
 
             const threshY = h - threshold * h * BAR_SCALE;
-            const isAboveThresh = data ? data.crossingLevel > threshold : false;
+            const isAboveThresh = data ? (data.crossings[detectorIndex]?.level ?? 0) > threshold : false;
             ctx.strokeStyle = isAboveThresh ? '#ff2222' : '#ff6666';
             ctx.lineWidth = 1.5;
             ctx.beginPath();
@@ -107,44 +108,159 @@ function CrossingCanvas({
         return () => {
             if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
         };
-    }, [audioManager]);
+    }, [audioManager, detectorIndex]);
 
     return (
         <canvas
             ref={canvasRef}
             width={256}
             height={80}
-            style={{ width: '100%', height: 80, display: 'block', borderRadius: 3, marginBottom: 8 }}
+            style={{ width: '100%', height: 80, display: 'block', marginBottom: 6 }}
         />
+    );
+}
+
+function DetectorSection({
+    detector,
+    index,
+    total,
+    audioManager,
+    onChange,
+    onRemove,
+}: {
+    detector: CrossingConfig;
+    index: number;
+    total: number;
+    audioManager?: AudioSourceManager | null;
+    onChange: (patch: Partial<CrossingConfig>) => void;
+    onRemove: () => void;
+}) {
+    const { t } = useT();
+    return (
+        <div className="sb-detector-item">
+            <div className="sb-ctrl-row">
+                <input
+                    type="text"
+                    className="topbar-project-name-input sb-detector-name-input"
+                    value={detector.label}
+                    onChange={(e) => onChange({ label: e.target.value })}
+                />
+                {total > 1 && (
+                    <button
+                        type="button"
+                        className="layer-remove"
+                        onClick={onRemove}
+                        title={t('removeDetector')}
+                    >
+                        <X size={13} />
+                    </button>
+                )}
+            </div>
+            {audioManager && (
+                <CrossingCanvas audioManager={audioManager} crossingConfig={detector} detectorIndex={index} />
+            )}
+            <FieldSlider
+                label="crossingFreqMin"
+                min={0}
+                max={0.99}
+                step={0.01}
+                value={detector.freqMin}
+                defaultValue={DEFAULT_CROSSING_CONFIG.freqMin}
+                resetLabel="resetTransform"
+                onChange={(v) => onChange({ freqMin: Math.min(v, detector.freqMax - 0.01) })}
+                getValueString={getValueString}
+            />
+            <FieldSlider
+                label="crossingFreqMax"
+                min={0.01}
+                max={1.0}
+                step={0.01}
+                value={detector.freqMax}
+                defaultValue={DEFAULT_CROSSING_CONFIG.freqMax}
+                resetLabel="resetTransform"
+                onChange={(v) => onChange({ freqMax: Math.max(v, detector.freqMin + 0.01) })}
+                getValueString={getValueString}
+            />
+            <FieldSlider
+                label="crossingThreshold"
+                min={0.01}
+                max={1.0}
+                step={0.01}
+                value={detector.threshold}
+                defaultValue={DEFAULT_CROSSING_CONFIG.threshold}
+                resetLabel="resetTransform"
+                onChange={(v) => onChange({ threshold: v })}
+                getValueString={getValueString}
+            />
+            <FieldSlider
+                label="crossingHysteresis"
+                min={0}
+                max={0.3}
+                step={0.01}
+                value={detector.hysteresis}
+                defaultValue={DEFAULT_CROSSING_CONFIG.hysteresis}
+                resetLabel="resetTransform"
+                onChange={(v) => onChange({ hysteresis: v })}
+                getValueString={getValueString}
+            />
+            <FieldSlider
+                label="crossingHoldFrames"
+                min={1}
+                max={60}
+                step={1}
+                value={detector.holdFrames}
+                defaultValue={DEFAULT_CROSSING_CONFIG.holdFrames}
+                resetLabel="resetTransform"
+                onChange={(v) => onChange({ holdFrames: Math.round(v) })}
+                getValueString={(v) => `${Math.round(v)}`}
+            />
+        </div>
     );
 }
 
 export function AudioSidebarSection({
     sensitivity,
     smoothing,
-    crossingConfig,
+    crossingDetectors,
     audioManager,
     defaultSensitivity = DEFAULT_AUDIO_SETTINGS.sensitivity,
     defaultSmoothing = DEFAULT_AUDIO_SETTINGS.smoothing,
     onSensitivityChange,
     onSmoothingChange,
-    onCrossingConfigChange,
+    onCrossingDetectorsChange,
 }: {
     sensitivity: number;
     smoothing: number;
-    crossingConfig?: CrossingConfig;
+    crossingDetectors?: CrossingConfig[];
     audioManager?: AudioSourceManager | null;
     defaultSensitivity?: number;
     defaultSmoothing?: number;
     onSensitivityChange: (value: number) => void;
     onSmoothingChange: (value: number) => void;
-    onCrossingConfigChange?: (config: CrossingConfig) => void;
+    onCrossingDetectorsChange?: (detectors: CrossingConfig[]) => void;
 }) {
     const { t } = useT();
 
-    const setCrossing = crossingConfig && onCrossingConfigChange
-        ? (patch: Partial<CrossingConfig>) => onCrossingConfigChange({ ...crossingConfig, ...patch })
-        : null;
+    const updateDetector = (i: number, patch: Partial<CrossingConfig>) => {
+        if (!crossingDetectors || !onCrossingDetectorsChange) return;
+        const next = crossingDetectors.map((d, idx) => idx === i ? { ...d, ...patch } : d);
+        onCrossingDetectorsChange(next);
+    };
+
+    const removeDetector = (i: number) => {
+        if (!crossingDetectors || !onCrossingDetectorsChange) return;
+        if (crossingDetectors.length <= 1) return;
+        onCrossingDetectorsChange(crossingDetectors.filter((_, idx) => idx !== i));
+    };
+
+    const addDetector = () => {
+        if (!crossingDetectors || !onCrossingDetectorsChange) return;
+        const n = crossingDetectors.length + 1;
+        onCrossingDetectorsChange([
+            ...crossingDetectors,
+            { ...DEFAULT_CROSSING_CONFIG, label: `Detector ${n}` },
+        ]);
+    };
 
     return (
         <>
@@ -173,66 +289,33 @@ export function AudioSidebarSection({
                 />
             </SidebarSection>
 
-            {crossingConfig && setCrossing && (
-                <SidebarSection title={t('sectionCrossingDetector')}>
-                    {audioManager && (
-                        <CrossingCanvas audioManager={audioManager} crossingConfig={crossingConfig} />
-                    )}
-                    <FieldSlider
-                        label="crossingFreqMin"
-                        min={0}
-                        max={0.99}
-                        step={0.01}
-                        value={crossingConfig.freqMin}
-                        defaultValue={DEFAULT_CROSSING_CONFIG.freqMin}
-                        resetLabel="resetTransform"
-                        onChange={(v) => setCrossing({ freqMin: Math.min(v, crossingConfig.freqMax - 0.01) })}
-                        getValueString={getValueString}
-                    />
-                    <FieldSlider
-                        label="crossingFreqMax"
-                        min={0.01}
-                        max={1.0}
-                        step={0.01}
-                        value={crossingConfig.freqMax}
-                        defaultValue={DEFAULT_CROSSING_CONFIG.freqMax}
-                        resetLabel="resetTransform"
-                        onChange={(v) => setCrossing({ freqMax: Math.max(v, crossingConfig.freqMin + 0.01) })}
-                        getValueString={getValueString}
-                    />
-                    <FieldSlider
-                        label="crossingThreshold"
-                        min={0.01}
-                        max={1.0}
-                        step={0.01}
-                        value={crossingConfig.threshold}
-                        defaultValue={DEFAULT_CROSSING_CONFIG.threshold}
-                        resetLabel="resetTransform"
-                        onChange={(v) => setCrossing({ threshold: v })}
-                        getValueString={getValueString}
-                    />
-                    <FieldSlider
-                        label="crossingHysteresis"
-                        min={0}
-                        max={0.3}
-                        step={0.01}
-                        value={crossingConfig.hysteresis}
-                        defaultValue={DEFAULT_CROSSING_CONFIG.hysteresis}
-                        resetLabel="resetTransform"
-                        onChange={(v) => setCrossing({ hysteresis: v })}
-                        getValueString={getValueString}
-                    />
-                    <FieldSlider
-                        label="crossingHoldFrames"
-                        min={1}
-                        max={60}
-                        step={1}
-                        value={crossingConfig.holdFrames}
-                        defaultValue={DEFAULT_CROSSING_CONFIG.holdFrames}
-                        resetLabel="resetTransform"
-                        onChange={(v) => setCrossing({ holdFrames: Math.round(v) })}
-                        getValueString={(v) => `${Math.round(v)}`}
-                    />
+            {crossingDetectors && onCrossingDetectorsChange && (
+                <SidebarSection
+                    title={t('sectionCrossingDetector')}
+                    actions={
+                        <div className="sb-section-actions">
+                            <button
+                                type="button"
+                                className="sb-reset-btn btn-icon"
+                                onClick={addDetector}
+                                title={t('addDetector')}
+                            >
+                                <Plus size={13} />
+                            </button>
+                        </div>
+                    }
+                >
+                    {crossingDetectors.map((det, i) => (
+                        <DetectorSection
+                            key={i}
+                            detector={det}
+                            index={i}
+                            total={crossingDetectors.length}
+                            audioManager={audioManager}
+                            onChange={(patch) => updateDetector(i, patch)}
+                            onRemove={() => removeDetector(i)}
+                        />
+                    ))}
                 </SidebarSection>
             )}
         </>

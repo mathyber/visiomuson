@@ -116,12 +116,8 @@ export function makeVisualPreviewAudioData(t: number, bias: PreviewAudioBias): A
     dynamicRangeDb: 6 + kickEnv * 4,
     energySlope: kickEnv > 0.7 ? 0.3 : (kickEnv > 0.2 ? -0.05 : 0),
     novelty: Math.abs(Math.sin(st * 0.3)) * 0.5,
-    rawOctaveBands: octaveBands,
-    crossingActive: kickEnv > 0.72,
-    crossingLevel: kickEnv,
-    crossingFreqMin: 0,
-    crossingFreqMax: 0.3,
-    crossingThreshold: 0.5,
+    rawOctaveBands: octaveBands,  // octaveBands serves as proxy for raw (no audio manager available)
+    crossings: [{ active: kickEnv > 0.72, level: kickEnv }],
   };
 }
 

@@ -18,6 +18,7 @@ import { buildFontTextHint } from '@shared/fontTextHint.js';
 import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, resolveTextFrame, resolveTextLineHeight, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerWarpActive, drawWarpedCanvas } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
+import type { CrossingConfig } from '@shared/audioDefaults.js';
 
 const statefulEffectCache = new Map<string, BaseEffect>();
 const statefulSpectrumCache = new Map<string, BaseSpectrumRenderer>();
@@ -34,6 +35,7 @@ let backgroundColor = '#0a0a0f';
 let latestAudioData: AudioData | null = null;
 let globalSensitivity = DEFAULT_AUDIO_SENSITIVITY;
 let globalSmoothing = DEFAULT_AUDIO_SMOOTHING;
+let globalCrossingDetectors: CrossingConfig[] = [];
 let latestCurrentTime = 0;
 let timelineMode = false;
 let timerId: ReturnType<typeof setTimeout> | null = null;
@@ -367,8 +369,9 @@ function renderFrame(): void {
         palette,
         (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle,
         layer.spectrumCommon,
-        layer.spectrumParams,
+        { ...(layer.spectrumParams ?? {}), crossingSources: layer.crossingSources ?? [] },
         { cache: statefulSpectrumCache, layerId: layer.id },
+        globalCrossingDetectors,
       );
     } else if (layer.layerType === 'shape') {
       drawShape(renderCtx as unknown as Ctx2D, layer, lw, lh, layerAudioData);
@@ -411,7 +414,7 @@ function renderFrame(): void {
         ? layer.customPalette
         : getPalette(layer.palette ?? 'neon');
       const effectName = (layer.effect ?? 'waveform') as EffectName;
-      const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams };
+      const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams, crossingSources: layer.crossingSources ?? [] };
       const tunedData = applySpectrumCommonSettings(
         layerAudioData,
         { ...getEffectSpectrumCommonDefaults(effectName), ...layer.effectSpectrumCommon },
@@ -479,7 +482,7 @@ type WorkerMsg =
   // canvas absent  → preview mode:   render into an internal OffscreenCanvas and post ImageBitmaps back
   | { type: 'init'; canvas?: OffscreenCanvas; width: number; height: number; fps: number; layers: Layer[]; transform: EffectTransform; backgroundColor: string; sensitivity?: number; smoothing?: number; timelineMode?: boolean }
   | { type: 'audioData'; data: AudioData; currentTime?: number }
-  | { type: 'setAudioSettings'; sensitivity: number; smoothing: number }
+  | { type: 'setAudioSettings'; sensitivity: number; smoothing: number; crossingDetectors?: CrossingConfig[] }
   | { type: 'setLayers'; layers: Layer[] }
   | { type: 'setTransform'; transform: EffectTransform }
   | { type: 'setBackground'; backgroundColor: string }
@@ -520,6 +523,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
     case 'setAudioSettings':
       globalSensitivity = msg.sensitivity;
       globalSmoothing = msg.smoothing;
+      if (msg.crossingDetectors !== undefined) globalCrossingDetectors = msg.crossingDetectors;
       globalPrevAudio = null;
       layerPrevAudio.clear();
       break;
