@@ -13,6 +13,7 @@ export class AudioAnalyser {
   private sensitivity = DEFAULT_AUDIO_SENSITIVITY;
   private smoothing = DEFAULT_AUDIO_SMOOTHING;
   private crossingDetectors: CrossingConfig[] = [];
+  private lastAudioData: AudioData | null = null;
 
   constructor(context: AudioContext) {
     this.context = context;
@@ -56,7 +57,7 @@ export class AudioAnalyser {
 
   getAudioData(fps = 30): AudioData {
     this.analyserNode.getFloatTimeDomainData(this.timeDomainData);
-    return analyzeFrameFromSamples(
+    this.lastAudioData = analyzeFrameFromSamples(
       this.timeDomainData,
       this.context.sampleRate,
       fps,
@@ -65,6 +66,11 @@ export class AudioAnalyser {
       this.analyzerState,
       this.crossingDetectors,
     );
+    return this.lastAudioData;
+  }
+
+  getLastAudioData(): AudioData | null {
+    return this.lastAudioData;
   }
 
   getRawAudioData(fps = 30): AudioData {
