@@ -9,7 +9,7 @@ import type { SpectrumDefinition } from './definitions.js';
 import type { ParamSchema } from '../effects/definitions.js';
 import { getSpectrumCommonDefaults, SPECTRUM_COMMON_SCHEMA, type SpectrumCommonSettings } from './common.js';
 import { customizableSpectrumDefinition } from './CustomizableSpectrum.js';
-import { crossingDetectorDefinition, CrossingDetector } from './CrossingDetector.js';
+import { crossingDetectorDefinition } from './CrossingDetector.js';
 
 function reg<const T extends Record<string, SpectrumDefinition>>(r: T): { [K in keyof T]: SpectrumDefinition } {
   return r;
@@ -313,10 +313,12 @@ export const spectrumStyles = Object.keys(SPECTRUM_REGISTRY) as SpectrumStyle[];
 /** Picker UI: the two studio-style customizable spectrums first, then the rest in registry order. */
 const SPECTRUM_PICKER_HEAD = ['studio', 'customizable'] as const satisfies readonly SpectrumStyle[];
 
+const SPECTRUM_PICKER_HIDDEN = new Set<SpectrumStyle>(['crossingDetector']);
+
 export function spectrumStylesForPicker(): SpectrumStyle[] {
   const head = SPECTRUM_PICKER_HEAD.filter((k) => k in SPECTRUM_REGISTRY);
   const headSet = new Set<string>(head);
-  const tail = spectrumStyles.filter((k) => !headSet.has(k));
+  const tail = spectrumStyles.filter((k) => !headSet.has(k) && !SPECTRUM_PICKER_HIDDEN.has(k));
   return [...head, ...tail];
 }
 
@@ -485,8 +487,7 @@ function spectrumStyleUsesStatefulRenderer(style: SpectrumStyle): boolean {
   return (
     ctor === studioSpectrumDefinition.ctor ||
     ctor === circularSpectrumDefinition.ctor ||
-    ctor === customizableSpectrumDefinition.ctor ||
-    ctor === CrossingDetector
+    ctor === customizableSpectrumDefinition.ctor
   );
 }
 

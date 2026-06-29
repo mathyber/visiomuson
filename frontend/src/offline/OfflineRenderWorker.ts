@@ -43,6 +43,7 @@ import {
   computeImageClipPanPixelShift,
   isLayerWarpActive,
   drawWarpedCanvas,
+  resolveBeat,
 } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
@@ -370,6 +371,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
     } else {
       layerPrevAudio.delete(layer.id);
     }
+    layerData = resolveBeat(layerData, layer.beatSource)!;
 
     const postFxFilter = buildLayerPostFxFilter(layer);
     const targetCtx = postFxFilter ? fxCtx : wCtx;

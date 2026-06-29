@@ -132,6 +132,14 @@ export default function LayerCommonSections({
         onBeatSensitivityChange={() => {}}
       />
 
+      <SidebarSection title={t('sectionCrossingDetector')}>
+        <LabeledToggle
+          label={t('beatSourceCrossing')}
+          checked={activeLayer.beatSource === 'crossing'}
+          onChange={v => onLayerChange(activeLayer.id, { beatSource: v ? 'crossing' : undefined })}
+        />
+      </SidebarSection>
+
       {showPulseAnimation && (
         <SidebarSection title={t('layerAnimation')}>
           <LabeledToggle

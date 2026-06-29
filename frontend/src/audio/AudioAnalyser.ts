@@ -83,6 +83,7 @@ export class AudioAnalyser {
       0,
       this.rawAnalyzerState,
       this.beatSensitivity,
+      this.crossingConfig,
     );
   }
 

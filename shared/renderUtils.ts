@@ -675,6 +675,16 @@ export function applyAudioSettings(
   return prev ? smoothAudioData(prev, scaled, clampedSmoothing) : scaled;
 }
 
+/**
+ * Replace `isBeat` / `beatStrength` with crossing-detector values when
+ * `beatSource === 'crossing'`. All other fields unchanged.
+ * Returns the original object when no substitution is needed (no allocation).
+ */
+export function resolveBeat(data: AudioData | null, beatSource?: string): AudioData | null {
+  if (!data || beatSource !== 'crossing') return data;
+  return { ...data, isBeat: data.crossingActive, beatStrength: data.crossingLevel };
+}
+
 export function hasDistinctLayerAudioSettings(
   layer: LayerAudioOverrideData,
   globalSensitivity: number,

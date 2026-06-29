@@ -522,6 +522,7 @@ export class AudioSourceManager {
         0,
         this.pcmState,
         this.beatSensitivity,
+        this.crossingConfig,
       );
       this.pcmNextFrame++;
     }
