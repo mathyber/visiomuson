@@ -35,7 +35,7 @@ export class PaletteBlinkEffect extends BaseEffect {
     const dt = clamp(Number.isFinite(data.deltaTime) ? data.deltaTime : 1 / 30, 1 / 240, 0.2);
 
     this.flashTimeSec = Math.max(0, this.flashTimeSec - dt);
-    const trigger = data.isBeat;
+    const trigger = data.crossingActive;
     if (!trigger) return;
 
     this.flashTimeSec = Math.max(0.01, holdMs / 1000);

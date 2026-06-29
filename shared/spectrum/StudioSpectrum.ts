@@ -71,7 +71,7 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
     if (spectrum.length === 0) return;
 
     if (p.rotate) {
-      this.rotation += (data.isBeat ? 0.01 : 0.0035) * p.rotationSpeed;
+      this.rotation += (data.crossingActive ? 0.01 : 0.0035) * p.rotationSpeed;
     } else {
       this.rotation = 0;
     }
@@ -82,7 +82,7 @@ export class StudioSpectrum extends BaseSpectrumRenderer {
       p.sampleSmoothing,
       p.minValue,
       p.beatBoost,
-      data.isBeat,
+      data.crossingActive,
     );
 
     if (p.spatialSmoothingEnabled) {
@@ -572,7 +572,7 @@ function buildValues(
   smoothing: number,
   minValue: number,
   beatBoost: number,
-  isBeat: boolean,
+  crossingActive: boolean,
 ): number[] {
   return Array.from({ length: count }, (_, i) => {
     const t = count <= 1 ? 0 : i / (count - 1);
@@ -581,7 +581,7 @@ function buildValues(
     const left = sampleSpectrum(spectrum, Math.max(0, t - spread));
     const right = sampleSpectrum(spectrum, Math.min(1, t + spread));
     let value = center * (1 - smoothing * 0.65) + ((left + center + right) / 3) * (smoothing * 0.65);
-    if (isBeat) value *= 1 + beatBoost * 0.15;
+    if (crossingActive) value *= 1 + beatBoost * 0.15;
     return Math.max(0, Math.min(1, Math.max(minValue, value)));
   });
 }

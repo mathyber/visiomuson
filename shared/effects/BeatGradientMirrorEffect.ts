@@ -9,7 +9,7 @@ export class BeatGradientMirrorEffect extends BaseEffect {
   private mirrored = false;
 
   private update(data: AudioData): void {
-    if (data.isBeat) {
+    if (data.crossingActive) {
       this.mirrored = !this.mirrored;
     }
   }

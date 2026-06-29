@@ -80,7 +80,7 @@ export class CustomizableSpectrum extends BaseSpectrumRenderer {
       this.smoothed[i] = lerp(raw, this.smoothed[i]!, inertia);
 
       // beat reactivity: briefly boost amplitude on beat
-      const val = this.smoothed[i]! + (data.isBeat ? data.beatStrength * beatReact : 0);
+      const val = this.smoothed[i]! + (data.crossingActive ? data.crossingLevel * beatReact : 0);
       this.smoothed[i] = Math.min(1, val);
 
       // peak hold

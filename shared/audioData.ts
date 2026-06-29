@@ -16,12 +16,6 @@ export interface AudioData {
   // Dynamics
   energy: number;
   energySmoothed: number;    // slow-moving RMS (~200 ms time constant)
-  // Beat / rhythm
-  isBeat: boolean;
-  bpm: number;
-  beatStrength: number;       // 0-1 normalised excess energy of the last detected beat
-  timeSinceLastBeat: number;  // milliseconds since last beat (use for decay: strength * e^(-t/τ))
-  beatPhase: number;          // 0-1 position inside current beat cycle (resets to 0 on each beat)
   deltaTime: number;          // seconds per frame (1/fps) — use to normalise per-frame animations
 
   // ── Extra diagnostics / advanced features ──────────────────────────────────
@@ -30,8 +24,6 @@ export interface AudioData {
   snare: number;              // 0-1 snare-band energy (~180–2500 Hz)
   hat: number;                // 0-1 hat-band energy (~6–12 kHz)
 
-  beatConfidence: number;     // 0-1 confidence based on strength + tempo stability
-  tempoStability: number;     // 0-1 stability of recent BPM intervals
   transientRate: number;      // 0-1 density of recent transients
 
   pitchHz: number;            // estimated fundamental frequency (0 if unknown)
@@ -53,14 +45,6 @@ export interface AudioData {
   dynamicRangeDb: number;     // crest factor in dB
   energySlope: number;        // delta of smoothed energy vs previous frame
   novelty: number;            // 0-1 section/change hint
-  feltImpact: number;         // 0-1 perceived hit strength (kick/attack-driven)
-  feltHit: boolean;           // true on frames that start a new perceived hit
-  feltHitStrength: number;    // 0-1 strength of the detected hit event
-  rawImpact: number;          // pre-normalised impact score before adaptive floor/peak mapping
-  impactFloor: number;        // adaptive baseline used for feltImpact normalisation
-  impactPeak: number;         // adaptive peak used for feltImpact normalisation
-  impactEventCandidate: number; // 0-1 event score before refractory gating
-  freshAttack: number;        // 0-1 "new attack" score used by hit detection
 
   // ── Crossing detector (project-level) ─────────────────────────────────────
   /** 30 octave bands computed from raw magnitudes (sensitivity=1, no smoothing).

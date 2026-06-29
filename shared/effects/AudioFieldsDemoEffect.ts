@@ -12,16 +12,14 @@ interface Ring {
 /**
  * Demonstrates every field added in the extended AudioData interface:
  *   subBass, presence, air, spectralCentroid, spectralFlux,
- *   energySmoothed, beatStrength, timeSinceLastBeat, beatPhase
+ *   energySmoothed, crossingActive, crossingLevel
  *
  * Visual zones:
  *   BG colour      ← spectralCentroid  (blue=bass-heavy, yellow=bright)
  *   BG brightness  ← energySmoothed
  *   Border flash   ← spectralFlux      (sharp attacks)
- *   White flash    ← beatStrength × exp(-timeSinceLastBeat/180)
  *   Expanding rings← subBass           (kick drum body)
  *   Centre orb     ← energySmoothed
- *   Clockface arc  ← beatPhase         (0→360° per beat, resets on beat)
  *   Side bars      ← presence          (2-5 kHz — vocals / guitar)
  *   Top sparkles   ← air               (10 kHz+)
  *   Left labels    ← live numeric readout of all new fields
@@ -38,7 +36,7 @@ export class AudioFieldsDemoEffect extends BaseEffect {
     data: AudioData,
     width: number,
     height: number,
-    palette: string[],
+    _palette: string[],
   ): void {
     const {
       subBass         = 0,
@@ -47,11 +45,8 @@ export class AudioFieldsDemoEffect extends BaseEffect {
       spectralCentroid = 0.5,
       spectralFlux    = 0,
       energySmoothed  = 0,
-      beatStrength    = 0,
-      timeSinceLastBeat = 999999,
-      beatPhase       = 0,
-      bpm             = 120,
-      isBeat          = false,
+      crossingActive  = false,
+      crossingLevel   = 0,
     } = data;
 
     this.frame++;
@@ -77,11 +72,9 @@ export class AudioFieldsDemoEffect extends BaseEffect {
       ctx.stroke();
     }
 
-    // ── 3. BEAT DECAY FLASH ───────────────────────────────────────
-    // White overlay that fades exponentially after each beat
-    const beatDecay = beatStrength * Math.exp(-timeSinceLastBeat / 180);
-    if (beatDecay > 0.005) {
-      ctx.fillStyle = `rgba(255,255,255,${beatDecay * 0.45})`;
+    // ── 3. CROSSING ACTIVE FLASH ─────────────────────────────────
+    if (crossingActive) {
+      ctx.fillStyle = `rgba(0,255,80,${crossingLevel * 0.35})`;
       ctx.fillRect(0, 0, width, height);
     }
 
@@ -116,33 +109,7 @@ export class AudioFieldsDemoEffect extends BaseEffect {
     ctx.arc(cx, cy, orbR, 0, Math.PI * 2);
     ctx.fill();
 
-    // ── 6. BEAT PHASE ARC (clockface) ────────────────────────────
-    // Sweeps 0→360° inside the current beat period and resets on each beat
-    const arcR = minDim * 0.27;
-    // Ghost track
-    ctx.beginPath();
-    ctx.arc(cx, cy, arcR, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-    ctx.lineWidth = 3 + beatDecay * 5;
-    ctx.stroke();
-    // Live arc
-    if (beatPhase > 0) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, arcR, -Math.PI / 2, -Math.PI / 2 + beatPhase * Math.PI * 2);
-      ctx.strokeStyle = palette[0] ?? `hsl(${hue + 120}, 100%, 70%)`;
-      ctx.lineWidth = 3 + beatDecay * 5;
-      ctx.stroke();
-    }
-    // Dot at current phase position
-    const dotAngle = -Math.PI / 2 + beatPhase * Math.PI * 2;
-    const dotX = cx + Math.cos(dotAngle) * arcR;
-    const dotY = cy + Math.sin(dotAngle) * arcR;
-    ctx.beginPath();
-    ctx.arc(dotX, dotY, 5 + beatDecay * 6, 0, Math.PI * 2);
-    ctx.fillStyle = palette[0] ?? 'white';
-    ctx.fill();
-
-    // ── 7. PRESENCE SIDE BARS ────────────────────────────────────
+    // ── 6. PRESENCE SIDE BARS ────────────────────────────────────
     // Left/right vertical bars driven by vocals / guitar energy (2–5 kHz)
     const presenceH = presence * height * 0.55;
     const barW = Math.max(6, width * 0.022);
@@ -150,7 +117,7 @@ export class AudioFieldsDemoEffect extends BaseEffect {
     ctx.fillRect(width * 0.05,        cy - presenceH / 2, barW, presenceH);
     ctx.fillRect(width * 0.95 - barW, cy - presenceH / 2, barW, presenceH);
 
-    // ── 8. AIR SPARKLES ──────────────────────────────────────────
+    // ── 7. AIR SPARKLES ──────────────────────────────────────────
     // Deterministic dots along the top — density/brightness driven by 10 kHz+
     const sparkleCount = Math.floor(air * 80);
     for (let s = 0; s < sparkleCount; s++) {
@@ -163,7 +130,7 @@ export class AudioFieldsDemoEffect extends BaseEffect {
       ctx.fill();
     }
 
-    // ── 9. LABELS / LIVE VALUE BARS ──────────────────────────────
+    // ── 8. LABELS / LIVE VALUE BARS ──────────────────────────────
     const fontSize = Math.max(9, Math.round(minDim * 0.020));
     ctx.font = `${fontSize}px monospace`;
     ctx.textBaseline = 'top';
@@ -171,17 +138,14 @@ export class AudioFieldsDemoEffect extends BaseEffect {
 
     const labels: Array<[string, number, boolean]> = [
       // [label, value, invertForBar]
-      ['bpm             ', bpm,               false],
       ['subBass         ', subBass,           false],
       ['presence        ', presence,          false],
       ['air             ', air,               false],
       ['spectralCentroid', spectralCentroid,  false],
       ['spectralFlux    ', spectralFlux,      false],
       ['energySmoothed  ', energySmoothed,    false],
-      ['beatStrength    ', beatStrength,      false],
-      ['beatPhase       ', beatPhase,         false],
-      ['isBeat          ', isBeat ? 1 : 0,    false],
-      ['timeSinceBeat ms', Math.min(9999, timeSinceLastBeat), true],
+      ['crossingLevel   ', crossingLevel,     false],
+      ['crossingActive  ', crossingActive ? 1 : 0, false],
     ];
 
     const barMaxW = width * 0.22;

@@ -219,9 +219,9 @@ export class HeartPulseEffect extends BaseEffect {
     const dt = Math.max(1 / 240, Math.min(0.1, data.deltaTime || 1 / 30));
     this.clockSec += dt;
 
-    if (data.isBeat) {
+    if (data.crossingActive) {
       this.beatProgressSec = 0;
-      this.beatAmp = clamp01(data.beatStrength || 1);
+      this.beatAmp = clamp01(data.crossingLevel || 1);
     }
 
     const beatCycleSec = 0.34;
@@ -239,7 +239,7 @@ export class HeartPulseEffect extends BaseEffect {
 
     const envAttack = 1 - Math.exp(-dt / 0.03);
     const envRelease = Math.exp(-dt / 0.2);
-    const beatSignal = data.isBeat ? this.beatAmp : 0;
+    const beatSignal = data.crossingActive ? this.beatAmp : 0;
 
     if (beatSignal >= this.impactEnvelope) {
       this.impactEnvelope += (beatSignal - this.impactEnvelope) * envAttack;

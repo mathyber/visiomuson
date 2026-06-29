@@ -16,7 +16,7 @@ export class NeonOrbitalEffect extends BaseEffect {
 
   tick(data: AudioData, _w: number, _h: number, _p: string[]): void {
     this.phase += 0.004 + data.energySmoothed * 0.012;
-    if (data.isBeat) {
+    if (data.crossingActive) {
       this.beatFlash = 1;
     } else {
       this.beatFlash = Math.max(0, this.beatFlash - 0.055);
@@ -42,7 +42,7 @@ export class NeonOrbitalEffect extends BaseEffect {
   ): void {
     // Advance state (mirrors tick)
     this.phase += 0.004 + data.energySmoothed * 0.012;
-    if (data.isBeat) {
+    if (data.crossingActive) {
       this.beatFlash = 1;
     } else {
       this.beatFlash = Math.max(0, this.beatFlash - 0.055);

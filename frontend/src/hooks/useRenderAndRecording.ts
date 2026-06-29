@@ -34,7 +34,6 @@ interface Params {
   backgroundColor: string;
   sensitivity: number;
   smoothing: number;
-  beatSensitivity?: number;
   crossingConfig?: CrossingConfig;
   timelineMode: boolean;
   aspectRatio: string;
@@ -65,7 +64,6 @@ export function useRenderAndRecording(params: Params) {
     backgroundColor,
     sensitivity,
     smoothing,
-    beatSensitivity,
     crossingConfig,
     timelineMode,
     aspectRatio,
@@ -140,7 +138,6 @@ export function useRenderAndRecording(params: Params) {
         backgroundColor,
         sensitivity,
         smoothing,
-        beatSensitivity,
         crossingConfig,
         width,
         height,

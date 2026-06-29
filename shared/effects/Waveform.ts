@@ -15,7 +15,7 @@ export class Waveform extends BaseEffect {
     params: EffectParams = {},
   ): void {
     const base = typeof params.lineWidth === 'number' ? params.lineWidth : 3;
-    const lineWidth = data.isBeat ? base * (5 / 3) : base;
+    const lineWidth = data.crossingActive ? base * (5 / 3) : base;
     const midY = height / 2;
     const amp = height * 0.45;
     const sliceWidth = width / data.waveform.length;

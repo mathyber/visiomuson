@@ -25,7 +25,7 @@ export class SpectrumBars extends BaseSpectrumRenderer {
     const sourceData = data.octaveBands;
 
     const barCount = Math.max(10, Math.min(512, Math.round(width / barDensity)));
-    const brightness = data.isBeat ? 1.4 : 1.0;
+    const brightness = data.crossingActive ? 1.4 : 1.0;
     const totalWidth = width / barCount;
     const barWidth = totalWidth * (1 - BAR_GAP_RATIO);
     const gap = totalWidth * BAR_GAP_RATIO;

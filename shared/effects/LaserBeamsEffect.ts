@@ -280,8 +280,8 @@ export class LaserBeamsEffect extends BaseEffect {
     }
     this.beams = this.beams.filter((b) => b.age < b.life);
 
-    const beatBoost = data.isBeat ? 2.4 : 0;
-    const hitBoost = (typeof data.feltHitStrength === 'number' ? data.feltHitStrength : 0) * 2;
+    const beatBoost = data.crossingActive ? 2.4 : 0;
+    const hitBoost = data.crossingLevel * 2;
     const audioBoost = 0.5 + data.energySmoothed * 1.35 + beatBoost + hitBoost;
 
     this.spawnCredit += dt * spawnRate * audioBoost;

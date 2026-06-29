@@ -29,7 +29,7 @@ export class CircularSpectrum extends BaseSpectrumRenderer {
     const maxAmp = minDim * AMPLITUDE_RATIO * amplitudeScale;
 
     if (rotate) {
-      this.rotation += data.isBeat ? 0.008 : 0.004;
+      this.rotation += data.crossingActive ? 0.008 : 0.004;
     } else {
       this.rotation = 0;
     }
@@ -91,7 +91,7 @@ export class CircularSpectrum extends BaseSpectrumRenderer {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    if (data.isBeat) {
+    if (data.crossingActive) {
       ctx.beginPath();
       ctx.arc(0, 0, baseRadius + data.energy * maxAmp * 0.5, 0, Math.PI * 2);
       ctx.strokeStyle = this.dim(glowColor, 0.5);

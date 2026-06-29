@@ -96,8 +96,7 @@ export class MandalaEffect extends BaseEffect {
     const bands = data.octaveBands;
     const wf = data.waveform;
     const energy = clamp01(data.energySmoothed);
-    const beat =
-      clamp01(data.beatStrength) * Math.exp(-clamp(data.timeSinceLastBeat, 0, 5000) / 200);
+    const beat = clamp01(data.crossingLevel);
     const kick = clamp01(data.kick);
 
     ctx.save();
@@ -187,8 +186,7 @@ export class MandalaEffect extends BaseEffect {
   private advance(data: AudioData, p: ResolvedP): void {
     const dt = clamp(data.deltaTime ?? 1 / 60, 0.001, 0.1);
     const e = clamp01(data.energySmoothed);
-    const beat =
-      clamp01(data.beatStrength) * Math.exp(-clamp(data.timeSinceLastBeat, 0, 5000) / 300);
+    const beat = clamp01(data.crossingLevel);
     this.phase += dt * p.speed * (0.07 + e * 0.13 + beat * 0.20);
   }
 }

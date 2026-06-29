@@ -37,7 +37,7 @@ export class NeonGridEffect extends BaseEffect {
 
         ctx.fillStyle = color;
 
-        if (data.isBeat) {
+        if (data.crossingActive) {
           ctx.shadowBlur = 20 + intensity * 30;
           ctx.shadowColor = color;
         } else {

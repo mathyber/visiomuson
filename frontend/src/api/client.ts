@@ -459,7 +459,6 @@ export interface Layer {
   // Per-layer audio overrides (undefined = use global setting)
   layerSensitivity?: number;  // 0.2..3, default undefined (use global)
   layerSmoothing?: number;    // 0..0.99, default undefined (use global)
-  beatSource?: 'beat' | 'crossing';  // default: 'beat'
   // Timeline
   startTime?: number | null;  // seconds from audio start; null/undefined = from beginning
   endTime?: number | null;    // seconds; null/undefined = until end
@@ -622,7 +621,6 @@ export interface ProjectSettings {
   backgroundColor: string;
   sensitivity: number;
   smoothing: number;
-  beatSensitivity?: number;
   crossingConfig?: import('@shared/audioDefaults.js').CrossingConfig;
   aspectRatio?: string;
   timelineMode?: boolean;

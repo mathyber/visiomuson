@@ -1,6 +1,6 @@
 import { AudioAnalyser } from './AudioAnalyser.js';
 import type { PlaybackState } from './types.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_SENSITIVITY } from '@shared/audioDefaults.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
 import type { AudioData } from './types.js';
 import {
@@ -29,17 +29,13 @@ export class AudioSourceManager {
   private listeners = new Map<PlaybackEventType, Set<PlaybackListener>>();
   private sensitivity = DEFAULT_AUDIO_SENSITIVITY;
   private smoothing = DEFAULT_AUDIO_SMOOTHING;
-  private beatSensitivity = DEFAULT_BEAT_SENSITIVITY;
   private crossingConfig: CrossingConfig | undefined = undefined;
   /** Bumped on every new file/URL intent and on `stopAll()` so stale async loads cannot commit after a superseding load. */
   private loadSeq = 0;
   /** Cancels in-flight `fetch` from the previous `loadUrl` when a new URL load or `stopAll` starts. */
   private urlFetchAbort: AbortController | null = null;
 
-  // ── PCM-based beat analysis ─────────────────────────────────────────────────
-  // Rather than reading from the AnalyserNode (which has non-deterministic RAF
-  // timing), we analyze the same pre-decoded PCM buffer that the offline render
-  // uses. This ensures isBeat fires at identical audio positions in both paths.
+  // ── PCM-based audio analysis ────────────────────────────────────────────────
   private readonly PCM_ANALYSIS_FPS = 30;
   private pcmMono: Float32Array | null = null;
   private pcmSampleRate = 48000;
@@ -108,7 +104,6 @@ export class AudioSourceManager {
       this.analyser.setVolume(this.state.volume);
       this.analyser.setSensitivity(this.sensitivity);
       this.analyser.setSmoothing(this.smoothing);
-      this.analyser.setBeatSensitivity(this.beatSensitivity);
       this.analyser.setCrossingConfig(this.crossingConfig);
     }
     return this.context;
@@ -246,7 +241,7 @@ export class AudioSourceManager {
     this.displayStream = stream;
     this.displaySource = ctx.createMediaStreamSource(stream);
     this.displaySource.connect(this.analyser!.inputNode);
-    this.analyser!.resetBeatDetector();
+    this.analyser!.resetState();
     this.startTime = ctx.currentTime;
 
     // When user stops sharing from browser UI
@@ -272,7 +267,7 @@ export class AudioSourceManager {
     }
     this.microphoneSource = ctx.createMediaStreamSource(this.microphoneStream);
     this.microphoneSource.connect(this.analyser!.inputNode);
-    this.analyser!.resetBeatDetector();
+    this.analyser!.resetState();
     this.startTime = ctx.currentTime;
 
     this.state = {
@@ -297,7 +292,7 @@ export class AudioSourceManager {
     // Reset both the AnalyserNode state and the PCM-based analyzer when
     // starting from the beginning. Skip when resuming from a mid-track pause.
     if (this.pauseOffset < 1 / 30) {
-      this.analyser.resetBeatDetector();
+      this.analyser.resetState();
       this.resetPcmAnalyzer();
     }
 
@@ -364,11 +359,6 @@ export class AudioSourceManager {
   setSmoothing(value: number): void {
     this.smoothing = value;
     this.analyser?.setSmoothing(value);
-  }
-
-  setBeatSensitivity(value: number): void {
-    this.beatSensitivity = value;
-    this.analyser?.setBeatSensitivity(value);
   }
 
   setCrossingConfig(config: CrossingConfig | undefined): void {
@@ -521,7 +511,6 @@ export class AudioSourceManager {
         1,
         0,
         this.pcmState,
-        this.beatSensitivity,
         this.crossingConfig,
       );
       this.pcmNextFrame++;

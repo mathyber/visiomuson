@@ -7,32 +7,6 @@ const AUTOCORR_FFT_SIZE = FFT_SIZE * 2;
 
 const ENERGY_SMOOTH_COEF = 0.92;
 
-// ── Beat detection ──────────────────────────────────────────────────────────
-const BEAT_INTERVAL_BUF_SIZE = 8;
-// Two cascaded single-pole IIR lowpass filters at 40 Hz and 120 Hz form a
-// bandpass 40–120 Hz (kick body). α = 1 − exp(−2π·fc/fs).
-const BEAT_BP_LP1_ALPHA = 0.01557;  // LP at 120 Hz, fs = 48 000
-const BEAT_BP_LP2_ALPHA = 0.00523;  // LP at  40 Hz, fs = 48 000
-// Asymmetric floor tracking:
-//   warmup         — fast EMA so floor reaches bass level before detection starts
-//   signal falling — moderate drop (τ ≈ 100 frames / 3.3 s) so floor returns to
-//                    bass level within a couple of seconds after kicks stop
-//   signal rising  — VERY slow rise (τ ≈ 3333 frames / ~110 s) so kick transients
-//                    barely inflate the floor; at 120 BPM, kicks contribute < 1%
-//                    above the bass baseline (floor_ss ≈ bass_level + 2%)
-// BEAT_FLOOR_MIN: absolute minimum floor so the threshold never drops into noise
-// after a long silence; set so that threshold_min (= min × MULT) stays above a
-// typical bass BP level, preventing spam when music restarts after silence.
-const BEAT_WARMUP_ALPHA   = 0.10;    // fast init during warmup
-const BEAT_FLOOR_DROP     = 0.01;    // moderate drop toward new minimum
-const BEAT_FLOOR_RISE     = 0.0003;  // very slow rise (kicks barely inflate floor)
-const BEAT_FLOOR_MIN      = 0.020;   // absolute floor minimum (threshold ≥ 0.06)
-const BEAT_THRESHOLD_MULT = 3.0;     // kick peak must be 3× above background peak
-const BEAT_FLOOR_INIT     = 0.025;   // initial floor (threshold starts at 0.075)
-const BEAT_REFRACTORY_SEC = 0.32;    // minimum gap between beats (~187 BPM max)
-const BEAT_WARMUP         = 20;      // frames before detection enables (~0.67 s at 30 fps)
-
-
 const PITCH_MIN_FREQ = 50;
 const PITCH_MAX_FREQ = 1000;
 const PITCH_YIN_THRESHOLD = 0.12;
@@ -68,16 +42,6 @@ export interface AnalyzerState {
   acPrefixSquares: Float64Array;
   yinDiff: Float32Array;
   yinCmndf: Float32Array;
-  // Beat detection
-  beatFloor: number;
-  beatLp1State: number;
-  beatLp2State: number;
-  beatTimeSec: number;
-  beatIntervalBuf: Float32Array;
-  beatIntervalBufIdx: number;
-  beatIntervalBufFilled: number;
-  beatBpm: number;
-  beatStrengthLast: number;
   // Crossing detector
   crossingRawBins: Float32Array;     // BINS — raw mag (sensitivity=1) populated each FFT frame
   crossingRawBandsBuf: Float32Array; // 30 — reusable output buffer for raw octave bands
@@ -103,15 +67,6 @@ export function createAnalyzerState(): AnalyzerState {
     acPrefixSquares: new Float64Array(FFT_SIZE + 1),
     yinDiff: new Float32Array(FFT_SIZE),
     yinCmndf: new Float32Array(FFT_SIZE),
-    beatFloor: BEAT_FLOOR_INIT,
-    beatLp1State: 0,
-    beatLp2State: 0,
-    beatTimeSec: 999,
-    beatIntervalBuf: new Float32Array(BEAT_INTERVAL_BUF_SIZE),
-    beatIntervalBufIdx: 0,
-    beatIntervalBufFilled: 0,
-    beatBpm: 0,
-    beatStrengthLast: 0,
     crossingRawBins: new Float32Array(BINS),
     crossingRawBandsBuf: new Float32Array(30),
     crossingPrevAbove: false,
@@ -136,15 +91,6 @@ export function resetAnalyzerState(state: AnalyzerState): void {
   state.acPrefixSquares.fill(0);
   state.yinDiff.fill(0);
   state.yinCmndf.fill(0);
-  state.beatFloor = BEAT_FLOOR_INIT;
-  state.beatLp1State = 0;
-  state.beatLp2State = 0;
-  state.beatTimeSec = 999;
-  state.beatIntervalBuf.fill(0);
-  state.beatIntervalBufIdx = 0;
-  state.beatIntervalBufFilled = 0;
-  state.beatBpm = 0;
-  state.beatStrengthLast = 0;
   state.crossingRawBins.fill(0);
   state.crossingRawBandsBuf.fill(0);
   state.crossingPrevAbove = false;
@@ -252,10 +198,10 @@ function bandLevelFromPower(
 function computeOctaveBands(
   magnitudes: Float32Array,  // can be smoothedMag or raw, should be normalized (0-1)
   sampleRate: number,
-  out?: Float32Array,        // optional pre-allocated output buffer (length 30)
+  outBuf?: Float32Array,
 ): Float32Array {
   const OCTAVE_BANDS = 30;  // 1/3-octave bands = more musical than discrete frequencies
-  const bands = out ?? new Float32Array(OCTAVE_BANDS);
+  const bands = outBuf ?? new Float32Array(OCTAVE_BANDS);
   const binHz = sampleRate / FFT_SIZE;
 
   // Geometric center frequencies for 1/3-octave starting from ~20 Hz to ~20 kHz
@@ -420,8 +366,6 @@ function estimatePitchHz(
 
 /**
  * Analyse a single time-domain window (length FFT_SIZE is ideal).
- * Beat detection fields in the returned AudioData are always zero/false —
- * beat tracking has been removed; plug in an external algorithm if needed.
  */
 export function analyzeFrameFromSamples(
   samples: Float32Array,
@@ -430,7 +374,6 @@ export function analyzeFrameFromSamples(
   sensitivity: number,
   smoothing: number,
   state: AnalyzerState,
-  beatSensitivity = 1,
   crossingConfig?: CrossingConfig,
 ): AudioData {
   state.frameIndex += 1;
@@ -578,99 +521,6 @@ export function analyzeFrameFromSamples(
   const fullLogFlux = canComputeFlux ? fullLogFluxSum / BINS : 0;
   const flux = Math.min(1, fullLogFlux * 4);
 
-  // ── Beat detection ──────────────────────────────────────────────────────
-  // Bandpass 40–120 Hz via two cascaded single-pole IIR lowpass filters.
-  // Use peak (max |bp|) per hop — reacts faster than RMS to the kick onset.
-  // Floor = EMA of recent peaks, but ONLY updated on non-beat frames so that
-  // the kick does not inflate the threshold for the next beat.
-  const hopLen = Math.min(samples.length, Math.max(1, Math.round(sampleRate / fps)));
-  let lp1 = state.beatLp1State;
-  let lp2 = state.beatLp2State;
-  let kickBpPeak = 0;
-  for (let i = samples.length - hopLen; i < samples.length; i++) {
-    lp1 = BEAT_BP_LP1_ALPHA * samples[i] + (1 - BEAT_BP_LP1_ALPHA) * lp1;
-    lp2 = BEAT_BP_LP2_ALPHA * samples[i] + (1 - BEAT_BP_LP2_ALPHA) * lp2;
-    const bp = Math.abs(lp1 - lp2);
-    if (bp > kickBpPeak) kickBpPeak = bp;
-  }
-  state.beatLp1State = lp1;
-  state.beatLp2State = lp2;
-
-  // Asymmetric floor:
-  //   warmup         — fast EMA so floor settles to bass level before detection starts
-  //   signal falling — slow decay so threshold doesn't drop into noise between notes
-  //   signal rising  — very slow rise so brief kick spikes don't inflate the threshold
-  if (state.frameIndex < BEAT_WARMUP) {
-    state.beatFloor += (kickBpPeak - state.beatFloor) * BEAT_WARMUP_ALPHA;
-  } else if (kickBpPeak < state.beatFloor) {
-    state.beatFloor = Math.max(BEAT_FLOOR_MIN, state.beatFloor * (1 - BEAT_FLOOR_DROP) + kickBpPeak * BEAT_FLOOR_DROP);
-  } else {
-    state.beatFloor += (kickBpPeak - state.beatFloor) * BEAT_FLOOR_RISE;
-  }
-  const beatThreshold = state.beatFloor * (BEAT_THRESHOLD_MULT / Math.max(0.1, beatSensitivity));
-
-  // Advance time since last beat.
-  state.beatTimeSec += 1 / fps;
-
-  const beatEventCand = Math.min(1, kickBpPeak / Math.max(beatThreshold, 1e-9));
-
-  let isBeat = false;
-  let beatStrengthNow = 0;
-
-  if (
-    state.frameIndex >= BEAT_WARMUP &&
-    kickBpPeak > beatThreshold &&
-    state.beatTimeSec >= BEAT_REFRACTORY_SEC &&
-    rmsRaw > 0.003
-  ) {
-    isBeat = true;
-    beatStrengthNow = clamp01(
-      (kickBpPeak - beatThreshold) / Math.max(beatThreshold, 1e-9),
-    );
-
-    // Only store intervals that imply a plausible tempo (45–250 BPM).
-    const interval = state.beatTimeSec;
-    if (interval >= 60 / 250 && interval <= 60 / 45) {
-      state.beatIntervalBuf[state.beatIntervalBufIdx] = interval;
-      state.beatIntervalBufIdx = (state.beatIntervalBufIdx + 1) % BEAT_INTERVAL_BUF_SIZE;
-      if (state.beatIntervalBufFilled < BEAT_INTERVAL_BUF_SIZE) state.beatIntervalBufFilled++;
-    }
-
-    state.beatTimeSec = 0;
-    state.beatStrengthLast = beatStrengthNow;
-  }
-
-  // BPM and tempo stability from recent intervals.
-  let beatBpmOut = state.beatBpm;
-  let tempoStabOut = 0;
-  const beatIntN = state.beatIntervalBufFilled;
-  if (beatIntN >= 2) {
-    let iSum = 0;
-    for (let i = 0; i < beatIntN; i++) iSum += state.beatIntervalBuf[i];
-    const iMean = iSum / beatIntN;
-    let iVar = 0;
-    for (let i = 0; i < beatIntN; i++) {
-      const d = state.beatIntervalBuf[i] - iMean;
-      iVar += d * d;
-    }
-    iVar /= beatIntN;
-    beatBpmOut = Math.round(60 / iMean);
-    state.beatBpm = beatBpmOut;
-    const cv = iMean > 0 ? Math.sqrt(iVar) / iMean : 1;
-    tempoStabOut = Math.max(0, 1 - cv * 3);
-  }
-
-  const beatPeriodSec = beatBpmOut > 0 ? 60 / beatBpmOut : 0;
-  const beatPhaseOut = beatPeriodSec > 0
-    ? Math.min(1, state.beatTimeSec / beatPeriodSec)
-    : 0;
-  const timeSinceLastBeatMs = state.beatTimeSec * 1000;
-  const beatConfOut = tempoStabOut * Math.min(1, beatIntN / 4);
-  // Decaying envelopes after each beat.
-  const feltImpactOut = state.beatStrengthLast * Math.exp(-state.beatTimeSec / 0.25);
-  const freshAttackOut = state.beatStrengthLast * Math.exp(-state.beatTimeSec / 0.06);
-  // ── End beat detection ─────────────────────────────────────────────────
-
   state.prevSmoothedMag.set(smoothedMag);
   state.isFirstFrame = false;
 
@@ -732,7 +582,7 @@ export function analyzeFrameFromSamples(
   // ── Crossing detector ──────────────────────────────────────────────────────
   let crossingActive = false;
   let crossingLevel = 0;
-  if (crossingConfig?.enabled) {
+  if (crossingConfig) {
     const BANDS = 30;
     const leftIdx  = Math.max(0, Math.floor(crossingConfig.freqMin * BANDS));
     const rightIdx = Math.min(BANDS - 1, Math.ceil(crossingConfig.freqMax * BANDS));
@@ -766,19 +616,12 @@ export function analyzeFrameFromSamples(
     spectralFlux: flux,
     energy,
     energySmoothed: Math.min(1, state.energySmoothed),
-    isBeat,
-    bpm: beatBpmOut,
-    beatStrength: state.beatStrengthLast,
-    timeSinceLastBeat: timeSinceLastBeatMs,
-    beatPhase: beatPhaseOut,
     deltaTime: 1 / fps,
 
     onsetStrength: flux,
     kick,
     snare,
     hat,
-    beatConfidence: beatConfOut,
-    tempoStability: tempoStabOut,
     transientRate,
     pitchHz,
     pitchClass,
@@ -796,14 +639,6 @@ export function analyzeFrameFromSamples(
     dynamicRangeDb,
     energySlope,
     novelty,
-    feltImpact: feltImpactOut,
-    feltHit: isBeat,
-    feltHitStrength: isBeat ? beatStrengthNow : 0,
-    rawImpact: kickBpPeak,
-    impactFloor: state.beatFloor,
-    impactPeak: beatThreshold,
-    impactEventCandidate: beatEventCand,
-    freshAttack: freshAttackOut,
     rawOctaveBands,
     crossingActive,
     crossingLevel,

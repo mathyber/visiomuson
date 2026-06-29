@@ -68,10 +68,10 @@ export class TunnelRibbons extends BaseEffect {
       const colorHex = palette[i % palette.length] ?? '#ffffff';
       const [r, g, b] = hexToRgb(colorHex);
 
-      const beatBoost = data.isBeat ? 1.45 : 1.0;
+      const beatBoost = data.crossingActive ? 1.45 : 1.0;
       const baseRadius = (30 + avg * 55) * beatBoost;
 
-      if (data.isBeat) {
+      if (data.crossingActive) {
         ctx.shadowColor = colorHex;
         ctx.shadowBlur  = 18 + avg * 25;
       } else {

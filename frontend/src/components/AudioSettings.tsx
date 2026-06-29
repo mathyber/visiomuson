@@ -3,7 +3,6 @@ import { FieldSlider } from "./FieldSlider";
 import SidebarSection from "./SidebarSection";
 import { DEFAULT_AUDIO_SETTINGS, DEFAULT_CROSSING_CONFIG } from "@shared/audioDefaults.js";
 import type { CrossingConfig } from "@shared/audioDefaults.js";
-import LabeledToggle from "./LabeledToggle";
 import { useEffect, useRef } from "react";
 import type { AudioSourceManager } from "../audio/AudioSourceManager.js";
 
@@ -123,28 +122,22 @@ function CrossingCanvas({
 export function AudioSidebarSection({
     sensitivity,
     smoothing,
-    beatSensitivity,
     crossingConfig,
     audioManager,
     defaultSensitivity = DEFAULT_AUDIO_SETTINGS.sensitivity,
     defaultSmoothing = DEFAULT_AUDIO_SETTINGS.smoothing,
-    defaultBeatSensitivity = DEFAULT_AUDIO_SETTINGS.beatSensitivity,
     onSensitivityChange,
     onSmoothingChange,
-    onBeatSensitivityChange,
     onCrossingConfigChange,
 }: {
     sensitivity: number;
     smoothing: number;
-    beatSensitivity: number;
     crossingConfig?: CrossingConfig;
     audioManager?: AudioSourceManager | null;
     defaultSensitivity?: number;
     defaultSmoothing?: number;
-    defaultBeatSensitivity?: number;
     onSensitivityChange: (value: number) => void;
     onSmoothingChange: (value: number) => void;
-    onBeatSensitivityChange: (value: number) => void;
     onCrossingConfigChange?: (config: CrossingConfig) => void;
 }) {
     const { t } = useT();
@@ -178,17 +171,6 @@ export function AudioSidebarSection({
                     onChange={onSmoothingChange}
                     getValueString={getValueString}
                 />
-                <FieldSlider
-                    label="beatSensitivity"
-                    min={0.3}
-                    max={10}
-                    step={0.1}
-                    value={beatSensitivity}
-                    defaultValue={defaultBeatSensitivity}
-                    resetLabel="resetTransform"
-                    onChange={onBeatSensitivityChange}
-                    getValueString={getValueString}
-                />
             </SidebarSection>
 
             {crossingConfig && setCrossing && (
@@ -196,11 +178,6 @@ export function AudioSidebarSection({
                     {audioManager && (
                         <CrossingCanvas audioManager={audioManager} crossingConfig={crossingConfig} />
                     )}
-                    <LabeledToggle
-                        label={t('crossingEnabled')}
-                        checked={crossingConfig.enabled}
-                        onChange={(v) => setCrossing({ enabled: v })}
-                    />
                     <FieldSlider
                         label="crossingFreqMin"
                         min={0}

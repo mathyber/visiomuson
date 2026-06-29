@@ -137,7 +137,7 @@ export class AuroraBloom extends BaseEffect {
     // Spawn sparks from transients / beats
     const flux = Number.isFinite(data.spectralFlux) ? data.spectralFlux : 0;
     const onset = Number.isFinite(data.onsetStrength) ? data.onsetStrength : 0;
-    const beat = Number.isFinite(data.beatStrength) ? data.beatStrength : 0;
+    const beat = data.crossingLevel;
     const spawnPower = Math.min(1, flux * 0.8 + onset * 0.7 + beat * 0.6);
     const spawnCount = Math.min(5, Math.floor(spawnPower * 6));
     if (spawnCount > 0 && this.sparks.length < 120) {
@@ -267,9 +267,8 @@ export class AuroraBloom extends BaseEffect {
       ctx.drawImage(texture, s.x - size, s.y - size, size * 2, size * 2);
     }
 
-    // Beat ring
-    const flash = (Number.isFinite(data.beatStrength) ? data.beatStrength : 0)
-      * Math.exp(-Math.max(0, data.timeSinceLastBeat) / 220);
+    // Crossing ring
+    const flash = data.crossingLevel;
     if (flash > 0.01) {
       ctx.globalAlpha = 1;
       ctx.strokeStyle = toRgba(c1, 0.25 + flash * 0.6);

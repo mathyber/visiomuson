@@ -8,7 +8,6 @@ export type VisualSnapshot = {
   backgroundColor: string;
   sensitivity: number;
   smoothing: number;
-  beatSensitivity: number;
   aspectRatio: AspectRatio;
   transform: EffectTransform;
 };
@@ -37,7 +36,6 @@ export function useVisualHistory({ snapshot, historyMax }: Params) {
         last.backgroundColor === snapshot.backgroundColor &&
         last.sensitivity === snapshot.sensitivity &&
         last.smoothing === snapshot.smoothing &&
-        last.beatSensitivity === snapshot.beatSensitivity &&
         last.aspectRatio === snapshot.aspectRatio &&
         last.transform === snapshot.transform
       )) {
@@ -63,7 +61,6 @@ export function useVisualHistory({ snapshot, historyMax }: Params) {
     snapshot.backgroundColor,
     snapshot.sensitivity,
     snapshot.smoothing,
-    snapshot.beatSensitivity,
     snapshot.aspectRatio,
     snapshot.transform,
     historyMax,

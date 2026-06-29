@@ -11,8 +11,7 @@ export const DEFAULT_VISUAL_PREVIEW_BIAS: PreviewAudioBias = { speed: 1, bassBoo
 
 const FREQ_BINS = 128;
 const WAVE_BINS = 256;
-const FAKE_BPM = 96;
-const BEAT_PERIOD = 60 / FAKE_BPM;
+const BEAT_PERIOD = 60 / 96;
 
 function pseudoNoise(seed: number): number {
   const s = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
@@ -85,7 +84,6 @@ export function makeVisualPreviewAudioData(t: number, bias: PreviewAudioBias): A
   const midLevel = Math.min(1, 0.3 + 0.3 * synthMod * leadActive + snareEnv * 0.4);
   const trebleLevel = Math.min(1, (0.25 + 0.5 * hatEnv) * bias.trebleBoost);
   const energy = (bassLevel + midLevel + trebleLevel) / 3;
-  const isBeat = beatPhase < 0.08;
 
   return {
     frequencies, waveform, octaveBands,
@@ -96,17 +94,11 @@ export function makeVisualPreviewAudioData(t: number, bias: PreviewAudioBias): A
     spectralCentroid: 0.28 + 0.12 * Math.sin(st * 1.1) + 0.15 * hatEnv,
     spectralFlux: Math.min(1, kickEnv * 0.6 + snareEnv * 0.5 + hatEnv * 0.2),
     energy, energySmoothed: energy * 0.85,
-    isBeat, bpm: FAKE_BPM,
-    beatStrength: kickEnv * 0.9,
-    timeSinceLastBeat: beatPhase * BEAT_PERIOD * 1000,
-    beatPhase,
     deltaTime: 1 / 60,
     onsetStrength: Math.min(1, kickEnv * 0.7 + snareEnv * 0.5 + hatEnv * 0.3),
     kick: Math.min(1, kickEnv * bias.bassBoost),
     snare: snareEnv * 0.8,
     hat: Math.min(1, hatEnv * bias.trebleBoost),
-    beatConfidence: 0.85,
-    tempoStability: 0.9,
     transientRate: 0.3 + 0.2 * Math.sin(st * 0.7),
     pitchHz: 220 * Math.pow(2, Math.sin(st * 0.5) * 0.5),
     pitchClass: Math.floor(Math.abs(Math.sin(st * 0.3)) * 12),
@@ -124,17 +116,9 @@ export function makeVisualPreviewAudioData(t: number, bias: PreviewAudioBias): A
     dynamicRangeDb: 6 + kickEnv * 4,
     energySlope: kickEnv > 0.7 ? 0.3 : (kickEnv > 0.2 ? -0.05 : 0),
     novelty: Math.abs(Math.sin(st * 0.3)) * 0.5,
-    feltImpact: Math.pow(kickEnv, 1.4),
-    feltHit: beatPhase < 0.05,
-    feltHitStrength: beatPhase < 0.05 ? 0.9 : 0,
-    rawImpact: kickEnv * 0.85,
-    impactFloor: 0.14,
-    impactPeak: 0.42 + kickEnv * 0.4,
-    impactEventCandidate: kickEnv * 0.85,
-    freshAttack: beatPhase < 0.05 ? 0.85 : 0.08,
     rawOctaveBands: octaveBands,
-    crossingActive: false,
-    crossingLevel: 0,
+    crossingActive: kickEnv > 0.72,
+    crossingLevel: kickEnv,
     crossingFreqMin: 0,
     crossingFreqMax: 0.3,
     crossingThreshold: 0.5,

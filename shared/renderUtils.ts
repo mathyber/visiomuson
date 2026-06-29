@@ -413,12 +413,12 @@ export interface LayerAudioOverrideData {
 }
 
 export function computePulseScale(
-  audioData: Pick<AudioData, 'energy' | 'isBeat'> | null,
+  audioData: Pick<AudioData, 'energy'> | null,
   intensity: number,
   enabled = true,
 ): number {
   if (!enabled || !audioData) return 1;
-  return 1 + audioData.energy * intensity * 0.3 * (audioData.isBeat ? 1.5 : 1);
+  return 1 + audioData.energy * intensity * 0.3;
 }
 
 // ── Pure utilities ────────────────────────────────────────────────────────────
@@ -525,18 +525,12 @@ export function scaleAudioData(data: AudioData, sensitivity: number): AudioData 
     frequencies: scaleSpectrumF32(data.frequencies),
     waveform: scaleWaveformF32(data.waveform),
     octaveBands: scaleSpectrumF32(data.octaveBands),
-    // rawOctaveBands, crossingActive, crossingLevel intentionally NOT scaled —
-    // they are raw/sensitivity-independent and must remain unchanged.
     bass: cl(data.bass), mid: cl(data.mid), treble: cl(data.treble),
     subBass: cl(data.subBass), presence: cl(data.presence), air: cl(data.air),
     energy: cl(data.energy), energySmoothed: cl(data.energySmoothed),
     spectralFlux: cl(data.spectralFlux),
     onsetStrength: cl(data.onsetStrength),
     kick: cl(data.kick), snare: cl(data.snare), hat: cl(data.hat),
-    beatStrength: cl(data.beatStrength),
-    feltImpact: data.feltImpact,
-    feltHit: data.feltHit,
-    feltHitStrength: data.feltHitStrength,
   };
 }
 
@@ -650,11 +644,6 @@ export function smoothAudioData(prev: AudioData, next: AudioData, alpha: number)
     spectralFlux: lerp(prev.spectralFlux, next.spectralFlux),
     onsetStrength: lerp(prev.onsetStrength, next.onsetStrength),
     kick: lerp(prev.kick, next.kick), snare: lerp(prev.snare, next.snare), hat: lerp(prev.hat, next.hat),
-    beatStrength: lerp(prev.beatStrength, next.beatStrength),
-    // Fast attack + medium-short release: keep hits visible without getting too sticky.
-    feltImpact: Math.max(next.feltImpact, prev.feltImpact * 0.62),
-    feltHit: next.feltHit,
-    feltHitStrength: Math.max(next.feltHitStrength, prev.feltHitStrength * 0.35),
   };
 }
 
@@ -673,16 +662,6 @@ export function applyAudioSettings(
   const scaled = approxEqual(clampedSensitivity, 1) ? data : scaleAudioData(data, clampedSensitivity);
   if (clampedSmoothing <= 0) return scaled;
   return prev ? smoothAudioData(prev, scaled, clampedSmoothing) : scaled;
-}
-
-/**
- * Replace `isBeat` / `beatStrength` with crossing-detector values when
- * `beatSource === 'crossing'`. All other fields unchanged.
- * Returns the original object when no substitution is needed (no allocation).
- */
-export function resolveBeat(data: AudioData | null, beatSource?: string): AudioData | null {
-  if (!data || beatSource !== 'crossing') return data;
-  return { ...data, isBeat: data.crossingActive, beatStrength: data.crossingLevel };
 }
 
 export function hasDistinctLayerAudioSettings(

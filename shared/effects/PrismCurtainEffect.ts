@@ -66,7 +66,7 @@ export class PrismCurtainEffect extends BaseEffect {
     const minDim = Math.min(width, height);
     const energy = clamp01(data.energySmoothed);
     const air = clamp01(data.air);
-    const beatFlash = clamp01(data.beatStrength) * Math.exp(-Math.max(0, data.timeSinceLastBeat ?? 0) / 210);
+    const beatFlash = data.crossingLevel;
     const centroid = clamp01(data.spectralCentroid);
 
     ctx.save();
@@ -161,7 +161,7 @@ export class PrismCurtainEffect extends BaseEffect {
 
   private advance(data: AudioData, settings: ResolvedParams): void {
     const frame = clamp((data.deltaTime || 1 / 60) * 60, 0.35, 2.8);
-    const bpmFactor = data.bpm > 40 ? clamp(data.bpm / 120, 0.65, 1.45) : 1;
+    const bpmFactor = 1;
     const energy = clamp01(data.energySmoothed);
     const air = clamp01(data.air);
     this.phase += frame * settings.motion * bpmFactor * (0.006 + energy * 0.011 + air * 0.004);

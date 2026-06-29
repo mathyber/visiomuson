@@ -39,7 +39,7 @@ export class HypnoVortex extends BaseEffect {
       let radius = progress * maxRadius * (0.6 + data.energy * 0.7);
 
       // всплеск на бите
-      if (data.isBeat) radius *= 1.35;
+      if (data.crossingActive) radius *= 1.35;
 
       const color = palette[i % palette.length] ?? '#ffffff';
 

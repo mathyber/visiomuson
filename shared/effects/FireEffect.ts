@@ -82,7 +82,7 @@ export class FireEffect extends BaseEffect {
     this.buildPalette(palette);
   }
 
-  private step(bass: number, energy: number, isBeat: boolean, waveform: Float32Array): void {
+  private step(bass: number, energy: number, crossingActive: boolean, waveform: Float32Array): void {
     const W = this.fw;
     const H = this.fh;
     const c = this.cells!;
@@ -95,7 +95,7 @@ export class FireEffect extends BaseEffect {
     const cx = W * 0.5;
     const sigma = W * (0.07 + bass * 0.11);
     const s2 = sigma * sigma * 2;
-    const baseHeat = Math.min(255, 170 + bass * 80 + (isBeat ? 55 : 0));
+    const baseHeat = Math.min(255, 170 + bass * 80 + (crossingActive ? 55 : 0));
     const waveLen = waveform.length || 512;
 
     for (let x = 0; x < W; x++) {
@@ -143,7 +143,7 @@ export class FireEffect extends BaseEffect {
         this._pendingWindPhase = null;
       }
     }
-    this.step(data.bass, data.energy, data.isBeat, data.waveform);
+    this.step(data.bass, data.energy, data.crossingActive, data.waveform);
   }
 
   getState(): EffectState {
@@ -177,7 +177,7 @@ export class FireEffect extends BaseEffect {
     if (!this.offscreen) this.init(width, height, palette);
     if (palette.join(',') !== this.lastPaletteKey) this.buildPalette(palette);
 
-    this.step(data.bass, data.energy, data.isBeat, data.waveform);
+    this.step(data.bass, data.energy, data.crossingActive, data.waveform);
 
     const W = this.fw;
     const H = this.fh;

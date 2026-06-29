@@ -31,7 +31,7 @@ export class LaserFanEffect extends BaseEffect {
   ): void {
     const r = resolve(params);
     const frame = clamp((data.deltaTime || 1 / 60) * 60, 0.45, 2.8);
-    const bpmFactor = data.bpm > 40 ? clamp(120 / data.bpm, 0.65, 1.35) : 1;
+    const bpmFactor = 1;
     this.spinPhase += frame * r.spinSpeed * 0.018 * bpmFactor;
     this.spinPhase = this.spinPhase % TWO_PI;
     this.advancedInTick = true;
@@ -69,9 +69,9 @@ export class LaserFanEffect extends BaseEffect {
     const maxReach = minDim * 0.52 * r.lengthScale;
 
     const bass = clamp01(data.bass);
-    const hitBoost = clamp01(data.feltHitStrength * 1.15 + data.beatStrength * 0.35);
-    const flash = hitBoost * Math.exp(-(data.timeSinceLastBeat ?? 0) / 220);
-    const wobble = Math.sin(data.beatPhase * TWO_PI) * r.beatWobble * 0.04;
+    const hitBoost = clamp01(data.crossingLevel * 1.5);
+    const flash = hitBoost;
+    const wobble = 0;
 
     const fanArcRad = (clamp(r.fanArcDeg, 90, 360) * Math.PI) / 180;
     const arcRad = r.layout === 'circle' ? TWO_PI : fanArcRad;

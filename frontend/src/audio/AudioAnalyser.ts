@@ -1,6 +1,6 @@
 import type { AudioData } from './types.js';
 import { analyzeFrameFromSamples, createAnalyzerState, resetAnalyzerState, FFT_SIZE } from '@shared/audioAnalysis.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BEAT_SENSITIVITY } from '@shared/audioDefaults.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
 
 export class AudioAnalyser {
@@ -12,7 +12,6 @@ export class AudioAnalyser {
   private rawAnalyzerState = createAnalyzerState();
   private sensitivity = DEFAULT_AUDIO_SENSITIVITY;
   private smoothing = DEFAULT_AUDIO_SMOOTHING;
-  private beatSensitivity = DEFAULT_BEAT_SENSITIVITY;
   private crossingConfig: CrossingConfig | undefined = undefined;
 
   constructor(context: AudioContext) {
@@ -51,10 +50,6 @@ export class AudioAnalyser {
     this.smoothing = v;
   }
 
-  setBeatSensitivity(value: number): void {
-    this.beatSensitivity = value;
-  }
-
   setCrossingConfig(config: CrossingConfig | undefined): void {
     this.crossingConfig = config;
   }
@@ -68,7 +63,6 @@ export class AudioAnalyser {
       this.sensitivity,
       this.smoothing,
       this.analyzerState,
-      this.beatSensitivity,
       this.crossingConfig,
     );
   }
@@ -82,12 +76,11 @@ export class AudioAnalyser {
       1,
       0,
       this.rawAnalyzerState,
-      this.beatSensitivity,
       this.crossingConfig,
     );
   }
 
-  resetBeatDetector(): void {
+  resetState(): void {
     resetAnalyzerState(this.analyzerState);
     resetAnalyzerState(this.rawAnalyzerState);
   }

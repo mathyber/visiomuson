@@ -144,18 +144,16 @@ export class SnowEffect extends BaseEffect {
     const frameScale = dt * 60;
     const minDim = Math.min(width, height);
 
-    if (data.isBeat || data.feltHit) {
-      this.gust = Math.min(1.4, this.gust + 0.35 + (data.feltHitStrength ?? 0) * 0.4);
+    if (data.crossingActive) {
+      this.gust = Math.min(1.4, this.gust + 0.35 + data.crossingLevel * 0.4);
     }
     this.gust *= 0.92;
 
-    if (data.feltHit) {
+    if (data.crossingActive) {
       this.glowPulse = Math.min(
         1,
-        this.glowPulse + 0.5 + clamp(data.feltHitStrength ?? 0, 0, 1) * 0.45,
+        this.glowPulse + 0.5 + clamp(data.crossingLevel, 0, 1) * 0.45,
       );
-    } else if (data.isBeat) {
-      this.glowPulse = Math.min(1, this.glowPulse + 0.32);
     }
     this.glowPulse *= 0.93;
 
@@ -247,7 +245,7 @@ export class SnowEffect extends BaseEffect {
       const f = this.flakes[i]!;
       const baseHex = interpolatePaletteColor(palette, f.hueT + i * 0.002);
       const fill = snowFlakeFillFromPalette(baseHex, f.r);
-      const alpha = clamp(0.35 + Math.min(f.r, 8) * 0.22 + (data.isBeat ? 0.06 : 0), 0.28, 0.95);
+      const alpha = clamp(0.35 + Math.min(f.r, 8) * 0.22, 0.28, 0.95);
 
       if (glowAmt > 0.035) {
         const haloR = f.r * (2.4 + glowAmt * 2.2);

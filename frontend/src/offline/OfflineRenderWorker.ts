@@ -43,7 +43,6 @@ import {
   computeImageClipPanPixelShift,
   isLayerWarpActive,
   drawWarpedCanvas,
-  resolveBeat,
 } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
@@ -92,7 +91,6 @@ type InitMsg = {
   backgroundColor: string;
   sensitivity: number;
   smoothing: number;
-  beatSensitivity?: number;
   crossingConfig?: CrossingConfig;
   removeWatermark?: boolean;
   timelineMode?: boolean;
@@ -161,7 +159,6 @@ let globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
 let backgroundColor = '#0a0a0f';
 let globalSensitivity = DEFAULT_AUDIO_SENSITIVITY;
 let globalSmoothing = DEFAULT_AUDIO_SMOOTHING;
-let globalBeatSensitivity = 1;
 let globalCrossingConfig: CrossingConfig | undefined = undefined;
 let workingCanvas: OffscreenCanvas | null = null;
 let workingCtx: OffscreenCanvasRenderingContext2D | null = null;
@@ -371,7 +368,6 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
     } else {
       layerPrevAudio.delete(layer.id);
     }
-    layerData = resolveBeat(layerData, layer.beatSource)!;
 
     const postFxFilter = buildLayerPostFxFilter(layer);
     const targetCtx = postFxFilter ? fxCtx : wCtx;
@@ -644,7 +640,6 @@ function createStreamingAnalyzer(
         1,
         0,
         state,
-        globalBeatSensitivity,
         globalCrossingConfig,
       );
       lastAnalysisIndex = i;
@@ -652,28 +647,8 @@ function createStreamingAnalyzer(
     }
   };
 
-  const cloneForRenderFrame = (
-    src: AudioData,
-    renderTimeMs: number,
-    analysisTimeMs: number,
-    repeat: boolean,
-  ): AudioData => {
-    const timeSinceLastBeat = Math.max(0, src.timeSinceLastBeat + renderTimeMs - analysisTimeMs);
-    const beatIntervalMs = src.bpm > 0 ? 60000 / src.bpm : 0;
-    const beatPhase = beatIntervalMs > 0
-      ? (((timeSinceLastBeat % beatIntervalMs) + beatIntervalMs) % beatIntervalMs) / beatIntervalMs
-      : src.beatPhase;
-    // Fire isBeat/feltHit only on the first render frame that maps to this
-    // analysis frame; suppress on duplicates (when render fps > analysis fps).
-    return {
-      ...src,
-      deltaTime: 1 / renderFps,
-      timeSinceLastBeat,
-      beatPhase,
-      isBeat: src.isBeat && !repeat,
-      feltHit: src.feltHit && !repeat,
-      feltHitStrength: repeat ? 0 : src.feltHitStrength,
-    };
+  const cloneForRenderFrame = (src: AudioData, _renderTimeMs: number, _analysisTimeMs: number, _repeat: boolean): AudioData => {
+    return { ...src, deltaTime: 1 / renderFps };
   };
 
   return {
@@ -806,7 +781,6 @@ async function runRender(msg: InitMsg): Promise<void> {
   backgroundColor = msg.backgroundColor;
   globalSensitivity = msg.sensitivity;
   globalSmoothing = msg.smoothing;
-  globalBeatSensitivity = msg.beatSensitivity ?? 1;
   globalCrossingConfig = msg.crossingConfig;
   canvas = msg.canvas;
   ctx = canvas.getContext('2d');

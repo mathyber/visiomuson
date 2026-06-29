@@ -1,11 +1,9 @@
 export const DEFAULT_AUDIO_SENSITIVITY = 1;
 export const DEFAULT_AUDIO_SMOOTHING = 0.2;
-export const DEFAULT_BEAT_SENSITIVITY = 1;
 
 export const DEFAULT_AUDIO_SETTINGS = {
   sensitivity: DEFAULT_AUDIO_SENSITIVITY,
   smoothing: DEFAULT_AUDIO_SMOOTHING,
-  beatSensitivity: DEFAULT_BEAT_SENSITIVITY,
 };
 
 /**
@@ -15,7 +13,6 @@ export const DEFAULT_AUDIO_SETTINGS = {
  * regardless of the project sensitivity/smoothing settings.
  */
 export interface CrossingConfig {
-  enabled: boolean;
   freqMin: number;    // 0-1 octave-band position of left gate
   freqMax: number;    // 0-1 octave-band position of right gate
   threshold: number;  // 0-1 raw level (matches rawOctaveBands scale)
@@ -24,7 +21,6 @@ export interface CrossingConfig {
 }
 
 export const DEFAULT_CROSSING_CONFIG: CrossingConfig = {
-  enabled: false,
   freqMin: 0.0,
   freqMax: 0.3,
   threshold: 0.5,

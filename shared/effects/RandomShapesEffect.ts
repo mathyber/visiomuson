@@ -158,8 +158,8 @@ export class RandomShapesEffect extends BaseEffect {
     }
     this.shapes = this.shapes.filter((sh) => sh.age < sh.life);
 
-    const beatBoost = data.isBeat ? 2.8 : 0;
-    const hitBoost = (typeof data.feltHitStrength === 'number' ? data.feltHitStrength : 0) * 2.2;
+    const beatBoost = data.crossingActive ? 2.8 : 0;
+    const hitBoost = data.crossingLevel * 2.2;
     const audioBoost = 0.45 + data.energySmoothed * 1.55 + beatBoost + hitBoost;
 
     this.spawnCredit += dt * spawnRate * audioBoost;
