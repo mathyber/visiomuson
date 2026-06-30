@@ -5,6 +5,9 @@ import ImageLayerEditor from './ImageLayerEditor.js';
 import { useToast } from '../Toast.js';
 import { useT } from '../../i18n/index.js';
 
+// Session-level BEN2 pipeline cache — survives component re-renders
+let rmbgCache: unknown = null;
+
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMAGE_MAX_SIZES = [3840, 3072, 2560, 2048, 1600, 1280, 1024];
 const JPEG_QUALITIES = [0.9, 0.82, 0.74, 0.66, 0.58, 0.5, 0.42];
@@ -105,6 +108,19 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
   const { showToast } = useToast();
   const [showImageCompressedNote, setShowImageCompressedNote] = useState(false);
   const [isImageProcessing, setIsImageProcessing] = useState(false);
+  type RemoveBgStatus =
+    | { phase: 'downloading'; pct: number }
+    | { phase: 'processing' }
+    | { phase: 'uploading' }
+    | null;
+  const [bgThreshold, setBgThreshold] = useState(0.5);
+  const [removeBgStatus, setRemoveBgStatus] = useState<RemoveBgStatus>(null);
+  const isRemovingBackground = removeBgStatus !== null;
+  const removeBgStatusText =
+    removeBgStatus?.phase === 'downloading' ? `${t('removeBgDownloading')} ${removeBgStatus.pct}%`
+    : removeBgStatus?.phase === 'processing' ? t('removeBgProcessing')
+    : removeBgStatus?.phase === 'uploading' ? t('removeBgUploading')
+    : undefined;
   const compressNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const onImageFileInputChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -130,6 +146,54 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
     }
   }, [activeLayer.id, onImageUpload, showToast, t]);
 
+  const onRemoveBackground = useCallback(async () => {
+    const imageUrl = activeLayer.imageDataUrl;
+    if (!imageUrl) return;
+    setRemoveBgStatus({ phase: 'downloading', pct: 0 });
+    try {
+      const { pipeline, env } = await import('@huggingface/transformers');
+
+      if (!rmbgCache) {
+        env.allowLocalModels = false;
+        rmbgCache = await pipeline('background-removal', 'onnx-community/BEN2-ONNX', {
+          progress_callback: (p: { status: string; progress?: number }) => {
+            if (p.status === 'progress' && p.progress !== undefined) {
+              setRemoveBgStatus({ phase: 'downloading', pct: Math.round(p.progress) });
+            }
+          },
+        });
+      }
+
+      setRemoveBgStatus({ phase: 'processing' });
+
+      const fetchResponse = await fetch(imageUrl);
+      if (!fetchResponse.ok) throw new Error('fetch_failed');
+      const objectUrl = URL.createObjectURL(await fetchResponse.blob());
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const [result] = await (rmbgCache as any)([objectUrl]);
+        // Apply hard threshold to alpha channel (model outputs soft mask 0-255)
+        const cutoff = Math.round(bgThreshold * 255);
+        const px: Uint8ClampedArray = result.data;
+        for (let i = 3; i < px.length; i += 4) {
+          px[i] = px[i] >= cutoff ? 255 : 0;
+        }
+        setRemoveBgStatus({ phase: 'uploading' });
+        const resultBlob = await result.toBlob('image/webp', 0.92);
+        const file = new File([resultBlob], 'image_no_bg.webp', { type: 'image/webp' });
+        await withTimeout(onImageUpload(activeLayer.id, file, 'image_no_bg.webp'), 30000, 'image_upload_timeout');
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    } catch (err) {
+      rmbgCache = null;
+      if (err instanceof Error && err.message === 'auth_required') { /* Auth modal opened upstream */ }
+      else showToast(t('removeBgFailed'));
+    } finally {
+      setRemoveBgStatus(null);
+    }
+  }, [activeLayer.id, activeLayer.imageDataUrl, onImageUpload, showToast, t]);
+
   return (
     <LayerEditorFrame
       specific={(
@@ -139,6 +203,11 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
           onImageFileInputChange={onImageFileInputChange}
           showImageCompressedNote={showImageCompressedNote}
           isImageProcessing={isImageProcessing}
+          onRemoveBackground={onRemoveBackground}
+          isRemovingBackground={isRemovingBackground}
+          removeBgStatusText={removeBgStatusText}
+          bgThreshold={bgThreshold}
+          onBgThresholdChange={setBgThreshold}
         />
       )}
       sections={[]}

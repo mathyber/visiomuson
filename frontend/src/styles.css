@@ -2754,12 +2754,23 @@ select:focus {
   gap: 6px;
 }
 
-.layer-specific-content > :is(.sb-textarea, .effect-trigger-btn, .btn-full, .image-compress-note) {
+.layer-specific-content > :is(.sb-textarea, .effect-trigger-btn, .btn-full, .image-compress-note, .image-upload-row, .image-bg-status) {
   margin-inline: 8px;
 }
 
-.layer-specific-content > :is(.sb-textarea, .effect-trigger-btn, .btn-full) {
+.layer-specific-content > :is(.sb-textarea, .effect-trigger-btn, .btn-full, .image-upload-row) {
   width: auto;
+}
+
+.image-upload-row {
+  display: flex;
+  gap: 4px;
+  align-items: stretch;
+}
+
+.image-bg-status {
+  font-size: 11px;
+  color: var(--fg-dim, #888);
 }
 
 .layer-real-thumbnail {
