@@ -116,6 +116,7 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
   const compressNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const imageBaseName = useMemo(() => {
+    if (activeLayer.imageName) return activeLayer.imageName.replace(/\.[^.]+$/, '');
     if (!activeLayer.imageDataUrl) return 'image';
     try {
       const pathname = new URL(activeLayer.imageDataUrl, window.location.href).pathname;
@@ -125,7 +126,7 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
       const filename = activeLayer.imageDataUrl.split('/').pop()?.split('?')[0] ?? 'image';
       return filename.replace(/\.[^.]+$/, '');
     }
-  }, [activeLayer.imageDataUrl]);
+  }, [activeLayer.imageName, activeLayer.imageDataUrl]);
 
   const onImageFileInputChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.target as HTMLInputElement;
