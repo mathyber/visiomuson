@@ -1291,7 +1291,7 @@ const layersGuideCopy = {
         body: [
           '{layerTransform} moves only the selected layer, unlike {sectionTransform}, which affects the whole canvas. Use it when a single visual element needs its own position or size.',
           '{rotation} turns the layer. {offsetX} and {offsetY} move it inside the canvas. {scale} changes the full size, while {scaleX} and {scaleY} stretch one axis. {mirrorX} and {mirrorY} flip the layer horizontally or vertically.',
-          '{layerWarp} adds pseudo-3D deformation to the selected layer. It is applied before the final canvas transform and can be used to tilt or skew only one layer.',
+          '{layerWarp} adds 3D deformation to the selected layer. It is applied before the final canvas transform and can be used to tilt or skew only one layer.',
           '{layerCrop} hides parts of the selected layer. {cropLeft}, {cropRight}, {cropTop}, and {cropBottom} trim the layer from each side. {resetCrop} returns the crop values to the default state.',
         ],
       },
@@ -1397,7 +1397,7 @@ const layersGuideCopy = {
         body: [
           '{layerTransform} двигает только выбранный слой, в отличие от {sectionTransform}, который влияет на весь холст. Используйте его, когда отдельному визуальному элементу нужны собственные позиция или размер.',
           '{rotation} поворачивает слой. {offsetX} и {offsetY} смещают его внутри холста. {scale} меняет общий размер, а {scaleX} и {scaleY} растягивают одну ось. {mirrorX} и {mirrorY} отражают слой по горизонтали или вертикали.',
-          '{layerWarp} добавляет псевдо-3D деформацию выбранного слоя. Она применяется до финального трансформа холста и позволяет наклонять или искажать только один слой.',
+          '{layerWarp} добавляет 3D деформацию выбранного слоя. Она применяется до финального трансформа холста и позволяет наклонять или искажать только один слой.',
           '{layerCrop} скрывает части выбранного слоя. {cropLeft}, {cropRight}, {cropTop} и {cropBottom} обрезают слой с каждой стороны. {resetCrop} возвращает значения обрезки к исходному состоянию.',
         ],
       },
