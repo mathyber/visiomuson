@@ -589,18 +589,25 @@ export class VisualizerEngine {
     const thumb = new OffscreenCanvas(THUMB_W, THUMB_H);
     const tCtx = thumb.getContext('2d')!;
 
-    // Fresh frame available — downscale with global transform applied
+    // Fast path: downscale from the working canvas only when a recent frame exists
+    // AND its aspect ratio matches the thumbnail exactly. A mismatch (e.g. the preview
+    // panel is constrained to a non-project aspect ratio by the UI layout) would cause
+    // drawImage to stretch layers relative to each other.
     const msSinceFrame = performance.now() - this.lastFrameTime;
     if (this.workingCanvas && msSinceFrame < 2000) {
-      tCtx.save();
-      applyTransform(tCtx as unknown as Ctx2D, this.globalTransform, THUMB_W, THUMB_H);
-      tCtx.drawImage(this.workingCanvas, 0, 0, THUMB_W, THUMB_H);
-      tCtx.restore();
-      return thumb.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
+      const wAR = this.workingCanvas.width / this.workingCanvas.height;
+      const tAR = THUMB_W / THUMB_H;
+      if (Math.abs(wAR - tAR) < 0.01) {
+        tCtx.save();
+        applyTransform(tCtx as unknown as Ctx2D, this.globalTransform, THUMB_W, THUMB_H);
+        tCtx.drawImage(this.workingCanvas, 0, 0, THUMB_W, THUMB_H);
+        tCtx.restore();
+        return thumb.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
+      }
     }
 
-    // No recent audio frame: render synthetic data into an intermediate canvas
-    // (layers go there without global transform), then blit with global transform.
+    // Fallback: render a synthetic static frame at exact thumbnail dimensions.
+    // Renders all layer types so the thumbnail represents the full project design.
     const mid = new OffscreenCanvas(THUMB_W, THUMB_H);
     const mCtx = mid.getContext('2d')!;
     const data = makeStaticVisualPreviewAudioData();
@@ -631,7 +638,16 @@ export class VisualizerEngine {
           { cache: this.statefulSpectrumCache, layerId: layer.id },
           this.crossingDetectors,
         );
-      } else if (layer.layerType !== 'text' && layer.layerType !== 'image') {
+      } else if (layer.layerType === 'image') {
+        const img = this.imageCache.get(layer.id);
+        if (img && img.complete && img.naturalWidth > 0) {
+          const { dx, dy, dw, dh } = computeDrawRect(img.naturalWidth, img.naturalHeight, THUMB_W, THUMB_H, layer.fit);
+          const { px, py } = computeImageClipPanPixelShift(layer, THUMB_W, THUMB_H, dx, dy, dw, dh);
+          mCtx.drawImage(img, dx + px, dy + py, dw, dh);
+        }
+      } else if (layer.layerType === 'text' || layer.text !== undefined) {
+        drawText(mCtx as unknown as Ctx2D, layer, THUMB_W, THUMB_H, null);
+      } else {
         const palette = layer.palette === 'custom' && layer.customPalette?.length
           ? layer.customPalette
           : getPalette(layer.palette ?? 'neon');
