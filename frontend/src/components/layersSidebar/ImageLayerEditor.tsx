@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import SidebarSection from '../SidebarSection.js';
-import { SliderSelect, SliderRange } from '../Sidebar.js';
+import { SliderSelect } from '../Sidebar.js';
 import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
 import Loader from '../Loader.js';
@@ -20,11 +20,7 @@ interface Props {
   onImageFileInputChange: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
   showImageCompressedNote?: boolean;
   isImageProcessing?: boolean;
-  onRemoveBackground?: () => Promise<void>;
-  isRemovingBackground?: boolean;
-  removeBgStatusText?: string;
-  bgThreshold?: number;
-  onBgThresholdChange?: (v: number) => void;
+  onOpenBgEditor?: () => void;
 }
 
 export default function ImageLayerEditor({
@@ -33,15 +29,10 @@ export default function ImageLayerEditor({
   onImageFileInputChange,
   showImageCompressedNote = false,
   isImageProcessing = false,
-  onRemoveBackground,
-  isRemovingBackground = false,
-  removeBgStatusText,
-  bgThreshold = 0.5,
-  onBgThresholdChange,
+  onOpenBgEditor,
 }: Props) {
   const { t } = useT();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const anyBusy = isImageProcessing || isRemovingBackground;
   return (
     <>
       <input
@@ -56,37 +47,25 @@ export default function ImageLayerEditor({
         <button
           type="button"
           className="btn-full"
-          disabled={anyBusy}
+          disabled={isImageProcessing}
           onClick={() => fileInputRef.current?.click()}
         >
           {isImageProcessing
             ? <Loader compact label={t('loading')} />
             : <><Upload size={13}/>{t('uploadImage')}</>}
         </button>
-        {activeLayer.imageDataUrl && onRemoveBackground && (
+        {onOpenBgEditor && (
           <button
             type="button"
             className="btn-icon"
-            disabled={anyBusy}
-            onClick={onRemoveBackground}
-            title={t('removeBgTooltip')}
+            disabled={isImageProcessing}
+            onClick={onOpenBgEditor}
+            title={t('bgEditorTitle')}
           >
-            {isRemovingBackground
-              ? <span className="loader-spinner" />
-              : <Scissors size={13} />}
+            <Scissors size={13} />
           </button>
         )}
       </div>
-      {activeLayer.imageDataUrl && onRemoveBackground && onBgThresholdChange && (
-        <SliderRange
-          label={t('bgRemoveThreshold')}
-          valueDisplay={`${Math.round(bgThreshold * 100)}%`}
-          min={5} max={95} step={5}
-          value={Math.round(bgThreshold * 100)}
-          onChange={(v) => onBgThresholdChange(v / 100)}
-        />
-      )}
-      {removeBgStatusText && <div className="image-bg-status">{removeBgStatusText}</div>}
       {showImageCompressedNote && <div className="image-compress-note">{t('imageCompressed')}</div>}
       <SidebarSection title={t('imageDisplay')}>
         <SliderSelect

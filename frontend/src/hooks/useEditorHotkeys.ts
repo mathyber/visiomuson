@@ -57,6 +57,7 @@ export function useEditorHotkeys({
       }
 
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
+        if (e.defaultPrevented) return;
         e.preventDefault();
         h.handleUndo();
         return;

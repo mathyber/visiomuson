@@ -1,16 +1,25 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { Layer } from '../../api/client.js';
 import LayerEditorFrame, { type LayerCommonProps } from './LayerEditorFrame.js';
 import ImageLayerEditor from './ImageLayerEditor.js';
+import BgRemoveEditor, { type AutoRemoveFn } from './BgRemoveEditor.js';
 import { useToast } from '../Toast.js';
 import { useT } from '../../i18n/index.js';
 
-// Session-level BEN2 pipeline cache — survives component re-renders
-let rmbgCache: unknown = null;
+// Session-level pipeline cache keyed by model ID — loaded models survive re-renders
+const rmbgCaches = new Map<string, unknown>();
+
+export const BG_REMOVAL_MODELS = [
+  { value: 'onnx-community/BEN2-ONNX', labelKey: 'bgModelBEN2' },
+] as const;
+
+export type BgRemovalModelId = typeof BG_REMOVAL_MODELS[number]['value'];
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMAGE_MAX_SIZES = [3840, 3072, 2560, 2048, 1600, 1280, 1024];
 const JPEG_QUALITIES = [0.9, 0.82, 0.74, 0.66, 0.58, 0.5, 0.42];
+const MAX_INFERENCE_PX = 1024;
+const BG_MODEL: BgRemovalModelId = 'onnx-community/BEN2-ONNX';
 
 interface Props {
   activeLayer: Layer;
@@ -23,14 +32,8 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string)
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(message)), timeoutMs);
     promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (error) => {
-        clearTimeout(timer);
-        reject(error);
-      },
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); },
     );
   });
 }
@@ -65,7 +68,7 @@ async function compressImageToLimit(file: File): Promise<{ file: File; compresse
   throw new Error('image_too_large');
 }
 
-function fitInside(width: number, height: number, maxSide: number): { width: number; height: number } {
+export function fitInside(width: number, height: number, maxSide: number): { width: number; height: number } {
   const largest = Math.max(width, height);
   if (largest <= maxSide) return { width, height };
   const scale = maxSide / largest;
@@ -75,13 +78,10 @@ function fitInside(width: number, height: number, maxSide: number): { width: num
   };
 }
 
-function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob> {
+export function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
-      if (!blob) {
-        reject(new Error('image_compress_failed'));
-        return;
-      }
+      if (!blob) { reject(new Error('image_compress_failed')); return; }
       resolve(blob);
     }, type, quality);
   });
@@ -91,14 +91,17 @@ function loadImageFromFile(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve(img);
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error('image_compress_failed'));
-    };
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('image_compress_failed')); };
+    img.src = url;
+  });
+}
+
+function loadImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
     img.src = url;
   });
 }
@@ -108,20 +111,20 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
   const { showToast } = useToast();
   const [showImageCompressedNote, setShowImageCompressedNote] = useState(false);
   const [isImageProcessing, setIsImageProcessing] = useState(false);
-  type RemoveBgStatus =
-    | { phase: 'downloading'; pct: number }
-    | { phase: 'processing' }
-    | { phase: 'uploading' }
-    | null;
-  const [bgThreshold, setBgThreshold] = useState(0.5);
-  const [removeBgStatus, setRemoveBgStatus] = useState<RemoveBgStatus>(null);
-  const isRemovingBackground = removeBgStatus !== null;
-  const removeBgStatusText =
-    removeBgStatus?.phase === 'downloading' ? `${t('removeBgDownloading')} ${removeBgStatus.pct}%`
-    : removeBgStatus?.phase === 'processing' ? t('removeBgProcessing')
-    : removeBgStatus?.phase === 'uploading' ? t('removeBgUploading')
-    : undefined;
+  const [isBgEditorOpen, setIsBgEditorOpen] = useState(false);
   const compressNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const imageBaseName = useMemo(() => {
+    if (!activeLayer.imageDataUrl) return 'image';
+    try {
+      const pathname = new URL(activeLayer.imageDataUrl, window.location.href).pathname;
+      const filename = pathname.split('/').pop() ?? 'image';
+      return filename.replace(/\.[^.]+$/, '');
+    } catch {
+      const filename = activeLayer.imageDataUrl.split('/').pop()?.split('?')[0] ?? 'image';
+      return filename.replace(/\.[^.]+$/, '');
+    }
+  }, [activeLayer.imageDataUrl]);
 
   const onImageFileInputChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.target as HTMLInputElement;
@@ -146,72 +149,99 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
     }
   }, [activeLayer.id, onImageUpload, showToast, t]);
 
-  const onRemoveBackground = useCallback(async () => {
+  const onAutoRemove = useCallback<AutoRemoveFn>(async (threshold, onProgress) => {
     const imageUrl = activeLayer.imageDataUrl;
-    if (!imageUrl) return;
-    setRemoveBgStatus({ phase: 'downloading', pct: 0 });
-    try {
-      const { pipeline, env } = await import('@huggingface/transformers');
+    if (!imageUrl) throw new Error('no_image');
 
-      if (!rmbgCache) {
-        env.allowLocalModels = false;
-        rmbgCache = await pipeline('background-removal', 'onnx-community/BEN2-ONNX', {
+    const { pipeline, env } = await import('@huggingface/transformers');
+
+    if (!rmbgCaches.has(BG_MODEL)) {
+      env.allowLocalModels = false;
+      let loaded: unknown;
+      try {
+        loaded = await pipeline('background-removal', BG_MODEL, {
           progress_callback: (p: { status: string; progress?: number }) => {
             if (p.status === 'progress' && p.progress !== undefined) {
-              setRemoveBgStatus({ phase: 'downloading', pct: Math.round(p.progress) });
+              onProgress('downloading', Math.round(p.progress));
             }
           },
         });
+      } catch (loadErr) {
+        rmbgCaches.delete(BG_MODEL);
+        throw loadErr;
       }
+      rmbgCaches.set(BG_MODEL, loaded);
+    }
 
-      setRemoveBgStatus({ phase: 'processing' });
+    onProgress('processing');
 
-      const fetchResponse = await fetch(imageUrl);
-      if (!fetchResponse.ok) throw new Error('fetch_failed');
-      const objectUrl = URL.createObjectURL(await fetchResponse.blob());
-      try {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const [result] = await (rmbgCache as any)([objectUrl]);
-        // Apply hard threshold to alpha channel (model outputs soft mask 0-255)
-        const cutoff = Math.round(bgThreshold * 255);
-        const px: Uint8ClampedArray = result.data;
-        for (let i = 3; i < px.length; i += 4) {
-          px[i] = px[i] >= cutoff ? 255 : 0;
-        }
-        setRemoveBgStatus({ phase: 'uploading' });
-        const resultBlob = await result.toBlob('image/webp', 0.92);
-        const file = new File([resultBlob], 'image_no_bg.webp', { type: 'image/webp' });
-        await withTimeout(onImageUpload(activeLayer.id, file, 'image_no_bg.webp'), 30000, 'image_upload_timeout');
-      } finally {
-        URL.revokeObjectURL(objectUrl);
+    const fetchResponse = await fetch(imageUrl);
+    if (!fetchResponse.ok) throw new Error('fetch_failed');
+    let objectUrl = URL.createObjectURL(await fetchResponse.blob());
+
+    const imgEl = await loadImage(objectUrl);
+    if (imgEl.naturalWidth > MAX_INFERENCE_PX || imgEl.naturalHeight > MAX_INFERENCE_PX) {
+      const { width, height } = fitInside(imgEl.naturalWidth, imgEl.naturalHeight, MAX_INFERENCE_PX);
+      const cvs = document.createElement('canvas');
+      cvs.width = width;
+      cvs.height = height;
+      const ctx = cvs.getContext('2d')!;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(imgEl, 0, 0, width, height);
+      URL.revokeObjectURL(objectUrl);
+      objectUrl = URL.createObjectURL(await canvasToBlob(cvs, 'image/webp', 0.92));
+    }
+
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const [result] = await (rmbgCaches.get(BG_MODEL) as any)([objectUrl]);
+      const cutoff = Math.round(threshold * 255);
+      const px: Uint8ClampedArray = result.data;
+      for (let i = 3; i < px.length; i += 4) {
+        px[i] = px[i] >= cutoff ? 255 : 0;
       }
+      return new ImageData(new Uint8ClampedArray(px), result.width, result.height);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }, [activeLayer.imageDataUrl]);
+
+  const onBgEditorApply = useCallback(async (file: File, name: string) => {
+    try {
+      await withTimeout(onImageUpload(activeLayer.id, file, name), 30000, 'image_upload_timeout');
     } catch (err) {
-      rmbgCache = null;
       if (err instanceof Error && err.message === 'auth_required') { /* Auth modal opened upstream */ }
       else showToast(t('removeBgFailed'));
-    } finally {
-      setRemoveBgStatus(null);
+      throw err;
     }
-  }, [activeLayer.id, activeLayer.imageDataUrl, onImageUpload, showToast, t]);
+  }, [activeLayer.id, onImageUpload, showToast, t]);
 
   return (
-    <LayerEditorFrame
-      specific={(
-        <ImageLayerEditor
-          activeLayer={activeLayer}
-          onLayerChange={onLayerChange}
-          onImageFileInputChange={onImageFileInputChange}
-          showImageCompressedNote={showImageCompressedNote}
-          isImageProcessing={isImageProcessing}
-          onRemoveBackground={onRemoveBackground}
-          isRemovingBackground={isRemovingBackground}
-          removeBgStatusText={removeBgStatusText}
-          bgThreshold={bgThreshold}
-          onBgThresholdChange={setBgThreshold}
+    <>
+      <LayerEditorFrame
+        specific={(
+          <ImageLayerEditor
+            activeLayer={activeLayer}
+            onLayerChange={onLayerChange}
+            onImageFileInputChange={onImageFileInputChange}
+            showImageCompressedNote={showImageCompressedNote}
+            isImageProcessing={isImageProcessing}
+            onOpenBgEditor={activeLayer.imageDataUrl ? () => setIsBgEditorOpen(true) : undefined}
+          />
+        )}
+        sections={[]}
+        commonProps={commonProps}
+      />
+      {isBgEditorOpen && activeLayer.imageDataUrl && (
+        <BgRemoveEditor
+          imageUrl={activeLayer.imageDataUrl}
+          imageBaseName={imageBaseName}
+          onAutoRemove={onAutoRemove}
+          onApply={onBgEditorApply}
+          onClose={() => setIsBgEditorOpen(false)}
         />
       )}
-      sections={[]}
-      commonProps={commonProps}
-    />
+    </>
   );
 }
