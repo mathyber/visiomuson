@@ -2,7 +2,6 @@ import { useState } from 'react';
 import type { Layer } from '../../api/client.js';
 import type { EffectLayerPreviewData } from '../Sidebar.js';
 import LayerEditorFrame, { type LayerCommonProps } from './LayerEditorFrame.js';
-import EffectLayerEditor from './EffectLayerEditor.js';
 import EffectPickerModal from '../EffectPickerModal.js';
 import { EffectParamsSection, EffectSpectrumCommonSection } from './LayerDynamicSections.js';
 import { effectUsesSpectrum, getEffectDefaults, getEffectNamesForRole, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
@@ -30,9 +29,9 @@ export default function EffectLayerPanel({
   return (
     <>
       <LayerEditorFrame
-        specific={<EffectLayerEditor activeLayer={activeLayer} effectLayerPreviewData={effectLayerPreviewData} onOpenEffectPicker={() => setOpen(true)} />}
         sections={sections}
         commonProps={commonProps}
+        onHeaderClick={() => setOpen(true)}
       />
       {open && (
         <EffectPickerModal

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import type { Layer } from '../../api/client.js';
 import type { SpectrumStylePreviewData } from '../SpectrumPickerModal.js';
 import LayerEditorFrame, { type LayerCommonProps } from './LayerEditorFrame.js';
-import SpectrumLayerEditor from './SpectrumLayerEditor.js';
 import SpectrumPickerModal from '../SpectrumPickerModal.js';
 import { SpectrumCommonSection, SpectrumParamsSection } from './LayerDynamicSections.js';
 import SpectrumPresetExportSection from './SpectrumPresetExportSection.js';
@@ -27,9 +26,9 @@ export default function SpectrumLayerPanel({ activeLayer, userRole, commonProps,
   return (
     <>
       <LayerEditorFrame
-        specific={<SpectrumLayerEditor activeLayer={activeLayer} spectrumStylePreviewData={spectrumStylePreviewData} onOpenSpectrumPicker={() => setOpen(true)} />}
         sections={sections}
         commonProps={commonProps}
+        onHeaderClick={() => setOpen(true)}
       />
       {open && (
         <SpectrumPickerModal

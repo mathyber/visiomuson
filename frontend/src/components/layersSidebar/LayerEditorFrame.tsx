@@ -41,9 +41,21 @@ export interface LayerCommonProps {
 }
 
 interface Props {
-  specific: React.ReactNode;
+  specific?: React.ReactNode;
   sections?: React.ReactNode[];
   commonProps: LayerCommonProps;
+  onHeaderClick?: () => void;
+}
+
+function getLayerTypeIcon(
+  layer: Layer,
+  effectLayerPreviewData: EffectLayerPreviewData,
+  spectrumStylePreviewData: SpectrumStylePreviewData,
+): string | null {
+  const type = layer.layerType ?? 'effect';
+  if (type === 'effect') return effectLayerPreviewData[(layer.effect ?? 'waveform') as EffectName]?.icon ?? null;
+  if (type === 'spectrum') return spectrumStylePreviewData[(layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle]?.icon ?? null;
+  return null;
 }
 
 function isImageMaskActive(layer: Layer): boolean {
@@ -224,7 +236,7 @@ function makeLayerSettingsSummary(
   return [typed, ...commonLayerSummary(layer, globalSensitivity, globalSmoothing)].filter(Boolean).join(' / ');
 }
 
-export default function LayerEditorFrame({ specific, sections = [], commonProps }: Props) {
+export default function LayerEditorFrame({ specific, sections = [], commonProps, onHeaderClick }: Props) {
   const { t, lang } = useT();
   const activeLayer = commonProps.activeLayer;
   const label = (
@@ -241,6 +253,7 @@ export default function LayerEditorFrame({ specific, sections = [], commonProps 
     commonProps.globalSensitivity,
     commonProps.globalSmoothing,
   );
+  const icon = getLayerTypeIcon(activeLayer, commonProps.effectLayerPreviewData, commonProps.spectrumStylePreviewData);
 
   return (
     <div className="layer-body">
@@ -249,13 +262,20 @@ export default function LayerEditorFrame({ specific, sections = [], commonProps 
         {label}
       </div>
       <div className="layer-specific-section">
-        <div className="layer-specific-header">
+        <div
+          className={`layer-specific-header${onHeaderClick ? ' layer-specific-header--clickable' : ''}`}
+          onClick={onHeaderClick}
+          role={onHeaderClick ? 'button' : undefined}
+          tabIndex={onHeaderClick ? 0 : undefined}
+          onKeyDown={onHeaderClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onHeaderClick(); } } : undefined}
+        >
           <LayerRealThumbnail layer={activeLayer} />
-          <div className="layer-specific-summary" title={summary}>{summary}</div>
+          <div className="layer-specific-summary" title={summary}>
+            {icon && <span className="layer-header-icon">{icon}</span>}
+            {summary}
+          </div>
         </div>
-        <div className="layer-specific-content">
-          {specific}
-        </div>
+        {specific && <div className="layer-specific-content">{specific}</div>}
       </div>
       {sections.map((section, idx) => <Fragment key={`layer-section-${idx}`}>{section}</Fragment>)}
       <LayerCommonSections {...commonProps} />

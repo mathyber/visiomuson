@@ -1094,6 +1094,24 @@ body {
   padding: 4px 8px;
 }
 
+.layer-specific-header--clickable {
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.layer-specific-header--clickable:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.layer-specific-header--clickable:active {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.layer-header-icon {
+  margin-right: 4px;
+  font-style: normal;
+}
+
 .layer-specific-summary {
   flex: 1;
   min-width: 0;
