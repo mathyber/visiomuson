@@ -24,7 +24,7 @@ export const DEFAULT_CROSSING_CONFIG: CrossingConfig = {
   label: 'Detector 1',
   freqMin: 0.0,
   freqMax: 0.3,
-  threshold: 0.5,
+  threshold: 0.82,
   hysteresis: 0,
   holdFrames: 6,
 };

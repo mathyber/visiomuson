@@ -2,6 +2,7 @@ import { BaseSpectrumRenderer, type SpectrumParams } from './BaseSpectrumRendere
 import type { SpectrumDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
+import { DEFAULT_CROSSING_CONFIG } from '../audioDefaults.js';
 
 const OCTAVE_BANDS = 30;
 const BAR_HEIGHT_SCALE = 0.9;
@@ -27,9 +28,9 @@ export class CrossingDetector extends BaseSpectrumRenderer {
     _palette: string[],
     params: SpectrumParams = {},
   ): void {
-    const leftBound  = typeof params.__crossingFreqMin  === 'number' ? params.__crossingFreqMin  : 0;
-    const rightBound = typeof params.__crossingFreqMax  === 'number' ? params.__crossingFreqMax  : 0.3;
-    const threshold  = typeof params.__crossingThreshold === 'number' ? params.__crossingThreshold : 0.5;
+    const leftBound  = typeof params.__crossingFreqMin  === 'number' ? params.__crossingFreqMin  : DEFAULT_CROSSING_CONFIG.freqMin;
+    const rightBound = typeof params.__crossingFreqMax  === 'number' ? params.__crossingFreqMax  : DEFAULT_CROSSING_CONFIG.freqMax;
+    const threshold  = typeof params.__crossingThreshold === 'number' ? params.__crossingThreshold : DEFAULT_CROSSING_CONFIG.threshold;
 
     const detectorIdx = typeof params.__crossingDetectorIndex === 'number' ? params.__crossingDetectorIndex : 0;
     const bands = data.rawOctaveBands;
