@@ -348,6 +348,20 @@ export const api = {
     list: () => request<ProjectListResponse>('/api/demo-projects').then(data => data.items),
     get: (id: string) => request<Project>(`/api/demo-projects/${id}`),
   },
+  crossingPresets: {
+    list: () => request<{ items: CrossingPreset[] }>('/api/crossing-presets').then(data => data.items),
+    create: (name: string, config: import('@shared/audioDefaults.js').CrossingConfig) =>
+      request<CrossingPreset>('/api/crossing-presets', {
+        method: 'POST',
+        body: JSON.stringify({ name, config }),
+      }),
+    rename: (id: string, name: string) =>
+      request<CrossingPreset>(`/api/crossing-presets/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ name }),
+      }),
+    delete: (id: string) => request<{ ok: boolean }>(`/api/crossing-presets/${id}`, { method: 'DELETE' }),
+  },
 };
 
 export interface Layer {
@@ -614,6 +628,14 @@ export function projectAudioSelectionKey(project: Project | ProjectSummary | nul
 
 export interface LayerTemplate extends LayerTemplateSummary {
   layers: Layer[];
+}
+
+export interface CrossingPreset {
+  id: string;
+  name: string;
+  config: import('@shared/audioDefaults.js').CrossingConfig;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export interface ProjectSettings {

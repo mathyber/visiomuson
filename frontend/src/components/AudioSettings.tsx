@@ -3,9 +3,10 @@ import { FieldSlider } from "./FieldSlider";
 import SidebarSection from "./SidebarSection";
 import { DEFAULT_AUDIO_SETTINGS, DEFAULT_CROSSING_CONFIG } from "@shared/audioDefaults.js";
 import type { CrossingConfig } from "@shared/audioDefaults.js";
-import { useEffect, useRef } from "react";
-import { Plus, X } from "lucide-react";
+import { useEffect, useRef, useState, useCallback } from "react";
+import { Plus, X, BookOpen, Save } from "lucide-react";
 import type { AudioSourceManager } from "../audio/AudioSourceManager.js";
+import { api, type CrossingPreset } from "../api/client.js";
 
 const getValueString = (v: number) => `${v.toFixed(2)}`;
 
@@ -125,20 +126,101 @@ function DetectorSection({
     index,
     total,
     audioManager,
+    isAdmin,
+    presets,
+    presetsLoading,
+    onRequestPresets,
     onChange,
     onRemove,
+    onSavePreset,
 }: {
     detector: CrossingConfig;
     index: number;
     total: number;
     audioManager?: AudioSourceManager | null;
+    isAdmin: boolean;
+    presets: CrossingPreset[];
+    presetsLoading: boolean;
+    onRequestPresets: () => void;
     onChange: (patch: Partial<CrossingConfig>) => void;
     onRemove: () => void;
+    onSavePreset: (name: string, detector: CrossingConfig) => Promise<void>;
 }) {
     const { t } = useT();
+    const [showPresetsDropdown, setShowPresetsDropdown] = useState(false);
+    const anchorRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!showPresetsDropdown) return;
+        const handlePointerDown = (e: MouseEvent) => {
+            if (anchorRef.current && !anchorRef.current.contains(e.target as Node)) {
+                setShowPresetsDropdown(false);
+            }
+        };
+        document.addEventListener('mousedown', handlePointerDown);
+        return () => document.removeEventListener('mousedown', handlePointerDown);
+    }, [showPresetsDropdown]);
+
+    const handleTogglePresets = () => {
+        if (!showPresetsDropdown) onRequestPresets();
+        setShowPresetsDropdown(v => !v);
+    };
+
     return (
         <div className="sb-detector-item">
             <div className="sb-ctrl-row">
+                <div style={{ position: 'relative', flexShrink: 0 }} ref={anchorRef}>
+                    <button
+                        type="button"
+                        className="sb-reset-btn btn-icon"
+                        style={{ width: 22, height: 22, padding: 0, ...(showPresetsDropdown ? { background: 'var(--accent-dim)', borderColor: 'transparent', color: 'var(--accent)' } : {}) }}
+                        onClick={handleTogglePresets}
+                        aria-expanded={showPresetsDropdown}
+                        title={t('crossingPresetsLoad')}
+                    >
+                        <BookOpen size={12} />
+                    </button>
+                    {showPresetsDropdown && (
+                        <div className="palette-presets-popup" style={{ right: 'auto', left: 0 }}>
+                            <div className="palette-presets-inline-grid">
+                                {presetsLoading && (
+                                    <div className="palette-preset-name" style={{ padding: '4px 6px', color: 'var(--text-dim)' }}>
+                                        {t('loading')}
+                                    </div>
+                                )}
+                                {!presetsLoading && presets.length === 0 && (
+                                    <div className="palette-preset-name" style={{ padding: '4px 6px', color: 'var(--text-dim)' }}>
+                                        {t('crossingPresetsEmpty')}
+                                    </div>
+                                )}
+                                {!presetsLoading && presets.map((preset) => (
+                                    <button
+                                        key={preset.id}
+                                        type="button"
+                                        className="palette-preset-option"
+                                        onClick={() => {
+                                            onChange({ ...preset.config, label: preset.name });
+                                            setShowPresetsDropdown(false);
+                                        }}
+                                    >
+                                        <span className="palette-preset-name">{preset.name}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                </div>
+                {isAdmin && (
+                    <button
+                        type="button"
+                        className="sb-reset-btn btn-icon"
+                        style={{ width: 22, height: 22, padding: 0, flexShrink: 0 }}
+                        onClick={() => void onSavePreset(detector.label || 'Untitled', detector)}
+                        title={t('crossingPresetSaveTitle')}
+                    >
+                        <Save size={12} />
+                    </button>
+                )}
                 <input
                     type="text"
                     className="topbar-project-name-input sb-detector-name-input"
@@ -214,6 +296,7 @@ function DetectorSection({
                 onChange={(v) => onChange({ holdFrames: Math.round(v) })}
                 getValueString={(v) => `${Math.round(v)}`}
             />
+
         </div>
     );
 }
@@ -223,6 +306,7 @@ export function AudioSidebarSection({
     smoothing,
     crossingDetectors,
     audioManager,
+    userRole,
     defaultSensitivity = DEFAULT_AUDIO_SETTINGS.sensitivity,
     defaultSmoothing = DEFAULT_AUDIO_SETTINGS.smoothing,
     onSensitivityChange,
@@ -233,6 +317,7 @@ export function AudioSidebarSection({
     smoothing: number;
     crossingDetectors?: CrossingConfig[];
     audioManager?: AudioSourceManager | null;
+    userRole?: string;
     defaultSensitivity?: number;
     defaultSmoothing?: number;
     onSensitivityChange: (value: number) => void;
@@ -240,6 +325,30 @@ export function AudioSidebarSection({
     onCrossingDetectorsChange?: (detectors: CrossingConfig[]) => void;
 }) {
     const { t } = useT();
+    const isAdmin = userRole === 'admin';
+
+    const [presets, setPresets] = useState<CrossingPreset[]>([]);
+    const [presetsLoading, setPresetsLoading] = useState(false);
+    const presetsFetchedRef = useRef(false);
+
+    const fetchPresets = useCallback(async () => {
+        if (presetsFetchedRef.current) return;
+        presetsFetchedRef.current = true;
+        setPresetsLoading(true);
+        try {
+            const items = await api.crossingPresets.list();
+            setPresets(items);
+        } catch {
+            presetsFetchedRef.current = false;
+        } finally {
+            setPresetsLoading(false);
+        }
+    }, []);
+
+    const handleSavePreset = async (name: string, detector: CrossingConfig) => {
+        const created = await api.crossingPresets.create(name, detector);
+        setPresets(prev => [created, ...prev]);
+    };
 
     const updateDetector = (i: number, patch: Partial<CrossingConfig>) => {
         if (!crossingDetectors || !onCrossingDetectorsChange) return;
@@ -312,8 +421,13 @@ export function AudioSidebarSection({
                             index={i}
                             total={crossingDetectors.length}
                             audioManager={audioManager}
+                            isAdmin={isAdmin}
+                            presets={presets}
+                            presetsLoading={presetsLoading}
+                            onRequestPresets={fetchPresets}
                             onChange={(patch) => updateDetector(i, patch)}
                             onRemove={() => removeDetector(i)}
+                            onSavePreset={handleSavePreset}
                         />
                     ))}
                 </SidebarSection>

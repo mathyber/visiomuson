@@ -1570,6 +1570,7 @@ export default function App() {
               Boolean(pendingAccountAudioAssetId) ||
               localAudioPickNonce > 0
             }
+            userRole={user?.role ?? 'user'}
           />
         </div>
         <SidebarToggle

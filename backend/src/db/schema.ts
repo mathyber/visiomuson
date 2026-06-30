@@ -61,6 +61,15 @@ export const layerTemplates = sqliteTable('layer_templates', {
   updatedAt: integer('updated_at').notNull(),
 });
 
+export const crossingPresets = sqliteTable('crossing_presets', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().default('Untitled'),
+  config: text('config').notNull().default('[]'),
+  createdByUserId: text('created_by_user_id').references(() => users.id),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
 export const storagePolicy = sqliteTable('storage_policy', {
   id: text('id').primaryKey(),
   version: integer('version').notNull(),

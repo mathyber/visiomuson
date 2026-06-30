@@ -251,6 +251,7 @@ interface Props {
   onRemoveProjectAudio?: () => void | Promise<void>;
   /** Whether the footer action is shown (parent derives from project + pending + local file). */
   showRemoveProjectAudio?: boolean;
+  userRole?: string;
   layers: Layer[];
   onProjectLayerColorChange: (index: number, newHex: string) => void;
   onProjectLayerColorRemove: (index: number) => void;
@@ -279,6 +280,7 @@ function Sidebar({
   accountAudioDecodeLoading = false,
   onRemoveProjectAudio,
   showRemoveProjectAudio = false,
+  userRole,
   layers,
   onProjectLayerColorChange,
   onProjectLayerColorRemove,
@@ -481,6 +483,7 @@ function Sidebar({
           smoothing={smoothing}
           crossingDetectors={crossingDetectors}
           audioManager={audioManager}
+          userRole={userRole}
           onSensitivityChange={onSensitivityChange}
           onSmoothingChange={onSmoothingChange}
           onCrossingDetectorsChange={onCrossingDetectorsChange}
