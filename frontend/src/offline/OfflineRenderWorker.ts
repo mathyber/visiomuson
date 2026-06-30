@@ -25,6 +25,7 @@ import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
 import { buildGoogleFontCssRequestUrl, collectLayerText, getFontDef, parseWoff2Url, RENDER_FALLBACK_FONTS } from '../visualizer/fonts.js';
 import { buildFontTextHint } from '@shared/fontTextHint.js';
+import { type GifFrameData, decodeGifFrames, gifFrameAtTime, closeGifFrames } from '../visualizer/gifUtils.js';
 import {
   toRgba,
   trailAlpha,
@@ -170,6 +171,7 @@ let watermarkCanvas: OffscreenCanvas | null = null;
 let timelineMode = false;
 
 const imageBitmapCache = new Map<string, ImageBitmap>();
+const gifFrameCache = new Map<string, GifFrameData>();
 const loadedFonts = new Set<string>();
 const loadedCharsByFamily = new Map<string, Set<string>>();
 const pulseCropCache = new Map<string, { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D; w: number; h: number }>();
@@ -209,27 +211,43 @@ async function syncImageBitmaps(newLayers: Layer[]): Promise<void> {
       imageLoadedUrlById.delete(id);
     }
   }
+  for (const [id, gif] of gifFrameCache) {
+    if (!activeIds.has(id)) {
+      closeGifFrames(gif);
+      gifFrameCache.delete(id);
+    }
+  }
   for (const layer of newLayers) {
     if (layer.layerType !== 'image' || !layer.imageDataUrl) {
       const bmp = imageBitmapCache.get(layer.id);
-      if (bmp) {
-        bmp.close();
-        imageBitmapCache.delete(layer.id);
-      }
+      if (bmp) { bmp.close(); imageBitmapCache.delete(layer.id); }
+      const gif = gifFrameCache.get(layer.id);
+      if (gif) { closeGifFrames(gif); gifFrameCache.delete(layer.id); }
       imageLoadedUrlById.delete(layer.id);
       continue;
     }
-    if (imageLoadedUrlById.get(layer.id) === layer.imageDataUrl && imageBitmapCache.has(layer.id)) {
-      continue;
-    }
-    const old = imageBitmapCache.get(layer.id);
-    if (old) {
-      old.close();
-      imageBitmapCache.delete(layer.id);
-    }
+    const alreadyLoaded = imageLoadedUrlById.get(layer.id) === layer.imageDataUrl
+      && (layer.isAnimatedGif ? gifFrameCache.has(layer.id) : imageBitmapCache.has(layer.id));
+    if (alreadyLoaded) continue;
+
+    // Evict stale cache entries when the URL changes.
+    const oldBmp = imageBitmapCache.get(layer.id);
+    if (oldBmp) { oldBmp.close(); imageBitmapCache.delete(layer.id); }
+    const oldGif = gifFrameCache.get(layer.id);
+    if (oldGif) { closeGifFrames(oldGif); gifFrameCache.delete(layer.id); }
+
     try {
       const resp = await fetch(layer.imageDataUrl);
       const blob = await resp.blob();
+      if (layer.isAnimatedGif) {
+        const gifData = await decodeGifFrames(blob);
+        if (gifData) {
+          gifFrameCache.set(layer.id, gifData);
+          imageLoadedUrlById.set(layer.id, layer.imageDataUrl);
+          continue;
+        }
+        // ImageDecoder unavailable or single-frame GIF — fall through to static bitmap.
+      }
       const bmp = await createImageBitmap(blob);
       imageBitmapCache.set(layer.id, bmp);
       imageLoadedUrlById.set(layer.id, layer.imageDataUrl);
@@ -487,7 +505,10 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
     } else if (layer.layerType === 'shape') {
       drawShape(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData);
     } else if (layer.layerType === 'image') {
-      const bmp = imageBitmapCache.get(layer.id);
+      const gifData = gifFrameCache.get(layer.id);
+      const bmp = gifData
+        ? gifFrameAtTime(gifData, currentTimeSec * 1000)
+        : imageBitmapCache.get(layer.id);
       if (bmp) {
         if (isImageClipMaskActive(layer)) {
           applyImageShapeClip(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData);

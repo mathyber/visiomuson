@@ -16,6 +16,7 @@ export const BG_REMOVAL_MODELS = [
 export type BgRemovalModelId = typeof BG_REMOVAL_MODELS[number]['value'];
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_GIF_BYTES = 10 * 1024 * 1024; // match backend limit; GIFs can't be recompressed without losing animation
 const IMAGE_MAX_SIZES = [3840, 3072, 2560, 2048, 1600, 1280, 1024];
 const JPEG_QUALITIES = [0.9, 0.82, 0.74, 0.66, 0.58, 0.5, 0.42];
 const MAX_INFERENCE_PX = 1024;
@@ -132,14 +133,25 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
     if (!file) return;
     input.value = '';
     setIsImageProcessing(true);
+    const isGif = file.type === 'image/gif';
     try {
-      const result = await withTimeout(compressImageToLimit(file), 15000, 'image_compress_timeout');
-      if (result.compressed) {
-        setShowImageCompressedNote(true);
-        if (compressNoticeTimerRef.current !== null) clearTimeout(compressNoticeTimerRef.current);
-        compressNoticeTimerRef.current = setTimeout(() => setShowImageCompressedNote(false), 2400);
+      let uploadFile: File = file;
+      if (isGif) {
+        // GIFs can't be recompressed to JPEG without destroying the animation.
+        // Just enforce the size limit and upload as-is.
+        if (file.size > MAX_GIF_BYTES) throw new Error('image_too_large');
+      } else {
+        const result = await withTimeout(compressImageToLimit(file), 15000, 'image_compress_timeout');
+        if (result.compressed) {
+          setShowImageCompressedNote(true);
+          if (compressNoticeTimerRef.current !== null) clearTimeout(compressNoticeTimerRef.current);
+          compressNoticeTimerRef.current = setTimeout(() => setShowImageCompressedNote(false), 2400);
+        }
+        uploadFile = result.file;
       }
-      await withTimeout(onImageUpload(activeLayer.id, result.file, file.name), 20000, 'image_upload_timeout');
+      await withTimeout(onImageUpload(activeLayer.id, uploadFile, file.name), 20000, 'image_upload_timeout');
+      // Mark the layer so rendering paths know to handle animated frames.
+      onLayerChange(activeLayer.id, { isAnimatedGif: isGif });
     } catch (err) {
       if (err instanceof Error && err.message === 'image_too_large') showToast(t('imageTooLarge'));
       else if (err instanceof Error && err.message === 'auth_required') { /* Auth modal opened upstream */ }
@@ -147,7 +159,7 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
     } finally {
       setIsImageProcessing(false);
     }
-  }, [activeLayer.id, onImageUpload, showToast, t]);
+  }, [activeLayer.id, onImageUpload, onLayerChange, showToast, t]);
 
   const onAutoRemove = useCallback<AutoRemoveFn>(async (threshold, onProgress) => {
     const imageUrl = activeLayer.imageDataUrl;
@@ -236,13 +248,13 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
             onImageFileInputChange={onImageFileInputChange}
             showImageCompressedNote={showImageCompressedNote}
             isImageProcessing={isImageProcessing}
-            onOpenBgEditor={activeLayer.imageDataUrl ? () => setIsBgEditorOpen(true) : undefined}
+            onOpenBgEditor={activeLayer.imageDataUrl && !activeLayer.isAnimatedGif ? () => setIsBgEditorOpen(true) : undefined}
           />
         )}
         sections={[]}
         commonProps={commonProps}
       />
-      {isBgEditorOpen && activeLayer.imageDataUrl && (
+      {isBgEditorOpen && activeLayer.imageDataUrl && !activeLayer.isAnimatedGif && (
         <BgRemoveEditor
           imageUrl={activeLayer.imageDataUrl}
           imageBaseName={imageBaseName}

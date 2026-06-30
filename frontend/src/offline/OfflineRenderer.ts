@@ -259,7 +259,9 @@ interface PreloadedBitmap {
 async function preloadLayerBitmaps(layers: Layer[]): Promise<PreloadedBitmap[]> {
   const tasks: Array<Promise<PreloadedBitmap | null>> = [];
   for (const layer of layers) {
-    if (layer.layerType !== 'image' || !layer.imageDataUrl) continue;
+    // Animated GIFs are decoded frame-by-frame in the worker via ImageDecoder;
+    // createImageBitmap() would only capture the first frame.
+    if (layer.layerType !== 'image' || !layer.imageDataUrl || layer.isAnimatedGif) continue;
     const url = layer.imageDataUrl;
     tasks.push((async () => {
       try {

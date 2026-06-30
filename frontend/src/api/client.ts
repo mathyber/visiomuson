@@ -387,6 +387,7 @@ export interface Layer {
   // Image fields
   imageDataUrl?: string; // data URL or /api/projects/:id/images/:file
   imageName?: string;
+  isAnimatedGif?: boolean;
   fit?: 'contain' | 'cover' | 'fill' | 'none';
   /** When `false`, mask is off. Omitted with `imageClipShapeKind` set = legacy “on”. */
   imageClipMaskEnabled?: boolean;

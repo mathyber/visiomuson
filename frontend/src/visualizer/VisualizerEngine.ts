@@ -19,6 +19,7 @@ import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
 import { makeStaticVisualPreviewAudioData } from './previewFakeAudio.js';
+import { type GifFrameData, decodeGifFrames, gifFrameAtTime, closeGifFrames } from './gifUtils.js';
 
 export class VisualizerEngine {
   private canvas: HTMLCanvasElement;
@@ -38,8 +39,10 @@ export class VisualizerEngine {
   private warpCtx: OffscreenCanvasRenderingContext2D | null = null;
   private fixedSize: { width: number; height: number } | null = null;
   private imageCache = new Map<string, HTMLImageElement>();
-  /** Source URL last wired into `imageCache` per layer (detect same-id image swaps). */
+  /** Source URL last wired into imageCache / gifFrameCache per layer. */
   private imageLoadedUrlById = new Map<string, string>();
+  /** Decoded frames for animated GIF layers, keyed by layer id. */
+  private gifFrameCache = new Map<string, GifFrameData>();
   private textCache = new Map<string, { canvas: OffscreenCanvas; key: string }>();
   private pulseCropCache = new Map<string, { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D; w: number; h: number }>();
   private lastFrameTime = 0;
@@ -86,11 +89,10 @@ export class VisualizerEngine {
     pruneStatefulSpectrumCache(this.statefulSpectrumCache, layers);
 
     const activeIds = new Set(layers.map(l => l.id));
-    for (const id of this.imageCache.keys()) {
-      if (!activeIds.has(id)) {
-        this.imageCache.delete(id);
-        this.imageLoadedUrlById.delete(id);
-      }
+    // Evict stale image/gif caches (union of both maps to catch gif-only entries)
+    const allCachedIds = new Set([...this.imageCache.keys(), ...this.gifFrameCache.keys()]);
+    for (const id of allCachedIds) {
+      if (!activeIds.has(id)) this.evictImage(id);
     }
     for (const id of this.textCache.keys()) {
       if (!activeIds.has(id)) this.textCache.delete(id);
@@ -104,20 +106,79 @@ export class VisualizerEngine {
     for (const layer of layers) {
       if (layer.layerType !== 'image') continue;
       if (!layer.imageDataUrl) {
-        this.imageCache.delete(layer.id);
-        this.imageLoadedUrlById.delete(layer.id);
+        this.evictImage(layer.id);
         continue;
       }
-      if (this.imageLoadedUrlById.get(layer.id) === layer.imageDataUrl && this.imageCache.has(layer.id)) {
-        continue;
+      const sameUrl = this.imageLoadedUrlById.get(layer.id) === layer.imageDataUrl;
+      if (layer.isAnimatedGif) {
+        if (!sameUrl) {
+          // New URL: evict old frames and restart decode.
+          this.evictImage(layer.id);
+          this.imageLoadedUrlById.set(layer.id, layer.imageDataUrl);
+        }
+        // Start decode if not already done (also handles isAnimatedGif transitioning from false→true).
+        if (!this.gifFrameCache.has(layer.id)) {
+          void this.decodeGifLayer(layer.id, layer.imageDataUrl);
+        }
+      } else {
+        if (!sameUrl || !this.imageCache.has(layer.id)) {
+          this.evictImage(layer.id);
+          this.imageLoadedUrlById.set(layer.id, layer.imageDataUrl);
+          const img = new Image();
+          img.src = layer.imageDataUrl;
+          this.imageCache.set(layer.id, img);
+        }
       }
-      this.imageLoadedUrlById.set(layer.id, layer.imageDataUrl);
-      const img = new Image();
-      img.src = layer.imageDataUrl;
-      this.imageCache.set(layer.id, img);
     }
     this.preloadPromise = this.runPreload(layers);
     this.requestRender();
+  }
+
+  private evictImage(id: string): void {
+    const gifData = this.gifFrameCache.get(id);
+    if (gifData) {
+      closeGifFrames(gifData);
+      this.gifFrameCache.delete(id);
+    }
+    this.imageCache.delete(id);
+    this.imageLoadedUrlById.delete(id);
+  }
+
+  private async decodeGifLayer(id: string, url: string): Promise<void> {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) return;
+      const blob = await response.blob();
+      const gifData = await decodeGifFrames(blob);
+      if (!gifData) return;
+      // Discard if the layer's URL has changed or frames already stored (concurrent call).
+      if (this.imageLoadedUrlById.get(id) !== url || this.gifFrameCache.has(id)) {
+        closeGifFrames(gifData);
+        return;
+      }
+      this.gifFrameCache.set(id, gifData);
+      this.requestRender();
+    } catch { /* ignore */ }
+  }
+
+  /**
+   * Returns the draw source and natural dimensions for an image layer.
+   * Prefers decoded GIF frames over the static HTMLImageElement.
+   * timestamp is the RAF timestamp in milliseconds.
+   */
+  private getLayerImageSource(
+    id: string, timestamp: number,
+  ): { source: CanvasImageSource; natW: number; natH: number } | null {
+    const gifData = this.gifFrameCache.get(id);
+    if (gifData) {
+      const bmp = gifFrameAtTime(gifData, timestamp);
+      return { source: bmp, natW: bmp.width, natH: bmp.height };
+    }
+    const img = this.imageCache.get(id);
+    if (img && img.complete && img.naturalWidth > 0) {
+      return { source: img, natW: img.naturalWidth, natH: img.naturalHeight };
+    }
+    return null;
   }
 
   /** Resolves when fonts are loaded, images decoded, and text caches pre-rendered. */
@@ -416,8 +477,9 @@ export class VisualizerEngine {
         cCtx.translate(-cl * LW, -ct * lh);
 
         if (layer.layerType === 'image') {
-          const img = this.imageCache.get(layer.id);
-          if (img && img.complete && img.naturalWidth > 0) {
+          const imgSrc = this.getLayerImageSource(layer.id, timestamp);
+          if (imgSrc) {
+            const { source, natW, natH } = imgSrc;
             if (isImageClipMaskActive(layer)) {
               applyImageShapeClip(
                 cCtx as unknown as Ctx2D,
@@ -429,9 +491,9 @@ export class VisualizerEngine {
                 lh / 2 - ct * lh,
               );
             }
-            const { dx, dy, dw, dh } = computeDrawRect(img.naturalWidth, img.naturalHeight, LW, lh, layer.fit);
+            const { dx, dy, dw, dh } = computeDrawRect(natW, natH, LW, lh, layer.fit);
             const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
-            cCtx.drawImage(img, dx + px, dy + py, dw, dh);
+            cCtx.drawImage(source, dx + px, dy + py, dw, dh);
           }
         } else {
           const bitmap = this.getOrRenderTextLayer(layer, LW, lh);
@@ -465,20 +527,21 @@ export class VisualizerEngine {
       } else if (layer.layerType === 'shape') {
         drawShape(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
       } else if (layer.layerType === 'image') {
-        const img = this.imageCache.get(layer.id);
-        if (img && img.complete && img.naturalWidth > 0) {
+        const imgSrc = this.getLayerImageSource(layer.id, timestamp);
+        if (imgSrc) {
+          const { source, natW, natH } = imgSrc;
           if (isImageClipMaskActive(layer)) {
             applyImageShapeClip(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
           }
           const pulseScale = computePulseScale(layerData ?? null, layer.pulseIntensity ?? 0.3, pulseAfterWarp ? false : layer.pulse);
-          const { dx, dy, dw, dh } = computeDrawRect(img.naturalWidth, img.naturalHeight, LW, lh, layer.fit);
+          const { dx, dy, dw, dh } = computeDrawRect(natW, natH, LW, lh, layer.fit);
           const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
           if (pulseScale !== 1) {
             renderCtx.translate(LW / 2, lh / 2);
             renderCtx.scale(pulseScale, pulseScale);
             renderCtx.translate(-LW / 2, -lh / 2);
           }
-          renderCtx.drawImage(img, dx + px, dy + py, dw, dh);
+          renderCtx.drawImage(source, dx + px, dy + py, dw, dh);
         }
       } else if (layer.layerType === 'text' || layer.text !== undefined) {
         if (layer.pulse) {
@@ -639,11 +702,12 @@ export class VisualizerEngine {
           this.crossingDetectors,
         );
       } else if (layer.layerType === 'image') {
-        const img = this.imageCache.get(layer.id);
-        if (img && img.complete && img.naturalWidth > 0) {
-          const { dx, dy, dw, dh } = computeDrawRect(img.naturalWidth, img.naturalHeight, THUMB_W, THUMB_H, layer.fit);
+        const imgSrc = this.getLayerImageSource(layer.id, performance.now());
+        if (imgSrc) {
+          const { source, natW, natH } = imgSrc;
+          const { dx, dy, dw, dh } = computeDrawRect(natW, natH, THUMB_W, THUMB_H, layer.fit);
           const { px, py } = computeImageClipPanPixelShift(layer, THUMB_W, THUMB_H, dx, dy, dw, dh);
-          mCtx.drawImage(img, dx + px, dy + py, dw, dh);
+          mCtx.drawImage(source, dx + px, dy + py, dw, dh);
         }
       } else if (layer.layerType === 'text' || layer.text !== undefined) {
         drawText(mCtx as unknown as Ctx2D, layer, THUMB_W, THUMB_H, null);
