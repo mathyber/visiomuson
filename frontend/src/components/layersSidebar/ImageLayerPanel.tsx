@@ -155,11 +155,20 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
 
     const { pipeline, env } = await import('@huggingface/transformers');
 
-    if (!rmbgCaches.has(BG_MODEL)) {
+    const hasWebGpu = typeof navigator !== 'undefined' && !!(navigator as unknown as { gpu?: unknown }).gpu;
+    const device = hasWebGpu ? 'webgpu' : 'wasm';
+    const cacheKey = `${BG_MODEL}:${device}`;
+
+    if (!rmbgCaches.has(cacheKey)) {
       env.allowLocalModels = false;
+      if (!hasWebGpu && env.backends?.onnx?.wasm) {
+        env.backends.onnx.wasm.numThreads = Math.min(4, navigator.hardwareConcurrency ?? 2);
+      }
       let loaded: unknown;
       try {
         loaded = await pipeline('background-removal', BG_MODEL, {
+          device,
+          dtype: hasWebGpu ? 'fp16' : 'q8',
           progress_callback: (p: { status: string; progress?: number }) => {
             if (p.status === 'progress' && p.progress !== undefined) {
               onProgress('downloading', Math.round(p.progress));
@@ -167,10 +176,10 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
           },
         });
       } catch (loadErr) {
-        rmbgCaches.delete(BG_MODEL);
+        rmbgCaches.delete(cacheKey);
         throw loadErr;
       }
-      rmbgCaches.set(BG_MODEL, loaded);
+      rmbgCaches.set(cacheKey, loaded);
     }
 
     onProgress('processing');
@@ -195,7 +204,7 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
 
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const [result] = await (rmbgCaches.get(BG_MODEL) as any)([objectUrl]);
+      const [result] = await (rmbgCaches.get(cacheKey) as any)([objectUrl]);
       const cutoff = Math.round(threshold * 255);
       const px: Uint8ClampedArray = result.data;
       for (let i = 3; i < px.length; i += 4) {
