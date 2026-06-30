@@ -1,6 +1,6 @@
 import { AudioAnalyser } from './AudioAnalyser.js';
 import type { PlaybackState } from './types.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_CROSSING_DETECTORS } from '@shared/audioDefaults.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
 import type { AudioData } from './types.js';
 import {
@@ -29,7 +29,7 @@ export class AudioSourceManager {
   private listeners = new Map<PlaybackEventType, Set<PlaybackListener>>();
   private sensitivity = DEFAULT_AUDIO_SENSITIVITY;
   private smoothing = DEFAULT_AUDIO_SMOOTHING;
-  private crossingDetectors: CrossingConfig[] = [];
+  private crossingDetectors: CrossingConfig[] = [...DEFAULT_CROSSING_DETECTORS];
   /** Bumped on every new file/URL intent and on `stopAll()` so stale async loads cannot commit after a superseding load. */
   private loadSeq = 0;
   /** Cancels in-flight `fetch` from the previous `loadUrl` when a new URL load or `stopAll` starts. */
