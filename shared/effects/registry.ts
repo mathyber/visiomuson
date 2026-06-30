@@ -14,7 +14,7 @@ import { neonOrbitalEffectDefinition } from './NeonOrbitalEffect.js';
 import { heartPulseDefinition } from './HeartPulseEffect.js';
 import { pulseHaloEffectDefinition } from './PulseHaloEffect.js';
 import type { EffectDefinition, ParamSchema } from './definitions.js';
-import { beatGradientMirrorEffectDefinition } from './BeatGradientMirrorEffect.js';
+import { crossingGradientMirrorEffectDefinition } from './CrossingGradientMirrorEffect.js';
 import { getSpectrumCommonDefaults, SPECTRUM_COMMON_SCHEMA, type SpectrumCommonSettings } from '../spectrum/common.js';
 import { paletteBlinkEffectDefinition } from './PaletteBlinkEffect.js';
 import { randomShapesEffectDefinition } from './RandomShapesEffect.js';
@@ -57,7 +57,7 @@ export const EFFECT_REGISTRY = reg({
   neonorbital: neonOrbitalEffectDefinition,
   heartpulse: heartPulseDefinition,
   pulsehalo: pulseHaloEffectDefinition,
-  beatgradientmirror: beatGradientMirrorEffectDefinition,
+  beatgradientmirror: crossingGradientMirrorEffectDefinition,
   paletteblink: paletteBlinkEffectDefinition,
   snow: snowEffectDefinition,
   randomshapes: randomShapesEffectDefinition,

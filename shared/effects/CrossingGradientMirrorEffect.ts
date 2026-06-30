@@ -4,16 +4,18 @@ import type { AudioData } from '../audioData.js';
 import type { EffectDefinition } from './definitions.js';
 import { resolveCrossings } from '../renderUtils.js';
 
-export class BeatGradientMirrorEffect extends BaseEffect {
-  readonly name = 'Beat Gradient Mirror';
+export class CrossingGradientMirrorEffect extends BaseEffect {
+  readonly name = 'Crossing Gradient Mirror';
 
   private mirrored = false;
+  private wasActive = false;
 
   private update(data: AudioData, sources: number[] = []): void {
     const { active } = resolveCrossings(data, sources);
-    if (active) {
+    if (active && !this.wasActive) {
       this.mirrored = !this.mirrored;
     }
+    this.wasActive = active;
   }
 
   tick(data: AudioData): void {
@@ -23,12 +25,16 @@ export class BeatGradientMirrorEffect extends BaseEffect {
   getState(): EffectState {
     return {
       mirrored: this.mirrored,
+      wasActive: this.wasActive,
     };
   }
 
   setState(state: EffectState): void {
     if (typeof state.mirrored === 'boolean') {
       this.mirrored = state.mirrored;
+    }
+    if (typeof state.wasActive === 'boolean') {
+      this.wasActive = state.wasActive;
     }
   }
 
@@ -68,7 +74,7 @@ export class BeatGradientMirrorEffect extends BaseEffect {
     colors.forEach((color, i) => {
     const t = colors.length === 1
         ? 0
-        : i / (colors.length - 1); // равномерно от 0 до 1
+        : i / (colors.length - 1);
 
     gradient.addColorStop(t, color);
     });
@@ -78,12 +84,12 @@ export class BeatGradientMirrorEffect extends BaseEffect {
   }
 }
 
-export const beatGradientMirrorEffectDefinition = {
-  ctor: BeatGradientMirrorEffect,
+export const crossingGradientMirrorEffectDefinition = {
+  ctor: CrossingGradientMirrorEffect,
   icon: '⇄',
   label: {
-    en: 'Beat Gradient Mirror',
-    ru: 'Зеркальный градиент по биту',
+    en: 'Gradient Mirror',
+    ru: 'Зеркальный градиент',
   },
   audioBias: {
     bassBoost: 1.0,
