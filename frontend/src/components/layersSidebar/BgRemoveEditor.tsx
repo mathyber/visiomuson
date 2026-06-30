@@ -16,21 +16,15 @@ function fitInside(w: number, h: number, max: number) {
   return { width: Math.max(1, Math.round(w * r)), height: Math.max(1, Math.round(h * r)) };
 }
 
-// Compact slider with click-to-edit value — same pattern as SliderRange in Sidebar
+// Compact slider with click-to-edit value (same pattern as SliderRange in Sidebar)
 function EditorCtrl({ label, min, max, step, value, onChange, fmt }: {
-  label: string;
-  min: number;
-  max: number;
-  step: number;
-  value: number;
-  onChange: (v: number) => void;
-  fmt?: (v: number) => string;
+  label: string; min: number; max: number; step: number; value: number;
+  onChange: (v: number) => void; fmt?: (v: number) => string;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const triggerRef = useRef<HTMLSpanElement>(null);
   const [popupPos, setPopupPos] = useState<{ top: number; left: number } | null>(null);
-
   const display = fmt ? fmt(value) : String(value);
 
   useLayoutEffect(() => {
@@ -39,10 +33,7 @@ function EditorCtrl({ label, min, max, step, value, onChange, fmt }: {
       const rect = triggerRef.current?.getBoundingClientRect();
       if (!rect) return;
       const w = 64;
-      setPopupPos({
-        top: rect.top + (rect.height - 25) / 2,
-        left: Math.max(8, Math.min(window.innerWidth - w - 8, rect.right - w)),
-      });
+      setPopupPos({ top: rect.top + (rect.height - 25) / 2, left: Math.max(8, Math.min(window.innerWidth - w - 8, rect.right - w)) });
     };
     update();
     window.addEventListener('resize', update);
@@ -59,35 +50,18 @@ function EditorCtrl({ label, min, max, step, value, onChange, fmt }: {
     <>
       <div className="bg-editor-ctrl">
         <span className="bg-editor-ctrl-label">{label}</span>
-        <input
-          type="range" min={min} max={max} step={step}
-          value={value}
-          onChange={e => onChange(parseFloat(e.target.value))}
-        />
-        <span
-          ref={triggerRef}
-          className="bg-editor-ctrl-val"
-          role="button"
-          tabIndex={0}
+        <input type="range" min={min} max={max} step={step} value={value} onChange={e => onChange(parseFloat(e.target.value))} />
+        <span ref={triggerRef} className="bg-editor-ctrl-val" role="button" tabIndex={0}
           onClick={() => { setDraft(String(value)); setEditing(true); }}
           onKeyDown={e => { if (e.key === 'Enter') { setDraft(String(value)); setEditing(true); } }}
-        >
-          {display}
-        </span>
+        >{display}</span>
       </div>
       {editing && popupPos && (
         <div className="slider-value-popup" style={{ top: popupPos.top, left: popupPos.left }}>
-          <input
-            type="number" min={min} max={max} step={step}
-            value={draft}
-            autoFocus
-            className="sb-param-number-input"
+          <input type="number" min={min} max={max} step={step} value={draft} autoFocus className="sb-param-number-input"
             onChange={e => setDraft(e.target.value)}
             onBlur={() => commit(draft)}
-            onKeyDown={e => {
-              if (e.key === 'Enter') commit(draft);
-              if (e.key === 'Escape') setEditing(false);
-            }}
+            onKeyDown={e => { if (e.key === 'Enter') commit(draft); if (e.key === 'Escape') setEditing(false); }}
           />
         </div>
       )}
@@ -110,25 +84,27 @@ interface Props {
 
 export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, onApply, onClose }: Props) {
   const { t } = useT();
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const originalRef = useRef<ImageData | null>(null);
-  const currentRef = useRef<ImageData | null>(null);
-  const undoStackRef = useRef<ImageData[]>([]);
-  const dirtyRef = useRef(false);
-  const rafRef = useRef<number | null>(null);
-  const isPainting = useRef(false);
-  const lastPt = useRef<{ x: number; y: number } | null>(null);
 
-  const [canvasSize, setCanvasSize] = useState<{ w: number; h: number } | null>(null);
-  const [zoom, setZoom] = useState(1.0);
-  const [tool, setTool] = useState<Tool>('erase');
-  const [brushSize, setBrushSize] = useState(20);
-  const [bgThreshold, setBgThreshold] = useState(0.5);
-  const [autoStatus, setAutoStatus] = useState<string | null>(null);
-  const [isApplying, setIsApplying] = useState(false);
+  const canvasRef   = useRef<HTMLCanvasElement>(null);
+  const originalRef = useRef<ImageData | null>(null);
+  const currentRef  = useRef<ImageData | null>(null);
+  const undoStackRef = useRef<ImageData[]>([]);
+  const isPainting  = useRef(false);
+  const lastPt      = useRef<{ x: number; y: number } | null>(null);
+  const dirtyRef    = useRef(false);
+  const rafRef      = useRef<number | null>(null);
+
+  const [canvasSize, setCanvasSize]     = useState<{ w: number; h: number } | null>(null);
+  const [zoom, setZoom]                 = useState(1.0);
+  const [tool, setTool]                 = useState<Tool>('erase');
+  const [brushSize, setBrushSize]       = useState(20);
+  const [bgThreshold, setBgThreshold]   = useState(0.5);
+  const [autoStatus, setAutoStatus]     = useState<string | null>(null);
+  const [isApplying, setIsApplying]     = useState(false);
 
   const busy = autoStatus !== null || isApplying;
 
+  // ── Undo ─────────────────────────────────────────────────────────────────
   const pushUndo = useCallback(() => {
     const cur = currentRef.current;
     if (!cur) return;
@@ -145,7 +121,6 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // Don't intercept when user is typing in an input
       if (e.target instanceof HTMLInputElement) return;
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && !e.shiftKey) {
         e.preventDefault();
@@ -157,6 +132,7 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
     return () => document.removeEventListener('keydown', onKey, true);
   }, [handleUndo]);
 
+  // ── Image load ───────────────────────────────────────────────────────────
   useEffect(() => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -164,20 +140,19 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
       const { width, height } = fitInside(img.naturalWidth, img.naturalHeight, EDITOR_MAX_PX);
       const canvas = canvasRef.current;
       if (!canvas) return;
-      canvas.width = width;
-      canvas.height = height;
+      canvas.width = width; canvas.height = height;
       const ctx = canvas.getContext('2d')!;
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(img, 0, 0, width, height);
       const data = ctx.getImageData(0, 0, width, height);
       originalRef.current = new ImageData(new Uint8ClampedArray(data.data), width, height);
-      currentRef.current = data;
+      currentRef.current  = data;
       setCanvasSize({ w: width, h: height });
     };
     img.src = imageUrl;
   }, [imageUrl]);
 
+  // ── RAF loop ─────────────────────────────────────────────────────────────
   useEffect(() => {
     const loop = () => {
       if (dirtyRef.current && currentRef.current && canvasRef.current) {
@@ -190,32 +165,27 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
     return () => { if (rafRef.current !== null) cancelAnimationFrame(rafRef.current); };
   }, []);
 
+  // ── Paint ────────────────────────────────────────────────────────────────
   const paint = useCallback((cx: number, cy: number) => {
     const cur = currentRef.current;
     const orig = originalRef.current;
     if (!cur || !orig) return;
     const { width, height } = cur;
-    // Subtract 0.5 so brushSize=1 → r=0.5 → only the center pixel (distance 0 < 0.25)
-    // Without this, r=1 includes ±1 neighbours (distance=1 == r²=1) → cross shape
-    const r = brushSize - 0.5;
+    const r  = brushSize - 0.5;
     const ri = Math.ceil(r);
     const r2 = r * r;
-    const x = Math.round(cx);
-    const y = Math.round(cy);
+    const x = Math.round(cx), y = Math.round(cy);
     for (let dy = -ri; dy <= ri; dy++) {
       for (let dx = -ri; dx <= ri; dx++) {
         if (dx * dx + dy * dy > r2) continue;
-        const px = x + dx;
-        const py = y + dy;
+        const px = x + dx, py = y + dy;
         if (px < 0 || py < 0 || px >= width || py >= height) continue;
         const i = (py * width + px) * 4;
         if (tool === 'erase') {
           cur.data[i + 3] = 0;
         } else {
-          cur.data[i]     = orig.data[i];
-          cur.data[i + 1] = orig.data[i + 1];
-          cur.data[i + 2] = orig.data[i + 2];
-          cur.data[i + 3] = orig.data[i + 3];
+          cur.data[i] = orig.data[i]; cur.data[i+1] = orig.data[i+1];
+          cur.data[i+2] = orig.data[i+2]; cur.data[i+3] = orig.data[i+3];
         }
       }
     }
@@ -224,19 +194,13 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
 
   const paintLine = useCallback((x0: number, y0: number, x1: number, y1: number) => {
     const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
-    for (let s = 0; s <= steps; s++) {
-      const f = s / steps;
-      paint(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f);
-    }
+    for (let s = 0; s <= steps; s++) { const f = s / steps; paint(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f); }
   }, [paint]);
 
   const canvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const c = canvasRef.current!;
     const r = c.getBoundingClientRect();
-    return {
-      x: (e.clientX - r.left) * (c.width / r.width),
-      y: (e.clientY - r.top) * (c.height / r.height),
-    };
+    return { x: (e.clientX - r.left) * (c.width / r.width), y: (e.clientY - r.top) * (c.height / r.height) };
   };
 
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -255,29 +219,22 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
     lastPt.current = p;
   };
 
-  const stopPainting = () => {
-    isPainting.current = false;
-    lastPt.current = null;
-  };
+  const stopPainting = () => { isPainting.current = false; lastPt.current = null; };
 
+  // ── Auto-remove ──────────────────────────────────────────────────────────
   const handleAutoRemove = async () => {
     pushUndo();
     setAutoStatus('…');
     try {
       const imageData = await onAutoRemove(bgThreshold, (phase, pct) => {
-        setAutoStatus(
-          phase === 'downloading'
-            ? `${t('removeBgDownloading')} ${pct ?? 0}%`
-            : t('removeBgProcessing'),
-        );
+        setAutoStatus(phase === 'downloading' ? `${t('removeBgDownloading')} ${pct ?? 0}%` : t('removeBgProcessing'));
       });
       const canvas = canvasRef.current!;
       if (imageData.width === canvas.width && imageData.height === canvas.height) {
         currentRef.current = imageData;
       } else {
         const tmp = document.createElement('canvas');
-        tmp.width = imageData.width;
-        tmp.height = imageData.height;
+        tmp.width = imageData.width; tmp.height = imageData.height;
         tmp.getContext('2d')!.putImageData(imageData, 0, 0);
         const ctx = canvas.getContext('2d')!;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -285,11 +242,8 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
         currentRef.current = ctx.getImageData(0, 0, canvas.width, canvas.height);
       }
       dirtyRef.current = true;
-    } catch {
-      // error handled upstream
-    } finally {
-      setAutoStatus(null);
-    }
+    } catch { /* upstream */ }
+    finally { setAutoStatus(null); }
   };
 
   const handleReset = () => {
@@ -306,14 +260,11 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
     setIsApplying(true);
     try {
       const blob = await new Promise<Blob>((res, rej) =>
-        canvas.toBlob(b => b ? res(b) : rej(new Error('blob_failed')), 'image/webp', 0.92),
-      );
+        canvas.toBlob(b => b ? res(b) : rej(new Error('blob_failed')), 'image/webp', 0.92));
       const name = `${imageBaseName}.webp`;
       await onApply(new File([blob], name, { type: 'image/webp' }), name);
       onClose();
-    } finally {
-      setIsApplying(false);
-    }
+    } finally { setIsApplying(false); }
   };
 
   const zoomOut = () => setZoom(z => Math.max(ZOOM_MIN, Math.round((z - ZOOM_STEP) * 100) / 100));
@@ -324,10 +275,7 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
     : {};
 
   return (
-    <div
-      className="auth-modal-overlay"
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
+    <div className="auth-modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="bg-editor-modal modal-shell">
 
         <div className="bg-editor-header">
@@ -336,7 +284,6 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
         </div>
 
         <div className="bg-editor-canvas-wrap">
-          {/* Inner wrapper: centers canvas when small, adds padding so edges are reachable when zoomed */}
           <div className="bg-editor-canvas-inner">
             <canvas
               ref={canvasRef}
@@ -349,51 +296,19 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
           </div>
         </div>
 
-        {/* Toolbar: tools | brush | threshold | auto-remove | zoom */}
         <div className="bg-editor-toolbar">
           <div className="bg-editor-tools">
-            <button
-              className={`btn-icon${tool === 'erase' ? ' active' : ''}`}
-              title={t('bgEditorErase')} disabled={busy}
-              onClick={() => setTool('erase')}
-            ><Eraser size={14} /></button>
-            <button
-              className={`btn-icon${tool === 'restore' ? ' active' : ''}`}
-              title={t('bgEditorRestore')} disabled={busy}
-              onClick={() => setTool('restore')}
-            ><Paintbrush size={14} /></button>
-            <button
-              className="btn-icon" title={t('bgEditorUndoBtn')} disabled={busy}
-              onClick={handleUndo}
-            ><Undo2 size={14} /></button>
+            <button className={`btn-icon${tool === 'erase'   ? ' active' : ''}`} title={t('bgEditorErase')}   disabled={busy} onClick={() => setTool('erase')}  ><Eraser    size={14} /></button>
+            <button className={`btn-icon${tool === 'restore' ? ' active' : ''}`} title={t('bgEditorRestore')} disabled={busy} onClick={() => setTool('restore')}><Paintbrush size={14} /></button>
+            <button className="btn-icon" title={t('bgEditorUndoBtn')} disabled={busy} onClick={handleUndo}><Undo2 size={14} /></button>
           </div>
 
-          <EditorCtrl
-            label={t('bgEditorBrushSize')}
-            min={1} max={80} step={1}
-            value={brushSize}
-            onChange={v => setBrushSize(Math.round(v))}
-            fmt={v => `${v}px`}
-          />
-
+          <EditorCtrl label={t('bgEditorBrushSize')} min={1} max={80} step={1} value={brushSize} onChange={v => setBrushSize(Math.round(v))} fmt={v => `${v}px`} />
           <div className="bg-editor-sep" />
+          <EditorCtrl label={t('bgRemoveThreshold')} min={5} max={95} step={5} value={Math.round(bgThreshold * 100)} onChange={v => setBgThreshold(v / 100)} fmt={v => `${v}%`} />
 
-          <EditorCtrl
-            label={t('bgRemoveThreshold')}
-            min={5} max={95} step={5}
-            value={Math.round(bgThreshold * 100)}
-            onChange={v => setBgThreshold(v / 100)}
-            fmt={v => `${v}%`}
-          />
-
-          <button
-            className="btn bg-editor-auto-btn"
-            disabled={busy}
-            onClick={handleAutoRemove}
-            title={t('bgEditorAutoTooltip')}
-          >
-            <Wand2 size={13} />
-            {t('bgEditorAuto')}
+          <button className="btn bg-editor-auto-btn" disabled={busy} onClick={handleAutoRemove} title={t('bgEditorAutoTooltip')}>
+            <Wand2 size={13} />{t('bgEditorAuto')}
           </button>
 
           <div className="bg-editor-zoom">

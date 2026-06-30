@@ -2821,8 +2821,8 @@ select:focus {
 .bg-editor-canvas-inner canvas {
   display: block;
   flex-shrink: 0;
-  image-rendering: pixelated;
   margin: auto;
+  image-rendering: pixelated;
 }
 
 .bg-editor-toolbar {
