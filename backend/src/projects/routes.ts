@@ -684,6 +684,28 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       applyStorageDelta(userId, { projectMediaBytes: storageDelta });
     }
 
+    // Keep derived layer-template thumbnails in sync so the template picker
+    // always reflects the latest project look after a project save.
+    const derivedTemplates = db
+      .select({ id: layerTemplates.id })
+      .from(layerTemplates)
+      .where(eq(layerTemplates.sourceProjectId, request.params.id))
+      .all();
+    for (const tpl of derivedTemplates) {
+      try {
+        const tplDir = join(config.uploadsDir, 'layer-templates', tpl.id);
+        mkdirSync(tplDir, { recursive: true });
+        const tplThumbPath = join(tplDir, 'thumbnail.jpg');
+        copyFileSync(thumbnailPath, tplThumbPath);
+        db.update(layerTemplates)
+          .set({ thumbnailPath: tplThumbPath, updatedAt: Date.now() })
+          .where(eq(layerTemplates.id, tpl.id))
+          .run();
+      } catch {
+        // Non-critical — don't fail the project thumbnail save if template sync fails
+      }
+    }
+
     return reply.send({ ok: true });
   });
 
