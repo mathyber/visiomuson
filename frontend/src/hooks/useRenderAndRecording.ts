@@ -87,6 +87,7 @@ export function useRenderAndRecording(params: Params) {
     range?: { renderStartSec?: number | null; renderEndSec?: number | null },
     fileKind: 'local' | 'recording' = 'local',
     cleanup?: () => Promise<void>,
+    exportAsGif = false,
   ) => {
     const bitrate = recordQuality === 'ultra'
       ? (QUALITY_BITRATES[exportResolution]?.ultra ?? 16_000_000)
@@ -101,8 +102,15 @@ export function useRenderAndRecording(params: Params) {
     let userOutput: { handle: FileSystemFileHandle; name: string } | null = null;
     if (isShowSaveFilePickerSupported()) {
       try {
-        const audioChannels = source instanceof AudioBuffer ? Math.min(2, source.numberOfChannels) : 2;
-        const format = await probeExportFormat(width, height, fps, bitrate, audioChannels);
+        const format = exportAsGif
+          ? 'gif'
+          : await probeExportFormat(
+              width,
+              height,
+              fps,
+              bitrate,
+              source instanceof AudioBuffer ? Math.min(2, source.numberOfChannels) : 2,
+            );
         const suggestedName = buildExportFilename(
           projectName || untitledProjectName,
           Date.now(),
@@ -143,6 +151,7 @@ export function useRenderAndRecording(params: Params) {
         height,
         fps,
         videoBitrate: bitrate,
+        exportAsGif,
         removeWatermark,
         timelineMode,
         renderStartSec: range?.renderStartSec ?? null,
@@ -175,7 +184,7 @@ export function useRenderAndRecording(params: Params) {
           }
 
           const url = URL.createObjectURL(result.blob);
-          const ext = result.mime.includes('mp4') ? 'mp4' : 'webm';
+          const ext = result.mime.includes('mp4') ? 'mp4' : result.mime.includes('gif') ? 'gif' : 'webm';
           const downloadName = buildExportFilename(
             projectName || untitledProjectName,
             Date.now(),
@@ -229,6 +238,7 @@ export function useRenderAndRecording(params: Params) {
     fps: number,
     removeWatermark: boolean,
     range?: { renderStartSec?: number | null; renderEndSec?: number | null },
+    exportAsGif = false,
   ) => {
     const am = audioManagerRef.current;
     let source: File | AudioBuffer | null = am?.getAudioBufferSnapshot() ?? null;
@@ -237,7 +247,7 @@ export function useRenderAndRecording(params: Params) {
       if (!file) return;
       source = file;
     }
-    await renderSource(source, fps, removeWatermark, range, 'local');
+    await renderSource(source, fps, removeWatermark, range, 'local', undefined, exportAsGif);
   }, [audioManagerRef, renderSource, resolveAudioFile]);
 
   const disconnectRecordingTap = useCallback(() => {

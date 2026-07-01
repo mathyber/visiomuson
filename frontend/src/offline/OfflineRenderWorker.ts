@@ -8,6 +8,7 @@ import {
   ArrayBufferTarget as Mp4BufferTarget,
   FileSystemWritableFileStreamTarget as Mp4FsTarget,
 } from 'mp4-muxer';
+import { GIFEncoder, quantize, applyPalette } from 'gifenc';
 import { getPalette } from '../visualizer/palettes.js';
 import type { BaseEffect } from '@shared/effects/BaseEffect.js';
 import { getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
@@ -97,7 +98,13 @@ type InitMsg = {
   timelineMode?: boolean;
 
   videoBitrate: number;
-  format: 'mp4' | 'webm';
+  /**
+   * `'gif'` skips the VideoEncoder/AudioEncoder/muxer pipeline entirely:
+   * frames are quantized and written with `gifenc`, the background fill is
+   * skipped (see `isGifExport` in `renderScene`) so the canvas alpha channel
+   * drives GIF transparency, and there is no audio track.
+   */
+  format: 'mp4' | 'webm' | 'gif';
   /**
    * Encoder codec string for `VideoEncoder.configure({ codec })`. Required
    * when `format === 'mp4'`. Examples: `avc1.640034`, `hvc1.1.6.L156.B0`,
@@ -169,6 +176,8 @@ let warpCanvas: OffscreenCanvas | null = null;
 let warpCtx: OffscreenCanvasRenderingContext2D | null = null;
 let watermarkCanvas: OffscreenCanvas | null = null;
 let timelineMode = false;
+/** When true, the background fill is skipped so the canvas alpha channel can drive GIF transparency. */
+let isGifExport = false;
 
 const imageBitmapCache = new Map<string, ImageBitmap>();
 const gifFrameCache = new Map<string, GifFrameData>();
@@ -363,8 +372,15 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
   pruneStatefulEffectCache(statefulEffectCache, layers);
   pruneStatefulSpectrumCache(statefulSpectrumCache, layers);
 
-  wCtx.fillStyle = toRgba(backgroundColor, bgAlpha);
-  wCtx.fillRect(0, 0, LW, lh);
+  if (isGifExport) {
+    // Leave the working canvas fully transparent instead of painting the
+    // project background — GIF's 1-bit transparency then maps cleanly onto
+    // alpha=0 pixels without any background color to key/fringe against.
+    wCtx.clearRect(0, 0, LW, lh);
+  } else {
+    wCtx.fillStyle = toRgba(backgroundColor, bgAlpha);
+    wCtx.fillRect(0, 0, LW, lh);
+  }
   const globalData = applyAudioSettings(data, globalSensitivity, globalSmoothing, globalPrevAudio ?? undefined);
   globalPrevAudio = globalData;
   for (const layer of layers) {
@@ -789,6 +805,122 @@ async function buildMuxer(
   return { muxer, setup: { kind: 'memory', webmTarget: target } };
 }
 
+// ── Shared preroll ────────────────────────────────────────────
+
+/**
+ * Warms up the analyzer state, canvas trail, and stateful effects by
+ * rendering (but not encoding) `msg.startFrame` frames. Shared by both the
+ * video (mp4/webm) and GIF pipelines. Returns false if cancelled mid-preroll.
+ */
+async function runPrerollFrames(msg: InitMsg, analyzer: StreamingAnalyzer): Promise<boolean> {
+  if (msg.startFrame > 0) {
+    self.postMessage({ type: 'phase', phase: 'preroll', total: msg.startFrame });
+    for (let absFrame = 0; absFrame < msg.startFrame; absFrame++) {
+      if (cancelled) return false;
+      const audioData = analyzer.forRenderFrame(absFrame);
+      renderScene(audioData, absFrame / fps);
+      if (absFrame % YIELD_EVERY_FRAMES === YIELD_EVERY_FRAMES - 1) {
+        const now = Date.now();
+        if (now - lastProgressPostMs >= PROGRESS_THROTTLE_MS) {
+          lastProgressPostMs = now;
+          self.postMessage({ type: 'preroll', framesPrerolled: absFrame + 1, totalPreroll: msg.startFrame });
+        }
+        await yieldMicro(0);
+      }
+    }
+    // After preroll the duplicate-mapping cursor would treat the very first
+    // encoded frame as a "duplicate" and swallow its `isBeat` if it lands in
+    // the same 30 Hz analysis bucket as the last preroll frame. Reset so the
+    // first encoded frame is treated as fresh.
+    analyzer.resetMappingCursor();
+  }
+  return !cancelled;
+}
+
+// ── GIF pipeline ─────────────────────────────────────────────
+
+/** Alpha values below this (0-255) are treated as fully transparent in the GIF's 1-bit alpha channel. */
+const GIF_ALPHA_THRESHOLD = 128;
+
+async function runGifRender(msg: InitMsg): Promise<void> {
+  await Promise.all([syncImageBitmaps(layers), syncFonts(layers)]);
+  if (cancelled) {
+    self.postMessage({ type: 'cancelled' });
+    return;
+  }
+  self.postMessage({ type: 'ready' });
+
+  const monoBuf = mixToMonoFromChannels(msg.audioLeft, msg.audioRight);
+  const audioSource: AudioSourceWindow = { mono: monoBuf, sampleRate: msg.audioSampleRate };
+  const analyzer = createStreamingAnalyzer(audioSource, fps);
+
+  if (!(await runPrerollFrames(msg, analyzer))) {
+    self.postMessage({ type: 'cancelled' });
+    return;
+  }
+
+  self.postMessage({ type: 'phase', phase: 'rendering', total: totalFrames });
+
+  const gif = GIFEncoder();
+  const delayMs = Math.max(1, Math.round(1000 / fps));
+  let framesEncoded = 0;
+
+  for (let i = 0; i < totalFrames; i++) {
+    if (cancelled) {
+      self.postMessage({ type: 'cancelled' });
+      return;
+    }
+    const absFrame = msg.startFrame + i;
+    const audioData = analyzer.forRenderFrame(absFrame);
+    renderScene(audioData, absFrame / fps);
+
+    const { data } = ctx!.getImageData(0, 0, width, height);
+    // Quantize opaque colors only (format ignores the alpha byte); pixels
+    // below the alpha threshold are remapped to a dedicated transparent
+    // index below rather than being clustered by color, so there is always
+    // exactly one transparent palette entry per frame.
+    const palette = quantize(data, 255);
+    const index = applyPalette(data, palette, 'rgb565');
+    const transparentIndex = palette.length;
+    for (let p = 0; p < index.length; p++) {
+      if (data[p * 4 + 3] < GIF_ALPHA_THRESHOLD) index[p] = transparentIndex;
+    }
+
+    gif.writeFrame(index, width, height, {
+      palette: [...palette, [0, 0, 0]],
+      transparent: true,
+      transparentIndex,
+      delay: delayMs,
+      repeat: 0,
+    });
+
+    framesEncoded++;
+    postProgress(framesEncoded, totalFrames);
+    if (i % YIELD_EVERY_FRAMES === YIELD_EVERY_FRAMES - 1) await yieldMicro(0);
+  }
+  postProgress(framesEncoded, totalFrames, /*force*/ true);
+
+  self.postMessage({ type: 'phase', phase: 'finalizing' });
+  gif.finish();
+  const bytes = gif.bytes();
+
+  if (msg.fileHandle) {
+    try {
+      const writable = await msg.fileHandle.createWritable();
+      // `gif.bytes()` always allocates a fresh, exactly-sized ArrayBuffer (via
+      // TypedArray#slice), never a SharedArrayBuffer.
+      await writable.write(bytes.buffer as ArrayBuffer);
+      await writable.close();
+    } catch (err) {
+      self.postMessage({ type: 'error', message: `File write failed: ${err}` });
+      return;
+    }
+    self.postMessage({ type: 'complete', via: 'fs', format: 'gif' });
+    return;
+  }
+  self.postMessage({ type: 'complete', via: 'memory', buffer: bytes.buffer, format: 'gif' }, { transfer: [bytes.buffer] });
+}
+
 // ── Main pipeline ────────────────────────────────────────────
 
 async function runRender(msg: InitMsg): Promise<void> {
@@ -809,6 +941,7 @@ async function runRender(msg: InitMsg): Promise<void> {
   if (ctx) ctx.imageSmoothingQuality = 'high';
   showWatermark = !msg.removeWatermark;
   timelineMode = !!msg.timelineMode;
+  isGifExport = msg.format === 'gif';
   globalPrevAudio = null;
   layerPrevAudio.clear();
   pulseCropCache.clear();
@@ -826,6 +959,11 @@ async function runRender(msg: InitMsg): Promise<void> {
       imageBitmapCache.set(p.id, p.bitmap);
       imageLoadedUrlById.set(p.id, p.url);
     }
+  }
+
+  if (msg.format === 'gif') {
+    await runGifRender(msg);
+    return;
   }
 
   const muxerCodec: 'avc' | 'hevc' | 'av1' = msg.format === 'mp4'
@@ -920,30 +1058,10 @@ async function runRender(msg: InitMsg): Promise<void> {
   const analyzer = createStreamingAnalyzer(audioSource, fps);
 
   // ── Phase 1: preroll (warmup analyzer state, canvas trail, stateful effects) ──
-  if (msg.startFrame > 0) {
-    self.postMessage({ type: 'phase', phase: 'preroll', total: msg.startFrame });
-    for (let absFrame = 0; absFrame < msg.startFrame; absFrame++) {
-      if (cancelled) {
-        await teardown(videoEncoder, audioEncoder, setup, true);
-        self.postMessage({ type: 'cancelled' });
-        return;
-      }
-      const audioData = analyzer.forRenderFrame(absFrame);
-      renderScene(audioData, absFrame / fps);
-      if (absFrame % YIELD_EVERY_FRAMES === YIELD_EVERY_FRAMES - 1) {
-        const now = Date.now();
-        if (now - lastProgressPostMs >= PROGRESS_THROTTLE_MS) {
-          lastProgressPostMs = now;
-          self.postMessage({ type: 'preroll', framesPrerolled: absFrame + 1, totalPreroll: msg.startFrame });
-        }
-        await yieldMicro(0);
-      }
-    }
-    // After preroll the duplicate-mapping cursor would treat the very first
-    // encoded frame as a "duplicate" and swallow its `isBeat` if it lands in
-    // the same 30 Hz analysis bucket as the last preroll frame. Reset so the
-    // first encoded frame is treated as fresh.
-    analyzer.resetMappingCursor();
+  if (!(await runPrerollFrames(msg, analyzer))) {
+    await teardown(videoEncoder, audioEncoder, setup, true);
+    self.postMessage({ type: 'cancelled' });
+    return;
   }
 
   // ── Phase 2: encode video frames ──

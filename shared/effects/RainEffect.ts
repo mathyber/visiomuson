@@ -42,7 +42,10 @@ function getPaletteColor(palette: string[], index: number, fallback: string): st
 function spawnDrop(width: number, height: number, rng: () => number): Drop {
   return {
     x: rng() * width,
-    y: -rng() * height - 10,
+    // Spread across the full visible height on initial spawn (like Snow) so a
+    // single static preview frame already shows drops, not an empty canvas.
+    // Respawns after hitting the ground override `y` back above the frame.
+    y: rng() * (height + 40) - 20,
     vy: VY_MIN + rng() * (VY_MAX - VY_MIN),
     hueT: rng(),
     sizeT: rng(),

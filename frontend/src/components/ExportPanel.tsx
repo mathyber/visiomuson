@@ -45,6 +45,7 @@ interface Props {
     fps: number,
     removeWatermark: boolean,
     range?: { renderStartSec?: number | null; renderEndSec?: number | null },
+    exportAsGif?: boolean,
   ) => void;
   sourceType: AudioSourceType;
   isRecording: boolean;
@@ -136,6 +137,7 @@ export default function ExportPanel({
   const [removeWatermark, setRemoveWatermark] = useState(false);
   const [rangeFrom, setRangeFrom] = useState('');
   const [rangeTo, setRangeTo] = useState('');
+  const [exportAsGif, setExportAsGif] = useState(false);
   const isLiveSource = sourceType === 'microphone' || sourceType === 'display';
   const localExportDisabled = Boolean(disabled) || localRenderState.phase === 'rendering';
   const localQualityForBitrate: Exclude<ExportQuality, 'auto'> = quality === 'auto' ? 'high' : quality;
@@ -172,7 +174,7 @@ export default function ExportPanel({
   const localEstimatedBytes = effectiveLocalDurationSec > 0
     ? estimateOutputSizeBytes(localVideoBitrate, effectiveLocalDurationSec)
     : 0;
-  const localShowLargeFileHint = !isLiveSource && localEstimatedBytes >= LOCAL_EXPORT_LARGE_FILE_BYTES;
+  const localShowLargeFileHint = !isLiveSource && !exportAsGif && localEstimatedBytes >= LOCAL_EXPORT_LARGE_FILE_BYTES;
   const localSaveAsSupported = isShowSaveFilePickerSupported();
   const localRangeErrorText = hasRangeParseError
     ? t('exportRangeInvalid')
@@ -186,6 +188,7 @@ export default function ExportPanel({
     ? localRenderState.phase === 'rendering'
     : localExportDisabled || Boolean(localRangeErrorText);
   const localBitrateHint = (() => {
+    if (exportAsGif) return 'GIF';
     const bitratePart = quality !== 'auto'
       ? getBitrateHint(resolution, quality as Exclude<ExportQuality, 'auto'>)
       : null;
@@ -221,7 +224,7 @@ export default function ExportPanel({
           {t('localExportLargeFileHint').replace('{size}', formatExportSize(localEstimatedBytes))}
         </p>
       )}
-      {webCodecsSupported && localOutputFormat === 'webm' && (
+      {webCodecsSupported && !exportAsGif && localOutputFormat === 'webm' && (
         <p className="export-hint export-hint--danger">
           {t('localExportChromiumRecommended')}
         </p>
@@ -246,6 +249,7 @@ export default function ExportPanel({
           onFpsChange={setLocalFps}
           quality={quality}
           onQualityChange={onQualityChange}
+          hideQuality={exportAsGif}
           bitrateHint={localBitrateHint}
           disabled={localExportActionDisabled}
           controlsDisabled={isRecording}
@@ -267,10 +271,14 @@ export default function ExportPanel({
             onLocalExport(localFps, removeWatermark, {
               renderStartSec: normalizedLocalRange?.startSec ?? null,
               renderEndSec: normalizedLocalRange?.endSec ?? null,
-            });
+            }, exportAsGif);
           }}
           removeWatermark={removeWatermark}
           onRemoveWatermarkChange={setRemoveWatermark}
+          showGifToggle={!isLiveSource}
+          exportAsGif={exportAsGif}
+          onExportAsGifChange={setExportAsGif}
+          gifHintText={t('exportAsGifHint')}
           phase={localPhase}
         />
       )}

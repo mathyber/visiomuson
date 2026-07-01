@@ -14,6 +14,12 @@ export interface OfflineRenderSettings {
   height: number;
   fps: number;
   videoBitrate: number;
+  /**
+   * Export as an animated GIF with a transparent background instead of
+   * mp4/webm. No audio track; the project background is skipped entirely
+   * (canvas alpha drives GIF transparency) rather than color-keyed.
+   */
+  exportAsGif?: boolean;
   removeWatermark?: boolean;
   timelineMode?: boolean;
   renderStartSec?: number | null;
@@ -88,11 +94,11 @@ export interface SaveAsResult {
  */
 export async function pickSaveLocation(
   suggestedName: string,
-  format: 'mp4' | 'webm',
+  format: 'mp4' | 'webm' | 'gif',
 ): Promise<SaveAsResult | null> {
   if (!isShowSaveFilePickerSupported()) return null;
-  const ext = format === 'mp4' ? 'mp4' : 'webm';
-  const mime = format === 'mp4' ? 'video/mp4' : 'video/webm';
+  const ext = format;
+  const mime = format === 'mp4' ? 'video/mp4' : format === 'webm' ? 'video/webm' : 'image/gif';
   try {
     const handle: FileSystemFileHandle = await (window as unknown as {
       showSaveFilePicker: (opts: {
@@ -101,7 +107,7 @@ export async function pickSaveLocation(
       }) => Promise<FileSystemFileHandle>;
     }).showSaveFilePicker({
       suggestedName,
-      types: [{ description: 'Video', accept: { [mime]: [`.${ext}`] } }],
+      types: [{ description: format === 'gif' ? 'GIF Image' : 'Video', accept: { [mime]: [`.${ext}`] } }],
     });
     return { handle, fileName: handle.name ?? suggestedName };
   } catch (err) {
@@ -478,17 +484,21 @@ async function runOfflineRender(
   const audioStartSample = Math.max(0, Math.min(resampled.length, Math.round(range.startSec * TARGET_SR)));
   const audioEndSample = Math.max(audioStartSample, Math.min(resampled.length, Math.round(range.endSec * TARGET_SR)));
 
-  // 3. Pick output codecs.
+  // 3. Pick output codecs (skipped for GIF — no VideoEncoder/muxer involved).
   const evenW = settings.width % 2 === 0 ? settings.width : settings.width - 1;
   const evenH = settings.height % 2 === 0 ? settings.height : settings.height - 1;
-  const mp4Codecs = await pickMp4ExportCodecs(
-    evenW,
-    evenH,
-    settings.fps,
-    settings.videoBitrate,
-    Math.max(1, audioChannels),
-  );
-  const exportFormat: 'mp4' | 'webm' = mp4Codecs.useMp4 ? 'mp4' : 'webm';
+  const mp4Codecs = settings.exportAsGif
+    ? ({ useMp4: false } as const)
+    : await pickMp4ExportCodecs(
+        evenW,
+        evenH,
+        settings.fps,
+        settings.videoBitrate,
+        Math.max(1, audioChannels),
+      );
+  const exportFormat: 'mp4' | 'webm' | 'gif' = settings.exportAsGif
+    ? 'gif'
+    : (mp4Codecs.useMp4 ? 'mp4' : 'webm');
 
   // 4. Pick the streaming output target.
   //
@@ -527,8 +537,9 @@ async function runOfflineRender(
 
   // Soft disk-quota check for OPFS-buffered exports. User-picked files write
   // straight to the chosen drive — the browser surfaces a real OS error there
-  // if space runs out, so we don't second-guess it.
-  if (outputMode === 'opfs') {
+  // if space runs out, so we don't second-guess it. Skipped for GIF: the
+  // bitrate-based estimate doesn't apply to the quantized frame encoder.
+  if (outputMode === 'opfs' && exportFormat !== 'gif') {
     const estimated = estimateOutputSizeBytes(settings.videoBitrate, range.endSec - range.startSec);
     const warning = await checkDiskQuota(estimated);
     if (warning) cbs.onWarning?.(warning);
@@ -589,19 +600,22 @@ async function runOfflineRender(
     cbs.onProgress({ framesEncoded, totalFrames: total, phase: currentPhase, etaSec });
   };
 
-  const completeFromBuffer = (buffer: ArrayBuffer, format: 'mp4' | 'webm') => {
-    const mime = format === 'mp4' ? 'video/mp4' : 'video/webm';
+  const mimeForFormat = (format: 'mp4' | 'webm' | 'gif') =>
+    format === 'mp4' ? 'video/mp4' : format === 'webm' ? 'video/webm' : 'image/gif';
+
+  const completeFromBuffer = (buffer: ArrayBuffer, format: 'mp4' | 'webm' | 'gif') => {
+    const mime = mimeForFormat(format);
     cbs.onComplete({ kind: 'download', blob: new Blob([buffer], { type: mime }), mime });
   };
 
-  const completeFromOpfs = async (format: 'mp4' | 'webm') => {
+  const completeFromOpfs = async (format: 'mp4' | 'webm' | 'gif') => {
     if (!opfs) {
       cbs.onError('OPFS handle missing');
       return;
     }
     try {
       const file = await opfs.handle.getFile();
-      const mime = format === 'mp4' ? 'video/mp4' : 'video/webm';
+      const mime = mimeForFormat(format);
       const blob = file.type === mime ? file : new Blob([file], { type: mime });
       cbs.onComplete({ kind: 'download', blob, mime });
       // Cleanup AFTER the user has had time to download. 5 minutes lets the
@@ -623,7 +637,7 @@ async function runOfflineRender(
       | { type: 'progress'; framesEncoded: number; totalFrames: number }
       | { type: 'preroll'; framesPrerolled: number; totalPreroll: number }
       | { type: 'warning'; message: string }
-      | { type: 'complete'; via: 'fs' | 'memory'; buffer?: ArrayBuffer; format: 'mp4' | 'webm' }
+      | { type: 'complete'; via: 'fs' | 'memory'; buffer?: ArrayBuffer; format: 'mp4' | 'webm' | 'gif' }
       | { type: 'cancelled' }
       | { type: 'error'; message: string };
 

@@ -15,6 +15,8 @@ interface Props<R extends string, F extends number, Q extends string> {
   quality: Q;
   qualityOptions?: readonly QualityOption<Q>[];
   onQualityChange: (value: Q) => void;
+  /** Hides the quality/bitrate selector — e.g. it doesn't apply to GIF export. */
+  hideQuality?: boolean;
   disabled?: boolean;
   getResolutionLabel?: (value: R) => string;
 }
@@ -29,6 +31,7 @@ export default function VideoSettingsControls<R extends string, F extends number
   quality,
   qualityOptions,
   onQualityChange,
+  hideQuality,
   disabled,
   getResolutionLabel,
 }: Props<R, F, Q>) {
@@ -73,18 +76,20 @@ export default function VideoSettingsControls<R extends string, F extends number
         </div>
       </div>
 
-      <div className="sb-ctrl-row">
-        <span className="sb-ctrl-label">{t('recordQuality')}</span>
-        <select
-          value={quality}
-          disabled={disabled}
-          onChange={(e) => onQualityChange(e.target.value as Q)}
-        >
-          {resolvedQualityOptions.map((opt) => (
-            <option key={opt.value} value={opt.value}>{opt.label}</option>
-          ))}
-        </select>
-      </div>
+      {!hideQuality && (
+        <div className="sb-ctrl-row">
+          <span className="sb-ctrl-label">{t('recordQuality')}</span>
+          <select
+            value={quality}
+            disabled={disabled}
+            onChange={(e) => onQualityChange(e.target.value as Q)}
+          >
+            {resolvedQualityOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+        </div>
+      )}
     </>
   );
 }

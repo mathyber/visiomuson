@@ -19,6 +19,7 @@ interface Props<R extends string, F extends number, Q extends string> {
   quality: Q;
   qualityOptions?: readonly QualityOption<Q>[];
   onQualityChange: (v: Q) => void;
+  hideQuality?: boolean;
   bitrateHint: string | null;
   disabled?: boolean;
   controlsDisabled?: boolean;
@@ -30,6 +31,13 @@ interface Props<R extends string, F extends number, Q extends string> {
   // Watermark
   removeWatermark: boolean;
   onRemoveWatermarkChange: (v: boolean) => void;
+
+  // Optional GIF export toggle (rendered as a peer of the watermark toggle,
+  // rather than a standalone control, so it reads as a minor extra option).
+  showGifToggle?: boolean;
+  exportAsGif?: boolean;
+  onExportAsGifChange?: (v: boolean) => void;
+  gifHintText?: string;
 
   // Optional export range
   rangeFromValue: string;
@@ -49,10 +57,11 @@ interface Props<R extends string, F extends number, Q extends string> {
 export default function RenderModePanel<R extends string, F extends number, Q extends string>({
   resolution, resolutionOptions, onResolutionChange,
   fps, fpsOptions, onFpsChange,
-  quality, qualityOptions, onQualityChange,
+  quality, qualityOptions, onQualityChange, hideQuality,
   bitrateHint, disabled, controlsDisabled,
   exportLabel, onExport,
   removeWatermark, onRemoveWatermarkChange,
+  showGifToggle, exportAsGif, onExportAsGifChange, gifHintText,
   rangeFromValue, rangeToValue, onRangeFromChange, onRangeToChange, onRangeFromBlur, onRangeToBlur, rangeErrorText, rangeHintText,
   showRange = true,
   phase,
@@ -72,6 +81,7 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
         quality={quality}
         qualityOptions={qualityOptions}
         onQualityChange={onQualityChange}
+        hideQuality={hideQuality}
         disabled={settingsDisabled}
       />
 
@@ -81,6 +91,16 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
         onChange={onRemoveWatermarkChange}
         disabled={settingsDisabled}
       />
+
+      {showGifToggle && (
+        <LabeledToggle
+          label={t('exportAsGif')}
+          checked={!!exportAsGif}
+          onChange={onExportAsGifChange!}
+          disabled={settingsDisabled}
+          hint={gifHintText}
+        />
+      )}
 
       {showRange && (
         <div className="export-range-grid">
