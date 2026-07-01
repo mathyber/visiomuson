@@ -8,19 +8,19 @@
 `waveform`, `neongrid`, `hypnovortex`, `colorsmoke`, `fire`, `tunnelribbons`, `audiofields`,
 `aurorabloom`, `neonorbital`, `heartpulse`, `pulsehalo`, `beatgradientmirror`, `paletteblink`,
 `snow`, `randomshapes`, `laserfan`, `laserbeams`, `prismcurtain`, `mandala`, `lightning`, `clouds`,
-`rain`, `shockwave`.
+`rain`, `shockwave`, `glitch`.
 
 ## Кандидаты
 
-1. **Glitch / VHS / RGB-split** — цифровой шум, сдвиг каналов, для glitch-hop/electronic.
-2. **Fireworks / confetti burst** — частицы, разлетающиеся на бит, для праздничных/поп треков.
-3. **Strobe / flash** — полноэкранная вспышка на дроп, "клубный" эффект.
-4. **Starfield / warp** — звёзды, летящие на камеру (synthwave/ambient).
-5. **Kaleidoscope** — зеркальное дробление изображения/генеративной сцены.
+1. **Fireworks / confetti burst** — частицы, разлетающиеся на бит, для праздничных/поп треков.
+2. **Strobe / flash** — полноэкранная вспышка на дроп, "клубный" эффект.
+3. **Starfield / warp** — звёзды, летящие на камеру (synthwave/ambient).
+4. **Kaleidoscope** — зеркальное дробление изображения/генеративной сцены.
 
 ## Реализовано
 
 - **Rain** (`rain`, `shared/effects/RainEffect.ts`) — косые падающие капли (слант управляется treble/energy аудио + crossing-детекторы), всплески у нижней границы слоя с разлетающимися брызгами.
 - **Shockwave** (`shockwave`, `shared/effects/ShockwaveEffect.ts`) — концентрические кольца-разряды, расходящиеся от центра на каждый rising-edge crossing-детектора (несколько колец со сдвигом по времени `staggerSec`), плюс короткая вспышка в центре.
+- **Glitch / VHS** (`glitch`, `shared/effects/GlitchEffect.ts`) — рваные цветные полосы с хроматической аберрацией (красный/голубой фринж по краям), сканлайны и мерцающий чёрно-белый статик-шум; полосы фонового уровня спавнятся постоянно + резкий всплеск на crossing-хитах. Задуман как оверлейный слой (сверху композиции с blend mode типа `screen`/`difference`), а не самостоятельная сцена.
 
 > Отклонено: `GradientFlip` (переворот вертикального градиента палитры на бас-кик) — признан переломанным аналогом уже существующего "зеркального градиента" (`beatgradientmirror`), файл удалён.
