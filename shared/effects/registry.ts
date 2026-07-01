@@ -26,6 +26,7 @@ import { mandalaEffectDefinition } from './MandalaEffect.js';
 import { lightningEffectDefinition } from './LightningEffect.js';
 import { cloudsEffectDefinition } from './CloudsEffect.js';
 import { rainEffectDefinition } from './RainEffect.js';
+import { shockwaveEffectDefinition } from './ShockwaveEffect.js';
 export type { Bias, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -71,6 +72,7 @@ export const EFFECT_REGISTRY = reg({
   lightning: lightningEffectDefinition,
   clouds: cloudsEffectDefinition,
   rain: rainEffectDefinition,
+  shockwave: shockwaveEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
