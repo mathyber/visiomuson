@@ -280,7 +280,9 @@ function renderFrame(): void {
       renderCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
       renderCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
     }
-    applyLayerTransform(renderCtx as unknown as Ctx2D, layer, lw, lh, latestCurrentTime);
+    if (!warpActive) {
+      applyLayerTransform(renderCtx as unknown as Ctx2D, layer, lw, lh, latestCurrentTime);
+    }
 
     const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
     const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
@@ -458,6 +460,7 @@ function renderFrame(): void {
         targetCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
         targetCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
       }
+      applyLayerTransform(targetCtx as unknown as Ctx2D, layer, lw, lh, latestCurrentTime);
       if (pulseAfterWarp) {
         const pulseScale = computePulseScale(layerAudioData, layer.pulseIntensity ?? 0.3, true);
         if (pulseScale !== 1) {
