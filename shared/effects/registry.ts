@@ -25,6 +25,7 @@ import { prismCurtainEffectDefinition } from './PrismCurtainEffect.js';
 import { mandalaEffectDefinition } from './MandalaEffect.js';
 import { lightningEffectDefinition } from './LightningEffect.js';
 import { cloudsEffectDefinition } from './CloudsEffect.js';
+import { rainEffectDefinition } from './RainEffect.js';
 export type { Bias, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -69,6 +70,7 @@ export const EFFECT_REGISTRY = reg({
   mandala: mandalaEffectDefinition,
   lightning: lightningEffectDefinition,
   clouds: cloudsEffectDefinition,
+  rain: rainEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
