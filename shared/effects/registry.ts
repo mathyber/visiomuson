@@ -30,6 +30,7 @@ import { shockwaveEffectDefinition } from './ShockwaveEffect.js';
 import { glitchEffectDefinition } from './GlitchEffect.js';
 import { starfieldEffectDefinition } from './StarfieldEffect.js';
 import { flyingRibbonsEffectDefinition } from './FlyingRibbonsEffect.js';
+import { fireworksEffectDefinition } from './FireworksEffect.js';
 export type { Bias, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -79,6 +80,7 @@ export const EFFECT_REGISTRY = reg({
   glitch: glitchEffectDefinition,
   starfield: starfieldEffectDefinition,
   flyingribbons: flyingRibbonsEffectDefinition,
+  fireworks: fireworksEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
