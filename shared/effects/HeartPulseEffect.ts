@@ -396,6 +396,7 @@ export const heartPulseDefinition = {
   ctor: HeartPulseEffect,
   icon: '♥',
   label: { en: 'Heart Pulse', ru: 'Пульс сердца' },
+  category: 'beat',
   audioBias: { bassBoost: 1.6, trebleBoost: 0.25, speed: 1.0 },
   usesSpectrum: true,
   spectrumCommonDefaults: {

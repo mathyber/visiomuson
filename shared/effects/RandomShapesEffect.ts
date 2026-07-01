@@ -317,6 +317,7 @@ export const randomShapesEffectDefinition = {
     en: 'Random Shapes',
     ru: 'Случайные фигуры',
   },
+  category: 'geometry',
   audioBias: {
     bassBoost: 1.05,
     trebleBoost: 1.0,

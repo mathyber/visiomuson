@@ -219,6 +219,7 @@ export const laserFanEffectDefinition = {
   ctor: LaserFanEffect,
   icon: '✦',
   label: { en: 'Laser Fan', ru: 'Лучевой веер' },
+  category: 'light',
   audioBias: { bassBoost: 1.15, trebleBoost: 1.05, speed: 1.05 },
   stateful: true,
   usesSpectrum: true,

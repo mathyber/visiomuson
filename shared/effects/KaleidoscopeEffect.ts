@@ -229,6 +229,7 @@ export const kaleidoscopeEffectDefinition = {
   ctor: KaleidoscopeEffect,
   icon: '◆',
   label: { en: 'Kaleidoscope', ru: 'Калейдоскоп' },
+  category: 'geometry',
   audioBias: { bassBoost: 1.0, trebleBoost: 1.1, speed: 0.9 },
   stateful: true,
   params: {

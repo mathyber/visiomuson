@@ -287,6 +287,7 @@ export const auroraBloomEffectDefinition = {
   ctor: AuroraBloom,
   icon: '✶',
   label: { en: 'Aurora Bloom', ru: 'Aurora Bloom' },
+  category: 'light',
   audioBias: { bassBoost: 0.7, trebleBoost: 1.1, speed: 0.7 },
   stateful: true,
 } satisfies EffectDefinition;

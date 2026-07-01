@@ -75,6 +75,10 @@ interface Props<T extends string> {
   isSecondaryItem?: (item: T) => boolean;
   secondarySectionTitle?: string;
   sensitivity?: number;
+  /** When provided, primary items are grouped into labeled sections instead of one flat grid. */
+  getCategory?: (item: T) => string | undefined;
+  categoryOrder?: string[];
+  categoryLabel?: (key: string) => string;
 }
 
 export default function VisualPickerModal<T extends string>({
@@ -91,6 +95,9 @@ export default function VisualPickerModal<T extends string>({
   isSecondaryItem,
   secondarySectionTitle,
   sensitivity,
+  getCategory,
+  categoryOrder,
+  categoryLabel,
 }: Props<T>) {
   const palette = useMemo(
     () => paletteName === 'custom' && customPalette?.length ? customPalette : getPalette(paletteName),
@@ -111,6 +118,22 @@ export default function VisualPickerModal<T extends string>({
     () => items.filter((item) => isSecondaryItem?.(item) ?? false),
     [items, isSecondaryItem],
   );
+
+  const primaryGroups = useMemo(() => {
+    if (!getCategory) return null;
+    const buckets = new Map<string, T[]>();
+    for (const item of primaryItems) {
+      const key = getCategory(item) ?? '';
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key)!.push(item);
+    }
+    const order = categoryOrder ?? [];
+    const orderedKeys = [
+      ...order.filter((key) => buckets.has(key)),
+      ...[...buckets.keys()].filter((key) => !order.includes(key)),
+    ];
+    return orderedKeys.map((key) => ({ key, items: buckets.get(key)! }));
+  }, [primaryItems, getCategory, categoryOrder]);
 
   const renderCards = (list: T[]) => list.map((item) => (
     <PickerCard
@@ -134,9 +157,22 @@ export default function VisualPickerModal<T extends string>({
           <button className="effect-picker-close" onClick={onClose}><X size={16} /></button>
         </div>
         <div className="effect-picker-content">
-          <div className="effect-picker-grid">
-            {renderCards(primaryItems)}
-          </div>
+          {primaryGroups ? (
+            primaryGroups.map(({ key, items: groupItems }) => (
+              <div key={key || '__uncategorized'} className="effect-picker-category">
+                {key && categoryLabel && (
+                  <div className="effect-picker-section-title">{categoryLabel(key)}</div>
+                )}
+                <div className="effect-picker-grid">
+                  {renderCards(groupItems)}
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="effect-picker-grid">
+              {renderCards(primaryItems)}
+            </div>
+          )}
           {secondaryItems.length > 0 && (
             <div className="effect-picker-secondary">
               <div className="effect-picker-section-title">{secondarySectionTitle ?? 'Admin'}</div>

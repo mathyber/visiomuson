@@ -1,4 +1,10 @@
-import { createEffectInstance, type EffectName } from '@shared/effects/registry.js';
+import {
+  createEffectInstance,
+  EFFECT_CATEGORY_LABELS,
+  EFFECT_CATEGORY_ORDER,
+  getEffectCategory,
+  type EffectName,
+} from '@shared/effects/registry.js';
 import { useT } from '../i18n/index.js';
 import type { EffectLayerPreviewData } from './Sidebar.js';
 import VisualPickerModal from './VisualPickerModal.js';
@@ -37,6 +43,9 @@ export default function EffectPickerModal({
       createRenderer={(name) => createEffectInstance(name, `effect-picker:${String(name)}`)}
       isSecondaryItem={(name) => effectLayerPreviewData[name].adminOnly === true}
       secondarySectionTitle={lang === 'ru' ? 'Админские эффекты' : 'Admin effects'}
+      getCategory={(name) => getEffectCategory(name)}
+      categoryOrder={EFFECT_CATEGORY_ORDER}
+      categoryLabel={(key) => EFFECT_CATEGORY_LABELS[key as keyof typeof EFFECT_CATEGORY_LABELS]?.[lang] ?? key}
     />
   );
 }

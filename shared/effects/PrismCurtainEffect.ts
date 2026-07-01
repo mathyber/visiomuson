@@ -250,6 +250,7 @@ export const prismCurtainEffectDefinition = {
   ctor: PrismCurtainEffect,
   icon: '~',
   label: { en: 'Prism Curtain', ru: 'Призматическая завеса' },
+  category: 'light',
   audioBias: { bassBoost: 0.85, trebleBoost: 1.15, speed: 0.8 },
   stateful: true,
   usesSpectrum: true,

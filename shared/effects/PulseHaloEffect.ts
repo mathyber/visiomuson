@@ -599,6 +599,7 @@ export const pulseHaloEffectDefinition = {
   ctor: PulseHaloEffect,
   icon: '◉',
   label: { en: 'Pulse Halo', ru: 'Пульс-хало' },
+  category: 'light',
   audioBias: { bassBoost: 1.3, trebleBoost: 0.95, speed: 0.8 },
   stateful: true,
   usesSpectrum: true,

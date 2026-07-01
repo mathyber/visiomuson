@@ -273,6 +273,7 @@ export const colorSmokeEffectDefinition = {
   ctor: ColorSmokeEffect,
   icon: '💨',
   label: { en: 'Color Glints', ru: 'Цветные блики' },
+  category: 'particles',
   audioBias: { bassBoost: 0.7, trebleBoost: 0.3, speed: 0.6 },
   stateful: true,
   params: {

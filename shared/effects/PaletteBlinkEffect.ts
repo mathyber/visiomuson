@@ -189,6 +189,7 @@ export const paletteBlinkEffectDefinition = {
     en: 'Palette Blink',
     ru: 'Цветовое мигание',
   },
+  category: 'beat',
   audioBias: {
     bassBoost: 1.2,
     trebleBoost: 1.0,

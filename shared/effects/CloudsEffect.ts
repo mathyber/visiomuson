@@ -180,6 +180,7 @@ export const cloudsEffectDefinition = {
   ctor: CloudsEffect,
   icon: '☁',
   label: { en: 'Clouds', ru: 'Тучи' },
+  category: 'particles',
   audioBias: { bassBoost: 1.0, trebleBoost: 0, speed: 0.3 },
   stateful: true,
   params: {

@@ -13,7 +13,7 @@ import { auroraBloomEffectDefinition } from './AuroraBloom.js';
 import { neonOrbitalEffectDefinition } from './NeonOrbitalEffect.js';
 import { heartPulseDefinition } from './HeartPulseEffect.js';
 import { pulseHaloEffectDefinition } from './PulseHaloEffect.js';
-import type { EffectDefinition, ParamSchema } from './definitions.js';
+import type { EffectDefinition, EffectCategory, L10n, ParamSchema } from './definitions.js';
 import { crossingGradientMirrorEffectDefinition } from './CrossingGradientMirrorEffect.js';
 import { getSpectrumCommonDefaults, SPECTRUM_COMMON_SCHEMA, type SpectrumCommonSettings } from '../spectrum/common.js';
 import { paletteBlinkEffectDefinition } from './PaletteBlinkEffect.js';
@@ -32,7 +32,7 @@ import { starfieldEffectDefinition } from './StarfieldEffect.js';
 import { flyingRibbonsEffectDefinition } from './FlyingRibbonsEffect.js';
 import { fireworksEffectDefinition } from './FireworksEffect.js';
 import { kaleidoscopeEffectDefinition } from './KaleidoscopeEffect.js';
-export type { Bias, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
+export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
  * Single source of truth for all effects.
@@ -94,6 +94,25 @@ export const effectNames = Object.keys(EFFECT_REGISTRY) as EffectName[];
 export function getEffectNamesForRole(role: 'user' | 'admin' | null | undefined): EffectName[] {
   if (role === 'admin') return [...effectNames];
   return effectNames.filter((name) => !EFFECT_REGISTRY[name].adminOnly);
+}
+
+/** Display order for category sections in the effect picker. */
+export const EFFECT_CATEGORY_ORDER: EffectCategory[] = [
+  'spectrum', 'geometry', 'particles', 'light', 'beat', 'perspective', 'overlay',
+];
+
+export const EFFECT_CATEGORY_LABELS: Record<EffectCategory, L10n> = {
+  spectrum: { en: 'Spectrum & Waveform', ru: 'Спектр и форма волны' },
+  geometry: { en: 'Geometry & Patterns', ru: 'Геометрия и паттерны' },
+  particles: { en: 'Particles & Weather', ru: 'Частицы и погода' },
+  light: { en: 'Light & Lasers', ru: 'Свет и лазеры' },
+  beat: { en: 'Beat Flashes', ru: 'Бит-вспышки' },
+  perspective: { en: 'Space & Perspective', ru: 'Космос и перспектива' },
+  overlay: { en: 'Overlays', ru: 'Оверлеи' },
+};
+
+export function getEffectCategory(name: EffectName): EffectCategory | undefined {
+  return EFFECT_REGISTRY[name].category;
 }
 
 /** Effects with internal state that need local export preroll. */

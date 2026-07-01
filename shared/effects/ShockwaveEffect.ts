@@ -182,6 +182,7 @@ export const shockwaveEffectDefinition = {
   ctor: ShockwaveEffect,
   icon: '◎',
   label: { en: 'Shockwave', ru: 'Ударная волна' },
+  category: 'beat',
   audioBias: { bassBoost: 1.4, trebleBoost: 0.6, speed: 1.0 },
   stateful: true,
   params: {

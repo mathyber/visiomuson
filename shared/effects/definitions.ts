@@ -20,11 +20,15 @@ export type ParamDef =
 
 export type ParamSchema = Record<string, ParamDef>;
 
+/** Groups effects in the picker UI. Admin-only effects don't need one — they render in their own section regardless. */
+export type EffectCategory = 'spectrum' | 'geometry' | 'particles' | 'light' | 'beat' | 'perspective' | 'overlay';
+
 export type EffectDefinition = {
   ctor: new () => BaseEffect;
   icon: string;
   label: L10n;
   audioBias: Bias;
+  category?: EffectCategory;
   adminOnly?: true;
   stateful?: true;
   usesSpectrum?: true;

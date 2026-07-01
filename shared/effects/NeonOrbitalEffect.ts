@@ -191,6 +191,7 @@ export const neonOrbitalEffectDefinition = {
   ctor: NeonOrbitalEffect,
   icon: '⬭',
   label: { en: 'Neon Orbital', ru: 'Неон-орбита' },
+  category: 'geometry',
   audioBias: { bassBoost: 1.3, trebleBoost: 0.5, speed: 0.6 },
   stateful: true,
   params: {

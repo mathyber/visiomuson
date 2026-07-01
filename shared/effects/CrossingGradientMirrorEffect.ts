@@ -91,6 +91,7 @@ export const crossingGradientMirrorEffectDefinition = {
     en: 'Gradient Mirror',
     ru: 'Зеркальный градиент',
   },
+  category: 'beat',
   audioBias: {
     bassBoost: 1.0,
     trebleBoost: 1.0,

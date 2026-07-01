@@ -197,6 +197,7 @@ export const mandalaEffectDefinition = {
   ctor: MandalaEffect,
   icon: '❋',
   label: { en: 'Mandala', ru: 'Мандала' },
+  category: 'geometry',
   audioBias: { bassBoost: 1.05, trebleBoost: 0.95, speed: 0.75 },
   stateful: true,
   usesSpectrum: true,
