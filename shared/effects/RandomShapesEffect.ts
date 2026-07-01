@@ -30,14 +30,17 @@ function clampDt(dt: number): number {
 }
 
 /**
- * Scale user-facing size sliders by render height to keep portrait scenes
- * from looking undersized compared to landscape.
+ * Scale user-facing size sliders by the shorter frame dimension so shapes
+ * keep the same apparent size regardless of aspect ratio (16:9, 9:16, 1:1, ...).
  *
- * Baseline: 1080p height => factor 1.
+ * Baseline: 1080p height (16:9 reference) => factor 1.
  */
-function shapeSizeScale(height: number): number {
-  const h = Number.isFinite(height) ? Math.max(1, height) : 1080;
-  return Math.max(0.7, Math.min(2.5, Math.sqrt(h / 1080)));
+function shapeSizeScale(width: number, height: number): number {
+  const dim = Math.min(
+    Number.isFinite(width) ? width : 1920,
+    Number.isFinite(height) ? height : 1080,
+  );
+  return Math.max(1e-3, dim) / 1080;
 }
 
 function toShapeMode(value: unknown): ShapeKind | 'mixed' {
@@ -128,7 +131,7 @@ export class RandomShapesEffect extends BaseEffect {
     if (width < 2 || height < 2 || paletteLen < 1) return;
 
     const { minSize, maxSize, minLifeSec, maxLifeSec } = this.readParams(params);
-    const scale = shapeSizeScale(height);
+    const scale = shapeSizeScale(width, height);
     const minPx = Math.max(2, minSize * scale);
     const maxPx = Math.max(minPx, maxSize * scale);
     const s = minPx + this.rand() * (maxPx - minPx);

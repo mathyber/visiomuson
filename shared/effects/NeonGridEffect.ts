@@ -16,8 +16,8 @@ export class NeonGridEffect extends BaseEffect {
     params: EffectParams = {},
   ): void {
     const { active: crossingActive } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
-    const cellSize = width / 16;
-    const cols = 16;
+    const cellSize = Math.min(width, height) / 16;
+    const cols = Math.max(1, Math.round(width / cellSize));
     const rows = Math.max(1, Math.round(height / cellSize));
 
     const cellW = width / cols;

@@ -111,7 +111,7 @@ export class RainEffect extends BaseEffect {
     );
 
     const dt = clamp(typeof data.deltaTime === 'number' ? data.deltaTime : 1 / 60, 0.0005, 0.12);
-    const heightScale = height / 1080;
+    const scale = Math.min(width, height) / 1080;
     const rng = this.rng.bind(this);
 
     const windTarget = clamp(
@@ -129,8 +129,8 @@ export class RainEffect extends BaseEffect {
 
     for (const d of this.drops) {
       const vx = this.windTilt * d.vy * 0.45;
-      d.x += vx * heightScale * dt * fallSpeed;
-      d.y += d.vy * heightScale * dt * fallSpeed;
+      d.x += vx * scale * dt * fallSpeed;
+      d.y += d.vy * scale * dt * fallSpeed;
 
       if (d.y > height) {
         if (splashesEnabled) {
@@ -221,7 +221,7 @@ export class RainEffect extends BaseEffect {
 
     const dropLength = typeof params.dropLength === 'number' ? params.dropLength : 22;
     const glowOnHits = typeof params.glowOnHits === 'boolean' ? params.glowOnHits : true;
-    const heightScale = height / 1080;
+    const scale = Math.min(width, height) / 1080;
     const glowAmt = glowOnHits ? clamp01(this.glowPulse) : 0;
     const fallbackColor = '#bcdcff';
 
@@ -233,7 +233,7 @@ export class RainEffect extends BaseEffect {
       const d = this.drops[i]!;
       const speedNorm = clamp01((d.vy - VY_MIN) / (VY_MAX - VY_MIN));
       const color = getPaletteColor(palette, Math.floor(d.hueT * palette.length), fallbackColor);
-      const len = dropLength * (0.45 + speedNorm * 0.55 + d.sizeT * 0.5) * heightScale;
+      const len = dropLength * (0.45 + speedNorm * 0.55 + d.sizeT * 0.5) * scale;
       const vx = this.windTilt * d.vy * 0.45;
       const mag = Math.hypot(vx, d.vy) || 1;
       const dirX = vx / mag;
@@ -258,23 +258,23 @@ export class RainEffect extends BaseEffect {
     for (const s of this.splashes) {
       const color = getPaletteColor(palette, Math.floor(s.hueT * palette.length), fallbackColor);
       const ease = 1 - Math.pow(1 - s.phase, 2);
-      const ringRx = (6 + s.strength * 22) * heightScale * ease;
+      const ringRx = (6 + s.strength * 22) * scale * ease;
       const ringRy = ringRx * 0.3;
       const ringAlpha = s.strength * (1 - s.phase) * 0.7;
 
       ctx.beginPath();
       ctx.ellipse(s.x, height, ringRx, ringRy, 0, Math.PI, Math.PI * 2);
       ctx.strokeStyle = toRgba(color, ringAlpha);
-      ctx.lineWidth = 1.4 * heightScale;
+      ctx.lineWidth = 1.4 * scale;
       ctx.stroke();
 
-      const flickRise = 18 * s.strength * heightScale;
+      const flickRise = 18 * s.strength * scale;
       for (const angle of s.flicks) {
         const t = s.phase;
         const upY = -flickRise * 4 * t * (1 - t);
         const spreadX = Math.sin(angle) * flickRise * 1.6 * t;
         ctx.beginPath();
-        ctx.arc(s.x + spreadX, height + upY, 1.1 * heightScale, 0, Math.PI * 2);
+        ctx.arc(s.x + spreadX, height + upY, 1.1 * scale, 0, Math.PI * 2);
         ctx.fillStyle = toRgba(color, (1 - t) * s.strength * 0.8);
         ctx.fill();
       }

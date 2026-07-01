@@ -75,6 +75,7 @@ export class FireworksEffect extends BaseEffect {
 
   private spawnBurst(p: ReturnType<FireworksEffect['resolveParams']>, width: number, height: number, strength: number): void {
     const rng = this.rng.bind(this);
+    const scale = Math.min(width, height) / 1080;
     const originX = width * (0.2 + rng() * 0.6);
     const originY = height * (0.15 + rng() * 0.35);
     const spreadRad = (p.spreadDeg * Math.PI) / 180;
@@ -84,7 +85,7 @@ export class FireworksEffect extends BaseEffect {
     for (let i = 0; i < p.burstCount; i++) {
       const isConfetti = rng() < p.confettiRatio;
       const angle = -Math.PI / 2 + (rng() - 0.5) * spreadRad;
-      const speed = BASE_SPEED * speedScale * (0.4 + rng() * 0.6) * (isConfetti ? 0.55 : 1);
+      const speed = BASE_SPEED * scale * speedScale * (0.4 + rng() * 0.6) * (isConfetti ? 0.55 : 1);
 
       this.particles.push({
         x: originX,
@@ -115,8 +116,8 @@ export class FireworksEffect extends BaseEffect {
     if (active && !this.prevActive) this.spawnBurst(p, width, height, clamp01(level));
     this.prevActive = active;
 
-    const heightScale = height / 1080;
-    const gravityAccel = GRAVITY_BASE * p.gravity * heightScale;
+    const scale = Math.min(width, height) / 1080;
+    const gravityAccel = GRAVITY_BASE * p.gravity * scale;
     const sparkDrag = Math.pow(SPARK_DRAG_PER_SEC, dt);
     const confettiDrag = Math.pow(CONFETTI_DRAG_PER_SEC, dt);
 
@@ -135,7 +136,7 @@ export class FireworksEffect extends BaseEffect {
       particle.vy *= drag;
 
       particle.swayPhase += particle.swaySpeed * dt;
-      const swayPx = isConfetti ? Math.sin(particle.swayPhase) * 26 * heightScale * dt : 0;
+      const swayPx = isConfetti ? Math.sin(particle.swayPhase) * 26 * scale * dt : 0;
 
       particle.x += particle.vx * dt + swayPx;
       particle.y += particle.vy * dt;
@@ -200,7 +201,7 @@ export class FireworksEffect extends BaseEffect {
 
     if (this.particles.length === 0) return;
 
-    const heightScale = height / 1080;
+    const scale = Math.min(width, height) / 1080;
     const fallback = '#ffd166';
 
     ctx.save();
@@ -213,9 +214,9 @@ export class FireworksEffect extends BaseEffect {
 
       if (particle.shape === 0) {
         ctx.globalCompositeOperation = 'lighter';
-        const size = particle.size * heightScale * (0.6 + fade * 0.4);
+        const size = particle.size * scale * (0.6 + fade * 0.4);
         const speed = Math.hypot(particle.vx, particle.vy);
-        const trailLen = Math.min(28, speed * 0.02) * heightScale;
+        const trailLen = Math.min(28, speed * 0.02) * scale;
         const dirX = speed > 1 ? particle.vx / speed : 0;
         const dirY = speed > 1 ? particle.vy / speed : -1;
         const tailX = particle.x - dirX * trailLen;
@@ -240,7 +241,7 @@ export class FireworksEffect extends BaseEffect {
         ctx.stroke();
       } else {
         ctx.globalCompositeOperation = 'source-over';
-        const w = particle.size * heightScale;
+        const w = particle.size * scale;
         const h = w * 1.6;
         ctx.save();
         ctx.translate(particle.x, particle.y);

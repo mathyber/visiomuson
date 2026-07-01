@@ -25,8 +25,16 @@ const BAR_LIFE_MIN = 0.05;
 const BAR_LIFE_MAX = 0.2;
 const BAND_H_MIN = 0.006;
 const BAND_H_MAX = 0.035;
-const NOISE_W = 160;
-const NOISE_H = 90;
+// Noise cells sized off the current aspect ratio (target ~160 cells along the longer
+// edge) so grain stays square instead of stretching into rectangles in portrait frames.
+const NOISE_CELL_TARGET = 160;
+
+function noiseDims(width: number, height: number): { w: number; h: number } {
+  const aspect = width / Math.max(1, height);
+  return aspect >= 1
+    ? { w: NOISE_CELL_TARGET, h: Math.max(1, Math.round(NOISE_CELL_TARGET / aspect)) }
+    : { w: Math.max(1, Math.round(NOISE_CELL_TARGET * aspect)), h: NOISE_CELL_TARGET };
+}
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
@@ -73,6 +81,8 @@ export class GlitchEffect extends BaseEffect {
   private prevActive = false;
   private shockAmt = 0;
   private noiseCanvas: CanvasLike | null = null;
+  private noiseW = 0;
+  private noiseH = 0;
 
   private rng(): number {
     return Math.random();
@@ -166,10 +176,15 @@ export class GlitchEffect extends BaseEffect {
   }
 
   private drawNoise(ctx: Ctx2D, width: number, height: number, amount: number): void {
-    if (!this.noiseCanvas) this.noiseCanvas = createOffscreenCanvas(NOISE_W, NOISE_H);
+    const { w: nw, h: nh } = noiseDims(width, height);
+    if (!this.noiseCanvas || this.noiseW !== nw || this.noiseH !== nh) {
+      this.noiseCanvas = createOffscreenCanvas(nw, nh);
+      this.noiseW = nw;
+      this.noiseH = nh;
+    }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const nctx = this.noiseCanvas.getContext('2d') as any;
-    const imageData = nctx.createImageData(NOISE_W, NOISE_H);
+    const imageData = nctx.createImageData(nw, nh);
     const data = imageData.data;
     for (let i = 0; i < data.length; i += 4) {
       const v = Math.random() < 0.5 ? 0 : 255;
@@ -210,7 +225,7 @@ export class GlitchEffect extends BaseEffect {
         if (env < 0.02) continue;
 
         const y0 = bar.yFrac * height;
-        const bandH = Math.max(1, bar.hFrac * height);
+        const bandH = Math.max(1, bar.hFrac * Math.min(width, height));
         const color = getPaletteColor(palette, bar.colorSeed, fallback);
         const coreAlpha = 0.5 * env;
         const fringeAlpha = 0.4 * env;
@@ -233,7 +248,7 @@ export class GlitchEffect extends BaseEffect {
 
     if (p.scanlineOpacity > 0.005) {
       ctx.globalCompositeOperation = 'source-over';
-      const spacingPx = Math.max(2, p.scanlineSpacing * (height / 1080));
+      const spacingPx = Math.max(2, p.scanlineSpacing * (Math.min(width, height) / 1080));
       ctx.strokeStyle = toRgba('#000000', p.scanlineOpacity);
       ctx.lineWidth = 1;
       ctx.beginPath();

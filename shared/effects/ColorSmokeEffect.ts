@@ -68,10 +68,11 @@ export class ColorSmokeEffect extends BaseEffect {
 
   private initParticles(width: number, height: number, palette: string[]): void {
     const colorCount = Math.max(1, palette.length);
+    const scale = Math.min(width, height) / 1080;
     this.particles = Array.from({ length: 18 }).map(() => ({
       x: this.rand() * width,
       y: this.rand() * height,
-      r: 80 + this.rand() * 120,
+      r: (80 + this.rand() * 120) * scale,
       vx: (this.rand() - 0.5) * 0.3,
       vy: (this.rand() - 0.5) * 0.3,
       colorIndex: Math.floor(this.rand() * colorCount),

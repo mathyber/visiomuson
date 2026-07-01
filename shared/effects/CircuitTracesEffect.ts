@@ -19,11 +19,20 @@ type Trace = {
   phase: number; // 0..1, current pulse position along the trace
 };
 
-const GRID_COLS = 16;
-const GRID_ROWS = 9;
+const GRID_ROWS = 9; // baseline vertical granularity; columns adapt to aspect so cells stay square
 const BASE_RATE = 5; // grid cells/sec traversal speed at pulseSpeed=1, no audio boost
 const TRAIL_FRAC = 0.05;
 const PAD_SIZE_PX = 3.2;
+const DEFAULT_SEED = 7331;
+
+function toUint32(value: number): number {
+  return Math.floor(value) >>> 0;
+}
+
+/** Column count that keeps grid cells square for the current frame aspect ratio. */
+function gridCols(width: number, height: number): number {
+  return Math.max(4, Math.round(GRID_ROWS * (width / Math.max(1, height))));
+}
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
@@ -59,8 +68,8 @@ function finalizeTrace(points: Point[], colorSeed: number, phase: number): Trace
   return { points, segLengths, totalLength: Math.max(1, totalLength), colorSeed, phase };
 }
 
-function spawnTrace(rng: () => number): Trace {
-  let gx = Math.floor(rng() * GRID_COLS);
+function spawnTrace(rng: () => number, cols: number): Trace {
+  let gx = Math.floor(rng() * cols);
   let gy = 1 + Math.floor(rng() * (GRID_ROWS - 2));
   const points: Point[] = [{ gx, gy }];
   const stepCount = 5 + Math.floor(rng() * 7);
@@ -70,8 +79,8 @@ function spawnTrace(rng: () => number): Trace {
     const dirs = [0, 1, 2, 3].filter((d) => d !== oppositeDir(lastDir));
     const dir = dirs[Math.floor(rng() * dirs.length)];
     const stepLen = 1 + Math.floor(rng() * 3);
-    if (dir === 0) gx = clamp(gx + stepLen, 0, GRID_COLS);
-    else if (dir === 1) gx = clamp(gx - stepLen, 0, GRID_COLS);
+    if (dir === 0) gx = clamp(gx + stepLen, 0, cols);
+    else if (dir === 1) gx = clamp(gx - stepLen, 0, cols);
     else if (dir === 2) gy = clamp(gy + stepLen, 0, GRID_ROWS);
     else gy = clamp(gy - stepLen, 0, GRID_ROWS);
 
@@ -122,9 +131,34 @@ export class CircuitTracesEffect extends BaseEffect {
   private traces: Trace[] = [];
   private prevActive = false;
   private pulse = 0; // decaying crossing-triggered "power surge", 0..1
+  /** Column count the current traces were generated for — if this changes (aspect ratio
+   * change) the stored grid coordinates would be reinterpreted onto a different-shaped
+   * grid, leaving the pattern confined to a corner. Regenerate instead. */
+  private lastCols = 0;
 
-  private rng(): number {
-    return Math.random();
+  private seed = toUint32(DEFAULT_SEED);
+  private rng = this.seed;
+
+  private rand(): number {
+    this.rng = (1664525 * this.rng + 1013904223) >>> 0;
+    return this.rng / 0x100000000;
+  }
+
+  private resolveSeed(params: EffectParams = {}): number {
+    const raw = params.seed;
+    if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+      return toUint32(DEFAULT_SEED);
+    }
+    return toUint32(raw);
+  }
+
+  private ensureSeed(params?: EffectParams): void {
+    const next = this.resolveSeed(params);
+    if (next === this.seed) return;
+    this.seed = next;
+    this.rng = next;
+    this.traces = [];
+    this.lastCols = 0;
   }
 
   private resolveParams(params: EffectParams) {
@@ -140,19 +174,24 @@ export class CircuitTracesEffect extends BaseEffect {
     };
   }
 
-  private ensureTraceCount(target: number): void {
-    const rng = this.rng.bind(this);
-    while (this.traces.length < target) this.traces.push(spawnTrace(rng));
+  private ensureTraceCount(target: number, cols: number): void {
+    const rng = this.rand.bind(this);
+    while (this.traces.length < target) this.traces.push(spawnTrace(rng, cols));
     while (this.traces.length > target) this.traces.pop();
   }
 
-  private step(dt: number, data: AudioData, p: ReturnType<CircuitTracesEffect['resolveParams']>): void {
+  private step(dt: number, data: AudioData, width: number, height: number, p: ReturnType<CircuitTracesEffect['resolveParams']>): void {
     const { active } = resolveCrossings(data, p.sources);
     if (p.pulseOnHits && active && !this.prevActive) this.pulse = 1;
     this.prevActive = active;
     this.pulse *= Math.exp(-3.5 * dt);
 
-    this.ensureTraceCount(p.traceCount);
+    const cols = gridCols(width, height);
+    if (cols !== this.lastCols) {
+      this.traces = [];
+      this.lastCols = cols;
+    }
+    this.ensureTraceCount(p.traceCount, cols);
 
     const energy = clamp01(data.energySmoothed ?? 0);
     const audioMul = 1 + energy * p.audioSpeedBoost;
@@ -164,9 +203,10 @@ export class CircuitTracesEffect extends BaseEffect {
     }
   }
 
-  override tick(data: AudioData, _w: number, _h: number, _pal: string[], params?: EffectParams): void {
+  override tick(data: AudioData, width: number, height: number, _pal: string[], params?: EffectParams): void {
+    this.ensureSeed(params);
     const dt = clamp(data.deltaTime || 1 / 30, 1 / 240, 0.2);
-    this.step(dt, data, this.resolveParams(params ?? {}));
+    this.step(dt, data, width, height, this.resolveParams(params ?? {}));
   }
 
   override getState(): EffectState {
@@ -174,6 +214,9 @@ export class CircuitTracesEffect extends BaseEffect {
       traces: this.traces.map((t) => ({ points: t.points.map((pt) => ({ ...pt })), colorSeed: t.colorSeed, phase: t.phase })),
       prevActive: this.prevActive,
       pulse: this.pulse,
+      lastCols: this.lastCols,
+      seed: this.seed,
+      rng: this.rng,
     };
   }
 
@@ -199,10 +242,13 @@ export class CircuitTracesEffect extends BaseEffect {
     }
     if (typeof state.prevActive === 'boolean') this.prevActive = state.prevActive;
     if (typeof state.pulse === 'number') this.pulse = clamp01(state.pulse);
+    if (typeof state.lastCols === 'number') this.lastCols = state.lastCols;
+    if (typeof state.seed === 'number' && Number.isFinite(state.seed)) this.seed = toUint32(state.seed);
+    if (typeof state.rng === 'number' && Number.isFinite(state.rng)) this.rng = toUint32(state.rng);
   }
 
-  private drawPad(ctx: Ctx2D, pt: Point, width: number, height: number, color: string, alpha: number): void {
-    const x = (pt.gx / GRID_COLS) * width;
+  private drawPad(ctx: Ctx2D, pt: Point, width: number, height: number, cols: number, color: string, alpha: number): void {
+    const x = (pt.gx / cols) * width;
     const y = (pt.gy / GRID_ROWS) * height;
     const s = PAD_SIZE_PX * (Math.min(width, height) / 1080);
     ctx.fillStyle = toRgba(color, alpha);
@@ -217,13 +263,15 @@ export class CircuitTracesEffect extends BaseEffect {
     palette: string[],
     params: EffectParams = {},
   ): void {
+    this.ensureSeed(params);
     const dt = clamp(data.deltaTime || 1 / 30, 1 / 240, 0.2);
     const p = this.resolveParams(params);
-    this.step(dt, data, p);
+    this.step(dt, data, width, height, p);
 
     const resScale = Math.min(width, height) / 1080;
+    const cols = gridCols(width, height);
     const fallback = '#7fe0ff';
-    const toScreen = (pt: Point) => ({ x: (pt.gx / GRID_COLS) * width, y: (pt.gy / GRID_ROWS) * height });
+    const toScreen = (pt: Point) => ({ x: (pt.gx / cols) * width, y: (pt.gy / GRID_ROWS) * height });
 
     ctx.save();
 
@@ -241,8 +289,8 @@ export class CircuitTracesEffect extends BaseEffect {
       }
       ctx.stroke();
 
-      this.drawPad(ctx, trace.points[0], width, height, color, p.baseOpacity * 2.4);
-      this.drawPad(ctx, trace.points[trace.points.length - 1], width, height, color, p.baseOpacity * 2.4);
+      this.drawPad(ctx, trace.points[0], width, height, cols, color, p.baseOpacity * 2.4);
+      this.drawPad(ctx, trace.points[trace.points.length - 1], width, height, cols, color, p.baseOpacity * 2.4);
 
       const trailPts = pointsAlongRange(trace, trace.phase - TRAIL_FRAC, trace.phase).map(toScreen);
       const flashAlpha = clamp(0.55 + this.pulse * 0.4, 0, 0.95);
@@ -333,6 +381,15 @@ export const circuitTracesEffectDefinition = {
       min: 0,
       max: 3,
       step: 0.05,
+    },
+    seed: {
+      type: 'number',
+      label: { en: 'Seed', ru: 'Сид' },
+      default: DEFAULT_SEED,
+      min: 0,
+      max: 999_999,
+      step: 1,
+      ui: 'input',
     },
   },
 } satisfies EffectDefinition;

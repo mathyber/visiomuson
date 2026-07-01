@@ -137,8 +137,8 @@ export function isImageClipMaskActive(layer: ImageClipMaskLayerData): boolean {
 }
 
 /** Half-axes of the clip mask in layer pixels (same box as `applyImageShapeClip` single cell). */
-export function getImageClipMaskHalfAxes(layer: ImageClipMaskLayerData, lh: number): { hx: number; hy: number } {
-  const unit = lh / 1080;
+export function getImageClipMaskHalfAxes(layer: ImageClipMaskLayerData, lw: number, lh: number): { hx: number; hy: number } {
+  const unit = Math.min(lw, lh) / 1080;
   const geometry = layer.imageClipGeometry ?? {};
   const baseWidthPx = Math.max(1, (geometry.width ?? 200) * unit);
   const baseHeightPx = Math.max(1, (geometry.height ?? 200) * unit);
@@ -162,7 +162,7 @@ export function computeImageClipPanPixelShift(
   const ny = typeof layer.imageClipPanY === 'number' && Number.isFinite(layer.imageClipPanY)
     ? clamp(layer.imageClipPanY, -1, 1)
     : 0;
-  const { hx, hy } = getImageClipMaskHalfAxes(layer, lh);
+  const { hx, hy } = getImageClipMaskHalfAxes(layer, lw, lh);
   const cx = lw * 0.5;
   const cy = lh * 0.5;
   const minPanX = cx + hx - dx - dw;
@@ -1052,7 +1052,8 @@ export function drawText(
   const pulseCx = fx + fw / 2;
   const pulseCy = fy + fh / 2;
 
-  const fontSize = Math.round((layer.fontSize ?? 64) * (h / 1080));
+  const unit = Math.min(w, h) / 1080;
+  const fontSize = Math.round((layer.fontSize ?? 64) * unit);
   const fontFamily = resolveRenderableFontFamily(layer.fontFamily);
   const fontParts: string[] = [];
   if (layer.fontStyle === 'italic') fontParts.push('italic');
@@ -1101,7 +1102,7 @@ export function drawText(
 
   if (layer.textStrokeEnabled) {
     c.strokeStyle = toRgba(layer.textStrokeColor ?? '#000000', layer.textStrokeOpacity ?? 1);
-    c.lineWidth = Math.max(1, (layer.textStrokeWidth ?? 3) * (h / 1080));
+    c.lineWidth = Math.max(1, (layer.textStrokeWidth ?? 3) * unit);
     c.lineJoin = 'round';
     for (let i = 0; i < lines.length; i++) {
       drawLineWithRuns(c, lines[i], x, lineBaselines[i]!, textAlign, fontPrefix, fontFamily, 'stroke');
@@ -1132,7 +1133,7 @@ export function drawText(
         : baseline - fontSize * 0.35;
       if (layer.textStrokeEnabled) {
         c.strokeStyle = toRgba(layer.textStrokeColor ?? '#000000', layer.textStrokeOpacity ?? 1);
-        c.lineWidth = decorLineWidth + Math.max(1, (layer.textStrokeWidth ?? 3) * (h / 1080));
+        c.lineWidth = decorLineWidth + Math.max(1, (layer.textStrokeWidth ?? 3) * unit);
         c.lineCap = 'round';
         c.beginPath();
         c.moveTo(lx, decorY);
@@ -1171,7 +1172,7 @@ export function getImageClipMaskSingleCellNormRect(
   const repeat = layer.imageClipRepeat ?? {};
   const repeatCount = clamp(Math.round(repeat.repeatCount ?? 1), 1, SHAPE_REPEAT_MAX);
   if (repeatCount !== 1) return null;
-  const { hx, hy } = getImageClipMaskHalfAxes(layer, lh);
+  const { hx, hy } = getImageClipMaskHalfAxes(layer, lw, lh);
   const nw = (2 * hx) / lw;
   const nh = (2 * hy) / lh;
   return { nx: 0.5 - nw / 2, ny: 0.5 - nh / 2, nw, nh };
@@ -1299,7 +1300,7 @@ export function applyImageShapeClip(
   const kind = layer.imageClipShapeKind;
   if (!kind || !isShapeKind(kind)) return;
 
-  const unit = lh / 1080;
+  const unit = Math.min(lw, lh) / 1080;
   const geometry = layer.imageClipGeometry ?? {};
   const style = layer.imageClipStyle ?? {};
   const repeat = layer.imageClipRepeat ?? {};
@@ -1399,7 +1400,7 @@ export function drawShape(
   audioData: AudioData | null,
 ): void {
   const kind: ShapeKind = layer.shapeKind ?? 'rect';
-  const unit = h / 1080;
+  const unit = Math.min(w, h) / 1080;
 
   const geometry = layer.shapeGeometry ?? {};
   const style = layer.shapeStyle ?? {};
