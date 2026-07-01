@@ -191,6 +191,7 @@ export const myEffectDefinition = {
   ctor: MyEffect,
   icon: 'o',
   label: { en: 'My Effect', ru: 'Мой эффект' },
+  category: 'geometry',
   audioBias: { bassBoost: 1.0, trebleBoost: 0.8, speed: 1.0 },
   params: {
     radiusScale: {
@@ -222,7 +223,7 @@ export const EFFECT_REGISTRY = reg({
 - создание instance через `createEffectInstance`;
 - список эффектов в `/api/config`;
 - серверная валидация;
-- picker в UI;
+- picker в UI, включая группировку по `category`;
 - передача `effectParams` во все render-контексты.
 
 Чеклист:
@@ -231,6 +232,22 @@ export const EFFECT_REGISTRY = reg({
 [ ] shared/effects/MyEffect.ts
 [ ] shared/effects/registry.ts
 ```
+
+### Категория В Picker UI
+
+`category` в definition определяет, в какую секцию попадёт эффект в модалке выбора (`EffectPickerModal` → `VisualPickerModal`). Значения (`EffectCategory` в `shared/effects/definitions.ts`):
+
+- `spectrum` — базовая визуализация спектра/сигнала;
+- `geometry` — геометрические паттерны, фигуры, ленты, орбиты;
+- `particles` — частицы, погода, звёзды/искры (всё, что представляет собой систему частиц, даже если формально не "погода");
+- `light` — свет, лазеры, сияние, призмы;
+- `beat` — вспышки/пульсации, завязанные на бит как на главный визуальный триггер;
+- `perspective` — псевдо-3D/варп-сцены с полётом камеры;
+- `overlay` — постпроцесс-оверлеи поверх остальной композиции (glitch и т.п.), не самостоятельная сцена.
+
+Порядок и подписи секций — в `EFFECT_CATEGORY_ORDER` / `EFFECT_CATEGORY_LABELS` (`shared/effects/registry.ts`). Поле необязательное: без `category` эффект всё равно попадёт в picker, но окажется в безымянной секции в конце списка — на новых эффектах категорию лучше проставлять сразу.
+
+`adminOnly` эффекты (`testeffect`, `audiofields`, `renderdiagnostics`) в группировку по категориям не участвуют — они всегда уходят в отдельную секцию администратора, `category` им не нужен.
 
 ### Effect С Внутренним Состоянием
 
