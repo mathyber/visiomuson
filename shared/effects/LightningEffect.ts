@@ -332,7 +332,7 @@ export const lightningEffectDefinition = {
     depth: {
       type: 'number',
       label: { en: 'Detail', ru: 'Детализация' },
-      default: 5,
+      default: 7,
       min: 2,
       max: 7,
       step: 1,
@@ -348,7 +348,7 @@ export const lightningEffectDefinition = {
     branchP: {
       type: 'number',
       label: { en: 'Branching', ru: 'Ветвление' },
-      default: 0.35,
+      default: 0.95,
       min: 0,
       max: 0.95,
       step: 0.05,
