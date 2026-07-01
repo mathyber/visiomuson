@@ -32,6 +32,7 @@ import { starfieldEffectDefinition } from './StarfieldEffect.js';
 import { flyingRibbonsEffectDefinition } from './FlyingRibbonsEffect.js';
 import { fireworksEffectDefinition } from './FireworksEffect.js';
 import { kaleidoscopeEffectDefinition } from './KaleidoscopeEffect.js';
+import { wireframe3DEffectDefinition } from './Wireframe3DEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -83,6 +84,7 @@ export const EFFECT_REGISTRY = reg({
   flyingribbons: flyingRibbonsEffectDefinition,
   fireworks: fireworksEffectDefinition,
   kaleidoscope: kaleidoscopeEffectDefinition,
+  wireframe3d: wireframe3DEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
