@@ -29,6 +29,7 @@ import { rainEffectDefinition } from './RainEffect.js';
 import { shockwaveEffectDefinition } from './ShockwaveEffect.js';
 import { glitchEffectDefinition } from './GlitchEffect.js';
 import { starfieldEffectDefinition } from './StarfieldEffect.js';
+import { flyingRibbonsEffectDefinition } from './FlyingRibbonsEffect.js';
 export type { Bias, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -77,6 +78,7 @@ export const EFFECT_REGISTRY = reg({
   shockwave: shockwaveEffectDefinition,
   glitch: glitchEffectDefinition,
   starfield: starfieldEffectDefinition,
+  flyingribbons: flyingRibbonsEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;

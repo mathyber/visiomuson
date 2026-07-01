@@ -255,7 +255,7 @@ Visiomuson — веб-приложение для создания аудиор�
 | `hypnovortex` | Hypno Vortex | spectralCentroid, beatStrength | да | rotationSpeed |
 | `colorsmoke` | Color Glints | spectralFlux, energy | да | seed |
 | `fire` | Fire | energy, bass | да | — |
-| `tunnelribbons` | Tunnel Ribbons | energy, presence | да | — |
+| `tunnelribbons` | Spline Flow | energy, presence | да | ribbonCount |
 | `aurorabloom` | Aurora Bloom | energy, spectral | да | — |
 | `neonorbital` | Neon Orbital | energy, beat | да | ringsCount |
 | `heartpulse` | Heart Pulse | feltImpact, beat/front impulse, octaveBands | да | `effectSpectrumCommon`; `effectParams`: lineWidth, glowStrength, minSize, spectrumMass, beatStrength |

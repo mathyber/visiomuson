@@ -15,13 +15,40 @@ function bezier(t: number, p0: number, p1: number, p2: number): number {
   return u * u * p0 + 2 * u * t * p1 + t * t * p2;
 }
 
+function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+/**
+ * Ribbon origins, pushed past the canvas edge (not exactly at x=0/width) so the
+ * wide base of each ribbon is off-screen — otherwise its flat starting cap
+ * lines up with the frame border and reads as a hard visible edge.
+ * ~60% of ribbons start from the left edge, the rest from the right, evenly
+ * spaced vertically (matches the original fixed 2-left/1-right layout at count=3).
+ */
+function buildOrigins(count: number, width: number, height: number): Array<{ x: number; y: number }> {
+  const leftCount = Math.max(1, Math.ceil(count * 0.6));
+  const rightCount = Math.max(0, count - leftCount);
+  const origins: Array<{ x: number; y: number }> = [];
+  for (let i = 0; i < leftCount; i++) {
+    const t = leftCount === 1 ? 0.5 : i / (leftCount - 1);
+    origins.push({ x: -width * 0.15, y: height * (0.22 + t * 0.56) });
+  }
+  for (let i = 0; i < rightCount; i++) {
+    const t = rightCount === 1 ? 0.5 : i / (rightCount - 1);
+    origins.push({ x: width * 1.15, y: height * (0.22 + t * 0.56) });
+  }
+  return origins;
+}
+
 /**
  * TunnelRibbons — flowing organic streams converging to the center.
- * Each ribbon is a wavy bezier path rendered as stacked translucent
- * circles, giving a smoky / fluid look.
+ * Each ribbon is a wavy bezier path rendered as one continuous tapered
+ * strip (perpendicular offset from the curve's tangent), so it reads as
+ * a smooth ribbon instead of a chain of stamped circles with visible seams.
  */
 export class TunnelRibbons extends BaseEffect {
-  readonly name = 'Tunnel Ribbons';
+  readonly name = 'Spline Flow';
 
   private phase = 0;
 
@@ -41,12 +68,8 @@ export class TunnelRibbons extends BaseEffect {
     const dt = (data.deltaTime ?? 1 / 30) * 30;
     this.phase += (0.018 + data.energy * 0.025) * dt;
 
-    // Ribbon origins: 2 from left edge, 1 from right — converge to center
-    const origins: Array<{ x: number; y: number }> = [
-      { x: 0,     y: height * 0.22 },   // top-left
-      { x: 0,     y: height * 0.78 },   // bottom-left
-      { x: width, y: height * 0.5  },   // right-middle
-    ];
+    const ribbonCount = clamp(Math.round(typeof params.ribbonCount === 'number' ? params.ribbonCount : 3), 1, 12);
+    const origins = buildOrigins(ribbonCount, width, height);
 
     const numPoints = 70; // samples along the bezier path
 
@@ -80,6 +103,10 @@ export class TunnelRibbons extends BaseEffect {
         ctx.shadowBlur = 0;
       }
 
+      const leftPts: Array<{ x: number; y: number }> = [];
+      const rightPts: Array<{ x: number; y: number }> = [];
+      const alphas: number[] = [];
+
       for (let p = 0; p <= numPoints; p++) {
         const t = p / numPoints;
 
@@ -87,18 +114,44 @@ export class TunnelRibbons extends BaseEffect {
         const bx = bezier(t, sx, cpX, cx);
         const by = bezier(t, sy, cpY, cy);
 
+        // Tangent of the bezier at t, used to offset left/right edges perpendicular to the curve.
+        const tanX = 2 * (1 - t) * (cpX - sx) + 2 * t * (cx - cpX);
+        const tanY = 2 * (1 - t) * (cpY - sy) + 2 * t * (cy - cpY);
+        const tanLen = Math.hypot(tanX, tanY) || 1;
+        const perpX = -tanY / tanLen;
+        const perpY = tanX / tanLen;
+
         // Radius: wide at origin, tapers to a point at center
         // Add a subtle secondary wave along the ribbon
         const wave = 1 + Math.sin(t * Math.PI * 4 - this.phase * 3 + i) * 0.18;
-        const radius = (1 - t) * baseRadius * wave;
-        if (radius < 0.5) continue;
+        const radius = Math.max(0, (1 - t) * baseRadius * wave);
 
+        leftPts.push({ x: bx + perpX * radius, y: by + perpY * radius });
+        rightPts.push({ x: bx - perpX * radius, y: by - perpY * radius });
         // Alpha stacks up to form the cloud texture
-        const alpha = (0.08 + avg * 0.06) * (0.4 + (1 - t) * 0.6);
+        alphas.push((0.08 + avg * 0.06) * (0.4 + (1 - t) * 0.6));
+      }
+
+      for (let p = 0; p < numPoints; p++) {
+        const a0 = alphas[p];
+        const a1 = alphas[p + 1];
+        if (a0 < 0.01 && a1 < 0.01) continue;
+        // Gradient endpoints match the neighbouring segments' alpha exactly, so
+        // adjacent strip pieces blend continuously instead of showing a seam.
+        const grad = ctx.createLinearGradient(
+          (leftPts[p].x + rightPts[p].x) / 2, (leftPts[p].y + rightPts[p].y) / 2,
+          (leftPts[p + 1].x + rightPts[p + 1].x) / 2, (leftPts[p + 1].y + rightPts[p + 1].y) / 2,
+        );
+        grad.addColorStop(0, `rgba(${r},${g},${b},${a0})`);
+        grad.addColorStop(1, `rgba(${r},${g},${b},${a1})`);
 
         ctx.beginPath();
-        ctx.arc(bx, by, radius, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${r},${g},${b},${alpha})`;
+        ctx.moveTo(leftPts[p].x, leftPts[p].y);
+        ctx.lineTo(leftPts[p + 1].x, leftPts[p + 1].y);
+        ctx.lineTo(rightPts[p + 1].x, rightPts[p + 1].y);
+        ctx.lineTo(rightPts[p].x, rightPts[p].y);
+        ctx.closePath();
+        ctx.fillStyle = grad;
         ctx.fill();
       }
     }
@@ -110,7 +163,17 @@ export class TunnelRibbons extends BaseEffect {
 export const tunnelRibbonsEffectDefinition = {
   ctor: TunnelRibbons,
   icon: '⊞',
-  label: { en: 'Tunnel Ribbons', ru: 'Тоннель-лента' },
+  label: { en: 'Spline Flow', ru: 'Сплайн-поток' },
   audioBias: { bassBoost: 0.8, trebleBoost: 0.9, speed: 0.8 },
   stateful: true,
+  params: {
+    ribbonCount: {
+      type: 'number',
+      label: { en: 'Ribbons', ru: 'Лент' },
+      default: 3,
+      min: 1,
+      max: 12,
+      step: 1,
+    },
+  },
 } satisfies EffectDefinition;
