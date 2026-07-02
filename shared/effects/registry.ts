@@ -34,6 +34,7 @@ import { fireworksEffectDefinition } from './FireworksEffect.js';
 import { kaleidoscopeEffectDefinition } from './KaleidoscopeEffect.js';
 import { wireframe3DEffectDefinition } from './Wireframe3DEffect.js';
 import { circuitTracesEffectDefinition } from './CircuitTracesEffect.js';
+import { vinylTurntableEffectDefinition } from './VinylTurntableEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -87,6 +88,7 @@ export const EFFECT_REGISTRY = reg({
   kaleidoscope: kaleidoscopeEffectDefinition,
   wireframe3d: wireframe3DEffectDefinition,
   circuittraces: circuitTracesEffectDefinition,
+  vinylturntable: vinylTurntableEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
