@@ -298,6 +298,12 @@ export type LayerWithSpinAndTransform = {
   swayAmplitudeY?: number;
   swaySpeedHz?: number;
   swayPhase?: number;
+  panZoom?: boolean;
+  panZoomZoomTo?: number;
+  panZoomX?: number;
+  panZoomY?: number;
+  panZoomSpeed?: number;
+  startTime?: number | null;
 };
 
 export function computeLayerSpinRotationDeg(
@@ -339,7 +345,32 @@ export function computeLayerSwayOffset(
   };
 }
 
-/** Per-layer transform including time-based spin and sway; `audioTimeSec` is timeline / playback time in seconds. */
+/**
+ * Slow, seamlessly looping zoom+pan ("pan & zoom" / Ken Burns) camera move.
+ * Ping-pongs rest -> peak -> rest via cosine easing so it loops cleanly for any clip length,
+ * and is timed from the layer's own startTime so the sweep restarts when the layer appears.
+ */
+export function computeLayerPanZoom(
+  layer: Pick<LayerWithSpinAndTransform, 'panZoom' | 'panZoomZoomTo' | 'panZoomX' | 'panZoomY' | 'panZoomSpeed' | 'startTime'>,
+  audioTimeSec: number,
+): { scale: number; offsetXPercent: number; offsetYPercent: number } {
+  if (!layer.panZoom) return { scale: 1, offsetXPercent: 0, offsetYPercent: 0 };
+  const zoomTo = clampFinite(layer.panZoomZoomTo, 1, 2, 1.15);
+  const panX = clampFinite(layer.panZoomX, -1, 1, 0);
+  const panY = clampFinite(layer.panZoomY, -1, 1, 0);
+  const speed = clampFinite(layer.panZoomSpeed, 0.1, 5, 1);
+  const durationS = 10 / speed;
+  const t0 = clampFinite(audioTimeSec, -1e9, 1e9, 0) - (layer.startTime ?? 0);
+  const t = (1 - Math.cos((Math.max(0, t0) / durationS) * Math.PI)) / 2; // 0 -> 1 -> 0
+  const s = 1 + (zoomTo - 1) * t;
+  return {
+    scale: s,
+    offsetXPercent: (s - 1) * panX * t * 100,
+    offsetYPercent: (s - 1) * panY * t * 100,
+  };
+}
+
+/** Per-layer transform including time-based spin, sway and pan/zoom; `audioTimeSec` is timeline / playback time in seconds. */
 export function applyLayerTransform(
   c: Ctx2D,
   layer: LayerWithSpinAndTransform,
@@ -351,7 +382,14 @@ export function applyLayerTransform(
   const spinDeg = computeLayerSpinRotationDeg(layer, audioTimeSec);
   const swingDeg = computeLayerSwingRotationDeg(layer, audioTimeSec);
   const sway = computeLayerSwayOffset(layer, audioTimeSec);
-  applyTransform(c, { ...t, rotation: t.rotation + spinDeg + swingDeg, offsetX: t.offsetX + sway.x, offsetY: t.offsetY + sway.y }, w, h);
+  const panZoom = computeLayerPanZoom(layer, audioTimeSec);
+  applyTransform(c, {
+    ...t,
+    rotation: t.rotation + spinDeg + swingDeg,
+    offsetX: t.offsetX + sway.x + panZoom.offsetXPercent,
+    offsetY: t.offsetY + sway.y + panZoom.offsetYPercent,
+    scale: t.scale * panZoom.scale,
+  }, w, h);
 }
 
 function clampFinite(v: unknown, min: number, max: number, fallback: number): number {

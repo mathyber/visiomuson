@@ -467,6 +467,12 @@ export interface Layer {
   swayAmplitudeY?: number;  // 0..100 (% of half-height), default 0
   swaySpeedHz?: number;     // 0.05..5, cycles per second, default 0.5
   swayPhase?: number;       // 0..360 deg, phase offset between X and Y axes, default 90
+  /** Slow looping zoom+pan ("pan & zoom") camera move applied to the whole layer. */
+  panZoom?: boolean;
+  panZoomZoomTo?: number;  // 1..2, zoom multiplier at animation peak, default 1.15
+  panZoomX?: number;       // -1..1, pan direction/amount at animation peak (horizontal)
+  panZoomY?: number;       // -1..1, pan direction/amount at animation peak (vertical)
+  panZoomSpeed?: number;   // 0.1..5 multiplier, default 1 (1 = ~10s per sweep)
   // Crop (fraction of canvas to clip from each edge, 0..1)
   cropLeft?: number;
   cropRight?: number;

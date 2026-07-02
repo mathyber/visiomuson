@@ -271,6 +271,55 @@ export default function LayerCommonSections({
               />
             </>
           )}
+          <LabeledToggle
+            label={t('layerPanZoom')}
+            checked={!!activeLayer.panZoom}
+            onChange={v => onLayerChange(activeLayer.id, { panZoom: v })}
+          />
+          {activeLayer.panZoom && (
+            <>
+              <FieldSlider
+                label={'layerPanZoomZoomTo'}
+                min={1}
+                max={2}
+                step={0.01}
+                value={activeLayer.panZoomZoomTo ?? 1.15}
+                onChange={v => onLayerChange(activeLayer.id, { panZoomZoomTo: v })}
+                getValueString={v => `${Math.round(v * 100)}%`}
+                defaultValue={1.15}
+              />
+              <FieldSlider
+                label={'layerPanZoomX'}
+                min={-1}
+                max={1}
+                step={0.05}
+                value={activeLayer.panZoomX ?? 0}
+                onChange={v => onLayerChange(activeLayer.id, { panZoomX: v })}
+                getValueString={v => `${Math.round(v * 100)}%`}
+                defaultValue={0}
+              />
+              <FieldSlider
+                label={'layerPanZoomY'}
+                min={-1}
+                max={1}
+                step={0.05}
+                value={activeLayer.panZoomY ?? 0}
+                onChange={v => onLayerChange(activeLayer.id, { panZoomY: v })}
+                getValueString={v => `${Math.round(v * 100)}%`}
+                defaultValue={0}
+              />
+              <FieldSlider
+                label={'layerPanZoomSpeed'}
+                min={0.1}
+                max={5}
+                step={0.1}
+                value={activeLayer.panZoomSpeed ?? 1}
+                onChange={v => onLayerChange(activeLayer.id, { panZoomSpeed: v })}
+                getValueString={v => `${v.toFixed(1)}×`}
+                defaultValue={1}
+              />
+            </>
+          )}
         </SidebarSection>
       )}
 
