@@ -120,6 +120,7 @@ await app.register((await import('./layerTemplates/routes.js')).default, { prefi
 await app.register((await import('./crossingPresets/routes.js')).default, { prefix: '/api/crossing-presets' });
 await app.register((await import('./demoProjects/routes.js')).default, { prefix: '/api/demo-projects' });
 await app.register((await import('./storage/routes.js')).default, { prefix: '/api/storage' });
+await app.register((await import('./feedback/routes.js')).default, { prefix: '/api/feedback' });
 
 startOperationalAlerts(app.log);
 

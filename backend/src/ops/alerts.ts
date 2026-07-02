@@ -39,7 +39,7 @@ function checkDatabase(): { ok: boolean; reason?: string } {
   }
 }
 
-function getVerifiedAdminEmails(): string[] {
+export function getVerifiedAdminEmails(): string[] {
   const rows = db
     .select({ email: users.email })
     .from(users)

@@ -241,6 +241,23 @@ export const api = {
   storage: {
     me: () => request<{ usage: StorageUsage }>('/api/storage/me').then(data => data.usage),
   },
+  feedback: {
+    submit: (payload: { message: string; email?: string; file?: File | null }) => {
+      const form = new FormData();
+      form.append('message', payload.message);
+      if (payload.email) form.append('email', payload.email);
+      if (payload.file) form.append('file', payload.file);
+      return fetch(`${BASE}/api/feedback`, {
+        method: 'POST',
+        body: form,
+        credentials: 'include',
+      }).then(async r => {
+        const body = await r.json().catch(() => ({})) as { ok?: boolean; error?: string; message?: string; errorCode?: string };
+        if (!r.ok) throw new Error(errorMessageFromPayload(body, r.status));
+        return body as { ok: boolean };
+      });
+    },
+  },
   projects: {
     list: () => request<ProjectListResponse>(withQuery('/api/projects', { limit: 500, hideLayerTemplateSources: 'true' })).then(data => data.items),
     listPage: (params?: PaginationParams) =>

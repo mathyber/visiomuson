@@ -3,11 +3,19 @@ import { config } from '../config.js';
 const isDev = process.env.NODE_ENV !== 'production';
 const APP_NAME = 'Visiomuson';
 
+interface MailAttachment {
+  filename: string;
+  content: Buffer;
+  contentType?: string;
+}
+
 interface MailMessage {
   to: string;
   subject: string;
   text: string;
   html: string;
+  replyTo?: string;
+  attachments?: MailAttachment[];
 }
 
 interface MailTransport {
@@ -18,6 +26,7 @@ interface MailTransport {
     text: string;
     html: string;
     replyTo?: string;
+    attachments?: MailAttachment[];
   }): Promise<unknown>;
 }
 
@@ -90,6 +99,9 @@ async function sendMail(message: MailMessage): Promise<void> {
     if (isDev) {
       console.log(`\n[DEV] ${message.subject} -> ${message.to}`);
       console.log(message.text);
+      if (message.attachments?.length) {
+        console.log(`[DEV] attachments: ${message.attachments.map((a) => a.filename).join(', ')}`);
+      }
       console.log('');
       return;
     }
@@ -103,7 +115,8 @@ async function sendMail(message: MailMessage): Promise<void> {
     subject: message.subject,
     text: message.text,
     html: message.html,
-    replyTo: config.smtpReplyTo,
+    replyTo: message.replyTo ?? config.smtpReplyTo,
+    attachments: message.attachments,
   });
 }
 
@@ -179,6 +192,29 @@ export async function sendAdminBackupConfirmationEmail(to: string, code: string)
         <p>If you did not request a backup, ignore this email.</p>
       </div>
     `,
+  });
+}
+
+export async function sendFeedbackEmail(
+  to: string,
+  payload: { message: string; fromEmail?: string; attachment?: MailAttachment },
+): Promise<void> {
+  const escapedMessage = escapeHtml(payload.message).replaceAll('\n', '<br/>');
+  const fromLine = payload.fromEmail ? `From: ${payload.fromEmail}\n\n` : '';
+
+  await sendMail({
+    to,
+    subject: `${APP_NAME}: new feedback`,
+    text: `${fromLine}${payload.message}`,
+    html: `
+      <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #111827;">
+        <h2 style="margin-bottom: 12px;">New feedback</h2>
+        ${payload.fromEmail ? `<p><strong>From:</strong> ${escapeHtml(payload.fromEmail)}</p>` : ''}
+        <p>${escapedMessage}</p>
+      </div>
+    `,
+    replyTo: payload.fromEmail,
+    attachments: payload.attachment ? [payload.attachment] : undefined,
   });
 }
 

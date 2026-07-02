@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { Activity, FileText, FolderOpen, Headphones, Info, Keyboard, Layers, LogIn, PanelTop, Rocket, SlidersHorizontal } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Activity, FileText, FolderOpen, Headphones, Info, Keyboard, Layers, Lightbulb, LogIn, PanelTop, Rocket, SlidersHorizontal } from 'lucide-react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import AppTabNav from '../components/AppTabNav.js';
 import TabContentBlock from '../components/TabContentBlock.js';
 import { SITE_VERSION } from '../config/siteMeta.js';
@@ -9,10 +9,14 @@ import { useT, type TranslationKey } from '../i18n/index.js';
 import { getPaletteNames } from '../visualizer/palettes.js';
 import type { TabDef } from './app/tabs.js';
 import Logo from '../components/Logo.js';
+import { useAuth } from '../auth/AuthContext.js';
+import { api } from '../api/client.js';
 
 const TAB_PARAM = 'tab';
 const DEFAULT_TAB_ID = 'getting-started';
 const AUDIO_FORMATS = 'MP3, WAV, OGG, FLAC, AAC, M4A';
+const FEEDBACK_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,audio/mpeg,audio/wav,audio/ogg,audio/flac,audio/aac,audio/mp4,video/mp4,video/webm,video/quicktime,video/x-matroska,text/plain,text/markdown,.txt,.md';
+const MAX_FEEDBACK_MESSAGE_LENGTH = 5000;
 const GUIDE_SCREENSHOT_BASE = '/screenshots/guide';
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -1804,6 +1808,80 @@ function GuideLegalTab() {
   );
 }
 
+function GuideFeedbackTab() {
+  const { t } = useT();
+  const { user } = useAuth();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [message, setMessage] = useState('');
+  const [email, setEmail] = useState(user?.email ?? '');
+  const [file, setFile] = useState<File | null>(null);
+  const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = message.trim();
+    if (!trimmed) {
+      setError(t('feedbackMessageRequired'));
+      return;
+    }
+    setStatus('sending');
+    setError(null);
+    try {
+      await api.feedback.submit({ message: trimmed, email: email.trim() || undefined, file });
+      setStatus('sent');
+      setMessage('');
+      setFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    } catch (err) {
+      setStatus('idle');
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  return (
+    <TabContentBlock label="guideFeedbackTab">
+      <p className="tab-content-block-description">{t('feedbackIntro')}</p>
+      {status === 'sent' ? (
+        <div className="auth-notice">{t('feedbackSent')}</div>
+      ) : (
+        <form className="auth-form guide-feedback-form" onSubmit={handleSubmit}>
+          <label className="auth-field-label">{t('feedbackMessageLabel')}</label>
+          <textarea
+            className="auth-input auth-textarea"
+            rows={6}
+            value={message}
+            maxLength={MAX_FEEDBACK_MESSAGE_LENGTH}
+            onChange={(e) => setMessage(e.target.value)}
+            placeholder={t('feedbackMessagePlaceholder')}
+          />
+          <label className="auth-field-label">{t('feedbackEmailLabel')}</label>
+          <input
+            className="auth-input"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder={t('feedbackEmailPlaceholder')}
+          />
+          <label className="auth-field-label">{t('feedbackAttachmentLabel')}</label>
+          <input
+            ref={fileInputRef}
+            className="auth-input"
+            type="file"
+            accept={FEEDBACK_ACCEPT}
+            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          />
+          <p className="auth-notice">{t('feedbackFormatsNote')}</p>
+          {error && <div className="auth-error">{error}</div>}
+          <button type="submit" className="btn-full" disabled={status === 'sending'}>
+            {status === 'sending' ? t('loading') : t('feedbackSubmit')}
+          </button>
+        </form>
+      )}
+    </TabContentBlock>
+  );
+}
+
 const GUIDE_TABS: readonly TabDef[] = [
   { id: DEFAULT_TAB_ID, labelKey: 'guideGettingStartedTab', icon: Rocket, component: GuideGettingStartedTab },
   { id: 'project', labelKey: 'sectionProject', icon: SlidersHorizontal, component: GuideProjectTab },
@@ -1815,6 +1893,7 @@ const GUIDE_TABS: readonly TabDef[] = [
   { id: 'layers', labelKey: 'layers', icon: Layers, component: GuideLayersTab },
   { id: 'hotkeys', labelKey: 'hotkeysTitle', icon: Keyboard, component: GuideHotkeysTab },
   { id: 'legal', labelKey: 'topbarLegalTitle', icon: FileText, component: GuideLegalTab },
+  { id: 'feedback', labelKey: 'guideFeedbackTab', icon: Lightbulb, component: GuideFeedbackTab },
   { id: 'about', labelKey: 'guideAboutTab', icon: Info, component: GuideAboutTab },
 ];
 

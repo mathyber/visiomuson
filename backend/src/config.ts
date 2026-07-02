@@ -52,6 +52,8 @@ export const config = {
   smtpPass: optionalString('SMTP_PASS'),
   smtpFrom: optionalString('SMTP_FROM'),
   smtpReplyTo: optionalString('SMTP_REPLY_TO'),
+  /** Recipient for the "suggest an improvement" guide form. Falls back to verified admins when unset. */
+  feedbackEmail: optionalString('FEEDBACK_EMAIL'),
   smtpRequireTls: optionalBoolean('SMTP_REQUIRE_TLS') ?? false,
   smtpTlsRejectUnauthorized: optionalBoolean('SMTP_TLS_REJECT_UNAUTHORIZED') ?? true,
   smtpConnectionTimeoutMs: optionalNumber('SMTP_CONNECTION_TIMEOUT_MS') ?? 10_000,
