@@ -37,6 +37,7 @@ import { circuitTracesEffectDefinition } from './CircuitTracesEffect.js';
 import { vinylTurntableEffectDefinition } from './VinylTurntableEffect.js';
 import { bubblesEffectDefinition } from './BubblesEffect.js';
 import { firefliesEffectDefinition } from './FirefliesEffect.js';
+import { liquidBlobEffectDefinition } from './LiquidBlobEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -93,6 +94,7 @@ export const EFFECT_REGISTRY = reg({
   vinylturntable: vinylTurntableEffectDefinition,
   bubbles: bubblesEffectDefinition,
   fireflies: firefliesEffectDefinition,
+  liquidblob: liquidBlobEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
