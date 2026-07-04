@@ -110,7 +110,7 @@ interface AudioData {
 
   // ── Crossing-детекторы, см. раздел ниже ──────────────────────────────────
   rawOctaveBands: Float32Array;
-  crossings: Array<{ active: boolean; level: number; levelSmoothed: number }>;
+  crossings: Array<{ active: boolean; level: number }>;
 }
 ```
 
@@ -141,8 +141,6 @@ interface CrossingConfig {
   threshold: number;  // 0-1 сырой уровень (шкала rawOctaveBands)
   hysteresis: number; // дед-бэнд для выхода из "above"
   holdFrames: number; // сколько кадров держать active=true после срабатывания
-  attackMs?: number;  // сглаживание levelSmoothed на подъёме; 0/не задано = без сглаживания
-  releaseMs?: number; // сглаживание levelSmoothed на спаде; 0/не задано = без сглаживания
 }
 ```
 
@@ -153,12 +151,12 @@ interface CrossingConfig {
 ```ts
 import { resolveCrossings } from '../renderUtils.js';
 
-const { active, level, levelSmoothed } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
+const { active, level } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
 ```
 
-Реальный пример — `shared/effects/HeartPulseEffect.ts:210`. Если у слоя выбрано несколько детекторов, `resolveCrossings` агрегирует их через `active = OR`, `level = max`, `levelSmoothed = max`.
+Реальный пример — `shared/effects/HeartPulseEffect.ts:210`. Если у слоя выбрано несколько детекторов, `resolveCrossings` агрегирует их через `active = OR`, `level = max`.
 
-`level` — мгновенный сырой уровень (может дрожать по кадрам). `levelSmoothed` — тот же уровень, пропущенный через attack/release envelope-follower (настраивается в `CrossingConfig.attackMs`/`releaseMs`, по умолчанию выключено). Используй `levelSmoothed`, если нужна плавная непрерывная модуляция (масштаб/яркость "дышит"), а не мгновенная вспышка.
+`level` — мгновенный сырой уровень зоны детектора (может дрожать по кадрам). Если нужна плавная непрерывная модуляция, сглаживай `level` самостоятельно внутри эффекта (как `energySmoothed` в `audioAnalysis.ts`).
 
 ## Общие Настройки Спектра
 

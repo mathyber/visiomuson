@@ -50,5 +50,5 @@ export interface AudioData {
   /** 30 octave bands from raw magnitudes (sensitivity=1, no smoothing) — for CrossingDetector visualization. */
   rawOctaveBands: Float32Array;
   /** Per-detector results, parallel to project crossingDetectors[]. */
-  crossings: Array<{ active: boolean; level: number; levelSmoothed: number }>;
+  crossings: Array<{ active: boolean; level: number }>;
 }

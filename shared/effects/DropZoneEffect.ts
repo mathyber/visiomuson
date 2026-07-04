@@ -35,8 +35,8 @@ function paletteColor(palette: string[], index: number, fallback: string): strin
  * Crossing-detector-triggered burst (like ShockwaveEffect) with a few extra layers:
  *  - Continuous "coil" rings whose tightness/speed track smoothed loudness (`energySmoothed`),
  *    not just the discrete trigger — gives a build-and-release feel around each hit.
- *  - The core's breathing scale uses `crossings[].levelSmoothed` (envelope-followed level)
- *    for a smooth continuous pulse, separate from the one-shot burst.
+ *  - The core's breathing scale tracks the raw crossing `level` for a continuous
+ *    pulse, separate from the one-shot burst.
  *  - `kick`/`snare`/`hat` spawn layered ambient sparks alongside the crossing-triggered burst.
  */
 export class DropZoneEffect extends BaseEffect {
@@ -190,7 +190,7 @@ export class DropZoneEffect extends BaseEffect {
     params: EffectParams = {},
   ): void {
     const p = this.resolveParams(params);
-    const { active: crossingActive, level: crossingLevel, levelSmoothed } = resolveCrossings(data, p.sources);
+    const { active: crossingActive, level: crossingLevel } = resolveCrossings(data, p.sources);
     const { burst, coil } = this.advance(data, width, height, p, crossingActive, crossingLevel);
 
     const cx = width / 2;
@@ -238,12 +238,13 @@ export class DropZoneEffect extends BaseEffect {
       ctx.shadowBlur = 0;
     }
 
-    // ── Core: smooth continuous breathing from levelSmoothed, punched by burst ──
+    // ── Core: smooth continuous breathing from raw crossing level, punched by burst ──
+    const breathing = clamp01(crossingLevel);
     const coreColor = paletteColor(palette, this.hitCount, fallback);
-    const coreR = minDim * (0.05 + clamp01(levelSmoothed) * 0.05 + burst * 0.14);
+    const coreR = minDim * (0.05 + breathing * 0.16 + burst * 0.14);
     const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(1, coreR));
-    core.addColorStop(0, toRgba('#ffffff', 0.85 + burst * 0.15));
-    core.addColorStop(0.55, toRgba(coreColor, 0.6 + burst * 0.4));
+    core.addColorStop(0, toRgba('#ffffff', 0.55 + breathing * 0.3 + burst * 0.15));
+    core.addColorStop(0.55, toRgba(coreColor, 0.35 + breathing * 0.35 + burst * 0.4));
     core.addColorStop(1, toRgba(coreColor, 0));
     ctx.beginPath();
     ctx.arc(cx, cy, Math.max(1, coreR), 0, Math.PI * 2);

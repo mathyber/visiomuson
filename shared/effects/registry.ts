@@ -39,6 +39,7 @@ import { bubblesEffectDefinition } from './BubblesEffect.js';
 import { firefliesEffectDefinition } from './FirefliesEffect.js';
 import { liquidBlobEffectDefinition } from './LiquidBlobEffect.js';
 import { dropZoneEffectDefinition } from './DropZoneEffect.js';
+import { tonalCometEffectDefinition } from './TonalCometEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -97,6 +98,7 @@ export const EFFECT_REGISTRY = reg({
   fireflies: firefliesEffectDefinition,
   liquidblob: liquidBlobEffectDefinition,
   dropzone: dropZoneEffectDefinition,
+  tonalcomet: tonalCometEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;

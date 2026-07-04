@@ -11,19 +11,17 @@ import type { AudioData } from './audioData.js';
 export function resolveCrossings(
   data: AudioData,
   sources: number[],
-): { active: boolean; level: number; levelSmoothed: number } {
+): { active: boolean; level: number } {
   const indices = sources.length > 0 ? sources : [0];
   let active = false;
   let level = 0;
-  let levelSmoothed = 0;
   for (const idx of indices) {
     const c = data.crossings[idx];
     if (!c) continue;
     if (c.active) active = true;
     if (c.level > level) level = c.level;
-    if (c.levelSmoothed > levelSmoothed) levelSmoothed = c.levelSmoothed;
   }
-  return { active, level, levelSmoothed };
+  return { active, level };
 }
 
 // ── Minimal layer types ───────────────────────────────────────────────────────
