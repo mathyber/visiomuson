@@ -116,9 +116,6 @@ export class RenderDiagnostics extends BaseEffect {
       { label: 'dynamicRangeDb', value: data.dynamicRangeDb },
       { label: 'energySlope', value: data.energySlope },
       { label: 'novelty', value: data.novelty, bar: true },
-      { label: 'timeSinceLastDropMs', value: data.timeSinceLastDropMs, format: 'float' },
-      { label: 'riserIntensity', value: data.riserIntensity, bar: true },
-      { label: 'sectionIndex', value: data.sectionIndex, format: 'int' },
     ];
 
     const panelZoneW = Math.round(boxW * 0.40);

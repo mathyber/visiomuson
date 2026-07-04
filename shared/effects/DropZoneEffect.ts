@@ -32,14 +32,12 @@ function paletteColor(palette: string[], index: number, fallback: string): strin
 }
 
 /**
- * Built around the offline structure pre-pass (shared/audioStructure.ts):
- *  - `data.riserIntensity`  — inward-coiling tension rings while a build-up is in progress.
- *  - `data.timeSinceLastDropMs` — drives the release shockwave/flash directly (no local age
- *    tracking needed: burst envelope = exp(-timeSinceLastDropMs / decay), expansion = 1 - burst).
- *  - `data.sectionIndex`   — steps the palette offset on every new section instead of drifting.
- * Also demonstrates the smoothed crossing envelope (`levelSmoothed`) for the core's continuous
- * "breathing" scale, separate from the one-shot drop burst, plus `tonalRatio`/`noiseRatio` for
- * ring jitter (tonal = smooth arcs, noisy = ragged) and `kick`/`snare`/`hat` for layered sparks.
+ * Crossing-detector-triggered burst (like ShockwaveEffect) with a few extra layers:
+ *  - Continuous "coil" rings whose tightness/speed track smoothed loudness (`energySmoothed`),
+ *    not just the discrete trigger — gives a build-and-release feel around each hit.
+ *  - The core's breathing scale uses `crossings[].levelSmoothed` (envelope-followed level)
+ *    for a smooth continuous pulse, separate from the one-shot burst.
+ *  - `kick`/`snare`/`hat` spawn layered ambient sparks alongside the crossing-triggered burst.
  */
 export class DropZoneEffect extends BaseEffect {
   readonly name = 'Drop Zone';
@@ -47,8 +45,10 @@ export class DropZoneEffect extends BaseEffect {
   private phase = 0;
   private sparks: Spark[] = [];
   private rng = 0x9e3779b9;
-  private lastSectionIndex = -1;
-  private paletteOffset = 0;
+  private prevActive = false;
+  private hitCount = 0;
+  /** Seconds since the last crossing trigger; Infinity = none yet this session. */
+  private burstAge = Infinity;
   private prevKick = 0;
   private prevSnare = 0;
   private prevHat = 0;
@@ -62,8 +62,9 @@ export class DropZoneEffect extends BaseEffect {
     this.rng = layerKeyToSeed32(`dropzone:${layerKey}`);
     this.phase = 0;
     this.sparks = [];
-    this.lastSectionIndex = -1;
-    this.paletteOffset = 0;
+    this.prevActive = false;
+    this.hitCount = 0;
+    this.burstAge = Infinity;
     this.prevKick = 0;
     this.prevSnare = 0;
     this.prevHat = 0;
@@ -72,10 +73,9 @@ export class DropZoneEffect extends BaseEffect {
   private resolveParams(p: EffectParams) {
     return {
       sources: (p.crossingSources as number[] | undefined) ?? [],
-      dropDecaySec: clamp(numParam(p, 'dropDecaySec', 1.2), 0.3, 4),
-      riserTension: clamp(numParam(p, 'riserTension', 1), 0, 2),
+      burstDecaySec: clamp(numParam(p, 'burstDecaySec', 0.8), 0.2, 3),
+      coilAmount: clamp(numParam(p, 'coilAmount', 1), 0, 2),
       sparkDensity: clamp(numParam(p, 'sparkDensity', 1), 0, 2),
-      timbreReactive: typeof p.timbreReactive === 'boolean' ? p.timbreReactive : true,
     };
   }
 
@@ -102,40 +102,37 @@ export class DropZoneEffect extends BaseEffect {
     height: number,
     p: ReturnType<DropZoneEffect['resolveParams']>,
     crossingActive: boolean,
-  ): { burst: number; tension: number } {
+    crossingLevel: number,
+  ): { burst: number; coil: number } {
     const dt = clamp(data.deltaTime || 1 / 30, 1 / 240, 0.2);
-    const tension = clamp01(data.riserIntensity) * p.riserTension;
 
-    // Rotation speeds up as the riser builds tension.
-    this.phase += dt * (0.25 + tension * 1.3);
+    // Continuous coil: tightens/spins faster with smoothed loudness, independent of the trigger.
+    const coil = clamp01(data.energySmoothed) * p.coilAmount;
+    this.phase += dt * (0.25 + coil * 1.3);
 
-    // Section change → step the palette offset (a cut, not a drift).
-    if (data.sectionIndex !== this.lastSectionIndex) {
-      if (this.lastSectionIndex !== -1) this.paletteOffset++;
-      this.lastSectionIndex = data.sectionIndex;
-    }
-
-    // Drop burst envelope driven directly by timeSinceLastDropMs — no local age tracking.
-    const dropDecayMs = p.dropDecaySec * 1000;
-    const burst = Number.isFinite(data.timeSinceLastDropMs)
-      ? Math.exp(-data.timeSinceLastDropMs / dropDecayMs)
-      : 0;
-    const justDropped = Number.isFinite(data.timeSinceLastDropMs) && data.timeSinceLastDropMs < dt * 1000 * 1.5;
-    if (justDropped) {
-      const count = Math.round(48 * p.sparkDensity);
+    // Crossing-triggered burst — age-tracked locally (mirrors ShockwaveEffect's flash decay),
+    // no dependency on any whole-track pre-analysis.
+    if (crossingActive && !this.prevActive) {
+      this.burstAge = 0;
+      this.hitCount++;
+      const count = Math.round(48 * p.sparkDensity * clamp01(0.5 + crossingLevel * 0.5));
       for (let i = 0; i < count; i++) {
-        this.spawnSpark(width, height, 0.3 + this.rand() * 0.7, this.paletteOffset + Math.floor(this.rand() * 3), 0.006 + this.rand() * 0.012);
+        this.spawnSpark(width, height, 0.3 + this.rand() * 0.7, this.hitCount + Math.floor(this.rand() * 3), 0.006 + this.rand() * 0.012);
       }
     }
+    this.prevActive = crossingActive;
+    if (Number.isFinite(this.burstAge)) this.burstAge += dt;
 
-    // Layered ambient sparks from narrow percussion bands + generic crossing trigger.
+    const burstDecayMs = p.burstDecaySec * 1000;
+    const burst = Number.isFinite(this.burstAge) ? Math.exp(-(this.burstAge * 1000) / burstDecayMs) : 0;
+
+    // Layered ambient sparks from narrow percussion bands.
     const kick = clamp01(data.kick);
     const snare = clamp01(data.snare);
     const hat = clamp01(data.hat);
-    if (kick > 0.3 && kick > this.prevKick * 1.15) this.spawnSpark(width, height, 0.25 + kick * 0.3, this.paletteOffset, 0.014 + kick * 0.01);
-    if (snare > 0.3 && snare > this.prevSnare * 1.15) this.spawnSpark(width, height, 0.45 + snare * 0.4, this.paletteOffset + 1, 0.008);
-    if (hat > 0.35 && hat > this.prevHat * 1.2) this.spawnSpark(width, height, 0.7 + hat * 0.5, this.paletteOffset + 2, 0.003);
-    if (crossingActive) this.spawnSpark(width, height, 0.5, this.paletteOffset, 0.007);
+    if (kick > 0.3 && kick > this.prevKick * 1.15) this.spawnSpark(width, height, 0.25 + kick * 0.3, this.hitCount, 0.014 + kick * 0.01);
+    if (snare > 0.3 && snare > this.prevSnare * 1.15) this.spawnSpark(width, height, 0.45 + snare * 0.4, this.hitCount + 1, 0.008);
+    if (hat > 0.35 && hat > this.prevHat * 1.2) this.spawnSpark(width, height, 0.7 + hat * 0.5, this.hitCount + 2, 0.003);
     this.prevKick = kick;
     this.prevSnare = snare;
     this.prevHat = hat;
@@ -148,13 +145,13 @@ export class DropZoneEffect extends BaseEffect {
     }
     this.sparks = this.sparks.filter(s => s.life > 0);
 
-    return { burst, tension };
+    return { burst, coil };
   }
 
   override tick(data: AudioData, width: number, height: number, _pal: string[], params: EffectParams = {}): void {
     const p = this.resolveParams(params);
-    const { active } = resolveCrossings(data, p.sources);
-    this.advance(data, width, height, p, active);
+    const { active, level } = resolveCrossings(data, p.sources);
+    this.advance(data, width, height, p, active, level);
   }
 
   override getState(): EffectState {
@@ -162,8 +159,9 @@ export class DropZoneEffect extends BaseEffect {
       phase: this.phase,
       sparks: this.sparks.map(s => ({ ...s })),
       rng: this.rng,
-      lastSectionIndex: this.lastSectionIndex,
-      paletteOffset: this.paletteOffset,
+      prevActive: this.prevActive,
+      hitCount: this.hitCount,
+      burstAge: this.burstAge,
       prevKick: this.prevKick,
       prevSnare: this.prevSnare,
       prevHat: this.prevHat,
@@ -175,8 +173,9 @@ export class DropZoneEffect extends BaseEffect {
     const incoming = state.sparks as Spark[] | undefined;
     if (Array.isArray(incoming)) this.sparks = incoming.map(s => ({ ...s }));
     if (typeof state.rng === 'number') this.rng = state.rng;
-    if (typeof state.lastSectionIndex === 'number') this.lastSectionIndex = state.lastSectionIndex;
-    if (typeof state.paletteOffset === 'number') this.paletteOffset = state.paletteOffset;
+    if (typeof state.prevActive === 'boolean') this.prevActive = state.prevActive;
+    if (typeof state.hitCount === 'number') this.hitCount = state.hitCount;
+    if (typeof state.burstAge === 'number') this.burstAge = state.burstAge;
     if (typeof state.prevKick === 'number') this.prevKick = state.prevKick;
     if (typeof state.prevSnare === 'number') this.prevSnare = state.prevSnare;
     if (typeof state.prevHat === 'number') this.prevHat = state.prevHat;
@@ -191,48 +190,44 @@ export class DropZoneEffect extends BaseEffect {
     params: EffectParams = {},
   ): void {
     const p = this.resolveParams(params);
-    const { active: crossingActive, levelSmoothed } = resolveCrossings(data, p.sources);
-    const { burst, tension } = this.advance(data, width, height, p, crossingActive);
+    const { active: crossingActive, level: crossingLevel, levelSmoothed } = resolveCrossings(data, p.sources);
+    const { burst, coil } = this.advance(data, width, height, p, crossingActive, crossingLevel);
 
     const cx = width / 2;
     const cy = height / 2;
     const minDim = Math.min(width, height);
     const fallback = '#ff5fa8';
 
-    // Tonal passages jitter less (smooth arcs); noisy/percussive passages jitter more (ragged).
-    const jitter = p.timbreReactive ? clamp01(data.noiseRatio) : 0;
-
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    // ── Vignette: darkens through the riser, blows out white on the drop ──────
+    // ── Vignette: darkens with the coil, blows out white on the burst ──────────
     const vignette = ctx.createRadialGradient(cx, cy, 0, cx, cy, minDim * 0.75);
     vignette.addColorStop(0, toRgba('#ffffff', burst * 0.5));
-    vignette.addColorStop(0.5, `rgba(0,0,0,${clamp01(tension * 0.35)})`);
-    vignette.addColorStop(1, `rgba(0,0,0,${clamp01(0.2 + tension * 0.5)})`);
+    vignette.addColorStop(0.5, `rgba(0,0,0,${clamp01(coil * 0.35)})`);
+    vignette.addColorStop(1, `rgba(0,0,0,${clamp01(0.2 + coil * 0.5)})`);
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, width, height);
 
-    // ── Riser tension rings: coil inward as riserIntensity climbs to 1 ─────────
+    // ── Coil rings: tighten/spin faster as smoothed loudness rises ─────────────
     const ringCount = 3;
     for (let i = 0; i < ringCount; i++) {
-      if (tension <= 0.01) break;
+      if (coil <= 0.01) break;
       const t = i / ringCount;
-      const jitterAngle = (this.rand() - 0.5) * jitter * 0.15;
-      const radius = minDim * (0.42 - t * 0.1) * (1 - tension * 0.5);
-      const color = paletteColor(palette, this.paletteOffset + i, fallback);
+      const radius = minDim * (0.42 - t * 0.1) * (1 - coil * 0.5);
+      const color = paletteColor(palette, this.hitCount + i, fallback);
       ctx.beginPath();
-      ctx.arc(cx, cy, Math.max(1, radius), this.phase + t * 2 + jitterAngle, this.phase + t * 2 + jitterAngle + Math.PI * 1.6);
-      ctx.strokeStyle = toRgba(color, clamp01(0.15 + tension * 0.55));
-      ctx.lineWidth = minDim * (0.003 + tension * 0.004);
+      ctx.arc(cx, cy, Math.max(1, radius), this.phase + t * 2, this.phase + t * 2 + Math.PI * 1.6);
+      ctx.strokeStyle = toRgba(color, clamp01(0.15 + coil * 0.55));
+      ctx.lineWidth = minDim * (0.003 + coil * 0.004);
       ctx.stroke();
     }
 
-    // ── Drop shockwave: expansion = 1 - burst, alpha = burst — no age tracking ──
+    // ── Burst shockwave: expansion = 1 - burst, alpha = burst ───────────────────
     if (burst > 0.01) {
       const expansion = 1 - burst;
       const radius = minDim * (0.08 + expansion * 0.6);
-      const color = paletteColor(palette, this.paletteOffset, fallback);
+      const color = paletteColor(palette, this.hitCount, fallback);
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.strokeStyle = toRgba(color, clamp01(burst));
@@ -244,7 +239,7 @@ export class DropZoneEffect extends BaseEffect {
     }
 
     // ── Core: smooth continuous breathing from levelSmoothed, punched by burst ──
-    const coreColor = paletteColor(palette, this.paletteOffset, fallback);
+    const coreColor = paletteColor(palette, this.hitCount, fallback);
     const coreR = minDim * (0.05 + clamp01(levelSmoothed) * 0.05 + burst * 0.14);
     const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(1, coreR));
     core.addColorStop(0, toRgba('#ffffff', 0.85 + burst * 0.15));
@@ -255,7 +250,7 @@ export class DropZoneEffect extends BaseEffect {
     ctx.fillStyle = core;
     ctx.fill();
 
-    // ── Sparks: kick/snare/hat ambient layer + the big burst explosion ─────────
+    // ── Sparks: kick/snare/hat ambient layer + the burst explosion ─────────────
     for (const s of this.sparks) {
       const color = paletteColor(palette, s.colorIndex, fallback);
       ctx.globalAlpha = clamp01(s.life);
@@ -278,17 +273,17 @@ export const dropZoneEffectDefinition = {
   audioBias: { bassBoost: 1.3, trebleBoost: 0.7, speed: 1.0 },
   stateful: true,
   params: {
-    dropDecaySec: {
+    burstDecaySec: {
       type: 'number',
-      label: { en: 'Drop decay (s)', ru: 'Затухание дропа (с)' },
-      default: 1.2,
-      min: 0.3,
-      max: 4,
-      step: 0.1,
+      label: { en: 'Burst decay (s)', ru: 'Затухание взрыва (с)' },
+      default: 0.8,
+      min: 0.2,
+      max: 3,
+      step: 0.05,
     },
-    riserTension: {
+    coilAmount: {
       type: 'number',
-      label: { en: 'Riser tension', ru: 'Нагнетание' },
+      label: { en: 'Coil amount', ru: 'Скручивание' },
       default: 1,
       min: 0,
       max: 2,
@@ -301,11 +296,6 @@ export const dropZoneEffectDefinition = {
       min: 0,
       max: 2,
       step: 0.05,
-    },
-    timbreReactive: {
-      type: 'boolean',
-      label: { en: 'Timbre reactive jitter', ru: 'Джиттер по тембру' },
-      default: true,
     },
   },
 } satisfies EffectDefinition;

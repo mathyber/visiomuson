@@ -111,11 +111,6 @@ interface AudioData {
   // ── Crossing-детекторы, см. раздел ниже ──────────────────────────────────
   rawOctaveBands: Float32Array;
   crossings: Array<{ active: boolean; level: number; levelSmoothed: number }>;
-
-  // ── Структурные маркеры (riser/drop/section), см. раздел ниже ────────────
-  timeSinceLastDropMs: number;  // Infinity, если "дропов" ещё не было
-  riserIntensity: number;       // 0-1
-  sectionIndex: number;         // 0, 1, 2...
 }
 ```
 
@@ -164,12 +159,6 @@ const { active, level, levelSmoothed } = resolveCrossings(data, params.crossingS
 Реальный пример — `shared/effects/HeartPulseEffect.ts:210`. Если у слоя выбрано несколько детекторов, `resolveCrossings` агрегирует их через `active = OR`, `level = max`, `levelSmoothed = max`.
 
 `level` — мгновенный сырой уровень (может дрожать по кадрам). `levelSmoothed` — тот же уровень, пропущенный через attack/release envelope-follower (настраивается в `CrossingConfig.attackMs`/`releaseMs`, по умолчанию выключено). Используй `levelSmoothed`, если нужна плавная непрерывная модуляция (масштаб/яркость "дышит"), а не мгновенная вспышка.
-
-## Структурные Маркеры (Riser / Drop / Section)
-
-В отличие от всего остального в `AudioData`, поля `timeSinceLastDropMs`, `riserIntensity`, `sectionIndex` считаются не покадрово, а один раз при загрузке файла: `analyzeAudioStructure()` (`shared/audioStructure.ts`) целиком проходит по декодированному треку и находит нагнетания ("riser"), резкие скачки энергии ("drop") и границы разделов ("section") по огибающей энергии и novelty-кривой. Результат — массив `AudioStructureMarker[]`, который передаётся в `analyzeFrameFromSamples(...)` вместе с текущим временем воспроизведения; сами поля `AudioData` вычисляет чистая функция `computeStructureFrame()` (`shared/audioStructureFrame.ts`).
-
-Если трек ещё не проанализирован или не воспроизводится (нет `currentTimeS`) — все три поля возвращают нейтральные значения: `timeSinceLastDropMs = Infinity`, `riserIntensity = 0`, `sectionIndex = 0`.
 
 ## Общие Настройки Спектра
 

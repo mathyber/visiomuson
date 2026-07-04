@@ -118,9 +118,6 @@ export function makeVisualPreviewAudioData(t: number, bias: PreviewAudioBias): A
     novelty: Math.abs(Math.sin(st * 0.3)) * 0.5,
     rawOctaveBands: octaveBands,  // octaveBands serves as proxy for raw (no audio manager available)
     crossings: [{ active: kickEnv > 0.72, level: kickEnv, levelSmoothed: kickEnv }],
-    timeSinceLastDropMs: Infinity,
-    riserIntensity: 0,
-    sectionIndex: 0,
   };
 }
 

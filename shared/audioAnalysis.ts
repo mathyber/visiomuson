@@ -1,6 +1,5 @@
 import type { AudioData } from './audioData.js';
 import type { CrossingConfig } from './audioDefaults.js';
-import { computeStructureFrame, type AudioStructureMarker } from './audioStructureFrame.js';
 
 export const FFT_SIZE = 8192;  // 4x больше = намного лучше качество спектра как в audioMotion
 export const BINS = FFT_SIZE / 2;
@@ -379,8 +378,6 @@ export function analyzeFrameFromSamples(
   smoothing: number,
   state: AnalyzerState,
   crossingDetectors?: CrossingConfig[],
-  structureMarkers?: AudioStructureMarker[],
-  currentTimeS?: number,
 ): AudioData {
   state.frameIndex += 1;
 
@@ -659,6 +656,5 @@ export function analyzeFrameFromSamples(
     novelty,
     rawOctaveBands,
     crossings,
-    ...computeStructureFrame(structureMarkers, currentTimeS),
   };
 }

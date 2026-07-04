@@ -10,8 +10,6 @@ export interface OfflineRenderSettings {
   sensitivity: number;
   smoothing: number;
   crossingDetectors?: import('@shared/audioDefaults.js').CrossingConfig[];
-  /** From `AudioSourceManager.getStructureMarkers()` — computed once at file load, not recomputed here. */
-  audioStructureMarkers?: import('@shared/audioStructureFrame.js').AudioStructureMarker[];
   width: number;
   height: number;
   fps: number;
@@ -727,7 +725,6 @@ async function runOfflineRender(
     sensitivity: settings.sensitivity,
     smoothing: settings.smoothing,
     crossingDetectors: settings.crossingDetectors,
-    audioStructureMarkers: settings.audioStructureMarkers,
     removeWatermark: settings.removeWatermark ?? false,
     timelineMode: settings.timelineMode ?? false,
     videoBitrate: settings.videoBitrate,

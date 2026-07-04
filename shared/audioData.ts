@@ -51,14 +51,4 @@ export interface AudioData {
   rawOctaveBands: Float32Array;
   /** Per-detector results, parallel to project crossingDetectors[]. */
   crossings: Array<{ active: boolean; level: number; levelSmoothed: number }>;
-
-  // ── Structure markers ──────────────────────────────────────────────────────
-  // Derived from a one-time offline pre-pass over the whole track (see shared/audioStructure.ts),
-  // not from per-frame analysis. Neutral values (Infinity/0/0) when no track/markers are available.
-  /** Milliseconds since the last detected 'drop' marker at or before the current time. Infinity if none yet. */
-  timeSinceLastDropMs: number;
-  /** 0-1 ramp between the most recent riser start and the next drop. */
-  riserIntensity: number;
-  /** Count of 'section' markers reached at or before the current time. */
-  sectionIndex: number;
 }

@@ -10,8 +10,6 @@ import {
   FFT_SIZE,
   type AnalyzerState,
 } from '@shared/audioAnalysis.js';
-import { analyzeAudioStructure } from '@shared/audioStructure.js';
-import type { AudioStructureMarker } from '@shared/audioStructureFrame.js';
 
 function downmixToMono(buffer: AudioBuffer): Float32Array {
   const ch0 = buffer.getChannelData(0);
@@ -41,8 +39,6 @@ export class AudioSourceManager {
   private sensitivity = DEFAULT_AUDIO_SENSITIVITY;
   private smoothing = DEFAULT_AUDIO_SMOOTHING;
   private crossingDetectors: CrossingConfig[] = [...DEFAULT_CROSSING_DETECTORS];
-  /** Computed once per loaded file by `analyzeAudioStructure()` — not per-frame. See shared/audioStructure.ts. */
-  private structureMarkers: AudioStructureMarker[] = [];
   /** Bumped on every new file/URL intent and on `stopAll()` so stale async loads cannot commit after a superseding load. */
   private loadSeq = 0;
   /** Cancels in-flight `fetch` from the previous `loadUrl` when a new URL load or `stopAll` starts. */
@@ -81,10 +77,6 @@ export class AudioSourceManager {
    * Deep copy of decoded PCM for local export — avoids re-fetching stream/project URLs
    * or re-reading `File` when the engine already holds `AudioBuffer`.
    */
-  getStructureMarkers(): AudioStructureMarker[] {
-    return this.structureMarkers;
-  }
-
   getAudioBufferSnapshot(): AudioBuffer | null {
     if (this.state.sourceType !== 'file' || !this.audioBuffer) return null;
     const src = this.audioBuffer;
@@ -181,7 +173,6 @@ export class AudioSourceManager {
       }
       this.rejectIfStale(seq);
       this.audioBuffer = decoded;
-      this.structureMarkers = analyzeAudioStructure(downmixToMono(decoded), decoded.sampleRate);
       this.pauseOffset = 0;
       this.state = {
         ...this.state,
@@ -224,7 +215,6 @@ export class AudioSourceManager {
     }
     this.rejectIfStale(seq);
     this.audioBuffer = decoded;
-    this.structureMarkers = analyzeAudioStructure(downmixToMono(decoded), decoded.sampleRate);
 
     this.pauseOffset = 0;
     this.state = {
@@ -400,7 +390,6 @@ export class AudioSourceManager {
 
     this.audioBuffer = null;
     this.pcmMono = null;
-    this.structureMarkers = [];
     this.state = {
       ...this.state,
       isPlaying: false,
@@ -524,8 +513,6 @@ export class AudioSourceManager {
         0,
         this.pcmState,
         this.crossingDetectors,
-        this.structureMarkers,
-        i / this.PCM_ANALYSIS_FPS,
       );
       this.pcmNextFrame++;
     }
