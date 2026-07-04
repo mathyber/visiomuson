@@ -105,17 +105,21 @@ export class AuroraBloom extends BaseEffect {
     }
   }
 
-  private advanceState(data: AudioData, width: number, height: number, palette: string[], crossingLevel = 0): void {
+  private advanceState(data: AudioData, width: number, height: number, palette: string[], crossingLevel = 0, timbreReactivity = 0): void {
     this.ensureRibbons(width, height, palette);
 
     const dt = (data.deltaTime ?? 1 / 30) * 30;
     const bass = Number.isFinite(data.bass) ? data.bass : 0;
     const treble = Number.isFinite(data.treble) ? data.treble : 0;
     const energy = Number.isFinite(data.energySmoothed) ? data.energySmoothed : 0;
+    // Noisy/percussive passages jitter ribbon phase instead of flowing smoothly; 0 when timbreReactivity is off.
+    const noiseRatio = Number.isFinite(data.noiseRatio) ? data.noiseRatio : 0;
+    const tonalRatio = Number.isFinite(data.tonalRatio) ? data.tonalRatio : 0;
+    const phaseJitter = noiseRatio * timbreReactivity;
 
     for (const r of this.ribbons) {
       r.angle += r.speed * (0.35 + bass * 1.2) * dt;
-      r.phase += (0.6 + treble * 1.1) * dt;
+      r.phase += (0.6 + treble * 1.1) * dt + (this.rand() - 0.5) * phaseJitter * 2 * dt;
     }
 
     // Update sparks
@@ -146,7 +150,7 @@ export class AuroraBloom extends BaseEffect {
       const room = 120 - this.sparks.length;
       for (let i = 0; i < Math.min(spawnCount, room); i++) {
         const a = this.rand() * Math.PI * 2;
-        const speed = (0.4 + this.rand() * 1.2) * (0.006 + energy * 0.01) * minDim;
+        const speed = (0.4 + this.rand() * 1.2) * (0.006 + energy * 0.01) * minDim * (1 + tonalRatio * timbreReactivity * 0.6);
         this.sparks.push({
           x: cx + (this.rand() - 0.5) * minDim * 0.4,
           y: cy + (this.rand() - 0.5) * minDim * 0.3,
@@ -160,8 +164,9 @@ export class AuroraBloom extends BaseEffect {
     }
   }
 
-  tick(data: AudioData, width: number, height: number, palette: string[]): void {
-    this.advanceState(data, width, height, palette, data.crossings[0]?.level ?? 0);
+  tick(data: AudioData, width: number, height: number, palette: string[], params: EffectParams = {}): void {
+    const timbreReactivity = typeof params.timbreReactivity === 'number' ? params.timbreReactivity : 0;
+    this.advanceState(data, width, height, palette, data.crossings[0]?.level ?? 0, timbreReactivity);
   }
 
   getState(): EffectState {
@@ -190,7 +195,8 @@ export class AuroraBloom extends BaseEffect {
 
   draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[], params: EffectParams = {}): void {
     const { level: crossingLevel } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
-    this.advanceState(data, width, height, palette, crossingLevel);
+    const timbreReactivity = typeof params.timbreReactivity === 'number' ? params.timbreReactivity : 0;
+    this.advanceState(data, width, height, palette, crossingLevel, timbreReactivity);
     this.ensureTextures(palette);
 
     const minDim = Math.min(width, height);
@@ -290,4 +296,14 @@ export const auroraBloomEffectDefinition = {
   category: 'light',
   audioBias: { bassBoost: 0.7, trebleBoost: 1.1, speed: 0.7 },
   stateful: true,
+  params: {
+    timbreReactivity: {
+      type: 'number',
+      label: { en: 'Timbre reactivity', ru: 'Реакция на тембр' },
+      default: 0,
+      min: 0,
+      max: 1,
+      step: 0.05,
+    },
+  },
 } satisfies EffectDefinition;

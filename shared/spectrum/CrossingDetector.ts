@@ -34,7 +34,7 @@ export class CrossingDetector extends BaseSpectrumRenderer {
 
     const detectorIdx = typeof params.__crossingDetectorIndex === 'number' ? params.__crossingDetectorIndex : 0;
     const bands = data.rawOctaveBands;
-    const { active, level } = data.crossings[detectorIdx] ?? { active: false, level: 0 };
+    const { active, level } = data.crossings[detectorIdx] ?? { active: false, level: 0, levelSmoothed: 0 };
 
     // Determine if currently above threshold in the configured zone (for bar coloring)
     const leftIdx  = Math.floor(leftBound  * OCTAVE_BANDS);

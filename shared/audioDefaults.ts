@@ -18,6 +18,10 @@ export interface CrossingConfig {
   threshold: number;  // 0-1 raw level (matches rawOctaveBands scale)
   hysteresis: number; // 0-1 dead-band below threshold before "below" state resets
   holdFrames: number; // frames to hold crossingActive = true after trigger
+  /** Envelope-follower attack time in ms for `levelSmoothed`. 0/undefined = no smoothing (copies raw level, matches old behavior). */
+  attackMs?: number;
+  /** Envelope-follower release time in ms for `levelSmoothed`. 0/undefined = no smoothing. */
+  releaseMs?: number;
 }
 
 export const DEFAULT_CROSSING_CONFIG: CrossingConfig = {

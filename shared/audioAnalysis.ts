@@ -1,5 +1,6 @@
 import type { AudioData } from './audioData.js';
 import type { CrossingConfig } from './audioDefaults.js';
+import { computeStructureFrame, type AudioStructureMarker } from './audioStructureFrame.js';
 
 export const FFT_SIZE = 8192;  // 4x больше = намного лучше качество спектра как в audioMotion
 export const BINS = FFT_SIZE / 2;
@@ -47,6 +48,7 @@ export interface AnalyzerState {
   crossingRawBandsBuf: Float32Array;  // 30 — reusable output buffer for raw octave bands
   crossingPrevAbove: boolean[];       // per-detector
   crossingHoldCounter: number[];      // per-detector
+  crossingEnvelope: number[];         // per-detector, attack/release-smoothed level
 }
 
 export function createAnalyzerState(): AnalyzerState {
@@ -71,6 +73,7 @@ export function createAnalyzerState(): AnalyzerState {
     crossingRawBandsBuf: new Float32Array(30),
     crossingPrevAbove: [],
     crossingHoldCounter: [],
+    crossingEnvelope: [],
   };
 }
 
@@ -95,6 +98,7 @@ export function resetAnalyzerState(state: AnalyzerState): void {
   state.crossingRawBandsBuf.fill(0);
   state.crossingPrevAbove = [];
   state.crossingHoldCounter = [];
+  state.crossingEnvelope = [];
 }
 
 /**
@@ -375,6 +379,8 @@ export function analyzeFrameFromSamples(
   smoothing: number,
   state: AnalyzerState,
   crossingDetectors?: CrossingConfig[],
+  structureMarkers?: AudioStructureMarker[],
+  currentTimeS?: number,
 ): AudioData {
   state.frameIndex += 1;
 
@@ -581,7 +587,8 @@ export function analyzeFrameFromSamples(
 
   // ── Crossing detectors ────────────────────────────────────────────────────
   const BANDS = 30;
-  const crossings: Array<{ active: boolean; level: number }> = [];
+  const crossingDt = 1 / fps;
+  const crossings: Array<{ active: boolean; level: number; levelSmoothed: number }> = [];
   const detectors = crossingDetectors ?? [];
   for (let d = 0; d < detectors.length; d++) {
     const cfg = detectors[d];
@@ -598,7 +605,19 @@ export function analyzeFrameFromSamples(
     state.crossingPrevAbove[d] = isAbove;
     if (crossed) state.crossingHoldCounter[d] = cfg.holdFrames;
     else if ((state.crossingHoldCounter[d] ?? 0) > 0) state.crossingHoldCounter[d]--;
-    crossings.push({ active: (state.crossingHoldCounter[d] ?? 0) > 0, level: maxInZone });
+
+    // levelSmoothed: attack/release envelope follower over maxInZone.
+    // attackMs/releaseMs unset or 0 → no smoothing, identical to raw `level` (old behavior).
+    const prevEnvelope = state.crossingEnvelope[d] ?? 0;
+    let levelSmoothed = maxInZone;
+    const tauMs = maxInZone > prevEnvelope ? cfg.attackMs : cfg.releaseMs;
+    if (tauMs && tauMs > 0) {
+      const coef = Math.exp(-(crossingDt * 1000) / tauMs);
+      levelSmoothed = maxInZone + (prevEnvelope - maxInZone) * coef;
+    }
+    state.crossingEnvelope[d] = levelSmoothed;
+
+    crossings.push({ active: (state.crossingHoldCounter[d] ?? 0) > 0, level: maxInZone, levelSmoothed });
   }
 
   return {
@@ -640,5 +659,6 @@ export function analyzeFrameFromSamples(
     novelty,
     rawOctaveBands,
     crossings,
+    ...computeStructureFrame(structureMarkers, currentTimeS),
   };
 }

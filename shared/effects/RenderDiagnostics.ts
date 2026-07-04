@@ -87,6 +87,7 @@ export class RenderDiagnostics extends BaseEffect {
       { label: 'energySmoothed', value: data.energySmoothed, bar: true },
       { label: 'crossings[0].active', value: data.crossings[0]?.active ? 1 : 0, format: 'int' },
       { label: 'crossings[0].level', value: data.crossings[0]?.level ?? 0, bar: true },
+      { label: 'crossings[0].levelSmoothed', value: data.crossings[0]?.levelSmoothed ?? 0, bar: true },
       { label: 'freqPeak', value: freqPeak, bar: true },
       { label: 'freqMean', value: freqMean, bar: true },
       { label: 'freqRms', value: freqRms, bar: true },
@@ -115,6 +116,9 @@ export class RenderDiagnostics extends BaseEffect {
       { label: 'dynamicRangeDb', value: data.dynamicRangeDb },
       { label: 'energySlope', value: data.energySlope },
       { label: 'novelty', value: data.novelty, bar: true },
+      { label: 'timeSinceLastDropMs', value: data.timeSinceLastDropMs, format: 'float' },
+      { label: 'riserIntensity', value: data.riserIntensity, bar: true },
+      { label: 'sectionIndex', value: data.sectionIndex, format: 'int' },
     ];
 
     const panelZoneW = Math.round(boxW * 0.40);

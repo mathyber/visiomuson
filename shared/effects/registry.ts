@@ -38,6 +38,7 @@ import { vinylTurntableEffectDefinition } from './VinylTurntableEffect.js';
 import { bubblesEffectDefinition } from './BubblesEffect.js';
 import { firefliesEffectDefinition } from './FirefliesEffect.js';
 import { liquidBlobEffectDefinition } from './LiquidBlobEffect.js';
+import { dropZoneEffectDefinition } from './DropZoneEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -95,6 +96,7 @@ export const EFFECT_REGISTRY = reg({
   bubbles: bubblesEffectDefinition,
   fireflies: firefliesEffectDefinition,
   liquidblob: liquidBlobEffectDefinition,
+  dropzone: dropZoneEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;

@@ -50,6 +50,7 @@ import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
 import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE } from '@shared/audioAnalysis.js';
+import type { AudioStructureMarker } from '@shared/audioStructureFrame.js';
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -94,6 +95,8 @@ type InitMsg = {
   sensitivity: number;
   smoothing: number;
   crossingDetectors?: CrossingConfig[];
+  /** Computed once at load time by `analyzeAudioStructure()` (main thread) — not recomputed here. */
+  audioStructureMarkers?: AudioStructureMarker[];
   removeWatermark?: boolean;
   timelineMode?: boolean;
 
@@ -168,6 +171,7 @@ let backgroundColor = '#0a0a0f';
 let globalSensitivity = DEFAULT_AUDIO_SENSITIVITY;
 let globalSmoothing = DEFAULT_AUDIO_SMOOTHING;
 let globalCrossingDetectors: CrossingConfig[] = [];
+let globalStructureMarkers: AudioStructureMarker[] = [];
 let workingCanvas: OffscreenCanvas | null = null;
 let workingCtx: OffscreenCanvasRenderingContext2D | null = null;
 let postFxCanvas: OffscreenCanvas | null = null;
@@ -682,6 +686,8 @@ function createStreamingAnalyzer(
         0,
         state,
         globalCrossingDetectors,
+        globalStructureMarkers,
+        i / PREVIEW_ANALYSIS_FPS,
       );
       lastAnalysisIndex = i;
       nextAnalysisIndex++;
@@ -939,6 +945,7 @@ async function runRender(msg: InitMsg): Promise<void> {
   globalSensitivity = msg.sensitivity;
   globalSmoothing = msg.smoothing;
   globalCrossingDetectors = msg.crossingDetectors ?? [];
+  globalStructureMarkers = msg.audioStructureMarkers ?? [];
   canvas = msg.canvas;
   ctx = canvas.getContext('2d');
   if (ctx) ctx.imageSmoothingQuality = 'high';

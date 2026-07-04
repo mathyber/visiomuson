@@ -16,6 +16,10 @@ function readNum(p: EffectParams, k: string, d: number): number {
   const v = p[k];
   return typeof v === 'number' && Number.isFinite(v) ? v : d;
 }
+function readBool(p: EffectParams, k: string, d: boolean): boolean {
+  const v = p[k];
+  return typeof v === 'boolean' ? v : d;
+}
 
 function hexToRgb(hex: string): [number, number, number] {
   const h = hex.replace('#', '').padEnd(6, '0');
@@ -43,6 +47,7 @@ type ResolvedP = {
   reactivity: number;
   speed: number;
   thickness: number;
+  secondaryPercussion: boolean;
 };
 
 function resolve(p: EffectParams): ResolvedP {
@@ -51,6 +56,7 @@ function resolve(p: EffectParams): ResolvedP {
     reactivity: clamp(readNum(p, 'reactivity', 1.0), 0, 2),
     speed: clamp(readNum(p, 'speed', 0.5), 0, 2),
     thickness: clamp(readNum(p, 'thickness', 1.0), 0.3, 3),
+    secondaryPercussion: readBool(p, 'secondaryPercussion', false),
   };
 }
 
@@ -100,6 +106,9 @@ export class MandalaEffect extends BaseEffect {
     const energy = clamp01(data.energySmoothed);
     const beat = clamp01(crossingLevel);
     const kick = clamp01(data.kick);
+    const snare = clamp01(data.snare);
+    const hat = clamp01(data.hat);
+    const secondaryPunch = p.secondaryPercussion ? snare * 0.03 + hat * 0.015 : 0;
 
     ctx.save();
     ctx.translate(cx, cy);
@@ -132,7 +141,7 @@ export class MandalaEffect extends BaseEffect {
 
     // ── Layer 2: Waveform petals ──────────────────────────────────────────────
     const SAMPLES = 80;
-    const baseR = maxR * (0.22 + kick * 0.06 + beat * 0.05);
+    const baseR = maxR * (0.22 + kick * 0.06 + secondaryPunch + beat * 0.05);
     const deviation = maxR * 0.22 * p.reactivity;
     const [wr, wg, wb] = paletteColor(palette, (0.08 + energy * 0.28) % 1);
     const wAlpha = clamp01(0.25 + energy * 0.45 + beat * 0.25);
@@ -238,6 +247,11 @@ export const mandalaEffectDefinition = {
       min: 0.3,
       max: 3,
       step: 0.1,
+    },
+    secondaryPercussion: {
+      type: 'boolean',
+      label: { en: 'React to snare/hat', ru: 'Реагировать на малый/хай-хэт' },
+      default: false,
     },
   },
 } satisfies EffectDefinition;

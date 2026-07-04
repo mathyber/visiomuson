@@ -147,6 +147,7 @@ export function useRenderAndRecording(params: Params) {
         sensitivity,
         smoothing,
         crossingDetectors,
+        audioStructureMarkers: audioManagerRef.current?.getStructureMarkers(),
         width,
         height,
         fps,

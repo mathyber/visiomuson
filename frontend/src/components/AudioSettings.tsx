@@ -296,6 +296,28 @@ function DetectorSection({
                 onChange={(v) => onChange({ holdFrames: Math.round(v) })}
                 getValueString={(v) => `${Math.round(v)}`}
             />
+            <FieldSlider
+                label="crossingAttackMs"
+                min={0}
+                max={1000}
+                step={5}
+                value={detector.attackMs ?? 0}
+                defaultValue={0}
+                resetLabel="resetTransform"
+                onChange={(v) => onChange({ attackMs: Math.round(v) })}
+                getValueString={(v) => `${Math.round(v)}`}
+            />
+            <FieldSlider
+                label="crossingReleaseMs"
+                min={0}
+                max={1000}
+                step={5}
+                value={detector.releaseMs ?? 0}
+                defaultValue={0}
+                resetLabel="resetTransform"
+                onChange={(v) => onChange({ releaseMs: Math.round(v) })}
+                getValueString={(v) => `${Math.round(v)}`}
+            />
 
         </div>
     );

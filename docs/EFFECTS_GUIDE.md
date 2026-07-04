@@ -63,66 +63,59 @@ type EffectLayer = {
 
 ## AudioData
 
-Каждый `draw()` и `tick()` получает `AudioData`.
+Каждый `draw()` и `tick()` получает `AudioData` (актуальное определение — `shared/audioData.ts`).
 
 ```ts
 interface AudioData {
   frequencies: Float32Array;
-  octaveBands: Float32Array;
   waveform: Float32Array;
+  octaveBands: Float32Array;    // 30 x 1/3-octave bands (20 Hz — 20 kHz)
 
   bass: number;
   mid: number;
   treble: number;
-  subBass: number;
-  presence: number;
-  air: number;
+  subBass: number;    // 20-60 Hz — тело кика
+  presence: number;   // 2-5 kHz — вокал, гитарная атака
+  air: number;         // 10 kHz+ — тарелки, shimmer
 
-  spectralCentroid: number;
-  spectralFlux: number;
-  spectralRolloff: number;
+  spectralCentroid: number;   // центр тяжести спектра (0=бас, 1=верх)
+  spectralFlux: number;       // скорость изменения спектра за кадр (атаки)
+  spectralRolloff: number;    // позиция 85%-й энергии, 0-1
   spectralRolloffHz: number;
-  spectralFlatness: number;
+  spectralFlatness: number;   // 0-1, 1 = шумно/плоско
   spectralSpread: number;
   spectralSkewness: number;
   spectralKurtosis: number;
 
   energy: number;
-  energySmoothed: number;
+  energySmoothed: number;     // ~200мс сглаженная громкость
   energySlope: number;
   crestFactor: number;
   loudnessDb: number;
   dynamicRangeDb: number;
+  deltaTime: number;           // секунд на кадр — для FPS-независимой анимации
 
-  isBeat: boolean;
-  bpm: number;
-  beatStrength: number;
-  timeSinceLastBeat: number;
-  beatPhase: number;
-  deltaTime: number;
-  beatConfidence: number;
-  tempoStability: number;
-
-  onsetStrength: number;
-  kick: number;
-  snare: number;
-  hat: number;
-  transientRate: number;
-  novelty: number;
-  feltImpact: number;
-  feltHit: boolean;
-  feltHitStrength: number;
-  rawImpact: number;
-  impactFloor: number;
-  impactPeak: number;
-  impactEventCandidate: number;
-  freshAttack: number;
+  onsetStrength: number;      // спектральный onset (транзиент)
+  kick: number;                // 40–120 Hz
+  snare: number;               // ~180–2500 Hz
+  hat: number;                 // ~6–12 kHz
+  transientRate: number;       // плотность недавних транзиентов
+  novelty: number;             // подсказка смены раздела/динамики
 
   pitchHz: number;
-  pitchClass: number;
+  pitchClass: number;          // 0-11 (C..B), -1 если неизвестно
   pitchConfidence: number;
-  tonalRatio: number;
-  noiseRatio: number;
+  tonalRatio: number;          // 0-1, 1 = тонально
+  noiseRatio: number;          // 0-1, 1 = шумно
+
+  // ── Crossing-детекторы, см. раздел ниже ──────────────────────────────────
+  rawOctaveBands: Float32Array;
+  crossings: Array<{ active: boolean; level: number; levelSmoothed: number }>;
+
+  // ── Структурные маркеры (riser/drop/section), см. раздел ниже ────────────
+  timeSinceLastDropMs: number;  // Infinity, если "дропов" ещё не было
+  riserIntensity: number;       // 0-1
+  sectionIndex: number;         // 0, 1, 2...
 }
 ```
 
@@ -132,10 +125,51 @@ interface AudioData {
 - `frequencies` — низкоуровневый FFT-массив, нужен только для нестандартной спектральной обработки;
 - `waveform` — временная форма сигнала, подходит для осциллограмм;
 - `energySmoothed` — плавная громкость, удобна для масштаба и фона;
-- `feltImpact`, `onsetStrength`, `spectralFlux` — короткие акценты и вспышки;
-- `feltHit` и `feltHitStrength` — уже выделенное событие удара, если нужен дискретный trigger;
+- `spectralFlux`, `onsetStrength` — короткие акценты и вспышки;
+- `kick`/`snare`/`hat` — узкополосные перкуссионные акценты, если не нужен произвольный частотный диапазон crossing-детектора;
+- `spectralCentroid` — тембр/яркость звука, удобно для цвета (тёплый бас-хэви ↔ холодный звонкий);
+- `tonalRatio`/`noiseRatio` — мелодично vs шумно, для переключения "характера" эффекта;
 - `deltaTime` — нормализация движения, если скорость не должна зависеть от FPS;
-- `beatPhase`, `timeSinceLastBeat`, `beatStrength` — синхронные с битом циклы и decay.
+- `crossings` — дискретные пороговые события, см. "Crossing-детекторы" ниже.
+
+## Crossing-Детекторы
+
+Основной способ дать эффекту дискретный аудио-триггер ("удар") — не отдельное поле `AudioData`, а project-level список детекторов.
+
+`CrossingConfig` (`shared/audioDefaults.ts`):
+
+```ts
+interface CrossingConfig {
+  label: string;
+  freqMin: number;    // 0-1 позиция левой границы зоны в 30 октавных полосах
+  freqMax: number;    // 0-1 позиция правой границы
+  threshold: number;  // 0-1 сырой уровень (шкала rawOctaveBands)
+  hysteresis: number; // дед-бэнд для выхода из "above"
+  holdFrames: number; // сколько кадров держать active=true после срабатывания
+  attackMs?: number;  // сглаживание levelSmoothed на подъёме; 0/не задано = без сглаживания
+  releaseMs?: number; // сглаживание levelSmoothed на спаде; 0/не задано = без сглаживания
+}
+```
+
+Список детекторов настраивается один раз на проект (не на слой). За кадр `shared/audioAnalysis.ts` считает по каждому детектору `{ active, level }` (schmitt-триггер с hold; `level` — сырой максимум в зоне, без сглаживания) и кладёт результат в `AudioData.crossings[]`.
+
+Слой выбирает, каким детектором(-ами) реагировать, через `layer.crossingSources: number[]` (пусто = детектор 0). Движок (`VisualizerEngine.ts`) прокидывает это в `effectParams.crossingSources`, а эффект внутри `draw()`/`tick()` вызывает:
+
+```ts
+import { resolveCrossings } from '../renderUtils.js';
+
+const { active, level, levelSmoothed } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
+```
+
+Реальный пример — `shared/effects/HeartPulseEffect.ts:210`. Если у слоя выбрано несколько детекторов, `resolveCrossings` агрегирует их через `active = OR`, `level = max`, `levelSmoothed = max`.
+
+`level` — мгновенный сырой уровень (может дрожать по кадрам). `levelSmoothed` — тот же уровень, пропущенный через attack/release envelope-follower (настраивается в `CrossingConfig.attackMs`/`releaseMs`, по умолчанию выключено). Используй `levelSmoothed`, если нужна плавная непрерывная модуляция (масштаб/яркость "дышит"), а не мгновенная вспышка.
+
+## Структурные Маркеры (Riser / Drop / Section)
+
+В отличие от всего остального в `AudioData`, поля `timeSinceLastDropMs`, `riserIntensity`, `sectionIndex` считаются не покадрово, а один раз при загрузке файла: `analyzeAudioStructure()` (`shared/audioStructure.ts`) целиком проходит по декодированному треку и находит нагнетания ("riser"), резкие скачки энергии ("drop") и границы разделов ("section") по огибающей энергии и novelty-кривой. Результат — массив `AudioStructureMarker[]`, который передаётся в `analyzeFrameFromSamples(...)` вместе с текущим временем воспроизведения; сами поля `AudioData` вычисляет чистая функция `computeStructureFrame()` (`shared/audioStructureFrame.ts`).
+
+Если трек ещё не проанализирован или не воспроизводится (нет `currentTimeS`) — все три поля возвращают нейтральные значения: `timeSinceLastDropMs = Infinity`, `riserIntensity = 0`, `sectionIndex = 0`.
 
 ## Общие Настройки Спектра
 
@@ -468,25 +502,28 @@ const mode = typeof params.mode === 'string' ? params.mode : 'normal';
 
 ## Рецепты
 
-Затухающая вспышка после бита:
+Дискретный триггер через crossing-детектор (см. раздел выше), реальный паттерн из `shared/effects/HeartPulseEffect.ts:210`:
 
 ```ts
-const flash = data.beatStrength * Math.exp(-data.timeSinceLastBeat / 200);
-ctx.fillStyle = `rgba(255,255,255,${flash * 0.5})`;
-ctx.fillRect(0, 0, width, height);
+const { active, level } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
+if (active) this.pulse = 1;
+this.pulse *= 0.72;
+
+const scale = 1 + this.pulse * level * 0.55;
 ```
 
-Дуга по `beatPhase`:
-
-```ts
-ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + data.beatPhase * Math.PI * 2);
-```
-
-Цвет по тембру:
+Цвет по тембру (`spectralCentroid`), как в `shared/spectrum/StudioSpectrum.ts:490` и `shared/effects/PrismCurtainEffect.ts:71`:
 
 ```ts
 const hue = 240 - data.spectralCentroid * 180;
 ctx.fillStyle = `hsl(${hue}, 80%, ${5 + data.energySmoothed * 20}%)`;
+```
+
+Пульс по узкополосному `kick`, как в `shared/effects/MandalaEffect.ts:102`:
+
+```ts
+const kick = clamp01(data.kick);
+const baseR = maxR * (0.22 + kick * 0.06);
 ```
 
 Сэмплирование `octaveBands` в произвольной точке:
@@ -501,19 +538,19 @@ function sampleSpectrum(spectrum: Float32Array, t: number): number {
 }
 ```
 
-Пульс по ощущаемому удару:
+Джиттер по тональности/шумности (`tonalRatio`/`noiseRatio`), реальный паттерн из `shared/effects/AuroraBloom.ts`:
 
 ```ts
-const impact = data.feltImpact;
-const rise = Math.max(0, impact - this.prevImpact);
-this.prevImpact = impact;
-
-if (impact > 0.58 && rise > 0.025) {
-  this.pulse = 1;
-}
-this.pulse *= 0.72;
-
-const scale = 1 + this.pulse * 0.55;
+const noiseRatio = Number.isFinite(data.noiseRatio) ? data.noiseRatio : 0;
+const phaseJitter = noiseRatio * timbreReactivity; // timbreReactivity — новый effectParam, 0 = без изменений
+r.phase += (this.rand() - 0.5) * phaseJitter * 2 * dt;
 ```
 
-Живой пример диагностических полей: `shared/effects/AudioFieldsDemoEffect.ts`.
+Вторичный перкуссионный акцент (`snare`/`hat`) поверх основного `kick`, реальный паттерн из `shared/effects/MandalaEffect.ts`:
+
+```ts
+const secondaryPunch = p.secondaryPercussion ? clamp01(data.snare) * 0.03 + clamp01(data.hat) * 0.015 : 0;
+const baseR = maxR * (0.22 + kick * 0.06 + secondaryPunch + beat * 0.05);
+```
+
+Живой пример части полей `AudioData`: `shared/effects/AudioFieldsDemoEffect.ts` (subBass, presence, air, spectralCentroid, spectralFlux, energySmoothed, crossings[0]). Полный readout буквально всех полей — admin-эффект `shared/effects/RenderDiagnostics.ts`, удобен, чтобы свериться, какие поля вообще существуют.
