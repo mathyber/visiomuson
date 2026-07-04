@@ -36,7 +36,7 @@ function CrossingCanvas({
 
         const draw = () => {
             const bands = audioManager.getRawOctaveBands();
-            const data = audioManager.getPcmAudioData() ?? audioManager.getAnalyser()?.getLastAudioData();
+            const data = audioManager.getPcmAudioData() ?? audioManager.getAnalyser()?.getRawAudioData(30);
             const cfg = cfgRef.current;
             const w = canvas.width;
             const h = canvas.height;

@@ -87,7 +87,7 @@ export class AudioAnalyser {
   }
 
   getRawOctaveBands(): Float32Array {
-    return this.analyzerState.crossingRawBandsBuf;
+    return this.rawAnalyzerState.crossingRawBandsBuf;
   }
 
   resetState(): void {
