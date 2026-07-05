@@ -220,7 +220,7 @@ export class SpectrumIsoCity extends BaseSpectrumRenderer {
 export const spectrumIsoCityDefinition = {
   ctor: SpectrumIsoCity,
   icon: '◧',
-  label: { en: 'Isometric City', ru: 'Изометрический мегаполис' },
+  label: { en: 'Isometric Columns', ru: 'Изометрические столбцы' },
   audioBias: { bassBoost: 1.1, trebleBoost: 0.65, speed: 1.0 },
   spectrumCommonDefaults: {
     floorCut: 0.45,

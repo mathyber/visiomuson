@@ -354,7 +354,7 @@ export class TunnelCityEffect extends BaseEffect {
 export const tunnelCityEffectDefinition = {
   ctor: TunnelCityEffect,
   icon: '◫',
-  label: { en: 'Tunnel Blocks', ru: 'Тоннель кварталов' },
+  label: { en: 'Block Conveyor', ru: 'Блочный конвейер' },
   category: 'perspective',
   fullscreen: true,
   stateful: true,
