@@ -11,6 +11,7 @@ import type { ParamSchema } from '../effects/definitions.js';
 import { getSpectrumCommonDefaults, SPECTRUM_COMMON_SCHEMA, type SpectrumCommonSettings } from './common.js';
 import { customizableSpectrumDefinition } from './CustomizableSpectrum.js';
 import { crossingDetectorDefinition } from './CrossingDetector.js';
+import { spectrum3DBarsDefinition } from './Spectrum3DBars.js';
 
 function reg<const T extends Record<string, SpectrumDefinition>>(r: T): { [K in keyof T]: SpectrumDefinition } {
   return r;
@@ -22,6 +23,7 @@ export const SPECTRUM_REGISTRY = reg({
   studio: studioSpectrumDefinition,
   customizable: customizableSpectrumDefinition,
   crossingDetector: crossingDetectorDefinition,
+  bars3d: spectrum3DBarsDefinition,
   BarsSpectrum: {
     ...customizableSpectrumDefinition,
     baseStyle: "customizable",
