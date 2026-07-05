@@ -40,6 +40,7 @@ import { firefliesEffectDefinition } from './FirefliesEffect.js';
 import { liquidBlobEffectDefinition } from './LiquidBlobEffect.js';
 import { dropZoneEffectDefinition } from './DropZoneEffect.js';
 import { tonalCometEffectDefinition } from './TonalCometEffect.js';
+import { gridTunnelEffectDefinition } from './GridTunnelEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -99,6 +100,7 @@ export const EFFECT_REGISTRY = reg({
   liquidblob: liquidBlobEffectDefinition,
   dropzone: dropZoneEffectDefinition,
   tonalcomet: tonalCometEffectDefinition,
+  gridtunnel: gridTunnelEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
