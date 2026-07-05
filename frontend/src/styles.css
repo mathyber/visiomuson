@@ -810,7 +810,7 @@ body {
 
   .topbar-project-name-wrap:has(.topbar-project-name-input) {
     position: absolute;
-    left: 140px;
+    left: 75px;
     top: 32px
   }
 
