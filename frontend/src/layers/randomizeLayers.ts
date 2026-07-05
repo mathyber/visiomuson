@@ -183,6 +183,7 @@ const POSTFX_BOTH_CHANCE = 0.3;
 // dominate/clash with whatever else is in the random mix, so it's picked far less often than the rest.
 const EFFECT_WEIGHTS: Partial<Record<EffectName, number>> = {
   fire: 0.03,
+  tunnelcity: 0.03,
 };
 
 function pickEffectName(matchFullscreen?: boolean): EffectName {
