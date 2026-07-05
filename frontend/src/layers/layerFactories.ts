@@ -2,7 +2,8 @@ import type { Layer } from '../api/client.js';
 import type { ShapeKind } from '@shared/renderUtils.js';
 import { DEFAULT_TEXT_FRAME } from '@shared/renderUtils.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
-import { DEFAULT_SPECTRUM_STYLE, getSpectrumStyleCommonDefaults } from '@shared/spectrum/registry.js';
+import { DEFAULT_SPECTRUM_STYLE, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
+import type { EffectName } from '@shared/effects/registry.js';
 
 export type LayerKind = 'effect' | 'spectrum' | 'image' | 'text' | 'shape';
 
@@ -66,15 +67,16 @@ export function isUntouchedDefaultLayerSet(layers: Layer[]): boolean {
   return JSON.stringify(layer) === JSON.stringify(createDefaultSpectrumLayer(layer.id));
 }
 
-export function createLayerByType(type: LayerKind): Layer {
+export function createLayerByType(type: LayerKind, variant?: EffectName | SpectrumStyle): Layer {
   const base = { id: crypto.randomUUID(), opacity: 1, transform: { ...DEFAULT_TRANSFORM }, visible: true };
   if (type === 'spectrum') {
+    const style = (variant as SpectrumStyle) ?? DEFAULT_SPECTRUM_STYLE;
     return {
       ...base,
       layerType: 'spectrum',
       blendMode: 'source-over',
-      spectrumStyle: DEFAULT_SPECTRUM_STYLE,
-      spectrumCommon: getSpectrumStyleCommonDefaults(DEFAULT_SPECTRUM_STYLE),
+      spectrumStyle: style,
+      spectrumCommon: getSpectrumStyleCommonDefaults(style),
       palette: 'neon',
     };
   }
@@ -147,7 +149,7 @@ export function createLayerByType(type: LayerKind): Layer {
     ...base,
     layerType: 'effect',
     blendMode: 'source-over',
-    effect: 'waveform',
+    effect: (variant as EffectName) ?? 'waveform',
     palette: 'neon',
   };
 }

@@ -2,10 +2,11 @@ import { useState } from 'react';
 import type { Layer } from '../../api/client.js';
 import type { SpectrumStylePreviewData } from '../SpectrumPickerModal.js';
 import LayerEditorFrame, { type LayerCommonProps } from './LayerEditorFrame.js';
-import SpectrumPickerModal from '../SpectrumPickerModal.js';
+import AddVisualLayerModal, { spectrumVisualKey } from '../AddVisualLayerModal.js';
 import { SpectrumCommonSection, SpectrumParamsSection } from './LayerDynamicSections.js';
 import SpectrumPresetExportSection from './SpectrumPresetExportSection.js';
-import { DEFAULT_SPECTRUM_STYLE, getSpectrumDefaults, getSpectrumStyleCommonDefaults, spectrumStylesForPicker } from '@shared/spectrum/registry.js';
+import { DEFAULT_SPECTRUM_STYLE, getSpectrumDefaults, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
+import { effectUsesSpectrum, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 
 interface Props {
   activeLayer: Layer;
@@ -31,18 +32,26 @@ export default function SpectrumLayerPanel({ activeLayer, userRole, commonProps,
         onHeaderClick={() => setOpen(true)}
       />
       {open && (
-        <SpectrumPickerModal
-          current={activeLayer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE}
+        <AddVisualLayerModal
+          userRole={userRole}
+          current={spectrumVisualKey((activeLayer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle)}
           paletteName={activeLayer.palette ?? 'neon'}
           customPalette={activeLayer.customPalette}
-          spectrumStyles={spectrumStylesForPicker()}
-          onSelect={style => onLayerChange(activeLayer.id, {
+          effectLayerPreviewData={commonProps.effectLayerPreviewData}
+          spectrumStylePreviewData={spectrumStylePreviewData}
+          onSelectEffect={(name: EffectName) => onLayerChange(activeLayer.id, {
+            layerType: 'effect',
+            effect: name,
+            effectSpectrumCommon: effectUsesSpectrum(name) ? getEffectSpectrumCommonDefaults(name) : undefined,
+            effectParams: getEffectDefaults(name),
+          })}
+          onSelectSpectrum={style => onLayerChange(activeLayer.id, {
+            layerType: 'spectrum',
             spectrumStyle: style,
             spectrumCommon: getSpectrumStyleCommonDefaults(style),
             spectrumParams: getSpectrumDefaults(style),
           })}
           onClose={() => setOpen(false)}
-          spectrumPreviewData={spectrumStylePreviewData}
         />
       )}
     </>

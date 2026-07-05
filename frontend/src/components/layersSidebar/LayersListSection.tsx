@@ -1,10 +1,14 @@
-import { BarChart2, Copy, Dices, Eye, EyeOff, ImagePlus, Layers, Pentagon, Sparkle, Type, X } from 'lucide-react';
+import { useState } from 'react';
+import { Copy, Dices, Eye, EyeOff, ImagePlus, Layers, Pentagon, Sparkle, Type, X } from 'lucide-react';
 import type { Layer } from '../../api/client.js';
 import type { TranslationKey } from '../../i18n/index.js';
+import type { EffectName } from '@shared/effects/registry.js';
+import type { SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { EffectLayerPreviewData } from '../Sidebar.js';
 import type { SpectrumStylePreviewData } from '../SpectrumPickerModal.js';
 import SidebarSection from '../SidebarSection.js';
 import { IconWithPlus } from '../IconWithPlus.js';
+import AddVisualLayerModal from '../AddVisualLayerModal.js';
 import { getLayerDisplayName, renderLayerPreview } from './layerPresentation.js';
 
 type Translate = (key: TranslationKey) => string;
@@ -16,10 +20,11 @@ interface Props {
   dragOverIdx: number | null;
   lang: 'ru' | 'en';
   t: Translate;
+  userRole?: 'user' | 'admin';
   effectLayerPreviewData: EffectLayerPreviewData;
   spectrumStylePreviewData: SpectrumStylePreviewData;
   resolvePalette: (layer: Layer) => string[];
-  onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape') => void;
+  onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape', variant?: EffectName | SpectrumStyle) => void;
   onLayersRandomize: () => void;
   onLayerTemplateAdd: () => void;
   onLayerSelect?: (id: string) => void;
@@ -39,6 +44,7 @@ export default function LayersListSection({
   dragOverIdx,
   lang,
   t,
+  userRole = 'user',
   effectLayerPreviewData,
   spectrumStylePreviewData,
   resolvePalette,
@@ -54,6 +60,7 @@ export default function LayersListSection({
   setDragOverIdx,
   markAddPending,
 }: Props) {
+  const [addVisualOpen, setAddVisualOpen] = useState(false);
   const startTouchLayerDrag = (e: React.PointerEvent<HTMLDivElement>, idx: number) => {
     if (e.pointerType === 'mouse') return;
     e.preventDefault();
@@ -91,12 +98,10 @@ export default function LayersListSection({
   };
 
   return (
+    <>
     <SidebarSection title={t('layers')} noCollapse actions={
       <div className="sb-section-actions">
-        <button className="sb-reset-btn btn-icon" title={t('addSpectrumLayer')} onClick={() => { markAddPending(); onLayerAdd('spectrum'); }}>
-          <IconWithPlus icon={<BarChart2 size={13} />} />
-        </button>
-        <button className="sb-reset-btn btn-icon" title={t('addEffectLayer')} onClick={() => { markAddPending(); onLayerAdd('effect'); }}>
+        <button className="sb-reset-btn btn-icon" title={t('addVisualLayer')} onClick={() => setAddVisualOpen(true)}>
           <IconWithPlus icon={<Sparkle size={13} />} />
         </button>
         <button className="sb-reset-btn btn-icon" title={t('addImageLayer')} onClick={() => { markAddPending(); onLayerAdd('image'); }}>
@@ -168,5 +173,17 @@ export default function LayersListSection({
         );
       })}
     </SidebarSection>
+    {addVisualOpen && (
+      <AddVisualLayerModal
+        userRole={userRole}
+        paletteName="neon"
+        effectLayerPreviewData={effectLayerPreviewData}
+        spectrumStylePreviewData={spectrumStylePreviewData}
+        onSelectEffect={(name) => { markAddPending(); onLayerAdd('effect', name); setAddVisualOpen(false); }}
+        onSelectSpectrum={(style) => { markAddPending(); onLayerAdd('spectrum', style); setAddVisualOpen(false); }}
+        onClose={() => setAddVisualOpen(false)}
+      />
+    )}
+    </>
   );
 }

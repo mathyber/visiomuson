@@ -41,6 +41,8 @@ import {
   type RecordQuality,
 } from './render/exportOptions.js';
 import { createDefaultSpectrumLayer, createLayerByType, isUntouchedDefaultLayerSet, type LayerKind } from './layers/layerFactories.js';
+import type { EffectName } from '@shared/effects/registry.js';
+import type { SpectrumStyle } from '@shared/spectrum/registry.js';
 import { createRandomLayerSet } from './layers/randomizeLayers.js';
 import Modal from './components/Modal.js';
 import DangerConfirmContent from './components/DangerConfirmContent.js';
@@ -604,8 +606,8 @@ export default function App() {
     audioManagerRef.current?.seek(time);
   }, []);
 
-  const handleLayerAdd = useCallback((type: LayerKind = 'effect') => {
-    setLayers(prev => [...prev, createLayerByType(type)]);
+  const handleLayerAdd = useCallback((type: LayerKind = 'effect', variant?: EffectName | SpectrumStyle) => {
+    setLayers(prev => [...prev, createLayerByType(type, variant)]);
   }, []);
 
   const lastRandomizedLayersRef = useRef<Layer[] | null>(null);
@@ -1345,9 +1347,9 @@ export default function App() {
     setTimelineMode(value);
   }, [projectLockedForRecording]);
 
-  const guardedLayerAdd = useCallback((type: LayerKind = 'effect') => {
+  const guardedLayerAdd = useCallback((type: LayerKind = 'effect', variant?: EffectName | SpectrumStyle) => {
     if (projectLockedForRecording) return;
-    handleLayerAdd(type);
+    handleLayerAdd(type, variant);
   }, [handleLayerAdd, projectLockedForRecording]);
 
   const guardedLayersRandomize = useCallback(() => {

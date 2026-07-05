@@ -2,9 +2,10 @@ import { useState } from 'react';
 import type { Layer } from '../../api/client.js';
 import type { EffectLayerPreviewData } from '../Sidebar.js';
 import LayerEditorFrame, { type LayerCommonProps } from './LayerEditorFrame.js';
-import EffectPickerModal from '../EffectPickerModal.js';
+import AddVisualLayerModal, { effectVisualKey } from '../AddVisualLayerModal.js';
 import { EffectParamsSection, EffectSpectrumCommonSection } from './LayerDynamicSections.js';
-import { effectUsesSpectrum, getEffectDefaults, getEffectNamesForRole, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
+import { effectUsesSpectrum, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
+import { getSpectrumDefaults, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
 
 interface Props {
   activeLayer: Layer;
@@ -18,7 +19,6 @@ export default function EffectLayerPanel({
   activeLayer, userRole, commonProps, effectLayerPreviewData, onLayerChange,
 }: Props) {
   const [open, setOpen] = useState(false);
-  const visibleEffectNames = getEffectNamesForRole(userRole);
   const sections: React.ReactNode[] = [
     effectUsesSpectrum((activeLayer.effect ?? 'waveform') as EffectName) ? (
       <EffectSpectrumCommonSection key="effect-spectrum-common" layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectSpectrumCommon: params })} />
@@ -34,18 +34,26 @@ export default function EffectLayerPanel({
         onHeaderClick={() => setOpen(true)}
       />
       {open && (
-        <EffectPickerModal
-          current={activeLayer.effect ?? 'waveform'}
+        <AddVisualLayerModal
+          userRole={userRole}
+          current={effectVisualKey((activeLayer.effect ?? 'waveform') as EffectName)}
           paletteName={activeLayer.palette ?? 'neon'}
           customPalette={activeLayer.customPalette}
-          effectNames={visibleEffectNames}
-          onSelect={name => onLayerChange(activeLayer.id, {
+          effectLayerPreviewData={effectLayerPreviewData}
+          spectrumStylePreviewData={commonProps.spectrumStylePreviewData}
+          onSelectEffect={name => onLayerChange(activeLayer.id, {
+            layerType: 'effect',
             effect: name,
             effectSpectrumCommon: effectUsesSpectrum(name) ? getEffectSpectrumCommonDefaults(name) : undefined,
             effectParams: getEffectDefaults(name),
           })}
+          onSelectSpectrum={(style: SpectrumStyle) => onLayerChange(activeLayer.id, {
+            layerType: 'spectrum',
+            spectrumStyle: style,
+            spectrumCommon: getSpectrumStyleCommonDefaults(style),
+            spectrumParams: getSpectrumDefaults(style),
+          })}
           onClose={() => setOpen(false)}
-          effectLayerPreviewData={effectLayerPreviewData}
         />
       )}
     </>

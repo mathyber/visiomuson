@@ -7,10 +7,12 @@ import type { Layer } from '../api/client.js';
 import {
   EFFECT_REGISTRY,
   effectNames,
+  type EffectName,
 } from '@shared/effects/registry.js';
 import {
   SPECTRUM_REGISTRY,
   spectrumStyles,
+  type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
 import type { Bias, EffectLayerPreviewData } from './Sidebar.js';
 import LayersListSection from './layersSidebar/LayersListSection.js';
@@ -54,7 +56,7 @@ interface Props {
   userRole?: 'user' | 'admin';
   activeLayerId?: string | null;
   onLayerSelect?: (id: string) => void;
-  onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape') => void;
+  onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape', variant?: EffectName | SpectrumStyle) => void;
   onLayersRandomize: () => void;
   onLayerTemplateAdd: () => void;
   onLayerRemove: (id: string) => void;
@@ -189,6 +191,7 @@ function LayersSidebar({
           dragOverIdx={dragOverIdx}
           lang={lang}
           t={t}
+          userRole={userRole}
           effectLayerPreviewData={effectLayerPreviewData}
           spectrumStylePreviewData={spectrumStylePreviewData}
           resolvePalette={(layer) => layer.palette === 'custom' && layer.customPalette?.length

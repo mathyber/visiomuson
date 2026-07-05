@@ -63,7 +63,7 @@ function PickerCard<T extends string>({
 
 interface Props<T extends string> {
   title: string;
-  current: T;
+  current?: T;
   paletteName: string;
   customPalette?: string[];
   items: T[];
@@ -74,7 +74,8 @@ interface Props<T extends string> {
   createRenderer: (item: T) => PreviewRenderer;
   isSecondaryItem?: (item: T) => boolean;
   secondarySectionTitle?: string;
-  sensitivity?: number;
+  /** Per-item preview sensitivity when items mix content that needs different fake-audio scaling; a plain number applies to all items. */
+  sensitivity?: number | ((item: T) => number | undefined);
   /** When provided, primary items are grouped into labeled sections instead of one flat grid. */
   getCategory?: (item: T) => string | undefined;
   categoryOrder?: string[];
@@ -145,7 +146,7 @@ export default function VisualPickerModal<T extends string>({
       bias={previewData[item].audioBias}
       createRenderer={createRenderer}
       onClick={() => { onSelect(item); onClose(); }}
-      sensitivity={sensitivity}
+      sensitivity={typeof sensitivity === 'function' ? sensitivity(item) : sensitivity}
     />
   ));
 
