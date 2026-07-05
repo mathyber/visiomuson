@@ -28,11 +28,19 @@ function hslToHex(hue: number, saturation: number, lightness: number): string {
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
-/** No artificial floor/ceiling here — near-black and near-white are legitimate stops (contrast, depth). */
+/**
+ * Biased toward vivid — a mid-saturation color at mid-lightness reads as a dull, muddy/"puke"
+ * tone far more often than a genuinely nice muted color, so low saturation is the rare outcome
+ * here, not the common one. Floor is raised too: below ~0.55 is where that muddiness starts.
+ */
+function randomSaturation(): number {
+  return round2(0.55 + triangularRandom01(0.8) * 0.45); // 0.55-1.0, peaking around 0.9
+}
+
+/** No artificial floor/ceiling on lightness — near-black and near-white are legitimate stops (contrast, depth). */
 function randomVividHexColor(hue: number = Math.random() * 360): string {
-  const saturation = 0.35 + Math.random() * 0.65;
   const lightness = 0.08 + Math.random() * 0.84;
-  return hslToHex(hue, saturation, lightness);
+  return hslToHex(hue, randomSaturation(), lightness);
 }
 
 type HarmonyScheme = 'monochromatic' | 'analogous' | 'complementary' | 'splitComplementary' | 'triadic' | 'tetradic';
@@ -50,23 +58,34 @@ function schemeHueOffsets(scheme: HarmonyScheme): number[] {
   }
 }
 
+function shuffleInPlace<T>(arr: T[]): T[] {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 /**
  * A palette built from an actual color-harmony scheme (analogous/complementary/triadic/…)
  * instead of arbitrary hues, so the colors read as an intentional combination. Lightness is
  * spread from dark to light across the stops — black and white ends are welcome, they give
- * the gradient contrast instead of everything sitting at the same washed-out mid-tone.
+ * the gradient contrast instead of everything sitting at the same washed-out mid-tone. The
+ * lightness steps are shuffled before being assigned, so the darkest stop isn't always
+ * `customPalette[0]` (which is what was happening, and reads as "the palette is basically black").
  */
 function randomCustomPalette(): string[] {
   const scheme = HARMONY_SCHEMES[Math.floor(Math.random() * HARMONY_SCHEMES.length)];
   const hueOffsets = schemeHueOffsets(scheme);
   const baseHue = Math.random() * 360;
   const size = 5 + Math.floor(Math.random() * 2);
+  const lightnessSteps = shuffleInPlace(Array.from({ length: size }, (_, i) => {
+    const t = size === 1 ? 0.5 : i / (size - 1);
+    return clamp01(0.1 + t * 0.8 + (Math.random() - 0.5) * 0.08);
+  }));
   return Array.from({ length: size }, (_, i) => {
     const hue = (baseHue + hueOffsets[i % hueOffsets.length] + 360) % 360;
-    const t = size === 1 ? 0.5 : i / (size - 1);
-    const lightness = clamp01(0.1 + t * 0.8 + (Math.random() - 0.5) * 0.08);
-    const saturation = clamp01(0.55 + Math.random() * 0.4);
-    return hslToHex(hue, saturation, lightness);
+    return hslToHex(hue, randomSaturation(), lightnessSteps[i]);
   });
 }
 
