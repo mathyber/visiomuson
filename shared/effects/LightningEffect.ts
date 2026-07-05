@@ -205,7 +205,7 @@ export class LightningEffect extends BaseEffect {
     };
   }
 
-  private spawn(p: ReturnType<LightningEffect['resolveParams']>): void {
+  private spawn(p: ReturnType<LightningEffect['resolveParams']>, width: number, height: number): void {
     const strikeSeed = lcg(((p.effectiveSeed + this.strikeCount * 2654435761) >>> 0));
     this.strikeCount++;
 
@@ -221,16 +221,27 @@ export class LightningEffect extends BaseEffect {
     r = lcgf(s); s = r.s;
     const hue = r.v;
 
-    const trunkPts: Pt[] = [{ x: x0, y: y0 }];
+    // Build the bolt in real pixel space so the midpoint-displacement chaos/branching
+    // is isotropic — otherwise a portrait canvas (width << height) squashes the zigzag
+    // horizontally, since dx/dy would be compared as equal normalised units.
+    const w = width || 1;
+    const h = height || 1;
+    const trunkPts: Pt[] = [{ x: x0 * w, y: y0 * h }];
     const extraLines: Polyline[] = [];
-    buildBolt(x0, y0, x1, y1, p.depth, s, p.chaos, p.branchP, 1.0, trunkPts, extraLines);
+    buildBolt(x0 * w, y0 * h, x1 * w, y1 * h, p.depth, s, p.chaos, p.branchP, 1.0, trunkPts, extraLines);
+
+    // Normalise back to [0..1] for storage/rendering (renderStrike multiplies by w/h again).
+    for (const pt of trunkPts) { pt.x /= w; pt.y /= h; }
+    for (const line of extraLines) {
+      for (const pt of line.pts) { pt.x /= w; pt.y /= h; }
+    }
 
     const lines: Polyline[] = [{ pts: trunkPts, w: 1.0 }, ...extraLines];
     const id = this.strikeCount;
     this.strikes.push({ id, ageSec: 0, lifeSec: p.lifeSec, lines, hue });
   }
 
-  private step(dt: number, data: AudioData, p: ReturnType<LightningEffect['resolveParams']>): void {
+  private step(dt: number, data: AudioData, p: ReturnType<LightningEffect['resolveParams']>, width: number, height: number): void {
     for (let i = this.strikes.length - 1; i >= 0; i--) {
       this.strikes[i].ageSec += dt;
       if (this.strikes[i].ageSec >= this.strikes[i].lifeSec) {
@@ -240,14 +251,14 @@ export class LightningEffect extends BaseEffect {
     }
     const { active } = resolveCrossings(data, p.sources);
     if (active && !this.prevActive) {
-      for (let i = 0; i < p.boltCount; i++) this.spawn(p);
+      for (let i = 0; i < p.boltCount; i++) this.spawn(p, width, height);
     }
     this.prevActive = active;
   }
 
-  override tick(data: AudioData, _w: number, _h: number, _pal: string[], params?: EffectParams): void {
+  override tick(data: AudioData, w: number, h: number, _pal: string[], params?: EffectParams): void {
     const dt = clamp(data.deltaTime || 1 / 30, 1 / 240, 0.2);
-    this.step(dt, data, this.resolveParams(params ?? {}));
+    this.step(dt, data, this.resolveParams(params ?? {}), w, h);
   }
 
   draw(
@@ -260,7 +271,7 @@ export class LightningEffect extends BaseEffect {
   ): void {
     const dt = clamp(data.deltaTime || 1 / 30, 1 / 240, 0.2);
     const p = this.resolveParams(params);
-    this.step(dt, data, p);
+    this.step(dt, data, p, width, height);
 
     if (this.strikes.length === 0) return;
 
