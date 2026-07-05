@@ -430,6 +430,7 @@ export const laserBeamsEffectDefinition = {
     ru: 'Лазерные лучи',
   },
   category: 'geometry',
+  fullscreen: true,
   audioBias: {
     bassBoost: 1.1,
     trebleBoost: 1.05,

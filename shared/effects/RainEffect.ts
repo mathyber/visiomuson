@@ -289,6 +289,7 @@ export const rainEffectDefinition = {
   icon: '🌧',
   label: { en: 'Rain', ru: 'Дождь' },
   category: 'particles',
+  fullscreen: true,
   audioBias: { bassBoost: 0.9, trebleBoost: 1.2, speed: 1.05 },
   stateful: true,
   params: {

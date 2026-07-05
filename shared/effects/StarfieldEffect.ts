@@ -208,6 +208,7 @@ export const starfieldEffectDefinition = {
   icon: '✧',
   label: { en: 'Starfield / Warp', ru: 'Звёздное поле' },
   category: 'particles',
+  fullscreen: true,
   audioBias: { bassBoost: 1.2, trebleBoost: 0.6, speed: 1.0 },
   stateful: true,
   params: {

@@ -315,6 +315,7 @@ export const liquidBlobEffectDefinition = {
   icon: '🫠',
   label: { en: 'Liquid Blob', ru: 'Жидкие кляксы' },
   category: 'particles',
+  fullscreen: true,
   audioBias: { bassBoost: 1.3, trebleBoost: 0.4, speed: 0.6 },
   stateful: true,
   params: {

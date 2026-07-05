@@ -287,6 +287,7 @@ export const bubblesEffectDefinition = {
   icon: '🫧',
   label: { en: 'Bubbles', ru: 'Пузыри' },
   category: 'particles',
+  fullscreen: true,
   audioBias: { bassBoost: 1.1, trebleBoost: 0.9, speed: 1.0 },
   stateful: true,
   params: {

@@ -251,6 +251,7 @@ export const prismCurtainEffectDefinition = {
   icon: '~',
   label: { en: 'Prism Curtain', ru: 'Призматическая завеса' },
   category: 'light',
+  fullscreen: true,
   audioBias: { bassBoost: 0.85, trebleBoost: 1.15, speed: 0.8 },
   stateful: true,
   usesSpectrum: true,

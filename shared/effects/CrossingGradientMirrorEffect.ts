@@ -92,6 +92,7 @@ export const crossingGradientMirrorEffectDefinition = {
     ru: 'Зеркальный градиент',
   },
   category: 'beat',
+  fullscreen: true,
   audioBias: {
     bassBoost: 1.0,
     trebleBoost: 1.0,

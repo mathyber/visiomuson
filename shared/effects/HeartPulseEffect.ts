@@ -407,7 +407,7 @@ export const heartPulseDefinition = {
     lineWidth: {
       type: 'number',
       label: { en: 'Line Width', ru: 'Толщина сердца' },
-      default: 6,
+      default: 30,
       min: 1,
       max: 100,
       step: 1,

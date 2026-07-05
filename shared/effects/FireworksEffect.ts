@@ -261,6 +261,7 @@ export const fireworksEffectDefinition = {
   icon: '🎆',
   label: { en: 'Fireworks', ru: 'Фейерверк' },
   category: 'particles',
+  fullscreen: true,
   audioBias: { bassBoost: 1.3, trebleBoost: 0.7, speed: 1.0 },
   stateful: true,
   params: {

@@ -181,6 +181,7 @@ export const cloudsEffectDefinition = {
   icon: '☁',
   label: { en: 'Clouds', ru: 'Тучи' },
   category: 'particles',
+  fullscreen: true,
   audioBias: { bassBoost: 1.0, trebleBoost: 0, speed: 0.3 },
   stateful: true,
   params: {

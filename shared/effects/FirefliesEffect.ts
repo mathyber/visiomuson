@@ -301,6 +301,7 @@ export const firefliesEffectDefinition = {
   icon: '✨',
   label: { en: 'Fireflies', ru: 'Светлячки' },
   category: 'particles',
+  fullscreen: true,
   audioBias: { bassBoost: 0.8, trebleBoost: 1.1, speed: 0.9 },
   stateful: true,
   params: {

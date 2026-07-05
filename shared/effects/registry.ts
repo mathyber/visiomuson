@@ -131,6 +131,11 @@ export function getEffectCategory(name: EffectName): EffectCategory | undefined 
   return EFFECT_REGISTRY[name].category;
 }
 
+/** True when the effect draws edge-to-edge across the whole canvas, vs. a centered/anchored graphic. */
+export function isFullscreenEffect(name: EffectName): boolean {
+  return EFFECT_REGISTRY[name].fullscreen === true;
+}
+
 /** Effects with internal state that need local export preroll. */
 export const STATEFUL_EFFECT_NAMES: ReadonlySet<EffectName> = new Set(
   effectNames.filter((name) => EFFECT_REGISTRY[name].stateful),

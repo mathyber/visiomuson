@@ -223,6 +223,7 @@ export const flyingRibbonsEffectDefinition = {
   icon: '≈',
   label: { en: 'Infinite Ribbons', ru: 'Бесконечные ленты' },
   category: 'geometry',
+  fullscreen: true,
   audioBias: { bassBoost: 1.1, trebleBoost: 1.0, speed: 1.0 },
   stateful: true,
   params: {

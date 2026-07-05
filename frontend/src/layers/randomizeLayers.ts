@@ -1,10 +1,11 @@
 import type { Layer } from '../api/client.js';
-import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
+import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
 import { getPaletteNames } from '../visualizer/palettes.js';
 import {
   getEffectDefaults,
   getEffectNamesForRole,
   getEffectSchema,
+  isFullscreenEffect,
   type EffectName,
   type ParamDef,
 } from '@shared/effects/registry.js';
@@ -69,9 +70,42 @@ function randomCustomPalette(): string[] {
   });
 }
 
+/** Samples t in [0,1] from a triangular distribution peaking at `mode` — values cluster near it. */
+function triangularRandom01(mode: number): number {
+  const u = Math.random();
+  return u < mode ? Math.sqrt(u * mode) : 1 - Math.sqrt((1 - u) * (1 - mode));
+}
+
+/**
+ * Biased toward the effect's own default instead of uniform across the full range — an
+ * author-picked default is usually the "sane" value, so extreme min/max should stay rare
+ * (e.g. a "max count" param maxing out most of the time looked bad in practice).
+ *
+ * Many of these ranges are lopsided on purpose (e.g. a size param: default 1.9, min 0.55,
+ * max 30 — the high end exists for power users, not for "normal" output) and read as
+ * multiplicative/logarithmic rather than linear: a value 40% of the way up a linear range like
+ * that is already several times the default and looks huge, even though a *linear* triangular
+ * distribution centered near the low end still gives it real odds. So when the range spans a
+ * large multiple of itself (max/min >= 8, and min is positive), sample in log space instead —
+ * that keeps "visually large" outcomes proportionally rare, not just linearly rare.
+ */
+function sampleBiasedNumber(min: number, max: number, defaultValue: number): number {
+  const range = max - min;
+  if (range <= 0) return min;
+  if (min > 0 && max / min >= 8) {
+    const logMin = Math.log(min);
+    const logMax = Math.log(max);
+    const logDefault = Math.log(Math.min(Math.max(defaultValue, min), max)); // clamp default into range first
+    const mode = clamp01((logDefault - logMin) / (logMax - logMin));
+    return Math.exp(logMin + triangularRandom01(mode) * (logMax - logMin));
+  }
+  const mode = clamp01((defaultValue - min) / range);
+  return min + triangularRandom01(mode) * range;
+}
+
 function randomParamValue(def: ParamDef): number | boolean | string {
   if (def.type === 'number') {
-    let value = def.min + Math.random() * (def.max - def.min);
+    let value = sampleBiasedNumber(def.min, def.max, def.default);
     if (def.step && def.step > 0) {
       value = def.min + Math.round((value - def.min) / def.step) * def.step;
     }
@@ -101,31 +135,189 @@ function randomPaletteChoice(): { palette: string; customPalette?: string[] } {
   return { palette: 'custom', customPalette: randomCustomPalette() };
 }
 
+// Probabilities per layer. Kept low/conservative on purpose.
+const TRANSFORM_CHANCE = 0.4;
+const ANIMATION_CHANCE = 0.25;
+// Offset ("перемещение") only makes sense on a non-fullscreen effect — nudging a full-frame
+// background just reveals canvas edge underneath. Kept rare on top of TRANSFORM_CHANCE.
+const OFFSET_CHANCE = 0.2;
+// When offset fires, moving both X and Y at once looks like a diagonal fling — rarer than moving
+// just one axis, which still reads as a clear, deliberate reposition.
+const OFFSET_BOTH_AXES_CHANCE = 0.25;
+// Scale change is rare on top of TRANSFORM_CHANCE too — most transformed layers should only get
+// mirror/offset, not a zoom.
+const SCALE_CHANCE = 0.15;
+// Crop is a paired, deliberate half/half split (see createCropLayerPair), fullscreen effects only —
+// cutting a centered/anchored graphic in half just looks broken. Rare: it eats two layer slots
+// and a bad split reads far worse than a bad transform.
+const CROP_PAIR_CHANCE = 0.05;
+
+// Per-effect weight overrides for the random picker (default weight is 1). 'fire' tends to visually
+// dominate/clash with whatever else is in the random mix, so it's picked far less often than the rest.
+const EFFECT_WEIGHTS: Partial<Record<EffectName, number>> = {
+  fire: 0.03,
+};
+
+function pickEffectName(matchFullscreen?: boolean): EffectName {
+  const pool = matchFullscreen === undefined
+    ? NON_ADMIN_EFFECT_NAMES
+    : NON_ADMIN_EFFECT_NAMES.filter((name) => isFullscreenEffect(name) === matchFullscreen);
+  const weights = pool.map((name) => EFFECT_WEIGHTS[name] ?? 1);
+  const totalWeight = weights.reduce((sum, w) => sum + w, 0);
+  let roll = Math.random() * totalWeight;
+  for (let i = 0; i < pool.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) return pool[i];
+  }
+  return pool[pool.length - 1];
+}
+
+/** A displacement with a guaranteed minimum magnitude — never a barely-there nudge that reads as accidental. */
+function randomStrongOffset(): number {
+  const magnitude = 35 + Math.random() * 30; // 35-65 (% of half-width/height)
+  return round2(Math.random() < 0.5 ? -magnitude : magnitude);
+}
+
 /**
- * One randomized effect layer: random effect type, palette and params, always at the
- * cheap 'source-over' blend mode (screen/lighter/multiply force extra compositing work).
- * Opacity is only randomized when `varyOpacity` is true — stacking several partially
- * transparent full-canvas effects forces extra compositing and can hang the browser,
- * so at most one layer per random batch gets a reduced opacity.
+ * Mirroring, an occasional zoom (never shrink), and an occasional nudge — safe on any effect,
+ * fullscreen or not. Mirror is skipped when `allowMirror` is false: the crop rect is clipped in
+ * the already-mirrored coordinate space, so a mirrored half-crop shows the wrong physical half
+ * and breaks the tiling a crop pair (see createCropLayerPair) is meant to produce.
+ * Offset (nudging position) only applies when `allowOffset` is true — fullscreen effects just show
+ * canvas edge underneath when nudged, so it's reserved for non-fullscreen effects, and rare even then.
+ * When it does fire it's a strong, deliberate displacement, not a subtle few percent — a small
+ * offset reads as "accidentally bumped" rather than an intentional reposition.
  */
-export function createRandomEffectLayer(varyOpacity: boolean): Layer {
-  const effect = NON_ADMIN_EFFECT_NAMES[Math.floor(Math.random() * NON_ADMIN_EFFECT_NAMES.length)];
+function randomTransformPatch(allowMirror: boolean, allowOffset: boolean): Partial<EffectTransform> {
+  const patch: Partial<EffectTransform> = {
+    mirrorX: allowMirror && Math.random() < 0.3,
+    mirrorY: allowMirror && Math.random() < 0.3,
+  };
+  if (Math.random() < SCALE_CHANCE) {
+    const scale = round2(1 + Math.random() * 0.6); // 1.0-1.6, zoom in only
+    patch.scale = scale;
+    patch.scaleX = scale;
+    patch.scaleY = scale;
+  }
+  if (allowOffset && Math.random() < OFFSET_CHANCE) {
+    // Always move one axis (chosen at random); the other joins in only rarely.
+    const moveBoth = Math.random() < OFFSET_BOTH_AXES_CHANCE;
+    if (moveBoth || Math.random() < 0.5) patch.offsetX = randomStrongOffset();
+    if (moveBoth || patch.offsetX === undefined) patch.offsetY = randomStrongOffset();
+  }
+  return patch;
+}
+
+type CropEdge = 'cropLeft' | 'cropRight' | 'cropTop' | 'cropBottom';
+
+/**
+ * Two fullscreen effects sharing the frame, split down the middle — one cropped to its right
+ * half, the other cropped to its left half (or top/bottom). Cropping a single layer by itself
+ * just blanks half the canvas, so a 50% cut only ever happens as this complementary pair, and
+ * only between fullscreen backgrounds — cutting a centered/anchored graphic in half just looks broken.
+ * `effect` is expected to already be fullscreen (see the caller in createRandomLayerSet).
+ */
+function createCropLayerPair(effect: EffectName): [Layer, Layer] {
+  const companionEffect = pickEffectName(true);
+  const [edgeA, edgeB]: [CropEdge, CropEdge] = Math.random() < 0.5
+    ? ['cropRight', 'cropLeft']
+    : ['cropBottom', 'cropTop'];
+  return [
+    buildEffectLayer(effect, { [edgeA]: 0.5 }),
+    buildEffectLayer(companionEffect, { [edgeB]: 0.5 }),
+  ];
+}
+
+type AnimationKind = 'spin' | 'swing' | 'sway' | 'panZoom' | 'pulse';
+const NON_PULSE_ANIMATION_KINDS: AnimationKind[] = ['spin', 'swing', 'sway', 'panZoom'];
+
+/**
+ * At most one animation per layer, at a gentle amplitude/speed — stacking several looks like
+ * static noise. Pulsing (a subtle audio-reactive breathing scale) works fine on a fullscreen
+ * effect, but spin/swing/sway/pan-zoom move the whole layer around and just reveal canvas edge
+ * underneath a full-frame background, so those are restricted to non-fullscreen effects.
+ */
+function randomAnimationPatch(fullscreen: boolean): Partial<Layer> {
+  const kinds: AnimationKind[] = fullscreen ? ['pulse'] : [...NON_PULSE_ANIMATION_KINDS, 'pulse'];
+  const kind = kinds[Math.floor(Math.random() * kinds.length)];
+  switch (kind) {
+    case 'pulse':
+      return { pulse: true, pulseIntensity: round2(0.15 + Math.random() * 0.35) };
+    case 'spin':
+      return { spin: true, spinSpeedDegPerSec: round2(8 + Math.random() * 20) };
+    case 'swing':
+      return {
+        swing: true,
+        swingAmplitudeDeg: round2(8 + Math.random() * 20),
+        swingSpeedHz: round2(0.2 + Math.random() * 0.8),
+      };
+    case 'sway':
+      return {
+        sway: true,
+        swayAmplitudeX: round2(3 + Math.random() * 10),
+        swayAmplitudeY: round2(3 + Math.random() * 10),
+        swaySpeedHz: round2(0.2 + Math.random() * 0.8),
+        swayPhase: round2(Math.random() * 360),
+      };
+    case 'panZoom':
+      return {
+        panZoom: true,
+        panZoomZoomTo: round2(1.05 + Math.random() * 0.2),
+        panZoomX: round2((Math.random() - 0.5) * 0.6),
+        panZoomY: round2((Math.random() - 0.5) * 0.6),
+        panZoomSpeed: round2(0.5 + Math.random() * 1),
+      };
+  }
+}
+
+/**
+ * One randomized effect layer: random palette and params, always at the cheap 'source-over'
+ * blend mode (screen/lighter/multiply force extra compositing work), full opacity (varied
+ * separately, at most once per batch — see createRandomLayerSet).
+ */
+function buildEffectLayer(effect: EffectName, cropPatch: Partial<Record<CropEdge, number>> = {}): Layer {
+  const allowMirror = Object.keys(cropPatch).length === 0;
+  const fullscreen = isFullscreenEffect(effect);
+  const transformPatch = Math.random() < TRANSFORM_CHANCE ? randomTransformPatch(allowMirror, !fullscreen) : {};
+  const animationPatch = Math.random() < ANIMATION_CHANCE ? randomAnimationPatch(fullscreen) : {};
   return {
     id: crypto.randomUUID(),
     layerType: 'effect',
     effect,
     ...randomPaletteChoice(),
     effectParams: randomEffectParams(effect),
-    opacity: varyOpacity ? round2(0.55 + Math.random() * 0.45) : 1,
+    opacity: 1,
     blendMode: 'source-over',
-    transform: { ...DEFAULT_TRANSFORM },
+    transform: { ...DEFAULT_TRANSFORM, ...transformPatch },
     visible: true,
+    ...cropPatch,
+    ...animationPatch,
   };
+}
+
+/** One randomized effect layer, for standalone use outside a full batch (e.g. tests/tools). */
+export function createRandomEffectLayer(): Layer {
+  return buildEffectLayer(pickEffectName());
 }
 
 /** A fresh batch of 2-6 randomized effect layers, for a "surprise me" shuffle button. */
 export function createRandomLayerSet(): Layer[] {
-  const count = MIN_RANDOM_LAYERS + Math.floor(Math.random() * (MAX_RANDOM_LAYERS - MIN_RANDOM_LAYERS + 1));
-  const opacityVariedIndex = Math.floor(Math.random() * count);
-  return Array.from({ length: count }, (_, i) => createRandomEffectLayer(i === opacityVariedIndex));
+  const targetCount = MIN_RANDOM_LAYERS + Math.floor(Math.random() * (MAX_RANDOM_LAYERS - MIN_RANDOM_LAYERS + 1));
+  // Rolled once per batch, not per slot — a per-slot roll compounds across up to 6 slots and
+  // ends up firing far more often than CROP_PAIR_CHANCE suggests.
+  let cropPairRemaining = Math.random() < CROP_PAIR_CHANCE ? 1 : 0;
+  const layers: Layer[] = [];
+  while (layers.length < targetCount) {
+    if (cropPairRemaining > 0 && layers.length + 2 <= MAX_RANDOM_LAYERS) {
+      layers.push(...createCropLayerPair(pickEffectName(true)));
+      cropPairRemaining--;
+    } else {
+      layers.push(buildEffectLayer(pickEffectName()));
+    }
+  }
+  // Stacking several partially transparent full-canvas effects forces extra compositing and
+  // can hang the browser, so at most one layer per batch gets a reduced opacity.
+  const varied = layers[Math.floor(Math.random() * layers.length)];
+  varied.opacity = round2(0.55 + Math.random() * 0.45);
+  return layers;
 }

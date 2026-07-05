@@ -272,6 +272,7 @@ export const glitchEffectDefinition = {
   icon: '▒',
   label: { en: 'Glitch / VHS', ru: 'Глитч / VHS' },
   category: 'overlay',
+  fullscreen: true,
   audioBias: { bassBoost: 1.0, trebleBoost: 1.3, speed: 1.1 },
   stateful: true,
   params: {

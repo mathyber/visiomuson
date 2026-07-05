@@ -54,6 +54,7 @@ export const waveformEffectDefinition = {
   icon: '▃',
   label: { en: 'Waveform', ru: 'Волновая форма' },
   category: 'geometry',
+  fullscreen: true,
   audioBias: { bassBoost: 0.5, trebleBoost: 0.5, speed: 1.2 },
   params: {
     lineWidth: {

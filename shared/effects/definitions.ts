@@ -32,6 +32,8 @@ export type EffectDefinition = {
   adminOnly?: true;
   stateful?: true;
   usesSpectrum?: true;
+  /** Draws edge-to-edge across the whole canvas (vs. a centered/anchored graphic). Used to decide which random layer treatments (crop vs. transform/animation) make sense. */
+  fullscreen?: true;
   spectrumCommonDefaults?: SpectrumCommonSettings;
   params?: ParamSchema;
 };
