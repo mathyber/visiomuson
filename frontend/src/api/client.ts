@@ -2,7 +2,7 @@ import type { EffectTransform } from '../visualizer/transform.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { SpectrumCommonSettings } from '@shared/spectrum/common.js';
-import type { LayerWarpData, ShapeKind, ShapeLayerData } from '@shared/renderUtils.js';
+import type { LayerTimeSegment, LayerWarpData, ShapeKind, ShapeLayerData } from '@shared/renderUtils.js';
 
 const BASE = '';
 
@@ -499,8 +499,9 @@ export interface Layer {
   layerSensitivity?: number;  // 0.2..3, default undefined (use global)
   layerSmoothing?: number;    // 0..0.99, default undefined (use global)
   // Timeline
-  startTime?: number | null;  // seconds from audio start; null/undefined = from beginning
-  endTime?: number | null;    // seconds; null/undefined = until end
+  startTime?: number | null;  // seconds from audio start; null/undefined = from beginning (legacy single range; ignored when `segments` is non-empty)
+  endTime?: number | null;    // seconds; null/undefined = until end (legacy single range; ignored when `segments` is non-empty)
+  segments?: LayerTimeSegment[] | null; // multiple independent visible intervals; overrides startTime/endTime when non-empty
   // Common
   opacity: number;  // 0..1
   blendMode: string; // 'source-over' | 'screen' | 'lighter' | 'multiply'

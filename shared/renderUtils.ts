@@ -24,6 +24,40 @@ export function resolveCrossings(
   return { active, level };
 }
 
+// ── Timeline segment helpers ───────────────────────────────────────────────
+
+/** One independent visible interval on the timeline, in seconds. Bounds are always concrete (no open-ended nulls). */
+export interface LayerTimeSegment {
+  startTime: number;
+  endTime: number;
+}
+
+interface LayerTimingData {
+  startTime?: number | null;
+  endTime?: number | null;
+  segments?: LayerTimeSegment[] | null;
+}
+
+/**
+ * Resolves a layer's timeline visibility to a list of concrete segments.
+ * When `segments` is set (non-empty) it wins; otherwise falls back to the legacy
+ * single `startTime`/`endTime` range, with null/undefined bounds clamped to `duration`.
+ */
+export function getLayerTimeSegments(layer: LayerTimingData, duration: number): LayerTimeSegment[] {
+  if (layer.segments && layer.segments.length > 0) return layer.segments;
+  return [{ startTime: layer.startTime ?? 0, endTime: layer.endTime ?? duration }];
+}
+
+/** Whether the layer is active at `time`, honoring either legacy start/end or the multi-segment `segments` field. */
+export function isLayerActiveAtTime(layer: LayerTimingData, time: number): boolean {
+  if (layer.segments && layer.segments.length > 0) {
+    return layer.segments.some(seg => time >= seg.startTime && time < seg.endTime);
+  }
+  if (layer.startTime != null && time < layer.startTime) return false;
+  if (layer.endTime != null && time >= layer.endTime) return false;
+  return true;
+}
+
 // ── Minimal layer types ───────────────────────────────────────────────────────
 
 /** Normalized text box within the layer canvas (0..1 on each axis). */

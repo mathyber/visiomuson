@@ -45,6 +45,7 @@ import {
   computeImageClipPanPixelShift,
   isLayerWarpActive,
   drawWarpedCanvas,
+  isLayerActiveAtTime,
 } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
@@ -385,10 +386,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
   globalPrevAudio = globalData;
   for (const layer of layers) {
     if (layer.visible === false || layer.opacity === 0) continue;
-    if (timelineMode) {
-      if (layer.startTime != null && currentTimeSec < layer.startTime) continue;
-      if (layer.endTime != null && currentTimeSec >= layer.endTime) continue;
-    }
+    if (timelineMode && !isLayerActiveAtTime(layer, currentTimeSec)) continue;
 
     let layerData = globalData;
     if (hasDistinctLayerAudioSettings(layer, globalSensitivity, globalSmoothing)) {

@@ -5920,6 +5920,53 @@ p.demo-projects-empty {
   border-radius: 0 3px 3px 0;
 }
 
+.lt__block-delete {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 14px;
+  height: 14px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  cursor: pointer;
+  z-index: 2;
+  touch-action: none;
+}
+
+.lt__block:hover .lt__block-delete {
+  display: flex;
+}
+
+.lt__block-delete:hover {
+  background: rgba(220, 60, 60, 0.85);
+}
+
+.lt__row-add-hint {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  cursor: pointer;
+  z-index: 1;
+  pointer-events: auto;
+}
+
+.lt__row-add-hint:hover {
+  background: var(--accent);
+}
+
 .lt__playhead {
   position: absolute;
   top: 0;

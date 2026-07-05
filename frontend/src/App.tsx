@@ -643,6 +643,7 @@ export default function App() {
         };
         delete next.startTime;
         delete next.endTime;
+        delete next.segments;
         return next;
       });
       if (clonedLayers.length === 0) return;

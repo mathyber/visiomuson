@@ -1,8 +1,9 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
-import { ChevronDown, ChevronUp, LocateFixed, LocateOff, Minus, Plus } from 'lucide-react';
+import { ChevronDown, ChevronUp, LocateFixed, LocateOff, Minus, Plus, X } from 'lucide-react';
 import type { Layer } from '../api/client.js';
 import { EFFECT_REGISTRY, type EffectName } from '@shared/effects/registry.js';
 import { DEFAULT_SPECTRUM_STYLE, SPECTRUM_REGISTRY, type SpectrumStyle } from '@shared/spectrum/registry.js';
+import { getLayerTimeSegments, type LayerTimeSegment } from '@shared/renderUtils.js';
 import { useT, type TranslationKey } from '../i18n/index.js';
 
 const ROW_HEIGHT = 28;
@@ -12,6 +13,7 @@ const SCROLLBAR_H = 8;
 const MAX_VISIBLE_ROWS = 8;
 const RESIZE_HANDLE_H = 5;
 const SNAP_PX = 8; // pixel threshold for snapping
+const ADD_HINT_CLEARANCE_PX = 9; // min pixel gap from a block edge before the "add segment" hint is shown
 const MIN_PANEL_H = ROW_HEIGHT + AXIS_HEIGHT + SCROLLBAR_H + 2;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 50;
@@ -287,25 +289,44 @@ export default function LayerTimeline({
 
   // Block drag helpers
   type DragTarget = 'start' | 'end' | 'move';
+  const dragActiveRef = useRef(false);
+
+  // Hover affordance: shows a "+" at the cursor when hovering empty track space, to add a segment there.
+  const [addHint, setAddHint] = useState<{ layerId: string; x: number } | null>(null);
+
+  // Commits an updated segment back onto the layer: legacy layers (no `segments` field)
+  // keep writing startTime/endTime directly; multi-segment layers patch the segments array.
+  const commitSegment = useCallback((layer: Layer, segIndex: number, updated: LayerTimeSegment) => {
+    if (layer.segments && layer.segments.length > 0) {
+      const next = layer.segments.map((s, i) => (i === segIndex ? updated : s));
+      onLayerChange(layer.id, { segments: next });
+    } else {
+      onLayerChange(layer.id, { startTime: updated.startTime, endTime: updated.endTime });
+    }
+  }, [onLayerChange]);
 
   const startBlockDrag = useCallback((
     e: React.PointerEvent<HTMLDivElement>,
     layer: Layer,
+    segIndex: number,
     target: DragTarget,
   ) => {
     e.preventDefault();
     e.stopPropagation();
     e.currentTarget.setPointerCapture?.(e.pointerId);
     onLayerSelect(layer.id);
+    dragActiveRef.current = true;
+    setAddHint(null);
 
     const startX = e.clientX;
-    const origStart = layer.startTime ?? 0;
-    const origEnd = layer.endTime ?? effectiveDuration;
+    const seg = getLayerTimeSegments(layer, effectiveDuration)[segIndex];
+    const origStart = seg.startTime;
+    const origEnd = seg.endTime;
 
     // Snap threshold in time units (scales with zoom)
     const snapThreshold = xToTime(SNAP_PX);
 
-    // Build snap targets: tick grid times + other layers' start/end
+    // Build snap targets: tick grid times + every other segment's start/end (own layer included, excluding the dragged segment)
     const snapTargets: number[] = [];
     const targetTickCount = Math.max(5, Math.floor(trackAreaWidth / 80));
     const rawStep = effectiveDuration / targetTickCount;
@@ -313,9 +334,10 @@ export default function LayerTimeline({
     const step = niceSteps.find(s => s >= rawStep) ?? rawStep;
     for (let tt = 0; tt <= effectiveDuration + step * 0.5; tt += step) snapTargets.push(tt);
     for (const l of layers) {
-      if (l.id === layer.id) continue;
-      snapTargets.push(l.startTime ?? 0);
-      snapTargets.push(l.endTime ?? effectiveDuration);
+      getLayerTimeSegments(l, effectiveDuration).forEach((s, i) => {
+        if (l.id === layer.id && i === segIndex) return;
+        snapTargets.push(s.startTime, s.endTime);
+      });
     }
 
     const snap = (time: number): number => {
@@ -334,10 +356,10 @@ export default function LayerTimeline({
 
       if (target === 'start') {
         const raw = Math.max(0, Math.min(origStart + dt, origEnd - MIN_DURATION));
-        onLayerChange(layer.id, { startTime: snap(raw) });
+        commitSegment(layer, segIndex, { startTime: snap(raw), endTime: origEnd });
       } else if (target === 'end') {
         const raw = Math.max(origEnd + dt, origStart + MIN_DURATION);
-        onLayerChange(layer.id, { endTime: snap(raw) });
+        commitSegment(layer, segIndex, { startTime: origStart, endTime: snap(raw) });
       } else {
         // move: snap whichever edge is closer to a target, preserve duration
         const rawStart = Math.max(0, origStart + dt);
@@ -348,10 +370,11 @@ export default function LayerTimeline({
         const dStart = snappedStart !== rawStart ? Math.abs(snappedStart - rawStart) : Infinity;
         const dEnd = snappedEnd !== rawStart + dur ? Math.abs(snappedEnd - (rawStart + dur)) : Infinity;
         const newStart = Math.max(0, dStart <= dEnd ? snappedStart : snappedEnd - dur);
-        onLayerChange(layer.id, { startTime: newStart, endTime: newStart + dur });
+        commitSegment(layer, segIndex, { startTime: newStart, endTime: newStart + dur });
       }
     };
     const onUp = () => {
+      dragActiveRef.current = false;
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
@@ -359,7 +382,33 @@ export default function LayerTimeline({
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
-  }, [xToTime, effectiveDuration, trackAreaWidth, layers, onLayerSelect, onLayerChange]);
+  }, [xToTime, effectiveDuration, trackAreaWidth, layers, onLayerSelect, commitSegment]);
+
+  const DEFAULT_NEW_SEGMENT_LEN = 2;
+
+  // Adds a new independent segment for the layer at the given time (used by the hover "+" hint).
+  // The new segment is always clamped to the free gap around `atTime` so it can never overlap an existing one.
+  const handleAddSegment = useCallback((layer: Layer, atTime: number) => {
+    const existing = getLayerTimeSegments(layer, effectiveDuration);
+    if (existing.some(s => atTime >= s.startTime && atTime < s.endTime)) return;
+
+    const gapStart = existing.reduce((acc, s) => (s.endTime <= atTime && s.endTime > acc ? s.endTime : acc), 0);
+    const gapEnd = existing.reduce((acc, s) => (s.startTime >= atTime && s.startTime < acc ? s.startTime : acc), effectiveDuration);
+    if (gapEnd - gapStart < MIN_DURATION) return;
+
+    const newStart = Math.max(gapStart, Math.min(atTime, gapEnd - MIN_DURATION));
+    const newEnd = Math.min(gapEnd, newStart + DEFAULT_NEW_SEGMENT_LEN);
+    const nextSegments = [...existing, { startTime: newStart, endTime: newEnd }].sort((a, b) => a.startTime - b.startTime);
+    onLayerSelect(layer.id);
+    onLayerChange(layer.id, { segments: nextSegments, startTime: null, endTime: null });
+    setAddHint(null);
+  }, [effectiveDuration, onLayerSelect, onLayerChange]);
+
+  const handleDeleteSegment = useCallback((layer: Layer, segIndex: number) => {
+    const existing = getLayerTimeSegments(layer, effectiveDuration);
+    if (existing.length <= 1) return;
+    onLayerChange(layer.id, { segments: existing.filter((_, i) => i !== segIndex) });
+  }, [effectiveDuration, onLayerChange]);
 
   // Time axis tick marks
   const axisTicks = (): { x: number; label: string }[] => {
@@ -473,27 +522,76 @@ export default function LayerTimeline({
 
             <div className="lt__tracks" onClick={handleTrackClick}>
               {displayLayers.map((layer) => {
-                const blockStart = layer.startTime ?? 0;
-                const blockEnd = layer.endTime ?? effectiveDuration;
-                const x = timeToX(blockStart);
-                const w = Math.max(2, timeToX(blockEnd) - x);
+                const segments = getLayerTimeSegments(layer, effectiveDuration);
                 const isActive = activeLayerId === layer.id;
+
+                const rowAddX = addHint && addHint.layerId === layer.id ? addHint.x : null;
 
                 return (
                   <div
                     key={layer.id}
                     className={`lt__track-row${isActive ? ' lt__track-row--active' : ''}`}
                     onClick={(e) => { e.stopPropagation(); onLayerSelect(layer.id); }}
+                    onMouseMove={(e) => {
+                      if (dragActiveRef.current) return;
+                      if ((e.target as HTMLElement).closest('.lt__block')) {
+                        setAddHint(prev => (prev && prev.layerId === layer.id ? null : prev));
+                        return;
+                      }
+                      const container = scrollRef.current!;
+                      const rect = container.getBoundingClientRect();
+                      const x = e.clientX - rect.left + container.scrollLeft;
+                      // Skip if the hint would visually overlap (or sit right next to) an existing block.
+                      const tooClose = segments.some(seg => {
+                        const segX = timeToX(seg.startTime);
+                        const segEndX = timeToX(seg.endTime);
+                        return x >= segX - ADD_HINT_CLEARANCE_PX && x <= segEndX + ADD_HINT_CLEARANCE_PX;
+                      });
+                      if (tooClose) {
+                        setAddHint(prev => (prev && prev.layerId === layer.id ? null : prev));
+                        return;
+                      }
+                      setAddHint({ layerId: layer.id, x });
+                    }}
+                    onMouseLeave={() => setAddHint(prev => (prev && prev.layerId === layer.id ? null : prev))}
                   >
-                    <div
-                      className={`lt__block${isActive ? ' lt__block--active' : ''}`}
-                      style={{ left: x, width: w }}
-                      draggable={false}
-                      onPointerDown={(e) => startBlockDrag(e, layer, 'move')}
-                    >
-                      <div className="lt__block-handle lt__block-handle--left"  onPointerDown={(e) => startBlockDrag(e, layer, 'start')} />
-                      <div className="lt__block-handle lt__block-handle--right" onPointerDown={(e) => startBlockDrag(e, layer, 'end')} />
-                    </div>
+                    {segments.map((seg, segIndex) => {
+                      const x = timeToX(seg.startTime);
+                      const w = Math.max(2, timeToX(seg.endTime) - x);
+                      return (
+                        <div
+                          key={segIndex}
+                          className={`lt__block${isActive ? ' lt__block--active' : ''}`}
+                          style={{ left: x, width: w }}
+                          draggable={false}
+                          onPointerDown={(e) => startBlockDrag(e, layer, segIndex, 'move')}
+                        >
+                          <div className="lt__block-handle lt__block-handle--left"  onPointerDown={(e) => startBlockDrag(e, layer, segIndex, 'start')} />
+                          <div className="lt__block-handle lt__block-handle--right" onPointerDown={(e) => startBlockDrag(e, layer, segIndex, 'end')} />
+                          {segments.length > 1 && (
+                            <div
+                              className="lt__block-delete"
+                              title={t('removeSegment')}
+                              onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                              onClick={(e) => { e.stopPropagation(); handleDeleteSegment(layer, segIndex); }}
+                            >
+                              <X size={9} />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {rowAddX != null && (
+                      <div
+                        className="lt__row-add-hint"
+                        style={{ left: rowAddX }}
+                        title={t('addSegment')}
+                        onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                        onClick={(e) => { e.stopPropagation(); handleAddSegment(layer, xToTime(rowAddX)); }}
+                      >
+                        <Plus size={10} />
+                      </div>
+                    )}
                   </div>
                 );
               })}
