@@ -41,6 +41,7 @@ import { liquidBlobEffectDefinition } from './LiquidBlobEffect.js';
 import { dropZoneEffectDefinition } from './DropZoneEffect.js';
 import { tonalCometEffectDefinition } from './TonalCometEffect.js';
 import { gridTunnelEffectDefinition } from './GridTunnelEffect.js';
+import { tunnelCityEffectDefinition } from './TunnelCityEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -101,6 +102,7 @@ export const EFFECT_REGISTRY = reg({
   dropzone: dropZoneEffectDefinition,
   tonalcomet: tonalCometEffectDefinition,
   gridtunnel: gridTunnelEffectDefinition,
+  tunnelcity: tunnelCityEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
