@@ -1329,6 +1329,7 @@ body {
 
 .sb-param-number-input[type="number"] {
   -moz-appearance: textfield;
+  appearance: textfield;
 }
 
 /* ── Hotkeys modal ── */

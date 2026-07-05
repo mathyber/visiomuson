@@ -125,7 +125,7 @@ export const EFFECT_CATEGORY_LABELS: Record<EffectCategory, L10n> = {
   particles: { en: 'Particles & Weather', ru: 'Частицы и погода' },
   light: { en: 'Light & Lasers', ru: 'Свет и лазеры' },
   beat: { en: 'Beat Flashes', ru: 'Бит-вспышки' },
-  perspective: { en: 'Space & Perspective', ru: 'Космос и перспектива' },
+  perspective: { en: 'Perspective', ru: 'Перспектива' },
   overlay: { en: 'Overlays', ru: 'Оверлеи' },
 };
 
