@@ -12,6 +12,7 @@ import { getSpectrumCommonDefaults, SPECTRUM_COMMON_SCHEMA, type SpectrumCommonS
 import { customizableSpectrumDefinition } from './CustomizableSpectrum.js';
 import { crossingDetectorDefinition } from './CrossingDetector.js';
 import { spectrum3DBarsDefinition } from './Spectrum3DBars.js';
+import { spectrumIsoCityDefinition } from './SpectrumIsoCity.js';
 
 function reg<const T extends Record<string, SpectrumDefinition>>(r: T): { [K in keyof T]: SpectrumDefinition } {
   return r;
@@ -24,6 +25,7 @@ export const SPECTRUM_REGISTRY = reg({
   customizable: customizableSpectrumDefinition,
   crossingDetector: crossingDetectorDefinition,
   bars3d: spectrum3DBarsDefinition,
+  isocity: spectrumIsoCityDefinition,
   BarsSpectrum: {
     ...customizableSpectrumDefinition,
     baseStyle: "customizable",
