@@ -55,6 +55,7 @@ interface Props {
   activeLayerId?: string | null;
   onLayerSelect?: (id: string) => void;
   onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape') => void;
+  onLayersRandomize: () => void;
   onLayerTemplateAdd: () => void;
   onLayerRemove: (id: string) => void;
   onLayerCopy: (layer: Layer) => void;
@@ -65,7 +66,7 @@ interface Props {
 
 function LayersSidebar({
   layers, globalSensitivity, globalSmoothing, crossingDetectors, projectLocked = false, userRole = 'user', activeLayerId, onLayerSelect,
-  onLayerAdd, onLayerTemplateAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder,
+  onLayerAdd, onLayersRandomize, onLayerTemplateAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder,
   onImageUpload,
 }: Props) {
   const { t, lang } = useT();
@@ -194,6 +195,7 @@ function LayersSidebar({
             ? layer.customPalette
             : getPalette(layer.palette === 'custom' ? DEFAULT_PALETTE : (layer.palette ?? DEFAULT_PALETTE))}
           onLayerAdd={onLayerAdd}
+          onLayersRandomize={onLayersRandomize}
           onLayerTemplateAdd={onLayerTemplateAdd}
           onLayerSelect={onLayerSelect}
           onLayerChange={onLayerChange}

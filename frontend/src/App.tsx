@@ -40,7 +40,10 @@ import {
   type RecordFps,
   type RecordQuality,
 } from './render/exportOptions.js';
-import { createDefaultSpectrumLayer, createLayerByType, type LayerKind } from './layers/layerFactories.js';
+import { createDefaultSpectrumLayer, createLayerByType, isUntouchedDefaultLayerSet, type LayerKind } from './layers/layerFactories.js';
+import { createRandomLayerSet } from './layers/randomizeLayers.js';
+import Modal from './components/Modal.js';
+import DangerConfirmContent from './components/DangerConfirmContent.js';
 import {
   appendHexToAllPaletteLayers,
   applyPresetToAllLayers,
@@ -604,6 +607,27 @@ export default function App() {
   const handleLayerAdd = useCallback((type: LayerKind = 'effect') => {
     setLayers(prev => [...prev, createLayerByType(type)]);
   }, []);
+
+  const lastRandomizedLayersRef = useRef<Layer[] | null>(null);
+  const [randomizeConfirmOpen, setRandomizeConfirmOpen] = useState(false);
+
+  const handleLayersRandomize = useCallback(() => {
+    const randomLayers = createRandomLayerSet();
+    lastRandomizedLayersRef.current = randomLayers;
+    setLayers(randomLayers);
+    setActiveLayerId(randomLayers[randomLayers.length - 1]?.id ?? null);
+  }, []);
+
+  // Only warn before replacing layers if there's something the user would actually miss:
+  // an untouched default layer, or the very set this button generated last time, are safe to overwrite silently.
+  const requestLayersRandomize = useCallback(() => {
+    const safeToReplace = isUntouchedDefaultLayerSet(layers) || layers === lastRandomizedLayersRef.current;
+    if (safeToReplace) {
+      handleLayersRandomize();
+    } else {
+      setRandomizeConfirmOpen(true);
+    }
+  }, [layers, handleLayersRandomize]);
 
   const handleLayerTemplateApply = useCallback(async (templateSummary: { id: string }) => {
     try {
@@ -1306,6 +1330,11 @@ export default function App() {
     handleLayerAdd(type);
   }, [handleLayerAdd, projectLockedForRecording]);
 
+  const guardedLayersRandomize = useCallback(() => {
+    if (projectLockedForRecording) return;
+    requestLayersRandomize();
+  }, [requestLayersRandomize, projectLockedForRecording]);
+
   const guardedLayerTemplateAdd = useCallback(() => {
     if (projectLockedForRecording) return;
     setLayerTemplatePickerOpen(true);
@@ -1675,6 +1704,7 @@ export default function App() {
             activeLayerId={activeLayerId}
             onLayerSelect={setActiveLayerId}
             onLayerAdd={guardedLayerAdd}
+            onLayersRandomize={guardedLayersRandomize}
             onLayerTemplateAdd={guardedLayerTemplateAdd}
             onLayerRemove={guardedLayerRemove}
             onLayerCopy={guardedLayerCopy}
@@ -1691,6 +1721,17 @@ export default function App() {
             onClose={() => setLayerTemplatePickerOpen(false)}
             onSelect={guardedLayerTemplateApply}
           />
+        )}
+        {randomizeConfirmOpen && (
+          <Modal title={t('randomizeConfirmTitle')} onClose={() => setRandomizeConfirmOpen(false)}>
+            <DangerConfirmContent
+              warning={t('randomizeConfirmWarning')}
+              confirmLabel={t('randomizeConfirmButton')}
+              cancelLabel={t('cancel')}
+              onCancel={() => setRandomizeConfirmOpen(false)}
+              onConfirm={() => { setRandomizeConfirmOpen(false); handleLayersRandomize(); }}
+            />
+          </Modal>
         )}
       </div>
     </div>

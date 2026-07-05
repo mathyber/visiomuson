@@ -59,6 +59,13 @@ export function createDefaultSpectrumLayer(id = 'default'): Layer {
   };
 }
 
+/** True when `layers` is exactly the untouched single default layer a fresh/blank project starts with. */
+export function isUntouchedDefaultLayerSet(layers: Layer[]): boolean {
+  if (layers.length !== 1) return false;
+  const [layer] = layers;
+  return JSON.stringify(layer) === JSON.stringify(createDefaultSpectrumLayer(layer.id));
+}
+
 export function createLayerByType(type: LayerKind): Layer {
   const base = { id: crypto.randomUUID(), opacity: 1, transform: { ...DEFAULT_TRANSFORM }, visible: true };
   if (type === 'spectrum') {

@@ -1,4 +1,4 @@
-import { BarChart2, Copy, Eye, EyeOff, ImagePlus, Layers, Pentagon, Sparkle, Type, X } from 'lucide-react';
+import { BarChart2, Copy, Dices, Eye, EyeOff, ImagePlus, Layers, Pentagon, Sparkle, Type, X } from 'lucide-react';
 import type { Layer } from '../../api/client.js';
 import type { TranslationKey } from '../../i18n/index.js';
 import type { EffectLayerPreviewData } from '../Sidebar.js';
@@ -20,6 +20,7 @@ interface Props {
   spectrumStylePreviewData: SpectrumStylePreviewData;
   resolvePalette: (layer: Layer) => string[];
   onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape') => void;
+  onLayersRandomize: () => void;
   onLayerTemplateAdd: () => void;
   onLayerSelect?: (id: string) => void;
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
@@ -42,6 +43,7 @@ export default function LayersListSection({
   spectrumStylePreviewData,
   resolvePalette,
   onLayerAdd,
+  onLayersRandomize,
   onLayerTemplateAdd,
   onLayerSelect,
   onLayerChange,
@@ -108,6 +110,9 @@ export default function LayersListSection({
         </button>
         <button className="sb-reset-btn btn-icon" title={t('addLayerTemplate')} onClick={onLayerTemplateAdd}>
           <IconWithPlus icon={<Layers size={13} />} />
+        </button>
+        <button className="sb-reset-btn btn-icon" title={t('randomizeLayers')} onClick={onLayersRandomize}>
+          <Dices size={13} />
         </button>
       </div>
     }>
