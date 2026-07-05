@@ -17,15 +17,56 @@ function round2(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-function randomHexColor(): string {
-  const hue = Math.floor(Math.random() * 360);
-  const saturation = 0.6 + Math.random() * 0.4;
-  const lightness = 0.45 + Math.random() * 0.2;
+function hslToHex(hue: number, saturation: number, lightness: number): string {
   const k = (n: number) => (n + hue / 30) % 12;
   const a = saturation * Math.min(lightness, 1 - lightness);
   const f = (n: number) => lightness - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
   const toHex = (n: number) => Math.round(f(n) * 255).toString(16).padStart(2, '0');
   return `#${toHex(0)}${toHex(8)}${toHex(4)}`;
+}
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+/** No artificial floor/ceiling here — near-black and near-white are legitimate stops (contrast, depth). */
+function randomVividHexColor(hue: number = Math.random() * 360): string {
+  const saturation = 0.35 + Math.random() * 0.65;
+  const lightness = 0.08 + Math.random() * 0.84;
+  return hslToHex(hue, saturation, lightness);
+}
+
+type HarmonyScheme = 'monochromatic' | 'analogous' | 'complementary' | 'splitComplementary' | 'triadic' | 'tetradic';
+const HARMONY_SCHEMES: HarmonyScheme[] = ['monochromatic', 'analogous', 'complementary', 'splitComplementary', 'triadic', 'tetradic'];
+
+/** Hue offsets (in degrees) for each classic color-harmony scheme, relative to a random base hue. */
+function schemeHueOffsets(scheme: HarmonyScheme): number[] {
+  switch (scheme) {
+    case 'monochromatic': return [0];
+    case 'analogous': return [-30, 0, 30];
+    case 'complementary': return [0, 180];
+    case 'splitComplementary': return [0, 150, 210];
+    case 'triadic': return [0, 120, 240];
+    case 'tetradic': return [0, 90, 180, 270];
+  }
+}
+
+/**
+ * A palette built from an actual color-harmony scheme (analogous/complementary/triadic/…)
+ * instead of arbitrary hues, so the colors read as an intentional combination. Lightness is
+ * spread from dark to light across the stops — black and white ends are welcome, they give
+ * the gradient contrast instead of everything sitting at the same washed-out mid-tone.
+ */
+function randomCustomPalette(): string[] {
+  const scheme = HARMONY_SCHEMES[Math.floor(Math.random() * HARMONY_SCHEMES.length)];
+  const hueOffsets = schemeHueOffsets(scheme);
+  const baseHue = Math.random() * 360;
+  const size = 5 + Math.floor(Math.random() * 2);
+  return Array.from({ length: size }, (_, i) => {
+    const hue = (baseHue + hueOffsets[i % hueOffsets.length] + 360) % 360;
+    const t = size === 1 ? 0.5 : i / (size - 1);
+    const lightness = clamp01(0.1 + t * 0.8 + (Math.random() - 0.5) * 0.08);
+    const saturation = clamp01(0.55 + Math.random() * 0.4);
+    return hslToHex(hue, saturation, lightness);
+  });
 }
 
 function randomParamValue(def: ParamDef): number | boolean | string {
@@ -37,7 +78,7 @@ function randomParamValue(def: ParamDef): number | boolean | string {
     return round2(Math.min(def.max, Math.max(def.min, value)));
   }
   if (def.type === 'boolean') return Math.random() < 0.5;
-  if (def.type === 'color') return randomHexColor();
+  if (def.type === 'color') return randomVividHexColor();
   return def.options[Math.floor(Math.random() * def.options.length)].value;
 }
 
@@ -51,6 +92,15 @@ function randomEffectParams(name: EffectName): Record<string, unknown> {
 // regardless of who clicks the button, since some are known to be heavy/unstable.
 const NON_ADMIN_EFFECT_NAMES = getEffectNamesForRole('user');
 
+/** Randomly either a built-in named palette, or a freshly generated color-harmony palette. */
+function randomPaletteChoice(): { palette: string; customPalette?: string[] } {
+  if (Math.random() < 0.5) {
+    const names = getPaletteNames();
+    return { palette: names[Math.floor(Math.random() * names.length)] };
+  }
+  return { palette: 'custom', customPalette: randomCustomPalette() };
+}
+
 /**
  * One randomized effect layer: random effect type, palette and params, always at the
  * cheap 'source-over' blend mode (screen/lighter/multiply force extra compositing work).
@@ -60,12 +110,11 @@ const NON_ADMIN_EFFECT_NAMES = getEffectNamesForRole('user');
  */
 export function createRandomEffectLayer(varyOpacity: boolean): Layer {
   const effect = NON_ADMIN_EFFECT_NAMES[Math.floor(Math.random() * NON_ADMIN_EFFECT_NAMES.length)];
-  const palettes = getPaletteNames();
   return {
     id: crypto.randomUUID(),
     layerType: 'effect',
     effect,
-    palette: palettes[Math.floor(Math.random() * palettes.length)],
+    ...randomPaletteChoice(),
     effectParams: randomEffectParams(effect),
     opacity: varyOpacity ? round2(0.55 + Math.random() * 0.45) : 1,
     blendMode: 'source-over',
