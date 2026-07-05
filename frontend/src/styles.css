@@ -5400,9 +5400,9 @@ p.demo-projects-empty {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--accent);
-  border: 1px solid var(--accent);
-  background: var(--accent-dim);
+  color: var(--text-dim);
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
   backdrop-filter: blur(2px);
 }
 

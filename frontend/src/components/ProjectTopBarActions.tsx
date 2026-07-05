@@ -72,7 +72,6 @@ export default function ProjectTopBarActions({
   const [deleteConfirmProject, setDeleteConfirmProject] = useState<{ id: string; name: string } | null>(null);
 
   const nameInputRef = useRef<HTMLInputElement>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
   const saveAsRef = useRef<HTMLDivElement>(null);
   const saveAsEnterTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveAsLeaveTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -87,8 +86,7 @@ export default function ProjectTopBarActions({
       .finally(() => setLoadingList(false));
   }, [user]);
 
-  useClickOutside(dropdownRef, projectsOpen, () => setProjectsOpen(false));
-  useClickOutside(saveAsRef, saveAsOpen, () => setSaveAsOpen(false));
+  useClickOutside(saveAsRef, saveAsOpen, () => { setSaveAsOpen(false); setProjectsOpen(false); });
 
   useEffect(() => {
     if (!isRecording) return;
@@ -110,7 +108,10 @@ export default function ProjectTopBarActions({
 
   const onSaveAsAreaLeave = () => {
     if (saveAsEnterTRef.current) { clearTimeout(saveAsEnterTRef.current); saveAsEnterTRef.current = null; }
-    saveAsLeaveTRef.current = setTimeout(() => setSaveAsOpen(false), 180);
+    saveAsLeaveTRef.current = setTimeout(() => {
+      setSaveAsOpen(false);
+      setProjectsOpen(false);
+    }, 180);
   };
 
   const handleNameBlur = async () => {
@@ -207,6 +208,7 @@ export default function ProjectTopBarActions({
     if (isRecording) return;
     onProjectNavigate(id);
     setProjectsOpen(false);
+    setSaveAsOpen(false);
   };
 
   const handleDeleteRequest = (e: React.MouseEvent, id: string, name: string) => {
@@ -246,16 +248,20 @@ export default function ProjectTopBarActions({
             <Loader compact label={t('audioUploadSavingShort')} />
           </div>
         )}
-        <div className="topbar-projects-wrap" ref={dropdownRef}>
+        <div
+          className="topbar-projects-wrap"
+          ref={saveAsRef}
+          onMouseEnter={onSaveAsAreaEnter}
+          onMouseLeave={onSaveAsAreaLeave}
+        >
           <button
             className="btn-icon"
-            disabled={isRecording}
-            onClick={() => setProjectsOpen(o => !o)}
-            title={t('openProject')}
+            disabled={projectActionsDisabled}
+            onClick={() => setSaveAsOpen(o => !o)}
           >
-            <FolderOpenDot size={15} />
+            <ChevronDown size={15} />
           </button>
-          {projectsOpen && (
+          {saveAsOpen && (projectsOpen ? (
             <div className="topbar-dropdown scroll-pane">
               {loadingList && (
                 <div className="topbar-dropdown-empty">
@@ -292,22 +298,7 @@ export default function ProjectTopBarActions({
                 </div>
               ))}
             </div>
-          )}
-        </div>
-        <div
-          className="topbar-projects-wrap"
-          ref={saveAsRef}
-          onMouseEnter={onSaveAsAreaEnter}
-          onMouseLeave={onSaveAsAreaLeave}
-        >
-          <button
-            className="btn-icon"
-            disabled={projectActionsDisabled}
-            onClick={() => setSaveAsOpen(o => !o)}
-          >
-            <ChevronDown size={15} />
-          </button>
-          {saveAsOpen && (
+          ) : (
             <div className="topbar-dropdown">
               <div className="topbar-dropdown-item">
                 <button
@@ -316,12 +307,21 @@ export default function ProjectTopBarActions({
                   onClick={() => {
                     if (isRecording) return;
                     onProjectClear();
-                    setProjectsOpen(false);
                     setSaveAsOpen(false);
                   }}
                 >
                   <FilePlus size={15} />
                   <span className="topbar-dropdown-item-name">{t('newProject')}</span>
+                </button>
+              </div>
+              <div className="topbar-dropdown-item">
+                <button
+                  className="topbar-dropdown-item-load"
+                  disabled={isRecording}
+                  onClick={() => setProjectsOpen(true)}
+                >
+                  <FolderOpenDot size={15} />
+                  <span className="topbar-dropdown-item-name">{t('openProject')}</span>
                 </button>
               </div>
               <div className="topbar-dropdown-item">
@@ -377,7 +377,7 @@ export default function ProjectTopBarActions({
                 </div>
               )}
             </div>
-          )}
+          ))}
         </div>
         <button
           className="btn-icon"
