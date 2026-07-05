@@ -170,6 +170,14 @@ const SCALE_CHANCE = 0.15;
 // cutting a centered/anchored graphic in half just looks broken. Rare: it eats two layer slots
 // and a bad split reads far worse than a bad transform.
 const CROP_PAIR_CHANCE = 0.05;
+// Post-fx (blur/brightness) reads as a stylistic filter over a full-frame background, so it's
+// fairly common on fullscreen effects. On a small centered/anchored graphic it just looks like
+// that one graphic is oddly blurred or dim, with no context for why — kept very rare there.
+const POSTFX_CHANCE_FULLSCREEN = 0.35;
+const POSTFX_CHANCE_LOCALIZED = 0.05;
+// When post-fx fires, blurring and dimming/brightening at once tends to muddy the layer into
+// nothing — one or the other is usually enough, both is the rare case.
+const POSTFX_BOTH_CHANCE = 0.3;
 
 // Per-effect weight overrides for the random picker (default weight is 1). 'fire' tends to visually
 // dominate/clash with whatever else is in the random mix, so it's picked far less often than the rest.
@@ -195,6 +203,26 @@ function pickEffectName(matchFullscreen?: boolean): EffectName {
 function randomStrongOffset(): number {
   const magnitude = 35 + Math.random() * 30; // 35-65 (% of half-width/height)
   return round2(Math.random() < 0.5 ? -magnitude : magnitude);
+}
+
+/** A soft blur with a guaranteed minimum radius — anything under ~2px doesn't read as intentional. */
+function randomBlurPx(): number {
+  return round2(2 + Math.random() * 8); // 2-10px
+}
+
+/** A brightness shift guaranteed to be noticeable (min 0.15 away from neutral), never blown out/black. */
+function randomBrightness(): number {
+  const delta = 0.15 + Math.random() * 0.35; // 0.15-0.5 away from neutral (1)
+  return round2(Math.random() < 0.5 ? 1 - delta : 1 + delta);
+}
+
+/** Always at least one of blur/brightness; both together only rarely (see POSTFX_BOTH_CHANCE). */
+function randomPostFxPatch(): Pick<Layer, 'postFx'> {
+  const both = Math.random() < POSTFX_BOTH_CHANCE;
+  const postFx: NonNullable<Layer['postFx']> = {};
+  if (both || Math.random() < 0.5) postFx.blurPx = randomBlurPx();
+  if (both || postFx.blurPx === undefined) postFx.brightness = randomBrightness();
+  return { postFx };
 }
 
 /**
@@ -299,6 +327,8 @@ function buildEffectLayer(effect: EffectName, cropPatch: Partial<Record<CropEdge
   const fullscreen = isFullscreenEffect(effect);
   const transformPatch = Math.random() < TRANSFORM_CHANCE ? randomTransformPatch(allowMirror, !fullscreen) : {};
   const animationPatch = Math.random() < ANIMATION_CHANCE ? randomAnimationPatch(fullscreen) : {};
+  const postFxChance = fullscreen ? POSTFX_CHANCE_FULLSCREEN : POSTFX_CHANCE_LOCALIZED;
+  const postFxPatch = Math.random() < postFxChance ? randomPostFxPatch() : {};
   return {
     id: crypto.randomUUID(),
     layerType: 'effect',
@@ -311,6 +341,7 @@ function buildEffectLayer(effect: EffectName, cropPatch: Partial<Record<CropEdge
     visible: true,
     ...cropPatch,
     ...animationPatch,
+    ...postFxPatch,
   };
 }
 
