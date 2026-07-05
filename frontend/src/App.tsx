@@ -629,10 +629,12 @@ export default function App() {
     }
   }, [layers, handleLayersRandomize]);
 
-  const handleLayerTemplateApply = useCallback(async (templateSummary: { id: string }) => {
+  const handleLayerTemplateApply = useCallback(async (entry: { id: string; kind: 'template' | 'composition' }) => {
     try {
-      const template = await api.layerTemplates.get(templateSummary.id);
-      const clonedLayers = template.layers.map((layer) => {
+      const rawLayers = entry.kind === 'composition'
+        ? (await api.projects.get(entry.id)).settings.layers
+        : (await api.layerTemplates.get(entry.id)).layers;
+      const clonedLayers = rawLayers.map((layer) => {
         const next: Layer = {
           ...layer,
           id: crypto.randomUUID(),
@@ -1255,6 +1257,23 @@ export default function App() {
     }
   }, [currentProject, handleProjectSave, projectName, showToast, t, user]);
 
+  const handleSaveAsMyComposition = useCallback(async () => {
+    if (!user || !currentProject?.id) return;
+    try {
+      const name = projectName || currentProject.name || t('untitledProject');
+      const saved = await handleProjectSave(name, { awaitThumbnail: true });
+      const projectIdForComposition = saved?.id ?? currentProject.id;
+      const wasComposition = Boolean(saved?.isLayerComposition ?? currentProject.isLayerComposition);
+      const updated = await api.projects.update(projectIdForComposition, {
+        isLayerComposition: !wasComposition,
+      });
+      setCurrentProject(updated);
+      showToast(t(wasComposition ? 'myCompositionRemoved' : 'myCompositionSaved'), 'success');
+    } catch {
+      showToast(t('myCompositionSaveFailed'), 'error');
+    }
+  }, [currentProject, handleProjectSave, projectName, showToast, t, user]);
+
   const handleToggleDemoProject = useCallback(async () => {
     if (!user || user.role !== 'admin' || !currentProject?.id) return;
     const updated = await api.projects.update(currentProject.id, {
@@ -1396,9 +1415,9 @@ export default function App() {
     void handleRemoveProjectAudio();
   }, [handleRemoveProjectAudio, projectLockedForRecording]);
 
-  const guardedLayerTemplateApply = useCallback((templateSummary: { id: string }) => {
+  const guardedLayerTemplateApply = useCallback((entry: { id: string; kind: 'template' | 'composition' }) => {
     if (projectLockedForRecording) return;
-    void handleLayerTemplateApply(templateSummary);
+    void handleLayerTemplateApply(entry);
   }, [handleLayerTemplateApply, projectLockedForRecording]);
 
   const guardedBackgroundColorChange = useCallback((value: string) => {
@@ -1543,6 +1562,9 @@ export default function App() {
           onToggleDemoProject={handleToggleDemoProject}
           canCreateLayerTemplate={Boolean(user && user.role === 'admin')}
           onCreateLayerTemplate={handleCreateLayerTemplate}
+          canSaveAsMyComposition={Boolean(user && currentProject?.id && !isDemoMode)}
+          isMyComposition={Boolean(currentProject?.isLayerComposition)}
+          onSaveAsMyComposition={handleSaveAsMyComposition}
           isAudioUploading={isProjectAudioUploading}
         />
       </TopBarSlot>

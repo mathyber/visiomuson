@@ -1,0 +1,1 @@
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS is_layer_composition INTEGER NOT NULL DEFAULT 0;

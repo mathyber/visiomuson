@@ -31,6 +31,7 @@ interface ProjectBody {
   name?: string;
   settings?: Record<string, unknown>;
   isDemoProject?: boolean;
+  isLayerComposition?: boolean;
   /** Link project to an existing account audio asset, or `null` to clear audio. */
   audioAssetId?: string | null;
   /** Use another of the user's projects as the audio source (same account audio asset). */
@@ -41,6 +42,7 @@ interface ProjectListQuery {
   cursor?: string;
   limit?: string;
   hideLayerTemplateSources?: string;
+  layerCompositionsOnly?: string;
 }
 
 function buildProjectAudioUrl(_projectId: string, row: { audioAssetId: string | null }): string | undefined {
@@ -72,9 +74,12 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
         .map((row) => row.sourceProjectId)
         .filter((id): id is string => Boolean(id))
       : [];
-    const baseWhere = hiddenTemplateSourceIds.length > 0
-      ? and(eq(projects.userId, userId), notInArray(projects.id, hiddenTemplateSourceIds))
+    const ownerWhere = request.query.layerCompositionsOnly === 'true'
+      ? and(eq(projects.userId, userId), eq(projects.isLayerComposition, true))
       : eq(projects.userId, userId);
+    const baseWhere = hiddenTemplateSourceIds.length > 0
+      ? and(ownerWhere, notInArray(projects.id, hiddenTemplateSourceIds))
+      : ownerWhere;
     const where = cursor
       ? and(
         baseWhere,
@@ -99,6 +104,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       audioFileName: p.audioFileName,
       audioAssetId: p.audioAssetId ?? undefined,
       isDemoProject: p.isDemoProject,
+      isLayerComposition: p.isLayerComposition,
       thumbnailUrl: p.thumbnailPath ? `/api/projects/${p.id}/thumbnail` : undefined,
       createdAt: p.createdAt,
       updatedAt: p.updatedAt,
@@ -157,6 +163,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       audioAssetId: project.audioAssetId ?? undefined,
       audioUrl: buildProjectAudioUrl(project.id, project),
       isDemoProject: project.isDemoProject,
+      isLayerComposition: project.isLayerComposition,
       settings: safeParseJson(project.settings),
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
@@ -183,6 +190,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       audioAssetId: project.audioAssetId ?? undefined,
       audioUrl: buildProjectAudioUrl(project.id, project),
       isDemoProject: project.isDemoProject,
+      isLayerComposition: project.isLayerComposition,
       settings: safeParseJson(project.settings),
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
@@ -253,6 +261,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
         id,
         userId,
         isDemoProject: false,
+        isLayerComposition: false,
         name: copiedName,
         audioFileName: source.audioFileName,
         audioPath: nextAudioPath,
@@ -278,6 +287,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       audioAssetId: project.audioAssetId ?? undefined,
       audioUrl: buildProjectAudioUrl(project.id, project),
       isDemoProject: project.isDemoProject,
+      isLayerComposition: project.isLayerComposition,
       settings: safeParseJson(project.settings),
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
@@ -307,6 +317,9 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     if (settings !== undefined) patch.settings = JSON.stringify(settings);
     if (request.userRole === 'admin' && typeof request.body?.isDemoProject === 'boolean') {
       patch.isDemoProject = request.body.isDemoProject;
+    }
+    if (typeof request.body?.isLayerComposition === 'boolean') {
+      patch.isLayerComposition = request.body.isLayerComposition;
     }
 
     const body = request.body ?? {};
@@ -401,6 +414,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       audioAssetId: updated.audioAssetId ?? undefined,
       audioUrl: buildProjectAudioUrl(updated.id, updated),
       isDemoProject: updated.isDemoProject,
+      isLayerComposition: updated.isLayerComposition,
       settings: safeParseJson(updated.settings),
       createdAt: updated.createdAt,
       updatedAt: updated.updatedAt,

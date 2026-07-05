@@ -40,6 +40,7 @@ export const projects = sqliteTable('projects', {
     .notNull()
     .references(() => users.id),
   isDemoProject: integer('is_demo_project', { mode: 'boolean' }).notNull().default(false),
+  isLayerComposition: integer('is_layer_composition', { mode: 'boolean' }).notNull().default(false),
   name: text('name').notNull().default('Untitled'),
   audioFileName: text('audio_file_name'),
   audioPath: text('audio_path'),

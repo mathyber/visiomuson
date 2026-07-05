@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Layers, Trash2, X } from 'lucide-react';
-import { api, type LayerTemplateSummary } from '../api/client.js';
+import { api, type LayerTemplateSummary, type ProjectSummary } from '../api/client.js';
 import { useT } from '../i18n/index.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { useToast } from './Toast.js';
@@ -8,8 +8,13 @@ import Loader from './Loader.js';
 import Modal from './Modal.js';
 import DangerConfirmContent from './DangerConfirmContent.js';
 
+interface CompositionEntry {
+  id: string;
+  kind: 'template' | 'composition';
+}
+
 interface Props {
-  onSelect: (template: LayerTemplateSummary) => Promise<void> | void;
+  onSelect: (entry: CompositionEntry) => Promise<void> | void;
   onClose: () => void;
 }
 
@@ -18,8 +23,9 @@ export default function LayerTemplatePickerModal({ onSelect, onClose }: Props) {
   const { user } = useAuth();
   const { showToast } = useToast();
   const [templates, setTemplates] = useState<LayerTemplateSummary[]>([]);
+  const [compositions, setCompositions] = useState<ProjectSummary[]>([]);
   const [loading, setLoading] = useState(true);
-  const [applyingId, setApplyingId] = useState<string | null>(null);
+  const [applyingKey, setApplyingKey] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<LayerTemplateSummary | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState(false);
@@ -29,9 +35,14 @@ export default function LayerTemplatePickerModal({ onSelect, onClose }: Props) {
     let cancelled = false;
     setLoading(true);
     setError(false);
-    api.layerTemplates.list()
-      .then(items => {
-        if (!cancelled) setTemplates(items);
+    Promise.all([
+      api.layerTemplates.list(),
+      user ? api.projects.listCompositions() : Promise.resolve([]),
+    ])
+      .then(([templateItems, compositionItems]) => {
+        if (cancelled) return;
+        setTemplates(templateItems);
+        setCompositions(compositionItems);
       })
       .catch(() => {
         if (!cancelled) setError(true);
@@ -40,7 +51,7 @@ export default function LayerTemplatePickerModal({ onSelect, onClose }: Props) {
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -48,14 +59,14 @@ export default function LayerTemplatePickerModal({ onSelect, onClose }: Props) {
     return () => window.removeEventListener('keydown', handler);
   }, [onClose]);
 
-  const handleSelect = async (template: LayerTemplateSummary) => {
-    if (applyingId) return;
-    setApplyingId(template.id);
+  const handleSelect = async (entry: CompositionEntry) => {
+    if (applyingKey) return;
+    setApplyingKey(`${entry.kind}:${entry.id}`);
     try {
-      await onSelect(template);
+      await onSelect(entry);
       onClose();
     } finally {
-      setApplyingId(null);
+      setApplyingKey(null);
     }
   };
 
@@ -73,6 +84,8 @@ export default function LayerTemplatePickerModal({ onSelect, onClose }: Props) {
     }
   };
 
+  const isEmpty = templates.length === 0 && compositions.length === 0;
+
   return (
     <div className="effect-picker-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="effect-picker-modal">
@@ -86,44 +99,78 @@ export default function LayerTemplatePickerModal({ onSelect, onClose }: Props) {
           </div>
         ) : error ? (
           <div className="effect-picker-empty">{t('layerTemplateLoadFailed')}</div>
-        ) : templates.length === 0 ? (
+        ) : isEmpty ? (
           <div className="effect-picker-empty">{t('noLayerTemplates')}</div>
         ) : (
-          <div className="effect-picker-grid">
-            {templates.map(template => (
-              <div
-                key={template.id}
-                className={`effect-card layer-template-card${applyingId ? ' layer-template-card--disabled' : ''}`}
-                role="button"
-                tabIndex={0}
-                onClick={() => { void handleSelect(template); }}
-                onKeyDown={e => { if (e.key === 'Enter') void handleSelect(template); }}
-                title={template.name}
-              >
-                {canDelete && (
-                  <button
-                    className="layer-template-delete btn-icon"
-                    title={t('deleteLayerTemplateTitle')}
-                    disabled={Boolean(deletingId)}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setDeleteTarget(template);
-                    }}
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                )}
-                {template.thumbnailUrl ? (
-                  <img className="effect-card-canvas layer-template-thumb" src={template.thumbnailUrl} alt="" />
-                ) : (
-                  <div className="effect-card-canvas layer-template-thumb layer-template-thumb--empty">
-                    <Layers size={24} />
-                  </div>
-                )}
-                <span className="effect-card-label">{template.name}</span>
+          <>
+            {compositions.length > 0 && (
+              <div className="effect-picker-section">
+                <div className="effect-picker-section-title">{t('myCompositions')}</div>
+                <div className="effect-picker-grid">
+                  {compositions.map(project => (
+                    <div
+                      key={`composition:${project.id}`}
+                      className={`effect-card layer-template-card${applyingKey ? ' layer-template-card--disabled' : ''}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => { void handleSelect({ id: project.id, kind: 'composition' }); }}
+                      onKeyDown={e => { if (e.key === 'Enter') void handleSelect({ id: project.id, kind: 'composition' }); }}
+                      title={project.name}
+                    >
+                      {project.thumbnailUrl ? (
+                        <img className="effect-card-canvas layer-template-thumb" src={project.thumbnailUrl} alt="" />
+                      ) : (
+                        <div className="effect-card-canvas layer-template-thumb layer-template-thumb--empty">
+                          <Layers size={24} />
+                        </div>
+                      )}
+                      <span className="effect-card-label">{project.name}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
-            ))}
-          </div>
+            )}
+            {templates.length > 0 && (
+              <div className="effect-picker-section">
+                <div className="effect-picker-section-title">{t('commonCompositions')}</div>
+                <div className="effect-picker-grid">
+                  {templates.map(template => (
+                    <div
+                      key={`template:${template.id}`}
+                      className={`effect-card layer-template-card${applyingKey ? ' layer-template-card--disabled' : ''}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => { void handleSelect({ id: template.id, kind: 'template' }); }}
+                      onKeyDown={e => { if (e.key === 'Enter') void handleSelect({ id: template.id, kind: 'template' }); }}
+                      title={template.name}
+                    >
+                      {canDelete && (
+                        <button
+                          className="layer-template-delete btn-icon"
+                          title={t('deleteLayerTemplateTitle')}
+                          disabled={Boolean(deletingId)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteTarget(template);
+                          }}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                      {template.thumbnailUrl ? (
+                        <img className="effect-card-canvas layer-template-thumb" src={template.thumbnailUrl} alt="" />
+                      ) : (
+                        <div className="effect-card-canvas layer-template-thumb layer-template-thumb--empty">
+                          <Layers size={24} />
+                        </div>
+                      )}
+                      <span className="effect-card-label">{template.name}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
       {deleteTarget && (

@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect, useRef } from 'react';
-import { Copy, FilePlus, FolderOpenDot, Layers, Save, X } from 'lucide-react';
+import { ChevronDown, Copy, FilePlus, FolderOpenDot, Layers, Save, X } from 'lucide-react';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import { api, type Project, type ProjectSummary } from '../api/client.js';
 import { useT } from '../i18n/index.js';
@@ -24,6 +24,9 @@ interface Props {
   onToggleDemoProject?: () => Promise<void>;
   canCreateLayerTemplate?: boolean;
   onCreateLayerTemplate?: () => Promise<void>;
+  canSaveAsMyComposition?: boolean;
+  isMyComposition?: boolean;
+  onSaveAsMyComposition?: () => Promise<void>;
   isAudioUploading?: boolean;
 }
 
@@ -49,6 +52,9 @@ export default function ProjectTopBarActions({
   onToggleDemoProject,
   canCreateLayerTemplate,
   onCreateLayerTemplate,
+  canSaveAsMyComposition,
+  isMyComposition,
+  onSaveAsMyComposition,
   isAudioUploading,
 }: Props) {
   const { t } = useT();
@@ -59,6 +65,7 @@ export default function ProjectTopBarActions({
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loadingList, setLoadingList] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
+  const [saveAsOpen, setSaveAsOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [copying, setCopying] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -66,7 +73,11 @@ export default function ProjectTopBarActions({
 
   const nameInputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const saveAsRef = useRef<HTMLDivElement>(null);
+  const saveAsEnterTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveAsLeaveTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const projectActionsDisabled = isRecording || saving || copying;
+  const hasSaveAsItems = Boolean(canToggleDemoProject || canCreateLayerTemplate || canSaveAsMyComposition);
 
   useEffect(() => {
     if (!user) { setProjects([]); return; }
@@ -78,12 +89,30 @@ export default function ProjectTopBarActions({
   }, [user]);
 
   useClickOutside(dropdownRef, projectsOpen, () => setProjectsOpen(false));
+  useClickOutside(saveAsRef, saveAsOpen, () => setSaveAsOpen(false));
 
   useEffect(() => {
     if (!isRecording) return;
     setProjectsOpen(false);
+    setSaveAsOpen(false);
     setDeleteConfirmProject(null);
   }, [isRecording]);
+
+  useEffect(() => () => {
+    if (saveAsEnterTRef.current) clearTimeout(saveAsEnterTRef.current);
+    if (saveAsLeaveTRef.current) clearTimeout(saveAsLeaveTRef.current);
+  }, []);
+
+  const onSaveAsAreaEnter = () => {
+    if (saveAsLeaveTRef.current) { clearTimeout(saveAsLeaveTRef.current); saveAsLeaveTRef.current = null; }
+    if (!hasSaveAsItems || isRecording) return;
+    saveAsEnterTRef.current = setTimeout(() => setSaveAsOpen(true), 48);
+  };
+
+  const onSaveAsAreaLeave = () => {
+    if (saveAsEnterTRef.current) { clearTimeout(saveAsEnterTRef.current); saveAsEnterTRef.current = null; }
+    saveAsLeaveTRef.current = setTimeout(() => setSaveAsOpen(false), 180);
+  };
 
   const handleNameBlur = async () => {
     if (isRecording) return;
@@ -131,6 +160,7 @@ export default function ProjectTopBarActions({
       await onToggleDemoProject();
     } finally {
       setSaving(false);
+      setSaveAsOpen(false);
     }
   };
 
@@ -141,6 +171,18 @@ export default function ProjectTopBarActions({
       await onCreateLayerTemplate();
     } finally {
       setSaving(false);
+      setSaveAsOpen(false);
+    }
+  };
+
+  const handleSaveAsMyComposition = async () => {
+    if (isRecording || !onSaveAsMyComposition) return;
+    setSaving(true);
+    try {
+      await onSaveAsMyComposition();
+    } finally {
+      setSaving(false);
+      setSaveAsOpen(false);
     }
   };
 
@@ -272,25 +314,66 @@ export default function ProjectTopBarActions({
         >
           <Copy size={15} />
         </button>
-        {canToggleDemoProject && (
-          <button
-            className="btn-icon"
-            disabled={projectActionsDisabled}
-            title={isPublishedDemo ? t('demoUnpublishFromCatalog') : t('demoPublishToCatalog')}
-            onClick={handleToggleDemo}
+        {hasSaveAsItems && (
+          <div
+            className="topbar-projects-wrap"
+            ref={saveAsRef}
+            onMouseEnter={onSaveAsAreaEnter}
+            onMouseLeave={onSaveAsAreaLeave}
           >
-            {isPublishedDemo ? 'D-' : 'D+'}
-          </button>
-        )}
-        {canCreateLayerTemplate && (
-          <button
-            className="btn-icon"
-            disabled={projectActionsDisabled}
-            title={t('saveAsLayerTemplate')}
-            onClick={handleCreateLayerTemplate}
-          >
-            <Layers size={15} />
-          </button>
+            <button
+              className="btn-icon"
+              disabled={projectActionsDisabled}
+              onClick={() => setSaveAsOpen(o => !o)}
+              title={t('saveAs')}
+            >
+              <ChevronDown size={15} />
+            </button>
+            {saveAsOpen && (
+              <div className="topbar-dropdown">
+                {canToggleDemoProject && (
+                  <div className="topbar-dropdown-item">
+                    <button
+                      className="topbar-dropdown-item-load"
+                      disabled={projectActionsDisabled}
+                      onClick={handleToggleDemo}
+                    >
+                      <span>{isPublishedDemo ? 'D-' : 'D+'}</span>
+                      <span className="topbar-dropdown-item-name">
+                        {isPublishedDemo ? t('demoUnpublishFromCatalog') : t('demoPublishToCatalog')}
+                      </span>
+                    </button>
+                  </div>
+                )}
+                {canCreateLayerTemplate && (
+                  <div className="topbar-dropdown-item">
+                    <button
+                      className="topbar-dropdown-item-load"
+                      disabled={projectActionsDisabled}
+                      onClick={handleCreateLayerTemplate}
+                    >
+                      <Layers size={15} />
+                      <span className="topbar-dropdown-item-name">{t('saveAsLayerTemplate')}</span>
+                    </button>
+                  </div>
+                )}
+                {canSaveAsMyComposition && (
+                  <div className="topbar-dropdown-item">
+                    <button
+                      className="topbar-dropdown-item-load"
+                      disabled={projectActionsDisabled}
+                      onClick={handleSaveAsMyComposition}
+                    >
+                      <Layers size={15} />
+                      <span className="topbar-dropdown-item-name">
+                        {t(isMyComposition ? 'myCompositionUnmark' : 'saveAsMyComposition')}
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         )}
         <button
           className="btn-icon"
@@ -302,6 +385,12 @@ export default function ProjectTopBarActions({
         </button>
       </div>
       <div className="topbar-project-name-wrap">
+        {isMyComposition && (
+          <div className="badge composition-badge" title={t('layerCompositionBadge')}>
+            <Layers size={11} />
+            <span>{t('layerCompositionBadge')}</span>
+          </div>
+        )}
         <input
           ref={nameInputRef}
           className="topbar-project-name-input"

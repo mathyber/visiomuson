@@ -266,12 +266,14 @@ export const api = {
         limit: params?.limit,
         hideLayerTemplateSources: params?.hideLayerTemplateSources === false ? undefined : 'true',
       })),
+    listCompositions: () =>
+      request<ProjectListResponse>(withQuery('/api/projects', { limit: 200, layerCompositionsOnly: 'true' })).then(data => data.items),
     get: (id: string) => request<Project>(`/api/projects/${id}`),
     create: (data: Partial<Project>) =>
       request<Project>('/api/projects', { method: 'POST', body: JSON.stringify(data) }),
     update: (
       id: string,
-      data: Partial<Pick<Project, 'name' | 'settings' | 'isDemoProject'>> & {
+      data: Partial<Pick<Project, 'name' | 'settings' | 'isDemoProject' | 'isLayerComposition'>> & {
         audioAssetId?: string | null;
         linkAudioFromProjectId?: string | null;
       },
@@ -613,6 +615,7 @@ export interface ProjectSummary {
   audioFileName?: string;
   audioAssetId?: string;
   isDemoProject?: boolean;
+  isLayerComposition?: boolean;
   thumbnailUrl?: string;
   createdAt: number;
   updatedAt: number;

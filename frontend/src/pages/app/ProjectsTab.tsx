@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FilePlus, Music, Clock, Trash2, Copy } from 'lucide-react';
+import { FilePlus, Music, Clock, Trash2, Copy, Layers } from 'lucide-react';
 import { api, type ProjectSummary } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
@@ -127,6 +127,12 @@ export default function ProjectsTab() {
                   loading="lazy"
                   decoding="async"
                 />
+              )}
+              {p.isLayerComposition && (
+                <div className="project-card-badge">
+                  <Layers size={11} />
+                  <span>{t('layerCompositionBadge')}</span>
+                </div>
               )}
               <div className="project-card-body">
                 <div className="project-card-name">{p.name || t('untitledProject')}</div>
