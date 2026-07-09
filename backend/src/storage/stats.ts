@@ -2,7 +2,7 @@ import { existsSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { projects, userAudioAssets, userStorageStats, users } from '../db/schema.js';
+import { projects, userAudioAssets, userFonts, userStorageStats, users } from '../db/schema.js';
 import { config } from '../config.js';
 import { getStoragePolicySnapshot } from './policy.js';
 
@@ -17,6 +17,7 @@ export interface StorageQuotaCheck {
 export interface UserStorageUsage {
   userId: string;
   projectMediaBytes: number;
+  fontBytes: number;
   totalBytes: number;
   maxStorageBytesPerUser: number;
   warnAtPercent: number;
@@ -62,12 +63,24 @@ function ensureUserStatsRow(userId: string): void {
     .values({
       userId,
       projectMediaBytes: 0,
+      fontBytes: 0,
       totalBytes: 0,
       updatedAt: now,
       recalculatedAt: now,
     })
     .onConflictDoNothing()
     .run();
+}
+
+function fontBytesForUser(userId: string): number {
+  const rows = db
+    .select({ filePath: userFonts.filePath })
+    .from(userFonts)
+    .where(eq(userFonts.userId, userId))
+    .all();
+  let total = 0;
+  for (const row of rows) total += fileSizeBytes(row.filePath);
+  return total;
 }
 
 export function getFileSizeBytes(filePath: string | null | undefined): number {
@@ -105,12 +118,14 @@ export function recalculateUserStorageStats(userId: string): { projectMediaBytes
     projectMediaBytes += directoryFilesBytes(join(config.uploadsDir, userId, project.id, 'images'));
   }
 
-  const totalBytes = projectMediaBytes;
+  const fontBytes = fontBytesForUser(userId);
+  const totalBytes = projectMediaBytes + fontBytes;
   const now = Date.now();
   ensureUserStatsRow(userId);
   db.update(userStorageStats)
     .set({
       projectMediaBytes,
+      fontBytes,
       totalBytes,
       updatedAt: now,
       recalculatedAt: now,
@@ -128,10 +143,11 @@ export function recalculateAllUsersStorageStats(): void {
   }
 }
 
-function readUserTotals(userId: string): { projectMediaBytes: number; totalBytes: number } {
+function readUserTotals(userId: string): { projectMediaBytes: number; fontBytes: number; totalBytes: number } {
   const existing = db
     .select({
       projectMediaBytes: userStorageStats.projectMediaBytes,
+      fontBytes: userStorageStats.fontBytes,
       totalBytes: userStorageStats.totalBytes,
     })
     .from(userStorageStats)
@@ -139,7 +155,8 @@ function readUserTotals(userId: string): { projectMediaBytes: number; totalBytes
     .get();
   if (existing) return existing;
 
-  return recalculateUserStorageStats(userId);
+  const recalculated = recalculateUserStorageStats(userId);
+  return { ...recalculated, fontBytes: fontBytesForUser(userId) };
 }
 
 export function applyStorageDelta(
@@ -154,7 +171,7 @@ export function applyStorageDelta(
   ensureUserStatsRow(userId);
   const row = readUserTotals(userId);
   const nextProjectMediaBytes = Math.max(0, row.projectMediaBytes + projectDelta);
-  const totalBytes = nextProjectMediaBytes;
+  const totalBytes = nextProjectMediaBytes + row.fontBytes;
   const now = Date.now();
 
   db.update(userStorageStats)
@@ -184,6 +201,7 @@ export function getUserStorageUsage(userId: string): UserStorageUsage {
   return {
     userId,
     projectMediaBytes: row.projectMediaBytes,
+    fontBytes: row.fontBytes,
     totalBytes: row.totalBytes,
     maxStorageBytesPerUser: policy.maxStorageBytesPerUser,
     warnAtPercent: policy.warnAtPercent,

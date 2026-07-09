@@ -2,8 +2,8 @@ import { useT } from '../i18n/index.js';
 import LegalDocument from '../components/LegalDocument.js';
 import { LEGAL_CONTACT_EMAIL, LEGAL_OPERATOR_NAME } from '../config/siteMeta.js';
 
-const LAST_UPDATED = 'April 7, 2026';
-const LAST_UPDATED_RU = '7 апреля 2026';
+const LAST_UPDATED = 'July 9, 2026';
+const LAST_UPDATED_RU = '9 июля 2026';
 
 const copy = {
   en: {
@@ -21,7 +21,7 @@ const copy = {
     collectItems: [
       'Account identifiers: email address and password hash.',
       'Project content: project names, visual settings, and layer configuration.',
-      'User uploads: audio files and images attached to projects.',
+      'User uploads: audio files, images, and font files attached to projects or accounts.',
       'Session data: authentication cookie `refreshToken`.',
     ],
     purposeTitle: '3. Purposes of processing',
@@ -40,6 +40,7 @@ const copy = {
       ['Account data', 'Until account deletion'],
       ['Projects and settings', 'Until user deletion'],
       ['Uploaded media', 'Until project or account deletion'],
+      ['Private uploaded fonts', 'Until deleted by the user or until account deletion; never shared with other users'],
       ['refreshToken cookie', 'Up to 30 days'],
     ],
     thirdTitle: '6. Third-party services',
@@ -83,7 +84,7 @@ const copy = {
     collectItems: [
       'Идентификаторы аккаунта: адрес электронной почты и хеш пароля.',
       'Данные проектов: наименования, визуальные настройки и конфигурация слоев.',
-      'Пользовательские загрузки: аудиофайлы и изображения в проектах.',
+      'Пользовательские загрузки: аудиофайлы, изображения и файлы шрифтов в проектах или аккаунте.',
       'Сессионные данные: cookie `refreshToken` для аутентификации.',
     ],
     purposeTitle: '3. Цели обработки',
@@ -102,6 +103,7 @@ const copy = {
       ['Данные аккаунта', 'До удаления аккаунта'],
       ['Проекты и настройки', 'До удаления пользователем'],
       ['Загруженные материалы', 'До удаления проекта или аккаунта'],
+      ['Приватные загруженные шрифты', 'До удаления пользователем или до удаления аккаунта; не передаются другим пользователям'],
       ['cookie refreshToken', 'До 30 дней'],
     ],
     thirdTitle: '6. Сторонние сервисы',

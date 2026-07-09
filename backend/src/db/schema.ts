@@ -92,7 +92,37 @@ export const userStorageStats = sqliteTable('user_storage_stats', {
     .primaryKey()
     .references(() => users.id),
   projectMediaBytes: integer('project_media_bytes').notNull().default(0),
+  fontBytes: integer('font_bytes').notNull().default(0),
   totalBytes: integer('total_bytes').notNull().default(0),
   updatedAt: integer('updated_at').notNull(),
   recalculatedAt: integer('recalculated_at').notNull(),
+});
+
+/** Admin-curated fonts available to every user (must use an open, redistributable license). */
+export const adminFonts = sqliteTable('admin_fonts', {
+  id: text('id').primaryKey(),
+  family: text('family').notNull(),
+  label: text('label').notNull(),
+  filePath: text('file_path').notNull(),
+  fileName: text('file_name').notNull(),
+  licenseType: text('license_type').notNull(),
+  /** License text/URL parsed from the font file's own `name` table, for comparison against `licenseType`. */
+  detectedLicense: text('detected_license'),
+  detectedLicenseUrl: text('detected_license_url'),
+  uploadedByUserId: text('uploaded_by_user_id').references(() => users.id),
+  createdAt: integer('created_at').notNull(),
+});
+
+/** Private, per-user fonts. Never exposed to other users or to the admin panel. */
+export const userFonts = sqliteTable('user_fonts', {
+  id: text('id').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id),
+  family: text('family').notNull(),
+  label: text('label').notNull(),
+  filePath: text('file_path').notNull(),
+  fileName: text('file_name').notNull(),
+  byteSize: integer('byte_size').notNull().default(0),
+  createdAt: integer('created_at').notNull(),
 });

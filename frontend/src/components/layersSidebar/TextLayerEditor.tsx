@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlignLeft, AlignCenter, AlignRight } from 'lucide-react';
+import { AlignLeft, AlignCenter, AlignRight, Plus, X } from 'lucide-react';
 import SidebarSection from '../SidebarSection.js';
 import { useT } from '../../i18n/index.js';
-import { FONTS } from '../../visualizer/fonts.js';
+import { FONTS, primeCustomFonts } from '../../visualizer/fonts.js';
 import { ensureFont } from '../../visualizer/fontLoader.js';
-import type { Layer } from '../../api/client.js';
+import { api, type CustomFontEntry, type Layer } from '../../api/client.js';
 import LabeledToggle from '../LabeledToggle.js';
 import { FieldSlider } from '../FieldSlider.js';
 import { InlineLabeledRow } from '../InlineLabeledSelect.js';
@@ -14,10 +14,29 @@ interface Props {
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
 }
 
+const FONT_UPLOAD_ACCEPT = '.ttf,.otf,.woff,.woff2';
+
 function FontSelect({ value, onChange }: { value: string; onChange: (family: string) => void }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
+  const [library, setLibrary] = useState<CustomFontEntry[]>([]);
+  const [mine, setMine] = useState<CustomFontEntry[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const ref = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const refreshCustomFonts = () => {
+    api.fonts.list().then(res => {
+      setLibrary(res.library);
+      setMine(res.mine);
+      primeCustomFonts(res);
+    }).catch(() => {});
+  };
+
+  useEffect(() => {
+    refreshCustomFonts();
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -31,14 +50,52 @@ function FontSelect({ value, onChange }: { value: string; onChange: (family: str
   useEffect(() => {
     if (!open) return;
     for (const f of FONTS) ensureFont(f.family);
-  }, [open]);
+    for (const f of [...library, ...mine]) ensureFont(f.family);
+  }, [open, library, mine]);
 
   const groups = [
     { labelKey: 'fontGroupBuiltin' as const, fonts: FONTS.filter(f => f.source === 'builtin') },
     { labelKey: 'fontGroupGoogle' as const, fonts: FONTS.filter(f => f.source === 'google') },
+    { labelKey: 'fontGroupLibrary' as const, fonts: library },
   ].filter(g => g.fonts.length > 0);
 
-  const currentFont = FONTS.find(f => f.family === value);
+  const currentFont = FONTS.find(f => f.family === value)
+    ?? library.find(f => f.family === value)
+    ?? mine.find(f => f.family === value);
+
+  const handleFileSelected = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading(true);
+    setUploadError('');
+    try {
+      const uploaded = await api.fonts.uploadMine(file);
+      setMine(prev => [...prev, uploaded]);
+      primeCustomFonts({ library, mine: [...mine, uploaded] });
+      await ensureFont(uploaded.family);
+      onChange(uploaded.family);
+      setOpen(false);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : t('fontUploadFailed'));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDeleteMine = async (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const deleted = mine.find(f => f.id === id);
+    try {
+      await api.fonts.deleteMine(id);
+      setMine(prev => prev.filter(f => f.id !== id));
+      if (deleted && deleted.family === value) {
+        const fallback = FONTS.find(f => f.source === 'google');
+        if (fallback) onChange(fallback.family);
+      }
+    } catch {
+      // ignore — font stays in the list, user can retry
+    }
+  };
 
   return (
     <div className="font-select" ref={ref}>
@@ -64,8 +121,44 @@ function FontSelect({ value, onChange }: { value: string; onChange: (family: str
               ))}
             </div>
           ))}
+          <div className="font-select-group">
+            <div className="font-select-group-label">{t('fontGroupMine')}</div>
+            {mine.map(f => (
+              <div
+                key={f.family}
+                className={`font-select-option font-select-option-mine${f.family === value ? ' active' : ''}`}
+                style={{ fontFamily: f.family }}
+                onMouseDown={() => { onChange(f.family); setOpen(false); }}
+              >
+                <span className="font-select-option-label">{f.label}</span>
+                <button
+                  type="button"
+                  className="font-select-option-delete"
+                  title={t('fontDeleteOwn')}
+                  onMouseDown={e => { void handleDeleteMine(e, f.id); }}
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            ))}
+            <div
+              className="font-select-option font-select-option-add"
+              onMouseDown={e => { e.preventDefault(); fileInputRef.current?.click(); }}
+            >
+              <Plus size={12} />
+              <span>{uploading ? t('fontUploading') : t('fontAddOwn')}</span>
+            </div>
+            {uploadError && <div className="font-select-upload-error">{uploadError}</div>}
+          </div>
         </div>
       )}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={FONT_UPLOAD_ACCEPT}
+        style={{ display: 'none' }}
+        onChange={e => { void handleFileSelected(e.target.files?.[0]); e.target.value = ''; }}
+      />
     </div>
   );
 }

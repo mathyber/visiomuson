@@ -381,7 +381,58 @@ export const api = {
       }),
     delete: (id: string) => request<{ ok: boolean }>(`/api/crossing-presets/${id}`, { method: 'DELETE' }),
   },
+  fonts: {
+    list: () => request<FontsListResponse>('/api/fonts'),
+    uploadMine: (file: File) => {
+      const form = new FormData();
+      form.append('file', file);
+      const headers: Record<string, string> = {};
+      if (_authToken) headers['Authorization'] = `Bearer ${_authToken}`;
+      return fetch(`${BASE}/api/fonts/mine`, { method: 'POST', body: form, credentials: 'include', headers })
+        .then(async r => {
+          const body = await r.json().catch(() => ({})) as Partial<CustomFontEntry> & { error?: string; message?: string; errorCode?: string };
+          if (!r.ok) throw new Error(errorMessageFromPayload(body, r.status));
+          return body as CustomFontEntry;
+        });
+    },
+    deleteMine: (id: string) => request<{ ok: boolean }>(`/api/fonts/mine/${id}`, { method: 'DELETE' }),
+    uploadAdmin: (file: File, licenseType: AdminFontLicenseType) => {
+      const form = new FormData();
+      form.append('file', file);
+      const headers: Record<string, string> = {};
+      if (_authToken) headers['Authorization'] = `Bearer ${_authToken}`;
+      return fetch(`${BASE}/api/fonts/admin?licenseType=${encodeURIComponent(licenseType)}`, {
+        method: 'POST',
+        body: form,
+        credentials: 'include',
+        headers,
+      }).then(async r => {
+        const body = await r.json().catch(() => ({})) as Partial<CustomFontEntry> & { error?: string; message?: string; errorCode?: string };
+        if (!r.ok) throw new Error(errorMessageFromPayload(body, r.status));
+        return body as CustomFontEntry;
+      });
+    },
+    deleteAdmin: (id: string) => request<{ ok: boolean }>(`/api/fonts/admin/${id}`, { method: 'DELETE' }),
+  },
 };
+
+export type AdminFontLicenseType = 'ofl' | 'apache2' | 'ufl' | 'cc0';
+
+export interface CustomFontEntry {
+  id: string;
+  family: string;
+  label: string;
+  fileUrl: string;
+  licenseType?: AdminFontLicenseType;
+  /** License text/URL read from the font file's own metadata, for comparison against licenseType. */
+  detectedLicense?: string;
+  detectedLicenseUrl?: string;
+}
+
+export interface FontsListResponse {
+  library: CustomFontEntry[];
+  mine: CustomFontEntry[];
+}
 
 export interface Layer {
   id: string;

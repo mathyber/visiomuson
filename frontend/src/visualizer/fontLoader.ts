@@ -1,5 +1,5 @@
 import { buildFontTextHint } from '@shared/fontTextHint.js';
-import { buildGoogleFontCssRequestUrl, getFontDef, parseWoff2Url } from './fonts.js';
+import { buildGoogleFontCssRequestUrl, getFontDef, parseWoff2Url, resolveCustomFontUrl } from './fonts.js';
 
 const loaded = new Set<string>();
 const loading = new Map<string, Promise<void>>();
@@ -34,7 +34,8 @@ export async function ensureFont(family: string, textHint = ''): Promise<void> {
   }
 
   const font = getFontDef(family);
-  if (!font) {
+  const customUrl = font ? null : await resolveCustomFontUrl(family);
+  if (!font && !customUrl) {
     loaded.add(family);
     markCharsLoaded(family, mergedTextHint);
     return;
@@ -42,19 +43,19 @@ export async function ensureFont(family: string, textHint = ''): Promise<void> {
 
   const work = (async () => {
     try {
-      let src: string | null = null;
-      if (font.source === 'builtin' && font.builtinFile) {
+      let src: string | null = customUrl;
+      if (font?.source === 'builtin' && font.builtinFile) {
         src = `/fonts/${font.builtinFile}`;
-      } else if (font.source === 'google' && font.googleCssUrl) {
+      } else if (font?.source === 'google' && font.googleCssUrl) {
         const cssUrl = buildGoogleFontCssRequestUrl(font.googleCssUrl, mergedTextHint);
         const css = await fetch(cssUrl).then(r => r.text());
         src = parseWoff2Url(css, font.family);
       }
       if (src) {
-        const face = new FontFace(font.family, `url(${src})`);
+        const face = new FontFace(family, `url(${src})`);
         await face.load();
         document.fonts.add(face);
-        await document.fonts.load(`16px "${font.family}"`);
+        await document.fonts.load(`16px "${family}"`);
       }
       loaded.add(family);
       markCharsLoaded(family, mergedTextHint);

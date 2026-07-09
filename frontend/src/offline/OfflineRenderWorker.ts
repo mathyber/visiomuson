@@ -24,7 +24,7 @@ import type { EffectTransform } from '../visualizer/transform.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import type { AudioData } from '../audio/types.js';
 import type { Layer } from '../api/client.js';
-import { buildGoogleFontCssRequestUrl, collectLayerText, getFontDef, parseWoff2Url, RENDER_FALLBACK_FONTS } from '../visualizer/fonts.js';
+import { buildGoogleFontCssRequestUrl, collectLayerText, getFontDef, parseWoff2Url, RENDER_FALLBACK_FONTS, resolveCustomFontUrl } from '../visualizer/fonts.js';
 import { buildFontTextHint } from '@shared/fontTextHint.js';
 import { type GifFrameData, decodeGifFrames, gifFrameAtTime, closeGifFrames } from '../visualizer/gifUtils.js';
 import {
@@ -294,8 +294,22 @@ async function syncFonts(newLayers: Layer[]): Promise<void> {
     if (loadedFonts.has(family) && hasAllChars(family)) continue;
     const font = getFontDef(family);
     if (!font) {
-      loadedFonts.add(family);
-      markCharsLoaded(family);
+      const customUrl = await resolveCustomFontUrl(family);
+      if (!customUrl) {
+        loadedFonts.add(family);
+        markCharsLoaded(family);
+        continue;
+      }
+      try {
+        const face = new FontFace(family, `url(${customUrl})`);
+        await face.load();
+        (self as unknown as { fonts: FontFaceSet }).fonts.add(face);
+        loadedFonts.add(family);
+        markCharsLoaded(family);
+      } catch {
+        loadedFonts.add(family);
+        markCharsLoaded(family);
+      }
       continue;
     }
     try {

@@ -35,6 +35,49 @@ export function getFontDef(family: string): FontDef | undefined {
   return FONTS.find(f => f.family === family);
 }
 
+export interface CustomFontEntry {
+  id: string;
+  family: string;
+  label: string;
+  fileUrl: string;
+  licenseType?: string;
+}
+
+export interface CustomFontsResponse {
+  library: CustomFontEntry[];
+  mine: CustomFontEntry[];
+}
+
+const CUSTOM_FONT_PREFIXES = ['af_', 'uf_'];
+
+function isCustomFontFamily(family: string): boolean {
+  return CUSTOM_FONT_PREFIXES.some(prefix => family.startsWith(prefix));
+}
+
+let customFontsPromise: Promise<CustomFontsResponse> | null = null;
+
+/** Lets a component that already fetched /api/fonts share the result with the render paths. */
+export function primeCustomFonts(response: CustomFontsResponse): void {
+  customFontsPromise = Promise.resolve(response);
+}
+
+function loadCustomFonts(): Promise<CustomFontsResponse> {
+  if (!customFontsPromise) {
+    customFontsPromise = fetch('/api/fonts', { credentials: 'include' })
+      .then(r => (r.ok ? r.json() : { library: [], mine: [] }))
+      .catch(() => ({ library: [], mine: [] })) as Promise<CustomFontsResponse>;
+  }
+  return customFontsPromise;
+}
+
+/** Resolves an admin/user-uploaded font family (prefixed `af_`/`uf_`) to its file URL. */
+export async function resolveCustomFontUrl(family: string): Promise<string | null> {
+  if (!isCustomFontFamily(family)) return null;
+  const { library, mine } = await loadCustomFonts();
+  const found = library.find(f => f.family === family) ?? mine.find(f => f.family === family);
+  return found ? found.fileUrl : null;
+}
+
 export const RENDER_FALLBACK_FONTS = ['Roboto', 'Noto Sans Symbols', 'Noto Sans Symbols 2'] as const;
 
 export function collectLayerText(layers: Array<{ layerType?: string; text?: string }>): string {

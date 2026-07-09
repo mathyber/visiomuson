@@ -1,11 +1,12 @@
 import { useSearchParams } from 'react-router-dom';
-import { Users, HardDrive, Archive, Layers, RadioTower } from 'lucide-react';
+import { Users, HardDrive, Archive, Layers, RadioTower, Type } from 'lucide-react';
 import AppTabNav from '../components/AppTabNav.js';
 import AdminUsersTab from './app/AdminUsersTab.js';
 import AdminStoragePolicyTab from './app/AdminStoragePolicyTab.js';
 import AdminBackupTab from './app/AdminBackupTab.js';
 import AdminLayerTemplatesTab from './app/AdminLayerTemplatesTab.js';
 import AdminCrossingPresetsTab from './app/AdminCrossingPresetsTab.js';
+import AdminFontsTab from './app/AdminFontsTab.js';
 import type { TabDef } from './app/tabs.js';
 
 const TAB_PARAM = 'tab';
@@ -14,6 +15,7 @@ const DEFAULT_TAB_ID = 'users';
 const ADMIN_PAGE_TABS: readonly TabDef[] = [
   { id: 'users', labelKey: 'adminPageUsersTab', icon: Users, component: AdminUsersTab },
   { id: 'layer-templates', labelKey: 'adminPageLayerTemplatesTab', icon: Layers, component: AdminLayerTemplatesTab },
+  { id: 'fonts', labelKey: 'adminPageFontsTab', icon: Type, component: AdminFontsTab },
   { id: 'crossing-presets', labelKey: 'adminPageCrossingPresetsTab', icon: RadioTower, component: AdminCrossingPresetsTab },
   { id: 'storage-policy', labelKey: 'adminPageStoragePolicyTab', icon: HardDrive, component: AdminStoragePolicyTab },
   { id: 'backup', labelKey: 'adminPageBackupTab', icon: Archive, component: AdminBackupTab },
