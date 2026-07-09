@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { getPalette } from '../visualizer/palettes.js';
 import type { Bias } from './Sidebar.js';
@@ -33,15 +33,29 @@ function PickerCard<T extends string>({
   sensitivity?: number;
 }) {
   const [hovered, setHovered] = useState(false);
+  const hoverTimeoutRef = useRef<number>(0);
   const needsSparsePreviewWarmup = item === 'randomshapes' || item === 'laserbeams' || item === 'paletteblink';
+
+  useEffect(() => () => window.clearTimeout(hoverTimeoutRef.current), []);
+
+  // Delay starting the preview animation so quickly passing the mouse over many
+  // cards (e.g. scanning the grid) doesn't spin up/tear down a render loop for each.
+  const handleMouseEnter = () => {
+    window.clearTimeout(hoverTimeoutRef.current);
+    hoverTimeoutRef.current = window.setTimeout(() => setHovered(true), 120);
+  };
+  const handleMouseLeave = () => {
+    window.clearTimeout(hoverTimeoutRef.current);
+    setHovered(false);
+  };
 
   return (
     <button
       className={`effect-card${selected ? ' effect-card--selected' : ''}`}
       onClick={onClick}
       title={label}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
     >
       <VisualPickerPreviewCanvas
         item={item}

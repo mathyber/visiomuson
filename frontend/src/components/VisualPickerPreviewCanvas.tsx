@@ -8,6 +8,7 @@ import {
   VISUAL_PREVIEW_SENSITIVITY,
   VISUAL_PREVIEW_STATIC_T,
   VISUAL_PREVIEW_W,
+  isLowEndDevice,
   makeVisualPreviewAudioData,
 } from '../visualizer/previewFakeAudio.js';
 
@@ -51,20 +52,22 @@ export default function VisualPickerPreviewCanvas<T extends string>({
   const rendererRef = useRef<PreviewRenderer | null>(null);
   const rafRef = useRef<number>(0);
   const startRef = useRef<number>(0);
+  const isIntersectingRef = useRef(false);
   const [isVisible, setIsVisible] = useState(false);
 
-  // Defer renderer construction/drawing until the card actually scrolls into view,
-  // so opening the picker doesn't build+draw every effect at once (heavy on weak devices).
+  // Defer renderer construction/drawing until the card actually scrolls into view (once),
+  // and keep tracking intersection afterwards so an active hover animation can pause off-screen.
   useEffect(() => {
-    if (isVisible) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) setIsVisible(true);
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry) return;
+      isIntersectingRef.current = entry.isIntersecting;
+      if (entry.isIntersecting) setIsVisible(true);
     }, { rootMargin: '200px' });
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [isVisible]);
+  }, []);
 
   useEffect(() => {
     if (!isVisible) return;
@@ -110,13 +113,19 @@ export default function VisualPickerPreviewCanvas<T extends string>({
     const maxFrames = animated ? Infinity : Math.max(1, Math.min(90, Math.round(staticFrameCount)));
     const step = Math.max(1 / 240, Math.min(0.2, staticFrameStepSec));
     let frameIndex = 0;
+    let frameParity = 0;
     startRef.current = 0;
 
     const tick = (now: number) => {
       if (cancelled) return;
       if (animated) {
         if (!startRef.current) startRef.current = now;
-        drawFrame((now - startRef.current) / 1000);
+        // Skip drawing (but keep the loop alive) once the card scrolls out of view,
+        // and halve the effective frame rate on weak devices.
+        frameParity += 1;
+        if (isIntersectingRef.current && (!isLowEndDevice || frameParity % 2 === 0)) {
+          drawFrame((now - startRef.current) / 1000);
+        }
         rafRef.current = requestAnimationFrame(tick);
         return;
       }

@@ -9,6 +9,14 @@ export const VISUAL_PREVIEW_STATIC_T = 0.64;
 export const VISUAL_PREVIEW_SENSITIVITY = 1.8;
 export const DEFAULT_VISUAL_PREVIEW_BIAS: PreviewAudioBias = { speed: 1, bassBoost: 0.3, trebleBoost: 0 };
 
+// Rough heuristic for weak devices, used to throttle hover-preview animation frame rate.
+export const isLowEndDevice: boolean = (() => {
+  if (typeof navigator === 'undefined') return false;
+  const cores = navigator.hardwareConcurrency ?? 8;
+  const memory = (navigator as unknown as { deviceMemory?: number }).deviceMemory ?? 8;
+  return cores <= 4 || memory <= 4;
+})();
+
 const FREQ_BINS = 128;
 const WAVE_BINS = 256;
 const BEAT_PERIOD = 60 / 96;
