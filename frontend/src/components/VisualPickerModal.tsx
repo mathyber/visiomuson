@@ -22,6 +22,7 @@ function PickerCard<T extends string>({
   bias,
   createRenderer,
   sensitivity,
+  initialDelayMs,
 }: {
   item: T;
   palette: string[];
@@ -31,6 +32,7 @@ function PickerCard<T extends string>({
   bias: Bias;
   createRenderer: (item: T) => PreviewRenderer;
   sensitivity?: number;
+  initialDelayMs: number;
 }) {
   const [hovered, setHovered] = useState(false);
   const hoverTimeoutRef = useRef<number>(0);
@@ -68,6 +70,7 @@ function PickerCard<T extends string>({
         sensitivity={sensitivity}
         staticFrameCount={needsSparsePreviewWarmup ? 24 : 1}
         staticFrameStepSec={1 / 24}
+        initialDelayMs={initialDelayMs}
         className="effect-card-canvas"
       />
       <span className="effect-card-label">{label}</span>
@@ -150,19 +153,27 @@ export default function VisualPickerModal<T extends string>({
     return orderedKeys.map((key) => ({ key, items: buckets.get(key)! }));
   }, [primaryItems, getCategory, categoryOrder]);
 
-  const renderCards = (list: T[]) => list.map((item) => (
-    <PickerCard
-      key={item}
-      item={item}
-      palette={palette}
-      selected={item === current}
-      label={previewData[item].label[lang]}
-      bias={previewData[item].audioBias}
-      createRenderer={createRenderer}
-      onClick={() => { onSelect(item); onClose(); }}
-      sensitivity={typeof sensitivity === 'function' ? sensitivity(item) : sensitivity}
-    />
-  ));
+  // Shared across every renderCards() call in this render pass, so cards keep a distinct,
+  // increasing stagger delay regardless of which category/section they end up in.
+  let cardOrderIndex = 0;
+
+  const renderCards = (list: T[]) => list.map((item) => {
+    const index = cardOrderIndex++;
+    return (
+      <PickerCard
+        key={item}
+        item={item}
+        palette={palette}
+        selected={item === current}
+        label={previewData[item].label[lang]}
+        bias={previewData[item].audioBias}
+        createRenderer={createRenderer}
+        onClick={() => { onSelect(item); onClose(); }}
+        sensitivity={typeof sensitivity === 'function' ? sensitivity(item) : sensitivity}
+        initialDelayMs={Math.min(index * 12, 240)}
+      />
+    );
+  });
 
   return (
     <div className="effect-picker-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>

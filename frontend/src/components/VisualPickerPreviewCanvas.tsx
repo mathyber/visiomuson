@@ -30,6 +30,8 @@ interface Props<T extends string> {
   staticFrameStepSec?: number;
   rendererParams?: Record<string, unknown>;
   transformAudioData?: (data: AudioData) => AudioData;
+  /** Delay before this card's very first draw, so many cards becoming visible at once (e.g. on modal open) don't all draw in the same frame. */
+  initialDelayMs?: number;
 }
 
 export default function VisualPickerPreviewCanvas<T extends string>({
@@ -46,6 +48,7 @@ export default function VisualPickerPreviewCanvas<T extends string>({
   staticFrameStepSec = 1 / 30,
   rendererParams,
   transformAudioData,
+  initialDelayMs = 0,
 }: Props<T>) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -53,6 +56,7 @@ export default function VisualPickerPreviewCanvas<T extends string>({
   const rafRef = useRef<number>(0);
   const startRef = useRef<number>(0);
   const isIntersectingRef = useRef(false);
+  const hasDrawnOnceRef = useRef(false);
   const [isVisible, setIsVisible] = useState(false);
 
   // Defer renderer construction/drawing until the card actually scrolls into view (once),
@@ -77,6 +81,7 @@ export default function VisualPickerPreviewCanvas<T extends string>({
   useEffect(() => {
     if (!isVisible) return;
     let cancelled = false;
+    let delayTimeoutId: number | undefined;
 
     const drawFrame = (time: number) => {
       const canvas = canvasRef.current;
@@ -135,13 +140,24 @@ export default function VisualPickerPreviewCanvas<T extends string>({
         rafRef.current = requestAnimationFrame(tick);
       }
     };
-    rafRef.current = requestAnimationFrame(tick);
+    // Only the very first draw (typically many cards becoming visible together on modal open)
+    // gets staggered; subsequent re-runs (e.g. hover starting/stopping) start immediately.
+    const delay = hasDrawnOnceRef.current ? 0 : Math.max(0, initialDelayMs);
+    hasDrawnOnceRef.current = true;
+    if (delay > 0) {
+      delayTimeoutId = window.setTimeout(() => {
+        if (!cancelled) rafRef.current = requestAnimationFrame(tick);
+      }, delay);
+    } else {
+      rafRef.current = requestAnimationFrame(tick);
+    }
 
     return () => {
       cancelled = true;
+      if (delayTimeoutId !== undefined) window.clearTimeout(delayTimeoutId);
       cancelAnimationFrame(rafRef.current);
     };
-  }, [animated, bias, height, palette, rendererParams, sensitivity, staticFrameCount, staticFrameStepSec, transformAudioData, width, isVisible]);
+  }, [animated, bias, height, palette, rendererParams, sensitivity, staticFrameCount, staticFrameStepSec, transformAudioData, width, isVisible, initialDelayMs]);
 
   return <canvas ref={canvasRef} width={width} height={height} className={className} />;
 }
