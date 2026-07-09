@@ -197,14 +197,16 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
     for (let s = 0; s <= steps; s++) { const f = s / steps; paint(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f); }
   }, [paint]);
 
-  const canvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const canvasCoords = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const c = canvasRef.current!;
     const r = c.getBoundingClientRect();
     return { x: (e.clientX - r.left) * (c.width / r.width), y: (e.clientY - r.top) * (c.height / r.height) };
   };
 
-  const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0 || busy) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
     pushUndo();
     isPainting.current = true;
     const p = canvasCoords(e);
@@ -212,8 +214,9 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
     paint(p.x, p.y);
   };
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isPainting.current) return;
+    e.preventDefault();
     const p = canvasCoords(e);
     if (lastPt.current) paintLine(lastPt.current.x, lastPt.current.y, p.x, p.y);
     lastPt.current = p;
@@ -287,11 +290,11 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
           <div className="bg-editor-canvas-inner">
             <canvas
               ref={canvasRef}
-              style={{ ...canvasStyle, cursor: busy ? 'wait' : tool === 'erase' ? 'cell' : 'copy' }}
-              onMouseDown={handleMouseDown}
-              onMouseMove={handleMouseMove}
-              onMouseUp={stopPainting}
-              onMouseLeave={stopPainting}
+              style={{ ...canvasStyle, cursor: busy ? 'wait' : tool === 'erase' ? 'cell' : 'copy', touchAction: 'none' }}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={stopPainting}
+              onPointerCancel={stopPainting}
             />
           </div>
         </div>
@@ -321,10 +324,12 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
         <div className="bg-editor-actions">
           <button className="btn" disabled={busy} onClick={handleReset}>↺ {t('bgEditorReset')}</button>
           <span className="bg-editor-status">{autoStatus ?? ''}</span>
-          <button className="btn" disabled={busy} onClick={onClose}>{t('cancel')}</button>
-          <button className="btn bg-editor-apply-btn" disabled={busy} onClick={handleApply}>
-            {isApplying ? '…' : t('bgEditorApply')}
-          </button>
+          <div className="bg-editor-actions-right">
+            <button className="btn" disabled={busy} onClick={onClose}>{t('cancel')}</button>
+            <button className="btn bg-editor-apply-btn" disabled={busy} onClick={handleApply}>
+              {isApplying ? '…' : t('bgEditorApply')}
+            </button>
+          </div>
         </div>
 
       </div>
