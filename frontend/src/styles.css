@@ -2801,7 +2801,7 @@ select:focus {
 .bg-editor-modal {
   display: flex;
   flex-direction: column;
-  width: min(760px, 94vw);
+  width: min(780px, 94vw);
   height: min(700px, 92vh);
   overflow: hidden;
 }

@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n/index.js';
-import { Eraser, Paintbrush, Wand2, ZoomIn, ZoomOut, Undo2 } from 'lucide-react';
+import { Eraser, Paintbrush, Wand2, ZoomIn, ZoomOut, Undo2, Hand } from 'lucide-react';
 
 const EDITOR_MAX_PX = 1024;
 const ZOOM_MIN = 0.25;
 const ZOOM_MAX = 4;
 const ZOOM_STEP = 0.25;
 
-type Tool = 'erase' | 'restore';
+type Tool = 'erase' | 'restore' | 'pan';
 
 function fitInside(w: number, h: number, max: number) {
   const s = Math.max(w, h);
@@ -86,6 +86,7 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
   const { t } = useT();
 
   const canvasRef   = useRef<HTMLCanvasElement>(null);
+  const wrapRef     = useRef<HTMLDivElement>(null);
   const originalRef = useRef<ImageData | null>(null);
   const currentRef  = useRef<ImageData | null>(null);
   const undoStackRef = useRef<ImageData[]>([]);
@@ -93,6 +94,10 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
   const lastPt      = useRef<{ x: number; y: number } | null>(null);
   const dirtyRef    = useRef(false);
   const rafRef      = useRef<number | null>(null);
+  // Active touch/mouse/pen pointers, keyed by pointerId — lets a second touch
+  // switch the gesture from painting to two-finger panning of the scroll area.
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const panRef      = useRef<{ midX: number; midY: number; scrollLeft: number; scrollTop: number } | null>(null);
 
   const [canvasSize, setCanvasSize]     = useState<{ w: number; h: number } | null>(null);
   const [zoom, setZoom]                 = useState(1.0);
@@ -203,10 +208,41 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
     return { x: (e.clientX - r.left) * (c.width / r.width), y: (e.clientY - r.top) * (c.height / r.height) };
   };
 
+  // Centroid of all active pointers — works for a single finger/mouse or a two-finger pinch/pan alike.
+  const pointersMid = () => {
+    const pts = Array.from(pointersRef.current.values());
+    if (pts.length === 0) return null;
+    const midX = pts.reduce((s, p) => s + p.x, 0) / pts.length;
+    const midY = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+    return { midX, midY };
+  };
+
+  const beginPan = () => {
+    const mid = pointersMid();
+    const wrap = wrapRef.current;
+    if (mid && wrap) panRef.current = { ...mid, scrollLeft: wrap.scrollLeft, scrollTop: wrap.scrollTop };
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.button !== 0 || busy) return;
+    if (busy || (pointersRef.current.size === 0 && e.button !== 0)) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // Pan when the dedicated Pan tool is active, or the moment a second finger joins
+    // (so two-finger drag always pans the view, whatever tool is selected).
+    if (tool === 'pan' || pointersRef.current.size >= 2) {
+      if (isPainting.current) {
+        // A second finger just landed — undo the accidental dot the first finger painted.
+        const prev = undoStackRef.current.pop();
+        if (prev) { currentRef.current = prev; dirtyRef.current = true; }
+      }
+      isPainting.current = false;
+      lastPt.current = null;
+      beginPan();
+      return;
+    }
+
     pushUndo();
     isPainting.current = true;
     const p = canvasCoords(e);
@@ -215,6 +251,19 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (pointersRef.current.has(e.pointerId)) pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (panRef.current) {
+      e.preventDefault();
+      const mid = pointersMid();
+      const wrap = wrapRef.current;
+      if (mid && wrap) {
+        wrap.scrollLeft = panRef.current.scrollLeft - (mid.midX - panRef.current.midX);
+        wrap.scrollTop  = panRef.current.scrollTop  - (mid.midY - panRef.current.midY);
+      }
+      return;
+    }
+
     if (!isPainting.current) return;
     e.preventDefault();
     const p = canvasCoords(e);
@@ -222,7 +271,14 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
     lastPt.current = p;
   };
 
-  const stopPainting = () => { isPainting.current = false; lastPt.current = null; };
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    pointersRef.current.delete(e.pointerId);
+    const remaining = pointersRef.current.size;
+    if (remaining === 0) { isPainting.current = false; lastPt.current = null; panRef.current = null; return; }
+    // Pointer count changed (e.g. 2 fingers -> 1) while still panning — rebase to avoid a jump.
+    if (tool === 'pan' || remaining >= 2) beginPan();
+    else panRef.current = null;
+  };
 
   // ── Auto-remove ──────────────────────────────────────────────────────────
   const handleAutoRemove = async () => {
@@ -286,15 +342,15 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
           <button className="btn-icon" onClick={onClose} disabled={busy}>✕</button>
         </div>
 
-        <div className="bg-editor-canvas-wrap">
+        <div className="bg-editor-canvas-wrap" ref={wrapRef}>
           <div className="bg-editor-canvas-inner">
             <canvas
               ref={canvasRef}
-              style={{ ...canvasStyle, cursor: busy ? 'wait' : tool === 'erase' ? 'cell' : 'copy', touchAction: 'none' }}
+              style={{ ...canvasStyle, cursor: busy ? 'wait' : tool === 'pan' ? 'grab' : tool === 'erase' ? 'cell' : 'copy', touchAction: 'none' }}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
-              onPointerUp={stopPainting}
-              onPointerCancel={stopPainting}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
             />
           </div>
         </div>
@@ -303,6 +359,7 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
           <div className="bg-editor-tools">
             <button className={`btn-icon${tool === 'erase'   ? ' active' : ''}`} title={t('bgEditorErase')}   disabled={busy} onClick={() => setTool('erase')}  ><Eraser    size={14} /></button>
             <button className={`btn-icon${tool === 'restore' ? ' active' : ''}`} title={t('bgEditorRestore')} disabled={busy} onClick={() => setTool('restore')}><Paintbrush size={14} /></button>
+            <button className={`btn-icon${tool === 'pan'     ? ' active' : ''}`} title={t('bgEditorPan')}     disabled={busy} onClick={() => setTool('pan')}    ><Hand       size={14} /></button>
             <button className="btn-icon" title={t('bgEditorUndoBtn')} disabled={busy} onClick={handleUndo}><Undo2 size={14} /></button>
           </div>
 
