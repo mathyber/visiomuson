@@ -42,6 +42,7 @@ import { dropZoneEffectDefinition } from './DropZoneEffect.js';
 import { tonalCometEffectDefinition } from './TonalCometEffect.js';
 import { gridTunnelEffectDefinition } from './GridTunnelEffect.js';
 import { tunnelCityEffectDefinition } from './TunnelCityEffect.js';
+import { filmGrainEffectDefinition } from './FilmGrainEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -103,6 +104,7 @@ export const EFFECT_REGISTRY = reg({
   tonalcomet: tonalCometEffectDefinition,
   gridtunnel: gridTunnelEffectDefinition,
   tunnelcity: tunnelCityEffectDefinition,
+  filmgrain: filmGrainEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
