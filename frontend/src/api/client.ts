@@ -1,6 +1,7 @@
 import type { EffectTransform } from '../visualizer/transform.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
+import type { ThreeDEffectName } from '@shared/threeD/registry.js';
 import type { SpectrumCommonSettings } from '@shared/spectrum/common.js';
 import type { LayerTimeSegment, LayerWarpData, ShapeKind, ShapeLayerData, SubtitleCue } from '@shared/renderUtils.js';
 
@@ -438,7 +439,7 @@ export interface FontsListResponse {
 
 export interface Layer {
   id: string;
-  layerType?: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles';  // undefined means 'effect'
+  layerType?: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles' | '3d';  // undefined means 'effect'
   postFx?: {
     blurPx?: number;      // 0..64
     brightness?: number;  // 0..3, 1 = neutral
@@ -528,6 +529,9 @@ export interface Layer {
     pulseMode?: 'none' | 'scale' | 'strokeWidth' | 'fillOpacity';
     pulseAmount?: number;
   };
+  // 3D effect fields (diagnostic prototype, layerType '3d' — see shared/threeD/registry.ts)
+  threeDEffect?: ThreeDEffectName;
+  threeDParams?: Record<string, unknown>;
   // Shared (image + text)
   pulse?: boolean;
   pulseIntensity?: number;  // 0..1, default 0.3

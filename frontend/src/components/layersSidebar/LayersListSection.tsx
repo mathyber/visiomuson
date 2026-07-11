@@ -4,8 +4,10 @@ import type { Layer } from '../../api/client.js';
 import type { TranslationKey } from '../../i18n/index.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
+import type { ThreeDEffectName } from '@shared/threeD/registry.js';
 import type { EffectLayerPreviewData } from '../Sidebar.js';
 import type { SpectrumStylePreviewData } from '../SpectrumPickerModal.js';
+import type { ThreeDEffectPreviewData } from '../threeDPreviewData.js';
 import SidebarSection from '../SidebarSection.js';
 import { IconWithPlus } from '../IconWithPlus.js';
 import AddVisualLayerModal from '../AddVisualLayerModal.js';
@@ -23,9 +25,10 @@ interface Props {
   userRole?: 'user' | 'admin';
   effectLayerPreviewData: EffectLayerPreviewData;
   spectrumStylePreviewData: SpectrumStylePreviewData;
+  threeDEffectPreviewData: ThreeDEffectPreviewData;
   resolvePalette: (layer: Layer) => string[];
   timelineMode: boolean;
-  onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles', variant?: EffectName | SpectrumStyle) => void;
+  onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles' | '3d', variant?: EffectName | SpectrumStyle | ThreeDEffectName) => void;
   onLayersRandomize: () => void;
   onLayerTemplateAdd: () => void;
   onLayerSelect?: (id: string) => void;
@@ -48,6 +51,7 @@ export default function LayersListSection({
   userRole = 'user',
   effectLayerPreviewData,
   spectrumStylePreviewData,
+  threeDEffectPreviewData,
   resolvePalette,
   timelineMode,
   onLayerAdd,
@@ -154,11 +158,11 @@ export default function LayersListSection({
                 onClick={e => e.stopPropagation()}
               >⠿</div>
 
-              {renderLayerPreview(layer, effectLayerPreviewData, spectrumStylePreviewData, resolvePalette)}
+              {renderLayerPreview(layer, effectLayerPreviewData, spectrumStylePreviewData, threeDEffectPreviewData, resolvePalette)}
 
               <div className="layer-info">
                 <span className="layer-name">
-                  {getLayerDisplayName(layer, t, lang, effectLayerPreviewData, spectrumStylePreviewData)}
+                  {getLayerDisplayName(layer, t, lang, effectLayerPreviewData, spectrumStylePreviewData, threeDEffectPreviewData)}
                 </span>
                 <span className="layer-meta">{Math.round(layer.opacity * 100)}%</span>
               </div>
@@ -186,8 +190,10 @@ export default function LayersListSection({
         paletteName="neon"
         effectLayerPreviewData={effectLayerPreviewData}
         spectrumStylePreviewData={spectrumStylePreviewData}
+        threeDEffectPreviewData={threeDEffectPreviewData}
         onSelectEffect={(name) => { markAddPending(); onLayerAdd('effect', name); setAddVisualOpen(false); }}
         onSelectSpectrum={(style) => { markAddPending(); onLayerAdd('spectrum', style); setAddVisualOpen(false); }}
+        onSelect3d={(name) => { markAddPending(); onLayerAdd('3d', name); setAddVisualOpen(false); }}
         onClose={() => setAddVisualOpen(false)}
       />
     )}

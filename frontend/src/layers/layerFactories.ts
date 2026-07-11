@@ -4,8 +4,9 @@ import { DEFAULT_TEXT_FRAME } from '@shared/renderUtils.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import { DEFAULT_SPECTRUM_STYLE, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { EffectName } from '@shared/effects/registry.js';
+import { DEFAULT_THREE_D_EFFECT, getThreeDEffectDefaults, type ThreeDEffectName } from '@shared/threeD/registry.js';
 
-export type LayerKind = 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles';
+export type LayerKind = 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles' | '3d';
 
 /** Centered bottom band sized for ~2 lines at the subtitles default font size/line-height (ref height 1080). */
 const SUBTITLE_FONT_SIZE = 48;
@@ -80,7 +81,7 @@ export function isUntouchedDefaultLayerSet(layers: Layer[]): boolean {
   return JSON.stringify(layer) === JSON.stringify(createDefaultSpectrumLayer(layer.id));
 }
 
-export function createLayerByType(type: LayerKind, variant?: EffectName | SpectrumStyle): Layer {
+export function createLayerByType(type: LayerKind, variant?: EffectName | SpectrumStyle | ThreeDEffectName): Layer {
   const base = { id: crypto.randomUUID(), opacity: 1, transform: { ...DEFAULT_TRANSFORM }, visible: true };
   if (type === 'spectrum') {
     const style = (variant as SpectrumStyle) ?? DEFAULT_SPECTRUM_STYLE;
@@ -156,6 +157,17 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
       textFrame: { ...DEFAULT_TEXT_FRAME },
       pulse: false,
       pulseIntensity: 0.3,
+    };
+  }
+  if (type === '3d') {
+    const threeDEffect = (variant as ThreeDEffectName) ?? DEFAULT_THREE_D_EFFECT;
+    return {
+      ...base,
+      layerType: '3d',
+      blendMode: 'source-over',
+      threeDEffect,
+      threeDParams: getThreeDEffectDefaults(threeDEffect),
+      palette: 'neon',
     };
   }
   if (type === 'subtitles') {

@@ -2106,13 +2106,11 @@ Node.js: 18+
 ### При изменении Layer interface (добавление поля)
 - [ ] `frontend/src/api/client.ts` — поле добавлено в Layer
 - [ ] `frontend/src/visualizer/VisualizerEngine.ts` — используется в drawText/render
-- [ ] `frontend/src/visualizer/VisualizerWorker.ts` — используется в drawText/render
-- [ ] `frontend/src/offline/OfflineRenderWorker.ts` — используется в renderScene/render loop
+- [ ] `frontend/src/offline/OfflineRenderWorker.ts` — используется в renderScene/render loop (экспорт и запись)
 
 ### При добавлении нового эффекта
 - [ ] Эффект работает в live preview (VisualizerEngine)
-- [ ] Эффект работает в local recording (VisualizerWorker)
-- [ ] Эффект работает в local WebCodecs export (OfflineRenderWorker)
+- [ ] Эффект работает в local WebCodecs export/recording (OfflineRenderWorker)
 - [ ] EffectPickerModal показывает карточку нового эффекта
 - [ ] GET /api/config возвращает обновлённый список эффектов
 

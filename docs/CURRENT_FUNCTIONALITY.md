@@ -18,8 +18,7 @@ Visiomuson — веб-приложение для создания аудиор�
 | Контекст | Файл |
 |---|---|
 | Live preview (RAF, main thread) | `frontend/src/visualizer/VisualizerEngine.ts` |
-| Local recording (Web Worker) | `frontend/src/visualizer/VisualizerWorker.ts` |
-| Local WebCodecs export | `frontend/src/offline/OfflineRenderWorker.ts` |
+| Local WebCodecs export (also used for recording — audio-only capture piped into the same worker) | `frontend/src/offline/OfflineRenderWorker.ts` |
 
 ---
 

@@ -5,6 +5,7 @@ import { useT } from '../../i18n/index.js';
 import type { EffectTransform } from '../../visualizer/transform.js';
 import type { EffectLayerPreviewData } from '../LayersSidebar.js';
 import type { SpectrumStylePreviewData } from '../SpectrumPickerModal.js';
+import type { ThreeDEffectPreviewData } from '../threeDPreviewData.js';
 import LayerCommonSections from './LayerCommonSections.js';
 import LayerRealThumbnail from './LayerRealThumbnail.js';
 import { getLayerDisplayName, getLayerTypeLabel } from './layerPresentation.js';
@@ -25,6 +26,12 @@ import {
   getSpectrumStyleCommonDefaults,
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
+import {
+  DEFAULT_THREE_D_EFFECT,
+  getThreeDEffectDefaults,
+  getThreeDEffectSchema,
+  type ThreeDEffectName,
+} from '@shared/threeD/registry.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 type Lang = 'ru' | 'en';
@@ -38,6 +45,7 @@ export interface LayerCommonProps {
   onLayerChange: (id: string, patch: LayerPatch) => void;
   effectLayerPreviewData: EffectLayerPreviewData;
   spectrumStylePreviewData: SpectrumStylePreviewData;
+  threeDEffectPreviewData: ThreeDEffectPreviewData;
 }
 
 interface Props {
@@ -51,10 +59,12 @@ function getLayerTypeIcon(
   layer: Layer,
   effectLayerPreviewData: EffectLayerPreviewData,
   spectrumStylePreviewData: SpectrumStylePreviewData,
+  threeDEffectPreviewData: ThreeDEffectPreviewData,
 ): string | null {
   const type = layer.layerType ?? 'effect';
   if (type === 'effect') return effectLayerPreviewData[(layer.effect ?? 'waveform') as EffectName]?.icon ?? null;
   if (type === 'spectrum') return spectrumStylePreviewData[(layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle]?.icon ?? null;
+  if (type === '3d') return threeDEffectPreviewData[(layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName]?.icon ?? null;
   return null;
 }
 
@@ -222,12 +232,31 @@ function effectSummary(
   return [name, ...commonChanged, ...paramChanged].slice(0, 4).join(' / ');
 }
 
+function threeDSummary(
+  layer: Layer,
+  t: Translate,
+  lang: Lang,
+  threeDEffectPreviewData: ThreeDEffectPreviewData,
+): string {
+  const effectName = (layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName;
+  const name = threeDEffectPreviewData[effectName]?.label[lang] ?? t('effectLayer');
+  const paramChanged = schemaDiffSummary(
+    getThreeDEffectSchema(effectName),
+    getThreeDEffectDefaults(effectName),
+    layer.threeDParams,
+    lang,
+    3,
+  );
+  return [name, ...paramChanged].slice(0, 4).join(' / ');
+}
+
 function makeLayerSettingsSummary(
   layer: Layer,
   t: Translate,
   lang: Lang,
   effectLayerPreviewData: EffectLayerPreviewData,
   spectrumStylePreviewData: SpectrumStylePreviewData,
+  threeDEffectPreviewData: ThreeDEffectPreviewData,
   globalSensitivity: number,
   globalSmoothing: number,
 ): string {
@@ -237,6 +266,7 @@ function makeLayerSettingsSummary(
     if (layer.layerType === 'subtitles') return subtitleSummary(layer);
     if (layer.layerType === 'shape') return shapeSummary(layer);
     if (layer.layerType === 'spectrum') return spectrumSummary(layer, t, lang, spectrumStylePreviewData);
+    if (layer.layerType === '3d') return threeDSummary(layer, t, lang, threeDEffectPreviewData);
     return effectSummary(layer, t, lang, effectLayerPreviewData);
   })();
   return [typed, ...commonLayerSummary(layer, globalSensitivity, globalSmoothing)].filter(Boolean).join(' / ');
@@ -247,7 +277,7 @@ export default function LayerEditorFrame({ specific, sections = [], commonProps,
   const activeLayer = commonProps.activeLayer;
   const label = (
     <div className="sb-label">
-      {getLayerDisplayName(activeLayer, t, lang, commonProps.effectLayerPreviewData, commonProps.spectrumStylePreviewData, 24)}
+      {getLayerDisplayName(activeLayer, t, lang, commonProps.effectLayerPreviewData, commonProps.spectrumStylePreviewData, commonProps.threeDEffectPreviewData, 24)}
     </div>
   );
   const summary = makeLayerSettingsSummary(
@@ -256,10 +286,11 @@ export default function LayerEditorFrame({ specific, sections = [], commonProps,
     lang,
     commonProps.effectLayerPreviewData,
     commonProps.spectrumStylePreviewData,
+    commonProps.threeDEffectPreviewData,
     commonProps.globalSensitivity,
     commonProps.globalSmoothing,
   );
-  const icon = getLayerTypeIcon(activeLayer, commonProps.effectLayerPreviewData, commonProps.spectrumStylePreviewData);
+  const icon = getLayerTypeIcon(activeLayer, commonProps.effectLayerPreviewData, commonProps.spectrumStylePreviewData, commonProps.threeDEffectPreviewData);
 
   return (
     <div className="layer-body">

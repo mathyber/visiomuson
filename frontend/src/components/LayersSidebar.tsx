@@ -14,7 +14,13 @@ import {
   spectrumStyles,
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
+import {
+  THREE_D_REGISTRY,
+  threeDEffectNames,
+  type ThreeDEffectName,
+} from '@shared/threeD/registry.js';
 import type { Bias, EffectLayerPreviewData } from './Sidebar.js';
+import type { ThreeDEffectPreviewData } from './threeDPreviewData.js';
 import LayersListSection from './layersSidebar/LayersListSection.js';
 import { type LayerCommonProps } from './layersSidebar/LayerEditorFrame.js';
 import TextLayerPanel from './layersSidebar/TextLayerPanel.js';
@@ -23,6 +29,7 @@ import ImageLayerPanel from './layersSidebar/ImageLayerPanel.js';
 import ShapeLayerPanel from './layersSidebar/ShapeLayerPanel.js';
 import EffectLayerPanel from './layersSidebar/EffectLayerPanel.js';
 import SpectrumLayerPanel from './layersSidebar/SpectrumLayerPanel.js';
+import ThreeDLayerPanel from './layersSidebar/ThreeDLayerPanel.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 
@@ -48,6 +55,14 @@ const spectrumStylePreviewData: SpectrumStylePreviewData = Object.fromEntries(
   }]),
 ) as SpectrumStylePreviewData;
 
+const threeDEffectPreviewData: ThreeDEffectPreviewData = Object.fromEntries(
+  threeDEffectNames.map(n => [n, {
+    label: THREE_D_REGISTRY[n].label,
+    icon: THREE_D_REGISTRY[n].icon,
+    audioBias: THREE_D_REGISTRY[n].audioBias,
+  }]),
+) as ThreeDEffectPreviewData;
+
 interface Props {
   layers: Layer[];
   globalSensitivity: number;
@@ -59,7 +74,7 @@ interface Props {
   onLayerSelect?: (id: string) => void;
   timelineMode: boolean;
   duration: number;
-  onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles', variant?: EffectName | SpectrumStyle) => void;
+  onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles' | '3d', variant?: EffectName | SpectrumStyle | ThreeDEffectName) => void;
   onLayersRandomize: () => void;
   onLayerTemplateAdd: () => void;
   onLayerRemove: (id: string) => void;
@@ -176,7 +191,8 @@ function LayersSidebar({
     crossingDetectors,
     onLayerChange,
     effectLayerPreviewData,
-    spectrumStylePreviewData
+    spectrumStylePreviewData,
+    threeDEffectPreviewData,
   } : null;
 
   return (
@@ -198,6 +214,7 @@ function LayersSidebar({
           userRole={userRole}
           effectLayerPreviewData={effectLayerPreviewData}
           spectrumStylePreviewData={spectrumStylePreviewData}
+          threeDEffectPreviewData={threeDEffectPreviewData}
           resolvePalette={(layer) => layer.palette === 'custom' && layer.customPalette?.length
             ? layer.customPalette
             : getPalette(layer.palette === 'custom' ? DEFAULT_PALETTE : (layer.palette ?? DEFAULT_PALETTE))}
@@ -236,7 +253,16 @@ function LayersSidebar({
             ),
             effect: <EffectLayerPanel activeLayer={activeLayer} userRole={userRole} commonProps={commonProps!} effectLayerPreviewData={effectLayerPreviewData} onLayerChange={onLayerChange} />,
             spectrum: <SpectrumLayerPanel activeLayer={activeLayer} userRole={userRole} commonProps={commonProps!} spectrumStylePreviewData={spectrumStylePreviewData} onLayerChange={onLayerChange} />,
-          }[(activeLayer.layerType ?? 'effect') as 'text' | 'subtitles' | 'image' | 'shape' | 'effect' | 'spectrum']
+            '3d': (
+              <ThreeDLayerPanel
+                activeLayer={activeLayer}
+                userRole={userRole}
+                commonProps={commonProps!}
+                threeDEffectPreviewData={threeDEffectPreviewData}
+                onLayerChange={onLayerChange}
+              />
+            ),
+          }[(activeLayer.layerType ?? 'effect') as 'text' | 'subtitles' | 'image' | 'shape' | 'effect' | 'spectrum' | '3d']
         ) : (
           <div className="layers-empty-state">{t('selectLayerToEdit')}</div>
         )}
