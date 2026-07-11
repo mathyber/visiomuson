@@ -43,6 +43,7 @@ import { tonalCometEffectDefinition } from './TonalCometEffect.js';
 import { gridTunnelEffectDefinition } from './GridTunnelEffect.js';
 import { tunnelCityEffectDefinition } from './TunnelCityEffect.js';
 import { filmGrainEffectDefinition } from './FilmGrainEffect.js';
+import { dustScratchesEffectDefinition } from './DustScratchesEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -105,6 +106,7 @@ export const EFFECT_REGISTRY = reg({
   gridtunnel: gridTunnelEffectDefinition,
   tunnelcity: tunnelCityEffectDefinition,
   filmgrain: filmGrainEffectDefinition,
+  dustscratches: dustScratchesEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
