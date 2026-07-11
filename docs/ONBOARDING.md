@@ -40,7 +40,6 @@ musiclights/
 │   ├── pages/                     # Страницы роутера (`/app` — `app/tabs.ts`: projects, my-audio, renders, profile; `/admin` — отдельно)
 │   ├── visualizer/
 │   │   ├── VisualizerEngine.ts    # RAF рендеринг (main thread)
-│   │   ├── VisualizerWorker.ts    # Web Worker рендеринг (запись)
 │   │   └── fontLoader.ts          # Ленивая загрузка шрифтов
 │   └── public/fonts/              # Встроенные .woff2 файлы
 │
@@ -162,30 +161,31 @@ complexityScore =
 
 ---
 
-## Три контекста рендеринга
+## Два контекста рендеринга
 
-Это главный архитектурный факт проекта. Один и тот же кадр рендерится тремя разными способами — все три должны давать одинаковый результат:
+Это главный архитектурный факт проекта. Один и тот же кадр рендерится двумя разными способами — оба должны давать одинаковый результат:
 
 | Контекст | Файл | Canvas API | Где запускается |
 |---|---|---|---|
 | **Live preview** | `frontend/src/visualizer/VisualizerEngine.ts` | `CanvasRenderingContext2D` | RAF на main thread |
-| **Локальная запись** | `frontend/src/visualizer/VisualizerWorker.ts` | `OffscreenCanvasRenderingContext2D` | Web Worker |
+| **Локальный WebCodecs экспорт** (используется и для записи — см. ниже) | `frontend/src/offline/OfflineRenderWorker.ts` | `OffscreenCanvasRenderingContext2D` | Web Worker |
 
-
+«Запись» не отдельный live-путь рендера: `useRenderAndRecording.ts` захватывает только звук
+(`LiveAudioRecorder`, через `MediaStreamAudioDestinationNode`), а дальше прогоняет его через тот же
+`OfflineRenderWorker`, что и обычный экспорт.
 
 ---
 
-## Критически важно: правило «7 мест» при добавлении поля в Layer
+## Критически важно: правило «5 мест» при добавлении поля в Layer
 
 Это задокументировано в `CLAUDE.md` (корень проекта), здесь — суть.
 
-Когда добавляешь новое поле в интерфейс `Layer`, его нужно прописать в **7 местах**. Пропуск любого из них — **молчаливая поломка**: поле теряется, ошибок нет.
+Когда добавляешь новое поле в интерфейс `Layer`, его нужно прописать в **5 местах**. Пропуск любого из них — **молчаливая поломка**: поле теряется, ошибок нет.
 
 ```
 [ ] frontend/src/api/client.ts              — Layer интерфейс (frontend source of truth)
 [ ] frontend/src/visualizer/VisualizerEngine.ts    — использование в drawText/render
-[ ] frontend/src/visualizer/VisualizerWorker.ts    — то же для Worker
-[ ] frontend/src/offline/OfflineRenderWorker.ts    — то же для WebCodecs
+[ ] frontend/src/offline/OfflineRenderWorker.ts    — то же для WebCodecs/записи
 [ ] frontend/src/components/Sidebar.tsx     — UI (если поле пользовательское)
 [ ] frontend/src/i18n/index.tsx             — переводы (если пользовательское)
 ```

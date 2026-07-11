@@ -4,6 +4,11 @@ import path from 'path'
 
 export default defineConfig({
   plugins: [react()],
+  // ES format (vs default iife) is required so OfflineRenderWorker's dynamic
+  // import('three') (lazy-loaded only for 3D test layers) can be code-split.
+  worker: {
+    format: 'es',
+  },
   optimizeDeps: {
     exclude: ['@huggingface/transformers'],
   },

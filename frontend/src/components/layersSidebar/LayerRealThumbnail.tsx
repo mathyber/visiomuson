@@ -21,6 +21,13 @@ import {
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
 import {
+  DEFAULT_THREE_D_EFFECT,
+  getThreeDEffectDefaults,
+  THREE_D_REGISTRY,
+  type ThreeDEffectName,
+} from '@shared/threeD/registry.js';
+import { ThreeDPreviewRenderer } from '../../visualizer/threeDPreviewRenderer.js';
+import {
   applyImageShapeClip,
   applyLayerTransform,
   applySpectrumCommonSettings,
@@ -61,7 +68,7 @@ function applyCropClip(ctx: CanvasRenderingContext2D, layer: Layer): void {
 }
 
 export default function LayerRealThumbnail({ layer }: { layer: Layer }) {
-  if (layer.layerType === 'spectrum' || (layer.layerType ?? 'effect') === 'effect') {
+  if (layer.layerType === 'spectrum' || layer.layerType === '3d' || (layer.layerType ?? 'effect') === 'effect') {
     return <PickerLayerThumbnail layer={layer} />;
   }
   return <StaticLayerThumbnail layer={layer} />;
@@ -89,6 +96,28 @@ function PickerLayerThumbnail({ layer }: { layer: Layer }) {
           height={THUMB_H}
           sensitivity={6}
           rendererParams={spectrumParams}
+          className="layer-real-thumbnail-canvas"
+        />
+      </div>
+    );
+  }
+
+  if (layer.layerType === '3d') {
+    const threeDEffect = (layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName;
+    const threeDParams = { ...getThreeDEffectDefaults(threeDEffect), ...(layer.threeDParams ?? {}) };
+    return (
+      <div className="layer-real-thumbnail" aria-hidden="true">
+        <VisualPickerPreviewCanvas
+          item={threeDEffect}
+          palette={palette}
+          bias={THREE_D_REGISTRY[threeDEffect].audioBias}
+          createRenderer={(name) => new ThreeDPreviewRenderer(name)}
+          width={THUMB_W}
+          height={THUMB_H}
+          // Always warm up: the WebGL renderer needs a moment to lazy-load three.js before it can draw.
+          staticFrameCount={24}
+          staticFrameStepSec={1 / 24}
+          rendererParams={threeDParams}
           className="layer-real-thumbnail-canvas"
         />
       </div>

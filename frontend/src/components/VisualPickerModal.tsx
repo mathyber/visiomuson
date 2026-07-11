@@ -36,7 +36,9 @@ function PickerCard<T extends string>({
 }) {
   const [hovered, setHovered] = useState(false);
   const hoverTimeoutRef = useRef<number>(0);
-  const needsSparsePreviewWarmup = item === 'randomshapes' || item === 'laserbeams' || item === 'paletteblink';
+  // 3D cards need extra static frames too — not "warm-up" in the animation sense, but time for
+  // the lazily-loaded three.js module to resolve before the renderer can draw anything at all.
+  const needsSparsePreviewWarmup = item === 'randomshapes' || item === 'laserbeams' || item === 'paletteblink' || item.startsWith('3d:');
 
   useEffect(() => () => window.clearTimeout(hoverTimeoutRef.current), []);
 

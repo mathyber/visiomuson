@@ -28,6 +28,14 @@ import { buildGoogleFontCssRequestUrl, collectLayerText, getFontDef, parseWoff2U
 import { buildFontTextHint } from '@shared/fontTextHint.js';
 import { type GifFrameData, decodeGifFrames, gifFrameAtTime, closeGifFrames } from '../visualizer/gifUtils.js';
 import {
+  loadThreeModule,
+  buildTest3dLayerState,
+  disposeTest3dLayerState,
+  renderTest3dLayer,
+  type Test3dLayerState,
+} from '../visualizer/test3dLayer.js';
+import { DEFAULT_THREE_D_EFFECT, getThreeDEffectDefaults, type ThreeDEffectName } from '@shared/threeD/registry.js';
+import {
   toRgba,
   trailAlpha,
   computeDrawRect,
@@ -188,6 +196,35 @@ const loadedCharsByFamily = new Map<string, Set<string>>();
 const pulseCropCache = new Map<string, { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D; w: number; h: number }>();
 const layerPrevAudio = new Map<string, AudioData>();
 let globalPrevAudio: AudioData | null = null;
+
+// Diagnostic prototype ("3d" test layer) — see visualizer/test3dLayer.ts.
+// Loaded up front (before the frame loop starts) rather than lazily, so exported
+// frames stay deterministic instead of silently skipping the layer while it loads.
+let threeModule: typeof import('three') | null = null;
+const test3dStates = new Map<string, Test3dLayerState>();
+
+async function ensureTest3dReady(currentLayers: Layer[]): Promise<void> {
+  if (threeModule || !currentLayers.some(l => l.layerType === '3d')) return;
+  threeModule = await loadThreeModule();
+}
+
+function getTest3dCanvas(layer: Layer, w: number, h: number, audioData: AudioData | null, currentTimeSec: number): OffscreenCanvas | null {
+  if (!threeModule) return null;
+  const effectName = (layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName;
+  const params = { ...getThreeDEffectDefaults(effectName), ...layer.threeDParams };
+  const count = Math.max(1, Math.min(500, Math.round(Number(params.count) || 50)));
+  const geometryKind = String(params.geometry ?? 'torus');
+  let state = test3dStates.get(layer.id);
+  if (!state || state.count !== count || state.geometryKind !== geometryKind) {
+    if (state) disposeTest3dLayerState(state);
+    state = buildTest3dLayerState(threeModule, w, h, count, geometryKind);
+    test3dStates.set(layer.id, state);
+  }
+  const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
+    ? layer.customPalette
+    : getPalette(layer.palette ?? 'neon');
+  return renderTest3dLayer(state, w, h, currentTimeSec, audioData?.bass ?? 0, palette);
+}
 
 let cancelled = false;
 let lastProgressPostMs = 0;
@@ -539,6 +576,9 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
       );
     } else if (layer.layerType === 'shape') {
       drawShape(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData);
+    } else if (layer.layerType === '3d') {
+      const canvas3d = getTest3dCanvas(layer, LW, lh, layerData, currentTimeSec);
+      if (canvas3d) renderCtx.drawImage(canvas3d, 0, 0, LW, lh);
     } else if (layer.layerType === 'image') {
       const gifData = gifFrameCache.get(layer.id);
       const bmp = gifData
@@ -863,7 +903,7 @@ async function runPrerollFrames(msg: InitMsg, analyzer: StreamingAnalyzer): Prom
 const GIF_ALPHA_THRESHOLD = 128;
 
 async function runGifRender(msg: InitMsg): Promise<void> {
-  await Promise.all([syncImageBitmaps(layers), syncFonts(layers)]);
+  await Promise.all([syncImageBitmaps(layers), syncFonts(layers), ensureTest3dReady(layers)]);
   if (cancelled) {
     self.postMessage({ type: 'cancelled' });
     return;
@@ -1064,7 +1104,7 @@ async function runRender(msg: InitMsg): Promise<void> {
   }
 
   // Load images and fonts before signalling ready so frames render correctly
-  await Promise.all([syncImageBitmaps(layers), syncFonts(layers)]);
+  await Promise.all([syncImageBitmaps(layers), syncFonts(layers), ensureTest3dReady(layers)]);
   if (cancelled) {
     await teardown(videoEncoder, audioEncoder, setup, /*aborted*/ true);
     self.postMessage({ type: 'cancelled' });

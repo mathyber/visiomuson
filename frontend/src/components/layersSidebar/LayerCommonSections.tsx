@@ -35,7 +35,7 @@ export default function LayerCommonSections({
   onLayerChange,
 }: Props) {
   const { t } = useT();
-  const paletteEnabled = activeLayer.layerType === 'effect' || activeLayer.layerType === 'spectrum';
+  const paletteEnabled = activeLayer.layerType === 'effect' || activeLayer.layerType === 'spectrum' || activeLayer.layerType === '3d';
   const showPulseAnimation = activeLayer.layerType !== 'shape';
   const resolvedPalette = (
     activeLayer.customPalette && activeLayer.customPalette.length > 0

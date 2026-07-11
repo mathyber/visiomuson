@@ -11,6 +11,8 @@ import type { Layer } from '../../api/client.js';
 import type { TranslationKey } from '../../i18n/index.js';
 import type { EffectLayerPreviewData } from '../Sidebar.js';
 import type { SpectrumStylePreviewData } from '../SpectrumPickerModal.js';
+import type { ThreeDEffectPreviewData } from '../threeDPreviewData.js';
+import { DEFAULT_THREE_D_EFFECT } from '@shared/threeD/registry.js';
 
 type Translate = (key: TranslationKey) => string;
 
@@ -52,6 +54,7 @@ export function getLayerDisplayName(
   lang: 'ru' | 'en',
   effectLayerPreviewData: EffectLayerPreviewData,
   spectrumStylePreviewData: SpectrumStylePreviewData,
+  threeDEffectPreviewData: ThreeDEffectPreviewData,
   maxTextLength = 18,
 ): string {
   if (layer.layerType === 'image') return layer.imageName ?? t('imageLayer');
@@ -67,7 +70,9 @@ export function getLayerDisplayName(
   if (layer.layerType === 'spectrum') {
     return spectrumStylePreviewData[layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE]?.label[lang] || t('spectrumLayer');
   }
-  if (layer.layerType === '3d') return '3D (test)';
+  if (layer.layerType === '3d') {
+    return threeDEffectPreviewData[layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT]?.label[lang] || t('threeDLayer');
+  }
   return (!!layer.effect && effectLayerPreviewData[layer.effect]?.label[lang]) || t('effectLayer');
 }
 
@@ -77,7 +82,7 @@ export function getLayerTypeLabel(layer: Layer, t: Translate): string {
   if (layer.layerType === 'subtitles') return t('subtitleLayer');
   if (layer.layerType === 'shape') return getShapeLayerName(layer, t);
   if (layer.layerType === 'spectrum') return t('spectrumLayer');
-  if (layer.layerType === '3d') return '3D (test)';
+  if (layer.layerType === '3d') return t('threeDLayer');
   return t('effectLayer');
 }
 
@@ -85,6 +90,7 @@ export function renderLayerPreview(
   layer: Layer,
   effectLayerPreviewData: EffectLayerPreviewData,
   spectrumStylePreviewData: SpectrumStylePreviewData,
+  threeDEffectPreviewData: ThreeDEffectPreviewData,
   resolvePalette: (layer: Layer) => string[],
 ): React.ReactNode {
   if (layer.layerType === 'image') {
@@ -117,6 +123,13 @@ export function renderLayerPreview(
     return (
       <div className="layer-preview" style={{ background: `linear-gradient(90deg, ${resolvePalette(layer).join(', ')})` }}>
         <span className="layer-preview-icon">{spectrumStylePreviewData[layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE]?.icon || '?'}</span>
+      </div>
+    );
+  }
+  if (layer.layerType === '3d') {
+    return (
+      <div className="layer-preview" style={{ background: `linear-gradient(90deg, ${resolvePalette(layer).join(', ')})` }}>
+        <span className="layer-preview-icon">{threeDEffectPreviewData[layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT]?.icon || '?'}</span>
       </div>
     );
   }

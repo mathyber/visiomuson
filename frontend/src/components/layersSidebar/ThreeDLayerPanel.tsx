@@ -1,60 +1,79 @@
+import { useState } from 'react';
 import type { Layer } from '../../api/client.js';
-import type { ParamSchema } from '@shared/effects/definitions.js';
+import { useT } from '../../i18n/index.js';
 import LayerEditorFrame, { type LayerCommonProps } from './LayerEditorFrame.js';
 import SchemaParamsPanel from '../SchemaParamsPanel.js';
+import AddVisualLayerModal, { threeDVisualKey } from '../AddVisualLayerModal.js';
+import type { ThreeDEffectPreviewData } from '../threeDPreviewData.js';
+import {
+  DEFAULT_THREE_D_EFFECT,
+  getThreeDEffectDefaults,
+  getThreeDEffectSchema,
+  type ThreeDEffectName,
+} from '@shared/threeD/registry.js';
+import { effectUsesSpectrum, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
+import { getSpectrumDefaults, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
 
 interface Props {
   activeLayer: Layer;
+  userRole: 'user' | 'admin';
   commonProps: LayerCommonProps;
+  threeDEffectPreviewData: ThreeDEffectPreviewData;
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
 }
 
-// Diagnostic prototype: no i18n, plain English labels — throwaway until we decide 3D is worth pursuing.
-const TEST_3D_SCHEMA: ParamSchema = {
-  test3dCount: {
-    type: 'number',
-    label: { en: 'Object count', ru: 'Кол-во объектов' },
-    default: 50,
-    min: 1,
-    max: 500,
-    step: 1,
-    ui: 'slider',
-  },
-  test3dGeometry: {
-    type: 'select',
-    label: { en: 'Geometry', ru: 'Геометрия' },
-    default: 'torus',
-    options: [
-      { value: 'box', label: { en: 'Box', ru: 'Куб' } },
-      { value: 'torus', label: { en: 'Torus', ru: 'Тор' } },
-      { value: 'sphere', label: { en: 'Sphere', ru: 'Сфера' } },
-    ],
-  },
-};
+// Still a diagnostic prototype (see CLAUDE.md) — load-testing whether 3D layers are worth building out.
+export default function ThreeDLayerPanel({ activeLayer, userRole, commonProps, threeDEffectPreviewData, onLayerChange }: Props) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const effectName = (activeLayer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName;
+  const current = { ...getThreeDEffectDefaults(effectName), ...activeLayer.threeDParams };
 
-export default function ThreeDLayerPanel({ activeLayer, commonProps, onLayerChange }: Props) {
-  const current = {
-    test3dCount: activeLayer.test3dCount ?? 50,
-    test3dGeometry: activeLayer.test3dGeometry ?? 'torus',
-  };
   return (
-    <LayerEditorFrame
-      specific={(
-        <div style={{ opacity: 0.7, fontSize: 12, padding: '4px 0' }}>
-          Diagnostic prototype — live preview only, not recorded/exported yet.
-        </div>
+    <>
+      <LayerEditorFrame
+        sections={[
+          <SchemaParamsPanel
+            key="3d-params"
+            title={t('threeDParameters')}
+            schema={getThreeDEffectSchema(effectName)}
+            current={current}
+            onChange={(params) => onLayerChange(activeLayer.id, { threeDParams: params })}
+            resetTitle={t('resetTransform')}
+          />,
+        ]}
+        commonProps={commonProps}
+        onHeaderClick={() => setOpen(true)}
+      />
+      {open && (
+        <AddVisualLayerModal
+          userRole={userRole}
+          current={threeDVisualKey(effectName)}
+          paletteName={activeLayer.palette ?? 'neon'}
+          customPalette={activeLayer.customPalette}
+          effectLayerPreviewData={commonProps.effectLayerPreviewData}
+          spectrumStylePreviewData={commonProps.spectrumStylePreviewData}
+          threeDEffectPreviewData={threeDEffectPreviewData}
+          onSelectEffect={(name: EffectName) => onLayerChange(activeLayer.id, {
+            layerType: 'effect',
+            effect: name,
+            effectSpectrumCommon: effectUsesSpectrum(name) ? getEffectSpectrumCommonDefaults(name) : undefined,
+            effectParams: getEffectDefaults(name),
+          })}
+          onSelectSpectrum={(style: SpectrumStyle) => onLayerChange(activeLayer.id, {
+            layerType: 'spectrum',
+            spectrumStyle: style,
+            spectrumCommon: getSpectrumStyleCommonDefaults(style),
+            spectrumParams: getSpectrumDefaults(style),
+          })}
+          onSelect3d={(name) => onLayerChange(activeLayer.id, {
+            layerType: '3d',
+            threeDEffect: name,
+            threeDParams: getThreeDEffectDefaults(name),
+          })}
+          onClose={() => setOpen(false)}
+        />
       )}
-      sections={[
-        <SchemaParamsPanel
-          key="3d-params"
-          title="3D (test)"
-          schema={TEST_3D_SCHEMA}
-          current={current}
-          onChange={(params) => onLayerChange(activeLayer.id, params as Partial<Layer>)}
-          resetTitle="Reset"
-        />,
-      ]}
-      commonProps={commonProps}
-    />
+    </>
   );
 }

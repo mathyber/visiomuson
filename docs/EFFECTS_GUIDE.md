@@ -3,7 +3,7 @@
 Эффекты и спектры реализуются в `shared/` и используются во всех средах рендера:
 
 - live preview: `frontend/src/visualizer/VisualizerEngine.ts`
-- preview/recording/export workers: `frontend/src/visualizer/VisualizerWorker.ts`, `frontend/src/offline/OfflineRenderWorker.ts`
+- export/recording worker: `frontend/src/offline/OfflineRenderWorker.ts`
 
 
 - `shared/effects/*` и `shared/effects/registry.ts` для `layerType: 'effect'`

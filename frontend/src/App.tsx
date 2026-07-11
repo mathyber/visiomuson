@@ -43,6 +43,7 @@ import {
 import { createDefaultSpectrumLayer, createLayerByType, isUntouchedDefaultLayerSet, type LayerKind } from './layers/layerFactories.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
+import type { ThreeDEffectName } from '@shared/threeD/registry.js';
 import { createRandomLayerSet } from './layers/randomizeLayers.js';
 import Modal from './components/Modal.js';
 import DangerConfirmContent from './components/DangerConfirmContent.js';
@@ -606,7 +607,7 @@ export default function App() {
     audioManagerRef.current?.seek(time);
   }, []);
 
-  const handleLayerAdd = useCallback((type: LayerKind = 'effect', variant?: EffectName | SpectrumStyle) => {
+  const handleLayerAdd = useCallback((type: LayerKind = 'effect', variant?: EffectName | SpectrumStyle | ThreeDEffectName) => {
     setLayers(prev => [...prev, createLayerByType(type, variant)]);
   }, []);
 
@@ -1347,7 +1348,7 @@ export default function App() {
     setTimelineMode(value);
   }, [projectLockedForRecording]);
 
-  const guardedLayerAdd = useCallback((type: LayerKind = 'effect', variant?: EffectName | SpectrumStyle) => {
+  const guardedLayerAdd = useCallback((type: LayerKind = 'effect', variant?: EffectName | SpectrumStyle | ThreeDEffectName) => {
     if (projectLockedForRecording) return;
     handleLayerAdd(type, variant);
   }, [handleLayerAdd, projectLockedForRecording]);

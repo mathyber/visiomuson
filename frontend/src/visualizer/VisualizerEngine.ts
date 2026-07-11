@@ -27,6 +27,7 @@ import {
   renderTest3dLayer,
   type Test3dLayerState,
 } from './test3dLayer.js';
+import { DEFAULT_THREE_D_EFFECT, getThreeDEffectDefaults, type ThreeDEffectName } from '@shared/threeD/registry.js';
 
 export class VisualizerEngine {
   private canvas: HTMLCanvasElement;
@@ -199,11 +200,11 @@ export class VisualizerEngine {
   }
 
   /**
-   * Renders (or reuses) the WebGL canvas for a "3d" test layer.
+   * Renders (or reuses) the WebGL canvas for a "3d" layer.
    * Returns null on the first call while three.js is still loading — the load
    * triggers a re-render once ready, same pattern as GIF decode.
    */
-  private getTest3dCanvas(layer: Layer, w: number, h: number, audioData: AudioData | null): HTMLCanvasElement | null {
+  private getTest3dCanvas(layer: Layer, w: number, h: number, audioData: AudioData | null): OffscreenCanvas | null {
     if (!this.threeModule) {
       if (!this.threeLoadStarted) {
         this.threeLoadStarted = true;
@@ -214,15 +215,20 @@ export class VisualizerEngine {
       }
       return null;
     }
-    const count = Math.max(1, Math.min(500, Math.round(layer.test3dCount ?? 50)));
-    const geometryKind = layer.test3dGeometry ?? 'torus';
+    const effectName = (layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName;
+    const params = { ...getThreeDEffectDefaults(effectName), ...layer.threeDParams };
+    const count = Math.max(1, Math.min(500, Math.round(Number(params.count) || 50)));
+    const geometryKind = String(params.geometry ?? 'torus');
     let state = this.test3dStates.get(layer.id);
     if (!state || state.count !== count || state.geometryKind !== geometryKind) {
       if (state) disposeTest3dLayerState(state);
       state = buildTest3dLayerState(this.threeModule, w, h, count, geometryKind);
       this.test3dStates.set(layer.id, state);
     }
-    return renderTest3dLayer(state, w, h, this.currentTimeSec, audioData?.bass ?? 0);
+    const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
+      ? layer.customPalette
+      : getPalette(layer.palette ?? 'neon');
+    return renderTest3dLayer(state, w, h, this.currentTimeSec, audioData?.bass ?? 0, palette);
   }
 
   /** Resolves when fonts are loaded, images decoded, and text caches pre-rendered. */

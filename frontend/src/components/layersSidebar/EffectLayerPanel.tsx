@@ -6,6 +6,7 @@ import AddVisualLayerModal, { effectVisualKey } from '../AddVisualLayerModal.js'
 import { EffectParamsSection, EffectSpectrumCommonSection } from './LayerDynamicSections.js';
 import { effectUsesSpectrum, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { getSpectrumDefaults, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
+import { getThreeDEffectDefaults } from '@shared/threeD/registry.js';
 
 interface Props {
   activeLayer: Layer;
@@ -41,6 +42,7 @@ export default function EffectLayerPanel({
           customPalette={activeLayer.customPalette}
           effectLayerPreviewData={effectLayerPreviewData}
           spectrumStylePreviewData={commonProps.spectrumStylePreviewData}
+          threeDEffectPreviewData={commonProps.threeDEffectPreviewData}
           onSelectEffect={name => onLayerChange(activeLayer.id, {
             layerType: 'effect',
             effect: name,
@@ -52,6 +54,11 @@ export default function EffectLayerPanel({
             spectrumStyle: style,
             spectrumCommon: getSpectrumStyleCommonDefaults(style),
             spectrumParams: getSpectrumDefaults(style),
+          })}
+          onSelect3d={(name) => onLayerChange(activeLayer.id, {
+            layerType: '3d',
+            threeDEffect: name,
+            threeDParams: getThreeDEffectDefaults(name),
           })}
           onClose={() => setOpen(false)}
         />

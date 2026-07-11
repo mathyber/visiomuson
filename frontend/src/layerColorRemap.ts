@@ -6,6 +6,11 @@ import {
   getSpectrumSchema,
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
+import {
+  DEFAULT_THREE_D_EFFECT,
+  getThreeDEffectSchema,
+  type ThreeDEffectName,
+} from '@shared/threeD/registry.js';
 import { DEFAULT_PALETTE, getPalette } from './visualizer/palettes.js';
 
 /** Normalize #RGB / #RRGGBB to lowercase #rrggbb, or null if not a hex color. */
@@ -22,7 +27,7 @@ export function normalizeHexColor(input: string): string | null {
 }
 
 export function resolveLayerPaletteColors(layer: Layer): string[] {
-  if (layer.layerType !== 'effect' && layer.layerType !== 'spectrum') return [];
+  if (layer.layerType !== 'effect' && layer.layerType !== 'spectrum' && layer.layerType !== '3d') return [];
   if (layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0) {
     return layer.customPalette.map(String);
   }
@@ -56,7 +61,7 @@ export function collectOrderedUniqueLayerColors(layers: Layer[]): string[] {
 
   for (const layer of layers) {
     const lt = layer.layerType ?? 'effect';
-    if (lt === 'effect' || lt === 'spectrum') {
+    if (lt === 'effect' || lt === 'spectrum' || lt === '3d') {
       for (const c of resolveLayerPaletteColors(layer)) push(c);
     }
     if (lt === 'text') {
@@ -74,6 +79,13 @@ export function collectOrderedUniqueLayerColors(layers: Layer[]): string[] {
       collectFromSchemaParams(
         layer.spectrumParams,
         getSpectrumSchema((layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle),
+        push,
+      );
+    }
+    if (lt === '3d') {
+      collectFromSchemaParams(
+        layer.threeDParams,
+        getThreeDEffectSchema((layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName),
         push,
       );
     }
@@ -104,7 +116,7 @@ function remapSchemaColors(
 
 function remapPaletteFields(layer: Layer, oldN: string, newC: string): Pick<Layer, 'palette' | 'customPalette'> | null {
   const lt = layer.layerType ?? 'effect';
-  if (lt !== 'effect' && lt !== 'spectrum') return null;
+  if (lt !== 'effect' && lt !== 'spectrum' && lt !== '3d') return null;
   const resolved = resolveLayerPaletteColors(layer);
   if (!resolved.some(c => normalizeHexColor(c) === oldN)) return null;
   const mapped = resolved.map(c => (normalizeHexColor(c) === oldN ? newC : c));
@@ -156,6 +168,12 @@ export function remapLayerColorEverywhere(layer: Layer, oldN: string, newC: stri
     if (rp) n = { ...n, spectrumParams: rp };
   }
 
+  if (lt === '3d') {
+    const schema = getThreeDEffectSchema((n.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName);
+    const rp = remapSchemaColors(n.threeDParams, schema, oldN, newC);
+    if (rp) n = { ...n, threeDParams: rp };
+  }
+
   return n;
 }
 
@@ -169,7 +187,7 @@ function removePaletteFromLayer(
   fallbackN: string,
 ): Pick<Layer, 'palette' | 'customPalette'> | null {
   const lt = layer.layerType ?? 'effect';
-  if (lt !== 'effect' && lt !== 'spectrum') return null;
+  if (lt !== 'effect' && lt !== 'spectrum' && lt !== '3d') return null;
   const resolved = resolveLayerPaletteColors(layer);
   const filtered = resolved.filter(c => normalizeHexColor(c) !== removedN);
   if (filtered.length === resolved.length) return null;
@@ -180,7 +198,7 @@ function removePaletteFromLayer(
 }
 
 /**
- * "Remove" a color project-wide: strips it from effect/spectrum palette arrays (does not substitute
+ * "Remove" a color project-wide: strips it from effect/spectrum/3d palette arrays (does not substitute
  * remaining slots with fallback). Text, stroke, shape fills, and schema color params still use
  * `fallbackN` where that color was the only option.
  */
@@ -226,6 +244,12 @@ export function removeColorFromLayerEverywhere(layer: Layer, removedN: string, f
     const schema = getSpectrumSchema((n.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle);
     const rp = remapSchemaColors(n.spectrumParams, schema, removedN, fallbackN);
     if (rp) n = { ...n, spectrumParams: rp };
+  }
+
+  if (lt === '3d') {
+    const schema = getThreeDEffectSchema((n.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName);
+    const rp = remapSchemaColors(n.threeDParams, schema, removedN, fallbackN);
+    if (rp) n = { ...n, threeDParams: rp };
   }
 
   return n;
@@ -281,12 +305,12 @@ export function pickNewProjectAddColor(layers: Layer[], desired: string = DEFAUL
   return '#fefefe';
 }
 
-/** Append a color to every effect/spectrum layer palette (as custom). */
+/** Append a color to every effect/spectrum/3d layer palette (as custom). */
 export function appendHexToAllPaletteLayers(layers: Layer[], hex: string = DEFAULT_ADD_HEX): Layer[] {
   const h = normalizeHexColor(hex) ?? hex;
   return layers.map((layer) => {
     const lt = layer.layerType ?? 'effect';
-    if (lt !== 'effect' && lt !== 'spectrum') return layer;
+    if (lt !== 'effect' && lt !== 'spectrum' && lt !== '3d') return layer;
     const resolved = resolveLayerPaletteColors(layer);
     return { ...layer, palette: 'custom' as const, customPalette: [...resolved, h] };
   });
@@ -320,7 +344,7 @@ export function applyPresetToAllLayers(layers: Layer[], presetName: string): Lay
     const lt = layer.layerType ?? 'effect';
     let n: Layer = { ...layer };
 
-    if (lt === 'effect' || lt === 'spectrum') {
+    if (lt === 'effect' || lt === 'spectrum' || lt === '3d') {
       n = { ...n, palette: 'custom', customPalette: [...pal] };
     }
 
@@ -352,6 +376,12 @@ export function applyPresetToAllLayers(layers: Layer[], presetName: string): Lay
       const schema = getSpectrumSchema((n.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle);
       const rp = mergeCyclingColorParams(n.spectrumParams, schema, pal);
       if (rp) n = { ...n, spectrumParams: rp };
+    }
+
+    if (lt === '3d') {
+      const schema = getThreeDEffectSchema((n.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName);
+      const rp = mergeCyclingColorParams(n.threeDParams, schema, pal);
+      if (rp) n = { ...n, threeDParams: rp };
     }
 
     return n;

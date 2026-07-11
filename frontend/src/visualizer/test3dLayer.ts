@@ -1,16 +1,17 @@
-// Diagnostic prototype for a WebGL/Three.js layer type ("3d" test layer).
-// Live-preview only — not wired into VisualizerWorker or OfflineRenderWorker yet.
+// Diagnostic prototype for WebGL/Three.js layer types ("3d" layers, registered in shared/threeD/registry.ts).
+// Shared by both render paths (VisualizerEngine, OfflineRenderWorker) via OffscreenCanvas,
+// which both the main thread and workers support — see CLAUDE.md's "Adding new Layer fields" checklist.
 // Purpose: measure real render cost before deciding whether full 3D support is worth building.
 import type * as ThreeNS from 'three';
 
 export interface Test3dLayerState {
-  canvas: HTMLCanvasElement;
+  canvas: OffscreenCanvas;
   renderer: ThreeNS.WebGLRenderer;
   scene: ThreeNS.Scene;
   camera: ThreeNS.PerspectiveCamera;
   group: ThreeNS.Group;
   geometry: ThreeNS.BufferGeometry;
-  material: ThreeNS.Material;
+  materials: ThreeNS.MeshStandardMaterial[];
   count: number;
   geometryKind: string;
   w: number;
@@ -19,7 +20,7 @@ export interface Test3dLayerState {
 
 let threeModulePromise: Promise<typeof ThreeNS> | null = null;
 
-/** Lazily loads three.js so it never bloats the main bundle unless a 3D test layer is actually used. */
+/** Lazily loads three.js so it never bloats the main bundle unless a 3D layer is actually used. */
 export function loadThreeModule(): Promise<typeof ThreeNS> {
   threeModulePromise ??= import('three');
   return threeModulePromise;
@@ -41,9 +42,7 @@ export function buildTest3dLayerState(
   count: number,
   geometryKind: string,
 ): Test3dLayerState {
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  const canvas = new OffscreenCanvas(w, h);
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
   renderer.setPixelRatio(1);
   renderer.setSize(w, h, false);
@@ -58,11 +57,15 @@ export function buildTest3dLayerState(
   scene.add(dirLight);
 
   const geometry = buildGeometry(THREE, geometryKind);
-  const material = new THREE.MeshStandardMaterial({ color: 0x4fc3f7, metalness: 0.2, roughness: 0.4 });
   const group = new THREE.Group();
+  const materials: ThreeNS.MeshStandardMaterial[] = [];
   const cols = Math.max(1, Math.ceil(Math.sqrt(count)));
   const spacing = 1.6;
   for (let i = 0; i < count; i++) {
+    // Each object gets its own material (vs. one shared material) so the palette
+    // can paint them individually — geometry stays shared, so this is still cheap.
+    const material = new THREE.MeshStandardMaterial({ metalness: 0.2, roughness: 0.4 });
+    materials.push(material);
     const mesh = new THREE.Mesh(geometry, material);
     const col = i % cols;
     const row = Math.floor(i / cols);
@@ -71,13 +74,20 @@ export function buildTest3dLayerState(
   }
   scene.add(group);
 
-  return { canvas, renderer, scene, camera, group, geometry, material, count, geometryKind, w, h };
+  return { canvas, renderer, scene, camera, group, geometry, materials, count, geometryKind, w, h };
 }
 
 export function disposeTest3dLayerState(state: Test3dLayerState): void {
   state.geometry.dispose();
-  state.material.dispose();
+  for (const material of state.materials) material.dispose();
   state.renderer.dispose();
+}
+
+function applyPalette(materials: ThreeNS.MeshStandardMaterial[], palette: string[]): void {
+  if (palette.length === 0) return;
+  for (let i = 0; i < materials.length; i++) {
+    materials[i].color.set(palette[i % palette.length]);
+  }
 }
 
 /** Renders one frame and returns the backing canvas for `drawImage`. Rotation/scale are pure functions of time/audio for preview↔export consistency, matching the rest of the render pipeline. */
@@ -87,7 +97,8 @@ export function renderTest3dLayer(
   h: number,
   timeSec: number,
   bass: number,
-): HTMLCanvasElement {
+  palette: string[],
+): OffscreenCanvas {
   if (state.w !== w || state.h !== h) {
     state.renderer.setSize(w, h, false);
     state.camera.aspect = w / Math.max(1, h);
@@ -95,6 +106,7 @@ export function renderTest3dLayer(
     state.w = w;
     state.h = h;
   }
+  applyPalette(state.materials, palette);
   state.group.rotation.y = timeSec * 0.6;
   state.group.rotation.x = timeSec * 0.35;
   state.group.scale.setScalar(1 + bass * 0.5);
