@@ -5,7 +5,7 @@ import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import { DEFAULT_SPECTRUM_STYLE, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { EffectName } from '@shared/effects/registry.js';
 
-export type LayerKind = 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles';
+export type LayerKind = 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles' | '3d';
 
 /** Centered bottom band sized for ~2 lines at the subtitles default font size/line-height (ref height 1080). */
 const SUBTITLE_FONT_SIZE = 48;
@@ -156,6 +156,15 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
       textFrame: { ...DEFAULT_TEXT_FRAME },
       pulse: false,
       pulseIntensity: 0.3,
+    };
+  }
+  if (type === '3d') {
+    return {
+      ...base,
+      layerType: '3d',
+      blendMode: 'source-over',
+      test3dCount: 50,
+      test3dGeometry: 'torus',
     };
   }
   if (type === 'subtitles') {

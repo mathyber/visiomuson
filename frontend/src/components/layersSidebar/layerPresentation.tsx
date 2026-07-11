@@ -67,6 +67,7 @@ export function getLayerDisplayName(
   if (layer.layerType === 'spectrum') {
     return spectrumStylePreviewData[layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE]?.label[lang] || t('spectrumLayer');
   }
+  if (layer.layerType === '3d') return '3D (test)';
   return (!!layer.effect && effectLayerPreviewData[layer.effect]?.label[lang]) || t('effectLayer');
 }
 
@@ -76,6 +77,7 @@ export function getLayerTypeLabel(layer: Layer, t: Translate): string {
   if (layer.layerType === 'subtitles') return t('subtitleLayer');
   if (layer.layerType === 'shape') return getShapeLayerName(layer, t);
   if (layer.layerType === 'spectrum') return t('spectrumLayer');
+  if (layer.layerType === '3d') return '3D (test)';
   return t('effectLayer');
 }
 

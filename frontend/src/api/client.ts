@@ -438,7 +438,7 @@ export interface FontsListResponse {
 
 export interface Layer {
   id: string;
-  layerType?: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles';  // undefined means 'effect'
+  layerType?: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles' | '3d';  // undefined means 'effect'
   postFx?: {
     blurPx?: number;      // 0..64
     brightness?: number;  // 0..3, 1 = neutral
@@ -528,6 +528,9 @@ export interface Layer {
     pulseMode?: 'none' | 'scale' | 'strokeWidth' | 'fillOpacity';
     pulseAmount?: number;
   };
+  // 3D test fields (diagnostic prototype — live preview only, not wired into recording/export workers)
+  test3dCount?: number;   // number of objects, for load testing
+  test3dGeometry?: 'box' | 'torus' | 'sphere';
   // Shared (image + text)
   pulse?: boolean;
   pulseIntensity?: number;  // 0..1, default 0.3

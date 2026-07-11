@@ -20,6 +20,13 @@ import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audi
 import type { CrossingConfig } from '@shared/audioDefaults.js';
 import { makeStaticVisualPreviewAudioData } from './previewFakeAudio.js';
 import { type GifFrameData, decodeGifFrames, gifFrameAtTime, closeGifFrames } from './gifUtils.js';
+import {
+  loadThreeModule,
+  buildTest3dLayerState,
+  disposeTest3dLayerState,
+  renderTest3dLayer,
+  type Test3dLayerState,
+} from './test3dLayer.js';
 
 export class VisualizerEngine {
   private canvas: HTMLCanvasElement;
@@ -59,6 +66,10 @@ export class VisualizerEngine {
   private realtime = true;
   private readonly statefulEffectCache = new Map<string, BaseEffect>();
   private readonly statefulSpectrumCache = new Map<string, BaseSpectrumRenderer>();
+  /** Diagnostic prototype ("3d" test layer): loaded lazily, only when a project actually uses one. */
+  private threeModule: typeof import('three') | null = null;
+  private threeLoadStarted = false;
+  private readonly test3dStates = new Map<string, Test3dLayerState>();
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -102,6 +113,12 @@ export class VisualizerEngine {
     }
     for (const id of this.layerPrevAudio.keys()) {
       if (!activeIds.has(id)) this.layerPrevAudio.delete(id);
+    }
+    for (const [id, state] of this.test3dStates) {
+      if (!activeIds.has(id)) {
+        disposeTest3dLayerState(state);
+        this.test3dStates.delete(id);
+      }
     }
     for (const layer of layers) {
       if (layer.layerType !== 'image') continue;
@@ -179,6 +196,33 @@ export class VisualizerEngine {
       return { source: img, natW: img.naturalWidth, natH: img.naturalHeight };
     }
     return null;
+  }
+
+  /**
+   * Renders (or reuses) the WebGL canvas for a "3d" test layer.
+   * Returns null on the first call while three.js is still loading — the load
+   * triggers a re-render once ready, same pattern as GIF decode.
+   */
+  private getTest3dCanvas(layer: Layer, w: number, h: number, audioData: AudioData | null): HTMLCanvasElement | null {
+    if (!this.threeModule) {
+      if (!this.threeLoadStarted) {
+        this.threeLoadStarted = true;
+        void loadThreeModule().then(mod => {
+          this.threeModule = mod;
+          this.requestRender();
+        });
+      }
+      return null;
+    }
+    const count = Math.max(1, Math.min(500, Math.round(layer.test3dCount ?? 50)));
+    const geometryKind = layer.test3dGeometry ?? 'torus';
+    let state = this.test3dStates.get(layer.id);
+    if (!state || state.count !== count || state.geometryKind !== geometryKind) {
+      if (state) disposeTest3dLayerState(state);
+      state = buildTest3dLayerState(this.threeModule, w, h, count, geometryKind);
+      this.test3dStates.set(layer.id, state);
+    }
+    return renderTest3dLayer(state, w, h, this.currentTimeSec, audioData?.bass ?? 0);
   }
 
   /** Resolves when fonts are loaded, images decoded, and text caches pre-rendered. */
@@ -532,6 +576,9 @@ export class VisualizerEngine {
         );
       } else if (layer.layerType === 'shape') {
         drawShape(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
+      } else if (layer.layerType === '3d') {
+        const canvas3d = this.getTest3dCanvas(layer, LW, lh, layerData ?? null);
+        if (canvas3d) renderCtx.drawImage(canvas3d, 0, 0, LW, lh);
       } else if (layer.layerType === 'image') {
         const imgSrc = this.getLayerImageSource(layer.id, timestamp);
         if (imgSrc) {
@@ -756,6 +803,8 @@ export class VisualizerEngine {
     this.textCache.clear();
     this.postFxCanvas = null;
     this.postFxCtx = null;
+    for (const state of this.test3dStates.values()) disposeTest3dLayerState(state);
+    this.test3dStates.clear();
   }
 }
 

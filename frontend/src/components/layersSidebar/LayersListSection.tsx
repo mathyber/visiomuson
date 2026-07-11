@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Captions, Copy, Dices, Eye, EyeOff, ImagePlus, Layers, Pentagon, Sparkle, Type, X } from 'lucide-react';
+import { Box, Captions, Copy, Dices, Eye, EyeOff, ImagePlus, Layers, Pentagon, Sparkle, Type, X } from 'lucide-react';
 import type { Layer } from '../../api/client.js';
 import type { TranslationKey } from '../../i18n/index.js';
 import type { EffectName } from '@shared/effects/registry.js';
@@ -25,7 +25,7 @@ interface Props {
   spectrumStylePreviewData: SpectrumStylePreviewData;
   resolvePalette: (layer: Layer) => string[];
   timelineMode: boolean;
-  onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles', variant?: EffectName | SpectrumStyle) => void;
+  onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles' | '3d', variant?: EffectName | SpectrumStyle) => void;
   onLayersRandomize: () => void;
   onLayerTemplateAdd: () => void;
   onLayerSelect?: (id: string) => void;
@@ -119,6 +119,9 @@ export default function LayersListSection({
         )}
         <button className="sb-reset-btn btn-icon" title={t('addShapeLayer')} onClick={() => { markAddPending(); onLayerAdd('shape'); }}>
           <IconWithPlus icon={<Pentagon size={13} />} />
+        </button>
+        <button className="sb-reset-btn btn-icon" title="3D test layer (diagnostic prototype)" onClick={() => { markAddPending(); onLayerAdd('3d'); }}>
+          <IconWithPlus icon={<Box size={13} />} />
         </button>
         <button className="sb-reset-btn btn-icon" title={t('addLayerTemplate')} onClick={onLayerTemplateAdd}>
           <IconWithPlus icon={<Layers size={13} />} />

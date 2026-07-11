@@ -23,6 +23,7 @@ import ImageLayerPanel from './layersSidebar/ImageLayerPanel.js';
 import ShapeLayerPanel from './layersSidebar/ShapeLayerPanel.js';
 import EffectLayerPanel from './layersSidebar/EffectLayerPanel.js';
 import SpectrumLayerPanel from './layersSidebar/SpectrumLayerPanel.js';
+import ThreeDLayerPanel from './layersSidebar/ThreeDLayerPanel.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 
@@ -59,7 +60,7 @@ interface Props {
   onLayerSelect?: (id: string) => void;
   timelineMode: boolean;
   duration: number;
-  onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles', variant?: EffectName | SpectrumStyle) => void;
+  onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles' | '3d', variant?: EffectName | SpectrumStyle) => void;
   onLayersRandomize: () => void;
   onLayerTemplateAdd: () => void;
   onLayerRemove: (id: string) => void;
@@ -236,7 +237,8 @@ function LayersSidebar({
             ),
             effect: <EffectLayerPanel activeLayer={activeLayer} userRole={userRole} commonProps={commonProps!} effectLayerPreviewData={effectLayerPreviewData} onLayerChange={onLayerChange} />,
             spectrum: <SpectrumLayerPanel activeLayer={activeLayer} userRole={userRole} commonProps={commonProps!} spectrumStylePreviewData={spectrumStylePreviewData} onLayerChange={onLayerChange} />,
-          }[(activeLayer.layerType ?? 'effect') as 'text' | 'subtitles' | 'image' | 'shape' | 'effect' | 'spectrum']
+            '3d': <ThreeDLayerPanel activeLayer={activeLayer} commonProps={commonProps!} onLayerChange={onLayerChange} />,
+          }[(activeLayer.layerType ?? 'effect') as 'text' | 'subtitles' | 'image' | 'shape' | 'effect' | 'spectrum' | '3d']
         ) : (
           <div className="layers-empty-state">{t('selectLayerToEdit')}</div>
         )}
