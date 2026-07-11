@@ -2,7 +2,9 @@ import type { EffectTransform } from '../visualizer/transform.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { SpectrumCommonSettings } from '@shared/spectrum/common.js';
-import type { LayerTimeSegment, LayerWarpData, ShapeKind, ShapeLayerData } from '@shared/renderUtils.js';
+import type { LayerTimeSegment, LayerWarpData, ShapeKind, ShapeLayerData, SubtitleCue } from '@shared/renderUtils.js';
+
+export type { SubtitleCue };
 
 const BASE = '';
 
@@ -436,7 +438,7 @@ export interface FontsListResponse {
 
 export interface Layer {
   id: string;
-  layerType?: 'effect' | 'spectrum' | 'image' | 'text' | 'shape';  // undefined means 'effect'
+  layerType?: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles';  // undefined means 'effect'
   postFx?: {
     blurPx?: number;      // 0..64
     brightness?: number;  // 0..3, 1 = neutral
@@ -488,6 +490,11 @@ export interface Layer {
   textLineHeight?: number;
   /** Optional box for text layout (fractions of layer width/height, 0..1). Omit for legacy full-canvas text. */
   textFrame?: { x: number; y: number; w: number; h: number };
+  // Subtitle fields (layerType 'subtitles' — reuses the text style fields above: fontFamily, fontSize, textColor, stroke, textAlign, textLineHeight, textFrame)
+  /** Timed lines shown one at a time as playback crosses their range. Sorted ascending by startTime, non-overlapping. */
+  cues?: SubtitleCue[];
+  /** How `cues` were produced: hand-authored, imported from an SRT/VTT file, or (future) auto-detected. */
+  subtitleSource?: 'manual' | 'import' | 'auto';
   // Shape fields
   shapeKind?: ShapeKind;
   shapeStyle?: {

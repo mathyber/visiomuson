@@ -58,6 +58,39 @@ export function isLayerActiveAtTime(layer: LayerTimingData, time: number): boole
   return true;
 }
 
+// ── Subtitle cue helpers ───────────────────────────────────────────────────
+
+/** One subtitle line with its own active time range, in seconds. */
+export interface SubtitleCue {
+  /** Stable identity for the cue editor's UI (e.g. React keys); not used by rendering. */
+  id?: string;
+  startTime: number;
+  endTime: number;
+  text: string;
+}
+
+interface SubtitleLayerData {
+  cues?: SubtitleCue[] | null;
+}
+
+/**
+ * Text of the cue active at `time`, or `undefined` when no cue covers it.
+ * Assumes `cues` are sorted ascending by `startTime` and non-overlapping (enforced by the cue editor/importer).
+ */
+export function resolveActiveSubtitleCueText(layer: SubtitleLayerData, time: number): string | undefined {
+  const cues = layer.cues;
+  if (!cues || cues.length === 0) return undefined;
+  let lo = 0, hi = cues.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const cue = cues[mid];
+    if (time < cue.startTime) hi = mid - 1;
+    else if (time >= cue.endTime) lo = mid + 1;
+    else return cue.text;
+  }
+  return undefined;
+}
+
 // ── Minimal layer types ───────────────────────────────────────────────────────
 
 /** Normalized text box within the layer canvas (0..1 on each axis). */
@@ -1166,8 +1199,11 @@ export function drawText(
     c.scale(pulseScale, pulseScale);
     c.translate(-pulseCx, -pulseCy);
   }
+  const strokeMargin = layer.textStrokeEnabled
+    ? Math.max(1, (layer.textStrokeWidth ?? 3) * unit) / 2
+    : 0;
   c.beginPath();
-  c.rect(fx, fy, fw, fh);
+  c.rect(fx - strokeMargin, fy - strokeMargin, fw + strokeMargin * 2, fh + strokeMargin * 2);
   c.clip();
 
   c.textAlign = textAlign;

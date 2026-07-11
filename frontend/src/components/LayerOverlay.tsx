@@ -93,7 +93,7 @@ export default function LayerOverlay({
   const cropCenterLocalX = tr.mirrorX ? elW - (cropL + cropW / 2) : cropL + cropW / 2;
   const cropCenterLocalY = tr.mirrorY ? elH - (cropT + cropH / 2) : cropT + cropH / 2;
 
-  const isTextLayer = layer.layerType === 'text' || layer.text !== undefined;
+  const isTextLayer = layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined;
   const textFrameResolved = isTextLayer ? resolveTextFrame(layer.textFrame) : null;
   const TF_MIN = 0.03;
   /** Min normalized width/height for image clip mask overlay (matches sidebar floor ~1 geometry unit). */

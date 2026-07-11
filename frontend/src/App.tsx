@@ -1728,6 +1728,8 @@ export default function App() {
             userRole={user?.role ?? 'user'}
             activeLayerId={activeLayerId}
             onLayerSelect={setActiveLayerId}
+            timelineMode={timelineMode}
+            duration={duration}
             onLayerAdd={guardedLayerAdd}
             onLayersRandomize={guardedLayersRandomize}
             onLayerTemplateAdd={guardedLayerTemplateAdd}

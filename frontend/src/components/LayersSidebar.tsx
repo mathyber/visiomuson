@@ -18,6 +18,7 @@ import type { Bias, EffectLayerPreviewData } from './Sidebar.js';
 import LayersListSection from './layersSidebar/LayersListSection.js';
 import { type LayerCommonProps } from './layersSidebar/LayerEditorFrame.js';
 import TextLayerPanel from './layersSidebar/TextLayerPanel.js';
+import SubtitleLayerPanel from './layersSidebar/SubtitleLayerPanel.js';
 import ImageLayerPanel from './layersSidebar/ImageLayerPanel.js';
 import ShapeLayerPanel from './layersSidebar/ShapeLayerPanel.js';
 import EffectLayerPanel from './layersSidebar/EffectLayerPanel.js';
@@ -56,7 +57,9 @@ interface Props {
   userRole?: 'user' | 'admin';
   activeLayerId?: string | null;
   onLayerSelect?: (id: string) => void;
-  onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape', variant?: EffectName | SpectrumStyle) => void;
+  timelineMode: boolean;
+  duration: number;
+  onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles', variant?: EffectName | SpectrumStyle) => void;
   onLayersRandomize: () => void;
   onLayerTemplateAdd: () => void;
   onLayerRemove: (id: string) => void;
@@ -68,6 +71,7 @@ interface Props {
 
 function LayersSidebar({
   layers, globalSensitivity, globalSmoothing, crossingDetectors, projectLocked = false, userRole = 'user', activeLayerId, onLayerSelect,
+  timelineMode, duration,
   onLayerAdd, onLayersRandomize, onLayerTemplateAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder,
   onImageUpload,
 }: Props) {
@@ -197,6 +201,7 @@ function LayersSidebar({
           resolvePalette={(layer) => layer.palette === 'custom' && layer.customPalette?.length
             ? layer.customPalette
             : getPalette(layer.palette === 'custom' ? DEFAULT_PALETTE : (layer.palette ?? DEFAULT_PALETTE))}
+          timelineMode={timelineMode}
           onLayerAdd={onLayerAdd}
           onLayersRandomize={onLayersRandomize}
           onLayerTemplateAdd={onLayerTemplateAdd}
@@ -216,6 +221,7 @@ function LayersSidebar({
         {activeLayer ? (
           {
             text: <TextLayerPanel activeLayer={activeLayer} commonProps={commonProps!} onLayerChange={onLayerChange} />,
+            subtitles: <SubtitleLayerPanel activeLayer={activeLayer} commonProps={commonProps!} duration={duration} timelineMode={timelineMode} onLayerChange={onLayerChange} />,
             image: <ImageLayerPanel activeLayer={activeLayer} commonProps={commonProps!} onLayerChange={onLayerChange} onImageUpload={onImageUpload} />,
             shape: (
               <ShapeLayerPanel
@@ -230,7 +236,7 @@ function LayersSidebar({
             ),
             effect: <EffectLayerPanel activeLayer={activeLayer} userRole={userRole} commonProps={commonProps!} effectLayerPreviewData={effectLayerPreviewData} onLayerChange={onLayerChange} />,
             spectrum: <SpectrumLayerPanel activeLayer={activeLayer} userRole={userRole} commonProps={commonProps!} spectrumStylePreviewData={spectrumStylePreviewData} onLayerChange={onLayerChange} />,
-          }[(activeLayer.layerType ?? 'effect') as 'text' | 'image' | 'shape' | 'effect' | 'spectrum']
+          }[(activeLayer.layerType ?? 'effect') as 'text' | 'subtitles' | 'image' | 'shape' | 'effect' | 'spectrum']
         ) : (
           <div className="layers-empty-state">{t('selectLayerToEdit')}</div>
         )}

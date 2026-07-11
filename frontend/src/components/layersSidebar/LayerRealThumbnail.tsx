@@ -218,6 +218,11 @@ function StaticLayerThumbnail({ layer }: { layer: Layer }) {
         return;
       }
 
+      if (layer.layerType === 'subtitles') {
+        drawText(c, { ...layer, text: layer.cues?.[0]?.text ?? '' }, THUMB_W, THUMB_H, demoAudioData);
+        return;
+      }
+
     }
 
     function draw() {

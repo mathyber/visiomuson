@@ -48,6 +48,10 @@ function getLayerName(layer: Layer, lang: string, t: (k: TranslationKey) => stri
   if (layer.layerType === 'text') {
     return layer.text ? layer.text.split('\n')[0].slice(0, 18) || t('textLayer') : t('textLayer');
   }
+  if (layer.layerType === 'subtitles') {
+    const firstLine = layer.cues?.[0]?.text.split('\n')[0].slice(0, 18);
+    return firstLine || t('subtitleLayer');
+  }
   if (layer.layerType === 'shape') {
     switch (layer.shapeKind) {
       case 'ellipse': return t('shapeEllipse');

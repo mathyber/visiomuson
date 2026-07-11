@@ -80,12 +80,14 @@ export async function resolveCustomFontUrl(family: string): Promise<string | nul
 
 export const RENDER_FALLBACK_FONTS = ['Roboto', 'Noto Sans Symbols', 'Noto Sans Symbols 2'] as const;
 
-export function collectLayerText(layers: Array<{ layerType?: string; text?: string }>): string {
+export function collectLayerText(layers: Array<{ layerType?: string; text?: string; cues?: Array<{ text: string }> }>): string {
   let out = '';
   for (const layer of layers) {
-    if (layer.layerType !== 'text') continue;
-    if (typeof layer.text !== 'string' || layer.text.length === 0) continue;
-    out += layer.text;
+    if (layer.layerType === 'text') {
+      if (typeof layer.text === 'string' && layer.text.length > 0) out += layer.text;
+    } else if (layer.layerType === 'subtitles') {
+      for (const cue of layer.cues ?? []) out += cue.text;
+    }
   }
   return out;
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Copy, Dices, Eye, EyeOff, ImagePlus, Layers, Pentagon, Sparkle, Type, X } from 'lucide-react';
+import { Captions, Copy, Dices, Eye, EyeOff, ImagePlus, Layers, Pentagon, Sparkle, Type, X } from 'lucide-react';
 import type { Layer } from '../../api/client.js';
 import type { TranslationKey } from '../../i18n/index.js';
 import type { EffectName } from '@shared/effects/registry.js';
@@ -24,7 +24,8 @@ interface Props {
   effectLayerPreviewData: EffectLayerPreviewData;
   spectrumStylePreviewData: SpectrumStylePreviewData;
   resolvePalette: (layer: Layer) => string[];
-  onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape', variant?: EffectName | SpectrumStyle) => void;
+  timelineMode: boolean;
+  onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles', variant?: EffectName | SpectrumStyle) => void;
   onLayersRandomize: () => void;
   onLayerTemplateAdd: () => void;
   onLayerSelect?: (id: string) => void;
@@ -48,6 +49,7 @@ export default function LayersListSection({
   effectLayerPreviewData,
   spectrumStylePreviewData,
   resolvePalette,
+  timelineMode,
   onLayerAdd,
   onLayersRandomize,
   onLayerTemplateAdd,
@@ -110,6 +112,11 @@ export default function LayersListSection({
         <button className="sb-reset-btn btn-icon" title={t('addTextLayer')} onClick={() => { markAddPending(); onLayerAdd('text'); }}>
           <IconWithPlus icon={<Type size={13} />} />
         </button>
+        {timelineMode && (
+          <button className="sb-reset-btn btn-icon" title={t('addSubtitleLayer')} onClick={() => { markAddPending(); onLayerAdd('subtitles'); }}>
+            <IconWithPlus icon={<Captions size={13} />} />
+          </button>
+        )}
         <button className="sb-reset-btn btn-icon" title={t('addShapeLayer')} onClick={() => { markAddPending(); onLayerAdd('shape'); }}>
           <IconWithPlus icon={<Pentagon size={13} />} />
         </button>

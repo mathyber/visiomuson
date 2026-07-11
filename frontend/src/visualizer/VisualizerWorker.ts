@@ -16,7 +16,7 @@ import type { Layer } from '../api/client.js';
 import { buildGoogleFontCssRequestUrl, collectLayerText, getFontDef, parseWoff2Url, RENDER_FALLBACK_FONTS, resolveCustomFontUrl } from './fonts.js';
 import { buildFontTextHint } from '@shared/fontTextHint.js';
 import { type GifFrameData, decodeGifFrames, gifFrameAtTime, closeGifFrames } from './gifUtils.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, resolveTextFrame, resolveTextLineHeight, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerWarpActive, drawWarpedCanvas, isLayerActiveAtTime } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, resolveTextFrame, resolveTextLineHeight, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerWarpActive, drawWarpedCanvas, isLayerActiveAtTime, resolveActiveSubtitleCueText } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
@@ -134,19 +134,22 @@ async function preloadTextCache(newLayers: Layer[]): Promise<void> {
     /* ignore */
   }
   for (const layer of newLayers) {
-    if (layer.layerType === 'text' || layer.text !== undefined) {
+    if (layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined) {
       textCache.delete(layer.id);
     }
   }
   for (const layer of newLayers) {
-    if ((layer.layerType !== 'text' && layer.text === undefined) || layer.pulse) continue;
-    const key = textCacheKey(layer, lh);
+    if ((layer.layerType !== 'text' && layer.layerType !== 'subtitles' && layer.text === undefined) || layer.pulse) continue;
+    const renderLayer = layer.layerType === 'subtitles'
+      ? { ...layer, text: resolveActiveSubtitleCueText(layer, latestCurrentTime) ?? '' }
+      : layer;
+    const key = textCacheKey(renderLayer, lh);
     const cached = textCache.get(layer.id);
     if (cached && cached.key === key) continue;
     const canvas = new OffscreenCanvas(lw, lh);
     const bCtx = canvas.getContext('2d')!;
     bCtx.imageSmoothingQuality = 'high';
-    drawText(bCtx as unknown as Ctx2D, layer, lw, lh, null);
+    drawText(bCtx as unknown as Ctx2D, renderLayer, lw, lh, null);
     textCache.set(layer.id, { canvas, key });
   }
 }
@@ -155,7 +158,7 @@ async function syncFonts(newLayers: Layer[]): Promise<void> {
   const textHint = buildFontTextHint(collectLayerText(newLayers));
   const families = new Set<string>(RENDER_FALLBACK_FONTS);
   for (const layer of newLayers) {
-    if (layer.layerType === 'text' && layer.fontFamily) families.add(layer.fontFamily);
+    if ((layer.layerType === 'text' || layer.layerType === 'subtitles') && layer.fontFamily) families.add(layer.fontFamily);
   }
 
   const hasAllChars = (family: string): boolean => {
@@ -307,14 +310,18 @@ function renderFrame(): void {
       layer.pulse
       && !pulseAfterWarp
       && pulseNeedsPrecomposite
-      && (layer.layerType === 'image' || layer.layerType === 'text' || layer.text !== undefined)
+      && (layer.layerType === 'image' || layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined)
     );
     const usesBuiltinPulse =
       layer.layerType === 'image'
       || layer.layerType === 'text'
+      || layer.layerType === 'subtitles'
       || layer.text !== undefined
       || layer.layerType === 'shape';
     const applyGenericPulse = !!(layer.pulse && !pulseAfterWarp && !needsPulseCrop && !usesBuiltinPulse);
+    const textRenderLayer: Layer = layer.layerType === 'subtitles'
+      ? { ...layer, text: resolveActiveSubtitleCueText(layer, latestCurrentTime) ?? '' }
+      : layer;
 
     if (hasCrop && !needsPulseCrop) {
       renderCtx.beginPath();
@@ -365,7 +372,7 @@ function renderFrame(): void {
           cCtx.drawImage(bmp, dx + px, dy + py, dw, dh);
         }
       } else {
-        const key = textCacheKey(layer, lh);
+        const key = textCacheKey(textRenderLayer, lh);
         const cached = textCache.get(layer.id);
         let bitmap: OffscreenCanvas;
         if (cached && cached.key === key) {
@@ -374,7 +381,7 @@ function renderFrame(): void {
           bitmap = new OffscreenCanvas(lw, lh);
           const bCtx = bitmap.getContext('2d')!;
           bCtx.imageSmoothingQuality = 'high';
-          drawText(bCtx as unknown as Ctx2D, layer, lw, lh, null);
+          drawText(bCtx as unknown as Ctx2D, textRenderLayer, lw, lh, null);
           textCache.set(layer.id, { canvas: bitmap, key });
         }
         cCtx.drawImage(bitmap, 0, 0);
@@ -425,11 +432,11 @@ function renderFrame(): void {
         }
         renderCtx.drawImage(bmp, dx + px, dy + py, dw, dh);
       }
-    } else if (layer.layerType === 'text' || layer.text !== undefined) {
+    } else if (layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined) {
       if (layer.pulse) {
-        drawText(renderCtx as unknown as Ctx2D, layer, lw, lh, layerAudioData);
+        drawText(renderCtx as unknown as Ctx2D, textRenderLayer, lw, lh, layerAudioData);
       } else {
-        const key = textCacheKey(layer, lh);
+        const key = textCacheKey(textRenderLayer, lh);
         const cached = textCache.get(layer.id);
         let bitmap: OffscreenCanvas;
         if (cached && cached.key === key) {
@@ -438,7 +445,7 @@ function renderFrame(): void {
           bitmap = new OffscreenCanvas(lw, lh);
           const bCtx = bitmap.getContext('2d')!;
           bCtx.imageSmoothingQuality = 'high';
-          drawText(bCtx as unknown as Ctx2D, layer, lw, lh, null);
+          drawText(bCtx as unknown as Ctx2D, textRenderLayer, lw, lh, null);
           textCache.set(layer.id, { canvas: bitmap, key });
         }
         renderCtx.drawImage(bitmap, 0, 0);

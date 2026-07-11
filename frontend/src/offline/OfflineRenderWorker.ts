@@ -46,6 +46,7 @@ import {
   isLayerWarpActive,
   drawWarpedCanvas,
   isLayerActiveAtTime,
+  resolveActiveSubtitleCueText,
 } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
@@ -269,7 +270,7 @@ async function syncFonts(newLayers: Layer[]): Promise<void> {
   const textHint = buildFontTextHint(collectLayerText(newLayers));
   const families = new Set<string>(RENDER_FALLBACK_FONTS);
   for (const layer of newLayers) {
-    if (layer.layerType === 'text' && layer.fontFamily) families.add(layer.fontFamily);
+    if ((layer.layerType === 'text' || layer.layerType === 'subtitles') && layer.fontFamily) families.add(layer.fontFamily);
   }
 
   const hasAllChars = (family: string): boolean => {
@@ -447,14 +448,18 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
       layer.pulse
       && !pulseAfterWarp
       && pulseNeedsPrecomposite
-      && (layer.layerType === 'image' || layer.layerType === 'text' || layer.text !== undefined)
+      && (layer.layerType === 'image' || layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined)
     );
     const usesBuiltinPulse =
       layer.layerType === 'image'
       || layer.layerType === 'text'
+      || layer.layerType === 'subtitles'
       || layer.text !== undefined
       || layer.layerType === 'shape';
     const applyGenericPulse = !!(layer.pulse && !pulseAfterWarp && !needsPulseCrop && !usesBuiltinPulse);
+    const textRenderLayer: Layer = layer.layerType === 'subtitles'
+      ? { ...layer, text: resolveActiveSubtitleCueText(layer, currentTimeSec) ?? '' }
+      : layer;
 
     if (hasCrop && !needsPulseCrop) {
       renderCtx.beginPath();
@@ -505,7 +510,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
           cCtx.drawImage(bmp, dx + px, dy + py, dw, dh);
         }
       } else {
-        drawText(cCtx as unknown as Ctx2D, layer, LW, lh, null);
+        drawText(cCtx as unknown as Ctx2D, textRenderLayer, LW, lh, null);
       }
       cCtx.restore();
 
@@ -553,8 +558,8 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         }
         renderCtx.drawImage(bmp, dx + px, dy + py, dw, dh);
       }
-    } else if (layer.layerType === 'text' || layer.text !== undefined) {
-      drawText(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData);
+    } else if (layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined) {
+      drawText(renderCtx as unknown as Ctx2D, textRenderLayer, LW, lh, layerData);
     } else {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette

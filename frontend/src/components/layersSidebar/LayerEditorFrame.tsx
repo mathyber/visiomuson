@@ -131,6 +131,11 @@ function textSummary(layer: Layer): string {
   ].filter(Boolean).join(' / ');
 }
 
+function subtitleSummary(layer: Layer): string {
+  const count = layer.cues?.length ?? 0;
+  return [`${count} cue${count === 1 ? '' : 's'}`, ...textSummary(layer).split(' / ')].join(' / ');
+}
+
 function imageSummary(layer: Layer, t: Translate): string {
   return [
     layer.imageName ?? t('imageLayer'),
@@ -229,6 +234,7 @@ function makeLayerSettingsSummary(
   const typed = (() => {
     if (layer.layerType === 'image') return imageSummary(layer, t);
     if (layer.layerType === 'text') return textSummary(layer);
+    if (layer.layerType === 'subtitles') return subtitleSummary(layer);
     if (layer.layerType === 'shape') return shapeSummary(layer);
     if (layer.layerType === 'spectrum') return spectrumSummary(layer, t, lang, spectrumStylePreviewData);
     return effectSummary(layer, t, lang, effectLayerPreviewData);

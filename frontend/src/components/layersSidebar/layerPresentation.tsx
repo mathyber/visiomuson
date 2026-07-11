@@ -59,6 +59,10 @@ export function getLayerDisplayName(
     const firstLine = layer.text ? layer.text.split('\n')[0].slice(0, maxTextLength) : '';
     return firstLine || t('textLayer');
   }
+  if (layer.layerType === 'subtitles') {
+    const firstLine = layer.cues?.[0]?.text.split('\n')[0].slice(0, maxTextLength) ?? '';
+    return firstLine || t('subtitleLayer');
+  }
   if (layer.layerType === 'shape') return getShapeLayerName(layer, t);
   if (layer.layerType === 'spectrum') {
     return spectrumStylePreviewData[layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE]?.label[lang] || t('spectrumLayer');
@@ -69,6 +73,7 @@ export function getLayerDisplayName(
 export function getLayerTypeLabel(layer: Layer, t: Translate): string {
   if (layer.layerType === 'image') return t('imageLayer');
   if (layer.layerType === 'text') return t('textLayer');
+  if (layer.layerType === 'subtitles') return t('subtitleLayer');
   if (layer.layerType === 'shape') return getShapeLayerName(layer, t);
   if (layer.layerType === 'spectrum') return t('spectrumLayer');
   return t('effectLayer');
@@ -89,6 +94,13 @@ export function renderLayerPreview(
     return (
       <div className="layer-preview" style={{ background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <span style={{ color: layer.textColor ?? '#fff', fontSize: 15, fontWeight: 700, fontFamily: layer.fontFamily ?? 'serif', lineHeight: 1 }}>T</span>
+      </div>
+    );
+  }
+  if (layer.layerType === 'subtitles') {
+    return (
+      <div className="layer-preview" style={{ background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <span style={{ color: layer.textColor ?? '#fff', fontSize: 10, fontWeight: 700, fontFamily: layer.fontFamily ?? 'serif', lineHeight: 1 }}>CC</span>
       </div>
     );
   }

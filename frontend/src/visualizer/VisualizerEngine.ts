@@ -14,7 +14,7 @@ import {
   renderSpectrum,
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, resolveTextFrame, resolveTextLineHeight, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerWarpActive, drawWarpedCanvas, isLayerActiveAtTime } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, resolveTextFrame, resolveTextLineHeight, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerWarpActive, drawWarpedCanvas, isLayerActiveAtTime, resolveActiveSubtitleCueText } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
@@ -201,7 +201,7 @@ export class VisualizerEngine {
         const img = this.imageCache.get(layer.id);
         if (img) tasks.push(img.decode().catch(() => {}));
       }
-      if (layer.layerType === 'text' && layer.fontFamily) {
+      if ((layer.layerType === 'text' || layer.layerType === 'subtitles') && layer.fontFamily) {
         families.add(layer.fontFamily);
       }
     }
@@ -220,15 +220,18 @@ export class VisualizerEngine {
     // Drop bitmaps drawn before fonts settled (same cache key as post-load would
     // otherwise keep a fallback-font render).
     for (const layer of layers) {
-      if (layer.layerType === 'text' || layer.text !== undefined) {
+      if (layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined) {
         this.textCache.delete(layer.id);
       }
     }
 
     for (const layer of layers) {
-      if (layer.layerType !== 'text') continue;
+      if (layer.layerType !== 'text' && layer.layerType !== 'subtitles') continue;
       if (layer.pulse) continue;
-      this.getOrRenderTextLayer(layer, lw, lh);
+      const renderLayer = layer.layerType === 'subtitles'
+        ? { ...layer, text: resolveActiveSubtitleCueText(layer, this.currentTimeSec) ?? '' }
+        : layer;
+      this.getOrRenderTextLayer(renderLayer, lw, lh);
     }
 
     this.requestRender();
@@ -436,14 +439,18 @@ export class VisualizerEngine {
         layer.pulse
         && !pulseAfterWarp
         && pulseNeedsPrecomposite
-        && (layer.layerType === 'image' || layer.layerType === 'text' || layer.text !== undefined)
+        && (layer.layerType === 'image' || layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined)
       );
       const usesBuiltinPulse =
         layer.layerType === 'image'
         || layer.layerType === 'text'
+        || layer.layerType === 'subtitles'
         || layer.text !== undefined
         || layer.layerType === 'shape';
       const applyGenericPulse = !!(layer.pulse && !pulseAfterWarp && !needsPulseCrop && !usesBuiltinPulse);
+      const textRenderLayer: Layer = layer.layerType === 'subtitles'
+        ? { ...layer, text: resolveActiveSubtitleCueText(layer, this.currentTimeSec) ?? '' }
+        : layer;
 
       if (hasCrop && !needsPulseCrop) {
         renderCtx.beginPath();
@@ -495,7 +502,7 @@ export class VisualizerEngine {
             cCtx.drawImage(source, dx + px, dy + py, dw, dh);
           }
         } else {
-          const bitmap = this.getOrRenderTextLayer(layer, LW, lh);
+          const bitmap = this.getOrRenderTextLayer(textRenderLayer, LW, lh);
           cCtx.drawImage(bitmap, 0, 0);
         }
         cCtx.restore();
@@ -542,11 +549,11 @@ export class VisualizerEngine {
           }
           renderCtx.drawImage(source, dx + px, dy + py, dw, dh);
         }
-      } else if (layer.layerType === 'text' || layer.text !== undefined) {
+      } else if (layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined) {
         if (layer.pulse) {
-          drawText(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
+          drawText(renderCtx as unknown as Ctx2D, textRenderLayer, LW, lh, layerData ?? null);
         } else {
-          renderCtx.drawImage(this.getOrRenderTextLayer(layer, LW, lh), 0, 0);
+          renderCtx.drawImage(this.getOrRenderTextLayer(textRenderLayer, LW, lh), 0, 0);
         }
       } else if (layerData) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
@@ -709,6 +716,8 @@ export class VisualizerEngine {
           const { px, py } = computeImageClipPanPixelShift(layer, THUMB_W, THUMB_H, dx, dy, dw, dh);
           mCtx.drawImage(source, dx + px, dy + py, dw, dh);
         }
+      } else if (layer.layerType === 'subtitles') {
+        drawText(mCtx as unknown as Ctx2D, { ...layer, text: layer.cues?.[0]?.text ?? '' }, THUMB_W, THUMB_H, null);
       } else if (layer.layerType === 'text' || layer.text !== undefined) {
         drawText(mCtx as unknown as Ctx2D, layer, THUMB_W, THUMB_H, null);
       } else {

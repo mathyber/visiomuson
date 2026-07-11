@@ -5,7 +5,20 @@ import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import { DEFAULT_SPECTRUM_STYLE, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { EffectName } from '@shared/effects/registry.js';
 
-export type LayerKind = 'effect' | 'spectrum' | 'image' | 'text' | 'shape';
+export type LayerKind = 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles';
+
+/** Centered bottom band sized for ~2 lines at the subtitles default font size/line-height (ref height 1080). */
+const SUBTITLE_FONT_SIZE = 48;
+const SUBTITLE_LINE_HEIGHT = 1.25;
+const SUBTITLE_FRAME_W = 0.8;
+const SUBTITLE_FRAME_H = (2 * SUBTITLE_FONT_SIZE * SUBTITLE_LINE_HEIGHT) / 1080;
+const SUBTITLE_FRAME_BOTTOM_MARGIN = 0.05;
+export const DEFAULT_SUBTITLE_FRAME = {
+  x: (1 - SUBTITLE_FRAME_W) / 2,
+  y: 1 - SUBTITLE_FRAME_H - SUBTITLE_FRAME_BOTTOM_MARGIN,
+  w: SUBTITLE_FRAME_W,
+  h: SUBTITLE_FRAME_H,
+};
 
 /** Defaults for image clip mask — aligned with new shape layers (geometry in 1080p units). */
 export function defaultImageClipMaskPatch(imageClipShapeKind: ShapeKind): Pick<Layer,
@@ -141,6 +154,27 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
       textColor: '#ffffff',
       textAlign: 'center',
       textFrame: { ...DEFAULT_TEXT_FRAME },
+      pulse: false,
+      pulseIntensity: 0.3,
+    };
+  }
+  if (type === 'subtitles') {
+    return {
+      ...base,
+      layerType: 'subtitles',
+      blendMode: 'source-over',
+      cues: [],
+      subtitleSource: 'manual',
+      fontFamily: 'Roboto',
+      fontSize: SUBTITLE_FONT_SIZE,
+      fontWeight: 'normal',
+      textColor: '#ffffff',
+      textAlign: 'center',
+      textFrame: { ...DEFAULT_SUBTITLE_FRAME },
+      textStrokeEnabled: true,
+      textStrokeColor: '#000000',
+      textStrokeOpacity: 1,
+      textStrokeWidth: 4,
       pulse: false,
       pulseIntensity: 0.3,
     };
