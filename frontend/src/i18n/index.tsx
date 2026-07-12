@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useState, useMemo, useEffect, type ReactNode } from 'react';
 
 export const LANGS = ['en', 'ru'] as const;
 
@@ -1398,6 +1398,10 @@ export function LangProvider({ children }: { children: ReactNode }) {
     setLangState(l);
     localStorage.setItem(LANG_KEY, l);
   };
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   const value = useMemo<LangCtx>(
     () => ({ lang, setLang, t: (key) => translations[lang][key] ?? translations.en[key] ?? key }),

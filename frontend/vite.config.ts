@@ -15,6 +15,17 @@ export default defineConfig({
   resolve: {
     alias: { '@shared': path.resolve(__dirname, './src/visualizer/shared') },
   },
+  build: {
+    rollupOptions: {
+      // ru.html is a locale variant of index.html (same app shell, translated
+      // <head> meta) that the backend serves for "/" based on Accept-Language —
+      // see backend/src/index.ts. Not a separate route/URL.
+      input: {
+        main: path.resolve(__dirname, 'index.html'),
+        ru: path.resolve(__dirname, 'ru.html'),
+      },
+    },
+  },
   server: {
     port: 43117,
     proxy: {

@@ -139,14 +139,27 @@ app.get('/api/readiness', async (_request, reply) => {
   return reply.send({ ok: true, checks });
 });
 
+// ru.html is a locale variant of index.html (translated <head> meta, same app
+// shell/bundle) built alongside it — see frontend/vite.config.ts. There is no
+// /ru URL; we pick which shell to serve for "/" based on Accept-Language so
+// crawlers that don't run JS (e.g. YandexBot) see Russian meta immediately.
+function pickLocalizedIndexFile(acceptLanguage: string | string[] | undefined): string {
+  const header = Array.isArray(acceptLanguage) ? acceptLanguage[0] : acceptLanguage;
+  if ((header ?? '').toLowerCase().includes('ru') && existsSync(path.join(distDir, 'ru.html'))) {
+    return 'ru.html';
+  }
+  return 'index.html';
+}
+
 // Serve built frontend (same-origin) when available
 if (hasFrontendBuild) {
   await app.register(fastifyStatic, {
     root: distDir,
     prefix: '/',
+    index: false,
     setHeaders(res, filePath) {
       const rel = relative(distDir, filePath).replace(/\\/g, '/');
-      if (rel === 'index.html') {
+      if (rel === 'index.html' || rel === 'ru.html') {
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       } else if (rel.startsWith('assets/')) {
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
@@ -154,10 +167,17 @@ if (hasFrontendBuild) {
     },
   });
 
+  const sendLocalizedShell = (request: import('fastify').FastifyRequest, reply: import('fastify').FastifyReply) => {
+    reply.header('Cache-Control', 'no-cache, no-store, must-revalidate');
+    reply.header('Vary', 'Accept-Language');
+    return reply.sendFile(pickLocalizedIndexFile(request.headers['accept-language']));
+  };
+
+  app.get('/', sendLocalizedShell);
+
   app.setNotFoundHandler((request, reply) => {
     if (request.method === 'GET' && !request.url.startsWith('/api')) {
-      reply.header('Cache-Control', 'no-cache, no-store, must-revalidate');
-      return reply.sendFile('index.html');
+      return sendLocalizedShell(request, reply);
     }
     return reply.status(404).send({ error: 'Not found' });
   });

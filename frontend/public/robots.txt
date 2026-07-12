@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /admin
+Disallow: /api/
+Disallow: /projects
+Disallow: /demo-projects/
+
+Sitemap: https://visiomuson.com/sitemap.xml

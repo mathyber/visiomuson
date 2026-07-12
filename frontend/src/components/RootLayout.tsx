@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { api, type StorageUsage } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.js';
-import { useT } from '../i18n/index.js';
+import { useT, type TranslationKey } from '../i18n/index.js';
 import { useToast } from './Toast.js';
 import TopBar from './TopBar.js';
 import AuthModal from './AuthModal.js';
@@ -10,6 +10,19 @@ import { TopBarSlotProvider } from './TopBarSlotContext.js';
 import { RenderStatusProvider } from './RenderStatusContext.js';
 import { SITE_VERSION } from '../config/siteMeta.js';
 import { formatBytes } from '../utils/formatBytes.js';
+
+const SITE_ORIGIN = 'https://visiomuson.com';
+const SITE_TITLE = 'Visiomuson';
+
+const ROUTE_TITLE_KEYS: Record<string, TranslationKey> = {
+  '/guide': 'userGuide',
+  '/privacy': 'legalPrivacyPolicy',
+  '/terms': 'legalTermsOfService',
+  '/cookies': 'legalCookiePolicy',
+  '/data-rights': 'legalDataRights',
+  '/security': 'legalSecurity',
+  '/copyright': 'legalCopyright',
+};
 
 export default function RootLayout() {
   const { t } = useT();
@@ -86,6 +99,19 @@ export default function RootLayout() {
     document.documentElement.classList.toggle('landing-scroll', hideTopBar);
     return () => document.documentElement.classList.remove('landing-scroll');
   }, [hideTopBar]);
+
+  useEffect(() => {
+    const titleKey = ROUTE_TITLE_KEYS[location.pathname];
+    document.title = titleKey ? `${t(titleKey)} — ${SITE_TITLE}` : `${SITE_TITLE} — Free Online Audio Visualizer`;
+
+    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.rel = 'canonical';
+      document.head.appendChild(canonical);
+    }
+    canonical.href = `${SITE_ORIGIN}${location.pathname}`;
+  }, [location.pathname, t]);
 
   const showStorageWarning = Boolean(
     user &&

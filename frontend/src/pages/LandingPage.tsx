@@ -89,7 +89,7 @@ export default function LandingPage() {
             <Logo className='hl-wordmark' />
           </div>
 
-          <p className="hl-tagline">{t('landingV2Tagline')}</p>
+          <h1 className="hl-tagline">{t('landingV2Tagline')}</h1>
 
           <div className="hl-row hl-row--secondary">
             <div className="hl-cta-group">
