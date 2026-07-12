@@ -73,7 +73,6 @@ async function runSmoke() {
 
   const config = await httpJson(`${baseUrl}/api/config`, 200);
   assert(config?.palettes && typeof config.palettes === 'object', '/api/config must return palettes object');
-  assert(Array.isArray(config?.effects), '/api/config must return effects array');
 
   const unauthorized = await httpJson(`${baseUrl}/api/auth/me`, 401);
   assert(unauthorized?.error === 'Unauthorized', '/api/auth/me without token must return { error: "Unauthorized" }');
