@@ -39,21 +39,23 @@ export default function LandingPage() {
   return (
     <div className="hl-root">
       <div className="hl-hero">
-        <video
-          ref={bgVideoRef}
-          className="hl-bg-video"
-          autoPlay
-          loop
-          muted
-          playsInline
-          aria-hidden
-        >
-          <source src="/landing-bg.webm" type="video/webm" />
-          <source src="/landing-bg.mp4" type="video/mp4" />
-        </video>
-        <div className="hl-ambient" aria-hidden />
-        <div className="hl-glow hl-glow--a" aria-hidden />
-        <div className="hl-glow hl-glow--b" aria-hidden />
+        <div className="hl-hero-bg">
+          <video
+            ref={bgVideoRef}
+            className="hl-bg-video"
+            autoPlay
+            loop
+            muted
+            playsInline
+            aria-hidden
+          >
+            <source src="/landing-bg.webm" type="video/webm" />
+            <source src="/landing-bg.mp4" type="video/mp4" />
+          </video>
+          <div className="hl-ambient" aria-hidden />
+          <div className="hl-glow hl-glow--a" aria-hidden />
+          <div className="hl-glow hl-glow--b" aria-hidden />
+        </div>
 
         <header className="hl-top">
           <div className="hl-lang" role="group" aria-label="Language">
@@ -90,13 +92,18 @@ export default function LandingPage() {
           <p className="hl-tagline">{t('landingV2Tagline')}</p>
 
           <div className="hl-row hl-row--secondary">
-            <Link to="/projects/new" className="hl-btn hl-btn--glass">
-              {t('landingV2NewProject')}
-            </Link>
-            <Link to="/demo-projects" className="hl-text-link">
-              {t('landingV2DemoProjects')}
-              <span className="hl-chevron" aria-hidden />
-            </Link>
+            <div className="hl-cta-group">
+              <div className="hl-cta-copy">
+                <p className="hl-cta-text">{t('landingV2CtaText')}</p>
+                <Link to="/demo-projects" className="hl-text-link hl-cta-link">
+                  {t('landingV2DemoProjects')}
+                  <span className="hl-chevron" aria-hidden />
+                </Link>
+              </div>
+              <Link to="/projects/new" className="hl-btn hl-btn--solid hl-cta-btn">
+                {t('landingV2NewProject')}
+              </Link>
+            </div>
           </div>
         </main>
       </div>

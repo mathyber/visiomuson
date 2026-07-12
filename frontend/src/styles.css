@@ -100,6 +100,28 @@ body {
   min-height: -webkit-fill-available;
 }
 
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+html::-webkit-scrollbar {
+  width: 10px;
+}
+
+html::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+
+html::-webkit-scrollbar-thumb:hover {
+  background: var(--text-dim);
+}
+
 /* ============================================================
    ROOT LAYOUT — sidebar left | canvas right
    ============================================================ */
@@ -4188,16 +4210,21 @@ a.account-audio-pill--link:hover {
   min-height: 100dvh;
 }
 
-.hl-bg-video {
+.hl-hero-bg {
   position: absolute;
   inset: 0;
   z-index: 0;
+  mask-image: linear-gradient(to bottom, black 0%, black 65%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 65%, transparent 100%);
+}
+
+.hl-bg-video {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   pointer-events: none;
-  mask-image: linear-gradient(to bottom, black 0%, black 65%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 65%, transparent 100%);
 }
 
 .hl-ambient {
@@ -4251,7 +4278,8 @@ a.account-audio-pill--link:hover {
 }
 
 .hl-top {
-  position: relative;
+  position: fixed;
+  width: 100%;
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
@@ -4362,6 +4390,58 @@ a.account-audio-pill--link:hover {
   gap: 14px;
 }
 
+.hl-cta-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.hl-cta-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.hl-cta-text {
+  margin: 0;
+  max-width: 20rem;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.hl-cta-link {
+  font-size: 13px;
+}
+
+.hl-cta-btn {
+  white-space: nowrap;
+}
+
+.hl-cta-btn:hover {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent-dim) 88%, transparent) !important;
+  box-shadow: 0 8px 32px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+@media (min-width: 640px) {
+  .hl-cta-group {
+    flex-direction: row;
+    gap: 20px;
+  }
+
+  .hl-cta-copy {
+    align-items: flex-end;
+  }
+
+  .hl-cta-text {
+    text-align: right;
+  }
+}
+
 .hl-btn {
   display: inline-flex;
   align-items: center;
@@ -4448,6 +4528,7 @@ a.account-audio-pill--link:hover {
   border-bottom: 2px solid currentColor;
   transform: rotate(-45deg) translateY(-1px);
   opacity: 0.85;
+  margin-top: 5px;
 }
 
 .hl-footer {
