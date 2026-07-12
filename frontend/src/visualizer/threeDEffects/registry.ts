@@ -1,6 +1,7 @@
 import type { ParamSchema } from '@shared/effects/definitions.js';
 import { orbitGridDefinition } from './OrbitGridScene.js';
 import { frequencyTunnelDefinition } from './FrequencyTunnelScene.js';
+import { laserMazeGridDefinition } from './LaserMazeGridScene.js';
 import type { ThreeDEffectDefinition } from './BaseThreeDScene.js';
 
 export type { ThreeDEffectDefinition } from './BaseThreeDScene.js';
@@ -25,6 +26,7 @@ function reg<const T extends Record<string, ThreeDEffectDefinition>>(r: T): { [K
 export const THREE_D_REGISTRY = reg({
   orbitgrid: orbitGridDefinition,
   tunnel: frequencyTunnelDefinition,
+  lasermaze: laserMazeGridDefinition,
 });
 
 export type ThreeDEffectName = keyof typeof THREE_D_REGISTRY;
