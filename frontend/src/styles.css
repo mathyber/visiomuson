@@ -4406,11 +4406,12 @@ a.account-audio-pill--link:hover {
 
 .hl-cta-text {
   margin: 0;
-  max-width: 20rem;
+  max-width: 25rem;
   font-size: 13px;
   line-height: 1.5;
   color: var(--text-dim);
   text-align: center;
+  text-wrap: balance;
 }
 
 .hl-cta-link {
@@ -4418,6 +4419,7 @@ a.account-audio-pill--link:hover {
 }
 
 .hl-cta-btn {
+  min-width: 210px;
   white-space: nowrap;
 }
 
