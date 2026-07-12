@@ -3,7 +3,7 @@ import { createContext, useContext, useLayoutEffect, useState, type ReactNode } 
 interface TopBarSlotCtx {
   slot: ReactNode;
   setSlot: (node: ReactNode) => void;
-  openAuthModal: (tab?: 'login' | 'register') => void;
+  openAuthModal: (tab?: 'login' | 'register', onSuccess?: () => void) => void;
 }
 
 const TopBarSlotContext = createContext<TopBarSlotCtx>({
@@ -17,7 +17,7 @@ export function TopBarSlotProvider({
   openAuthModal,
 }: {
   children: ReactNode;
-  openAuthModal: (tab?: 'login' | 'register') => void;
+  openAuthModal: (tab?: 'login' | 'register', onSuccess?: () => void) => void;
 }) {
   const [slot, setSlot] = useState<ReactNode>(null);
   return (

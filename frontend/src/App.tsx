@@ -219,6 +219,8 @@ export default function App() {
   } = useRenderStatus();
 
   const { user, loading: authLoading } = useAuth();
+  const userRef = useRef(user);
+  userRef.current = user;
   const canEditDemoProject = user?.role === 'admin';
   const adminCompareVideoRef = useRef<HTMLVideoElement | null>(null);
 
@@ -1156,7 +1158,7 @@ export default function App() {
   }, [showToast, t]);
 
   const handleProjectSave = useCallback(async (name: string, options?: { awaitThumbnail?: boolean }): Promise<Project | null> => {
-    if (!user) {
+    if (!userRef.current) {
       showToast(t('loginToSave'));
       return null;
     }

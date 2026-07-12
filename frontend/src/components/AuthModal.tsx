@@ -8,12 +8,13 @@ type View = 'login' | 'register' | 'forgot';
 
 interface Props {
   onClose: () => void;
+  onSuccess?: () => void;
   resetToken?: string;
   onToast?: (msg: string) => void;
   initialTab?: Extract<View, 'login' | 'register'>;
 }
 
-export default function AuthModal({ onClose, resetToken, onToast, initialTab = 'login' }: Props) {
+export default function AuthModal({ onClose, onSuccess, resetToken, onToast, initialTab = 'login' }: Props) {
   const { login, register } = useAuth();
   const { t } = useT();
 
@@ -105,6 +106,7 @@ export default function AuthModal({ onClose, resetToken, onToast, initialTab = '
       if (view === 'login') {
         await login(email, password);
         onClose();
+        onSuccess?.();
       } else if (view === 'register') {
         await register(email, password);
         api.auth.sendVerification().catch(() => {});

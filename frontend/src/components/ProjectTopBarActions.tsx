@@ -70,11 +70,13 @@ export default function ProjectTopBarActions({
   const [copying, setCopying] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteConfirmProject, setDeleteConfirmProject] = useState<{ id: string; name: string } | null>(null);
+  const [authSucceededAt, setAuthSucceededAt] = useState(0);
 
   const nameInputRef = useRef<HTMLInputElement>(null);
   const saveAsRef = useRef<HTMLDivElement>(null);
   const saveAsEnterTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveAsLeaveTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingAuthActionRef = useRef<'save' | 'copy' | null>(null);
   const projectActionsDisabled = isRecording || saving || copying;
 
   useEffect(() => {
@@ -138,9 +140,7 @@ export default function ProjectTopBarActions({
     if (e.key === 'Escape') onProjectNameChange(currentProject?.name ?? t('untitledProject'));
   };
 
-  const handleSave = async () => {
-    if (isRecording) return;
-    if (!user) { openAuthModal(); return; }
+  const doSave = async () => {
     setSaving(true);
     try {
       await onProjectSave(projectName.trim() || t('untitledProject'));
@@ -151,6 +151,16 @@ export default function ProjectTopBarActions({
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSave = async () => {
+    if (isRecording) return;
+    if (!user) {
+      pendingAuthActionRef.current = 'save';
+      openAuthModal('login', () => setAuthSucceededAt(v => v + 1));
+      return;
+    }
+    await doSave();
   };
 
   const handleToggleDemo = async () => {
@@ -186,9 +196,7 @@ export default function ProjectTopBarActions({
     }
   };
 
-  const handleCopyCurrentProject = async () => {
-    if (isRecording) return;
-    if (!user) { openAuthModal(); return; }
+  const doCopyCurrentProject = async () => {
     if (!currentProject?.id || isDemo) return;
     setCopying(true);
     try {
@@ -203,6 +211,25 @@ export default function ProjectTopBarActions({
       setCopying(false);
     }
   };
+
+  const handleCopyCurrentProject = async () => {
+    if (isRecording) return;
+    if (!user) {
+      pendingAuthActionRef.current = 'copy';
+      openAuthModal('login', () => setAuthSucceededAt(v => v + 1));
+      return;
+    }
+    await doCopyCurrentProject();
+  };
+
+  useEffect(() => {
+    if (authSucceededAt === 0 || !user) return;
+    const action = pendingAuthActionRef.current;
+    pendingAuthActionRef.current = null;
+    if (action === 'save') void doSave();
+    else if (action === 'copy') void doCopyCurrentProject();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authSucceededAt, user]);
 
   const handleLoad = (id: string) => {
     if (isRecording) return;

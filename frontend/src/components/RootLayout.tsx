@@ -34,6 +34,7 @@ export default function RootLayout() {
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authResetToken, setAuthResetToken] = useState<string | null>(null);
   const [authInitialTab, setAuthInitialTab] = useState<'login' | 'register'>('login');
+  const [authOnSuccess, setAuthOnSuccess] = useState<(() => void) | null>(null);
   const [storageUsage, setStorageUsage] = useState<StorageUsage | null>(null);
 
   useEffect(() => {
@@ -89,8 +90,9 @@ export default function RootLayout() {
     };
   }, [user?.id]);
 
-  const openAuthModal = (tab: 'login' | 'register' = 'login') => {
+  const openAuthModal = (tab: 'login' | 'register' = 'login', onSuccess?: () => void) => {
     setAuthInitialTab(tab);
+    setAuthOnSuccess(() => onSuccess ?? null);
     setShowAuthModal(true);
   };
   const hideTopBar = location.pathname === '/';
@@ -145,7 +147,8 @@ export default function RootLayout() {
       </div>
       {showAuthModal && (
         <AuthModal
-          onClose={() => { setShowAuthModal(false); setAuthResetToken(null); }}
+          onClose={() => { setShowAuthModal(false); setAuthResetToken(null); setAuthOnSuccess(null); }}
+          onSuccess={() => authOnSuccess?.()}
           resetToken={authResetToken ?? undefined}
           onToast={showToast}
           initialTab={authInitialTab}
