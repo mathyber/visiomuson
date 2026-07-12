@@ -81,6 +81,12 @@ export default function RootLayout() {
     setShowAuthModal(true);
   };
   const hideTopBar = location.pathname === '/';
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('landing-scroll', hideTopBar);
+    return () => document.documentElement.classList.remove('landing-scroll');
+  }, [hideTopBar]);
+
   const showStorageWarning = Boolean(
     user &&
     storageUsage &&

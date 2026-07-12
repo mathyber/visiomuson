@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { isLang, useT } from '../i18n/index.js';
 import { useTopBarSlot } from '../components/TopBarSlotContext.js';
@@ -10,6 +11,19 @@ const CURRENT_YEAR = new Date().getFullYear();
 export default function LandingPage() {
   const { t, lang, setLang } = useT();
   const { openAuthModal } = useTopBarSlot();
+
+  const bgVideoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const video = bgVideoRef.current;
+    if (!video) return;
+    const handleVisibility = () => {
+      if (document.hidden) video.pause();
+      else video.play().catch(() => {});
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, []);
 
   const aboutText = aboutGuideCopy[lang];
   const legalTitle = t('landingLegalTitle');
@@ -24,54 +38,68 @@ export default function LandingPage() {
 
   return (
     <div className="hl-root">
-      <div className="hl-ambient" aria-hidden />
-      <div className="hl-glow hl-glow--a" aria-hidden />
-      <div className="hl-glow hl-glow--b" aria-hidden />
+      <div className="hl-hero">
+        <video
+          ref={bgVideoRef}
+          className="hl-bg-video"
+          autoPlay
+          loop
+          muted
+          playsInline
+          aria-hidden
+        >
+          <source src="/landing-bg.webm" type="video/webm" />
+          <source src="/landing-bg.mp4" type="video/mp4" />
+        </video>
+        <div className="hl-ambient" aria-hidden />
+        <div className="hl-glow hl-glow--a" aria-hidden />
+        <div className="hl-glow hl-glow--b" aria-hidden />
 
-      <header className="hl-top">
-        <div className="hl-lang" role="group" aria-label="Language">
-          {(['en', 'ru'] as const).map((code) => (
-            <button
-              key={code}
-              type="button"
-              className={`hl-lang-btn${lang === code ? ' hl-lang-btn--on' : ''}`}
-              onClick={() => {
-                if (isLang(code)) setLang(code);
-              }}
-            >
-              {code.toUpperCase()}
+        <header className="hl-top">
+          <div className="hl-lang" role="group" aria-label="Language">
+            {(['en', 'ru'] as const).map((code) => (
+              <button
+                key={code}
+                type="button"
+                className={`hl-lang-btn${lang === code ? ' hl-lang-btn--on' : ''}`}
+                onClick={() => {
+                  if (isLang(code)) setLang(code);
+                }}
+              >
+                {code.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        </header>
+
+        <main className="hl-main">
+          <div className="hl-logo-ring" aria-hidden />
+          <div className="hl-logo">
+            <Logo className='hl-wordmark' />
+          </div>
+
+          <p className="hl-tagline">{t('landingV2Tagline')}</p>
+
+          <div className="hl-row hl-row--primary">
+            <button type="button" className="hl-btn hl-btn--solid" onClick={() => openAuthModal('register')}>
+              {t('landingV2Register')}
             </button>
-          ))}
-        </div>
-      </header>
+            <button type="button" className="hl-btn hl-btn--outline" onClick={() => openAuthModal('login')}>
+              {t('landingV2Login')}
+            </button>
+          </div>
 
-      <main className="hl-main">
-        <div className="hl-logo-ring" aria-hidden />
-        <div className="hl-logo">
-          <Logo className='hl-wordmark' />
-        </div>
-
-        <p className="hl-tagline">{t('landingV2Tagline')}</p>
-
-        <div className="hl-row hl-row--primary">
-          <button type="button" className="hl-btn hl-btn--solid" onClick={() => openAuthModal('register')}>
-            {t('landingV2Register')}
-          </button>
-          <button type="button" className="hl-btn hl-btn--outline" onClick={() => openAuthModal('login')}>
-            {t('landingV2Login')}
-          </button>
-        </div>
-
-        <div className="hl-row hl-row--secondary">
-          <Link to="/projects/new" className="hl-btn hl-btn--glass">
-            {t('landingV2NewProject')}
-          </Link>
-          <Link to="/demo-projects" className="hl-text-link">
-            {t('landingV2DemoProjects')}
-            <span className="hl-chevron" aria-hidden />
-          </Link>
-        </div>
-      </main>
+          <div className="hl-row hl-row--secondary">
+            <Link to="/projects/new" className="hl-btn hl-btn--glass">
+              {t('landingV2NewProject')}
+            </Link>
+            <Link to="/demo-projects" className="hl-text-link">
+              {t('landingV2DemoProjects')}
+              <span className="hl-chevron" aria-hidden />
+            </Link>
+          </div>
+        </main>
+      </div>
 
       <footer className="hl-footer">
         <span className="hl-footer-label">{legalTitle}</span>

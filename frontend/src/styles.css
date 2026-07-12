@@ -113,6 +113,20 @@ body {
   width: 100%;
 }
 
+html.landing-scroll,
+html.landing-scroll body,
+html.landing-scroll #root {
+  height: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+html.landing-scroll #root-layout {
+  height: auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
 .site-version-badge {
   position: fixed;
   left: 8px;
@@ -4159,15 +4173,29 @@ a.account-audio-pill--link:hover {
    Guest home (/) — standalone look, does not use .landing-page
    ------------------------------------------------------------ */
 .hl-root {
-  flex: 1;
-  min-height: 0;
   display: flex;
   flex-direction: column;
-  position: relative;
-  isolation: isolate;
-  overflow: auto;
   background: var(--bg);
   color: var(--text);
+}
+
+.hl-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.hl-bg-video {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
 }
 
 .hl-ambient {
@@ -4177,8 +4205,13 @@ a.account-audio-pill--link:hover {
   pointer-events: none;
   background:
     radial-gradient(1200px 500px at 20% 0%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 60%),
-    radial-gradient(1000px 500px at 90% 100%, color-mix(in srgb, var(--gradient-secondary) 15%, transparent), transparent 65%),
-    var(--bg);
+    radial-gradient(1000px 500px at 90% 100%, color-mix(in srgb, var(--gradient-secondary) 15%, transparent), transparent 65%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hl-bg-video {
+    display: none;
+  }
 }
 
 .hl-ambient::after {
