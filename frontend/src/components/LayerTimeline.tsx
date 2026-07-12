@@ -4,6 +4,7 @@ import type { Layer } from '../api/client.js';
 import { EFFECT_REGISTRY, type EffectName } from '@shared/effects/registry.js';
 import { DEFAULT_SPECTRUM_STYLE, SPECTRUM_REGISTRY, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import { getLayerTimeSegments, type LayerTimeSegment } from '@shared/renderUtils.js';
+import { DEFAULT_THREE_D_EFFECT, THREE_D_REGISTRY, type ThreeDEffectName } from '../visualizer/threeDEffects/registry.js';
 import { useT, type TranslationKey } from '../i18n/index.js';
 
 const ROW_HEIGHT = 28;
@@ -67,6 +68,10 @@ function getLayerName(layer: Layer, lang: string, t: (k: TranslationKey) => stri
   if (layer.layerType === 'spectrum') {
     const style = (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle;
     return SPECTRUM_REGISTRY[style]?.label[lang as 'en' | 'ru'] ?? t('spectrumLayer');
+  }
+  if (layer.layerType === '3d') {
+    const threeDEffect = (layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName;
+    return THREE_D_REGISTRY[threeDEffect]?.label[lang as 'en' | 'ru'] ?? t('effectLayer');
   }
   const effect = (layer.effect ?? 'waveform') as EffectName;
   return EFFECT_REGISTRY[effect]?.label[lang as 'en' | 'ru'] ?? t('effectLayer');
