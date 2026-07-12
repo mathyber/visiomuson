@@ -2,11 +2,16 @@ import { Link } from 'react-router-dom';
 import { isLang, useT } from '../i18n/index.js';
 import { useTopBarSlot } from '../components/TopBarSlotContext.js';
 import Logo from '../components/Logo';
+import { aboutGuideCopy } from './GuidePage.js';
+import { SITE_VERSION } from '../config/siteMeta.js';
+
+const CURRENT_YEAR = new Date().getFullYear();
 
 export default function LandingPage() {
   const { t, lang, setLang } = useT();
   const { openAuthModal } = useTopBarSlot();
 
+  const aboutText = aboutGuideCopy[lang];
   const legalTitle = t('landingLegalTitle');
   const legalLinks = [
     { to: '/privacy', label: t('legalPrivacyPolicy') },
@@ -77,6 +82,16 @@ export default function LandingPage() {
             </Link>
           ))}
         </nav>
+
+        <div className="guide-about-main">
+          <p>{SITE_VERSION}</p>
+          <p>{aboutText.lead}</p>
+        </div>
+
+        <div className="guide-about-footer">
+          <img className="guide-about-mini-logo" src="/miniLogo.svg" alt="Visiomuson" loading="eager" decoding="async" />
+          <div>© {CURRENT_YEAR} Visiomuson</div>
+        </div>
       </footer>
     </div>
   );

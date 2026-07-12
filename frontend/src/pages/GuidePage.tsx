@@ -55,7 +55,7 @@ export function guideScreenshot(src: string, options: Omit<GuideScreenshot, 'src
   };
 }
 
-const aboutGuideCopy = {
+export const aboutGuideCopy = {
   en: {
     lead: 'Visiomuson is a audio visualization system.',
     sections: [

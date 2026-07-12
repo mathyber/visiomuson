@@ -4408,12 +4408,9 @@ a.account-audio-pill--link:hover {
   z-index: 2;
   margin-top: auto;
   padding: 14px 20px 18px;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 12px;
 }
 
@@ -4426,9 +4423,8 @@ a.account-audio-pill--link:hover {
 
 .hl-footer-nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px 14px;
-  justify-content: flex-end;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .hl-footer-link {
@@ -4451,11 +4447,6 @@ a.account-audio-pill--link:hover {
 
   .hl-row--primary .hl-btn {
     width: 100%;
-  }
-
-  .hl-footer {
-    flex-direction: column;
-    align-items: flex-start;
   }
 }
 
