@@ -70,6 +70,15 @@ export default function LandingPage() {
               </button>
             ))}
           </div>
+
+          <div className="hl-top-auth">
+            <button type="button" className="hl-btn hl-btn--solid" onClick={() => openAuthModal('register')}>
+              {t('landingV2Register')}
+            </button>
+            <button type="button" className="hl-btn hl-btn--outline" onClick={() => openAuthModal('login')}>
+              {t('landingV2Login')}
+            </button>
+          </div>
         </header>
 
         <main className="hl-main">
@@ -79,15 +88,6 @@ export default function LandingPage() {
           </div>
 
           <p className="hl-tagline">{t('landingV2Tagline')}</p>
-
-          <div className="hl-row hl-row--primary">
-            <button type="button" className="hl-btn hl-btn--solid" onClick={() => openAuthModal('register')}>
-              {t('landingV2Register')}
-            </button>
-            <button type="button" className="hl-btn hl-btn--outline" onClick={() => openAuthModal('login')}>
-              {t('landingV2Login')}
-            </button>
-          </div>
 
           <div className="hl-row hl-row--secondary">
             <Link to="/projects/new" className="hl-btn hl-btn--glass">
