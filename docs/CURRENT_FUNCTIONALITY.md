@@ -1,6 +1,6 @@
-?# Visiomuson — Полный список функционала (для тестирования)
+# Visiomuson — Полный список функционала (для тестирования)
 
-> Документ описывает **текущее состояние** приложения на дату 2026-05-03.
+> Документ описывает **текущее состояние** приложения на дату 2026-07-12.
 > Используется как основа для регрессионного тестирования перед внесением новых изменений.
 
 ---
@@ -11,7 +11,7 @@ Visiomuson — веб-приложение для создания аудиор�
 
 **Стек:**
 - Frontend: React + TypeScript (Vite)
-- Backend: Fastify + SQLite
+- Backend: Fastify + SQLite (drizzle-orm)
 - Эффекты/спектры/рендер-утилиты живут в `frontend/src/visualizer/shared/` (не в отдельном `shared/` пакете) — бэкенд их не использует
 
 **Контексты рендеринга (визуал должен совпадать между режимами):**
@@ -19,6 +19,8 @@ Visiomuson — веб-приложение для создания аудиор�
 |---|---|
 | Live preview (RAF, main thread) | `frontend/src/visualizer/VisualizerEngine.ts` |
 | Local WebCodecs export (also used for recording — audio-only capture piped into the same worker) | `frontend/src/offline/OfflineRenderWorker.ts` |
+
+Оффлайн-рендер по-прежнему полностью клиентский — выделенного backend-эндпоинта для рендер-джобов больше нет.
 
 ---
 
@@ -40,6 +42,7 @@ Visiomuson — веб-приложение для создания аудиор�
 - Загрузка файла (drag & drop и кнопка)
 - Микрофон (toggle)
 - Системный звук — Display Audio (toggle, только Chrome/Edge)
+- Аудиофайлы теперь account-level ассеты (`userAudioAssets`) — один загруженный файл может быть переиспользован в нескольких проектах, а не привязан к одному проекту
 
 **Воспроизведение:**
 - Play / Pause
@@ -50,15 +53,17 @@ Visiomuson — веб-приложение для создания аудиор�
 - Sensitivity: 0–3 (по умолчанию 1)
 - Smoothing: 0–1 (по умолчанию 0.8)
 - Master Volume: 0–1.5
+- Crossing detectors (project-level, до N штук): полоса частот (`freqMin`/`freqMax` по 30 октавным полосам), `threshold`, `hysteresis`, `holdFrames` — см. §19
 
 **Визуальные настройки:**
 - Background color picker
 - Aspect ratio: `16:9`, `4:3`, `1:1`, `21:9`, `9:16`
 - Глобальный transform canvas
+- Timeline mode (project-level toggle) — см. §18
 
 **Слои:**
 - Панель слоёв с drag-and-drop сортировкой
-- Добавление слоёв: Effect / Image / Text / Shape / Spectrum; шаблоны композиций слоёв (если настроены)
+- Добавление слоёв: Effect / Spectrum / Image / Text / Shape / Subtitles / 3D; шаблоны композиций слоёв (layer templates, admin-curated, см. §20)
 - Редактирование каждого слоя
 
 **Запись:**
@@ -81,7 +86,7 @@ Visiomuson — веб-приложение для создания аудиор�
 - LayerOverlay для интерактивного transform/crop активного слоя
 
 ### 2.5 HotkeysModal
-- Таблица горячих клавиш (EN + RU)
+- Таблица горячих клавиш (EN + RU), сгруппированная в разделы Playback / Edit / Project
 - Закрытие: кнопка или `Escape`
 
 ### 2.6 AuthModal
@@ -94,8 +99,10 @@ Visiomuson — веб-приложение для создания аудиор�
 - Подсказка о блокировке запуска нового экспорта
 - Preflight в UI носит предупредительный характер и не блокирует кнопку старта сам по себе
 
-### 2.8 EffectPickerModal
-- Карточки эффектов из `getEffectNamesForRole(role)` (реестр читается фронтендом напрямую, `/api/config` эффекты больше не отдаёт): **16** имён; в UI для обычного пользователя **13** карточек (без `adminOnly`), для admin — все 16; анимированное превью
+### 2.8 EffectPickerModal / VisualPickerModal
+- Карточки эффектов из `getEffectNamesForRole(role)` (реестр читается фронтендом напрямую, `/api/config` эффекты не отдаёт): **42** зарегистрированных эффекта; в UI для обычного пользователя **39** карточек (без `adminOnly`), для admin — все 42; анимированное превью
+- Карточки сгруппированы по категориям (`EffectCategory`): Spectrum & Waveform, Geometry & Patterns, Particles & Weather, Light & Lasers, Beat Flashes, Perspective, Overlays
+- Спектры выбираются отдельно (**10** зарегистрированных стилей, один — `crossingDetector` — скрыт из пикера)
 - Selector palette при создании
 - Описание каждого эффекта
 
@@ -120,49 +127,84 @@ Visiomuson — веб-приложение для создания аудиор�
 - Инфо-блок над списком: срок хранения, автообновление, предупреждение про удаление
 - Автообновление списка (polling)
 
+### 2.11 LayerTimeline
+
+Отдельная панель тайм-лайна на уровне проекта (`timelineMode`, project setting) — см. §18.
+
 ### 2.12 Profile page (`/app?tab=profile`) — Storage block
 - Отображение usage в процентах + progress bar
 - Отображение суммарного объёма: `used / max`
 - Детализация по категориям:
   - Project media (audio, images, project thumbnails)
+  - Fonts (кастомные загруженные шрифты пользователя)
 - Предупреждение near-limit и отдельное сообщение при exceeded
+- Кнопка Export my data (`GET /api/auth/export-data`) — экспорт учётных данных
 
 ---
 
 ## 3. Слои — типы и поля
 
+`layerType` теперь имеет **7 значений**: `effect`, `spectrum`, `image`, `text`, `shape`, `subtitles`, `3d`
+(`frontend/src/api/client.ts`).
+
 ### 3.1 Общие поля (все слои)
 | Поле | Тип | Диапазон |
 |---|---|---|
 | `id` | string | — |
-| `layerType` | enum | `effect`, `image`, `text`, `shape` |
+| `layerType` | enum | `effect`, `spectrum`, `image`, `text`, `shape`, `subtitles`, `3d` |
 | `visible` | boolean | — |
 | `opacity` | number | 0–1 |
 | `blendMode` | enum | `source-over`, `screen`, `lighter`, `multiply` |
-| `transform` | EffectTransform | см. 3.6 |
+| `transform` | EffectTransform | см. 3.7 |
+| `postFx.blurPx` | number? | 0–64 |
+| `postFx.brightness` | number? | 0–3 (1 = нейтрально) |
+| `warp` | LayerWarpData? | пер-слойное искажение |
 | `cropLeft` | number | 0–1 |
 | `cropRight` | number | 0–1 |
 | `cropTop` | number | 0–1 |
 | `cropBottom` | number | 0–1 |
 | `layerSensitivity` | number? | 0.2–3 (если не задан — используется глобальный) |
 | `layerSmoothing` | number? | 0–0.99 (если не задан — используется глобальный) |
-| `startTime` | number? | секунды от начала аудио (null = без ограничения) |
-| `endTime` | number? | секунды (null = без ограничения) |
+| `startTime` | number? | секунды от начала аудио, legacy single-range (игнорируется, если задан `segments`) |
+| `endTime` | number? | секунды, legacy single-range (игнорируется, если задан `segments`) |
+| `segments` | LayerTimeSegment[]? | несколько независимых интервалов видимости, см. §18 |
+
+**Motion-пресеты (общие для image/text и др.):**
+| Поле | Тип | Описание |
+|---|---|---|
+| `spin` / `spinSpeedDegPerSec` | boolean / number | непрерывное вращение вокруг центра слоя |
+| `swing` / `swingAmplitudeDeg` / `swingSpeedHz` | boolean / number / number | маятниковое покачивание вращения (0–180°, 0.05–5 Hz) |
+| `sway` / `swayAmplitudeX` / `swayAmplitudeY` / `swaySpeedHz` / `swayPhase` | boolean / number... | синусоидальное покачивание позиции по X/Y |
+| `panZoom` / `panZoomZoomTo` / `panZoomX` / `panZoomY` / `panZoomSpeed` | boolean / number... | медленный зум+пан ("Ken Burns") по всему слою |
 
 ### 3.2 Effect layer (`layerType: 'effect'`)
 | Поле | Тип |
 |---|---|
-| `effect` | EffectName (берётся из `frontend/src/visualizer/shared/effects/registry.ts`) |
+| `effect` | EffectName (из `frontend/src/visualizer/shared/effects/registry.ts`, 42 записи) |
 | `palette` | string |
 | `customPalette` | string[] (hex) |
+| `crossingSources` | number[]? — индексы crossing-детекторов, к которым привязан эффект |
+| `effectSpectrumCommon` | SpectrumCommonSettings? — для эффектов с `usesSpectrum: true` |
 | `effectParams` | Record<string, unknown> (параметры конкретного эффекта) |
 
-### 3.3 Image layer (`layerType: 'image'`)
+### 3.3 Spectrum layer (`layerType: 'spectrum'`)
+| Поле | Тип |
+|---|---|
+| `spectrumStyle` | SpectrumStyle (из `frontend/src/visualizer/shared/spectrum/registry.ts`) |
+| `spectrumCommon` | SpectrumCommonSettings |
+| `spectrumParams` | Record<string, unknown> |
+
+### 3.4 Image layer (`layerType: 'image'`)
 | Поле | Тип | Описание |
 |---|---|---|
 | `imageDataUrl` | string | data URL (base64) или `/api/projects/:id/images/:file` |
 | `imageName` | string | имя файла |
+| `isAnimatedGif` | boolean | — |
 | `fit` | enum | `contain`, `cover`, `fill`, `none` |
+| `imageClipMaskEnabled` | boolean | вкл/выкл clip-маску |
+| `imageClipShapeKind` | ShapeKind | форма маски (та же модель, что у shape-слоя) |
+| `imageClipGeometry` / `imageClipStyle` / `imageClipRepeat` / `imageClipAudio` | как у shape-слоя | геометрия/стиль/повтор/аудио-реакция маски |
+| `imageClipPanX` / `imageClipPanY` | number | −1…1, панорамирование изображения под маской |
 | `pulse` | boolean | пульсация с энергией |
 | `pulseIntensity` | number | 0–1 |
 
@@ -171,11 +213,11 @@ Visiomuson — веб-приложение для создания аудиор�
 - Автоматическое сжатие (WebP → PNG), несколько итераций
 - Макс. разрешение после сжатия: 4096 → 1024px
 
-### 3.4 Text layer (`layerType: 'text'`)
+### 3.5 Text layer (`layerType: 'text'`)
 | Поле | Тип | Описание |
 |---|---|---|
 | `text` | string | содержимое |
-| `fontFamily` | string | шрифт |
+| `fontFamily` | string | шрифт (Google Font или кастомный `af_`/`uf_`) |
 | `fontSize` | number | в "1080p units" |
 | `fontWeight` | enum | `normal`, `bold` |
 | `fontStyle` | enum | `normal`, `italic` |
@@ -186,13 +228,24 @@ Visiomuson — веб-приложение для создания аудиор�
 | `textStrokeOpacity` | number | 0–1 |
 | `textStrokeWidth` | number | px в 1080p units |
 | `textAlign` | enum | `left`, `center`, `right` |
+| `textLineHeight` | number | множитель высоты строки, 1–3 (по умолчанию 1.25) |
+| `textFrame` | `{x,y,w,h}`? | опциональный бокс раскладки текста (доли 0–1); без него — legacy full-canvas |
 | `pulse` | boolean | пульсация с энергией |
 | `pulseIntensity` | number | 0–1 |
 
-### 3.5 Shape layer (`layerType: 'shape'`)
+### 3.6 Subtitles layer (`layerType: 'subtitles'`) — новый
+
+Переиспользует поля стиля текстового слоя (`fontFamily`, `fontSize`, `textColor`, stroke-поля, `textAlign`, `textLineHeight`, `textFrame`).
+
 | Поле | Тип | Описание |
 |---|---|---|
-| `shapeKind` | enum | `rect`, `ellipse`, `line`, `polygon` |
+| `cues` | SubtitleCue[]? | тайминг-строки, показываются по одной при пересечении playhead-ом их интервала; отсортированы по `startTime`, без пересечений |
+| `subtitleSource` | `'manual' \| 'import' \| 'auto'` | ручной ввод, импорт из SRT/VTT или (в будущем) авто-детект |
+
+### 3.7 Shape layer (`layerType: 'shape'`)
+| Поле | Тип | Описание |
+|---|---|---|
+| `shapeKind` | enum | `rect`, `ellipse`, `line`, `polygon`, `heart`, `star` |
 | `shapeStyle.renderMode` | enum | `fill`, `stroke`, `fill+stroke` |
 | `shapeStyle.fillColor` | string | hex |
 | `shapeStyle.fillOpacity` | number | 0–1 |
@@ -216,7 +269,16 @@ Visiomuson — веб-приложение для создания аудиор�
 | `shapeAudio.pulseMode` | enum | `none`, `scale`, `strokeWidth`, `fillOpacity` |
 | `shapeAudio.pulseAmount` | number | 0–2 |
 
-### 3.6 Transform (на каждый слой и глобально)
+Shape-модель (`shapeGeometry`/`shapeStyle`/`shapeRepeat`/`shapeAudio`) переиспользуется в image clip-маске (§3.4).
+
+### 3.8 3D layer (`layerType: '3d'`) — диагностический прототип, см. §21
+
+| Поле | Тип |
+|---|---|
+| `threeDEffect` | ThreeDEffectName (из `frontend/src/visualizer/threeDEffects/registry.ts`, 5 записей) |
+| `threeDParams` | Record<string, unknown> |
+
+### 3.9 Transform (на каждый слой и глобально)
 | Поле | Диапазон |
 |---|---|
 | `rotation` | 0–360° |
@@ -234,43 +296,80 @@ Visiomuson — веб-приложение для создания аудиор�
 
 Спектры (`layerType: 'spectrum'`) вынесены отдельно от эффектов (`layerType: 'effect'`). Общие настройки частотной обработки живут в `spectrumCommon` / `effectSpectrumCommon`, а параметры конкретной реализации — в `spectrumParams` / `effectParams`.
 
-### 4.1 Spectrum styles
+### 4.1 Spectrum styles (`frontend/src/visualizer/shared/spectrum/registry.ts`)
 
-| ID | Название | Реагирует на | Stateful | Параметры |
+**10 зарегистрированных стилей** (плюс 3 полностью закомментированных заготовки — `studioLine`, `studioOrbit`, `studioDots` — которые ещё не существуют в продукте):
+
+| ID | Название | Тип | Заметки |
+|---|---|---|---|
+| `bars` | Spectrum Bars | базовый | octaveBands, bass/mid/treble |
+| `circular` | Circular Spectrum | базовый | octaveBands (radial, mirrored) |
+| `studio` | Spectrum (Studio) | базовый, stateful | `DEFAULT_SPECTRUM_STYLE`; layout/renderMode/sampleCount/mirror/glow/peak hold/color mapping |
+| `customizable` | Customizable Spectrum | базовый, stateful | новый настраиваемый базовый стиль |
+| `bars3d` | 3D Bars | базовый | новый |
+| `isocity` | Iso City | базовый | новый |
+| `crossingDetector` | Crossing Detector | базовый | новый; **скрыт из пикера**, используется для визуализации порогов crossing-детекторов (см. §19) |
+| `BarsSpectrum` | Bars Spectrum | preset на `customizable` | зафиксированные параметры через `paramsDefaults`/`hiddenParams` |
+| `radialLineSpectrum` | Radial Line Spectrum | preset на `studio` | зафиксированные параметры |
+| `radialAreaSpectrum` | Radial Area Spectrum | preset на `studio` | зафиксированные параметры |
+| `radialPointSpectrum` | Radial Point Spectrum | preset на `studio` | зафиксированные параметры |
+
+Порядок в пикере: `studio`, `customizable`, затем остальные в порядке реестра (кроме `crossingDetector`).
+
+### 4.2 Effects (`frontend/src/visualizer/shared/effects/registry.ts`)
+
+**42 зарегистрированных эффекта** (39 доступны обычным пользователям, 3 `adminOnly`), сгруппированы по `EffectCategory`: `spectrum`, `geometry`, `particles`, `light`, `beat`, `perspective`, `overlay`.
+
+| ID | Название | Категория | Stateful | usesSpectrum |
 |---|---|---|---|---|
-| `bars` | Spectrum Bars | octaveBands, bass/mid/treble | нет | `spectrumCommon`; `spectrumParams`: barDensity, mirrorBars, cornerRadius |
-| `circular` | Circular Spectrum | octaveBands (radial, mirrored) | нет | `spectrumCommon`; `spectrumParams`: rotate |
-| `studio` | Spectrum | octaveBands, spectralCentroid, energy, beat | частично stateful внутри renderer instance | `spectrumCommon`; `spectrumParams`: layout, renderMode, sampleCount, mirror, glow, peak hold, smoothing, color mapping |
-| `radialLineSpectrum` | Radial Line Spectrum | octaveBands | частично stateful через `studio` | preset на базе `studio`: настройки зафиксированы через `paramsDefaults` / `hiddenParams` |
-| `radialAreaSpectrum` | Radial Area Spectrum | octaveBands | частично stateful через `studio` | preset на базе `studio`: настройки зафиксированы через `paramsDefaults` / `hiddenParams` |
-| `radialPointSpectrum` | Radial Point Spectrum | octaveBands | частично stateful через `studio` | preset на базе `studio`: настройки зафиксированы через `paramsDefaults` / `hiddenParams` |
-
-### 4.2 Effects
-
-| ID | Название | Реагирует на | Stateful | Параметры |
-|---|---|---|---|---|
-| `waveform` | Waveform | waveform array | нет | lineWidth |
-| `neongrid` | Neon Grid | energy, beat | нет | — |
-| `hypnovortex` | Hypno Vortex | spectralCentroid, beatStrength | да | rotationSpeed |
-| `colorsmoke` | Color Glints | spectralFlux, energy | да | seed |
-| `fire` | Fire | energy, bass | да | — |
-| `tunnelribbons` | Spline Flow | energy, presence | да | ribbonCount |
-| `aurorabloom` | Aurora Bloom | energy, spectral | да | — |
-| `neonorbital` | Neon Orbital | energy, beat | да | ringsCount |
-| `heartpulse` | Heart Pulse | feltImpact, beat/front impulse, octaveBands | да | `effectSpectrumCommon`; `effectParams`: lineWidth, glowStrength, minSize, spectrumMass, beatStrength |
-| `pulsehalo` | Pulse Halo | octaveBands (mirrored radial halo) | да | `effectSpectrumCommon`; `effectParams`: diskSize, glowStrength, colorSplit |
-| `beatgradientmirror` | Beat Gradient Mirror | beatStrength, beatPhase | да | angle |
-| `paletteblink` | Palette Blink | beat / hit events | да | style, angle, flashDurationMs, cycleColors |
-| `randomshapes` | Random Shapes | energy, beat, onset / спектральные поля (параметризуется) | да | `effectParams` (см. схему в реестре) |
-| `renderdiagnostics` | Render Diagnostics | все поля | нет | — (`adminOnly`) |
-| `testeffect` | Test Effect | все поля | нет | — (`adminOnly`) |
-| `audiofields` | Audio Fields Demo | все поля (отладочный) | нет | — (`adminOnly`) |
+| `waveform` | Waveform | geometry | – | – |
+| `neongrid` | Neon Grid | geometry | – | – |
+| `hypnovortex` | Hypno Vortex | geometry | ✓ | – |
+| `colorsmoke` | Color Glints | particles | ✓ | – |
+| `fire` | Fire | particles | ✓ | – |
+| `tunnelribbons` | Spline Flow | geometry | ✓ | – |
+| `aurorabloom` | Aurora Bloom | light | ✓ | – |
+| `neonorbital` | Neon Orbital | geometry | ✓ | – |
+| `heartpulse` | Heart Pulse | beat | – | ✓ |
+| `pulsehalo` | Pulse Halo | light | ✓ | ✓ |
+| `beatgradientmirror` | Gradient Mirror (CrossingGradientMirror) | beat | – | – |
+| `paletteblink` | Palette Blink | beat | – | – |
+| `randomshapes` | Random Shapes | geometry | ✓ | – |
+| `snow` | Snow | particles | ✓ | – |
+| `laserfan` | Laser Fan | light | ✓ | ✓ |
+| `laserbeams` | Laser Beams | geometry | ✓ | – |
+| `prismcurtain` | Prism Curtain | light | ✓ | ✓ |
+| `mandala` | Mandala | geometry | ✓ | ✓ |
+| `lightning` | Lightning | particles | ✓ | – |
+| `clouds` | Clouds | particles | ✓ | – |
+| `rain` | Rain | particles | ✓ | – |
+| `shockwave` | Shockwave | beat | ✓ | – |
+| `glitch` | Glitch (VHS) | overlay | ✓ | – |
+| `starfield` | Starfield (Warp) | particles | ✓ | – |
+| `flyingribbons` | Infinite Ribbons | geometry | ✓ | – |
+| `fireworks` | Fireworks | particles | ✓ | – |
+| `kaleidoscope` | Kaleidoscope | geometry | ✓ | – |
+| `wireframe3d` | Wireframe 3D | geometry | ✓ | – |
+| `circuittraces` | Grid Pulse | geometry | ✓ | – |
+| `vinylturntable` | Vinyl Turntable | geometry | ✓ | – |
+| `bubbles` | Bubbles | particles | ✓ | – |
+| `fireflies` | Fireflies | particles | ✓ | – |
+| `liquidblob` | Liquid Blob | particles | ✓ | – |
+| `dropzone` | Drop Zone | beat | ✓ | – |
+| `tonalcomet` | Tonal Comet | light | ✓ | – |
+| `gridtunnel` | Grid Tunnel | perspective | ✓ | – |
+| `tunnelcity` | Block Conveyor | perspective | ✓ | ✓ |
+| `filmgrain` | Film Grain | overlay | ✓ | – |
+| `dustscratches` | Dust & Scratches | overlay | ✓ | – |
+| `renderdiagnostics` | Render Diagnostics | – | – | – | `adminOnly` |
+| `testeffect` | Test Effect | – | – | – | `adminOnly` |
+| `audiofields` | Audio Fields Demo | – | – | – | `adminOnly` |
 
 ---
 
 ## 5. Палитры
 
-**6 встроенных:**
+**6 встроенных (без изменений):**
 - `neon`, `ocean`, `fire`, `forest`, `synthwave`, `mono`
 
 **Кастомная палитра:** произвольный массив hex-цветов (создаётся в UI).
@@ -281,21 +380,21 @@ Visiomuson — веб-приложение для создания аудиор�
 
 ## 6. Аудио данные (AudioData)
 
+`frontend/src/visualizer/shared/audioData.ts`
+
+> ⚠️ **Важное изменение:** глобальный beat-детектор (`isBeat`, `bpm`, `beatStrength`, `timeSinceLastBeat`, `beatPhase`, `beatConfidence`, `tempoStability`) полностью удалён из `AudioData`. Его функционально заменяет новая система **crossing-детекторов** (§19). `docs/GuidePage.tsx` местами всё ещё ссылается на старые поля — это устаревшие фрагменты in-app справки, не факт кода.
+
 ### Частотный анализ
 | Поле | Описание |
 |---|---|
 | `frequencies` | FFT-спектр по bin-ам, 0–1; сырой спектральный массив для технических и кастомных эффектов |
 | `octaveBands` | 30 полос 1/3 октавы, 20 Hz – 20 kHz; музыкально сгруппированный спектр по мотивам audioMotion |
+| `rawOctaveBands` | те же 30 полос, но raw (sensitivity=1, без сглаживания) — для визуализации порогов crossing-детекторов |
 | `waveform` | 256 samples |
 | `bass`, `mid`, `treble` | частотные полосы 0–1 |
 | `subBass` | 20–60 Hz (kick drum) |
 | `presence` | 2–5 kHz (вокал/гитара) |
 | `air` | 10+ kHz (тарелки) |
-
-**Замечание по спектру:** `frequencies` и `octaveBands` существуют параллельно.
-- `frequencies` лучше подходит для низкоуровневых FFT-эффектов, где нужна детализация по bin-ам.
-- `octaveBands` лучше подходит для музыкальных визуализаций: столбцы, радиальные спектры, halo-формы.
-- Новые спектральные эффекты по умолчанию должны опираться на `octaveBands`, а `frequencies` использовать только когда действительно нужна более “сырая” геометрия.
 
 ### Спектральные дескрипторы
 | Поле | Описание |
@@ -319,18 +418,6 @@ Visiomuson — веб-приложение для создания аудиор�
 | `loudnessDb` | RMS в dBFS |
 | `dynamicRangeDb` | crest factor в dB |
 
-### Ритм и биты
-| Поле | Описание |
-|---|---|
-| `isBeat` | boolean |
-| `bpm` | оценочный BPM |
-| `beatStrength` | 0–1 |
-| `timeSinceLastBeat` | ms |
-| `beatPhase` | 0–1 (фаза внутри удара) |
-| `beatConfidence` | уверенность детектора 0–1 |
-| `tempoStability` | стабильность темпа 0–1 |
-| `transientRate` | частота транзиентов 0–1 |
-
 ### Высота тона
 | Поле | Описание |
 |---|---|
@@ -347,6 +434,12 @@ Visiomuson — веб-приложение для создания аудиор�
 | `snare` | ~180–2500 Hz |
 | `hat` | ~6–12 kHz |
 | `onsetStrength` | сила атаки 0–1 |
+| `transientRate` | 0–1 плотность недавних транзиентов |
+
+### Crossing-детекторы (новое, см. §19)
+| Поле | Описание |
+|---|---|
+| `crossings` | `Array<{active, level}>`, по одному элементу на детектор проекта (`crossingDetectors[]`) |
 
 ### Прочее
 | Поле | Описание |
@@ -360,7 +453,7 @@ Visiomuson — веб-приложение для создания аудиор�
 
 | Функция | Описание |
 |---|---|
-| Загрузка файла | mp3, wav, flac, ogg и др. |
+| Загрузка файла | mp3, wav, flac, ogg и др.; теперь сохраняется как account-level ассет (§17.1) |
 | Микрофон | getUserMedia, echo cancellation |
 | Display audio | Screen Capture API (только Chrome/Edge) |
 | Play / Pause | Web Audio API |
@@ -388,7 +481,7 @@ Visiomuson — веб-приложение для создания аудиор�
 - Range применяется только к export, не влияет на live preview и manual recording
 - Для stateful-эффектов local export делает context-preserving preroll до `От`, чтобы хвосты/trail/дым/огонь стартовали без "холодного" кадра
 - Прогресс: frames encoded
-- Всё на устройстве, без сервера
+- Всё на устройстве, без сервера (выделенного backend render-эндпоинта больше нет)
 
 ### 8.4 Битрейты по умолчанию
 | Разрешение | high | ultra |
@@ -405,10 +498,14 @@ Visiomuson — веб-приложение для создания аудиор�
 - While `emailVerified = false`, only profile and account-related actions remain available.
 - Protected backend features return `403` with `errorCode: EMAIL_NOT_VERIFIED`.
 - Admin users (`role = admin`) are not blocked by unverified email status.
-- Production email provider: **Resend** (configured and used for verification/reset flows).
+- Production email provider: **Resend** (configured and used for verification/reset/change-email flows).
 
 ---
 ## 9. Backend API
+
+Зарегистрированные плагины (`backend/src/index.ts`): `/api/auth`, `/api/admin`, `/api/projects`, `/api/audio-assets`, `/api/layer-templates`, `/api/fonts`, `/api/crossing-presets`, `/api/demo-projects`, `/api/storage`, `/api/feedback`, плюс верхнеуровневые `GET /api/config`, `GET /api/health`, `GET /api/readiness`.
+
+> Отдельного backend-эндпоинта для рендер-джобов (`POST /api/render-jobs` и т.п.) больше не существует — оффлайн-рендер полностью клиентский (WebCodecs, §8.2).
 
 ### Auth (`/api/auth/*`)
 | Endpoint | Метод | Описание |
@@ -418,7 +515,10 @@ Visiomuson — веб-приложение для создания аудиор�
 | `/logout` | POST | очищает refreshToken cookie |
 | `/refresh` | POST | refreshToken → новый accessToken |
 | `/me` | GET | текущий пользователь (требует auth) |
+| `/me` | PATCH | обновить свои настройки (admin: `adminOperationalEmails`) |
+| `/export-data` | GET | структурированный экспорт данных пользователя (JSON) |
 | `/send-verification` | POST | отправить письмо верификации |
+| `/change-email/request` | POST | запросить смену email (шлёт письмо на новый адрес) |
 | `/verify-email` | POST | верифицировать email по токену |
 | `/forgot-password` | POST | запросить сброс пароля |
 | `/reset-password` | POST | сбросить пароль по токену |
@@ -428,16 +528,50 @@ Visiomuson — веб-приложение для создания аудиор�
 ### Projects (`/api/projects/*`, все требуют auth)
 | Endpoint | Метод | Описание |
 |---|---|---|
-| `/` | GET | список проектов |
+| `/` | GET | список проектов, cursor-пагинация (`?cursor&limit&hideLayerTemplateSources&layerCompositionsOnly`) |
 | `/` | POST | создать проект |
 | `/:id` | GET | получить проект |
+| `/:id/copy` | POST | дублировать проект вместе с медиа |
 | `/:id` | PUT | обновить проект |
 | `/:id` | DELETE | удалить проект + аудиофайл |
-| `/:id/audio` | POST | загрузить аудио (multipart, max 500 MB; с проверкой user storage quota) |
+| `/:id/audio` | POST | загрузить аудио (multipart, max 500 MB); создаёт запись в `userAudioAssets`, возвращает `audioAssetId`/`audioUrl` |
 | `/:id/images` | POST | загрузить изображение → `{ imageUrl, imageName }` (с проверкой user storage quota) |
-| `/:id/images/:file` | GET | скачать загруженное изображение |
+| `/:id/images/:imageId` | GET | скачать загруженное изображение |
 | `/:id/thumbnail` | POST | загрузить миниатюру (с проверкой user storage quota) |
 | `/:id/thumbnail` | GET | скачать миниатюру |
+
+### Audio Assets (`/api/audio-assets/*`, требуют auth) — новое
+| Endpoint | Метод | Описание |
+|---|---|---|
+| `/` | GET | список account-level аудио пользователя (`?omitProjectId`) |
+| `/:id/stream` | GET | стриминг аудиофайла |
+
+### Layer Templates (`/api/layer-templates/*`) — новое
+| Endpoint | Метод | Описание |
+|---|---|---|
+| `/` | GET | список admin-curated шаблонов композиций слоёв |
+| `/:id` | GET | получить шаблон |
+| `/from-project/:projectId` | POST | создать шаблон из проекта (admin-only) |
+| `/:id` | DELETE | удалить шаблон (admin-only) |
+| `/:id/thumbnail` | GET | миниатюра шаблона |
+
+### Fonts (`/api/fonts/*`) — новое
+| Endpoint | Метод | Описание |
+|---|---|---|
+| `/` | GET | список доступных шрифтов (admin-curated + свои приватные) |
+| `/:id/file` | GET | файл шрифта |
+| `/mine` | POST | загрузить приватный шрифт (требует auth + verified email) |
+| `/mine/:id` | DELETE | удалить свой приватный шрифт |
+| `/admin?licenseType=` | POST | добавить шрифт в глобальную библиотеку (admin-only) |
+| `/admin/:id` | DELETE | удалить шрифт из глобальной библиотеки (admin-only) |
+
+### Crossing Presets (`/api/crossing-presets/*`) — новое
+| Endpoint | Метод | Описание |
+|---|---|---|
+| `/` | GET | список сохранённых конфигураций crossing-детекторов |
+| `/` | POST | создать пресет (admin-only) |
+| `/:id` | PATCH | переименовать/обновить пресет (admin-only) |
+| `/:id` | DELETE | удалить пресет (admin-only) |
 
 ### Demo Projects (`/api/demo-projects/*`, public read-only)
 | Endpoint | Метод | Описание |
@@ -445,14 +579,10 @@ Visiomuson — веб-приложение для создания аудиор�
 | `/` | GET | публичный список demo-проектов, которые опубликовал admin |
 | `/:id` | GET | получить demo-проект |
 | `/:id/audio` | GET | аудио demo-проекта |
-| `/:id/images/:file` | GET | изображение demo-проекта |
+| `/:id/images/:imageId` | GET | изображение demo-проекта |
 | `/:id/thumbnail` | GET | миниатюра demo-проекта |
 
-| Endpoint | Метод | Описание |
-|---|---|---|
-| `/` | POST | создать задание рендера (multipart: `audio`, `settings`, optional `projectId`) |
-
-### Admin (`/api/admin/*`, требует `auth + role=admin`)
+### Admin (`/api/admin/*`, требует `auth + verified email + role=admin`)
 | Endpoint | Метод | Описание |
 |---|---|---|
 | `/users` | GET | список пользователей |
@@ -462,15 +592,27 @@ Visiomuson — веб-приложение для создания аудиор�
 | `/storage-policy/rollback` | POST | откат storage policy по `historyId` |
 | `/users/:userId/storage/recalculate` | POST | форс-пересчёт storage usage пользователя |
 | `/backup/request` | POST | отправить одноразовый код подтверждения backup на email админа |
+| `/backup/create` | POST | создать снапшот backup (подтверждается кодом) |
+| `/backup/:backupId/download` | GET | скачать backup (tar.gz, стриминг) |
+| `/uploads/orphans` | GET | найти "осиротевшие" файлы в uploads (`?limit`) |
+| `/uploads/orphans/cleanup` | POST | удалить осиротевшие файлы |
 
 ### Storage (`/api/storage/*`, требует auth)
 | Endpoint | Метод | Описание |
 |---|---|---|
+| `/me` | GET | `{ usage }` — текущее использование хранилища пользователем |
+
+### Feedback (`/api/feedback/*`) — новое
+| Endpoint | Метод | Описание |
+|---|---|---|
+| `/` | POST | форма обратной связи (rate-limited, опциональное вложение); уходит на `FEEDBACK_EMAIL` или верифицированным admin |
 
 ### Прочее
 | Endpoint | Описание |
 |---|---|
+| `GET /api/config` | `{ palettes }` |
 | `GET /api/health` | `{ ok: true }` |
+| `GET /api/readiness` | проверка БД + записываемости uploads-директории (новое, отдельно от `/api/health`) |
 
 ### Security headers (backend)
 - `X-Content-Type-Options: nosniff`
@@ -482,6 +624,8 @@ Visiomuson — веб-приложение для создания аудиор�
 ---
 
 ## 10. Горячие клавиши
+
+Без изменений, сгруппированы в HotkeysModal на разделы Playback / Edit / Project (`frontend/src/hotkeys.ts`):
 
 | Клавиша | Действие |
 |---|---|
@@ -498,17 +642,24 @@ Visiomuson — веб-приложение для создания аудиор�
 
 ## 11. Шрифты
 
-### Системные (7)
-Arial, Impact, Georgia, Times New Roman, Courier New, Verdana, Trebuchet MS
+`frontend/src/visualizer/fonts.ts` — фиксированный список **системных шрифтов удалён** (Arial/Impact/Georgia/Times New Roman/Courier New/Verdana/Trebuchet MS в коде больше нет).
 
-### Google Fonts (12)
-Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fatface, Pacifico, Orbitron, Press Start 2P, Dancing Script
+### Google Fonts (14, было 12)
+Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fatface, Pacifico, Orbitron, Press Start 2P, Dancing Script, **Noto Sans Symbols**, **Noto Sans Symbols 2**
 
 Загрузка динамическая при создании текстового слоя. Кэш готовности шрифта через `document.fonts.check()`.
+
+### Кастомные шрифты (новое)
+- **Admin-curated библиотека**: admin загружает шрифты, доступные всем пользователям, с указанием `licenseType` и авто-детектом лицензии из самого файла шрифта (`backend/src/fonts/licenseDetect.ts`) для сверки (таблица `adminFonts`)
+- **Приватные шрифты пользователя**: загружаются в свой аккаунт, не видны другим пользователям и admin-панели (таблица `userFonts`)
+- Резолвятся на клиенте через `resolveCustomFontUrl()` по префиксу семейства (`af_` — admin font, `uf_` — user font)
+- Учитываются в storage quota пользователя (категория Fonts, §2.12)
 
 ---
 
 ## 12. Темы (4)
+
+Без изменений (`frontend/src/theme.ts`):
 
 | ID | Описание |
 |---|---|
@@ -523,7 +674,7 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 
 ## 13. Локализация
 
-- Языки: **EN**, **RU** (по **543** ключей в `translations.en` / `translations.ru`, набор совпадает)
+- Языки: **EN**, **RU** — теперь **~670 ключей в EN / ~677 в RU** (`frontend/src/i18n/index.tsx`; было 543, оба блока выросли примерно на четверть; небольшой разрыв в ~7 ключей между языками стоит перепроверять при следующем большом обновлении i18n)
 - Автодетект: `navigator.language.startsWith('ru')`
 - Хранится в `localStorage` (`ml_lang`)
 - Переключение в TopBar
@@ -532,6 +683,7 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 
 ## 14. Undo / Redo
 
+Без изменений:
 - Max 50 снимков состояния
 - Snapshot содержит: `layers`, `backgroundColor`, `sensitivity`, `smoothing`, `aspectRatio`, `transform`
 - Дебаунс 400ms на визуальные изменения
@@ -555,33 +707,93 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 | Image auto-compress | при загрузке > 5 MB (WebP/PNG, несколько итераций) |
 | Crop через overlay | drag handles в LayerOverlay |
 | Per-layer audio | отдельные sensitivity/smoothing на слой |
-| Layer timeline | startTime/endTime для включения слоя в нужный момент |
+| Layer timeline (segments) | несколько независимых интервалов видимости слоя, см. §18 |
+| Image clip-mask | вырезание изображения по форме (rect/ellipse/line/polygon/heart/star), см. §3.4 |
+| Motion presets | spin/swing/sway/pan&zoom, см. §3.1 |
 
 ---
 
-## 16. База данных (SQLite)
+## 16. База данных (SQLite, drizzle-orm)
 
-| Таблица | Поля |
+`backend/src/db/schema.ts` — **10 таблиц** (было 3 логических группы):
+
+| Таблица | Поля / назначение |
 |---|---|
-| `users` | id, email, passwordHash, role, banPermanent, bannedUntil, emailVerified, verification/reset fields, createdAt |
-| `projects` | id, userId, isDemoProject, name, settings (JSON), audioPath, audioFileName, thumbnailPath, createdAt, updatedAt |
+| `users` | id, email, passwordHash, role, banPermanent, bannedUntil, emailVerified, verification/reset/pending-email поля, `adminBackupCode*` (2FA-код для backup), `adminOperationalEmails`, createdAt |
+| `userAudioAssets` | **новое** — account-level аудиофайлы, переиспользуемые между проектами (id, userId, filePath, fileName, byteSize, createdAt) |
+| `projects` | id, userId, isDemoProject, `isLayerComposition`, name, settings (JSON), audioPath, audioFileName, `audioAssetId` (FK на `userAudioAssets`), thumbnailPath, createdAt, updatedAt |
+| `layerTemplates` | **новое** — admin-curated шаблоны композиций слоёв (id, name, sourceProjectId, createdByUserId, layers JSON, thumbnailPath) |
+| `crossingPresets` | **новое** — сохранённые конфигурации crossing-детекторов (id, name, config JSON, createdByUserId) |
 | `storagePolicy` + `storagePolicyHistory` | активная storage policy + история версий (rollback) |
+| `userStorageStats` | **новое** — закэшированное использование хранилища на пользователя (projectMediaBytes, fontBytes, totalBytes, updatedAt, recalculatedAt) |
+| `adminFonts` | **новое** — глобальная библиотека шрифтов с трекингом лицензий |
+| `userFonts` | **новое** — приватные шрифты пользователя |
 
 ---
 
-*Документ обновлён 2026-05-03 на основе анализа кода. При изменении функционала — обновлять здесь.*
-
----
-
-## 17. Roles, Bans, Admin Panel (2026-05-03)
+## 17. Roles, Bans, Admin Panel
 
 Кратко:
-- Добавлены роли `user` и `admin`.
-- Добавлены временные и вечные баны пользователя.
-- Для admin добавлен маршрут **`/admin`** со списком пользователей, баном (время/навсегда), разбаном и удалением пользователя.
-- Для admin добавлена секция управления storage policy: `maxStorageBytesPerUser` + `warnAtPercent`, история версий и rollback.
+- Роли `user` и `admin`.
+- Временные и вечные баны пользователя.
+- Для admin — маршрут **`/admin`** со списком пользователей, баном (время/навсегда), разбаном и удалением пользователя.
+- Для admin — секция управления storage policy: `maxStorageBytesPerUser` + `warnAtPercent`, история версий и rollback.
+- Для admin — управление backup (запрос кода, создание снапшота, скачивание tar.gz) и поиск/очистка "осиротевших" файлов в uploads (§9 Admin).
 - В поле storage policy (bytes) в UI показывается подсказка перевода введённого значения в `GB` и `MB`.
 - Для admin нет bypass-режима рендера: действуют те же ограничения policy, что и для остальных пользователей.
 
-Подробно:
-- см. `docs/ADMIN_ROLES_AND_BANS.md`.
+Подробно: см. `docs/ADMIN_ROLES_AND_BANS.md`.
+
+---
+
+## 18. Timeline mode (новое)
+
+Project-level переключатель (`timelineMode`, сохраняется в project settings), применяется одновременно к live-превью (`VisualizerEngine.setTimelineMode`) и к offline preview worker.
+
+- `frontend/src/components/LayerTimeline.tsx` — отдельная панель тайм-лайна: zoom 1×–50×, snapping, drag-resize интервалов, "follow playhead", сворачивание панели
+- Состояние UI-панели (высота/свёрнутость/follow) персистится в `localStorage` (`timeline-collapsed`, `timeline-height`, `timeline-follow`)
+- На уровне слоя видимость теперь может задаваться несколькими независимыми интервалами через `segments: LayerTimeSegment[]`, а не только одним `startTime`/`endTime` (legacy-режим сохранён для обратной совместимости — игнорируется, если `segments` непустой)
+- См. `docs/timeline-mode-requirements.md`, `docs/timeline-feature-analysis.md`
+
+---
+
+## 19. Crossing-детекторы (новое)
+
+Заменяет собой удалённый глобальный beat-детектор (§6) новой, настраиваемой пользователем аудио-реактивной примитивой.
+
+- Project-level массив `crossingDetectors: CrossingConfig[]` (`frontend/src/visualizer/shared/audioDefaults.ts`), по умолчанию один детектор
+- `CrossingConfig`: `label`, `freqMin`/`freqMax` (0–1 позиция в 30 октавных полосах), `threshold` (0–1, по raw-шкале `rawOctaveBands`), `hysteresis` (дед-бэнд перед сбросом), `holdFrames` (кадры удержания активного состояния)
+- Результат на кадр — `AudioData.crossings: Array<{active, level}>`, по одному элементу на детектор
+- Слой может подписаться на детектор(ы) через `crossingSources: number[]` (эффекты) — например `beatgradientmirror` (`CrossingGradientMirrorEffect`)
+- Отдельный spectrum-стиль `crossingDetector` визуализирует пороги/уровни детектора (скрыт из обычного пикера спектров)
+- Сохранённые конфигурации доступны как admin-curated пресеты через `/api/crossing-presets/*` (таблица `crossingPresets`)
+
+---
+
+## 20. Layer templates / композиции (новое)
+
+- Admin может пометить проект как `isLayerComposition` и превратить его в переиспользуемый **layer template** (`POST /api/layer-templates/from-project/:projectId`)
+- Шаблоны хранятся в таблице `layerTemplates` (name, sourceProjectId, layers JSON, thumbnailPath) и доступны всем пользователям как стартовые наборы слоёв при добавлении слоя в Sidebar (§2.2)
+- Управление (создание/удаление) — admin-only; чтение — публичное (`optionalAuth`)
+
+---
+
+## 21. 3D effect layers (`layerType: '3d'`) — диагностический прототип
+
+WebGL/three.js слой, отдельный от 2D-эффектов; используется, чтобы прощупать, стоит ли развивать 3D-рендеринг дальше (см. `CLAUDE.md` → "Adding a new 3D effect").
+
+**5 зарегистрированных сцен** (`frontend/src/visualizer/threeDEffects/registry.ts`):
+
+| ID | Название |
+|---|---|
+| `orbitgrid` (по умолчанию) | Orbit Grid (3D) |
+| `tunnel` | Frequency Tunnel (3D) |
+| `lasermaze` | Laser Maze Grid (3D) |
+| `cymaticplate` | Cymatic Plate (3D) |
+| `laserrays` | Laser Rays (3D) |
+
+Живёт в `frontend/`, а не в `shared/` — зависит от `three`, у бэкенда нет причин это грузить даже гипотетически (в отличие от 2D-эффектов). Не валидируется и не перечисляется через `/api/config`.
+
+---
+
+*Документ обновлён 2026-07-12 на основе анализа кода. При изменении функционала — обновлять здесь.*

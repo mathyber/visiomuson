@@ -10,6 +10,7 @@
 
 - Per-user media quota includes:
   - project media (`audio`, uploaded images, project thumbnails)
+  - custom fonts uploaded by the user (private, per-user font library)
 - Quota is configured by admin in `Admin -> Storage Policy` (API: `GET/PUT/POST rollback /api/admin/storage-policy`).
 - ENV cap for maximum value: `MAX_STORAGE_BYTES_PER_USER`.
 - User-facing visibility:
