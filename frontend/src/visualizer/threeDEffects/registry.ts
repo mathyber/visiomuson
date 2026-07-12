@@ -2,6 +2,7 @@ import type { ParamSchema } from '@shared/effects/definitions.js';
 import { orbitGridDefinition } from './OrbitGridScene.js';
 import { frequencyTunnelDefinition } from './FrequencyTunnelScene.js';
 import { laserMazeGridDefinition } from './LaserMazeGridScene.js';
+import { cymaticPlateDefinition } from './CymaticPlateScene.js';
 import type { ThreeDEffectDefinition } from './BaseThreeDScene.js';
 
 export type { ThreeDEffectDefinition } from './BaseThreeDScene.js';
@@ -27,6 +28,7 @@ export const THREE_D_REGISTRY = reg({
   orbitgrid: orbitGridDefinition,
   tunnel: frequencyTunnelDefinition,
   lasermaze: laserMazeGridDefinition,
+  cymaticplate: cymaticPlateDefinition,
 });
 
 export type ThreeDEffectName = keyof typeof THREE_D_REGISTRY;
