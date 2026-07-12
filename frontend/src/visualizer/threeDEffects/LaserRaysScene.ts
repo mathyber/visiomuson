@@ -410,17 +410,27 @@ export class LaserRaysScene extends BaseThreeDScene {
       // "Shining at the observer": worldDir.z close to ±1 means this beam runs nearly parallel to
       // the view axis, where the open-ended tube alone would foreshorten to nothing — a billboarded
       // glare at whichever tip sits closer to the camera sells the beam as coming straight at you.
-      const flareAlign = Math.pow(Math.abs(worldDir.z), 4);
+      // Deliberately uses `clip.tMin`/`clip.tMax` (the exact, un-padded frustum bounds), not the
+      // padded `tMin`/`tMax` used for the tube's own geometry above — for beams aligned closely
+      // enough with the view axis to trigger a strong flare, that padding is exactly what pushed
+      // the near tip past the camera's actual near-clip plane (sometimes fully behind it),
+      // leaving the single most eye-catching flares silently unrendered.
+      const flareAlign = Math.pow(Math.abs(worldDir.z), 2.5);
       if (flareAlign > 0.002 && flareIntensity > 0.001) {
-        const worldStartZ = worldBase.z + tMin * worldDir.z;
-        const worldEndZ = worldBase.z + tMax * worldDir.z;
+        const clipSpan = clip.tMax - clip.tMin;
+        // Pull 3% in from the true frustum edge for float-precision headroom, same idea as the
+        // padding above but inward instead of outward.
+        const safeTMin = clip.tMin + clipSpan * 0.03;
+        const safeTMax = clip.tMax - clipSpan * 0.03;
+        const worldStartZ = worldBase.z + safeTMin * worldDir.z;
+        const worldEndZ = worldBase.z + safeTMax * worldDir.z;
         const nearIsStart = worldStartZ > worldEndZ;
-        const worldNear = worldBase.clone().addScaledVector(worldDir, nearIsStart ? tMin : tMax);
-        const depthFromCamera = Math.max(0.05, camera.position.z - worldNear.z);
+        const worldNear = worldBase.clone().addScaledVector(worldDir, nearIsStart ? safeTMin : safeTMax);
+        const depthFromCamera = Math.max(camera.near + 0.05, camera.position.z - worldNear.z);
 
         slot.flareMesh.position.copy(worldNear);
         slot.flareMesh.quaternion.copy(camera.quaternion);
-        const flareSize = depthFromCamera * 0.16 * tanV * (0.6 + tScale * 0.4) * (0.6 + flareAlign * 1.5);
+        const flareSize = depthFromCamera * 0.26 * tanV * (0.6 + tScale * 0.4) * (0.7 + flareAlign * 1.6);
         slot.flareMesh.scale.set(flareSize, flareSize, flareSize);
         slot.flareMesh.visible = true;
         slot.flareColor.set(color);
