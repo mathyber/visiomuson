@@ -28,7 +28,7 @@ import {
   test3dStateNeedsRebuild,
   type Test3dLayerState,
 } from './test3dLayer.js';
-import { DEFAULT_THREE_D_EFFECT, getThreeDEffectDefaults, getThreeDSceneKind, type ThreeDEffectName } from '@shared/threeD/registry.js';
+import { DEFAULT_THREE_D_EFFECT, getThreeDEffectDefaults, type ThreeDEffectName } from './threeDEffects/registry.js';
 
 export class VisualizerEngine {
   private canvas: HTMLCanvasElement;
@@ -217,12 +217,11 @@ export class VisualizerEngine {
       return null;
     }
     const effectName = (layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName;
-    const sceneKind = getThreeDSceneKind(effectName);
     const params = { ...getThreeDEffectDefaults(effectName), ...layer.threeDParams };
     let state = this.test3dStates.get(layer.id);
-    if (!state || test3dStateNeedsRebuild(state, sceneKind, params)) {
+    if (!state || test3dStateNeedsRebuild(state, effectName, params)) {
       if (state) disposeTest3dLayerState(state);
-      state = buildTest3dLayerState(this.threeModule, sceneKind, w, h, params);
+      state = buildTest3dLayerState(this.threeModule, effectName, w, h, params);
       this.test3dStates.set(layer.id, state);
     }
     const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0

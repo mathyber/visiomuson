@@ -1,7 +1,7 @@
 import type { EffectTransform } from '../visualizer/transform.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
-import type { ThreeDEffectName } from '@shared/threeD/registry.js';
+import type { ThreeDEffectName } from '../visualizer/threeDEffects/registry.js';
 import type { SpectrumCommonSettings } from '@shared/spectrum/common.js';
 import type { LayerTimeSegment, LayerWarpData, ShapeKind, ShapeLayerData, SubtitleCue } from '@shared/renderUtils.js';
 
@@ -142,7 +142,7 @@ function withQuery(path: string, params: Record<string, string | number | null |
 
 export const api = {
   config: {
-    get: () => request<{ palettes: Record<string, string[]>; effects: string[]; spectrumStyles: string[] }>('/api/config'),
+    get: () => request<{ palettes: Record<string, string[]> }>('/api/config'),
   },
   auth: {
     register: (email: string, password: string) =>

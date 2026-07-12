@@ -43,7 +43,7 @@ import {
 import { createDefaultSpectrumLayer, createLayerByType, isUntouchedDefaultLayerSet, type LayerKind } from './layers/layerFactories.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
-import type { ThreeDEffectName } from '@shared/threeD/registry.js';
+import type { ThreeDEffectName } from './visualizer/threeDEffects/registry.js';
 import { createRandomLayerSet } from './layers/randomizeLayers.js';
 import Modal from './components/Modal.js';
 import DangerConfirmContent from './components/DangerConfirmContent.js';

@@ -35,7 +35,7 @@ import {
   test3dStateNeedsRebuild,
   type Test3dLayerState,
 } from '../visualizer/test3dLayer.js';
-import { DEFAULT_THREE_D_EFFECT, getThreeDEffectDefaults, getThreeDSceneKind, type ThreeDEffectName } from '@shared/threeD/registry.js';
+import { DEFAULT_THREE_D_EFFECT, getThreeDEffectDefaults, type ThreeDEffectName } from '../visualizer/threeDEffects/registry.js';
 import {
   toRgba,
   trailAlpha,
@@ -212,12 +212,11 @@ async function ensureTest3dReady(currentLayers: Layer[]): Promise<void> {
 function getTest3dCanvas(layer: Layer, w: number, h: number, audioData: AudioData | null, currentTimeSec: number): OffscreenCanvas | null {
   if (!threeModule) return null;
   const effectName = (layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName;
-  const sceneKind = getThreeDSceneKind(effectName);
   const params = { ...getThreeDEffectDefaults(effectName), ...layer.threeDParams };
   let state = test3dStates.get(layer.id);
-  if (!state || test3dStateNeedsRebuild(state, sceneKind, params)) {
+  if (!state || test3dStateNeedsRebuild(state, effectName, params)) {
     if (state) disposeTest3dLayerState(state);
-    state = buildTest3dLayerState(threeModule, sceneKind, w, h, params);
+    state = buildTest3dLayerState(threeModule, effectName, w, h, params);
     test3dStates.set(layer.id, state);
   }
   const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0

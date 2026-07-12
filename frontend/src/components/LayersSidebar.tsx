@@ -18,7 +18,7 @@ import {
   THREE_D_REGISTRY,
   threeDEffectNames,
   type ThreeDEffectName,
-} from '@shared/threeD/registry.js';
+} from '../visualizer/threeDEffects/registry.js';
 import type { Bias, EffectLayerPreviewData } from './Sidebar.js';
 import type { ThreeDEffectPreviewData } from './threeDPreviewData.js';
 import LayersListSection from './layersSidebar/LayersListSection.js';

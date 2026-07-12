@@ -12,7 +12,7 @@ import type { TranslationKey } from '../../i18n/index.js';
 import type { EffectLayerPreviewData } from '../Sidebar.js';
 import type { SpectrumStylePreviewData } from '../SpectrumPickerModal.js';
 import type { ThreeDEffectPreviewData } from '../threeDPreviewData.js';
-import { DEFAULT_THREE_D_EFFECT } from '@shared/threeD/registry.js';
+import { DEFAULT_THREE_D_EFFECT } from '../../visualizer/threeDEffects/registry.js';
 
 type Translate = (key: TranslationKey) => string;
 

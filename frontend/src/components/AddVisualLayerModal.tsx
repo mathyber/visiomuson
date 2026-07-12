@@ -8,7 +8,7 @@ import {
   type EffectName,
 } from '@shared/effects/registry.js';
 import { createSpectrumRenderer, spectrumStylesForPicker, type SpectrumStyle } from '@shared/spectrum/registry.js';
-import { threeDEffectNames, type ThreeDEffectName } from '@shared/threeD/registry.js';
+import { threeDEffectNames, type ThreeDEffectName } from '../visualizer/threeDEffects/registry.js';
 import { useT } from '../i18n/index.js';
 import type { EffectLayerPreviewData } from './Sidebar.js';
 import type { SpectrumStylePreviewData } from './SpectrumPickerModal.js';

@@ -1,7 +1,7 @@
 import type { AudioData } from '@shared/audioData.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import type { PreviewRenderer } from '../components/VisualPickerPreviewCanvas.js';
-import { getThreeDEffectDefaults, getThreeDSceneKind, type ThreeDEffectName } from '@shared/threeD/registry.js';
+import { getThreeDEffectDefaults, type ThreeDEffectName } from './threeDEffects/registry.js';
 import {
   loadThreeModule,
   buildTest3dLayerState,
@@ -29,11 +29,10 @@ export class ThreeDPreviewRenderer implements PreviewRenderer {
       }
       return;
     }
-    const sceneKind = getThreeDSceneKind(this.effectName);
     const resolved = { ...getThreeDEffectDefaults(this.effectName), ...params };
-    if (!this.state || test3dStateNeedsRebuild(this.state, sceneKind, resolved)) {
+    if (!this.state || test3dStateNeedsRebuild(this.state, this.effectName, resolved)) {
       if (this.state) disposeTest3dLayerState(this.state);
-      this.state = buildTest3dLayerState(this.threeModule, sceneKind, width, height, resolved);
+      this.state = buildTest3dLayerState(this.threeModule, this.effectName, width, height, resolved);
     }
     const canvas = renderTest3dLayer(this.state, width, height, this.elapsedSec, data, palette, resolved);
     (ctx as unknown as CanvasRenderingContext2D).drawImage(canvas, 0, 0, width, height);

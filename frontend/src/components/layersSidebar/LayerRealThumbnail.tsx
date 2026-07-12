@@ -25,7 +25,7 @@ import {
   getThreeDEffectDefaults,
   THREE_D_REGISTRY,
   type ThreeDEffectName,
-} from '@shared/threeD/registry.js';
+} from '../../visualizer/threeDEffects/registry.js';
 import { ThreeDPreviewRenderer } from '../../visualizer/threeDPreviewRenderer.js';
 import {
   applyImageShapeClip,
