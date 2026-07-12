@@ -8,7 +8,7 @@
 
 **Visiomuson** — веб-приложение для создания аудиореактивной визуализации и экспорта видеороликов. Пользователь загружает аудиофайл (или использует микрофон/экранный звук), добавляет слои (эффекты, изображения, текст, фигуры), настраивает внешний вид и экспортирует результат как видео.
 
-Технически это — **SPA + Fastify API**, с тремя независимыми контекстами рендеринга, которые должны давать идентичный визуальный результат.
+Технически это — **SPA + Fastify API**, с двумя независимыми контекстами рендеринга, которые должны давать идентичный визуальный результат.
 
 ---
 
@@ -18,7 +18,7 @@
 |---|---|
 | Frontend | React 19 + TypeScript, Vite |
 | Backend | Node.js, Fastify, SQLite (Drizzle ORM) |
-| Shared | Эффекты и аудиоанализ — общий код для frontend и backend |
+| Effects/spectrum/audio-analysis | `frontend/src/visualizer/shared/` — frontend-internal, backend не использует |
 
 ---
 
@@ -40,21 +40,22 @@ musiclights/
 │   ├── pages/                     # Страницы роутера (`/app` — `app/tabs.ts`: projects, my-audio, renders, profile; `/admin` — отдельно)
 │   ├── visualizer/
 │   │   ├── VisualizerEngine.ts    # RAF рендеринг (main thread)
-│   │   └── fontLoader.ts          # Ленивая загрузка шрифтов
+│   │   ├── fontLoader.ts          # Ленивая загрузка шрифтов
+│   │   ├── threeDEffects/         # WebGL 3D-эффекты (layerType: '3d'), диагностический прототип
+│   │   └── shared/                # Эффекты/спектры/аудио-утилиты — frontend-internal, бэкенд не использует
+│   │       ├── effects/
+│   │       │   ├── registry.ts    # Единый реестр всех эффектов
+│   │       │   ├── BaseEffect.ts  # Базовый класс эффекта
+│   │       │   └── *.ts           # конкретные эффекты из общего реестра
+│   │       ├── spectrum/          # Реестр spectrum-рендереров, тем же паттерном
+│   │       ├── audioAnalysis.ts   # FFT, beat detection
+│   │       └── audioData.ts       # Интерфейс AudioData (40+ полей)
 │   └── public/fonts/              # Встроенные .woff2 файлы
 │
-├── backend/src/
-│   ├── index.ts                   # Fastify, регистрация роутов
-│   ├── auth/                      # JWT, хэши паролей, верификация email
-│   ├── projects/                  # CRUD проектов
-│
-└── shared/
-    ├── effects/
-    │   ├── registry.ts            # Единый реестр всех эффектов
-    │   ├── BaseEffect.ts          # Базовый класс эффекта
-    │   └── *.ts                   # конкретные эффекты из общего реестра
-    ├── audioAnalysis.ts           # FFT, beat detection (используется и фронтом и сервером)
-    └── audioData.ts               # Интерфейс AudioData (40+ полей)
+└── backend/src/
+    ├── index.ts                   # Fastify, регистрация роутов
+    ├── auth/                      # JWT, хэши паролей, верификация email
+    └── projects/                  # CRUD проектов
 ```
 
 ---
@@ -121,7 +122,7 @@ Frontend проксирует `/api/*` на `:43119` через Vite proxy.
    - не использует preflight как жёсткий стоп: это advisory-подсказка до отправки запроса
 
 2. **Backend**
-   - если в export заданы `От` / `До`, сначала нормализует диапазон через `shared/renderRange.ts`, затем считает preflight и итоговую длительность уже по выбранному куску
+   - если в export заданы `От` / `До`, сначала нормализует диапазон через `frontend/src/visualizer/shared/renderRange.ts`, затем считает preflight и итоговую длительность уже по выбранному куску
 
 ### Где лежит логика
 
@@ -211,13 +212,13 @@ if (l.layerType === 'text') {
 
 ## Система эффектов
 
-**Единственный источник правды:** `shared/effects/registry.ts`
+**Единственный источник правды:** `frontend/src/visualizer/shared/effects/registry.ts`
 
 Чтобы добавить новый эффект, достаточно:
-1. Создать `shared/effects/MyEffect.ts` (наследник `BaseEffect`)
+1. Создать `frontend/src/visualizer/shared/effects/MyEffect.ts` (наследник `BaseEffect`)
 2. Добавить одну запись в `EFFECT_REGISTRY` в `registry.ts`
 
-Всё остальное (типы, UI, backend-валидация, список в `/api/config`) вытекает автоматически.
+Всё остальное (тип `EffectName`, UI-пикер) вытекает автоматически. Бэкенд про эффекты не знает вообще: `/api/config` отдаёт только палитры, никакой серверной валидации `layer.effect` нет — см. "`shared/` живёт внутри `frontend/`" в CLAUDE.md.
 
 **Типы эффектов:**
 
@@ -229,7 +230,7 @@ if (l.layerType === 'text') {
 
 ## AudioData — что приходит в эффект
 
-Общий интерфейс из `shared/audioData.ts`. ~40 полей, ключевые:
+Общий интерфейс из `frontend/src/visualizer/shared/audioData.ts`. ~40 полей, ключевые:
 
 ```
 frequencies[...]   — FFT по bin-ам, 0–1; сырой спектр
@@ -330,7 +331,7 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 ### Прочее
 
-`GET /api/config` — список палитр и эффектов
+`GET /api/config` — список палитр (эффекты/спектр-стили фронтенд читает из своего бандла напрямую, в ответе их больше нет)
 `GET /api/health` — `{ ok: true }`
 
 ---
@@ -354,7 +355,7 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 **Выглядит как:** нарушение DRY, потенциальный рассинхрон.
 
-**Причина:** Canvas API в этих контекстах принципиально разные (`CanvasRenderingContext2D` / `OffscreenCanvasRenderingContext2D` / `SKRSContext2D`). Полная абстракция над всеми тремя привела бы к сложной фабрике или огромному количеству conditional code. Текущее решение — явный код в каждом контексте с минимальным shared кодом в `shared/renderUtils.ts`.
+**Причина:** Canvas API в этих контекстах принципиально разные (`CanvasRenderingContext2D` / `OffscreenCanvasRenderingContext2D` / `SKRSContext2D`). Полная абстракция над всеми тремя привела бы к сложной фабрике или огромному количеству conditional code. Текущее решение — явный код в каждом контексте с минимальным shared кодом в `frontend/src/visualizer/shared/renderUtils.ts`.
 
 **Риск:** при изменении логики рендеринга нужно синхронизировать вручную. Если в одном контексте появился фикс, в остальных его тоже надо применить.
 
@@ -417,7 +418,7 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 - Регистрация / вход / верификация email / сброс пароля / удаление аккаунта
 - Слои: `effect`, `image`, `text`, `shape`, `spectrum` — с трансформами, crop, blend mode (где применимо)
-- В реестре **16** эффектов (`shared/effects/registry.ts`); для обычного пользователя в пикере **13** (без `adminOnly`: `testeffect`, `audiofields`, `renderdiagnostics`); 6 встроенных палитр + custom palette
+- В реестре **16** эффектов (`frontend/src/visualizer/shared/effects/registry.ts`); для обычного пользователя в пикере **13** (без `adminOnly`: `testeffect`, `audiofields`, `renderdiagnostics`); 6 встроенных палитр + custom palette
 - 4 темы UI, 2 языка (EN/RU, ~540 ключей в `i18n/index.tsx`)
 - Undo/Redo (50 шагов), autosave, drag-and-drop сортировка слоёв
 - Hotkeys: Space, F, R, Ctrl+Z, Ctrl+S

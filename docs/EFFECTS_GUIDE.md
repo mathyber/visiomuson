@@ -1,23 +1,23 @@
 ?# Гайд по эффектам и спектрам
 
-Эффекты и спектры реализуются в `shared/` и используются во всех средах рендера:
+Эффекты и спектры реализуются в `frontend/src/visualizer/shared/` и используются во всех средах рендера:
 
 - live preview: `frontend/src/visualizer/VisualizerEngine.ts`
 - export/recording worker: `frontend/src/offline/OfflineRenderWorker.ts`
 
 
-- `shared/effects/*` и `shared/effects/registry.ts` для `layerType: 'effect'`
-- `shared/spectrum/*` и `shared/spectrum/registry.ts` для `layerType: 'spectrum'`
+- `frontend/src/visualizer/shared/effects/*` и `frontend/src/visualizer/shared/effects/registry.ts` для `layerType: 'effect'`
+- `frontend/src/visualizer/shared/spectrum/*` и `frontend/src/visualizer/shared/spectrum/registry.ts` для `layerType: 'spectrum'`
 
 ## Что Называется Эффектом, Спектром И Пресетом
 
 В проекте есть три разных вида работы, которые нельзя смешивать.
 
-**Новый effect** — отдельная аудио-реактивная визуальная сцена или образ. Он живёт в `shared/effects/MyEffect.ts`, регистрируется в `EFFECT_REGISTRY` и выбирается в слое `layerType: 'effect'`.
+**Новый effect** — отдельная аудио-реактивная визуальная сцена или образ. Он живёт в `frontend/src/visualizer/shared/effects/MyEffect.ts`, регистрируется в `EFFECT_REGISTRY` и выбирается в слое `layerType: 'effect'`.
 
 Примеры: `heartpulse`, `fire`, `colorsmoke`, `hypnovortex`, `neonorbital`.
 
-**Новый spectrum renderer** — новая TypeScript-реализация отрисовки частотного спектра. Это именно новый `.ts` файл в `shared/spectrum/` с классом renderer-а и собственной `SpectrumDefinition`, а не набор настроек для существующего Studio Spectrum. Он регистрируется в `SPECTRUM_REGISTRY` и выбирается в слое `layerType: 'spectrum'`.
+**Новый spectrum renderer** — новая TypeScript-реализация отрисовки частотного спектра. Это именно новый `.ts` файл в `frontend/src/visualizer/shared/spectrum/` с классом renderer-а и собственной `SpectrumDefinition`, а не набор настроек для существующего Studio Spectrum. Он регистрируется в `SPECTRUM_REGISTRY` и выбирается в слое `layerType: 'spectrum'`.
 
 Примеры базовых renderer-ов: `bars`, `circular`, `studio`.
 
@@ -63,7 +63,7 @@ type EffectLayer = {
 
 ## AudioData
 
-Каждый `draw()` и `tick()` получает `AudioData` (актуальное определение — `shared/audioData.ts`).
+Каждый `draw()` и `tick()` получает `AudioData` (актуальное определение — `frontend/src/visualizer/shared/audioData.ts`).
 
 ```ts
 interface AudioData {
@@ -131,7 +131,7 @@ interface AudioData {
 
 Основной способ дать эффекту дискретный аудио-триггер ("удар") — не отдельное поле `AudioData`, а project-level список детекторов.
 
-`CrossingConfig` (`shared/audioDefaults.ts`):
+`CrossingConfig` (`frontend/src/visualizer/shared/audioDefaults.ts`):
 
 ```ts
 interface CrossingConfig {
@@ -144,7 +144,7 @@ interface CrossingConfig {
 }
 ```
 
-Список детекторов настраивается один раз на проект (не на слой). За кадр `shared/audioAnalysis.ts` считает по каждому детектору `{ active, level }` (schmitt-триггер с hold; `level` — сырой максимум в зоне, без сглаживания) и кладёт результат в `AudioData.crossings[]`.
+Список детекторов настраивается один раз на проект (не на слой). За кадр `frontend/src/visualizer/shared/audioAnalysis.ts` считает по каждому детектору `{ active, level }` (schmitt-триггер с hold; `level` — сырой максимум в зоне, без сглаживания) и кладёт результат в `AudioData.crossings[]`.
 
 Слой выбирает, каким детектором(-ами) реагировать, через `layer.crossingSources: number[]` (пусто = детектор 0). Движок (`VisualizerEngine.ts`) прокидывает это в `effectParams.crossingSources`, а эффект внутри `draw()`/`tick()` вызывает:
 
@@ -154,13 +154,13 @@ import { resolveCrossings } from '../renderUtils.js';
 const { active, level } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
 ```
 
-Реальный пример — `shared/effects/HeartPulseEffect.ts:210`. Если у слоя выбрано несколько детекторов, `resolveCrossings` агрегирует их через `active = OR`, `level = max`.
+Реальный пример — `frontend/src/visualizer/shared/effects/HeartPulseEffect.ts:210`. Если у слоя выбрано несколько детекторов, `resolveCrossings` агрегирует их через `active = OR`, `level = max`.
 
 `level` — мгновенный сырой уровень зоны детектора (может дрожать по кадрам). Если нужна плавная непрерывная модуляция, сглаживай `level` самостоятельно внутри эффекта (как `energySmoothed` в `audioAnalysis.ts`).
 
 ## Общие Настройки Спектра
 
-Общие настройки спектральной обработки описаны в `shared/spectrum/common.ts`:
+Общие настройки спектральной обработки описаны в `frontend/src/visualizer/shared/spectrum/common.ts`:
 
 ```ts
 type SpectrumCommonSettings = {
@@ -181,7 +181,7 @@ type SpectrumCommonSettings = {
 
 ## Новый Effect
 
-Создай файл `shared/effects/MyEffect.ts`.
+Создай файл `frontend/src/visualizer/shared/effects/MyEffect.ts`.
 
 ```ts
 import { BaseEffect, type EffectParams } from './BaseEffect.js';
@@ -227,7 +227,7 @@ export const myEffectDefinition = {
 } satisfies EffectDefinition;
 ```
 
-Зарегистрируй definition в `shared/effects/registry.ts`:
+Зарегистрируй definition в `frontend/src/visualizer/shared/effects/registry.ts`:
 
 ```ts
 import { myEffectDefinition } from './MyEffect.js';
@@ -242,21 +242,21 @@ export const EFFECT_REGISTRY = reg({
 
 - тип `EffectName`;
 - создание instance через `createEffectInstance`;
-- список эффектов в `/api/config`;
-- серверная валидация;
 - picker в UI, включая группировку по `category`;
 - передача `effectParams` во все render-контексты.
+
+(Бэкенд про эффекты не знает — `/api/config` отдаёт только палитры, серверной валидации `layer.effect` нет.)
 
 Чеклист:
 
 ```txt
-[ ] shared/effects/MyEffect.ts
-[ ] shared/effects/registry.ts
+[ ] frontend/src/visualizer/shared/effects/MyEffect.ts
+[ ] frontend/src/visualizer/shared/effects/registry.ts
 ```
 
 ### Категория В Picker UI
 
-`category` в definition определяет, в какую секцию попадёт эффект в модалке выбора (`EffectPickerModal` → `VisualPickerModal`). Значения (`EffectCategory` в `shared/effects/definitions.ts`):
+`category` в definition определяет, в какую секцию попадёт эффект в модалке выбора (`EffectPickerModal` → `VisualPickerModal`). Значения (`EffectCategory` в `frontend/src/visualizer/shared/effects/definitions.ts`):
 
 - `spectrum` — базовая визуализация спектра/сигнала;
 - `geometry` — геометрические паттерны, фигуры, ленты, орбиты;
@@ -266,7 +266,7 @@ export const EFFECT_REGISTRY = reg({
 - `perspective` — псевдо-3D/варп-сцены с полётом камеры;
 - `overlay` — постпроцесс-оверлеи поверх остальной композиции (glitch и т.п.), не самостоятельная сцена.
 
-Порядок и подписи секций — в `EFFECT_CATEGORY_ORDER` / `EFFECT_CATEGORY_LABELS` (`shared/effects/registry.ts`). Поле необязательное: без `category` эффект всё равно попадёт в picker, но окажется в безымянной секции в конце списка — на новых эффектах категорию лучше проставлять сразу.
+Порядок и подписи секций — в `EFFECT_CATEGORY_ORDER` / `EFFECT_CATEGORY_LABELS` (`frontend/src/visualizer/shared/effects/registry.ts`). Поле необязательное: без `category` эффект всё равно попадёт в picker, но окажется в безымянной секции в конце списка — на новых эффектах категорию лучше проставлять сразу.
 
 `adminOnly` эффекты (`testeffect`, `audiofields`, `renderdiagnostics`) в группировку по категориям не участвуют — они всегда уходят в отдельную секцию администратора, `category` им не нужен.
 
@@ -305,16 +305,90 @@ export const myEffectDefinition = {
 Чеклист остаётся тем же:
 
 ```txt
-[ ] shared/effects/MyEffect.ts
-[ ] shared/effects/registry.ts
+[ ] frontend/src/visualizer/shared/effects/MyEffect.ts
+[ ] frontend/src/visualizer/shared/effects/registry.ts
 ```
 
+## Новый 3D Effect
+
+`layerType: '3d'` — WebGL/three.js-аналог обычного effect-а, всё ещё диагностический прототип (см. CLAUDE.md), но добавляется тем же способом: один новый файл + одна строка в реестре.
+
+Живёт отдельно от `frontend/src/visualizer/shared/` (в `frontend/src/visualizer/threeDEffects/`), потому что зависит от `three` — хотя после переноса `shared/` в `frontend/` (см. CLAUDE.md) бэкенд теперь в принципе не видит ни 2D, ни 3D эффекты.
+
+Создай файл `frontend/src/visualizer/threeDEffects/MyScene.ts`.
+
+```ts
+import type * as ThreeNS from 'three';
+import type { AudioData } from '@shared/audioData.js';
+import { BaseThreeDScene, type ThreeDEffectDefinition, type ThreeDEffectParams } from './BaseThreeDScene.js';
+
+export class MyScene extends BaseThreeDScene {
+  readonly name = 'My Scene';
+
+  private mesh!: ThreeNS.Mesh;
+  private material!: ThreeNS.MeshStandardMaterial;
+
+  build(scene: ThreeNS.Scene, camera: ThreeNS.PerspectiveCamera, THREE: typeof ThreeNS, params: ThreeDEffectParams): void {
+    camera.position.set(0, 0, 6);
+    this.material = new THREE.MeshStandardMaterial({ metalness: 0.3, roughness: 0.4 });
+    this.mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1.4, 1), this.material);
+    scene.add(this.mesh);
+  }
+
+  update(camera: ThreeNS.PerspectiveCamera, timeSec: number, audioData: AudioData | null, palette: string[]): void {
+    this.material.color.set(palette[0] ?? '#4fc3f7');
+    this.mesh.rotation.y = timeSec * 0.5;
+    this.mesh.scale.setScalar(1 + (audioData?.bass ?? 0) * 0.4);
+  }
+
+  dispose(): void {
+    this.mesh.geometry.dispose();
+    this.material.dispose();
+  }
+}
+
+export const mySceneDefinition: ThreeDEffectDefinition = {
+  ctor: MyScene,
+  icon: '◆',
+  label: { en: 'My Scene (3D)', ru: 'Моя сцена (3D)' },
+  audioBias: { bassBoost: 1.0, trebleBoost: 0.8, speed: 1.0 },
+  params: {},
+};
+```
+
+Зарегистрируй definition в `frontend/src/visualizer/threeDEffects/registry.ts`:
+
+```ts
+import { mySceneDefinition } from './MyScene.js';
+
+export const THREE_D_REGISTRY = reg({
+  // ...
+  myscene: mySceneDefinition,
+});
+```
+
+После этого автоматически работают:
+
+- тип `ThreeDEffectName`;
+- picker в UI (модалка "Add Visual Layer", вместе с effect/spectrum, но технически отдельный `layerType: '3d'`);
+- живое превью карточки в picker-е и превью в шапке редактора слоя (`ThreeDPreviewRenderer`);
+- живой рендер (`VisualizerEngine.ts`) и локальный экспорт/запись (`OfflineRenderWorker.ts`);
+- покраска через палитру слоя (`layer.palette`/`customPalette`), включая проектный "заменить цвет везде" (`layerColorRemap.ts`), если в `params` есть поля `type: 'color'`.
+
+`build()` вызывается один раз при создании/пересборке сцены — создавай там геометрию/материалы/светильники и настраивай камеру. `update()` вызывается каждый кадр — `timeSec` это прошедшее время аудио/превью (не wall-clock), поэтому движение должно быть чистой функцией от него и `audioData`, иначе превью/запись/экспорт разойдутся. Если параметр меняет структуру сцены (например количество объектов), переопредели `needsRebuild(params)` — иначе движок просто вызовет `update()` с новыми `params`, ничего не пересоздавая. Пример — `frontend/src/visualizer/threeDEffects/OrbitGridScene.ts`.
+
+Чеклист:
+
+```txt
+[ ] frontend/src/visualizer/threeDEffects/MyScene.ts
+[ ] frontend/src/visualizer/threeDEffects/registry.ts
+```
 
 ## Новый Spectrum Renderer
 
 Новый renderer нужен, когда существующий `StudioSpectrum` не может выразить требуемую геометрию или алгоритм.
 
-Создай файл `shared/spectrum/MySpectrum.ts`.
+Создай файл `frontend/src/visualizer/shared/spectrum/MySpectrum.ts`.
 
 ```ts
 import { BaseSpectrumRenderer, type SpectrumParams } from './BaseSpectrumRenderer.js';
@@ -373,7 +447,7 @@ export const mySpectrumDefinition = {
 } satisfies SpectrumDefinition;
 ```
 
-Зарегистрируй renderer в `shared/spectrum/registry.ts`:
+Зарегистрируй renderer в `frontend/src/visualizer/shared/spectrum/registry.ts`:
 
 ```ts
 import { mySpectrumDefinition } from './MySpectrum.js';
@@ -389,22 +463,23 @@ export const SPECTRUM_REGISTRY = reg({
 - тип `SpectrumStyle`;
 - список `spectrumStyles`;
 - picker спектров;
-- `/api/config`;
-- `renderSpectrum(...)` во frontend, workers и backend;
+- `renderSpectrum(...)` во всех фронтендных render-контекстах (preview, local export/recording);
 - UI для `spectrumCommon` и `spectrumParams`.
+
+(Бэкенд про спектры не знает — `/api/config` отдаёт только палитры.)
 
 Чеклист:
 
 ```txt
-[ ] shared/spectrum/MySpectrum.ts
-[ ] shared/spectrum/registry.ts
+[ ] frontend/src/visualizer/shared/spectrum/MySpectrum.ts
+[ ] frontend/src/visualizer/shared/spectrum/registry.ts
 ```
 
 Новый renderer получает данные уже после `spectrumCommon` preprocessing. Не читай из `params` общие поля `floorCut`, `power`, `amplitude`. `amplitude` передаётся renderer-у как служебный масштаб `__amplitudeScale`, если renderer использует эту договорённость.
 
 ## Новый Spectrum Preset
 
-Preset нужен, когда реализация уже есть, а отличается только набор настроек. Это не новый renderer и не новый файл в `shared/spectrum/`.
+Preset нужен, когда реализация уже есть, а отличается только набор настроек. Это не новый renderer и не новый файл в `frontend/src/visualizer/shared/spectrum/`.
 
 Обычный путь для администратора:
 
@@ -454,10 +529,10 @@ radialLineSpectrum: {
 Чеклист:
 
 ```txt
-[ ] shared/spectrum/registry.ts
+[ ] frontend/src/visualizer/shared/spectrum/registry.ts
 ```
 
-Если ты просто фиксируешь настройки `StudioSpectrum` как отдельный пункт выбора, не создавай `shared/spectrum/MySpectrum.ts`.
+Если ты просто фиксируешь настройки `StudioSpectrum` как отдельный пункт выбора, не создавай `frontend/src/visualizer/shared/spectrum/MySpectrum.ts`.
 
 ## Параметры И Schema
 
@@ -489,7 +564,7 @@ const mode = typeof params.mode === 'string' ? params.mode : 'normal';
 
 ## Рецепты
 
-Дискретный триггер через crossing-детектор (см. раздел выше), реальный паттерн из `shared/effects/HeartPulseEffect.ts:210`:
+Дискретный триггер через crossing-детектор (см. раздел выше), реальный паттерн из `frontend/src/visualizer/shared/effects/HeartPulseEffect.ts:210`:
 
 ```ts
 const { active, level } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
@@ -499,14 +574,14 @@ this.pulse *= 0.72;
 const scale = 1 + this.pulse * level * 0.55;
 ```
 
-Цвет по тембру (`spectralCentroid`), как в `shared/spectrum/StudioSpectrum.ts:490` и `shared/effects/PrismCurtainEffect.ts:71`:
+Цвет по тембру (`spectralCentroid`), как в `frontend/src/visualizer/shared/spectrum/StudioSpectrum.ts:490` и `frontend/src/visualizer/shared/effects/PrismCurtainEffect.ts:71`:
 
 ```ts
 const hue = 240 - data.spectralCentroid * 180;
 ctx.fillStyle = `hsl(${hue}, 80%, ${5 + data.energySmoothed * 20}%)`;
 ```
 
-Пульс по узкополосному `kick`, как в `shared/effects/MandalaEffect.ts:102`:
+Пульс по узкополосному `kick`, как в `frontend/src/visualizer/shared/effects/MandalaEffect.ts:102`:
 
 ```ts
 const kick = clamp01(data.kick);
@@ -525,7 +600,7 @@ function sampleSpectrum(spectrum: Float32Array, t: number): number {
 }
 ```
 
-Джиттер по тональности/шумности (`tonalRatio`/`noiseRatio`), реальный паттерн из `shared/effects/AuroraBloom.ts`:
+Джиттер по тональности/шумности (`tonalRatio`/`noiseRatio`), реальный паттерн из `frontend/src/visualizer/shared/effects/AuroraBloom.ts`:
 
 ```ts
 const noiseRatio = Number.isFinite(data.noiseRatio) ? data.noiseRatio : 0;
@@ -533,11 +608,11 @@ const phaseJitter = noiseRatio * timbreReactivity; // timbreReactivity — но�
 r.phase += (this.rand() - 0.5) * phaseJitter * 2 * dt;
 ```
 
-Вторичный перкуссионный акцент (`snare`/`hat`) поверх основного `kick`, реальный паттерн из `shared/effects/MandalaEffect.ts`:
+Вторичный перкуссионный акцент (`snare`/`hat`) поверх основного `kick`, реальный паттерн из `frontend/src/visualizer/shared/effects/MandalaEffect.ts`:
 
 ```ts
 const secondaryPunch = p.secondaryPercussion ? clamp01(data.snare) * 0.03 + clamp01(data.hat) * 0.015 : 0;
 const baseR = maxR * (0.22 + kick * 0.06 + secondaryPunch + beat * 0.05);
 ```
 
-Живой пример части полей `AudioData`: `shared/effects/AudioFieldsDemoEffect.ts` (subBass, presence, air, spectralCentroid, spectralFlux, energySmoothed, crossings[0]). Полный readout буквально всех полей — admin-эффект `shared/effects/RenderDiagnostics.ts`, удобен, чтобы свериться, какие поля вообще существуют.
+Живой пример части полей `AudioData`: `frontend/src/visualizer/shared/effects/AudioFieldsDemoEffect.ts` (subBass, presence, air, spectralCentroid, spectralFlux, energySmoothed, crossings[0]). Полный readout буквально всех полей — admin-эффект `frontend/src/visualizer/shared/effects/RenderDiagnostics.ts`, удобен, чтобы свериться, какие поля вообще существуют.

@@ -10,10 +10,10 @@
     "noUnusedParameters": true,
     "noImplicitReturns": true,
     "skipLibCheck": true,
-    "rootDir": "..",
+    "rootDir": ".",
     "outDir": "dist",
     "sourceMap": true,
-    "paths": { "@shared/*": ["../shared/*"] }
+    "paths": { "@shared/*": ["./src/visualizer/shared/*"] }
   },
-  "include": ["src", "../shared", "vite.config.ts"]
+  "include": ["src", "vite.config.ts"]
 }

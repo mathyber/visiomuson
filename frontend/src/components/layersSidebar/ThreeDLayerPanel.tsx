@@ -10,7 +10,7 @@ import {
   getThreeDEffectDefaults,
   getThreeDEffectSchema,
   type ThreeDEffectName,
-} from '@shared/threeD/registry.js';
+} from '../../visualizer/threeDEffects/registry.js';
 import { effectUsesSpectrum, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { getSpectrumDefaults, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
 

@@ -13,7 +13,7 @@ export default defineConfig({
     exclude: ['@huggingface/transformers'],
   },
   resolve: {
-    alias: { '@shared': path.resolve(__dirname, '../shared') },
+    alias: { '@shared': path.resolve(__dirname, './src/visualizer/shared') },
   },
   server: {
     port: 43117,

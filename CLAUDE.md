@@ -37,3 +37,41 @@ Both rendering paths must stay in sync.
 "Recording" is not a separate live render path: `useRenderAndRecording.ts` captures audio only
 (`LiveAudioRecorder`, via `MediaStreamAudioDestinationNode`), then feeds it into the same
 `OfflineRenderWorker` pipeline used for regular export.
+
+## `shared/` lives inside `frontend/` now
+
+`shared/effects/`, `shared/spectrum/`, and the loose `shared/*.ts` utility files
+(`audioData.ts`, `renderUtils.ts`, `canvas.ts`, `audioAnalysis.ts`, etc.) moved to
+`frontend/src/visualizer/shared/`. The `@shared/*` import alias still resolves there
+(`frontend/tsconfig.json` + `frontend/vite.config.ts`) — only the physical path changed,
+so existing `@shared/...` imports across the codebase didn't need touching.
+
+Why: the backend never actually used any of this beyond re-exporting `effectNames`/
+`spectrumStyles` for `GET /api/config`, and nothing consumed that field (frontend builds its
+effect/spectrum pickers straight from the registries in its own bundle) — dead weight, now
+removed. Backend has zero `@shared` imports today.
+
+That said, `shared/renderUtils.ts`'s `Ctx2D` interface (`frontend/src/visualizer/shared/canvas.ts`)
+is deliberately typed to also satisfy `SKRSContext2D` (`@napi-rs/canvas`, a Node-side Skia
+canvas) — never wired up, but if server-side 2D rendering comes back, the effects/spectrum
+code itself is still portable as-is; only the backend would need its own path to this folder
+again (or a package boundary), same as before the move. This does **not** extend to the 3D
+effects below — WebGL has no Node equivalent, so that portability story doesn't apply there.
+
+## Adding a new 3D effect (`layerType: '3d'`)
+
+Diagnostic prototype (WebGL/three.js) — one new file, same shape as adding a 2D effect
+(see docs/EFFECTS_GUIDE.md "Новый Effect"), *not* the 5-place Layer-fields checklist above:
+that only applies when adding a new field to the `Layer` interface itself, and `threeDEffect`/
+`threeDParams` already exist and cover every 3D effect generically.
+
+1. Create `frontend/src/visualizer/threeDEffects/MyScene.ts` — a `BaseThreeDScene` subclass
+   (`build()`/`update()`/`dispose()`, mirrors `frontend/src/visualizer/shared/effects/BaseEffect.ts`)
+   plus its `ThreeDEffectDefinition` (icon/label/audioBias/params).
+2. Add one entry to `THREE_D_REGISTRY` in `frontend/src/visualizer/threeDEffects/registry.ts`.
+
+Picker card, layer header thumbnail, live preview, and local export/recording all pick it up
+automatically — none of them know about individual 3D effects, only the registry.
+
+Lives alongside `threeDEffects/`, not with the rest of `shared/`, because it depends on `three`,
+which the backend has no reason to load even hypothetically (unlike the 2D path above).

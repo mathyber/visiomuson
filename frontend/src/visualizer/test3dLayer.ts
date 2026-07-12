@@ -1,19 +1,24 @@
-// Diagnostic prototype for WebGL/Three.js layer types ("3d" layers, registered in shared/threeD/registry.ts).
-// Shared by both render paths (VisualizerEngine, OfflineRenderWorker) via OffscreenCanvas,
-// which both the main thread and workers support — see CLAUDE.md's "Adding new Layer fields" checklist.
-// Purpose: measure real render cost before deciding whether full 3D support is worth building.
+// Generic WebGL/Three.js runtime for "3d" layers. Scene-specific logic lives entirely in
+// frontend/src/visualizer/threeDEffects/*.ts (one class per effect, mirrors shared/effects/BaseEffect.ts) —
+// this file only owns what's common to every 3D effect: canvas/renderer/camera/base-lighting setup,
+// lazy module loading, resize, and dispatching build()/update()/dispose() to the active scene instance.
+// Shared by both render paths (VisualizerEngine, OfflineRenderWorker) and the picker preview via
+// OffscreenCanvas, which both the main thread and workers support — see CLAUDE.md's
+// "Adding new Layer fields" checklist.
+// Still a diagnostic prototype (see CLAUDE.md context) — used to test whether WebGL layers
+// are worth building out further.
 import type * as ThreeNS from 'three';
+import type { AudioData } from '@shared/audioData.js';
+import { THREE_D_REGISTRY, type ThreeDEffectName } from './threeDEffects/registry.js';
+import type { BaseThreeDScene } from './threeDEffects/BaseThreeDScene.js';
 
 export interface Test3dLayerState {
   canvas: OffscreenCanvas;
   renderer: ThreeNS.WebGLRenderer;
   scene: ThreeNS.Scene;
   camera: ThreeNS.PerspectiveCamera;
-  group: ThreeNS.Group;
-  geometry: ThreeNS.BufferGeometry;
-  materials: ThreeNS.MeshStandardMaterial[];
-  count: number;
-  geometryKind: string;
+  sceneInstance: BaseThreeDScene;
+  effectName: ThreeDEffectName;
   w: number;
   h: number;
 }
@@ -26,21 +31,12 @@ export function loadThreeModule(): Promise<typeof ThreeNS> {
   return threeModulePromise;
 }
 
-function buildGeometry(THREE: typeof ThreeNS, kind: string): ThreeNS.BufferGeometry {
-  switch (kind) {
-    case 'box': return new THREE.BoxGeometry(1, 1, 1);
-    case 'sphere': return new THREE.SphereGeometry(0.65, 24, 16);
-    case 'torus':
-    default: return new THREE.TorusGeometry(0.5, 0.22, 16, 32);
-  }
-}
-
 export function buildTest3dLayerState(
   THREE: typeof ThreeNS,
+  effectName: ThreeDEffectName,
   w: number,
   h: number,
-  count: number,
-  geometryKind: string,
+  params: Record<string, unknown>,
 ): Test3dLayerState {
   const canvas = new OffscreenCanvas(w, h);
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -51,53 +47,42 @@ export function buildTest3dLayerState(
   const camera = new THREE.PerspectiveCamera(50, w / Math.max(1, h), 0.1, 100);
   camera.position.set(0, 0, 9);
 
+  // Baseline lighting every scene gets for free; effects may add more of their own in build().
   scene.add(new THREE.AmbientLight(0xffffff, 0.6));
   const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
   dirLight.position.set(3, 5, 6);
   scene.add(dirLight);
 
-  const geometry = buildGeometry(THREE, geometryKind);
-  const group = new THREE.Group();
-  const materials: ThreeNS.MeshStandardMaterial[] = [];
-  const cols = Math.max(1, Math.ceil(Math.sqrt(count)));
-  const spacing = 1.6;
-  for (let i = 0; i < count; i++) {
-    // Each object gets its own material (vs. one shared material) so the palette
-    // can paint them individually — geometry stays shared, so this is still cheap.
-    const material = new THREE.MeshStandardMaterial({ metalness: 0.2, roughness: 0.4 });
-    materials.push(material);
-    const mesh = new THREE.Mesh(geometry, material);
-    const col = i % cols;
-    const row = Math.floor(i / cols);
-    mesh.position.set((col - (cols - 1) / 2) * spacing, (row - (cols - 1) / 2) * spacing, 0);
-    group.add(mesh);
-  }
-  scene.add(group);
+  const sceneInstance = new THREE_D_REGISTRY[effectName].ctor();
+  sceneInstance.build(scene, camera, THREE, params);
 
-  return { canvas, renderer, scene, camera, group, geometry, materials, count, geometryKind, w, h };
+  return { canvas, renderer, scene, camera, sceneInstance, effectName, w, h };
+}
+
+/** Whether the cached state must be torn down and rebuilt (effect switched, or a structural param changed) vs. just re-rendered. */
+export function test3dStateNeedsRebuild(
+  state: Test3dLayerState,
+  effectName: ThreeDEffectName,
+  params: Record<string, unknown>,
+): boolean {
+  if (state.effectName !== effectName) return true;
+  return state.sceneInstance.needsRebuild(params);
 }
 
 export function disposeTest3dLayerState(state: Test3dLayerState): void {
-  state.geometry.dispose();
-  for (const material of state.materials) material.dispose();
+  state.sceneInstance.dispose();
   state.renderer.dispose();
 }
 
-function applyPalette(materials: ThreeNS.MeshStandardMaterial[], palette: string[]): void {
-  if (palette.length === 0) return;
-  for (let i = 0; i < materials.length; i++) {
-    materials[i].color.set(palette[i % palette.length]);
-  }
-}
-
-/** Renders one frame and returns the backing canvas for `drawImage`. Rotation/scale are pure functions of time/audio for preview↔export consistency, matching the rest of the render pipeline. */
+/** Renders one frame and returns the backing canvas for `drawImage`. `timeSec` is elapsed audio/preview time so preview/recording/export stay in sync. */
 export function renderTest3dLayer(
   state: Test3dLayerState,
   w: number,
   h: number,
   timeSec: number,
-  bass: number,
+  audioData: AudioData | null,
   palette: string[],
+  params: Record<string, unknown>,
 ): OffscreenCanvas {
   if (state.w !== w || state.h !== h) {
     state.renderer.setSize(w, h, false);
@@ -106,10 +91,7 @@ export function renderTest3dLayer(
     state.w = w;
     state.h = h;
   }
-  applyPalette(state.materials, palette);
-  state.group.rotation.y = timeSec * 0.6;
-  state.group.rotation.x = timeSec * 0.35;
-  state.group.scale.setScalar(1 + bass * 0.5);
+  state.sceneInstance.update(state.camera, timeSec, audioData, palette, params);
   state.renderer.render(state.scene, state.camera);
   return state.canvas;
 }

@@ -10,7 +10,7 @@ import {
   DEFAULT_THREE_D_EFFECT,
   getThreeDEffectSchema,
   type ThreeDEffectName,
-} from '@shared/threeD/registry.js';
+} from './visualizer/threeDEffects/registry.js';
 import { DEFAULT_PALETTE, getPalette } from './visualizer/palettes.js';
 
 /** Normalize #RGB / #RRGGBB to lowercase #rrggbb, or null if not a hex color. */

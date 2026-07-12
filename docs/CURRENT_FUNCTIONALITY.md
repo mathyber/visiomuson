@@ -12,7 +12,7 @@ Visiomuson — веб-приложение для создания аудиор�
 **Стек:**
 - Frontend: React + TypeScript (Vite)
 - Backend: Fastify + SQLite
-- Shared: эффекты и утилиты, используются на клиенте и сервере
+- Эффекты/спектры/рендер-утилиты живут в `frontend/src/visualizer/shared/` (не в отдельном `shared/` пакете) — бэкенд их не использует
 
 **Контексты рендеринга (визуал должен совпадать между режимами):**
 | Контекст | Файл |
@@ -95,7 +95,7 @@ Visiomuson — веб-приложение для создания аудиор�
 - Preflight в UI носит предупредительный характер и не блокирует кнопку старта сам по себе
 
 ### 2.8 EffectPickerModal
-- Карточки эффектов из `getEffectNamesForRole(role)`: **16** имён в `GET /api/config` → `effects`; в UI для обычного пользователя **13** карточек (без `adminOnly`), для admin — все 16; анимированное превью
+- Карточки эффектов из `getEffectNamesForRole(role)` (реестр читается фронтендом напрямую, `/api/config` эффекты больше не отдаёт): **16** имён; в UI для обычного пользователя **13** карточек (без `adminOnly`), для admin — все 16; анимированное превью
 - Selector palette при создании
 - Описание каждого эффекта
 
@@ -152,7 +152,7 @@ Visiomuson — веб-приложение для создания аудиор�
 ### 3.2 Effect layer (`layerType: 'effect'`)
 | Поле | Тип |
 |---|---|
-| `effect` | EffectName (берётся из `shared/effects/registry.ts`) |
+| `effect` | EffectName (берётся из `frontend/src/visualizer/shared/effects/registry.ts`) |
 | `palette` | string |
 | `customPalette` | string[] (hex) |
 | `effectParams` | Record<string, unknown> (параметры конкретного эффекта) |

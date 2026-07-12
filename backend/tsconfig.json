@@ -7,8 +7,7 @@
     "outDir": "dist",
     "rootDir": "..",
     "esModuleInterop": true,
-    "skipLibCheck": true,
-    "paths": { "@shared/*": ["../shared/*"] }
+    "skipLibCheck": true
   },
-  "include": ["src", "../shared"]
+  "include": ["src"]
 }

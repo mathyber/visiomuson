@@ -32,9 +32,10 @@ import {
   buildTest3dLayerState,
   disposeTest3dLayerState,
   renderTest3dLayer,
+  test3dStateNeedsRebuild,
   type Test3dLayerState,
 } from '../visualizer/test3dLayer.js';
-import { DEFAULT_THREE_D_EFFECT, getThreeDEffectDefaults, type ThreeDEffectName } from '@shared/threeD/registry.js';
+import { DEFAULT_THREE_D_EFFECT, getThreeDEffectDefaults, type ThreeDEffectName } from '../visualizer/threeDEffects/registry.js';
 import {
   toRgba,
   trailAlpha,
@@ -212,18 +213,16 @@ function getTest3dCanvas(layer: Layer, w: number, h: number, audioData: AudioDat
   if (!threeModule) return null;
   const effectName = (layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName;
   const params = { ...getThreeDEffectDefaults(effectName), ...layer.threeDParams };
-  const count = Math.max(1, Math.min(500, Math.round(Number(params.count) || 50)));
-  const geometryKind = String(params.geometry ?? 'torus');
   let state = test3dStates.get(layer.id);
-  if (!state || state.count !== count || state.geometryKind !== geometryKind) {
+  if (!state || test3dStateNeedsRebuild(state, effectName, params)) {
     if (state) disposeTest3dLayerState(state);
-    state = buildTest3dLayerState(threeModule, w, h, count, geometryKind);
+    state = buildTest3dLayerState(threeModule, effectName, w, h, params);
     test3dStates.set(layer.id, state);
   }
   const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
     ? layer.customPalette
     : getPalette(layer.palette ?? 'neon');
-  return renderTest3dLayer(state, w, h, currentTimeSec, audioData?.bass ?? 0, palette);
+  return renderTest3dLayer(state, w, h, currentTimeSec, audioData, palette, params);
 }
 
 let cancelled = false;

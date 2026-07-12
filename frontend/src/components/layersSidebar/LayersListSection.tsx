@@ -4,7 +4,7 @@ import type { Layer } from '../../api/client.js';
 import type { TranslationKey } from '../../i18n/index.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
-import type { ThreeDEffectName } from '@shared/threeD/registry.js';
+import type { ThreeDEffectName } from '../../visualizer/threeDEffects/registry.js';
 import type { EffectLayerPreviewData } from '../Sidebar.js';
 import type { SpectrumStylePreviewData } from '../SpectrumPickerModal.js';
 import type { ThreeDEffectPreviewData } from '../threeDPreviewData.js';

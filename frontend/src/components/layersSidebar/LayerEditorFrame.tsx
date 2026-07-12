@@ -31,7 +31,7 @@ import {
   getThreeDEffectDefaults,
   getThreeDEffectSchema,
   type ThreeDEffectName,
-} from '@shared/threeD/registry.js';
+} from '../../visualizer/threeDEffects/registry.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 type Lang = 'ru' | 'en';

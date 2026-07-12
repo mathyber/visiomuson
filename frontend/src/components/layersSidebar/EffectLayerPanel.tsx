@@ -6,7 +6,7 @@ import AddVisualLayerModal, { effectVisualKey } from '../AddVisualLayerModal.js'
 import { EffectParamsSection, EffectSpectrumCommonSection } from './LayerDynamicSections.js';
 import { effectUsesSpectrum, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { getSpectrumDefaults, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
-import { getThreeDEffectDefaults } from '@shared/threeD/registry.js';
+import { getThreeDEffectDefaults } from '../../visualizer/threeDEffects/registry.js';
 
 interface Props {
   activeLayer: Layer;

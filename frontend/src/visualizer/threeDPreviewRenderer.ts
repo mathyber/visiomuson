@@ -1,12 +1,13 @@
 import type { AudioData } from '@shared/audioData.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import type { PreviewRenderer } from '../components/VisualPickerPreviewCanvas.js';
-import { getThreeDEffectDefaults, type ThreeDEffectName } from '@shared/threeD/registry.js';
+import { getThreeDEffectDefaults, type ThreeDEffectName } from './threeDEffects/registry.js';
 import {
   loadThreeModule,
   buildTest3dLayerState,
   disposeTest3dLayerState,
   renderTest3dLayer,
+  test3dStateNeedsRebuild,
   type Test3dLayerState,
 } from './test3dLayer.js';
 
@@ -29,13 +30,11 @@ export class ThreeDPreviewRenderer implements PreviewRenderer {
       return;
     }
     const resolved = { ...getThreeDEffectDefaults(this.effectName), ...params };
-    const count = Math.max(1, Math.min(500, Math.round(Number(resolved.count) || 50)));
-    const geometryKind = String(resolved.geometry ?? 'torus');
-    if (!this.state || this.state.count !== count || this.state.geometryKind !== geometryKind) {
+    if (!this.state || test3dStateNeedsRebuild(this.state, this.effectName, resolved)) {
       if (this.state) disposeTest3dLayerState(this.state);
-      this.state = buildTest3dLayerState(this.threeModule, width, height, count, geometryKind);
+      this.state = buildTest3dLayerState(this.threeModule, this.effectName, width, height, resolved);
     }
-    const canvas = renderTest3dLayer(this.state, width, height, this.elapsedSec, data.bass ?? 0, palette);
+    const canvas = renderTest3dLayer(this.state, width, height, this.elapsedSec, data, palette, resolved);
     (ctx as unknown as CanvasRenderingContext2D).drawImage(canvas, 0, 0, width, height);
   }
 }

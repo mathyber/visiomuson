@@ -9,8 +9,6 @@ import { join, relative } from 'path';
 import { sql } from 'drizzle-orm';
 import { config } from './config.js';
 import { PALETTES } from './render/palettes.js';
-import { effectNames } from '@shared/effects/registry.js';
-import { spectrumStyles } from '@shared/spectrum/registry.js';
 import { db } from './db/client.js';
 import { recalculateAllUsersStorageStats } from './storage/stats.js';
 import { startOperationalAlerts } from './ops/alerts.js';
@@ -107,8 +105,6 @@ function checkDatabase(): { ok: boolean; reason?: string } {
 
 app.get('/api/config', async () => ({
   palettes: PALETTES,
-  effects: effectNames,
-  spectrumStyles,
 }));
 
 // Route plugins
