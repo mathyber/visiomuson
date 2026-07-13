@@ -56,12 +56,13 @@ import {
   drawWarpedCanvas,
   isLayerActiveAtTime,
   resolveActiveSubtitleCueText,
+  scaleAudioData,
 } from '@shared/renderUtils.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
 import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE } from '@shared/audioAnalysis.js';
-import { DEFAULT_VISUAL_PREVIEW_BIAS, makeVisualPreviewAudioData } from '../visualizer/previewFakeAudio.js';
+import { DEFAULT_VISUAL_PREVIEW_BIAS, makeVisualPreviewAudioData, VISUAL_PREVIEW_SENSITIVITY } from '../visualizer/previewFakeAudio.js';
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -200,6 +201,23 @@ let watermarkCanvas: OffscreenCanvas | null = null;
 let timelineMode = false;
 /** When true, the background fill is skipped so the canvas alpha channel can drive GIF transparency. */
 let isGifExport = false;
+/** When true, per-layer audio data is pre-boosted before the (clamped) sensitivity pipeline — see fakeAudioPrescaleForLayer(). */
+let useFakeAudio = false;
+
+/**
+ * Fake preview data reads much "quieter" than real audio at the sensitivity values users
+ * actually dial in for real tracks, so the effect/spectrum picker modals pre-boost the
+ * synthetic signal itself before rendering (see VisualPickerPreviewCanvas.tsx) rather than
+ * relying on layer/global sensitivity — which is clamped to [0.2, 3] in applyAudioSettings()
+ * and can't reach the boost spectrum bars in particular need to look full. Mirrors those same
+ * picker values so a project's fake-audio preview clip reads the same as its layers do there.
+ */
+function fakeAudioPrescaleForLayer(layer: Layer): number {
+  const type = layer.layerType ?? 'effect';
+  if (type === 'spectrum') return 6;
+  if (type === 'effect' || type === '3d') return VISUAL_PREVIEW_SENSITIVITY;
+  return 1;
+}
 
 const imageBitmapCache = new Map<string, ImageBitmap>();
 const gifFrameCache = new Map<string, GifFrameData>();
@@ -455,7 +473,16 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
     if (timelineMode && !isLayerActiveAtTime(layer, currentTimeSec)) continue;
 
     let layerData = globalData;
-    if (hasDistinctLayerAudioSettings(layer, globalSensitivity, globalSmoothing)) {
+    if (useFakeAudio) {
+      const boost = fakeAudioPrescaleForLayer(layer);
+      layerData = applyAudioSettings(
+        boost === 1 ? data : scaleAudioData(data, boost),
+        layer.layerSensitivity ?? globalSensitivity,
+        layer.layerSmoothing ?? globalSmoothing,
+        layerPrevAudio.get(layer.id),
+      );
+      layerPrevAudio.set(layer.id, layerData);
+    } else if (hasDistinctLayerAudioSettings(layer, globalSensitivity, globalSmoothing)) {
       layerData = applyAudioSettings(
         data,
         layer.layerSensitivity ?? globalSensitivity,
@@ -1028,6 +1055,7 @@ async function runRender(msg: InitMsg): Promise<void> {
   showWatermark = !msg.removeWatermark;
   timelineMode = !!msg.timelineMode;
   isGifExport = msg.format === 'gif';
+  useFakeAudio = !!msg.useFakeAudio;
   globalPrevAudio = null;
   layerPrevAudio.clear();
   pulseCropCache.clear();
@@ -1052,7 +1080,7 @@ async function runRender(msg: InitMsg): Promise<void> {
     return;
   }
 
-  const useFakeAudio = !!msg.useFakeAudio;
+  // `useFakeAudio` (module-level) was already set above, before the gif early-return.
   const muxerCodec: 'avc' | 'hevc' | 'av1' = msg.format === 'mp4'
     ? (msg.mp4MuxerCodec ?? 'avc')
     : 'avc'; // unused for webm
