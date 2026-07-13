@@ -43,7 +43,6 @@ export const config = {
   uploadsDir: process.env.UPLOADS_DIR ?? './data/uploads',
   dbPath: process.env.DB_PATH ?? './data/db.sqlite',
   frontendUrl: process.env.FRONTEND_URL ?? 'http://localhost:43117',
-  maxProjectsPerUser: Number(process.env.MAX_PROJECTS_PER_USER ?? 5000),
   maxStorageBytesPerUser: Number(process.env.MAX_STORAGE_BYTES_PER_USER ?? 20 * 1024 * 1024 * 1024),
   smtpHost,
   smtpPort,

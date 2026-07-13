@@ -248,7 +248,7 @@
   - Добавлена валидация image uploads (MIME/extension/size, ограничение 10MB, политика SVG)
 - Неделя 3 (частично выполнено):
   - Добавлены per-user quotas:
-    - лимит проектов на пользователя (`MAX_PROJECTS_PER_USER`)
+    - лимит хранилища на пользователя (`MAX_STORAGE_BYTES_PER_USER`) — лимит на количество проектов убран, ограничение теперь только по занимаемому месту
   - Добавлены ограничения на тяжелые рендеры:
     - quarantine при исчерпании попыток (`errorCode: QUARANTINED_MAX_RETRIES`)
   - В API статусов рендера добавлены `errorCode` и `retryCount`

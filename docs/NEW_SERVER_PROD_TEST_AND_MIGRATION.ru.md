@@ -232,7 +232,6 @@ DB_PATH=/opt/visiomuson/prod/data/db.sqlite
 FRONTEND_URL=https://visiomuson.com
 ADMIN_BACKUP_DIR=/opt/visiomuson/prod/data/backups
 
-MAX_PROJECTS_PER_USER=100
 MAX_STORAGE_BYTES_PER_USER=21474836480
 
 SMTP_HOST=smtp.resend.com
@@ -277,7 +276,6 @@ DB_PATH=/opt/visiomuson/test/data/db.sqlite
 FRONTEND_URL=https://test.visiomuson.com
 ADMIN_BACKUP_DIR=/opt/visiomuson/test/data/backups
 
-MAX_PROJECTS_PER_USER=100
 MAX_STORAGE_BYTES_PER_USER=21474836480
 
 SMTP_HOST=smtp.resend.com

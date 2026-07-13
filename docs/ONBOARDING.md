@@ -322,7 +322,7 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 `GET /`, `POST /`, `GET /:id`, `PUT /:id`, `DELETE /:id`, `POST /:id/audio`, `GET /demo` (без auth)
 
 Ограничения:
-- `POST /api/projects` возвращает `429` + `errorCode: PROJECT_QUOTA_EXCEEDED`, если достигнут лимит `MAX_PROJECTS_PER_USER`.
+- `POST /api/projects` возвращает `429` + `errorCode: STORAGE_QUOTA_EXCEEDED`, если превышен лимит хранилища пользователя (`MAX_STORAGE_BYTES_PER_USER`). Ограничения на количество проектов нет.
 
 
 `POST /` — создать задание (multipart: `audio`, `settings`, optional `projectId`)

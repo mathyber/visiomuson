@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
-import { eq, and, sql, desc, lt, or, isNotNull, notInArray } from 'drizzle-orm';
+import { eq, and, desc, lt, or, isNotNull, notInArray } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { mkdirSync, existsSync, rmSync, createReadStream, readdirSync, statSync, renameSync, copyFileSync } from 'fs';
 import { join, extname, basename } from 'path';
@@ -126,18 +126,6 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     const userId = request.userId!;
     const { name = 'Untitled', settings = {}, isDemoProject } = request.body ?? {};
 
-    const countRow = db
-      .select({ count: sql<number>`count(*)` })
-      .from(projects)
-      .where(eq(projects.userId, userId))
-      .get();
-    if ((countRow?.count ?? 0) >= config.maxProjectsPerUser) {
-      return reply.status(429).send({
-        error: `Project limit reached (${config.maxProjectsPerUser} per user)`,
-        errorCode: 'PROJECT_QUOTA_EXCEEDED',
-      });
-    }
-
     if (typeof name === 'string' && name.length > 255) {
       return reply.status(400).send({ error: 'Project name too long (max 255 characters)' });
     }
@@ -211,18 +199,6 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
 
     if (!source) {
       return reply.status(404).send({ error: 'Project not found' });
-    }
-
-    const countRow = db
-      .select({ count: sql<number>`count(*)` })
-      .from(projects)
-      .where(eq(projects.userId, userId))
-      .get();
-    if ((countRow?.count ?? 0) >= config.maxProjectsPerUser) {
-      return reply.status(429).send({
-        error: `Project limit reached (${config.maxProjectsPerUser} per user)`,
-        errorCode: 'PROJECT_QUOTA_EXCEEDED',
-      });
     }
 
     let storageIncreaseBytes = estimateProjectMediaBytes(

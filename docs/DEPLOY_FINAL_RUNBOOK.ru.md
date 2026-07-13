@@ -58,8 +58,6 @@ DB_PATH=/opt/visiomuson/data/db.sqlite
 
 FRONTEND_URL=https://visiomuson.com
 
-MAX_PROJECTS_PER_USER=100
-
 ```
 
 Генерация секретов:
