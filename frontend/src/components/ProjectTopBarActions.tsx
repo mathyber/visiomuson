@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect, useRef } from 'react';
-import { ChevronDown, Copy, FilePlus, FolderOpenDot, Layers, Save, X } from 'lucide-react';
+import { ChevronDown, Copy, Film, FilePlus, FolderOpenDot, Layers, Save, X } from 'lucide-react';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import { api, type Project, type ProjectSummary } from '../api/client.js';
 import { useT } from '../i18n/index.js';
@@ -22,6 +22,8 @@ interface Props {
   canToggleDemoProject?: boolean;
   isPublishedDemo?: boolean;
   onToggleDemoProject?: () => Promise<void>;
+  canGeneratePreviewClip?: boolean;
+  onGeneratePreviewClip?: () => Promise<void>;
   canCreateLayerTemplate?: boolean;
   onCreateLayerTemplate?: () => Promise<void>;
   canSaveAsMyComposition?: boolean;
@@ -50,6 +52,8 @@ export default function ProjectTopBarActions({
   canToggleDemoProject,
   isPublishedDemo,
   onToggleDemoProject,
+  canGeneratePreviewClip,
+  onGeneratePreviewClip,
   canCreateLayerTemplate,
   onCreateLayerTemplate,
   canSaveAsMyComposition,
@@ -168,6 +172,17 @@ export default function ProjectTopBarActions({
     setSaving(true);
     try {
       await onToggleDemoProject();
+    } finally {
+      setSaving(false);
+      setSaveAsOpen(false);
+    }
+  };
+
+  const handleGeneratePreviewClip = async () => {
+    if (isRecording || !onGeneratePreviewClip) return;
+    setSaving(true);
+    try {
+      await onGeneratePreviewClip();
     } finally {
       setSaving(false);
       setSaveAsOpen(false);
@@ -374,6 +389,18 @@ export default function ProjectTopBarActions({
                     <span className="topbar-dropdown-item-name">
                       {isPublishedDemo ? t('demoUnpublishFromCatalog') : t('demoPublishToCatalog')}
                     </span>
+                  </button>
+                </div>
+              )}
+              {canGeneratePreviewClip && isPublishedDemo && (
+                <div className="topbar-dropdown-item">
+                  <button
+                    className="topbar-dropdown-item-load"
+                    disabled={projectActionsDisabled}
+                    onClick={handleGeneratePreviewClip}
+                  >
+                    <Film size={15} />
+                    <span className="topbar-dropdown-item-name">{t('demoGeneratePreviewClip')}</span>
                   </button>
                 </div>
               )}

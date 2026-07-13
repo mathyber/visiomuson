@@ -20,6 +20,7 @@ export default async function demoProjectRoutes(app: FastifyInstance): Promise<v
         name: projects.name,
         audioFileName: projects.audioFileName,
         thumbnailPath: projects.thumbnailPath,
+        previewClipPath: projects.previewClipPath,
         createdAt: projects.createdAt,
         updatedAt: projects.updatedAt,
       })
@@ -35,6 +36,7 @@ export default async function demoProjectRoutes(app: FastifyInstance): Promise<v
         name: row.name,
         audioFileName: row.audioFileName,
         thumbnailUrl: row.thumbnailPath ? `/api/demo-projects/${row.id}/thumbnail` : undefined,
+        previewClipUrl: row.previewClipPath ? `/api/demo-projects/${row.id}/preview-clip` : undefined,
         createdAt: row.createdAt,
         updatedAt: row.updatedAt,
       })),
@@ -53,6 +55,7 @@ export default async function demoProjectRoutes(app: FastifyInstance): Promise<v
       audioFileName: project.audioFileName,
       audioUrl: project.audioAssetId ? `/api/demo-projects/${project.id}/audio` : undefined,
       thumbnailUrl: project.thumbnailPath ? `/api/demo-projects/${project.id}/thumbnail` : undefined,
+      previewClipUrl: project.previewClipPath ? `/api/demo-projects/${project.id}/preview-clip` : undefined,
       settings,
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
@@ -102,6 +105,20 @@ export default async function demoProjectRoutes(app: FastifyInstance): Promise<v
       .header('Cache-Control', 'public, max-age=600')
       .send(stream);
   });
+
+  app.get<{ Params: { id: string } }>('/:id/preview-clip', async (request, reply) => {
+    const project = findDemoProject(request.params.id);
+    if (!project || !project.previewClipPath || !existsSync(project.previewClipPath)) {
+      return reply.status(404).send({ error: 'Preview clip not found' });
+    }
+
+    const stream = createReadStream(project.previewClipPath);
+    stream.on('error', () => {});
+    return reply
+      .header('Content-Type', 'video/mp4')
+      .header('Cache-Control', 'public, max-age=600')
+      .send(stream);
+  });
 }
 
 function findDemoProject(id: string) {
@@ -113,6 +130,7 @@ function findDemoProject(id: string) {
       audioFileName: projects.audioFileName,
       audioAssetId: projects.audioAssetId,
       thumbnailPath: projects.thumbnailPath,
+      previewClipPath: projects.previewClipPath,
       settings: projects.settings,
       createdAt: projects.createdAt,
       updatedAt: projects.updatedAt,

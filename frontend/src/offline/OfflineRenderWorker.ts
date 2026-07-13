@@ -61,6 +61,7 @@ import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
 import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE } from '@shared/audioAnalysis.js';
+import { DEFAULT_VISUAL_PREVIEW_BIAS, makeVisualPreviewAudioData } from '../visualizer/previewFakeAudio.js';
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -99,6 +100,14 @@ type InitMsg = {
   /** Sample range in the resampled buffer that corresponds to the export range. */
   audioStartSample: number;
   audioEndSample: number;
+  /**
+   * Skips the real-audio analyzer/PCM pipeline entirely: each frame is driven by
+   * `makeVisualPreviewAudioData` (the same synthetic beat used for hover-preview
+   * canvases) instead of `audioLeft`/`audioRight`, no audio track is muxed in, and
+   * `startFrame` must be 0 (there is no analyzer state to preroll/warm up).
+   * Used to generate silent demo-catalog hover-preview clips.
+   */
+  useFakeAudio?: boolean;
   layers: Layer[];
   transform: EffectTransform;
   cropToDefaultRatio?: boolean;
@@ -809,8 +818,8 @@ async function buildMuxer(
   videoWidth: number,
   videoHeight: number,
   videoFps: number,
-  audioChannels: number,
-  audioSampleRate: number,
+  /** `null` omits the audio track entirely (fake-audio hover-preview clips). */
+  audio: { channels: number; sampleRate: number } | null,
   mp4MuxerCodec: 'avc' | 'hevc' | 'av1',
 ): Promise<{ muxer: Mp4Muxer<Mp4FsTarget | Mp4BufferTarget> | WebmMuxer<WebmFsTarget | WebmBufferTarget>; setup: TargetSetup }> {
   // Open the writable stream INSIDE the worker — the stream is not
@@ -830,6 +839,7 @@ async function buildMuxer(
   }
 
   if (format === 'mp4') {
+    const mp4Audio = audio ? { codec: 'aac' as const, numberOfChannels: audio.channels, sampleRate: audio.sampleRate } : undefined;
     if (writable) {
       const target = new Mp4FsTarget(writable, { chunkSize: 16 * 1024 * 1024 });
       const muxer = new Mp4Muxer({
@@ -844,7 +854,7 @@ async function buildMuxer(
         fastStart: false,
         firstTimestampBehavior: 'offset',
         video: { codec: mp4MuxerCodec, width: videoWidth, height: videoHeight, frameRate: videoFps },
-        audio: { codec: 'aac', numberOfChannels: audioChannels, sampleRate: audioSampleRate },
+        audio: mp4Audio,
       });
       return { muxer, setup: { kind: 'fs', mp4Target: target, writable } };
     }
@@ -854,17 +864,18 @@ async function buildMuxer(
       fastStart: 'in-memory',
       firstTimestampBehavior: 'offset',
       video: { codec: mp4MuxerCodec, width: videoWidth, height: videoHeight, frameRate: videoFps },
-      audio: { codec: 'aac', numberOfChannels: audioChannels, sampleRate: audioSampleRate },
+      audio: mp4Audio,
     });
     return { muxer, setup: { kind: 'memory', mp4Target: target } };
   }
 
+  const webmAudio = audio ? { codec: 'A_OPUS' as const, numberOfChannels: audio.channels, sampleRate: audio.sampleRate } : undefined;
   if (writable) {
     const target = new WebmFsTarget(writable, { chunkSize: 16 * 1024 * 1024 });
     const muxer = new WebmMuxer({
       target,
       video: { codec: 'V_VP9', width: videoWidth, height: videoHeight, frameRate: videoFps },
-      audio: { codec: 'A_OPUS', numberOfChannels: audioChannels, sampleRate: audioSampleRate },
+      audio: webmAudio,
       firstTimestampBehavior: 'offset',
     });
     return { muxer, setup: { kind: 'fs', webmTarget: target, writable } };
@@ -873,7 +884,7 @@ async function buildMuxer(
   const muxer = new WebmMuxer({
     target,
     video: { codec: 'V_VP9', width: videoWidth, height: videoHeight, frameRate: videoFps },
-    audio: { codec: 'A_OPUS', numberOfChannels: audioChannels, sampleRate: audioSampleRate },
+    audio: webmAudio,
     firstTimestampBehavior: 'offset',
   });
   return { muxer, setup: { kind: 'memory', webmTarget: target } };
@@ -1041,6 +1052,7 @@ async function runRender(msg: InitMsg): Promise<void> {
     return;
   }
 
+  const useFakeAudio = !!msg.useFakeAudio;
   const muxerCodec: 'avc' | 'hevc' | 'av1' = msg.format === 'mp4'
     ? (msg.mp4MuxerCodec ?? 'avc')
     : 'avc'; // unused for webm
@@ -1050,8 +1062,7 @@ async function runRender(msg: InitMsg): Promise<void> {
     width,
     height,
     msg.fps,
-    msg.audioChannels,
-    msg.audioSampleRate,
+    useFakeAudio ? null : { channels: msg.audioChannels, sampleRate: msg.audioSampleRate },
     muxerCodec,
   );
 
@@ -1090,32 +1101,35 @@ async function runRender(msg: InitMsg): Promise<void> {
     });
   }
 
-  const audioEncoder = new AudioEncoder({
-    output: (chunk, meta) => {
-      try { muxer.addAudioChunk(chunk, meta); } catch (err) {
+  let audioEncoder: AudioEncoder | null = null;
+  if (!useFakeAudio) {
+    audioEncoder = new AudioEncoder({
+      output: (chunk, meta) => {
+        try { muxer.addAudioChunk(chunk, meta); } catch (err) {
+          cancelled = true;
+          self.postMessage({ type: 'error', message: `Muxer addAudioChunk failed: ${err}` });
+        }
+      },
+      error: (err) => {
         cancelled = true;
-        self.postMessage({ type: 'error', message: `Muxer addAudioChunk failed: ${err}` });
-      }
-    },
-    error: (err) => {
-      cancelled = true;
-      self.postMessage({ type: 'error', message: `AudioEncoder error: ${err}` });
-    },
-  });
-  if (msg.format === 'mp4') {
-    audioEncoder.configure({
-      codec: 'mp4a.40.2',
-      numberOfChannels: msg.audioChannels,
-      sampleRate: msg.audioSampleRate,
-      bitrate: 192_000,
+        self.postMessage({ type: 'error', message: `AudioEncoder error: ${err}` });
+      },
     });
-  } else {
-    audioEncoder.configure({
-      codec: 'opus',
-      numberOfChannels: msg.audioChannels,
-      sampleRate: msg.audioSampleRate,
-      bitrate: 192_000,
-    });
+    if (msg.format === 'mp4') {
+      audioEncoder.configure({
+        codec: 'mp4a.40.2',
+        numberOfChannels: msg.audioChannels,
+        sampleRate: msg.audioSampleRate,
+        bitrate: 192_000,
+      });
+    } else {
+      audioEncoder.configure({
+        codec: 'opus',
+        numberOfChannels: msg.audioChannels,
+        sampleRate: msg.audioSampleRate,
+        bitrate: 192_000,
+      });
+    }
   }
 
   // Load images and fonts before signalling ready so frames render correctly
@@ -1127,16 +1141,20 @@ async function runRender(msg: InitMsg): Promise<void> {
   }
   self.postMessage({ type: 'ready' });
 
-  // Build mono buffer once for analysis (does NOT free original L/R — encoder still needs them).
-  const monoBuf = mixToMonoFromChannels(msg.audioLeft, msg.audioRight);
-  const audioSource: AudioSourceWindow = { mono: monoBuf, sampleRate: msg.audioSampleRate };
-  const analyzer = createStreamingAnalyzer(audioSource, fps);
-
   // ── Phase 1: preroll (warmup analyzer state, canvas trail, stateful effects) ──
-  if (!(await runPrerollFrames(msg, analyzer))) {
-    await teardown(videoEncoder, audioEncoder, setup, true);
-    self.postMessage({ type: 'cancelled' });
-    return;
+  // Fake-audio clips have no analyzer to warm up and always start at frame 0.
+  let analyzer: StreamingAnalyzer | null = null;
+  if (!useFakeAudio) {
+    // Build mono buffer once for analysis (does NOT free original L/R — encoder still needs them).
+    const monoBuf = mixToMonoFromChannels(msg.audioLeft, msg.audioRight);
+    const audioSource: AudioSourceWindow = { mono: monoBuf, sampleRate: msg.audioSampleRate };
+    analyzer = createStreamingAnalyzer(audioSource, fps);
+
+    if (!(await runPrerollFrames(msg, analyzer))) {
+      await teardown(videoEncoder, audioEncoder, setup, true);
+      self.postMessage({ type: 'cancelled' });
+      return;
+    }
   }
 
   // ── Phase 2: encode video frames ──
@@ -1151,7 +1169,9 @@ async function runRender(msg: InitMsg): Promise<void> {
       return;
     }
     const absFrame = msg.startFrame + i;
-    const audioData = analyzer.forRenderFrame(absFrame);
+    const audioData = useFakeAudio
+      ? makeVisualPreviewAudioData(absFrame / fps, DEFAULT_VISUAL_PREVIEW_BIAS)
+      : analyzer!.forRenderFrame(absFrame);
     renderScene(audioData, absFrame / fps);
 
     await waitEncoderDrain(videoEncoder, MAX_VIDEO_QUEUE);
@@ -1178,28 +1198,30 @@ async function runRender(msg: InitMsg): Promise<void> {
   postProgress(framesEncoded, totalFrames, /*force*/ true);
 
   // ── Phase 3: encode audio (chunked, with backpressure) ──
-  self.postMessage({ type: 'phase', phase: 'audio' });
-  await encodeAudioChunked(
-    audioEncoder,
-    msg.audioLeft,
-    msg.audioRight,
-    msg.audioStartSample,
-    msg.audioEndSample,
-    msg.audioSampleRate,
-    msg.format,
-    audioPcmChunkSamples,
-  );
-  if (cancelled) {
-    await teardown(videoEncoder, audioEncoder, setup, true);
-    self.postMessage({ type: 'cancelled' });
-    return;
+  if (audioEncoder) {
+    self.postMessage({ type: 'phase', phase: 'audio' });
+    await encodeAudioChunked(
+      audioEncoder,
+      msg.audioLeft,
+      msg.audioRight,
+      msg.audioStartSample,
+      msg.audioEndSample,
+      msg.audioSampleRate,
+      msg.format,
+      audioPcmChunkSamples,
+    );
+    if (cancelled) {
+      await teardown(videoEncoder, audioEncoder, setup, true);
+      self.postMessage({ type: 'cancelled' });
+      return;
+    }
   }
 
   // ── Phase 4: finalize ──
   self.postMessage({ type: 'phase', phase: 'finalizing' });
   try {
     await videoEncoder.flush();
-    await audioEncoder.flush();
+    if (audioEncoder) await audioEncoder.flush();
     muxer.finalize();
   } catch (err) {
     await teardown(videoEncoder, audioEncoder, setup, true);
@@ -1209,7 +1231,7 @@ async function runRender(msg: InitMsg): Promise<void> {
 
   // Close encoders (idempotent if already closed).
   try { videoEncoder.close(); } catch { /* ignore */ }
-  try { audioEncoder.close(); } catch { /* ignore */ }
+  if (audioEncoder) { try { audioEncoder.close(); } catch { /* ignore */ } }
 
   if (setup.kind === 'fs') {
     try { await setup.writable.close(); } catch (err) {
@@ -1278,12 +1300,12 @@ async function encodeAudioChunked(
 
 async function teardown(
   videoEncoder: VideoEncoder,
-  audioEncoder: AudioEncoder,
+  audioEncoder: AudioEncoder | null,
   setup: TargetSetup,
   aborted: boolean,
 ): Promise<void> {
   try { videoEncoder.close(); } catch { /* ignore */ }
-  try { audioEncoder.close(); } catch { /* ignore */ }
+  if (audioEncoder) { try { audioEncoder.close(); } catch { /* ignore */ } }
   if (setup.kind === 'fs') {
     try {
       if (aborted && typeof (setup.writable as unknown as { abort?: () => Promise<void> }).abort === 'function') {

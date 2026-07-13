@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, type ProjectSummary } from '../api/client.js';
 import { useT } from '../i18n/index.js';
@@ -7,6 +7,68 @@ import Loader from '../components/Loader.js';
 function previewLetter(name: string): string {
   const s = name.trim();
   return s ? s[0]!.toUpperCase() : '?';
+}
+
+function DemoProjectCard({ project }: { project: ProjectSummary }) {
+  const [hovered, setHovered] = useState(false);
+  const hoverTimeoutRef = useRef<number>(0);
+
+  useEffect(() => () => window.clearTimeout(hoverTimeoutRef.current), []);
+
+  // Delay starting the live preview so quickly scanning the grid doesn't spin up
+  // a render loop (and a project fetch) for every card the cursor passes over.
+  const handleMouseEnter = () => {
+    window.clearTimeout(hoverTimeoutRef.current);
+    hoverTimeoutRef.current = window.setTimeout(() => setHovered(true), 120);
+  };
+  const handleMouseLeave = () => {
+    window.clearTimeout(hoverTimeoutRef.current);
+    setHovered(false);
+  };
+
+  return (
+    <Link
+      to={`/demo-projects/${project.id}`}
+      className="project-card demo-project-card"
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
+    >
+      <div className="demo-project-card-thumb-wrap">
+        {project.thumbnailUrl ? (
+          <img
+            className="project-card-thumb"
+            src={project.thumbnailUrl}
+            alt=""
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
+          <div
+            className="project-card-thumb admin-template-thumb-empty demo-project-card-thumb-empty"
+            aria-hidden
+          >
+            <span>{previewLetter(project.name)}</span>
+          </div>
+        )}
+        {hovered && project.previewClipUrl && (
+          <video
+            key={project.id}
+            className="demo-project-preview-video"
+            src={project.previewClipUrl}
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="none"
+            aria-hidden="true"
+          />
+        )}
+      </div>
+      <div className="project-card-body">
+        <div className="project-card-name">{project.name}</div>
+      </div>
+    </Link>
+  );
 }
 
 export default function DemoProjectsPage() {
@@ -42,31 +104,7 @@ export default function DemoProjectsPage() {
         {!loading && projects.length > 0 && (
           <div className="dashboard-grid">
             {projects.map((project) => (
-              <Link
-                key={project.id}
-                to={`/demo-projects/${project.id}`}
-                className="project-card demo-project-card"
-              >
-                {project.thumbnailUrl ? (
-                  <img
-                    className="project-card-thumb"
-                    src={project.thumbnailUrl}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                  />
-                ) : (
-                  <div
-                    className="project-card-thumb admin-template-thumb-empty demo-project-card-thumb-empty"
-                    aria-hidden
-                  >
-                    <span>{previewLetter(project.name)}</span>
-                  </div>
-                )}
-                <div className="project-card-body">
-                  <div className="project-card-name">{project.name}</div>
-                </div>
-              </Link>
+              <DemoProjectCard key={project.id} project={project} />
             ))}
           </div>
         )}

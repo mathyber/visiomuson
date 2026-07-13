@@ -4,6 +4,7 @@ import { AudioSourceManager } from './audio/AudioSourceManager.js';
 import { isSupersededAudioLoad } from './audio/audioLoadAbort.js';
 import { VisualizerEngine } from './visualizer/VisualizerEngine.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './visualizer/transform.js';
+import { generatePreviewClip } from './offline/generatePreviewClip.js';
 import { initPalettes } from './visualizer/palettes.js';
 import type { AudioSourceType } from './audio/types.js';
 import { useT } from './i18n/index.js';
@@ -1297,6 +1298,28 @@ export default function App() {
     setCurrentProject(updated);
   }, [user, currentProject]);
 
+  const handleGeneratePreviewClip = useCallback(async () => {
+    if (!user || user.role !== 'admin' || !currentProject?.id) return;
+    showToast(t('demoPreviewClipGenerating'), 'info');
+    try {
+      const settings = buildProjectSettings();
+      const blob = await generatePreviewClip({
+        layers: settings.layers,
+        transform: { ...DEFAULT_TRANSFORM, ...(settings.transform as Partial<EffectTransform>) },
+        cropToDefaultRatio: settings.cropToDefaultRatio,
+        backgroundColor: settings.backgroundColor,
+        sensitivity: settings.sensitivity,
+        smoothing: settings.smoothing,
+        crossingDetectors: settings.crossingDetectors,
+        aspectRatio: settings.aspectRatio,
+      });
+      await api.projects.uploadPreviewClip(currentProject.id, blob);
+      showToast(t('demoPreviewClipGenerated'), 'success');
+    } catch {
+      showToast(t('demoPreviewClipFailed'), 'error');
+    }
+  }, [user, currentProject, buildProjectSettings, showToast, t]);
+
   const handleAutoSave = useCallback(async () => {
     if (!isDirtyRef.current || !currentProject || !user || isDemoModeRef.current) return;
     if (debounceTimerRef.current) return; // user is still actively changing
@@ -1580,6 +1603,8 @@ export default function App() {
           canToggleDemoProject={Boolean(user && user.role === 'admin' && currentProject?.id)}
           isPublishedDemo={Boolean(currentProject?.isDemoProject)}
           onToggleDemoProject={handleToggleDemoProject}
+          canGeneratePreviewClip={Boolean(user && user.role === 'admin' && currentProject?.id)}
+          onGeneratePreviewClip={handleGeneratePreviewClip}
           canCreateLayerTemplate={Boolean(user && user.role === 'admin')}
           onCreateLayerTemplate={handleCreateLayerTemplate}
           canSaveAsMyComposition={Boolean(user && currentProject?.id && !isDemoMode)}

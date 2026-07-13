@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Layers, Trash2, X } from 'lucide-react';
 import { api, type LayerTemplateSummary, type ProjectSummary } from '../api/client.js';
 import { useT } from '../i18n/index.js';
@@ -30,6 +30,21 @@ export default function LayerTemplatePickerModal({ onSelect, onClose }: Props) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState(false);
   const canDelete = user?.role === 'admin';
+  const [hoveredTemplateId, setHoveredTemplateId] = useState<string | null>(null);
+  const hoverTimeoutRef = useRef<number>(0);
+
+  useEffect(() => () => window.clearTimeout(hoverTimeoutRef.current), []);
+
+  // Delay starting the hover-preview video so quickly scanning the grid doesn't
+  // spin up playback for every card the cursor passes over.
+  const handleTemplateMouseEnter = (id: string) => {
+    window.clearTimeout(hoverTimeoutRef.current);
+    hoverTimeoutRef.current = window.setTimeout(() => setHoveredTemplateId(id), 120);
+  };
+  const handleTemplateMouseLeave = () => {
+    window.clearTimeout(hoverTimeoutRef.current);
+    setHoveredTemplateId(null);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -142,6 +157,8 @@ export default function LayerTemplatePickerModal({ onSelect, onClose }: Props) {
                       tabIndex={0}
                       onClick={() => { void handleSelect({ id: template.id, kind: 'template' }); }}
                       onKeyDown={e => { if (e.key === 'Enter') void handleSelect({ id: template.id, kind: 'template' }); }}
+                      onMouseEnter={() => handleTemplateMouseEnter(template.id)}
+                      onMouseLeave={handleTemplateMouseLeave}
                       title={template.name}
                     >
                       {canDelete && (
@@ -163,6 +180,18 @@ export default function LayerTemplatePickerModal({ onSelect, onClose }: Props) {
                         <div className="effect-card-canvas layer-template-thumb layer-template-thumb--empty">
                           <Layers size={24} />
                         </div>
+                      )}
+                      {hoveredTemplateId === template.id && template.previewClipUrl && (
+                        <video
+                          className="effect-card-canvas layer-template-preview-video"
+                          src={template.previewClipUrl}
+                          autoPlay
+                          muted
+                          loop
+                          playsInline
+                          preload="none"
+                          aria-hidden="true"
+                        />
                       )}
                       <span className="effect-card-label">{template.name}</span>
                     </div>

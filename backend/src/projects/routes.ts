@@ -27,6 +27,9 @@ import {
 } from '../uploads/imageValidation.js';
 import { applyStorageDelta, checkStorageQuota, getFileSizeBytes } from '../storage/stats.js';
 
+/** Hover-preview clips are short (~4s), low-bitrate, muted MP4s — generous cap for safety. */
+const MAX_PREVIEW_CLIP_FILE_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
+
 interface ProjectBody {
   name?: string;
   settings?: Record<string, unknown>;
@@ -227,6 +230,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       source.id,
       source.audioAssetId,
       source.thumbnailPath,
+      source.previewClipPath,
     );
     if (source.audioAssetId) {
       const shared = db
@@ -249,6 +253,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     const copiedSettings = rewriteProjectImageUrls(safeParseJson(source.settings), source.id, id);
     const nextAudioPath = null;
     const nextThumbnailPath = source.thumbnailPath ? mapProjectFilePath(userId, source.id, id, source.thumbnailPath) : null;
+    const nextPreviewClipPath = source.previewClipPath ? mapProjectFilePath(userId, source.id, id, source.previewClipPath) : null;
 
     const sourceDir = projectUploadsDir(userId, source.id);
     const targetDir = projectUploadsDir(userId, id);
@@ -267,6 +272,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
         audioPath: nextAudioPath,
         audioAssetId: source.audioAssetId,
         thumbnailPath: nextThumbnailPath,
+        previewClipPath: nextPreviewClipPath,
         settings: JSON.stringify(copiedSettings),
         createdAt: now,
         updatedAt: now,
@@ -743,6 +749,94 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       .header('Cache-Control', 'private, max-age=60')
       .send(stream);
   });
+
+  // POST /:id/preview-clip — save a muted MP4 hover-preview clip for a demo project.
+  // Admin-only: this asset only ever backs the public demo catalog's hover preview.
+  app.post<{ Params: { id: string } }>('/:id/preview-clip', async (request, reply) => {
+    if (request.userRole !== 'admin') {
+      return reply.status(403).send({ error: 'Admin only' });
+    }
+    const userId = request.userId!;
+    const project = db
+      .select()
+      .from(projects)
+      .where(and(eq(projects.id, request.params.id), eq(projects.userId, userId)))
+      .get();
+
+    if (!project) return reply.status(404).send({ error: 'Project not found' });
+
+    const data = await request.file();
+    if (!data) return reply.status(400).send({ error: 'No file uploaded' });
+
+    const dir = projectUploadsDir(userId, request.params.id);
+    mkdirSync(dir, { recursive: true });
+
+    const previewClipPath = join(dir, 'preview.mp4');
+    const tempPreviewClipPath = join(dir, `preview-upload-${nanoid()}.mp4`);
+    const oldPreviewClipSize = getFileSizeBytes(project.previewClipPath);
+    try {
+      await pipeline(data.file, createWriteStream(tempPreviewClipPath));
+    } catch {
+      try { rmSync(tempPreviewClipPath, { force: true }); } catch { /* ignore */ }
+      return reply.status(400).send({ error: `Preview clip exceeds ${Math.floor(MAX_PREVIEW_CLIP_FILE_SIZE_BYTES / (1024 * 1024))}MB limit` });
+    }
+
+    const newPreviewClipSize = getFileSizeBytes(tempPreviewClipPath);
+    if (newPreviewClipSize > MAX_PREVIEW_CLIP_FILE_SIZE_BYTES) {
+      try { rmSync(tempPreviewClipPath, { force: true }); } catch { /* ignore */ }
+      return reply.status(400).send({ error: `Preview clip exceeds ${Math.floor(MAX_PREVIEW_CLIP_FILE_SIZE_BYTES / (1024 * 1024))}MB limit` });
+    }
+    const storageDelta = newPreviewClipSize - oldPreviewClipSize;
+    if (storageDelta > 0) {
+      const quota = checkStorageQuota(userId, storageDelta);
+      if (!quota.ok) {
+        try { rmSync(tempPreviewClipPath, { force: true }); } catch { /* ignore */ }
+        return sendStorageQuotaExceeded(reply, quota);
+      }
+    }
+
+    try {
+      if (existsSync(previewClipPath)) {
+        rmSync(previewClipPath, { force: true });
+      }
+      renameSync(tempPreviewClipPath, previewClipPath);
+    } catch {
+      try { rmSync(tempPreviewClipPath, { force: true }); } catch { /* ignore */ }
+      return reply.status(500).send({ error: 'Failed to store preview clip file' });
+    }
+
+    db.update(projects)
+      .set({ previewClipPath, updatedAt: Date.now() })
+      .where(eq(projects.id, request.params.id))
+      .run();
+    if (storageDelta !== 0) {
+      applyStorageDelta(userId, { projectMediaBytes: storageDelta });
+    }
+
+    return reply.send({ ok: true });
+  });
+
+  // GET /:id/preview-clip — serve the hover-preview clip (owner-only; the public
+  // hover preview on the demo catalog is served through /api/demo-projects instead)
+  app.get<{ Params: { id: string } }>('/:id/preview-clip', async (request, reply) => {
+    const userId = request.userId!;
+    const project = db
+      .select()
+      .from(projects)
+      .where(and(eq(projects.id, request.params.id), eq(projects.userId, userId)))
+      .get();
+
+    if (!project?.previewClipPath || !existsSync(project.previewClipPath)) {
+      return reply.status(404).send({ error: 'Preview clip not found' });
+    }
+
+    const stream = createReadStream(project.previewClipPath);
+    stream.on('error', () => {});
+    return reply
+      .header('Content-Type', 'video/mp4')
+      .header('Cache-Control', 'private, max-age=60')
+      .send(stream);
+  });
 }
 
 function safeParseJson(value: string | null | undefined): unknown {
@@ -767,6 +861,7 @@ function estimateProjectMediaBytes(
   projectId: string,
   audioAssetId: string | null,
   thumbnailPath: string | null,
+  previewClipPath: string | null = null,
 ): number {
   let total = 0;
   if (audioAssetId) {
@@ -774,6 +869,7 @@ function estimateProjectMediaBytes(
     total += getFileSizeBytes(asset?.filePath);
   }
   total += getFileSizeBytes(thumbnailPath);
+  total += getFileSizeBytes(previewClipPath);
   const imagesDir = projectImagesDir(userId, projectId);
   if (existsSync(imagesDir)) {
     for (const file of readdirSync(imagesDir)) {

@@ -46,6 +46,7 @@ export const projects = sqliteTable('projects', {
   audioPath: text('audio_path'),
   audioAssetId: text('audio_asset_id').references(() => userAudioAssets.id),
   thumbnailPath: text('thumbnail_path'),
+  previewClipPath: text('preview_clip_path'),
   settings: text('settings').notNull().default('{}'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
@@ -58,6 +59,7 @@ export const layerTemplates = sqliteTable('layer_templates', {
   createdByUserId: text('created_by_user_id').references(() => users.id),
   layers: text('layers').notNull().default('[]'),
   thumbnailPath: text('thumbnail_path'),
+  previewClipPath: text('preview_clip_path'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
 });

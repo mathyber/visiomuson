@@ -201,30 +201,37 @@ export async function probeExportFormat(
   return codecs.useMp4 ? 'mp4' : 'webm';
 }
 
-async function pickMp4ExportCodecs(
+/**
+ * @param checkAudio Skip the AAC support probe — for fake-audio/silent clips that
+ * won't mux an audio track at all, so an AAC gap shouldn't rule out MP4.
+ */
+export async function pickMp4ExportCodecs(
   width: number,
   height: number,
   fps: number,
   videoBitrate: number,
   audioChannels: number,
+  checkAudio = true,
 ): Promise<
   | { useMp4: true; encoderCodec: string; muxerCodec: Mp4VideoCodec }
   | { useMp4: false }
 > {
-  if (typeof VideoEncoder === 'undefined' || typeof AudioEncoder === 'undefined') {
+  if (typeof VideoEncoder === 'undefined' || (checkAudio && typeof AudioEncoder === 'undefined')) {
     return { useMp4: false };
   }
   const w = width % 2 === 0 ? width : width - 1;
   const h = height % 2 === 0 ? height : height - 1;
 
-  // AAC must be supported regardless of which video codec we end up using.
-  const { supported: aacOk } = await AudioEncoder.isConfigSupported({
-    codec: 'mp4a.40.2',
-    numberOfChannels: audioChannels,
-    sampleRate: TARGET_SR,
-    bitrate: 192_000,
-  });
-  if (!aacOk) return { useMp4: false };
+  if (checkAudio) {
+    // AAC must be supported regardless of which video codec we end up using.
+    const { supported: aacOk } = await AudioEncoder.isConfigSupported({
+      codec: 'mp4a.40.2',
+      numberOfChannels: audioChannels,
+      sampleRate: TARGET_SR,
+      bitrate: 192_000,
+    });
+    if (!aacOk) return { useMp4: false };
+  }
 
   // 1) Try AVC first — universal compatibility with every player out there.
   const avc = await probeVideoCodec(AVC_CODEC_CANDIDATES, w, h, fps, videoBitrate);

@@ -346,6 +346,23 @@ export const api = {
         return body as { ok: boolean };
       });
     },
+    /** Admin-only — uploads the muted hover-preview clip shown on the demo catalog. */
+    uploadPreviewClip: (id: string, blob: Blob) => {
+      const form = new FormData();
+      form.append('previewClip', blob, 'preview.mp4');
+      const headers: Record<string, string> = {};
+      if (_authToken) headers['Authorization'] = `Bearer ${_authToken}`;
+      return fetch(`${BASE}/api/projects/${id}/preview-clip`, {
+        method: 'POST',
+        body: form,
+        credentials: 'include',
+        headers,
+      }).then(async r => {
+        const body = await r.json().catch(() => ({})) as { ok?: boolean; error?: string; message?: string; errorCode?: string };
+        if (!r.ok) throw new Error(errorMessageFromPayload(body, r.status));
+        return body as { ok: boolean };
+      });
+    },
   },
   audioAssets: {
     /** Omit assets already linked to this project (editor “recent” picker). */
@@ -365,6 +382,23 @@ export const api = {
         body: JSON.stringify({ name }),
       }),
     delete: (id: string) => request<void>(`/api/layer-templates/${id}`, { method: 'DELETE' }),
+    /** Admin-only — uploads the muted hover-preview clip shown in the composition picker. */
+    uploadPreviewClip: (id: string, blob: Blob) => {
+      const form = new FormData();
+      form.append('previewClip', blob, 'preview.mp4');
+      const headers: Record<string, string> = {};
+      if (_authToken) headers['Authorization'] = `Bearer ${_authToken}`;
+      return fetch(`${BASE}/api/layer-templates/${id}/preview-clip`, {
+        method: 'POST',
+        body: form,
+        credentials: 'include',
+        headers,
+      }).then(async r => {
+        const body = await r.json().catch(() => ({})) as { ok?: boolean; error?: string; message?: string; errorCode?: string };
+        if (!r.ok) throw new Error(errorMessageFromPayload(body, r.status));
+        return body as { ok: boolean };
+      });
+    },
   },
   demoProjects: {
     list: () => request<ProjectListResponse>('/api/demo-projects').then(data => data.items),
@@ -679,6 +713,8 @@ export interface ProjectSummary {
   isDemoProject?: boolean;
   isLayerComposition?: boolean;
   thumbnailUrl?: string;
+  /** Muted, looping MP4 hover-preview clip — only ever present for demo-catalog projects. */
+  previewClipUrl?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -687,6 +723,8 @@ export interface LayerTemplateSummary {
   id: string;
   name: string;
   thumbnailUrl?: string;
+  /** Muted, looping MP4 hover-preview clip shown in the composition picker. */
+  previewClipUrl?: string;
   sourceProjectId?: string | null;
   createdAt: number;
   updatedAt: number;
