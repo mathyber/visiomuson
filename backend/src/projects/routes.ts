@@ -403,6 +403,26 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     });
   });
 
+  // PATCH /demo-order — admin-only: persist the display order for /demo-projects and the landing preview strip
+  app.patch<{ Body: { orderedIds?: unknown } }>('/demo-order', async (request, reply) => {
+    if (request.userRole !== 'admin') {
+      return reply.status(403).send({ error: 'Admin only' });
+    }
+    const orderedIds = request.body?.orderedIds;
+    if (!Array.isArray(orderedIds) || orderedIds.length === 0 || orderedIds.length > 500
+      || !orderedIds.every((id) => typeof id === 'string' && id)) {
+      return reply.status(400).send({ error: 'orderedIds must be a non-empty array of project ids' });
+    }
+
+    db.transaction((tx) => {
+      orderedIds.forEach((id, index) => {
+        tx.update(projects).set({ demoOrder: index }).where(eq(projects.id, id)).run();
+      });
+    });
+
+    return reply.send({ ok: true });
+  });
+
   // DELETE /:id — delete project and audio file
   app.delete<{ Params: { id: string } }>('/:id', async (request, reply) => {
     const userId = request.userId!;

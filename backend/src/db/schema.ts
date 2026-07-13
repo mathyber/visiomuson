@@ -47,6 +47,8 @@ export const projects = sqliteTable('projects', {
   audioAssetId: text('audio_asset_id').references(() => userAudioAssets.id),
   thumbnailPath: text('thumbnail_path'),
   previewClipPath: text('preview_clip_path'),
+  /** Admin-controlled display order for /demo-projects and the landing preview strip — lower first, NULL sorts last. */
+  demoOrder: integer('demo_order'),
   settings: text('settings').notNull().default('{}'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),

@@ -1,12 +1,169 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { isLang, useT } from '../i18n/index.js';
 import { useTopBarSlot } from '../components/TopBarSlotContext.js';
 import Logo from '../components/Logo';
 import { aboutGuideCopy } from './GuidePage.js';
 import { SITE_VERSION } from '../config/siteMeta.js';
+import { api, type ProjectSummary } from '../api/client.js';
 
 const CURRENT_YEAR = new Date().getFullYear();
+
+/** px/sec — slow, ambient drift rather than an attention-grabbing scroll. */
+const AUTOSCROLL_SPEED = 32;
+
+const PREVIEW_CARD_HEIGHT = 135;
+/** Clamp extreme aspect ratios so a single card can't dominate or vanish from the strip. */
+const PREVIEW_CARD_MIN_WIDTH = 80;
+const PREVIEW_CARD_MAX_WIDTH = 340;
+
+function previewCardWidth(aspectRatio: string | undefined): number {
+  const parts = (aspectRatio ?? '16:9').split(':').map(Number);
+  const ratio = parts.length === 2 && parts.every((n) => Number.isFinite(n) && n > 0)
+    ? parts[0]! / parts[1]!
+    : 16 / 9;
+  return Math.round(Math.min(PREVIEW_CARD_MAX_WIDTH, Math.max(PREVIEW_CARD_MIN_WIDTH, PREVIEW_CARD_HEIGHT * ratio)));
+}
+
+function LandingPreviewStrip() {
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [centerKey, setCenterKey] = useState<string | null>(null);
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const preloadedKeysRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    let cancelled = false;
+    api.demoProjects.list()
+      .then((items) => {
+        if (cancelled) return;
+        setProjects(items.filter((p) => p.previewClipUrl));
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  // Auto-scroll never stops (not even on hover). Driven by a CSS transform rather than
+  // native scrollLeft: with few/narrow cards the viewport can be wider than half the
+  // (duplicated) content, so the browser's own scroll-position clamping kicks in before
+  // our wrap-at-the-halfway-point logic ever gets a chance to run — the strip then just
+  // sits stuck at its native max scroll instead of looping. A transform has no such
+  // browser-imposed bound, so the wrap is entirely under our control.
+  useEffect(() => {
+    const track = trackRef.current;
+    const inner = innerRef.current;
+    if (!track || !inner || projects.length === 0) return;
+    let rafId = 0;
+    let lastTs = 0;
+    let offset = 0;
+
+    const tick = (ts: number) => {
+      if (!lastTs) lastTs = ts;
+      const dtSec = Math.min(0.1, (ts - lastTs) / 1000);
+      lastTs = ts;
+
+      const half = inner.scrollWidth / 2;
+      offset += AUTOSCROLL_SPEED * dtSec;
+      if (half > 0 && offset >= half) offset -= half;
+      inner.style.transform = `translateX(${-offset}px)`;
+
+      const trackRect = track.getBoundingClientRect();
+      const centerX = trackRect.left + trackRect.width / 2;
+      let closestKey: string | null = null;
+      let closestDist = Infinity;
+      for (const el of inner.querySelectorAll<HTMLElement>('[data-card-key]')) {
+        const r = el.getBoundingClientRect();
+        const dist = Math.abs(r.left + r.width / 2 - centerX);
+        if (dist < closestDist) {
+          closestDist = dist;
+          closestKey = el.dataset.cardKey ?? null;
+        }
+      }
+      setCenterKey((prev) => (prev === closestKey ? prev : closestKey));
+
+      rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [projects]);
+
+  const cards = projects.length > 0 ? [...projects, ...projects] : [];
+  const activeKey = hoveredKey ?? centerKey;
+  // The card right after the active one in scroll order — the only one worth buffering
+  // ahead of time. Everything else stays at preload="none" until its turn comes, so we
+  // never download more than ~2 clips at once.
+  const nextKey = (() => {
+    if (!activeKey || cards.length === 0) return null;
+    const idx = Number(activeKey.split(':').pop());
+    if (!Number.isFinite(idx)) return null;
+    const nextIdx = (idx + 1) % cards.length;
+    const nextCard = cards[nextIdx];
+    return nextCard ? `${nextCard.id}:${nextIdx}` : null;
+  })();
+
+  // Every card keeps its own <video poster=…> mounted permanently (never unmounted/
+  // remounted when it becomes active) — only play()/pause() toggles here, which is what
+  // avoids the black-frame flash: the poster covers the gap until data is ready, and by
+  // the time a card becomes active its video has usually already been buffering as
+  // "next" for a while. `.load()` is only ever called on the *next* card, never the
+  // active one — calling it on a currently-playing video would abort playback.
+  useEffect(() => {
+    const inner = innerRef.current;
+    if (!inner) return;
+    for (const el of inner.querySelectorAll<HTMLVideoElement>('video[data-video-key]')) {
+      const key = el.dataset.videoKey ?? '';
+      if (key === activeKey) {
+        if (el.paused) el.play().catch(() => {});
+      } else if (!el.paused) {
+        el.pause();
+      }
+      if (key === nextKey && !preloadedKeysRef.current.has(key)) {
+        preloadedKeysRef.current.add(key);
+        el.preload = 'auto';
+        el.load();
+      }
+    }
+  }, [activeKey, nextKey]);
+
+  if (projects.length === 0) return null;
+
+  return (
+    <section className="hl-preview-strip" aria-hidden="true">
+      <div className="hl-preview-track" ref={trackRef}>
+        <div className="hl-preview-track-inner" ref={innerRef}>
+          {cards.map((project, i) => {
+            const cardKey = `${project.id}:${i}`;
+            const active = cardKey === activeKey;
+            return (
+              <Link
+                key={cardKey}
+                to={`/demo-projects/${project.id}`}
+                className={`hl-preview-card${active ? ' hl-preview-card--active' : ''}`}
+                data-card-key={cardKey}
+                style={{ width: previewCardWidth(project.aspectRatio) }}
+                onMouseEnter={() => setHoveredKey(cardKey)}
+                onMouseLeave={() => setHoveredKey((prev) => (prev === cardKey ? null : prev))}
+                tabIndex={-1}
+              >
+                <video
+                  className="hl-preview-media"
+                  data-video-key={cardKey}
+                  src={project.previewClipUrl}
+                  poster={project.thumbnailUrl}
+                  muted
+                  loop
+                  playsInline
+                  preload="none"
+                />
+              </Link>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export default function LandingPage() {
   const { t, lang, setLang } = useT();
@@ -107,6 +264,8 @@ export default function LandingPage() {
           </div>
         </main>
       </div>
+
+      <LandingPreviewStrip />
 
       <footer className="hl-footer">
         <span className="hl-footer-label">{legalTitle}</span>

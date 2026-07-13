@@ -284,6 +284,9 @@ export const api = {
     copy: (id: string) =>
       request<Project>(`/api/projects/${id}/copy`, { method: 'POST' }),
     delete: (id: string) => request<void>(`/api/projects/${id}`, { method: 'DELETE' }),
+    /** Admin-only — persists display order for /demo-projects and the landing preview strip. */
+    reorderDemo: (orderedIds: string[]) =>
+      request<{ ok: boolean }>('/api/projects/demo-order', { method: 'PATCH', body: JSON.stringify({ orderedIds }) }),
     uploadAudio: (id: string, file: File) => {
       const form = new FormData();
       form.append('audio', file);
@@ -715,6 +718,8 @@ export interface ProjectSummary {
   thumbnailUrl?: string;
   /** Muted, looping MP4 hover-preview clip — only ever present for demo-catalog projects. */
   previewClipUrl?: string;
+  /** e.g. `16:9`, `9:16` — only ever present for demo-catalog projects. */
+  aspectRatio?: string;
   createdAt: number;
   updatedAt: number;
 }

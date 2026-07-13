@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { existsSync, createReadStream } from 'fs';
 import { basename, extname, join } from 'path';
 import { db } from '../db/client.js';
@@ -21,25 +21,30 @@ export default async function demoProjectRoutes(app: FastifyInstance): Promise<v
         audioFileName: projects.audioFileName,
         thumbnailPath: projects.thumbnailPath,
         previewClipPath: projects.previewClipPath,
+        settings: projects.settings,
         createdAt: projects.createdAt,
         updatedAt: projects.updatedAt,
       })
       .from(projects)
       .innerJoin(users, eq(users.id, projects.userId))
       .where(and(eq(projects.isDemoProject, true), eq(users.role, 'admin')))
-      .orderBy(desc(projects.updatedAt))
+      .orderBy(sql`${projects.demoOrder} IS NULL`, asc(projects.demoOrder), desc(projects.updatedAt))
       .all();
 
     return reply.send({
-      items: rows.map((row) => ({
-        id: row.id,
-        name: row.name,
-        audioFileName: row.audioFileName,
-        thumbnailUrl: row.thumbnailPath ? `/api/demo-projects/${row.id}/thumbnail` : undefined,
-        previewClipUrl: row.previewClipPath ? `/api/demo-projects/${row.id}/preview-clip` : undefined,
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-      })),
+      items: rows.map((row) => {
+        const settings = safeParseJson(row.settings);
+        return {
+          id: row.id,
+          name: row.name,
+          audioFileName: row.audioFileName,
+          thumbnailUrl: row.thumbnailPath ? `/api/demo-projects/${row.id}/thumbnail` : undefined,
+          previewClipUrl: row.previewClipPath ? `/api/demo-projects/${row.id}/preview-clip` : undefined,
+          aspectRatio: typeof settings.aspectRatio === 'string' ? settings.aspectRatio : '16:9',
+          createdAt: row.createdAt,
+          updatedAt: row.updatedAt,
+        };
+      }),
       nextCursor: null,
     });
   });

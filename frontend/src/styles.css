@@ -4543,6 +4543,57 @@ a.account-audio-pill--link:hover {
   margin-top: 5px;
 }
 
+.hl-preview-strip {
+  position: relative;
+  z-index: 2;
+  padding: 8px 0 28px;
+}
+
+.hl-preview-track {
+  overflow: hidden;
+  padding: 8px 0;
+}
+
+.hl-preview-track-inner {
+  display: flex;
+  gap: 14px;
+  width: max-content;
+  padding: 0 20px;
+  will-change: transform;
+}
+
+.hl-preview-card {
+  position: relative;
+  flex: 0 0 auto;
+  height: 135px;
+  /* width set inline per card, from that project's own aspect ratio */
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  opacity: 0.55;
+  transform: scale(0.94);
+  transition: transform 0.35s ease, opacity 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+  cursor: pointer;
+}
+
+.hl-preview-card--active {
+  opacity: 1;
+  transform: scale(1.08);
+  z-index: 1;
+  border-color: var(--accent);
+  box-shadow: 0 10px 40px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.hl-preview-media {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--surface);
+  pointer-events: none;
+}
+
 .hl-footer {
   position: relative;
   z-index: 2;
@@ -4816,6 +4867,26 @@ a.account-audio-pill--link:hover {
 a.demo-project-card {
   text-decoration: none;
   color: inherit;
+}
+
+.demo-project-card--drag-over {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+}
+
+.demo-project-drag-handle {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  background: rgba(0, 0, 0, 0.72);
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  cursor: grab;
+}
+
+.demo-project-drag-handle:active {
+  cursor: grabbing;
 }
 
 .demo-project-card-thumb-wrap {
