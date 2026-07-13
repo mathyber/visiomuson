@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { GripVertical } from 'lucide-react';
 import { api, type ProjectSummary } from '../api/client.js';
 import { useT } from '../i18n/index.js';
-import { useAuth } from '../auth/AuthContext.js';
-import { useToast } from '../components/Toast.js';
 import Loader from '../components/Loader.js';
 
 function previewLetter(name: string): string {
@@ -12,27 +9,7 @@ function previewLetter(name: string): string {
   return s ? s[0]!.toUpperCase() : '?';
 }
 
-interface DemoProjectCardProps {
-  project: ProjectSummary;
-  index: number;
-  isAdmin: boolean;
-  dragOverIdx: number | null;
-  dragIdxRef: React.MutableRefObject<number | null>;
-  setDragOverIdx: (value: number | null) => void;
-  onReorder: (from: number, to: number) => void;
-  reorderTitle: string;
-}
-
-function DemoProjectCard({
-  project,
-  index,
-  isAdmin,
-  dragOverIdx,
-  dragIdxRef,
-  setDragOverIdx,
-  onReorder,
-  reorderTitle,
-}: DemoProjectCardProps) {
+function DemoProjectCard({ project }: { project: ProjectSummary }) {
   const [hovered, setHovered] = useState(false);
   const hoverTimeoutRef = useRef<number>(0);
 
@@ -52,32 +29,10 @@ function DemoProjectCard({
   return (
     <Link
       to={`/demo-projects/${project.id}`}
-      className={`project-card demo-project-card${dragOverIdx === index ? ' demo-project-card--drag-over' : ''}`}
-      draggable={false}
+      className="project-card demo-project-card"
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      onDragOver={isAdmin ? (e) => { e.preventDefault(); setDragOverIdx(index); } : undefined}
-      onDrop={isAdmin ? (e) => {
-        e.preventDefault();
-        if (dragIdxRef.current !== null && dragIdxRef.current !== index) {
-          onReorder(dragIdxRef.current, index);
-        }
-        dragIdxRef.current = null;
-        setDragOverIdx(null);
-      } : undefined}
-      onDragEnd={isAdmin ? () => { dragIdxRef.current = null; setDragOverIdx(null); } : undefined}
     >
-      {isAdmin && (
-        <div
-          className="demo-project-drag-handle btn-icon"
-          title={reorderTitle}
-          draggable
-          onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; dragIdxRef.current = index; }}
-          onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
-        >
-          <GripVertical size={14} />
-        </div>
-      )}
       <div className="demo-project-card-thumb-wrap">
         {project.thumbnailUrl ? (
           <img
@@ -118,13 +73,8 @@ function DemoProjectCard({
 
 export default function DemoProjectsPage() {
   const { t } = useT();
-  const { user } = useAuth();
-  const { showToast } = useToast();
-  const isAdmin = user?.role === 'admin';
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loading, setLoading] = useState(true);
-  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
-  const dragIdxRef = useRef<number | null>(null);
 
   useEffect(() => {
     api.demoProjects.list()
@@ -132,18 +82,6 @@ export default function DemoProjectsPage() {
       .catch(() => setProjects([]))
       .finally(() => setLoading(false));
   }, []);
-
-  const handleReorder = (from: number, to: number) => {
-    setProjects((prev) => {
-      const next = [...prev];
-      const [moved] = next.splice(from, 1);
-      next.splice(to, 0, moved);
-      api.projects.reorderDemo(next.map((p) => p.id)).catch(() => {
-        showToast(t('demoReorderFailed'), 'error');
-      });
-      return next;
-    });
-  };
 
   return (
     <div className="demo-projects-page">
@@ -165,18 +103,8 @@ export default function DemoProjectsPage() {
 
         {!loading && projects.length > 0 && (
           <div className="dashboard-grid">
-            {projects.map((project, index) => (
-              <DemoProjectCard
-                key={project.id}
-                project={project}
-                index={index}
-                isAdmin={isAdmin}
-                dragOverIdx={dragOverIdx}
-                dragIdxRef={dragIdxRef}
-                setDragOverIdx={setDragOverIdx}
-                onReorder={handleReorder}
-                reorderTitle={t('demoReorderDragHandle')}
-              />
+            {projects.map((project) => (
+              <DemoProjectCard key={project.id} project={project} />
             ))}
           </div>
         )}

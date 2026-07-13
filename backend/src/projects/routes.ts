@@ -46,6 +46,7 @@ interface ProjectListQuery {
   limit?: string;
   hideLayerTemplateSources?: string;
   layerCompositionsOnly?: string;
+  hideDemoProjects?: string;
 }
 
 function buildProjectAudioUrl(_projectId: string, row: { audioAssetId: string | null }): string | undefined {
@@ -80,9 +81,12 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
     const ownerWhere = request.query.layerCompositionsOnly === 'true'
       ? and(eq(projects.userId, userId), eq(projects.isLayerComposition, true))
       : eq(projects.userId, userId);
-    const baseWhere = hiddenTemplateSourceIds.length > 0
+    const withoutTemplateSources = hiddenTemplateSourceIds.length > 0
       ? and(ownerWhere, notInArray(projects.id, hiddenTemplateSourceIds))
       : ownerWhere;
+    const baseWhere = request.query.hideDemoProjects === 'true'
+      ? and(withoutTemplateSources, eq(projects.isDemoProject, false))
+      : withoutTemplateSources;
     const where = cursor
       ? and(
         baseWhere,

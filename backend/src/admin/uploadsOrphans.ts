@@ -93,6 +93,7 @@ function collectReferencedFiles(uploadsRoot: string): Set<string> {
       userId: projects.userId,
       settings: projects.settings,
       thumbnailPath: projects.thumbnailPath,
+      previewClipPath: projects.previewClipPath,
       audioPath: projects.audioPath,
     })
     .from(projects)
@@ -101,6 +102,10 @@ function collectReferencedFiles(uploadsRoot: string): Set<string> {
   for (const row of projectRows) {
     if (row.thumbnailPath) {
       const fp = normalizeFsPath(row.thumbnailPath);
+      if (isWithin(uploadsRoot, fp)) referenced.add(fp);
+    }
+    if (row.previewClipPath) {
+      const fp = normalizeFsPath(row.previewClipPath);
       if (isWithin(uploadsRoot, fp)) referenced.add(fp);
     }
     if (row.audioPath) {

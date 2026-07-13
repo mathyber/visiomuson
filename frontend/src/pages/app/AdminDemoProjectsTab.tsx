@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Clock, ExternalLink, Film, Layers, X } from 'lucide-react';
+import { Clock, ExternalLink, Film, GripVertical, Layers, X } from 'lucide-react';
 import { api, type ProjectSummary } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
@@ -27,6 +27,8 @@ export default function AdminDemoProjectsTab() {
   const [unpublishTarget, setUnpublishTarget] = useState<ProjectSummary | null>(null);
   const [generatingId, setGeneratingId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const dragIdxRef = useRef<number | null>(null);
 
   const loadProjects = async () => {
     setLoading(true);
@@ -87,6 +89,18 @@ export default function AdminDemoProjectsTab() {
     }
   };
 
+  const handleReorder = (from: number, to: number) => {
+    setProjects((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      api.projects.reorderDemo(next.map((p) => p.id)).catch(() => {
+        showToast(t('demoReorderFailed'), 'error');
+      });
+      return next;
+    });
+  };
+
   const handleUnpublishConfirm = async () => {
     if (!unpublishTarget) return;
     setUnpublishing(true);
@@ -118,8 +132,29 @@ export default function AdminDemoProjectsTab() {
       error={error}
     >
       <div className="dashboard-grid">
-        {projects.map(project => (
-          <article key={project.id} className="project-card admin-template-card">
+        {projects.map((project, index) => (
+          <article
+            key={project.id}
+            className={`project-card admin-template-card${dragOverIdx === index ? ' demo-project-card--drag-over' : ''}`}
+            onDragOver={(e) => { e.preventDefault(); setDragOverIdx(index); }}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (dragIdxRef.current !== null && dragIdxRef.current !== index) {
+                handleReorder(dragIdxRef.current, index);
+              }
+              dragIdxRef.current = null;
+              setDragOverIdx(null);
+            }}
+            onDragEnd={() => { dragIdxRef.current = null; setDragOverIdx(null); }}
+          >
+            <div
+              className="demo-project-drag-handle btn-icon"
+              title={t('demoReorderDragHandle')}
+              draggable
+              onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; dragIdxRef.current = index; }}
+            >
+              <GripVertical size={14} />
+            </div>
             {project.thumbnailUrl ? (
               <img
                 className="project-card-thumb"
