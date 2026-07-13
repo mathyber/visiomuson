@@ -348,8 +348,10 @@ export default function LandingPage() {
             </div>
           </div>
         </main>
+
+        <LandingPreviewStrip />
       </div>
-      <LandingPreviewStrip />
+
       <footer className="hl-footer">
         <span className="hl-footer-label">{legalTitle}</span>
         <nav className="hl-footer-nav" aria-label={legalTitle}>

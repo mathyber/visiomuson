@@ -4544,7 +4544,10 @@ a.account-audio-pill--link:hover {
 }
 
 .hl-preview-strip {
-  position: relative;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 2;
   padding: 8px 0 28px;
 }
