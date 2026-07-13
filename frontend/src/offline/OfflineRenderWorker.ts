@@ -101,6 +101,7 @@ type InitMsg = {
   audioEndSample: number;
   layers: Layer[];
   transform: EffectTransform;
+  cropToDefaultRatio?: boolean;
   backgroundColor: string;
   sensitivity: number;
   smoothing: number;
@@ -175,6 +176,7 @@ let showWatermark = true;
 let bgAlpha = trailAlpha(30);
 let layers: Layer[] = [];
 let globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
+let cropToDefaultRatio = false;
 let backgroundColor = '#0a0a0f';
 let globalSensitivity = DEFAULT_AUDIO_SENSITIVITY;
 let globalSmoothing = DEFAULT_AUDIO_SMOOTHING;
@@ -400,7 +402,10 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
   if (!ctx) return;
   const LW = 1920;
   const scale = width / LW;
-  const lh = Math.round(height / scale);
+  const outLh = Math.round(height / scale);
+  // When cropToDefaultRatio is on, layers always compose onto a fixed 16:9 frame —
+  // the actual output aspect only crops/zooms into it at the final blit below.
+  const lh = cropToDefaultRatio ? 1080 : outLh;
 
   if (!workingCanvas || workingCanvas.width !== LW || workingCanvas.height !== lh) {
     workingCanvas = new OffscreenCanvas(LW, lh);
@@ -653,8 +658,17 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
 
   ctx.save();
   ctx.scale(scale, scale);
-  ctx.clearRect(0, 0, LW, lh);
-  applyTransform(ctx as unknown as Ctx2D, globalTransform, LW, lh);
+  ctx.clearRect(0, 0, LW, outLh);
+  if (cropToDefaultRatio) {
+    // Fold an automatic "cover" scale into the global transform so the fixed 16:9
+    // working canvas always fully covers the (possibly differently-shaped) output
+    // frame — the user's own transform offset/scale then pans/zooms within that.
+    const coverScale = Math.max(1, outLh / lh);
+    const blitTransform = { ...globalTransform, scale: globalTransform.scale * coverScale };
+    applyTransform(ctx as unknown as Ctx2D, blitTransform, LW, outLh, LW, lh);
+  } else {
+    applyTransform(ctx as unknown as Ctx2D, globalTransform, LW, outLh);
+  }
   ctx.drawImage(workingCanvas, 0, 0);
   ctx.restore();
 
@@ -991,6 +1005,7 @@ async function runRender(msg: InitMsg): Promise<void> {
   bgAlpha = trailAlpha(fps);
   layers = msg.layers;
   globalTransform = msg.transform;
+  cropToDefaultRatio = !!msg.cropToDefaultRatio;
   backgroundColor = msg.backgroundColor;
   globalSensitivity = msg.sensitivity;
   globalSmoothing = msg.smoothing;

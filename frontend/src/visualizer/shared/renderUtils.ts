@@ -809,7 +809,7 @@ export function hasDistinctLayerAudioSettings(
  * Apply a layer/global transform (rotate, mirror, scale, offset) to any
  * compatible 2D canvas context, centred on (w/2, h/2).
  */
-export function applyTransform(c: Ctx2D, t: TransformData, w: number, h: number): void {
+export function applyTransform(c: Ctx2D, t: TransformData, w: number, h: number, srcW: number = w, srcH: number = h): void {
   const { rotation, mirrorX, mirrorY, offsetX, offsetY, scale, scaleX, scaleY } = t;
   const ox = (offsetX / 100) * (w / 2);
   const oy = (offsetY / 100) * (h / 2);
@@ -818,7 +818,7 @@ export function applyTransform(c: Ctx2D, t: TransformData, w: number, h: number)
   const sx = scale * scaleX * (mirrorX ? -1 : 1);
   const sy = scale * scaleY * (mirrorY ? -1 : 1);
   c.scale(sx, sy);
-  c.translate(-w / 2, -h / 2);
+  c.translate(-srcW / 2, -srcH / 2);
 }
 
 function lerpPoint(a: LayerWarpPoint, b: LayerWarpPoint, t: number): LayerWarpPoint {

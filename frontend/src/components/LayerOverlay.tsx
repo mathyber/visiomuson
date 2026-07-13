@@ -27,6 +27,7 @@ interface Props {
   allLayers?: Layer[];
   canvasSize: { width: number; height: number };
   aspectRatio: string;
+  cropToDefaultRatio?: boolean;
   globalTransform: EffectTransform;
   /** For aligning handles with animated layer spin (same clock as the visualizer). */
   getPlaybackTimeSec?: () => number;
@@ -39,6 +40,7 @@ export default function LayerOverlay({
   allLayers = [],
   canvasSize,
   aspectRatio,
+  cropToDefaultRatio,
   globalTransform,
   getPlaybackTimeSec,
   onTransformChange,
@@ -61,7 +63,9 @@ export default function LayerOverlay({
   const spinDeg = computeLayerSpinRotationDeg(layer, playbackT);
   const displayRotation = tr.rotation + spinDeg;
   const gt = globalTransform;
-  const [rW, rH] = parseRatio(aspectRatio) ?? [16, 9];
+  // When cropToDefaultRatio is on, layers are always authored against a fixed 16:9
+  // frame — the real aspect ratio only crops/zooms into it (see the coverScale below).
+  const [rW, rH] = cropToDefaultRatio ? [16, 9] : parseRatio(aspectRatio) ?? [16, 9];
 
   const LW = 1920;
   const lh = Math.round(LW * rH / rW);
@@ -702,10 +706,15 @@ export default function LayerOverlay({
 
   // CSS transform that mirrors the canvas global transform (applyTransform logic).
   // transform-origin: 50% 50% (canvas center) — same as the canvas pivot point.
+  // In crop mode, fold in the same automatic "cover" scale the render engines use so
+  // the fixed 16:9 frame always fully covers canvasSize (see VisualizerEngine.ts).
+  const coverScale = cropToDefaultRatio
+    ? Math.max(1, (16 / 9) * (canvasSize.height / canvasSize.width))
+    : 1;
   const gtox = (gt.offsetX / 100) * (canvasSize.width / 2);
   const gtoy = (gt.offsetY / 100) * (canvasSize.height / 2);
-  const gtsx = gt.scale * gt.scaleX * (gt.mirrorX ? -1 : 1);
-  const gtsy = gt.scale * gt.scaleY * (gt.mirrorY ? -1 : 1);
+  const gtsx = gt.scale * gt.scaleX * coverScale * (gt.mirrorX ? -1 : 1);
+  const gtsy = gt.scale * gt.scaleY * coverScale * (gt.mirrorY ? -1 : 1);
   const globalCssTransform = `translate(${gtox}px, ${gtoy}px) rotate(${gt.rotation}deg) scaleX(${gtsx}) scaleY(${gtsy})`;
 
   const HANDLE_LONG = 28;

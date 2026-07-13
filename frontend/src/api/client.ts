@@ -736,6 +736,7 @@ export interface ProjectSettings {
   smoothing: number;
   crossingDetectors?: import('@shared/audioDefaults.js').CrossingConfig[];
   aspectRatio?: string;
+  cropToDefaultRatio?: boolean;
   timelineMode?: boolean;
 }
 

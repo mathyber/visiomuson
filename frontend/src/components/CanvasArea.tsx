@@ -23,6 +23,7 @@ interface Props {
   canvasRef: RefObject<HTMLCanvasElement | null>;
   isDragOver: boolean;
   aspectRatio: AspectRatio;
+  cropToDefaultRatio?: boolean;
   globalTransform?: EffectTransform;
   activeLayer?: Layer | null;
   /** All layers — used for smart snap guides to other layers / text boxes. */
@@ -39,7 +40,7 @@ export function parseRatio(ar: string): [number, number] | null {
   return [parts[0], parts[1]];
 }
 
-export default function CanvasArea({ canvasRef, isDragOver, aspectRatio, globalTransform, activeLayer, layers = [], getPlaybackTimeSec, onActiveLayerTransformChange, onActiveLayerChange }: Props) {
+export default function CanvasArea({ canvasRef, isDragOver, aspectRatio, cropToDefaultRatio, globalTransform, activeLayer, layers = [], getPlaybackTimeSec, onActiveLayerTransformChange, onActiveLayerChange }: Props) {
   const { t } = useT();
   const outerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -98,6 +99,7 @@ export default function CanvasArea({ canvasRef, isDragOver, aspectRatio, globalT
             allLayers={layers}
             canvasSize={size}
             aspectRatio={aspectRatio}
+            cropToDefaultRatio={cropToDefaultRatio}
             globalTransform={globalTransform ?? DEFAULT_TRANSFORM}
             getPlaybackTimeSec={getPlaybackTimeSec}
             onTransformChange={onActiveLayerTransformChange}

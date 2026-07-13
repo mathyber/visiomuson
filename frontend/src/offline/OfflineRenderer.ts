@@ -6,6 +6,7 @@ import { normalizeRenderRange } from '@shared/renderRange.js';
 export interface OfflineRenderSettings {
   layers: Layer[];
   transform: EffectTransform;
+  cropToDefaultRatio?: boolean;
   backgroundColor: string;
   sensitivity: number;
   smoothing: number;
@@ -721,6 +722,7 @@ async function runOfflineRender(
     audioEndSample,
     layers: settings.layers,
     transform: settings.transform,
+    cropToDefaultRatio: settings.cropToDefaultRatio,
     backgroundColor: settings.backgroundColor,
     sensitivity: settings.sensitivity,
     smoothing: settings.smoothing,

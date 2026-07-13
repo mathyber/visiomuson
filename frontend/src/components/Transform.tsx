@@ -17,8 +17,8 @@ export type { GetValueString, NumericFieldDef, FieldSettings } from "./FieldSlid
 type CropKey = 'cropLeft' | 'cropRight' | 'cropTop' | 'cropBottom';
 
 const OffsetFieldData: FieldSettings = {
-    min: -100,
-    max: 100,
+    min: -220,
+    max: 220,
     step: 1,
     getValueString: (v) => v.toFixed(2),
 };

@@ -139,6 +139,7 @@ export default function App() {
   const [crossingDetectors, setCrossingDetectors] = useState<CrossingConfig[]>([...DEFAULT_CROSSING_DETECTORS]);
   const [backgroundColor, setBackgroundColor] = useState('#0a0a0f');
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
+  const [cropToDefaultRatio, setCropToDefaultRatio] = useState(false);
   const [previewWidth, setPreviewWidth] = useState<PreviewWidth>(1280);
   const [transform, setTransform] = useState<EffectTransform>({ ...DEFAULT_TRANSFORM });
   const [exportResolution, setExportResolution] = useState<ExportResolution>('1080p');
@@ -209,7 +210,7 @@ export default function App() {
     undo,
     redo,
   } = useVisualHistory({
-    snapshot: { layers, backgroundColor, sensitivity, smoothing, aspectRatio, transform },
+    snapshot: { layers, backgroundColor, sensitivity, smoothing, aspectRatio, cropToDefaultRatio, transform },
     historyMax: HISTORY_MAX,
   });
 
@@ -375,6 +376,10 @@ export default function App() {
     visualizerRef.current?.setTransform(transform);
     previewWorkerRef.current?.postMessage({ type: 'setTransform', transform });
   }, [transform]);
+  useEffect(() => {
+    visualizerRef.current?.setCropToDefaultRatio(cropToDefaultRatio);
+    previewWorkerRef.current?.postMessage({ type: 'setCropToDefaultRatio', cropToDefaultRatio });
+  }, [cropToDefaultRatio]);
   useEffect(() => {
     visualizerRef.current?.setBackgroundColor(backgroundColor);
     previewWorkerRef.current?.postMessage({ type: 'setBackground', backgroundColor });
@@ -759,9 +764,10 @@ export default function App() {
       smoothing,
       crossingDetectors,
       aspectRatio,
+      cropToDefaultRatio,
       timelineMode,
     };
-  }, [backgroundColor, sensitivity, smoothing, crossingDetectors, aspectRatio, timelineMode]);
+  }, [backgroundColor, sensitivity, smoothing, crossingDetectors, aspectRatio, cropToDefaultRatio, timelineMode]);
 
   const stripInlineImages = useCallback((layersInput: Layer[]) => {
     return layersInput.map((layer) => {
@@ -844,6 +850,7 @@ export default function App() {
     resolveAudioFile,
     layers,
     transform,
+    cropToDefaultRatio,
     backgroundColor,
     sensitivity,
     smoothing,
@@ -876,6 +883,7 @@ export default function App() {
     setSensitivity(snapshot.sensitivity);
     setSmoothing(snapshot.smoothing);
     setAspectRatio(snapshot.aspectRatio);
+    setCropToDefaultRatio(snapshot.cropToDefaultRatio);
     setTransform(snapshot.transform);
     audioManagerRef.current?.setSensitivity(snapshot.sensitivity);
     audioManagerRef.current?.setSmoothing(snapshot.smoothing);
@@ -896,6 +904,7 @@ export default function App() {
         sensitivity: typeof s.sensitivity === 'number' && Number.isFinite(s.sensitivity) ? s.sensitivity : DEFAULT_AUDIO_SENSITIVITY,
         smoothing: typeof s.smoothing === 'number' && Number.isFinite(s.smoothing) ? s.smoothing : DEFAULT_AUDIO_SMOOTHING,
         aspectRatio: typeof s.aspectRatio === 'string' ? s.aspectRatio : '16:9',
+        cropToDefaultRatio: typeof s.cropToDefaultRatio === 'boolean' ? s.cropToDefaultRatio : false,
         transform: { ...DEFAULT_TRANSFORM, ...(s.transform as Partial<EffectTransform>) },
       });
     } else {
@@ -905,6 +914,7 @@ export default function App() {
       setSensitivity(loadedSensitivity);
       setSmoothing(loadedSmoothing);
       setAspectRatio(typeof s.aspectRatio === 'string' ? s.aspectRatio : '16:9');
+      setCropToDefaultRatio(typeof s.cropToDefaultRatio === 'boolean' ? s.cropToDefaultRatio : false);
       setTransform(prev => ({ ...prev, ...(s.transform as Partial<EffectTransform>) }));
       audioManagerRef.current?.setSensitivity(loadedSensitivity);
       audioManagerRef.current?.setSmoothing(loadedSmoothing);
@@ -1435,6 +1445,11 @@ export default function App() {
     setAspectRatio(value);
   }, [projectLockedForRecording]);
 
+  const guardedCropToDefaultRatioChange = useCallback((value: boolean) => {
+    if (projectLockedForRecording) return;
+    setCropToDefaultRatio(value);
+  }, [projectLockedForRecording]);
+
   const guardedUndo = useCallback(() => {
     if (projectLockedForRecording) return;
     handleUndo();
@@ -1594,6 +1609,8 @@ export default function App() {
             backgroundColor={backgroundColor}
             onBackgroundColorChange={guardedBackgroundColorChange}
             onAspectRatioChange={guardedAspectRatioChange}
+            cropToDefaultRatio={cropToDefaultRatio}
+            onCropToDefaultRatioChange={guardedCropToDefaultRatioChange}
             transform={transform}
             onTransformChange={guardedTransformChange}
             exportResolution={exportResolution}
@@ -1642,6 +1659,7 @@ export default function App() {
             canvasRef={canvasRef}
             isDragOver={projectLockedForRecording ? false : isDragOver}
             aspectRatio={aspectRatio}
+            cropToDefaultRatio={cropToDefaultRatio}
             globalTransform={transform}
             activeLayer={projectLockedForRecording ? null : activeLayer}
             layers={layers}

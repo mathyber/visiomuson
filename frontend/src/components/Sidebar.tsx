@@ -213,6 +213,7 @@ interface Props {
   audioManager?: AudioSourceManager | null;
   backgroundColor: string;
   aspectRatio: AspectRatio;
+  cropToDefaultRatio: boolean;
   transform: EffectTransform;
   // Handlers
   onFileLoad: (file: File) => void;
@@ -222,6 +223,7 @@ interface Props {
   onSmoothingChange: (v: number) => void;
   onBackgroundColorChange: (value: string) => void;
   onAspectRatioChange: (ar: AspectRatio) => void;
+  onCropToDefaultRatioChange: (v: boolean) => void;
   onTransformChange: (t: Partial<EffectTransform>) => void;
   exportResolution: ExportResolution;
   onExportResolutionChange: (r: ExportResolution) => void;
@@ -261,11 +263,11 @@ interface Props {
 
 function Sidebar({
   sourceType, isMicActive, isRecording, projectLocked = false,
-  sensitivity, smoothing, crossingDetectors, onCrossingDetectorsChange, audioManager, backgroundColor, aspectRatio, transform,
+  sensitivity, smoothing, crossingDetectors, onCrossingDetectorsChange, audioManager, backgroundColor, aspectRatio, cropToDefaultRatio, transform,
   exportResolution, onExportResolutionChange,
   recordQuality, onRecordQualityChange,
   onFileLoad, onMicToggle, onDisplayToggle, onSensitivityChange, onSmoothingChange,
-  onBackgroundColorChange, onAspectRatioChange, onTransformChange,
+  onBackgroundColorChange, onAspectRatioChange, onCropToDefaultRatioChange, onTransformChange,
   onRecordToggle,
   duration,
   onLocalExport,
@@ -567,6 +569,14 @@ function Sidebar({
               </div>
             </>
           </SliderRow>
+
+          <LabeledToggle
+            label={t('cropToDefaultRatio')}
+            checked={cropToDefaultRatio}
+            onChange={onCropToDefaultRatioChange}
+            disabled={projectLocked}
+            hint={t('cropToDefaultRatioHint')}
+          />
         </SidebarSection>
 
         {/* ── Transform ── */}

@@ -39,6 +39,7 @@ export class VisualizerEngine {
   private getAudioData: (() => AudioData | null) | null = null;
   private dpr: number;
   private globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
+  private cropToDefaultRatio = false;
   private backgroundColor = '#0a0a0f';
   private workingCanvas: OffscreenCanvas | null = null;
   private workingCtx: OffscreenCanvasRenderingContext2D | null = null;
@@ -291,6 +292,11 @@ export class VisualizerEngine {
     this.requestRender();
   }
 
+  setCropToDefaultRatio(v: boolean): void {
+    this.cropToDefaultRatio = v;
+    this.requestRender();
+  }
+
   setBackgroundColor(color: string): void {
     this.backgroundColor = color;
     this.requestRender();
@@ -395,15 +401,22 @@ export class VisualizerEngine {
 
   private drawFrame(timestamp: number): void {
 
-    // Cap preview at 30 fps — halves render work vs 60 fps monitor
-    if (timestamp - this.lastFrameTime < 1000 / 30) return;
+    // Cap preview at 30 fps — halves render work vs 60 fps monitor. Only throttle the
+    // continuous realtime loop: a paused requestRender() must always draw the latest
+    // state, otherwise a quick burst of edits (e.g. dragging a slider while paused) can
+    // get its last draw silently dropped and leave a stale frame on screen until the
+    // realtime loop starts up again and self-corrects.
+    if (this.realtime && timestamp - this.lastFrameTime < 1000 / 30) return;
     this.lastFrameTime = timestamp;
 
     // Always render at 1920px logical width — effects keep correct proportions.
     // Buffer resolution is controlled by previewWidth in handleResize().
     const LW = 1920;
     const scale = this.canvas.width / LW;
-    const lh = Math.round(this.canvas.height / scale);
+    const outLh = Math.round(this.canvas.height / scale);
+    // When cropToDefaultRatio is on, layers always compose onto a fixed 16:9 frame —
+    // the actual output aspect only crops/zooms into it at the final blit below.
+    const lh = this.cropToDefaultRatio ? 1080 : outLh;
 
     // Ensure working canvas exists and matches current logical dimensions.
     // The working canvas accumulates the trail; layers are drawn here WITHOUT
@@ -663,8 +676,17 @@ export class VisualizerEngine {
     // Clear first so previous frame content doesn't bleed (trail lives on workingCanvas).
     this.ctx.save();
     this.ctx.scale(scale, scale);
-    this.ctx.clearRect(0, 0, LW, lh);
-    applyTransform(this.ctx as unknown as Ctx2D, this.globalTransform, LW, lh);
+    this.ctx.clearRect(0, 0, LW, outLh);
+    if (this.cropToDefaultRatio) {
+      // Fold an automatic "cover" scale into the global transform so the fixed 16:9
+      // working canvas always fully covers the (possibly differently-shaped) output
+      // frame — the user's own transform offset/scale then pans/zooms within that.
+      const coverScale = Math.max(1, outLh / lh);
+      const blitTransform = { ...this.globalTransform, scale: this.globalTransform.scale * coverScale };
+      applyTransform(this.ctx as unknown as Ctx2D, blitTransform, LW, outLh, LW, lh);
+    } else {
+      applyTransform(this.ctx as unknown as Ctx2D, this.globalTransform, LW, outLh);
+    }
     this.ctx.drawImage(this.workingCanvas, 0, 0);
     this.ctx.restore();
   }
@@ -717,6 +739,17 @@ export class VisualizerEngine {
     // drawImage to stretch layers relative to each other.
     const msSinceFrame = performance.now() - this.lastFrameTime;
     if (this.workingCanvas && msSinceFrame < 2000) {
+      if (this.cropToDefaultRatio) {
+        // workingCanvas is always the fixed 16:9 authoring frame in this mode —
+        // cover-crop it into the thumbnail instead of requiring an aspect match.
+        const coverScale = Math.max(THUMB_W / this.workingCanvas.width, THUMB_H / this.workingCanvas.height);
+        const blitTransform = { ...this.globalTransform, scale: this.globalTransform.scale * coverScale };
+        tCtx.save();
+        applyTransform(tCtx as unknown as Ctx2D, blitTransform, THUMB_W, THUMB_H, this.workingCanvas.width, this.workingCanvas.height);
+        tCtx.drawImage(this.workingCanvas, 0, 0);
+        tCtx.restore();
+        return thumb.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
+      }
       const wAR = this.workingCanvas.width / this.workingCanvas.height;
       const tAR = THUMB_W / THUMB_H;
       if (Math.abs(wAR - tAR) < 0.01) {
@@ -728,22 +761,24 @@ export class VisualizerEngine {
       }
     }
 
-    // Fallback: render a synthetic static frame at exact thumbnail dimensions.
+    // Fallback: render a synthetic static frame at exact thumbnail dimensions
+    // (or the fixed 16:9 authoring frame, cover-cropped in below, in crop mode).
     // Renders all layer types so the thumbnail represents the full project design.
-    const mid = new OffscreenCanvas(THUMB_W, THUMB_H);
+    const { w: MID_W, h: MID_H } = this.cropToDefaultRatio ? thumbnailPixelsForAspect('16:9') : { w: THUMB_W, h: THUMB_H };
+    const mid = new OffscreenCanvas(MID_W, MID_H);
     const mCtx = mid.getContext('2d')!;
     const data = makeStaticVisualPreviewAudioData();
     mCtx.fillStyle = this.backgroundColor;
-    mCtx.fillRect(0, 0, THUMB_W, THUMB_H);
+    mCtx.fillRect(0, 0, MID_W, MID_H);
 
     for (const layer of this.layers) {
       if (layer.visible === false || layer.opacity === 0) continue;
       mCtx.save();
       mCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
       mCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
-      applyLayerTransform(mCtx as unknown as Ctx2D, layer, THUMB_W, THUMB_H, this.currentTimeSec);
+      applyLayerTransform(mCtx as unknown as Ctx2D, layer, MID_W, MID_H, this.currentTimeSec);
       if (layer.layerType === 'shape') {
-        drawShape(mCtx as unknown as Ctx2D, layer, THUMB_W, THUMB_H, data);
+        drawShape(mCtx as unknown as Ctx2D, layer, MID_W, MID_H, data);
       } else if (layer.layerType === 'spectrum') {
         const palette = layer.palette === 'custom' && layer.customPalette?.length
           ? layer.customPalette
@@ -751,8 +786,8 @@ export class VisualizerEngine {
         renderSpectrum(
           mCtx as unknown as Ctx2D,
           data,
-          THUMB_W,
-          THUMB_H,
+          MID_W,
+          MID_H,
           palette,
           (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle,
           layer.spectrumCommon,
@@ -764,14 +799,14 @@ export class VisualizerEngine {
         const imgSrc = this.getLayerImageSource(layer.id, performance.now());
         if (imgSrc) {
           const { source, natW, natH } = imgSrc;
-          const { dx, dy, dw, dh } = computeDrawRect(natW, natH, THUMB_W, THUMB_H, layer.fit);
-          const { px, py } = computeImageClipPanPixelShift(layer, THUMB_W, THUMB_H, dx, dy, dw, dh);
+          const { dx, dy, dw, dh } = computeDrawRect(natW, natH, MID_W, MID_H, layer.fit);
+          const { px, py } = computeImageClipPanPixelShift(layer, MID_W, MID_H, dx, dy, dw, dh);
           mCtx.drawImage(source, dx + px, dy + py, dw, dh);
         }
       } else if (layer.layerType === 'subtitles') {
-        drawText(mCtx as unknown as Ctx2D, { ...layer, text: layer.cues?.[0]?.text ?? '' }, THUMB_W, THUMB_H, null);
+        drawText(mCtx as unknown as Ctx2D, { ...layer, text: layer.cues?.[0]?.text ?? '' }, MID_W, MID_H, null);
       } else if (layer.layerType === 'text' || layer.text !== undefined) {
-        drawText(mCtx as unknown as Ctx2D, layer, THUMB_W, THUMB_H, null);
+        drawText(mCtx as unknown as Ctx2D, layer, MID_W, MID_H, null);
       } else {
         const palette = layer.palette === 'custom' && layer.customPalette?.length
           ? layer.customPalette
@@ -785,8 +820,8 @@ export class VisualizerEngine {
         resolveEffectInstanceForDraw(this.statefulEffectCache, layer.id, effectName).draw(
           mCtx as unknown as Ctx2D,
           tunedData,
-          THUMB_W,
-          THUMB_H,
+          MID_W,
+          MID_H,
           palette,
           effectParams,
         );
@@ -795,7 +830,13 @@ export class VisualizerEngine {
     }
 
     tCtx.save();
-    applyTransform(tCtx as unknown as Ctx2D, this.globalTransform, THUMB_W, THUMB_H);
+    if (this.cropToDefaultRatio) {
+      const coverScale = Math.max(THUMB_W / MID_W, THUMB_H / MID_H);
+      const blitTransform = { ...this.globalTransform, scale: this.globalTransform.scale * coverScale };
+      applyTransform(tCtx as unknown as Ctx2D, blitTransform, THUMB_W, THUMB_H, MID_W, MID_H);
+    } else {
+      applyTransform(tCtx as unknown as Ctx2D, this.globalTransform, THUMB_W, THUMB_H);
+    }
     tCtx.drawImage(mid, 0, 0);
     tCtx.restore();
     return thumb.convertToBlob({ type: 'image/jpeg', quality: 0.82 });

@@ -31,6 +31,7 @@ interface Params {
   resolveAudioFile: () => Promise<File | null>;
   layers: Layer[];
   transform: EffectTransform;
+  cropToDefaultRatio: boolean;
   backgroundColor: string;
   sensitivity: number;
   smoothing: number;
@@ -61,6 +62,7 @@ export function useRenderAndRecording(params: Params) {
     resolveAudioFile,
     layers,
     transform,
+    cropToDefaultRatio,
     backgroundColor,
     sensitivity,
     smoothing,
@@ -143,6 +145,7 @@ export function useRenderAndRecording(params: Params) {
       {
         layers: visibleLayers,
         transform,
+        cropToDefaultRatio,
         backgroundColor,
         sensitivity,
         smoothing,

@@ -9,6 +9,7 @@ export type VisualSnapshot = {
   sensitivity: number;
   smoothing: number;
   aspectRatio: AspectRatio;
+  cropToDefaultRatio: boolean;
   transform: EffectTransform;
 };
 
@@ -37,6 +38,7 @@ export function useVisualHistory({ snapshot, historyMax }: Params) {
         last.sensitivity === snapshot.sensitivity &&
         last.smoothing === snapshot.smoothing &&
         last.aspectRatio === snapshot.aspectRatio &&
+        last.cropToDefaultRatio === snapshot.cropToDefaultRatio &&
         last.transform === snapshot.transform
       )) {
         h.splice(idx + 1);
@@ -62,6 +64,7 @@ export function useVisualHistory({ snapshot, historyMax }: Params) {
     snapshot.sensitivity,
     snapshot.smoothing,
     snapshot.aspectRatio,
+    snapshot.cropToDefaultRatio,
     snapshot.transform,
     historyMax,
   ]);
