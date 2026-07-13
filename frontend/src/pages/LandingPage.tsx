@@ -32,6 +32,9 @@ function LandingPreviewStrip() {
   const trackRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const preloadedKeysRef = useRef<Set<string>>(new Set());
+  const hoverTimeoutRef = useRef<number>(0);
+
+  useEffect(() => () => window.clearTimeout(hoverTimeoutRef.current), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -142,8 +145,14 @@ function LandingPreviewStrip() {
                 className={`hl-preview-card${active ? ' hl-preview-card--active' : ''}`}
                 data-card-key={cardKey}
                 style={{ width: previewCardWidth(project.aspectRatio) }}
-                onMouseEnter={() => setHoveredKey(cardKey)}
-                onMouseLeave={() => setHoveredKey((prev) => (prev === cardKey ? null : prev))}
+                onMouseEnter={() => {
+                  window.clearTimeout(hoverTimeoutRef.current);
+                  hoverTimeoutRef.current = window.setTimeout(() => setHoveredKey(cardKey), 120);
+                }}
+                onMouseLeave={() => {
+                  window.clearTimeout(hoverTimeoutRef.current);
+                  setHoveredKey((prev) => (prev === cardKey ? null : prev));
+                }}
                 tabIndex={-1}
               >
                 <video
@@ -264,9 +273,7 @@ export default function LandingPage() {
           </div>
         </main>
       </div>
-
       <LandingPreviewStrip />
-
       <footer className="hl-footer">
         <span className="hl-footer-label">{legalTitle}</span>
         <nav className="hl-footer-nav" aria-label={legalTitle}>
