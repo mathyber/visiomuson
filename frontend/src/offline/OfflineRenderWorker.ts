@@ -375,7 +375,8 @@ async function syncFonts(newLayers: Layer[]): Promise<void> {
 }
 
 function prepareWatermark(): void {
-  const wmW = Math.round(width * 0.2);
+  const base = Math.max(width, height);
+  const wmW = Math.round(Math.min(base * 0.2, width * 0.8));
   const wmH = Math.round(wmW * (455 / 4137));
   const s = wmW / 4137;
   watermarkCanvas = new OffscreenCanvas(wmW, wmH);
@@ -391,7 +392,7 @@ function drawWatermark(): void {
   if (!ctx || !watermarkCanvas) return;
   const wmW = watermarkCanvas.width;
   const wmH = watermarkCanvas.height;
-  const pad = Math.round(width * 0.015);
+  const pad = Math.round(Math.max(width, height) * 0.015);
   ctx.save();
   ctx.globalAlpha = 0.35;
   ctx.drawImage(watermarkCanvas, width - wmW - pad, height - wmH - pad);
