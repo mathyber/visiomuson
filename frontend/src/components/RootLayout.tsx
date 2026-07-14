@@ -104,7 +104,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     const titleKey = ROUTE_TITLE_KEYS[location.pathname];
-    document.title = titleKey ? `${t(titleKey)} — ${SITE_TITLE}` : `${SITE_TITLE} — Free Online Audio Visualizer`;
+    document.title = titleKey ? `${t(titleKey)} - ${SITE_TITLE}` : `${SITE_TITLE} - Free Online Audio Visualizer`;
 
     let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (!canonical) {
