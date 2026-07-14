@@ -25,7 +25,15 @@ function mulberry32(seed: number): () => number {
 
 interface GridPoint { x: number; z: number }
 
-/** Random walk over the (cols+1)×(rows+1) intersection lattice between column footprints — avoids immediate backtracking unless it's a dead end. */
+/**
+ * Random walk over the (cols+1)×(rows+1) intersection lattice between column footprints.
+ * Avoids immediate backtracking, and — beyond that — avoids re-entering any node visited in the
+ * last `RECENT_HISTORY` steps: without this, a plain "no U-turn" walk can still double back through
+ * a short loop (e.g. right, down, left, up), which reads as a self-crossing figure-eight instead of
+ * a laser path once it's drawn as a continuous tube. Falls back to a plain no-U-turn move, then to
+ * any in-bounds move, when the stricter rule leaves no options (dead ends near the grid edge).
+ */
+const RECENT_HISTORY = 12;
 function buildMazePath(cols: number, rows: number, steps: number, seed: number): GridPoint[] {
   const rand = mulberry32(seed);
   const dirs: Array<[number, number]> = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -34,30 +42,44 @@ function buildMazePath(cols: number, rows: number, steps: number, seed: number):
   const nodes: Array<[number, number]> = [[a, b]];
   let lastDir: [number, number] | null = null;
   for (let i = 0; i < steps; i++) {
-    const forward = dirs.filter(([dx, dy]) => {
+    const inBounds = ([dx, dy]: [number, number]) => {
       const na = a + dx, nb = b + dy;
-      if (na < 0 || na > cols || nb < 0 || nb > rows) return false;
-      if (lastDir && dx === -lastDir[0] && dy === -lastDir[1]) return false;
-      return true;
-    });
-    const candidates = forward.length > 0
-      ? forward
-      : dirs.filter(([dx, dy]) => a + dx >= 0 && a + dx <= cols && b + dy >= 0 && b + dy <= rows);
+      return na >= 0 && na <= cols && nb >= 0 && nb <= rows;
+    };
+    const notReverse = ([dx, dy]: [number, number]) => !lastDir || dx !== -lastDir[0] || dy !== -lastDir[1];
+    const recent = new Set(nodes.slice(-RECENT_HISTORY).map(([na, nb]) => `${na},${nb}`));
+    const notRecent = ([dx, dy]: [number, number]) => !recent.has(`${a + dx},${b + dy}`);
+
+    let candidates = dirs.filter((d) => inBounds(d) && notReverse(d) && notRecent(d));
+    if (candidates.length === 0) candidates = dirs.filter((d) => inBounds(d) && notReverse(d));
+    if (candidates.length === 0) candidates = dirs.filter(inBounds);
     const [dx, dy] = candidates[Math.floor(rand() * candidates.length)] ?? [0, 0];
     a += dx; b += dy;
     lastDir = [dx, dy];
     nodes.push([a, b]);
   }
+
+  // Close the walk into a loop by heading straight back to the start node (axis-aligned, one
+  // bend). Without this the runner has to ping-pong back and forth over the same path each cycle,
+  // which makes the beam visibly retrace — and thus shrink into — ground it just covered.
+  // A closed loop lets it travel forward forever instead.
+  const [startA, startB] = nodes[0]!;
+  while (a !== startA || b !== startB) {
+    const dx = a !== startA ? Math.sign(startA - a) : 0;
+    const dy = dx === 0 ? Math.sign(startB - b) : 0;
+    a += dx; b += dy;
+    nodes.push([a, b]);
+  }
+
   return nodes.map(([na, nb]) => ({ x: na, z: nb }));
 }
 
-/** Position at `phase` along the path, bouncing back and forth at both ends instead of teleporting — keeps the runner reversal-safe and seamless. */
-function pingPongPosition(path: GridPoint[], loopLen: number, rawPhase: number): GridPoint {
+/** Position at `phase` along the closed loop path (`path[0]` === `path[last]`) — always advances forward, never reverses. */
+function loopPosition(path: GridPoint[], loopLen: number, rawPhase: number): GridPoint {
   const phase = ((rawPhase % loopLen) + loopLen) % loopLen;
-  const idx = phase <= path.length - 1 ? phase : loopLen - phase;
-  const i0 = Math.floor(idx);
-  const i1 = Math.min(path.length - 1, i0 + 1);
-  const frac = idx - i0;
+  const i0 = Math.floor(phase);
+  const i1 = i0 + 1;
+  const frac = phase - i0;
   const p0 = path[i0]!, p1 = path[i1]!;
   return { x: p0.x + (p1.x - p0.x) * frac, z: p0.z + (p1.z - p0.z) * frac };
 }
@@ -181,7 +203,7 @@ export class LaserMazeGridScene extends BaseThreeDScene {
 
     // Laser(s) run through the corridors between columns — the intersection lattice, one size class up from the column grid.
     this.mazePath = buildMazePath(this.cols, this.rows, 90, this.cols * 733 + this.rows * 911 + 5);
-    this.mazeLoopLen = 2 * (this.mazePath.length - 1);
+    this.mazeLoopLen = this.mazePath.length - 1;
 
     // Two-layer beam per runner: a bright core plus a soft additive halo (clamped to fit the corridor).
     // Multiple beams share the same maze path, spread out by phase offset so they don't bunch together.
@@ -274,7 +296,7 @@ export class LaserMazeGridScene extends BaseThreeDScene {
       const phase = timeSec * mazeSpeed + beam.phaseOffset;
       const trail: ThreeNS.Vector3[] = [];
       for (let k = 0; k < TRAIL_SAMPLES; k++) {
-        const g = pingPongPosition(this.mazePath, this.mazeLoopLen, phase - k * trailStep);
+        const g = loopPosition(this.mazePath, this.mazeLoopLen, phase - k * trailStep);
         const w = worldOf(g);
         trail.push(new THREE.Vector3(w.x, laserHeight, w.z));
       }
