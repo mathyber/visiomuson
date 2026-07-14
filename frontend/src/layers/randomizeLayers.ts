@@ -9,6 +9,18 @@ import {
   type EffectName,
   type ParamDef,
 } from '@shared/effects/registry.js';
+import {
+  getSpectrumDefaults,
+  getSpectrumSchema,
+  getSpectrumStyleCommonDefaults,
+  spectrumStylesForPicker,
+  type SpectrumStyle,
+} from '@shared/spectrum/registry.js';
+import {
+  getThreeDEffectSchema,
+  threeDEffectNames,
+  type ThreeDEffectName,
+} from '../visualizer/threeDEffects/registry.js';
 
 const MIN_RANDOM_LAYERS = 2;
 const MAX_RANDOM_LAYERS = 6;
@@ -319,17 +331,31 @@ function randomAnimationPatch(fullscreen: boolean): Partial<Layer> {
 }
 
 /**
+ * Shared transform/animation/post-fx dressing for any randomized visual layer (effect,
+ * spectrum, or 3d) — the "is this laid over the whole frame or a smaller graphic" rules
+ * (offset/animation-kind/post-fx strength) don't care which of those three produced the pixels.
+ */
+function randomVisualDressing(fullscreen: boolean, cropPatch: Partial<Record<CropEdge, number>> = {}): Partial<Layer> {
+  const allowMirror = Object.keys(cropPatch).length === 0;
+  const transformPatch = Math.random() < TRANSFORM_CHANCE ? randomTransformPatch(allowMirror, !fullscreen) : {};
+  const animationPatch = Math.random() < ANIMATION_CHANCE ? randomAnimationPatch(fullscreen) : {};
+  const postFxChance = fullscreen ? POSTFX_CHANCE_FULLSCREEN : POSTFX_CHANCE_LOCALIZED;
+  const postFxPatch = Math.random() < postFxChance ? randomPostFxPatch() : {};
+  return {
+    transform: { ...DEFAULT_TRANSFORM, ...transformPatch },
+    ...cropPatch,
+    ...animationPatch,
+    ...postFxPatch,
+  };
+}
+
+/**
  * One randomized effect layer: random palette and params, always at the cheap 'source-over'
  * blend mode (screen/lighter/multiply force extra compositing work), full opacity (varied
  * separately, at most once per batch — see createRandomLayerSet).
  */
 function buildEffectLayer(effect: EffectName, cropPatch: Partial<Record<CropEdge, number>> = {}): Layer {
-  const allowMirror = Object.keys(cropPatch).length === 0;
   const fullscreen = isFullscreenEffect(effect);
-  const transformPatch = Math.random() < TRANSFORM_CHANCE ? randomTransformPatch(allowMirror, !fullscreen) : {};
-  const animationPatch = Math.random() < ANIMATION_CHANCE ? randomAnimationPatch(fullscreen) : {};
-  const postFxChance = fullscreen ? POSTFX_CHANCE_FULLSCREEN : POSTFX_CHANCE_LOCALIZED;
-  const postFxPatch = Math.random() < postFxChance ? randomPostFxPatch() : {};
   return {
     id: crypto.randomUUID(),
     layerType: 'effect',
@@ -338,16 +364,82 @@ function buildEffectLayer(effect: EffectName, cropPatch: Partial<Record<CropEdge
     effectParams: randomEffectParams(effect),
     opacity: 1,
     blendMode: 'source-over',
-    transform: { ...DEFAULT_TRANSFORM, ...transformPatch },
     visible: true,
-    ...cropPatch,
-    ...animationPatch,
-    ...postFxPatch,
+    ...randomVisualDressing(fullscreen, cropPatch),
+  };
+}
+
+// crossingDetector is a diagnostic-only style hidden from the picker (see SPECTRUM_PICKER_HIDDEN) —
+// reuse the same picker-facing list here so the random button never surfaces it either.
+const RANDOM_SPECTRUM_STYLES: SpectrumStyle[] = spectrumStylesForPicker();
+
+function pickSpectrumStyle(): SpectrumStyle {
+  return RANDOM_SPECTRUM_STYLES[Math.floor(Math.random() * RANDOM_SPECTRUM_STYLES.length)];
+}
+
+function randomSpectrumParams(style: SpectrumStyle): Record<string, unknown> {
+  const schema = getSpectrumSchema(style);
+  if (!schema) return getSpectrumDefaults(style);
+  return Object.fromEntries(Object.entries(schema).map(([key, def]) => [key, randomParamValue(def)]));
+}
+
+/** One randomized spectrum layer — always fullscreen (a spectrum always fills the whole layer box). */
+function buildSpectrumLayer(): Layer {
+  const spectrumStyle = pickSpectrumStyle();
+  return {
+    id: crypto.randomUUID(),
+    layerType: 'spectrum',
+    spectrumStyle,
+    spectrumCommon: getSpectrumStyleCommonDefaults(spectrumStyle),
+    ...randomPaletteChoice(),
+    spectrumParams: randomSpectrumParams(spectrumStyle),
+    opacity: 1,
+    blendMode: 'source-over',
+    visible: true,
+    ...randomVisualDressing(true),
+  };
+}
+
+function pickThreeDEffectName(): ThreeDEffectName {
+  return threeDEffectNames[Math.floor(Math.random() * threeDEffectNames.length)];
+}
+
+function randomThreeDParams(name: ThreeDEffectName): Record<string, unknown> {
+  const schema = getThreeDEffectSchema(name);
+  return Object.fromEntries(Object.entries(schema).map(([key, def]) => [key, randomParamValue(def)]));
+}
+
+/** One randomized 3d layer — always fullscreen (the WebGL scene always fills the whole layer box). */
+function build3DLayer(): Layer {
+  const threeDEffect = pickThreeDEffectName();
+  return {
+    id: crypto.randomUUID(),
+    layerType: '3d',
+    threeDEffect,
+    threeDParams: randomThreeDParams(threeDEffect),
+    ...randomPaletteChoice(),
+    opacity: 1,
+    blendMode: 'source-over',
+    visible: true,
+    ...randomVisualDressing(true),
   };
 }
 
 /** One randomized effect layer, for standalone use outside a full batch (e.g. tests/tools). */
 export function createRandomEffectLayer(): Layer {
+  return buildEffectLayer(pickEffectName());
+}
+
+// Per-slot chance of a 3d or spectrum layer instead of a regular 2d effect layer. Kept low —
+// these should season the mix, not dominate it. 3d is rarer than spectrum: it's still a
+// diagnostic-prototype WebGL path (see CLAUDE.md), heavier to render, and less proven visually.
+const THREE_D_LAYER_CHANCE = 0.08;
+const SPECTRUM_LAYER_CHANCE = 0.12;
+
+function buildRandomVisualLayer(): Layer {
+  const roll = Math.random();
+  if (roll < THREE_D_LAYER_CHANCE) return build3DLayer();
+  if (roll < THREE_D_LAYER_CHANCE + SPECTRUM_LAYER_CHANCE) return buildSpectrumLayer();
   return buildEffectLayer(pickEffectName());
 }
 
@@ -363,7 +455,7 @@ export function createRandomLayerSet(): Layer[] {
       layers.push(...createCropLayerPair(pickEffectName(true)));
       cropPairRemaining--;
     } else {
-      layers.push(buildEffectLayer(pickEffectName()));
+      layers.push(buildRandomVisualLayer());
     }
   }
   // Stacking several partially transparent full-canvas effects forces extra compositing and
