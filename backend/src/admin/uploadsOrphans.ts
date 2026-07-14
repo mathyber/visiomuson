@@ -2,7 +2,7 @@ import { existsSync, readdirSync, statSync, rmSync, type Dirent } from 'fs';
 import path, { join, relative, resolve } from 'path';
 import { db } from '../db/client.js';
 import { config } from '../config.js';
-import { layerTemplates, projects, userAudioAssets } from '../db/schema.js';
+import { adminFonts, layerTemplates, projects, userAudioAssets, userFonts } from '../db/schema.js';
 
 export interface UploadOrphanEntry {
   path: string;
@@ -139,6 +139,18 @@ function collectReferencedFiles(uploadsRoot: string): Set<string> {
       walkFilesRecursively(templateDir, files);
       for (const file of files) referenced.add(normalizeFsPath(file));
     }
+  }
+
+  const userFontRows = db.select({ filePath: userFonts.filePath }).from(userFonts).all();
+  for (const row of userFontRows) {
+    const fp = normalizeFsPath(row.filePath);
+    if (isWithin(uploadsRoot, fp)) referenced.add(fp);
+  }
+
+  const adminFontRows = db.select({ filePath: adminFonts.filePath }).from(adminFonts).all();
+  for (const row of adminFontRows) {
+    const fp = normalizeFsPath(row.filePath);
+    if (isWithin(uploadsRoot, fp)) referenced.add(fp);
   }
 
   return referenced;
