@@ -444,7 +444,7 @@ export const laserMazeGridDefinition: ThreeDEffectDefinition = {
     laserHeight: {
       type: 'number',
       label: { en: 'Laser height (from floor)', ru: 'Высота луча (от пола)' },
-      default: 2.4,
+      default: 0,
       min: 0,
       max: 8,
       step: 0.1,
