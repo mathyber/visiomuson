@@ -57,8 +57,9 @@ export abstract class DrawModule {
  */
 export abstract class ProcessorModule {
   abstract readonly name: string;
+  /** `input` is a fully-rendered offscreen buffer (`CanvasImageSource`, matching `drawWarpedCanvas`'s own `image` param shape), not a context — a processor of this kind owns/renders into its own canvas upstream and only composites it here. */
   abstract process(
-    input: Ctx2D,
+    input: CanvasImageSource,
     output: Ctx2D,
     width: number,
     height: number,
@@ -68,7 +69,29 @@ export abstract class ProcessorModule {
   ): void;
 }
 
-export type ModuleKind = 'draw' | 'scene' | 'processor';
+/**
+ * Discovered while extracting the fixed post-stack (migration phase 1): not every processor
+ * reads/writes a separate pixel buffer like `ProcessorModule` above — warp and postFx do (they
+ * already own dedicated offscreen canvases today), but motion/pulse/crop instead mutate the
+ * *active drawing context's transform/clip state* before the generator draws into it, with no
+ * separate input/output canvas of their own. Forcing those into `ProcessorModule`'s shape would
+ * mean rendering the generator into an extra intermediate canvas that doesn't exist today, purely
+ * to satisfy the interface — a real behavior/perf change. `TransformProcessorModule` is that
+ * second, distinct shape.
+ */
+export abstract class TransformProcessorModule {
+  abstract readonly name: string;
+  abstract apply(
+    ctx: Ctx2D,
+    width: number,
+    height: number,
+    data: AudioData | null,
+    timeSec: number,
+    params?: ResolvedModuleParams,
+  ): void;
+}
+
+export type ModuleKind = 'draw' | 'scene' | 'processor' | 'transform';
 
 interface ModuleDefinitionCommon {
   icon: string;
@@ -97,4 +120,5 @@ interface ModuleDefinitionCommon {
 export type ModuleDefinition =
   | (ModuleDefinitionCommon & { kind: 'draw'; ctor: new () => DrawModule })
   | (ModuleDefinitionCommon & { kind: 'processor'; ctor: new () => ProcessorModule })
+  | (ModuleDefinitionCommon & { kind: 'transform'; ctor: new () => TransformProcessorModule })
   | (ModuleDefinitionCommon & { kind: 'scene'; ctor: unknown });

@@ -43,21 +43,19 @@ import {
   drawText,
   drawShape,
   applyTransform,
-  applyLayerTransform,
   applyAudioSettings,
   applySpectrumCommonSettings,
   hasDistinctLayerAudioSettings,
   buildLayerPostFxFilter,
-  computePulseScale,
   applyImageShapeClip,
   isImageClipMaskActive,
   computeImageClipPanPixelShift,
   isLayerWarpActive,
-  drawWarpedCanvas,
   isLayerActiveAtTime,
   resolveActiveSubtitleCueText,
   scaleAudioData,
 } from '@shared/renderUtils.js';
+import { warpProcessor, postFxProcessor, layerMotionProcessor, pulseProcessor, cropProcessor } from '@shared/modules/processors/index.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
@@ -511,7 +509,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
       renderCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
     }
     if (!warpActive) {
-      applyLayerTransform(renderCtx as unknown as Ctx2D, layer, LW, lh, currentTimeSec);
+      layerMotionProcessor.apply(renderCtx as unknown as Ctx2D, LW, lh, layerData, currentTimeSec, { layer });
     }
 
     const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
@@ -540,17 +538,10 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
       : layer;
 
     if (hasCrop && !needsPulseCrop) {
-      renderCtx.beginPath();
-      renderCtx.rect(cl * LW, ct * lh, (1 - cl - cr) * LW, (1 - ct - cb) * lh);
-      renderCtx.clip();
+      cropProcessor.apply(renderCtx as unknown as Ctx2D, LW, lh, layerData, currentTimeSec, { left: cl, right: cr, top: ct, bottom: cb });
     }
     if (applyGenericPulse) {
-      const pulseScale = computePulseScale(layerData, layer.pulseIntensity ?? 0.3, true);
-      if (pulseScale !== 1) {
-        renderCtx.translate(LW / 2, lh / 2);
-        renderCtx.scale(pulseScale, pulseScale);
-        renderCtx.translate(-LW / 2, -lh / 2);
-      }
+      pulseProcessor.apply(renderCtx as unknown as Ctx2D, LW, lh, layerData, currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, enabled: true });
     }
 
     if (needsPulseCrop) {
@@ -592,12 +583,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
       }
       cCtx.restore();
 
-      const pulseScale = computePulseScale(layerData, layer.pulseIntensity ?? 0.3, layer.pulse);
-      if (pulseScale !== 1) {
-        renderCtx.translate(LW / 2, lh / 2);
-        renderCtx.scale(pulseScale, pulseScale);
-        renderCtx.translate(-LW / 2, -lh / 2);
-      }
+      pulseProcessor.apply(renderCtx as unknown as Ctx2D, LW, lh, layerData, currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, enabled: layer.pulse });
       renderCtx.drawImage(entry.canvas, cl * LW, ct * lh);
     } else if (layer.layerType === 'spectrum') {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
@@ -629,14 +615,9 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         if (isImageClipMaskActive(layer)) {
           applyImageShapeClip(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData);
         }
-        const pulseScale = computePulseScale(layerData, layer.pulseIntensity ?? 0.3, pulseAfterWarp ? false : layer.pulse);
         const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, LW, lh, layer.fit);
         const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
-        if (pulseScale !== 1) {
-          renderCtx.translate(LW / 2, lh / 2);
-          renderCtx.scale(pulseScale, pulseScale);
-          renderCtx.translate(-LW / 2, -lh / 2);
-        }
+        pulseProcessor.apply(renderCtx as unknown as Ctx2D, LW, lh, layerData, currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, enabled: pulseAfterWarp ? false : layer.pulse });
         renderCtx.drawImage(bmp, dx + px, dy + py, dw, dh);
       }
     } else if (layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined) {
@@ -669,27 +650,16 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         targetCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
         targetCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
       }
-      applyLayerTransform(targetCtx as unknown as Ctx2D, layer, LW, lh, currentTimeSec);
+      layerMotionProcessor.apply(targetCtx as unknown as Ctx2D, LW, lh, layerData, currentTimeSec, { layer });
       if (pulseAfterWarp) {
-        const pulseScale = computePulseScale(layerData, layer.pulseIntensity ?? 0.3, true);
-        if (pulseScale !== 1) {
-          targetCtx.translate(LW / 2, lh / 2);
-          targetCtx.scale(pulseScale, pulseScale);
-          targetCtx.translate(-LW / 2, -lh / 2);
-        }
+        pulseProcessor.apply(targetCtx as unknown as Ctx2D, LW, lh, layerData, currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, enabled: true });
       }
-      drawWarpedCanvas(targetCtx as unknown as Ctx2D, warpCanvas!, layer.warp, LW, lh);
+      warpProcessor.process(warpCanvas!, targetCtx as unknown as Ctx2D, LW, lh, layerData, currentTimeSec, { warp: layer.warp });
       targetCtx.restore();
     }
 
     if (postFxFilter) {
-      wCtx.save();
-      wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-      wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
-      wCtx.filter = postFxFilter;
-      wCtx.drawImage(postFxCanvas!, 0, 0);
-      wCtx.filter = 'none';
-      wCtx.restore();
+      postFxProcessor.process(postFxCanvas!, wCtx as unknown as Ctx2D, LW, lh, layerData, currentTimeSec, { postFx: layer.postFx, opacity: layer.opacity, blendMode: layer.blendMode });
     }
   }
 
