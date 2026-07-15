@@ -477,6 +477,8 @@ export interface FontsListResponse {
 
 export interface Layer {
   id: string;
+  /** Undefined means pre-module-chain shape (see docs/module-chain migration plan). Bumped when `Layer`'s wire format changes structurally (e.g. `modules[]` introduced) — not read anywhere yet. */
+  schemaVersion?: number;
   layerType?: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles' | '3d';  // undefined means 'effect'
   postFx?: {
     blurPx?: number;      // 0..64
