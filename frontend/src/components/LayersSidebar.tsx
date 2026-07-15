@@ -144,32 +144,32 @@ function LayersSidebar({
   const handleShapeSizeChange = (dimension: 'width' | 'height', rawValue: number) => {
     if (!activeLayer || activeLayer.layerType !== 'shape') return;
     const nextValue = Math.max(1, Math.min(5000, Math.round(rawValue)));
-    const currentWidth = activeLayer.shapeGeometry?.width ?? DEFAULT_SHAPE_SIZE;
-    const currentHeight = activeLayer.shapeGeometry?.height ?? DEFAULT_SHAPE_SIZE;
-    const nextGeometry: NonNullable<Layer['shapeGeometry']> = { ...(activeLayer.shapeGeometry ?? {}) };
+    const currentWidth = (activeLayer.shapeParams?.width as number | undefined) ?? DEFAULT_SHAPE_SIZE;
+    const currentHeight = (activeLayer.shapeParams?.height as number | undefined) ?? DEFAULT_SHAPE_SIZE;
+    const nextParams: Record<string, unknown> = { ...(activeLayer.shapeParams ?? {}) };
 
-    if (dimension === 'width') nextGeometry.width = nextValue;
-    else nextGeometry.height = nextValue;
+    if (dimension === 'width') nextParams.width = nextValue;
+    else nextParams.height = nextValue;
 
     if (activeLayer.shapeKind !== 'line' && shapeAspectLocked) {
       if (dimension === 'width') {
         const ratio = currentHeight / Math.max(1, currentWidth);
-        nextGeometry.height = Math.max(1, Math.min(5000, Math.round(nextValue * ratio)));
+        nextParams.height = Math.max(1, Math.min(5000, Math.round(nextValue * ratio)));
       } else {
         const ratio = currentWidth / Math.max(1, currentHeight);
-        nextGeometry.width = Math.max(1, Math.min(5000, Math.round(nextValue * ratio)));
+        nextParams.width = Math.max(1, Math.min(5000, Math.round(nextValue * ratio)));
       }
     }
 
-    onLayerChange(activeLayer.id, { shapeGeometry: nextGeometry });
+    onLayerChange(activeLayer.id, { shapeParams: nextParams });
   };
 
   const handleShapeSizeReset = (dimension: 'width' | 'height') => {
     if (!activeLayer || activeLayer.layerType !== 'shape') return;
     if (activeLayer.shapeKind !== 'line' && shapeAspectLocked) {
       onLayerChange(activeLayer.id, {
-        shapeGeometry: {
-          ...(activeLayer.shapeGeometry ?? {}),
+        shapeParams: {
+          ...(activeLayer.shapeParams ?? {}),
           width: DEFAULT_SHAPE_SIZE,
           height: DEFAULT_SHAPE_SIZE,
         },
@@ -177,8 +177,8 @@ function LayersSidebar({
       return;
     }
     onLayerChange(activeLayer.id, {
-      shapeGeometry: {
-        ...(activeLayer.shapeGeometry ?? {}),
+      shapeParams: {
+        ...(activeLayer.shapeParams ?? {}),
         [dimension]: DEFAULT_SHAPE_SIZE,
       },
     });

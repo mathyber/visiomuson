@@ -536,39 +536,11 @@ export interface Layer {
   cues?: SubtitleCue[];
   /** How `cues` were produced: hand-authored, imported from an SRT/VTT file, or (future) auto-detected. */
   subtitleSource?: 'manual' | 'import' | 'auto';
-  // Shape fields
+  // Shape fields — `shapeKind` is the generator discriminator (like `effect: EffectName`);
+  // everything else lives in `shapeParams`, validated by `SHAPE_PARAMS_SCHEMA`
+  // (`@shared/shapeSchema.js`), same split as effect/spectrum params.
   shapeKind?: ShapeKind;
-  shapeStyle?: {
-    renderMode?: 'fill' | 'stroke' | 'fill+stroke';
-    fillColor?: string;
-    fillOpacity?: number;
-    strokeColor?: string;
-    strokeOpacity?: number;
-    strokeWidth?: number;
-  };
-  shapeGeometry?: {
-    width?: number;
-    height?: number;
-    cornerRadius?: number;
-    sides?: number;
-    lineCap?: 'butt' | 'round' | 'square';
-  };
-  shapeRepeat?: {
-    distributionMode?: 'single' | 'repeat';
-    repeatCount?: number;
-    layout?: 'grid' | 'radial';
-    gapX?: number;
-    gapY?: number;
-    radialRadius?: number;
-    radialStartAngle?: number;
-    jitter?: number;
-    autoFitToCanvas?: boolean;
-    seed?: number;
-  };
-  shapeAudio?: {
-    pulseMode?: 'none' | 'scale' | 'strokeWidth' | 'fillOpacity';
-    pulseAmount?: number;
-  };
+  shapeParams?: Record<string, unknown>;
   // 3D effect fields (diagnostic prototype, layerType '3d' — see shared/threeD/registry.ts)
   threeDEffect?: ThreeDEffectName;
   threeDParams?: Record<string, unknown>;

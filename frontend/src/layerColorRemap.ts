@@ -12,6 +12,7 @@ import {
   type ThreeDEffectName,
 } from './visualizer/threeDEffects/registry.js';
 import { DEFAULT_PALETTE, getPalette } from './visualizer/palettes.js';
+import { SHAPE_PARAMS_SCHEMA } from './visualizer/shared/shapeSchema.js';
 
 /** Normalize #RGB / #RRGGBB to lowercase #rrggbb, or null if not a hex color. */
 export function normalizeHexColor(input: string): string | null {
@@ -69,8 +70,7 @@ export function collectOrderedUniqueLayerColors(layers: Layer[]): string[] {
       push(layer.textStrokeColor ?? '#000000');
     }
     if (lt === 'shape') {
-      push(layer.shapeStyle?.fillColor ?? '#ffffff');
-      push(layer.shapeStyle?.strokeColor ?? '#ffffff');
+      collectFromSchemaParams(layer.shapeParams, SHAPE_PARAMS_SCHEMA, push);
     }
     if (lt === 'effect') {
       collectFromSchemaParams(layer.effectParams, getEffectSchema((layer.effect ?? 'waveform') as EffectName), push);
@@ -140,20 +140,8 @@ export function remapLayerColorEverywhere(layer: Layer, oldN: string, newC: stri
   }
 
   if (lt === 'shape') {
-    const fill = n.shapeStyle?.fillColor ?? '#ffffff';
-    const stroke = n.shapeStyle?.strokeColor ?? '#ffffff';
-    const hitFill = normalizeHexColor(fill) === oldN;
-    const hitStroke = normalizeHexColor(stroke) === oldN;
-    if (hitFill || hitStroke) {
-      n = {
-        ...n,
-        shapeStyle: {
-          ...(n.shapeStyle ?? {}),
-          ...(hitFill ? { fillColor: newC } : {}),
-          ...(hitStroke ? { strokeColor: newC } : {}),
-        },
-      };
-    }
+    const rp = remapSchemaColors(n.shapeParams, SHAPE_PARAMS_SCHEMA, oldN, newC);
+    if (rp) n = { ...n, shapeParams: rp };
   }
 
   if (lt === 'effect') {
@@ -218,20 +206,8 @@ export function removeColorFromLayerEverywhere(layer: Layer, removedN: string, f
   }
 
   if (lt === 'shape') {
-    const fill = n.shapeStyle?.fillColor ?? '#ffffff';
-    const stroke = n.shapeStyle?.strokeColor ?? '#ffffff';
-    const hitFill = normalizeHexColor(fill) === removedN;
-    const hitStroke = normalizeHexColor(stroke) === removedN;
-    if (hitFill || hitStroke) {
-      n = {
-        ...n,
-        shapeStyle: {
-          ...(n.shapeStyle ?? {}),
-          ...(hitFill ? { fillColor: fallbackN } : {}),
-          ...(hitStroke ? { strokeColor: fallbackN } : {}),
-        },
-      };
-    }
+    const rp = remapSchemaColors(n.shapeParams, SHAPE_PARAMS_SCHEMA, removedN, fallbackN);
+    if (rp) n = { ...n, shapeParams: rp };
   }
 
   if (lt === 'effect') {
@@ -356,14 +332,8 @@ export function applyPresetToAllLayers(layers: Layer[], presetName: string): Lay
     }
 
     if (lt === 'shape') {
-      n = {
-        ...n,
-        shapeStyle: {
-          ...(n.shapeStyle ?? {}),
-          fillColor: take(),
-          strokeColor: take(),
-        },
-      };
+      const rp = mergeCyclingColorParams(n.shapeParams, SHAPE_PARAMS_SCHEMA, pal);
+      if (rp) n = { ...n, shapeParams: rp };
     }
 
     if (lt === 'effect') {

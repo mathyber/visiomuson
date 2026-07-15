@@ -6,7 +6,9 @@ import type { Layer } from '../../api/client.js';
 import LabeledToggle from '../LabeledToggle.js';
 import { FieldSlider } from '../FieldSlider.js';
 import { SHAPE_KINDS } from '@shared/renderUtils.js';
+import { SHAPE_STYLE_SCHEMA, SHAPE_GEOMETRY_SCHEMA, SHAPE_DISTRIBUTION_SCHEMA, SHAPE_PULSE_SCHEMA, SHAPE_GATE_KEYS } from '@shared/shapeSchema.js';
 import { SHAPE_KIND_LABEL_KEY } from '../../layers/shapeKindLabels.js';
+import SchemaParamsPanel from '../SchemaParamsPanel.js';
 
 const DEFAULT_SHAPE_SIZE = 200;
 
@@ -28,94 +30,55 @@ export default function ShapeLayerEditor({
   onLayerChange,
 }: Props) {
   const { t } = useT();
+  const shapeKind = activeLayer.shapeKind ?? 'rect';
+  const params = activeLayer.shapeParams ?? {};
+  const renderMode = (params.renderMode as string | undefined) ?? 'fill+stroke';
+  const repeatCount = typeof params.repeatCount === 'number' ? params.repeatCount : 1;
+  const layout = (params.layout as string | undefined) ?? 'grid';
+
+  // Gate values derived here (not stored) because `visibleWhen` can only test one field for exact
+  // equality — see `shapeSchema.ts`'s comment on why compound conditions need this indirection.
+  const current = {
+    ...params,
+    shapeKind,
+    showFill: shapeKind !== 'line' && renderMode !== 'stroke',
+    showStroke: renderMode !== 'fill',
+    hasRepeat: repeatCount > 1,
+    showGridRepeat: repeatCount > 1 && layout === 'grid',
+    showRadialRepeat: repeatCount > 1 && layout === 'radial',
+  };
+
+  // `next` comes back already pruned to whichever ONE of the four section schemas the edited
+  // control belongs to (`SchemaParamsPanel`'s own `pruneHiddenParams` only knows its own schema) —
+  // it is a partial update, not the full params bag. Merge onto the existing `shapeParams` rather
+  // than replacing it, or editing e.g. fill opacity in the Style panel would silently drop
+  // width/height/repeatCount/pulseMode/etc. from storage (they'd fall back to `drawShape`'s bare
+  // defaults, which is exactly the "shape shrinks to tiny" bug this comment is here to prevent).
+  const handleParamsChange = (next: Record<string, unknown>) => {
+    const patch = { ...next };
+    for (const key of SHAPE_GATE_KEYS) delete patch[key];
+    onLayerChange(activeLayer.id, { shapeParams: { ...(activeLayer.shapeParams ?? {}), ...patch } });
+  };
+
   return (
     <>
       <SidebarSection title={t('shapeKind')}>
         <SliderSelect
           label={t('shapeKind')}
-          value={activeLayer.shapeKind ?? 'rect'}
+          value={shapeKind}
           onChange={(value) => onLayerChange(activeLayer.id, { shapeKind: value as Layer['shapeKind'] })}
           options={SHAPE_KINDS.map((value) => ({ value, label: t(SHAPE_KIND_LABEL_KEY[value]) }))}
         />
       </SidebarSection>
-      <SidebarSection title={t('shapeStyle')}>
-        <SliderSelect
-          label={t('shapeRenderMode')}
-          value={activeLayer.shapeStyle?.renderMode ?? 'fill+stroke'}
-          onChange={(value) => onLayerChange(activeLayer.id, {
-            shapeStyle: { ...(activeLayer.shapeStyle ?? {}), renderMode: value as NonNullable<Layer['shapeStyle']>['renderMode'] },
-          })}
-          options={[
-            { value: 'fill', label: t('shapeFill') },
-            { value: 'stroke', label: t('shapeStroke') },
-            { value: 'fill+stroke', label: t('shapeFillStroke') },
-          ]}
-        />
-        {(activeLayer.shapeKind !== 'line') && (activeLayer.shapeStyle?.renderMode ?? 'fill+stroke') !== 'stroke' && (
-          <>
-            <div className="sb-row">
-              <span className="sb-slider-label sb-slider-label--full">{t('shapeFillColor')}</span>
-              <input
-                type="color"
-                value={activeLayer.shapeStyle?.fillColor ?? '#ffffff'}
-                onChange={(e) => onLayerChange(activeLayer.id, {
-                  shapeStyle: { ...(activeLayer.shapeStyle ?? {}), fillColor: e.target.value },
-                })}
-                className="sb-color-input"
-                style={{ width: 48 }}
-              />
-            </div>
-            <FieldSlider
-              label={'shapeFillOpacity'}
-              min={0}
-              max={1}
-              step={0.05}
-              value={activeLayer.shapeStyle?.fillOpacity ?? 0.18}
-              onChange={v => onLayerChange(activeLayer.id, { shapeStyle: { ...(activeLayer.shapeStyle ?? {}), fillOpacity: v } })}
-              getValueString={v => `${Math.round(v * 100)}%`}
-              defaultValue={0.18}
-            />
-          </>
-        )}
-        {(activeLayer.shapeStyle?.renderMode ?? 'fill+stroke') !== 'fill' && (
-          <>
-            <div className="sb-row">
-              <span className="sb-slider-label sb-slider-label--full">{t('shapeStrokeColor')}</span>
-              <input
-                type="color"
-                value={activeLayer.shapeStyle?.strokeColor ?? '#ffffff'}
-                onChange={(e) => onLayerChange(activeLayer.id, {
-                  shapeStyle: { ...(activeLayer.shapeStyle ?? {}), strokeColor: e.target.value },
-                })}
-                className="sb-color-input"
-                style={{ width: 48 }}
-              />
-            </div>
-            <FieldSlider
-              label={'shapeStrokeOpacity'}
-              min={0}
-              max={1}
-              step={0.05}
-              value={activeLayer.shapeStyle?.strokeOpacity ?? 1}
-              onChange={v => onLayerChange(activeLayer.id, { shapeStyle: { ...(activeLayer.shapeStyle ?? {}), strokeOpacity: v } })}
-              getValueString={v => `${Math.round(v * 100)}%`}
-              defaultValue={1}
-            />
-            <FieldSlider
-              label={'shapeStrokeWidth'}
-              min={1}
-              max={60}
-              step={1}
-              value={activeLayer.shapeStyle?.strokeWidth ?? 4}
-              onChange={v => onLayerChange(activeLayer.id, { shapeStyle: { ...(activeLayer.shapeStyle ?? {}), strokeWidth: v } })}
-              getValueString={v => `${v}px`}
-              defaultValue={4}
-            />
-          </>
-        )}
-      </SidebarSection>
+      <SchemaParamsPanel
+        title={t('shapeStyle')}
+        schema={SHAPE_STYLE_SCHEMA}
+        current={current}
+        onChange={handleParamsChange}
+        resetTitle={t('resetTransform')}
+      />
       <SidebarSection title={t('shapeGeometry')}>
-        {activeLayer.shapeKind !== 'line' && (
+        {shapeKind !== 'line' && (
           <LabeledToggle
             label={t('shapeLockAspect')}
             checked={shapeAspectLocked}
@@ -125,7 +88,7 @@ export default function ShapeLayerEditor({
         <InlineLabeledNumberInput
           label={t('shapeWidth')}
           integer
-          value={Math.round(activeLayer.shapeGeometry?.width ?? DEFAULT_SHAPE_SIZE)}
+          value={Math.round((params.width as number | undefined) ?? DEFAULT_SHAPE_SIZE)}
           min={1}
           max={5000}
           step={1}
@@ -133,11 +96,11 @@ export default function ShapeLayerEditor({
           resetTitle={t('resetTransform')}
           onReset={() => onShapeSizeReset('width')}
         />
-        {activeLayer.shapeKind !== 'line' && (
+        {shapeKind !== 'line' && (
           <InlineLabeledNumberInput
             label={t('shapeHeight')}
             integer
-            value={Math.round(activeLayer.shapeGeometry?.height ?? DEFAULT_SHAPE_SIZE)}
+            value={Math.round((params.height as number | undefined) ?? DEFAULT_SHAPE_SIZE)}
             min={1}
             max={5000}
             step={1}
@@ -146,159 +109,29 @@ export default function ShapeLayerEditor({
             onReset={() => onShapeSizeReset('height')}
           />
         )}
-        {activeLayer.shapeKind === 'rect' && (
-          <FieldSlider
-            label={'shapeCornerRadius'}
-            min={0}
-            max={100}
-            step={1}
-            value={activeLayer.shapeGeometry?.cornerRadius ?? 0}
-            defaultValue={0}
-            onChange={(value) => onLayerChange(activeLayer.id, {
-              shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), cornerRadius: value },
-            })}
-          />
-        )}
-        {activeLayer.shapeKind === 'polygon' && (
-          <FieldSlider
-            label={'shapeSides'}
-            min={3}
-            max={16}
-            step={1}
-            value={activeLayer.shapeGeometry?.sides ?? 5}
-            defaultValue={5}
-            onChange={(value) => onLayerChange(activeLayer.id, {
-              shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), sides: value },
-            })}
-          />
-        )}
-        {activeLayer.shapeKind === 'line' && (
-          <SliderSelect
-            label={t('shapeLineCap')}
-            value={activeLayer.shapeGeometry?.lineCap ?? 'round'}
-            onChange={(value) => onLayerChange(activeLayer.id, {
-              shapeGeometry: { ...(activeLayer.shapeGeometry ?? {}), lineCap: value as NonNullable<Layer['shapeGeometry']>['lineCap'] },
-            })}
-            options={[
-              { value: 'butt', label: t('shapeLineCapButt') },
-              { value: 'round', label: t('shapeLineCapRound') },
-              { value: 'square', label: t('shapeLineCapSquare') },
-            ]}
-          />
-        )}
       </SidebarSection>
-      <SidebarSection title={t('shapeDistribution')}>
-        <InlineLabeledNumberInput
-          label={t('shapeRepeatCount')}
-          integer
-          value={Math.round(activeLayer.shapeRepeat?.repeatCount ?? 1)}
-          min={1}
-          max={1000}
-          step={1}
-          onChange={(clamped) => onLayerChange(activeLayer.id, {
-            shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), repeatCount: clamped },
-          })}
-          resetTitle={t('resetTransform')}
-          onReset={() => onLayerChange(activeLayer.id, {
-            shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), repeatCount: 1 },
-          })}
-        />
-        {(activeLayer.shapeRepeat?.repeatCount ?? 1) > 1 && (
-          <>
-            <SliderSelect
-              label={t('shapeLayout')}
-              value={activeLayer.shapeRepeat?.layout ?? 'grid'}
-              onChange={(value) => onLayerChange(activeLayer.id, {
-                shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), layout: value as NonNullable<Layer['shapeRepeat']>['layout'] },
-              })}
-              options={[
-                { value: 'grid', label: t('shapeGrid') },
-                { value: 'radial', label: t('shapeRadial') },
-              ]}
-            />
-            {(activeLayer.shapeRepeat?.layout ?? 'grid') === 'grid' ? (
-              <>
-                <FieldSlider
-                  label={'shapeGapX'}
-                  min={0}
-                  max={200}
-                  step={1}
-                  value={activeLayer.shapeRepeat?.gapX ?? 12}
-                  defaultValue={12}
-                  onChange={(value) => onLayerChange(activeLayer.id, {
-                    shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), gapX: value },
-                  })}
-                />
-                <FieldSlider
-                  label={'shapeGapY'}
-                  min={0}
-                  max={200}
-                  step={1}
-                  value={activeLayer.shapeRepeat?.gapY ?? 12}
-                  defaultValue={12}
-                  onChange={(value) => onLayerChange(activeLayer.id, {
-                    shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), gapY: value },
-                  })}
-                />
-              </>
-            ) : (
-              <>
-                <FieldSlider
-                  label={'shapeRadialRadius'}
-                  min={0}
-                  max={300}
-                  step={1}
-                  value={activeLayer.shapeRepeat?.radialRadius ?? 25}
-                  defaultValue={25}
-                  onChange={(value) => onLayerChange(activeLayer.id, {
-                    shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), radialRadius: value },
-                  })}
-                />
-                <FieldSlider
-                  label={'shapeRadialStartAngle'}
-                  min={-360}
-                  max={360}
-                  step={1}
-                  value={activeLayer.shapeRepeat?.radialStartAngle ?? 0}
-                  defaultValue={0}
-                  getValueString={v => `${Math.round(v)}°`}
-                  onChange={(value) => onLayerChange(activeLayer.id, {
-                    shapeRepeat: { ...(activeLayer.shapeRepeat ?? {}), radialStartAngle: value },
-                  })}
-                />
-              </>
-            )}
-          </>
-        )}
-      </SidebarSection>
+      <SchemaParamsPanel
+        title={t('shapeGeometry')}
+        schema={SHAPE_GEOMETRY_SCHEMA}
+        current={current}
+        onChange={handleParamsChange}
+        resetTitle={t('resetTransform')}
+      />
+      <SchemaParamsPanel
+        title={t('shapeDistribution')}
+        schema={SHAPE_DISTRIBUTION_SCHEMA}
+        current={current}
+        onChange={handleParamsChange}
+        resetTitle={t('resetTransform')}
+      />
+      <SchemaParamsPanel
+        title={t('layerAnimation')}
+        schema={SHAPE_PULSE_SCHEMA}
+        current={current}
+        onChange={handleParamsChange}
+        resetTitle={t('resetTransform')}
+      />
       <SidebarSection title={t('layerAnimation')}>
-        <SliderSelect
-          label={t('shapePulseMode')}
-          value={activeLayer.shapeAudio?.pulseMode ?? 'scale'}
-          onChange={(value) => onLayerChange(activeLayer.id, {
-            shapeAudio: { ...(activeLayer.shapeAudio ?? {}), pulseMode: value as NonNullable<Layer['shapeAudio']>['pulseMode'] },
-          })}
-          options={[
-            { value: 'none', label: t('shapePulseNone') },
-            { value: 'scale', label: t('shapePulseScale') },
-            { value: 'strokeWidth', label: t('shapePulseStrokeWidth') },
-            { value: 'fillOpacity', label: t('shapePulseFillOpacity') },
-          ]}
-        />
-        {(activeLayer.shapeAudio?.pulseMode ?? 'scale') !== 'none' && (
-          <FieldSlider
-            label={'shapePulseAmount'}
-            min={0}
-            max={1}
-            step={0.05}
-            value={activeLayer.shapeAudio?.pulseAmount ?? 0.3}
-            defaultValue={0.3}
-            getValueString={v => `${Math.round(v * 100)}%`}
-            onChange={(value) => onLayerChange(activeLayer.id, {
-              shapeAudio: { ...(activeLayer.shapeAudio ?? {}), pulseAmount: value },
-            })}
-          />
-        )}
         <LabeledToggle
           label={t('layerSpin')}
           checked={!!activeLayer.spin}

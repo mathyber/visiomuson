@@ -1,6 +1,7 @@
 import type { Layer } from '../api/client.js';
 import type { ShapeKind } from '@shared/renderUtils.js';
 import { DEFAULT_TEXT_FRAME } from '@shared/renderUtils.js';
+import { getShapeParamDefaults } from '@shared/shapeSchema.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import { DEFAULT_SPECTRUM_STYLE, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { EffectName } from '@shared/effects/registry.js';
@@ -100,36 +101,10 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
       layerType: 'shape',
       blendMode: 'source-over',
       shapeKind: 'rect',
-      shapeStyle: {
-        renderMode: 'fill+stroke',
-        fillColor: '#ffffff',
-        fillOpacity: 0.18,
-        strokeColor: '#ffffff',
-        strokeOpacity: 1,
-        strokeWidth: 4,
-      },
-      shapeGeometry: {
+      shapeParams: {
+        ...getShapeParamDefaults(),
         width: 200,
         height: 200,
-        cornerRadius: 0,
-        sides: 5,
-        lineCap: 'round',
-      },
-      shapeRepeat: {
-        distributionMode: 'single',
-        repeatCount: 1,
-        layout: 'grid',
-        gapX: 12,
-        gapY: 12,
-        radialRadius: 25,
-        radialStartAngle: 0,
-        jitter: 0,
-        autoFitToCanvas: false,
-        seed: 1,
-      },
-      shapeAudio: {
-        pulseMode: 'scale',
-        pulseAmount: 0.3,
       },
     };
   }

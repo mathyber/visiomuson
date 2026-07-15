@@ -1500,9 +1500,22 @@ function buildShapeOffsets(
   return out;
 }
 
+/** `shapeKind` is the generator discriminator (like `effect: EffectName`); `shapeParams` is the
+ * flat params bag (`SHAPE_PARAMS_SCHEMA`, `./shapeSchema.ts`) — unrelated to `ShapeLayerData`
+ * above, which is still the nested shape `imageClip*` fields reuse for the image-clip-mask
+ * feature (a different, still-nested-shaped feature, not migrated by this). */
+export interface ShapeGeneratorLayer {
+  shapeKind?: ShapeKind;
+  shapeParams?: Record<string, unknown>;
+}
+
+function numOr(v: unknown, fallback: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+}
+
 export function drawShape(
   c: Ctx2D,
-  layer: ShapeLayerData,
+  layer: ShapeGeneratorLayer,
   w: number,
   h: number,
   audioData: AudioData | null,
@@ -1510,24 +1523,21 @@ export function drawShape(
   const kind: ShapeKind = layer.shapeKind ?? 'rect';
   const unit = Math.min(w, h) / 1080;
 
-  const geometry = layer.shapeGeometry ?? {};
-  const style = layer.shapeStyle ?? {};
-  const repeat = layer.shapeRepeat ?? {};
-  const shapeAudio = layer.shapeAudio ?? {};
+  const p = layer.shapeParams ?? {};
 
-  const baseWidthPx = Math.max(1, (geometry.width ?? 35) * unit);
-  const baseHeightPx = Math.max(1, (geometry.height ?? 35) * unit);
-  const baseCornerRadiusPx = Math.max(0, (geometry.cornerRadius ?? 0) * unit);
-  const polygonSides = geometry.sides ?? 5;
-  const lineCap: ShapeLineCap = geometry.lineCap ?? 'round';
+  const baseWidthPx = Math.max(1, numOr(p.width, 35) * unit);
+  const baseHeightPx = Math.max(1, numOr(p.height, 35) * unit);
+  const baseCornerRadiusPx = Math.max(0, numOr(p.cornerRadius, 0) * unit);
+  const polygonSides = numOr(p.sides, 5);
+  const lineCap: ShapeLineCap = (p.lineCap as ShapeLineCap | undefined) ?? 'round';
 
-  const repeatCount = clamp(Math.round(repeat.repeatCount ?? 1), 1, SHAPE_REPEAT_MAX);
-  const layout: ShapeLayout = repeat.layout ?? 'grid';
+  const repeatCount = clamp(Math.round(numOr(p.repeatCount, 1)), 1, SHAPE_REPEAT_MAX);
+  const layout: ShapeLayout = (p.layout as ShapeLayout | undefined) ?? 'grid';
 
-  const gapXPx = (repeat.gapX ?? 12) * unit;
-  const gapYPx = (repeat.gapY ?? 12) * unit;
-  const radialRadiusPx = (repeat.radialRadius ?? 25) * unit;
-  const radialStartAngleDeg = repeat.radialStartAngle ?? 0;
+  const gapXPx = numOr(p.gapX, 12) * unit;
+  const gapYPx = numOr(p.gapY, 12) * unit;
+  const radialRadiusPx = numOr(p.radialRadius, 25) * unit;
+  const radialStartAngleDeg = numOr(p.radialStartAngle, 0);
   const offsets = buildShapeOffsets(
     repeatCount,
     layout,
@@ -1539,13 +1549,13 @@ export function drawShape(
     radialStartAngleDeg,
   );
 
-  const pulseMode: ShapePulseMode = shapeAudio.pulseMode ?? 'scale';
-  const pulseAmount = clamp(shapeAudio.pulseAmount ?? 0.3, 0, 2);
+  const pulseMode: ShapePulseMode = (p.pulseMode as ShapePulseMode | undefined) ?? 'scale';
+  const pulseAmount = clamp(numOr(p.pulseAmount, 0.3), 0, 2);
   const pulseFactor = computePulseScale(audioData, pulseAmount, pulseMode !== 'none');
   const pulseResponse = Math.max(0, pulseFactor - 1);
 
   const isLine = kind === 'line';
-  let renderMode: ShapeRenderMode = style.renderMode ?? 'fill+stroke';
+  let renderMode: ShapeRenderMode = (p.renderMode as ShapeRenderMode | undefined) ?? 'fill+stroke';
   if (isLine && renderMode === 'fill') renderMode = 'stroke';
 
   const canFill = renderMode === 'fill' || renderMode === 'fill+stroke';
@@ -1557,10 +1567,10 @@ export function drawShape(
   const strokePulseFactor = 1 + pulseResponse * 4.5;
   const strokeWidthPx = Math.max(
     0.5,
-    (style.strokeWidth ?? 4) * unit * (pulseMode === 'strokeWidth' ? strokePulseFactor : 1),
+    numOr(p.strokeWidth, 4) * unit * (pulseMode === 'strokeWidth' ? strokePulseFactor : 1),
   );
 
-  const baseFillOpacity = clamp(style.fillOpacity ?? 0.18, 0, 1);
+  const baseFillOpacity = clamp(numOr(p.fillOpacity, 0.18), 0, 1);
   const fillPulseMix = clamp(pulseResponse * 2.2, 0, 1);
   const fillOpacity = clamp(
     pulseMode === 'fillOpacity'
@@ -1569,9 +1579,9 @@ export function drawShape(
     0,
     1,
   );
-  const strokeOpacity = clamp(style.strokeOpacity ?? 1, 0, 1);
-  const fillColor = style.fillColor ?? '#ffffff';
-  const strokeColor = style.strokeColor ?? '#ffffff';
+  const strokeOpacity = clamp(numOr(p.strokeOpacity, 1), 0, 1);
+  const fillColor = (p.fillColor as string | undefined) ?? '#ffffff';
+  const strokeColor = (p.strokeColor as string | undefined) ?? '#ffffff';
 
   c.save();
   c.translate(w / 2, h / 2);

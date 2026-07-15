@@ -30,7 +30,7 @@ export function getShapeLayerName(layer: Layer, t: Translate): string {
 }
 
 function getShapeLayerIcon(layer: Layer): React.ReactNode {
-  const color = layer.shapeStyle?.strokeColor ?? '#fff';
+  const color = (layer.shapeParams?.strokeColor as string | undefined) ?? '#fff';
   switch (layer.shapeKind) {
     case 'ellipse':
       return <Circle size={15} color={color} strokeWidth={2} />;

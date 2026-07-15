@@ -115,17 +115,20 @@ function schemaDiffSummary(
 }
 
 function shapeSummary(layer: Layer): string {
-  const geom = layer.shapeGeometry ?? {};
-  const repeatCount = Math.round(layer.shapeRepeat?.repeatCount ?? 1);
+  const p = layer.shapeParams ?? {};
+  const width = typeof p.width === 'number' ? p.width : 200;
+  const height = typeof p.height === 'number' ? p.height : 200;
+  const repeatCount = Math.round(typeof p.repeatCount === 'number' ? p.repeatCount : 1);
   const size = layer.shapeKind === 'line'
-    ? `${Math.round(geom.width ?? 200)}px`
-    : `${Math.round(geom.width ?? 200)}x${Math.round(geom.height ?? 200)}`;
+    ? `${Math.round(width)}px`
+    : `${Math.round(width)}x${Math.round(height)}`;
+  const pulseMode = typeof p.pulseMode === 'string' ? p.pulseMode : 'scale';
   return [
     layer.shapeKind ?? 'rect',
-    layer.shapeStyle?.renderMode ?? 'fill+stroke',
+    typeof p.renderMode === 'string' ? p.renderMode : 'fill+stroke',
     size,
-    repeatCount > 1 ? `${repeatCount}x ${layer.shapeRepeat?.layout ?? 'grid'}` : null,
-    layer.shapeAudio?.pulseMode && layer.shapeAudio.pulseMode !== 'none' ? `pulse ${layer.shapeAudio.pulseMode}` : null,
+    repeatCount > 1 ? `${repeatCount}x ${typeof p.layout === 'string' ? p.layout : 'grid'}` : null,
+    pulseMode !== 'none' ? `pulse ${pulseMode}` : null,
   ].filter(Boolean).join(' / ');
 }
 
