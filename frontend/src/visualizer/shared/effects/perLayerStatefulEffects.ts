@@ -5,6 +5,7 @@ import {
   effectInstances,
   type EffectName,
 } from './registry.js';
+import { resolveStatefulModuleInstance, pruneStatefulModuleCache } from '../modules/stateCache.js';
 
 /** True if the layer is drawn via the audio-driven effect path (not spectrum/shape/image/text). */
 export function layerDrawsAudioEffect(layer: {
@@ -25,16 +26,14 @@ export function resolveEffectInstanceForDraw(
   layerId: string,
   effectName: EffectName,
 ): BaseEffect {
-  if (!STATEFUL_EFFECT_NAMES.has(effectName)) {
-    return effectInstances[effectName] ?? effectInstances.waveform;
-  }
-  const key = `${layerId}:${effectName}`;
-  let inst = cache.get(key);
-  if (!inst) {
-    inst = createEffectInstance(effectName, layerId);
-    cache.set(key, inst);
-  }
-  return inst;
+  return resolveStatefulModuleInstance(
+    cache,
+    layerId,
+    effectName,
+    (name) => STATEFUL_EFFECT_NAMES.has(name as EffectName),
+    (name) => effectInstances[name as EffectName] ?? effectInstances.waveform,
+    (name, lid) => createEffectInstance(name as EffectName, lid),
+  );
 }
 
 export function pruneStatefulEffectCache(
@@ -56,7 +55,5 @@ export function pruneStatefulEffectCache(
       allowed.add(`${layer.id}:${eName}`);
     }
   }
-  for (const key of [...cache.keys()]) {
-    if (!allowed.has(key)) cache.delete(key);
-  }
+  pruneStatefulModuleCache(cache, allowed);
 }

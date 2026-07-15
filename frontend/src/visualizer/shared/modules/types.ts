@@ -18,27 +18,41 @@ export interface ModuleInstance {
 
 export type ModuleSlot = 'generator' | 'processor';
 
+/**
+ * Per-`layerId:moduleInstanceId` persistent state, e.g. a stateful `BaseEffect`/`BaseSpectrumRenderer`
+ * instance. Generalizes three parallel, near-identical Map caches that existed independently before
+ * this migration (`../effects/perLayerStatefulEffects.ts`, an equivalent in `../spectrum/registry.ts`,
+ * and 3D's `needsRebuild`-driven state) — see `./stateCache.ts` for the shared resolve/prune logic.
+ */
+export type ModuleInstanceStateCache<T> = Map<string, T>;
+
 /** A resolved map of param key → current value, merged from schema defaults + instance overrides. */
 export type ResolvedModuleParams = Record<string, unknown>;
 
 /**
  * Per-frame draw module — effects, spectrum styles, and (eventually) image/text/shape/subtitles
- * generators. Mirrors `BaseEffect` (`../effects/BaseEffect.ts`) exactly; effects/spectrum keep
- * implementing `BaseEffect` directly rather than this type, since they predate it and the shapes
- * are identical — `DrawModule` exists for the new generator kinds that don't have a base class yet.
+ * generators. An interface, not an abstract class, and deliberately requires only `draw`:
+ * discovered while building the federated registry (migration phase 2) that `BaseSpectrumRenderer`
+ * (`../spectrum/BaseSpectrumRenderer.ts`) only ever declares `name`+`draw`, no tick/state/reseed at
+ * all — an abstract class with concrete no-op defaults for those (the original design) would have
+ * forced a lossy cast to federate it. Making the rest optional lets both `BaseEffect`
+ * (`../effects/BaseEffect.ts`, has all of them) and `BaseSpectrumRenderer` (has only `draw`)
+ * satisfy this structurally, with no wrapper and no cast. Effects/spectrum keep implementing their
+ * own base classes directly — `DrawModule` is the common shape callers can go through generically,
+ * not a class they extend.
  */
-export abstract class DrawModule {
-  abstract readonly name: string;
-  abstract draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[], params?: ResolvedModuleParams): void;
+export interface DrawModule {
+  readonly name: string;
+  draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[], params?: ResolvedModuleParams): void;
 
-  /** Update internal state for one frame without drawing (export preroll). Default: no-op. */
-  tick(_data: AudioData, _width: number, _height: number, _palette: string[], _params?: ResolvedModuleParams): void {}
+  /** Update internal state for one frame without drawing (export preroll). Absent = nothing to advance. */
+  tick?(data: AudioData, width: number, height: number, palette: string[], params?: ResolvedModuleParams): void;
 
-  getState(): Record<string, unknown> | null { return null; }
-  setState(_state: Record<string, unknown>): void {}
+  getState?(): Record<string, unknown> | null;
+  setState?(state: Record<string, unknown>): void;
 
   /** Bind RNG-driven layout to a stable key (`layerId:moduleInstanceId`) so preview/recording/export match. */
-  reseedFromInstanceKey(_key: string): void {}
+  reseedFromLayerKey?(layerKey: string): void;
 
   /**
    * Async resource setup (image bitmaps, GIF frame decode, subtitle cue import). Most modules
