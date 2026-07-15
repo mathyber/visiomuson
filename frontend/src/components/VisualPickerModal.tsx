@@ -36,9 +36,13 @@ function PickerCard<T extends string>({
 }) {
   const [hovered, setHovered] = useState(false);
   const hoverTimeoutRef = useRef<number>(0);
-  // 3D cards need extra static frames too — not "warm-up" in the animation sense, but time for
-  // the lazily-loaded three.js module to resolve before the renderer can draw anything at all.
-  const needsSparsePreviewWarmup = item === 'randomshapes' || item === 'laserbeams' || item === 'paletteblink' || item.startsWith('3d:');
+  // Particle/CA-based effects start from a cold/empty state and only build up visible content
+  // over several frames (e.g. fire's heat propagates one grid row per frame). 3D cards need
+  // extra static frames for a different reason: time for the lazily-loaded three.js module to
+  // resolve before the renderer can draw anything at all. Items here are the `AddVisualKey`
+  // format used by AddVisualLayerModal (`effect:<name>` / `3d:<name>`), not bare effect names.
+  const needsSparsePreviewWarmup = item === 'effect:randomshapes' || item === 'effect:laserbeams'
+    || item === 'effect:paletteblink' || item === 'effect:fire' || item.startsWith('3d:');
 
   useEffect(() => () => window.clearTimeout(hoverTimeoutRef.current), []);
 
