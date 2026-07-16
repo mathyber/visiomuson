@@ -13,6 +13,7 @@ import LabeledToggle from './LabeledToggle.js';
 import SidebarSection from './SidebarSection.js';
 import type { Layer, UserAudioListItem, ProcessorChainFields } from '../api/client.js';
 import ProjectLayerColorsSection from './ProjectLayerColorsSection.js';
+import ColorField from './ColorField.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import ProjectModuleChainList from './ProjectModuleChainList.js';
 import { AudioSidebarSection } from './AudioSettings.js';
@@ -511,21 +512,12 @@ function Sidebar({
             onProjectPalettePresetSelect={onProjectPalettePresetSelect}
           />
 
-          <div className="sb-ctrl-row">
-            <span className="sb-ctrl-label">{t('background')}</span>
-            <div className="sb-row" style={{ gap: '8px', flex: 1 }}>
-              <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>
-                {backgroundColor.toUpperCase()}
-              </span>
-              <input
-                type="color"
-                value={backgroundColor}
-                disabled={projectLocked}
-                onChange={(e) => onBackgroundColorChange(e.target.value)}
-                title={backgroundColor}
-              />
-            </div>
-          </div>
+          <ColorField
+            label={t('background')}
+            value={backgroundColor}
+            disabled={projectLocked}
+            onChange={onBackgroundColorChange}
+          />
 
           <SliderRow label={t('aspectRatio')}>
             <>

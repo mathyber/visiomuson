@@ -1,6 +1,7 @@
 import { useT } from '../i18n/index.js';
 import { useRef, useState, type DragEvent } from 'react';
 import { normalizeHexColor } from '../layerColorRemap.js';
+import { useRafThrottledCallback } from '../hooks/useRafThrottledCallback.js';
 
 export interface EditablePaletteColorsRowProps {
   colors: string[];
@@ -15,6 +16,8 @@ export interface EditablePaletteColorsRowProps {
    * When true, removing the last swatch is delegated to the parent (project colors → fallback).
    */
   allowRemoveLast?: boolean;
+  /** When set, the "add color" button is disabled once `colors.length` reaches this. */
+  maxColors?: number;
 }
 
 export default function EditablePaletteColorsRow({
@@ -25,9 +28,12 @@ export default function EditablePaletteColorsRow({
   onColorAdd,
   onColorReorder,
   allowRemoveLast = false,
+  maxColors,
 }: EditablePaletteColorsRowProps) {
   const { t } = useT();
   const canRemove = allowRemoveLast ? colors.length > 0 : colors.length > 1;
+  const canAdd = maxColors == null || colors.length < maxColors;
+  const throttledColorChange = useRafThrottledCallback(onColorChange);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [dragStartIndex, setDragStartIndex] = useState<number | null>(null);
   const suppressNextClickRef = useRef(false);
@@ -153,7 +159,7 @@ export default function EditablePaletteColorsRow({
               draggable={false}
               value={safe}
               title={color}
-              onChange={(e) => onColorChange(colorIdx, e.target.value)}
+              onChange={(e) => throttledColorChange(colorIdx, e.target.value)}
             />
             <button
               type="button"
@@ -170,7 +176,7 @@ export default function EditablePaletteColorsRow({
           </div>
         );
       })}
-      <button type="button" className="color-add" onClick={onColorAdd}>
+      <button type="button" className="color-add" disabled={!canAdd} onClick={onColorAdd}>
         + {t('addColor')}
       </button>
     </div>

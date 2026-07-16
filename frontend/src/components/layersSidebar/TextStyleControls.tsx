@@ -8,6 +8,7 @@ import { api, type CustomFontEntry, type Layer } from '../../api/client.js';
 import LabeledToggle from '../LabeledToggle.js';
 import { FieldSlider } from '../FieldSlider.js';
 import { InlineLabeledRow } from '../InlineLabeledSelect.js';
+import ColorField from '../ColorField.js';
 
 interface Props {
   activeLayer: Layer;
@@ -207,15 +208,19 @@ export default function TextStyleControls({ activeLayer, onLayerChange }: Props)
           <button className={`btn-full btn-format${fontStyle === 'italic' ? ' active' : ''}`} title={t('textItalic')} style={{ fontStyle: 'italic' }} onClick={() => set({ fontStyle: fontStyle === 'italic' ? 'normal' : 'italic' })}>I</button>
           <button className={`btn-full btn-format${textDecoration === 'underline' ? ' active' : ''}`} title={t('textUnderline')} style={{ textDecoration: 'underline' }} onClick={() => set({ textDecoration: textDecoration === 'underline' ? 'none' : 'underline' })}>U</button>
           <button className={`btn-full btn-format${textDecoration === 'line-through' ? ' active' : ''}`} title={t('textStrikethrough')} style={{ textDecoration: 'line-through' }} onClick={() => set({ textDecoration: textDecoration === 'line-through' ? 'none' : 'line-through' })}>S</button>
-          <input type="color" value={(params.textColor as string | undefined) ?? '#ffffff'} onChange={e => set({ textColor: e.target.value })} title={t('textColor')} className="sb-color-input" style={{ flex: 1 }} />
+          <div className="btn-group" style={{ width: '100%' }}>
+            {(['left', 'center', 'right'] as const).map(align => (
+              <button key={align} className={textAlign === align ? 'active' : ''} title={align} onClick={() => set({ textAlign: align })}>
+                {align === 'left' ? <AlignLeft size={14} /> : align === 'center' ? <AlignCenter size={14} /> : <AlignRight size={14} />}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="sb-row">
-          {(['left', 'center', 'right'] as const).map(align => (
-            <button key={align} className={`btn-full${textAlign === align ? ' active' : ''}`} title={align} onClick={() => set({ textAlign: align })}>
-              {align === 'left' ? <AlignLeft size={14} /> : align === 'center' ? <AlignCenter size={14} /> : <AlignRight size={14} />}
-            </button>
-          ))}
-        </div>
+        <ColorField
+          label={t('textColor')}
+          value={(params.textColor as string | undefined) ?? '#ffffff'}
+          onChange={hex => set({ textColor: hex })}
+        />
       </SidebarSection>
       <SidebarSection title={t('textStroke')}>
         <LabeledToggle
@@ -225,10 +230,11 @@ export default function TextStyleControls({ activeLayer, onLayerChange }: Props)
         />
         {textStrokeEnabled && (
           <>
-            <div className="sb-row">
-              <span className="sb-slider-label sb-slider-label--full">{t('textStrokeColor')}</span>
-              <input type="color" value={(params.textStrokeColor as string | undefined) ?? '#000000'} onChange={e => set({ textStrokeColor: e.target.value })} title={t('textStrokeColor')} className="sb-color-input" style={{ width: 48 }} />
-            </div>
+            <ColorField
+              label={t('textStrokeColor')}
+              value={(params.textStrokeColor as string | undefined) ?? '#000000'}
+              onChange={hex => set({ textStrokeColor: hex })}
+            />
             <FieldSlider
               label={'textStrokeOpacity'}
               min={0}

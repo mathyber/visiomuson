@@ -13,6 +13,8 @@ export interface PaletteColorsBlockProps {
   onColorAdd: () => void;
   onColorReorder?: (fromIndex: number, toIndex: number) => void;
   allowRemoveLast?: boolean;
+  /** When set, the "add color" button is disabled once `colors.length` reaches this. */
+  maxColors?: number;
   /** Optional wrapper style (e.g. margin in project section). */
   containerStyle?: CSSProperties;
 }
@@ -26,6 +28,7 @@ export default function PaletteColorsBlock({
   onColorAdd,
   onColorReorder,
   allowRemoveLast = false,
+  maxColors,
   containerStyle,
 }: PaletteColorsBlockProps) {
   const { t } = useT();
@@ -92,6 +95,7 @@ export default function PaletteColorsBlock({
         reactKeyPrefix={reactKeyPrefix}
         colors={colors}
         allowRemoveLast={allowRemoveLast}
+        maxColors={maxColors}
         onColorChange={onColorChange}
         onColorRemove={onColorRemove}
         onColorAdd={onColorAdd}
