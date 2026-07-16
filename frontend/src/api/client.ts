@@ -483,14 +483,25 @@ import type { LayerProcessorInstance, ModuleInstance } from '../visualizer/share
 
 export interface Layer {
   id: string;
-  /** Undefined means pre-module-chain shape (see docs/module-chain migration plan). Bumped when `Layer`'s wire format changes structurally (e.g. `modules[]` introduced) — not read anywhere yet. */
+  /** Backend-only bookkeeping (`backend/src/db/layerMigrations.ts`) — stamped on read after migration, never set by the frontend. */
   schemaVersion?: number;
-  layerType?: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles' | '3d';  // undefined means 'effect'
   /**
-   * Slot 0 of the eventual unified module list (migration phase 7, step 1: type only — nothing
-   * writes this yet, `layerType` remains the actual source of truth). Once phase 7's cleanup pass
-   * lands, `modules[0]` replaces `layerType` and `modules[1:]` replaces `processors[]`; see
-   * `resolveGeneratorType.ts` for the read-side shim bridging the transition.
+   * `modules[0]` is the generator discriminator — replaces the old `layer.layerType` enum as of
+   * migration phase 7 step 2 (backend migrates `layerType` → `modules: [{id, type, enabled: true,
+   * params: {}}]` on read, see `layerMigrations.ts`'s `migrateToV2`). Read via `resolveGeneratorType()`
+   * (`@shared/modules/resolveGeneratorType.js`), never `layer.modules?.[0]?.type` directly, since it
+   * also validates the value and falls back to `'effect'`.
+   *
+   * `modules[0].params` is deliberately left empty — the generator's own fields (`effect`/
+   * `shapeParams`/`textParams`/`imageParams`/`spectrumStyle`+`spectrumParams`/`threeDEffect`+
+   * `threeDParams`/`text`+`cues` etc.) still live on their existing flat `Layer` fields, unchanged.
+   *
+   * Only slot 0 is ever populated — `processors[]` (below) is a deliberately separate field, not
+   * `modules[1:]`. The original plan called for a full merge into one array; once `layerType` was
+   * actually gone, merging `processors[]` in too would have meant re-touching `ModuleChainList.tsx`,
+   * `resolveProcessorChain.ts`, and both render engines a second time for a purely cosmetic API-shape
+   * change (both already work as independent ordered-instance-list fields) — not worth it unless/
+   * until a real reason to unify them shows up.
    */
   modules?: ModuleInstance[];
   postFx?: {
@@ -549,7 +560,7 @@ export interface Layer {
   textParams?: Record<string, unknown>;
   /** Optional box for text layout (fractions of layer width/height, 0..1). Omit for legacy full-canvas text. */
   textFrame?: { x: number; y: number; w: number; h: number };
-  // Subtitle fields (layerType 'subtitles' — reuses `textParams`/`textFrame` above)
+  // Subtitle fields (generator type 'subtitles' — reuses `textParams`/`textFrame` above)
   /** Timed lines shown one at a time as playback crosses their range. Sorted ascending by startTime, non-overlapping. */
   cues?: SubtitleCue[];
   /** How `cues` were produced: hand-authored, imported from an SRT/VTT file, or (future) auto-detected. */
@@ -559,7 +570,7 @@ export interface Layer {
   // (`@shared/shapeSchema.js`), same split as effect/spectrum params.
   shapeKind?: ShapeKind;
   shapeParams?: Record<string, unknown>;
-  // 3D effect fields (diagnostic prototype, layerType '3d' — see shared/threeD/registry.ts)
+  // 3D effect fields (diagnostic prototype, generator type '3d' — see shared/threeD/registry.ts)
   threeDEffect?: ThreeDEffectName;
   threeDParams?: Record<string, unknown>;
   // Shared (image + text)

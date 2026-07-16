@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Layer } from '../api/client.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import type { EffectTransform } from '../visualizer/transform.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import { parseRatio } from './CanvasArea.js';
@@ -97,7 +98,7 @@ export default function LayerOverlay({
   const cropCenterLocalX = tr.mirrorX ? elW - (cropL + cropW / 2) : cropL + cropW / 2;
   const cropCenterLocalY = tr.mirrorY ? elH - (cropT + cropH / 2) : cropT + cropH / 2;
 
-  const isTextLayer = layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined;
+  const isTextLayer = (() => { const gt = resolveGeneratorType(layer); return gt === 'text' || gt === 'subtitles' || layer.text !== undefined; })();
   const textFrameResolved = isTextLayer ? resolveTextFrame(layer.textFrame) : null;
   const TF_MIN = 0.03;
   /** Min normalized width/height for image clip mask overlay (matches sidebar floor ~1 geometry unit). */
@@ -587,7 +588,7 @@ export default function LayerOverlay({
   }, [isTextLayer, layer.textFrame, elW, elH, displayRotation, mirrorSignX, mirrorSignY, onLayerChange, TF_MIN]);
 
   const handleImageClipMaskPanPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || layer.layerType !== 'image') return;
+    if (e.button !== 0 || resolveGeneratorType(layer) !== 'image') return;
     e.preventDefault();
     e.stopPropagation();
     const norm = getImageClipMaskSingleCellNormRect(layer, LW, lh);
@@ -624,10 +625,10 @@ export default function LayerOverlay({
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onUp);
-  }, [layer.layerType, layer.imageClipPanX, layer.imageClipPanY, layer, LW, lh, elW, elH, displayRotation, mirrorSignX, mirrorSignY, onLayerChange]);
+  }, [layer.imageClipPanX, layer.imageClipPanY, layer, LW, lh, elW, elH, displayRotation, mirrorSignX, mirrorSignY, onLayerChange]);
 
   const handleImageClipMaskResizePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>, mode: ImageClipResizeMode) => {
-    if (e.button !== 0 || layer.layerType !== 'image') return;
+    if (e.button !== 0 || resolveGeneratorType(layer) !== 'image') return;
     e.preventDefault();
     e.stopPropagation();
     const norm = getImageClipMaskSingleCellNormRect(layer, LW, lh);
@@ -745,7 +746,7 @@ export default function LayerOverlay({
   };
   const warpPolyline = `${warpPx.tl.left},${warpPx.tl.top} ${warpPx.tr.left},${warpPx.tr.top} ${warpPx.br.left},${warpPx.br.top} ${warpPx.bl.left},${warpPx.bl.top}`;
 
-  const icNorm = layer.layerType === 'image' ? getImageClipMaskSingleCellNormRect(layer, LW, lh) : null;
+  const icNorm = resolveGeneratorType(layer) === 'image' ? getImageClipMaskSingleCellNormRect(layer, LW, lh) : null;
   const icPx = icNorm
     ? {
         left: icNorm.nx * elW,

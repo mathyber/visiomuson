@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import type { Layer } from '../api/client.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 
 type UploadImageFn = (projectId: string, file: File) => Promise<{ imageUrl: string; imageName: string }>;
 
@@ -15,7 +16,7 @@ export function useInlineImageUpload(uploadImage: UploadImageFn) {
     const next: Layer[] = [];
     for (const layer of layersInput) {
       const url = layer.imageParams?.imageDataUrl as string | undefined;
-      if (layer.layerType !== 'image' || !url) {
+      if (resolveGeneratorType(layer) !== 'image' || !url) {
         next.push(layer);
         continue;
       }

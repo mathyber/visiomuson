@@ -127,7 +127,7 @@ export class VisualizerEngine {
       }
     }
     for (const layer of layers) {
-      if (layer.layerType !== 'image') continue;
+      if (resolveGeneratorType(layer) !== 'image') continue;
       const imageDataUrl = layer.imageParams?.imageDataUrl as string | undefined;
       if (!imageDataUrl) {
         this.evictImage(layer.id);
@@ -251,12 +251,13 @@ export class VisualizerEngine {
     const families = new Set<string>(RENDER_FALLBACK_FONTS);
 
     for (const layer of layers) {
-      if (layer.layerType === 'image') {
+      const gt = resolveGeneratorType(layer);
+      if (gt === 'image') {
         const img = this.imageCache.get(layer.id);
         if (img) tasks.push(img.decode().catch(() => {}));
       }
       const layerFontFamily = layer.textParams?.fontFamily;
-      if ((layer.layerType === 'text' || layer.layerType === 'subtitles') && typeof layerFontFamily === 'string') {
+      if ((gt === 'text' || gt === 'subtitles') && typeof layerFontFamily === 'string') {
         families.add(layerFontFamily);
       }
     }
@@ -275,15 +276,17 @@ export class VisualizerEngine {
     // Drop bitmaps drawn before fonts settled (same cache key as post-load would
     // otherwise keep a fallback-font render).
     for (const layer of layers) {
-      if (layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined) {
+      const gt = resolveGeneratorType(layer);
+      if (gt === 'text' || gt === 'subtitles' || layer.text !== undefined) {
         this.textCache.delete(layer.id);
       }
     }
 
     for (const layer of layers) {
-      if (layer.layerType !== 'text' && layer.layerType !== 'subtitles') continue;
+      const gt = resolveGeneratorType(layer);
+      if (gt !== 'text' && gt !== 'subtitles') continue;
       if (layer.pulse) continue;
-      const renderLayer = layer.layerType === 'subtitles'
+      const renderLayer = gt === 'subtitles'
         ? { ...layer, text: resolveActiveSubtitleCueText(layer, this.currentTimeSec) ?? '' }
         : layer;
       this.getOrRenderTextLayer(renderLayer, lw, lh);
@@ -463,7 +466,8 @@ export class VisualizerEngine {
         this.layerPrevAudio.delete(layer.id);
       }
 
-      const textRenderLayer: Layer = layer.layerType === 'subtitles'
+      const generatorType = resolveGeneratorType(layer);
+      const textRenderLayer: Layer = generatorType === 'subtitles'
         ? { ...layer, text: resolveActiveSubtitleCueText(layer, this.currentTimeSec) ?? '' }
         : layer;
 
@@ -479,7 +483,6 @@ export class VisualizerEngine {
       let dstCtx = this.bufferBCtx!;
       srcCtx.clearRect(0, 0, LW, lh);
       srcCtx.save();
-      const generatorType = resolveGeneratorType(layer);
       if (generatorType === 'spectrum' && layerData) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
@@ -548,7 +551,7 @@ export class VisualizerEngine {
       const postFxFilter = buildLayerPostFxFilter(layer);
       // Shape keeps its own independent `shapeParams.pulseMode` pulse (scale/strokeWidth/
       // fillOpacity) baked into `drawShape` itself — it doesn't participate in this generic step.
-      const pulseActive = !!layer.pulse && layer.layerType !== 'shape';
+      const pulseActive = !!layer.pulse && generatorType !== 'shape';
 
       const runStep = (step: (input: CanvasImageSource, output: Ctx2D) => void) => {
         dstCtx.clearRect(0, 0, LW, lh);
@@ -696,9 +699,10 @@ export class VisualizerEngine {
       mCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
       mCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
       applyLayerTransform(mCtx as unknown as Ctx2D, layer, MID_W, MID_H, this.currentTimeSec);
-      if (layer.layerType === 'shape') {
+      const thumbGeneratorType = resolveGeneratorType(layer);
+      if (thumbGeneratorType === 'shape') {
         drawShape(mCtx as unknown as Ctx2D, layer, MID_W, MID_H, data);
-      } else if (layer.layerType === 'spectrum') {
+      } else if (thumbGeneratorType === 'spectrum') {
         const palette = layer.palette === 'custom' && layer.customPalette?.length
           ? layer.customPalette
           : getPalette(layer.palette ?? 'neon');
@@ -714,7 +718,7 @@ export class VisualizerEngine {
           { cache: this.statefulSpectrumCache, layerId: layer.id },
           this.crossingDetectors,
         );
-      } else if (layer.layerType === 'image') {
+      } else if (thumbGeneratorType === 'image') {
         const imgSrc = this.getLayerImageSource(layer.id, performance.now());
         if (imgSrc) {
           const { source, natW, natH } = imgSrc;
@@ -722,9 +726,9 @@ export class VisualizerEngine {
           const { px, py } = computeImageClipPanPixelShift(layer, MID_W, MID_H, dx, dy, dw, dh);
           mCtx.drawImage(source, dx + px, dy + py, dw, dh);
         }
-      } else if (layer.layerType === 'subtitles') {
+      } else if (thumbGeneratorType === 'subtitles') {
         drawText(mCtx as unknown as Ctx2D, { ...layer, text: layer.cues?.[0]?.text ?? '' }, MID_W, MID_H);
-      } else if (layer.layerType === 'text' || layer.text !== undefined) {
+      } else if (thumbGeneratorType === 'text' || layer.text !== undefined) {
         drawText(mCtx as unknown as Ctx2D, layer, MID_W, MID_H);
       } else {
         const palette = layer.palette === 'custom' && layer.customPalette?.length

@@ -13,6 +13,7 @@ import type { EffectLayerPreviewData } from '../Sidebar.js';
 import type { SpectrumStylePreviewData } from '../SpectrumPickerModal.js';
 import type { ThreeDEffectPreviewData } from '../threeDPreviewData.js';
 import { DEFAULT_THREE_D_EFFECT } from '../../visualizer/threeDEffects/registry.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 
 type Translate = (key: TranslationKey) => string;
 
@@ -57,32 +58,34 @@ export function getLayerDisplayName(
   threeDEffectPreviewData: ThreeDEffectPreviewData,
   maxTextLength = 18,
 ): string {
-  if (layer.layerType === 'image') return (layer.imageParams?.imageName as string | undefined) ?? t('imageLayer');
-  if (layer.layerType === 'text') {
+  const gt = resolveGeneratorType(layer);
+  if (gt === 'image') return (layer.imageParams?.imageName as string | undefined) ?? t('imageLayer');
+  if (gt === 'text') {
     const firstLine = layer.text ? layer.text.split('\n')[0].slice(0, maxTextLength) : '';
     return firstLine || t('textLayer');
   }
-  if (layer.layerType === 'subtitles') {
+  if (gt === 'subtitles') {
     const firstLine = layer.cues?.[0]?.text.split('\n')[0].slice(0, maxTextLength) ?? '';
     return firstLine || t('subtitleLayer');
   }
-  if (layer.layerType === 'shape') return getShapeLayerName(layer, t);
-  if (layer.layerType === 'spectrum') {
+  if (gt === 'shape') return getShapeLayerName(layer, t);
+  if (gt === 'spectrum') {
     return spectrumStylePreviewData[layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE]?.label[lang] || t('spectrumLayer');
   }
-  if (layer.layerType === '3d') {
+  if (gt === '3d') {
     return threeDEffectPreviewData[layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT]?.label[lang] || t('threeDLayer');
   }
   return (!!layer.effect && effectLayerPreviewData[layer.effect]?.label[lang]) || t('effectLayer');
 }
 
 export function getLayerTypeLabel(layer: Layer, t: Translate): string {
-  if (layer.layerType === 'image') return t('imageLayer');
-  if (layer.layerType === 'text') return t('textLayer');
-  if (layer.layerType === 'subtitles') return t('subtitleLayer');
-  if (layer.layerType === 'shape') return getShapeLayerName(layer, t);
-  if (layer.layerType === 'spectrum') return t('spectrumLayer');
-  if (layer.layerType === '3d') return t('threeDLayer');
+  const gt = resolveGeneratorType(layer);
+  if (gt === 'image') return t('imageLayer');
+  if (gt === 'text') return t('textLayer');
+  if (gt === 'subtitles') return t('subtitleLayer');
+  if (gt === 'shape') return getShapeLayerName(layer, t);
+  if (gt === 'spectrum') return t('spectrumLayer');
+  if (gt === '3d') return t('threeDLayer');
   return t('effectLayer');
 }
 
@@ -93,41 +96,42 @@ export function renderLayerPreview(
   threeDEffectPreviewData: ThreeDEffectPreviewData,
   resolvePalette: (layer: Layer) => string[],
 ): React.ReactNode {
-  if (layer.layerType === 'image') {
+  const gt = resolveGeneratorType(layer);
+  if (gt === 'image') {
     const imageDataUrl = layer.imageParams?.imageDataUrl as string | undefined;
     return imageDataUrl
       ? <img className="layer-preview" src={imageDataUrl} alt="" />
       : <div className="layer-preview layer-preview--empty">?</div>;
   }
-  if (layer.layerType === 'text') {
+  if (gt === 'text') {
     return (
       <div className="layer-preview" style={{ background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <span style={{ color: (layer.textParams?.textColor as string | undefined) ?? '#fff', fontSize: 15, fontWeight: 700, fontFamily: (layer.textParams?.fontFamily as string | undefined) ?? 'serif', lineHeight: 1 }}>T</span>
       </div>
     );
   }
-  if (layer.layerType === 'subtitles') {
+  if (gt === 'subtitles') {
     return (
       <div className="layer-preview" style={{ background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <span style={{ color: (layer.textParams?.textColor as string | undefined) ?? '#fff', fontSize: 10, fontWeight: 700, fontFamily: (layer.textParams?.fontFamily as string | undefined) ?? 'serif', lineHeight: 1 }}>CC</span>
       </div>
     );
   }
-  if (layer.layerType === 'shape') {
+  if (gt === 'shape') {
     return (
       <div className="layer-preview" style={{ background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         {getShapeLayerIcon(layer)}
       </div>
     );
   }
-  if (layer.layerType === 'spectrum') {
+  if (gt === 'spectrum') {
     return (
       <div className="layer-preview" style={{ background: `linear-gradient(90deg, ${resolvePalette(layer).join(', ')})` }}>
         <span className="layer-preview-icon">{spectrumStylePreviewData[layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE]?.icon || '?'}</span>
       </div>
     );
   }
-  if (layer.layerType === '3d') {
+  if (gt === '3d') {
     return (
       <div className="layer-preview" style={{ background: `linear-gradient(90deg, ${resolvePalette(layer).join(', ')})` }}>
         <span className="layer-preview-icon">{threeDEffectPreviewData[layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT]?.icon || '?'}</span>

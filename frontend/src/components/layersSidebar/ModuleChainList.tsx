@@ -6,6 +6,7 @@ import { useT } from '../../i18n/index.js';
 import type { Layer, LayerProcessorInstance, LayerProcessorType } from '../../api/client.js';
 import { isLayerWarpActive, buildLayerPostFxFilter } from '@shared/renderUtils.js';
 import { defaultProcessorInstances } from '@shared/modules/resolveProcessorChain.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import LabeledToggle from '../LabeledToggle.js';
 import { FieldSlider } from '../FieldSlider.js';
 
@@ -25,7 +26,7 @@ interface Props {
  * explicitly deferred by the user for this phase.
  */
 export default function ModuleChainList({ activeLayer, onLayerChange }: Props) {
-  const isShape = activeLayer.layerType === 'shape';
+  const isShape = resolveGeneratorType(activeLayer) === 'shape';
 
   const cl = activeLayer.cropLeft ?? 0, cr = activeLayer.cropRight ?? 0;
   const ct = activeLayer.cropTop ?? 0, cb = activeLayer.cropBottom ?? 0;

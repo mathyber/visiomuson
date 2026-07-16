@@ -7,6 +7,7 @@ import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import { DEFAULT_SPECTRUM_STYLE, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import { DEFAULT_THREE_D_EFFECT, getThreeDEffectDefaults, type ThreeDEffectName } from '../visualizer/threeDEffects/registry.js';
+import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
 
 export type LayerKind = 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles' | '3d';
 
@@ -65,7 +66,7 @@ export function defaultImageClipMaskPatch(imageClipShapeKind: ShapeKind): Pick<L
 export function createDefaultSpectrumLayer(id = 'default'): Layer {
   return {
     id,
-    layerType: 'spectrum',
+    modules: [makeGeneratorModule('spectrum')],
     spectrumStyle: DEFAULT_SPECTRUM_STYLE,
     spectrumCommon: getSpectrumStyleCommonDefaults(DEFAULT_SPECTRUM_STYLE),
     palette: 'neon',
@@ -89,7 +90,7 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
     const style = (variant as SpectrumStyle) ?? DEFAULT_SPECTRUM_STYLE;
     return {
       ...base,
-      layerType: 'spectrum',
+      modules: [makeGeneratorModule('spectrum')],
       blendMode: 'source-over',
       spectrumStyle: style,
       spectrumCommon: getSpectrumStyleCommonDefaults(style),
@@ -99,7 +100,7 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
   if (type === 'shape') {
     return {
       ...base,
-      layerType: 'shape',
+      modules: [makeGeneratorModule('shape')],
       blendMode: 'source-over',
       shapeKind: 'rect',
       shapeParams: {
@@ -112,7 +113,7 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
   if (type === 'image') {
     return {
       ...base,
-      layerType: 'image',
+      modules: [makeGeneratorModule('image')],
       blendMode: 'source-over',
       imageParams: { fit: 'contain' },
       pulse: false,
@@ -122,7 +123,7 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
   if (type === 'text') {
     return {
       ...base,
-      layerType: 'text',
+      modules: [makeGeneratorModule('text')],
       blendMode: 'source-over',
       text: 'Text',
       textParams: { ...getTextParamDefaults() },
@@ -135,7 +136,7 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
     const threeDEffect = (variant as ThreeDEffectName) ?? DEFAULT_THREE_D_EFFECT;
     return {
       ...base,
-      layerType: '3d',
+      modules: [makeGeneratorModule('3d')],
       blendMode: 'source-over',
       threeDEffect,
       threeDParams: getThreeDEffectDefaults(threeDEffect),
@@ -145,7 +146,7 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
   if (type === 'subtitles') {
     return {
       ...base,
-      layerType: 'subtitles',
+      modules: [makeGeneratorModule('subtitles')],
       blendMode: 'source-over',
       cues: [],
       subtitleSource: 'manual',
@@ -164,7 +165,7 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
   }
   return {
     ...base,
-    layerType: 'effect',
+    modules: [makeGeneratorModule('effect')],
     blendMode: 'source-over',
     effect: (variant as EffectName) ?? 'waveform',
     palette: 'neon',

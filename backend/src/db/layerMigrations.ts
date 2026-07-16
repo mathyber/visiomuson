@@ -67,6 +67,21 @@ function migrateToV1(layerIn: AnyLayer): AnyLayer {
   return layer;
 }
 
+/** v1 → v2: `layerType` (undefined = 'effect') collapses into `modules[0]`, migration phase 7 step 2.
+ * Only the discriminator moves — the generator's own fields (`effect`/`shapeParams`/`textParams`/
+ * `imageParams`/`spectrumStyle`+`spectrumParams`/`threeDEffect`+`threeDParams`/`text`+`cues` etc.)
+ * stay exactly where they already are; `modules[0].params` is deliberately left empty, same
+ * "order/discriminator only, not a full params bag" choice already made for `processors[]` in
+ * phase 6b. `id: type` mirrors `defaultProcessorInstances()`'s convention (one instance per type in
+ * v1, so the type name alone is a stable, sufficient id). */
+function migrateToV2(layerIn: AnyLayer): AnyLayer {
+  const layer: AnyLayer = { ...layerIn };
+  const generatorType = typeof layer.layerType === 'string' ? layer.layerType : 'effect';
+  layer.modules = [{ id: generatorType, type: generatorType, enabled: true, params: {} }];
+  delete layer.layerType;
+  return layer;
+}
+
 interface MigrationStep {
   toVersion: number;
   apply: (layer: AnyLayer) => AnyLayer;
@@ -75,6 +90,7 @@ interface MigrationStep {
 /** Append future phases here — never mutate a step that has already shipped. */
 const STEPS: MigrationStep[] = [
   { toVersion: 1, apply: migrateToV1 },
+  { toVersion: 2, apply: migrateToV2 },
 ];
 
 export const CURRENT_LAYER_SCHEMA_VERSION = STEPS[STEPS.length - 1]?.toVersion ?? 0;

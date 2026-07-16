@@ -2,6 +2,7 @@ import type { EffectTransform } from '../visualizer/transform.js';
 import type { Layer } from '../api/client.js';
 import OfflineRenderWorkerCtor from './OfflineRenderWorker?worker';
 import { normalizeRenderRange } from '@shared/renderRange.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 
 export interface OfflineRenderSettings {
   layers: Layer[];
@@ -276,7 +277,7 @@ async function preloadLayerBitmaps(layers: Layer[]): Promise<PreloadedBitmap[]> 
     // Animated GIFs are decoded frame-by-frame in the worker via ImageDecoder;
     // createImageBitmap() would only capture the first frame.
     const url = layer.imageParams?.imageDataUrl as string | undefined;
-    if (layer.layerType !== 'image' || !url || layer.imageParams?.isAnimatedGif) continue;
+    if (resolveGeneratorType(layer) !== 'image' || !url || layer.imageParams?.isAnimatedGif) continue;
     tasks.push((async () => {
       try {
         const resp = await fetch(url);

@@ -1,4 +1,5 @@
 import type { Layer } from './api/client.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import type { ParamSchema } from '@shared/effects/definitions.js';
 import { getEffectSchema, type EffectName } from '@shared/effects/registry.js';
 import {
@@ -29,7 +30,8 @@ export function normalizeHexColor(input: string): string | null {
 }
 
 export function resolveLayerPaletteColors(layer: Layer): string[] {
-  if (layer.layerType !== 'effect' && layer.layerType !== 'spectrum' && layer.layerType !== '3d') return [];
+  const gt = resolveGeneratorType(layer);
+  if (gt !== 'effect' && gt !== 'spectrum' && gt !== '3d') return [];
   if (layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0) {
     return layer.customPalette.map(String);
   }
@@ -62,7 +64,7 @@ export function collectOrderedUniqueLayerColors(layers: Layer[]): string[] {
   };
 
   for (const layer of layers) {
-    const lt = layer.layerType ?? 'effect';
+    const lt = resolveGeneratorType(layer);
     if (lt === 'effect' || lt === 'spectrum' || lt === '3d') {
       for (const c of resolveLayerPaletteColors(layer)) push(c);
     }
@@ -115,7 +117,7 @@ function remapSchemaColors(
 }
 
 function remapPaletteFields(layer: Layer, oldN: string, newC: string): Pick<Layer, 'palette' | 'customPalette'> | null {
-  const lt = layer.layerType ?? 'effect';
+  const lt = resolveGeneratorType(layer);
   if (lt !== 'effect' && lt !== 'spectrum' && lt !== '3d') return null;
   const resolved = resolveLayerPaletteColors(layer);
   if (!resolved.some(c => normalizeHexColor(c) === oldN)) return null;
@@ -130,7 +132,7 @@ export function remapLayerColorEverywhere(layer: Layer, oldN: string, newC: stri
   const pal = remapPaletteFields(n, oldN, newC);
   if (pal) n = { ...n, ...pal };
 
-  const lt = n.layerType ?? 'effect';
+  const lt = resolveGeneratorType(n);
 
   if (lt === 'text') {
     const rp = remapSchemaColors(n.textParams, TEXT_STYLE_SCHEMA, oldN, newC);
@@ -172,7 +174,7 @@ function removePaletteFromLayer(
   removedN: string,
   fallbackN: string,
 ): Pick<Layer, 'palette' | 'customPalette'> | null {
-  const lt = layer.layerType ?? 'effect';
+  const lt = resolveGeneratorType(layer);
   if (lt !== 'effect' && lt !== 'spectrum' && lt !== '3d') return null;
   const resolved = resolveLayerPaletteColors(layer);
   const filtered = resolved.filter(c => normalizeHexColor(c) !== removedN);
@@ -194,7 +196,7 @@ export function removeColorFromLayerEverywhere(layer: Layer, removedN: string, f
   const pal = removePaletteFromLayer(n, removedN, fallbackN);
   if (pal) n = { ...n, ...pal };
 
-  const lt = n.layerType ?? 'effect';
+  const lt = resolveGeneratorType(n);
 
   if (lt === 'text') {
     const rp = remapSchemaColors(n.textParams, TEXT_STYLE_SCHEMA, removedN, fallbackN);
@@ -281,7 +283,7 @@ export function pickNewProjectAddColor(layers: Layer[], desired: string = DEFAUL
 export function appendHexToAllPaletteLayers(layers: Layer[], hex: string = DEFAULT_ADD_HEX): Layer[] {
   const h = normalizeHexColor(hex) ?? hex;
   return layers.map((layer) => {
-    const lt = layer.layerType ?? 'effect';
+    const lt = resolveGeneratorType(layer);
     if (lt !== 'effect' && lt !== 'spectrum' && lt !== '3d') return layer;
     const resolved = resolveLayerPaletteColors(layer);
     return { ...layer, palette: 'custom' as const, customPalette: [...resolved, h] };
@@ -313,7 +315,7 @@ export function applyPresetToAllLayers(layers: Layer[], presetName: string): Lay
   if (pal.length === 0) return layers;
 
   return layers.map((layer) => {
-    const lt = layer.layerType ?? 'effect';
+    const lt = resolveGeneratorType(layer);
     let n: Layer = { ...layer };
 
     if (lt === 'effect' || lt === 'spectrum' || lt === '3d') {

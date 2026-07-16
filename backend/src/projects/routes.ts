@@ -911,8 +911,11 @@ function collectProjectImageFiles(settings: unknown, projectId: string): Set<str
   const prefix = `/api/projects/${projectId}/images/`;
   for (const layer of layers) {
     if (!layer || typeof layer !== 'object') continue;
-    const l = layer as { layerType?: unknown; imageDataUrl?: unknown; imageParams?: { imageDataUrl?: unknown } };
-    if (l.layerType !== 'image') continue;
+    const l = layer as { layerType?: unknown; modules?: { type?: unknown }[]; imageDataUrl?: unknown; imageParams?: { imageDataUrl?: unknown } };
+    // `layerType` moved into `modules[0].type` (module-chain migration phase 7) — read both so
+    // projects saved by an older/newer client build are never mistaken for having no images.
+    const generatorType = l.modules?.[0]?.type ?? l.layerType;
+    if (generatorType !== 'image') continue;
     // `imageDataUrl` moved into `imageParams` on the frontend (module-chain migration) — read both
     // so projects saved by an older/newer client build are never mistaken for having no images.
     const url = typeof l.imageParams?.imageDataUrl === 'string'

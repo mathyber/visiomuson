@@ -1,6 +1,7 @@
 import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
 import { resolveTextFrame } from '@shared/renderUtils.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 
 export const SNAP_PX = 8;
 
@@ -27,7 +28,8 @@ function isDefaultTransform(tr: EffectTransform): boolean {
  * (full-canvas stack); skip them when building snap targets.
  */
 export function layerContributesSnapGuides(layer: Layer): boolean {
-  if (layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined) return true;
+  const gt = resolveGeneratorType(layer);
+  if (gt === 'text' || gt === 'subtitles' || layer.text !== undefined) return true;
   const cl = layer.cropLeft ?? 0;
   const cr = layer.cropRight ?? 0;
   const ct = layer.cropTop ?? 0;
@@ -137,7 +139,7 @@ function computeBoxMetrics(layer: Layer, canvasW: number, canvasH: number, LW: n
   const cropTopY = boxTop + cropVisTopLocal;
   const cropBottomY = boxTop + cropVisBotLocal;
 
-  const isText = layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined;
+  const isText = (() => { const gt = resolveGeneratorType(layer); return gt === 'text' || gt === 'subtitles' || layer.text !== undefined; })();
   let textLeftX: number | null = null;
   let textCenterX: number | null = null;
   let textRightX: number | null = null;

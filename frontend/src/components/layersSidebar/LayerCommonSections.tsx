@@ -10,6 +10,7 @@ import LabeledToggle from '../LabeledToggle.js';
 import { FieldSlider } from '../FieldSlider.js';
 import PaletteColorsBlock from '../PaletteColorsBlock.js';
 import ModuleChainList from './ModuleChainList.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 const BLEND_MODES = [
@@ -35,7 +36,8 @@ export default function LayerCommonSections({
   onLayerChange,
 }: Props) {
   const { t } = useT();
-  const paletteEnabled = activeLayer.layerType === 'effect' || activeLayer.layerType === 'spectrum' || activeLayer.layerType === '3d';
+  const generatorType = resolveGeneratorType(activeLayer);
+  const paletteEnabled = generatorType === 'effect' || generatorType === 'spectrum' || generatorType === '3d';
   const resolvedPalette = (
     activeLayer.customPalette && activeLayer.customPalette.length > 0
       ? activeLayer.customPalette
@@ -96,7 +98,7 @@ export default function LayerCommonSections({
         />
       </SidebarSection>
 
-      {crossingDetectors.length > 1 && (activeLayer.layerType === 'effect' || activeLayer.layerType === 'spectrum' || activeLayer.layerType == null) && (
+      {crossingDetectors.length > 1 && (generatorType === 'effect' || generatorType === 'spectrum') && (
         <SidebarSection title={t('layerCrossingSources')}>
           {crossingDetectors.map((det, i) => {
             const sources = activeLayer.crossingSources ?? [];

@@ -44,6 +44,7 @@ import {
 import { createDefaultSpectrumLayer, createLayerByType, isUntouchedDefaultLayerSet, type LayerKind } from './layers/layerFactories.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import type { ThreeDEffectName } from './visualizer/threeDEffects/registry.js';
 import { createRandomLayerSet } from './layers/randomizeLayers.js';
 import Modal from './components/Modal.js';
@@ -772,7 +773,7 @@ export default function App() {
 
   const stripInlineImages = useCallback((layersInput: Layer[]) => {
     return layersInput.map((layer) => {
-      if (layer.layerType !== 'image') return layer;
+      if (resolveGeneratorType(layer) !== 'image') return layer;
       const url = typeof layer.imageParams?.imageDataUrl === 'string' ? layer.imageParams.imageDataUrl : '';
       if (url.startsWith('data:') || url.startsWith('blob:')) {
         return { ...layer, imageParams: { ...layer.imageParams, imageDataUrl: undefined } };

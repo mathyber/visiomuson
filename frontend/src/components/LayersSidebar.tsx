@@ -4,6 +4,7 @@ import { useT } from '../i18n/index.js';
 import type { EffectTransform } from '../visualizer/transform.js';
 import type { SpectrumStylePreviewData } from './SpectrumPickerModal.js';
 import type { Layer } from '../api/client.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import {
   EFFECT_REGISTRY,
   effectNames,
@@ -142,7 +143,7 @@ function LayersSidebar({
   const shapeAspectLocked = activeLayer ? (shapeAspectLocks[activeLayer.id] ?? true) : true;
 
   const handleShapeSizeChange = (dimension: 'width' | 'height', rawValue: number) => {
-    if (!activeLayer || activeLayer.layerType !== 'shape') return;
+    if (!activeLayer || resolveGeneratorType(activeLayer) !== 'shape') return;
     const nextValue = Math.max(1, Math.min(5000, Math.round(rawValue)));
     const currentWidth = (activeLayer.shapeParams?.width as number | undefined) ?? DEFAULT_SHAPE_SIZE;
     const currentHeight = (activeLayer.shapeParams?.height as number | undefined) ?? DEFAULT_SHAPE_SIZE;
@@ -165,7 +166,7 @@ function LayersSidebar({
   };
 
   const handleShapeSizeReset = (dimension: 'width' | 'height') => {
-    if (!activeLayer || activeLayer.layerType !== 'shape') return;
+    if (!activeLayer || resolveGeneratorType(activeLayer) !== 'shape') return;
     if (activeLayer.shapeKind !== 'line' && shapeAspectLocked) {
       onLayerChange(activeLayer.id, {
         shapeParams: {
@@ -262,7 +263,7 @@ function LayersSidebar({
                 onLayerChange={onLayerChange}
               />
             ),
-          }[(activeLayer.layerType ?? 'effect') as 'text' | 'subtitles' | 'image' | 'shape' | 'effect' | 'spectrum' | '3d']
+          }[resolveGeneratorType(activeLayer)]
         ) : (
           <div className="layers-empty-state">{t('selectLayerToEdit')}</div>
         )}

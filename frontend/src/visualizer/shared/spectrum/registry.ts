@@ -8,6 +8,7 @@ import { studioSpectrumDefinition } from './StudioSpectrum.js';
 import { BaseSpectrumRenderer, type SpectrumParams } from './BaseSpectrumRenderer.js';
 import type { SpectrumDefinition } from './definitions.js';
 import type { ParamSchema } from '../effects/definitions.js';
+import { resolveGeneratorType } from '../modules/resolveGeneratorType.js';
 import { getSpectrumCommonDefaults, SPECTRUM_COMMON_SCHEMA, type SpectrumCommonSettings } from './common.js';
 import { customizableSpectrumDefinition } from './CustomizableSpectrum.js';
 import { crossingDetectorDefinition } from './CrossingDetector.js';
@@ -526,14 +527,14 @@ export function pruneStatefulSpectrumCache(
     id: string;
     visible?: boolean;
     opacity?: number;
-    layerType?: string;
+    modules?: { type: string; enabled: boolean }[];
     spectrumStyle?: string;
   }[],
 ): void {
   const allowed = new Set<string>();
   for (const layer of layers) {
     if (layer.visible === false || layer.opacity === 0) continue;
-    if (layer.layerType !== 'spectrum') continue;
+    if (resolveGeneratorType(layer) !== 'spectrum') continue;
     const style = (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle;
     if (spectrumStyleUsesStatefulRenderer(style)) {
       allowed.add(`${layer.id}:${style}`);

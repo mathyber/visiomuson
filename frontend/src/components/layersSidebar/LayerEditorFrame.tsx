@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import type { Layer } from '../../api/client.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import type { TranslationKey } from '../../i18n/index.js';
 import { useT } from '../../i18n/index.js';
 import type { EffectTransform } from '../../visualizer/transform.js';
@@ -61,7 +62,7 @@ function getLayerTypeIcon(
   spectrumStylePreviewData: SpectrumStylePreviewData,
   threeDEffectPreviewData: ThreeDEffectPreviewData,
 ): string | null {
-  const type = layer.layerType ?? 'effect';
+  const type = resolveGeneratorType(layer);
   if (type === 'effect') return effectLayerPreviewData[(layer.effect ?? 'waveform') as EffectName]?.icon ?? null;
   if (type === 'spectrum') return spectrumStylePreviewData[(layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle]?.icon ?? null;
   if (type === '3d') return threeDEffectPreviewData[(layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName]?.icon ?? null;
@@ -267,12 +268,13 @@ function makeLayerSettingsSummary(
   globalSmoothing: number,
 ): string {
   const typed = (() => {
-    if (layer.layerType === 'image') return imageSummary(layer, t);
-    if (layer.layerType === 'text') return textSummary(layer);
-    if (layer.layerType === 'subtitles') return subtitleSummary(layer);
-    if (layer.layerType === 'shape') return shapeSummary(layer);
-    if (layer.layerType === 'spectrum') return spectrumSummary(layer, t, lang, spectrumStylePreviewData);
-    if (layer.layerType === '3d') return threeDSummary(layer, t, lang, threeDEffectPreviewData);
+    const gt = resolveGeneratorType(layer);
+    if (gt === 'image') return imageSummary(layer, t);
+    if (gt === 'text') return textSummary(layer);
+    if (gt === 'subtitles') return subtitleSummary(layer);
+    if (gt === 'shape') return shapeSummary(layer);
+    if (gt === 'spectrum') return spectrumSummary(layer, t, lang, spectrumStylePreviewData);
+    if (gt === '3d') return threeDSummary(layer, t, lang, threeDEffectPreviewData);
     return effectSummary(layer, t, lang, effectLayerPreviewData);
   })();
   return [typed, ...commonLayerSummary(layer, globalSensitivity, globalSmoothing)].filter(Boolean).join(' / ');

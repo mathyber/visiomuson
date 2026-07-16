@@ -216,7 +216,7 @@ let useFakeAudio = false;
  * picker values so a project's fake-audio preview clip reads the same as its layers do there.
  */
 function fakeAudioPrescaleForLayer(layer: Layer): number {
-  const type = layer.layerType ?? 'effect';
+  const type = resolveGeneratorType(layer);
   if (type === 'spectrum') return 6;
   if (type === 'effect' || type === '3d') return VISUAL_PREVIEW_SENSITIVITY;
   return 1;
@@ -236,7 +236,7 @@ let threeModule: typeof import('three') | null = null;
 const test3dStates = new Map<string, Test3dLayerState>();
 
 async function ensureTest3dReady(currentLayers: Layer[]): Promise<void> {
-  if (threeModule || !currentLayers.some(l => l.layerType === '3d')) return;
+  if (threeModule || !currentLayers.some(l => resolveGeneratorType(l) === '3d')) return;
   threeModule = await loadThreeModule();
 }
 
@@ -297,7 +297,7 @@ async function syncImageBitmaps(newLayers: Layer[]): Promise<void> {
   }
   for (const layer of newLayers) {
     const imageDataUrl = layer.imageParams?.imageDataUrl as string | undefined;
-    if (layer.layerType !== 'image' || !imageDataUrl) {
+    if (resolveGeneratorType(layer) !== 'image' || !imageDataUrl) {
       const bmp = imageBitmapCache.get(layer.id);
       if (bmp) { bmp.close(); imageBitmapCache.delete(layer.id); }
       const gif = gifFrameCache.get(layer.id);
@@ -340,7 +340,8 @@ async function syncFonts(newLayers: Layer[]): Promise<void> {
   const families = new Set<string>(RENDER_FALLBACK_FONTS);
   for (const layer of newLayers) {
     const layerFontFamily = layer.textParams?.fontFamily;
-    if ((layer.layerType === 'text' || layer.layerType === 'subtitles') && typeof layerFontFamily === 'string') families.add(layerFontFamily);
+    const gt = resolveGeneratorType(layer);
+    if ((gt === 'text' || gt === 'subtitles') && typeof layerFontFamily === 'string') families.add(layerFontFamily);
   }
 
   const hasAllChars = (family: string): boolean => {
@@ -497,7 +498,8 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
       layerPrevAudio.delete(layer.id);
     }
 
-    const textRenderLayer: Layer = layer.layerType === 'subtitles'
+    const generatorType = resolveGeneratorType(layer);
+    const textRenderLayer: Layer = generatorType === 'subtitles'
       ? { ...layer, text: resolveActiveSubtitleCueText(layer, currentTimeSec) ?? '' }
       : layer;
 
@@ -511,7 +513,6 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
     let dstCtx = bufferBCtx!;
     srcCtx.clearRect(0, 0, LW, lh);
     srcCtx.save();
-    const generatorType = resolveGeneratorType(layer);
     if (generatorType === 'spectrum') {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
@@ -577,7 +578,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
     const hasCrop = cl > 0 || cr > 0 || ct > 0 || cb > 0;
     const warpActive = isLayerWarpActive(layer.warp);
     const postFxFilter = buildLayerPostFxFilter(layer);
-    const pulseActive = !!layer.pulse && layer.layerType !== 'shape';
+    const pulseActive = !!layer.pulse && generatorType !== 'shape';
 
     const runStep = (step: (input: CanvasImageSource, output: Ctx2D) => void) => {
       dstCtx.clearRect(0, 0, LW, lh);

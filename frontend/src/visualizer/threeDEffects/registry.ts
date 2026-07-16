@@ -9,7 +9,7 @@ import type { ThreeDEffectDefinition } from './BaseThreeDScene.js';
 export type { ThreeDEffectDefinition } from './BaseThreeDScene.js';
 
 /**
- * Single source of truth for "3D effect" layers (`layerType: '3d'`) — a WebGL/Three.js
+ * Single source of truth for "3D effect" layers (generator type '3d') — a WebGL/Three.js
  * counterpart to `shared/effects/registry.ts`. Lives in `frontend/` rather than `shared/`
  * because it depends on `three`, which the backend has no reason to load: 3D layers aren't
  * validated or listed via `/api/config` server-side (see CLAUDE.md context).

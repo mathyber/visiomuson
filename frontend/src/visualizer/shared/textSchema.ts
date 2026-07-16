@@ -1,7 +1,7 @@
 import type { ParamSchema } from './effects/definitions.js';
 
 /**
- * `Layer.textParams` — shared by `layerType: 'text'` AND `layerType: 'subtitles'`, which is why
+ * `Layer.textParams` — shared by generator type 'text' AND 'subtitles', which is why
  * this migration (originally planned as two separate phases, text then subtitles) had to merge the
  * style-field half: `TextStyleControls.tsx` is explicitly one component rendered by both layer
  * types' editors, reading/writing the same field names — there was never a clean way to migrate
