@@ -497,11 +497,13 @@ export interface Layer {
   spectrumStyle?: SpectrumStyle;
   spectrumCommon?: SpectrumCommonSettings;
   spectrumParams?: Record<string, unknown>;
-  // Image fields
-  imageDataUrl?: string; // data URL or /api/projects/:id/images/:file
-  imageName?: string;
-  isAnimatedGif?: boolean;
-  fit?: 'contain' | 'cover' | 'fill' | 'none';
+  // Image fields — collapsed into `imageParams`: `imageDataUrl` (data URL or
+  // /api/projects/:id/images/:file), `imageName`, `isAnimatedGif`, `fit`. None of these are
+  // schema-rendered (`@shared/imageSchema.js` `IMAGE_PARAMS_SCHEMA` only declares `fit` — the
+  // rest are set by the upload flow / auto-detected, not a generic control), same bespoke-UI
+  // pattern as `shapeParams.width/height` and `text`. Image clip-mask fields (`imageClip*`,
+  // below) are a separate, still-nested feature deliberately NOT migrated in this pass.
+  imageParams?: Record<string, unknown>;
   /** When `false`, mask is off. Omitted with `imageClipShapeKind` set = legacy “on”. */
   imageClipMaskEnabled?: boolean;
   /** When set, the image bitmap is clipped to this mask (same model as a shape layer). */

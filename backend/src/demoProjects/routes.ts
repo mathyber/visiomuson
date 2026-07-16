@@ -165,12 +165,19 @@ function rewriteDemoImageUrls(settings: DemoProjectSettings, projectId: string):
     ...settings,
     layers: settings.layers.map((layer) => {
       if (!layer || typeof layer !== 'object') return layer;
-      const current = typeof layer.imageDataUrl === 'string' ? layer.imageDataUrl : '';
-      if (!current || !current.includes(sourcePrefix)) return layer;
-      return {
-        ...layer,
-        imageDataUrl: current.replace(sourcePrefix, targetPrefix),
-      };
+      // `imageDataUrl` moved into `imageParams` on the frontend (module-chain migration) — check
+      // both so old- and new-format layers both get their image URL rewritten on demo-promotion.
+      const l = layer as { imageDataUrl?: unknown; imageParams?: Record<string, unknown> };
+      const currentTop = typeof l.imageDataUrl === 'string' ? l.imageDataUrl : '';
+      const currentNested = typeof l.imageParams?.imageDataUrl === 'string' ? l.imageParams.imageDataUrl as string : '';
+      let next = layer;
+      if (currentTop && currentTop.includes(sourcePrefix)) {
+        next = { ...next, imageDataUrl: currentTop.replace(sourcePrefix, targetPrefix) };
+      }
+      if (currentNested && currentNested.includes(sourcePrefix)) {
+        next = { ...next, imageParams: { ...l.imageParams, imageDataUrl: currentNested.replace(sourcePrefix, targetPrefix) } };
+      }
+      return next;
     }),
   };
 }

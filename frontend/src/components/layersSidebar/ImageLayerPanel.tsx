@@ -26,7 +26,7 @@ interface Props {
   activeLayer: Layer;
   commonProps: LayerCommonProps;
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
-  onImageUpload: (layerId: string, file: File, originalName: string) => Promise<void>;
+  onImageUpload: (layerId: string, file: File, originalName: string, isAnimatedGif: boolean) => Promise<void>;
 }
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
@@ -115,18 +115,22 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
   const [isBgEditorOpen, setIsBgEditorOpen] = useState(false);
   const compressNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const imageName = activeLayer.imageParams?.imageName as string | undefined;
+  const imageDataUrl = activeLayer.imageParams?.imageDataUrl as string | undefined;
+  const isAnimatedGif = !!activeLayer.imageParams?.isAnimatedGif;
+
   const imageBaseName = useMemo(() => {
-    if (activeLayer.imageName) return activeLayer.imageName.replace(/\.[^.]+$/, '');
-    if (!activeLayer.imageDataUrl) return 'image';
+    if (imageName) return imageName.replace(/\.[^.]+$/, '');
+    if (!imageDataUrl) return 'image';
     try {
-      const pathname = new URL(activeLayer.imageDataUrl, window.location.href).pathname;
+      const pathname = new URL(imageDataUrl, window.location.href).pathname;
       const filename = pathname.split('/').pop() ?? 'image';
       return filename.replace(/\.[^.]+$/, '');
     } catch {
-      const filename = activeLayer.imageDataUrl.split('/').pop()?.split('?')[0] ?? 'image';
+      const filename = imageDataUrl.split('/').pop()?.split('?')[0] ?? 'image';
       return filename.replace(/\.[^.]+$/, '');
     }
-  }, [activeLayer.imageName, activeLayer.imageDataUrl]);
+  }, [imageName, imageDataUrl]);
 
   const onImageFileInputChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.target as HTMLInputElement;
@@ -150,9 +154,10 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
         }
         uploadFile = result.file;
       }
-      await withTimeout(onImageUpload(activeLayer.id, uploadFile, file.name), 20000, 'image_upload_timeout');
-      // Mark the layer so rendering paths know to handle animated frames.
-      onLayerChange(activeLayer.id, { isAnimatedGif: isGif });
+      // isGif is passed through so the upload handler can set it in the same `imageParams` write
+      // as imageDataUrl/imageName — a separate follow-up `onLayerChange` here would merge onto a
+      // stale `activeLayer.imageParams` snapshot and clobber the just-uploaded URL.
+      await withTimeout(onImageUpload(activeLayer.id, uploadFile, file.name, isGif), 20000, 'image_upload_timeout');
     } catch (err) {
       if (err instanceof Error && err.message === 'image_too_large') showToast(t('imageTooLarge'));
       else if (err instanceof Error && err.message === 'auth_required') { /* Auth modal opened upstream */ }
@@ -163,7 +168,7 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
   }, [activeLayer.id, onImageUpload, onLayerChange, showToast, t]);
 
   const onAutoRemove = useCallback<AutoRemoveFn>(async (threshold, onProgress) => {
-    const imageUrl = activeLayer.imageDataUrl;
+    const imageUrl = imageDataUrl;
     if (!imageUrl) throw new Error('no_image');
 
     const { pipeline, env } = await import('@huggingface/transformers');
@@ -227,11 +232,12 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
     } finally {
       URL.revokeObjectURL(objectUrl);
     }
-  }, [activeLayer.imageDataUrl]);
+  }, [imageDataUrl]);
 
   const onBgEditorApply = useCallback(async (file: File, name: string) => {
     try {
-      await withTimeout(onImageUpload(activeLayer.id, file, name), 30000, 'image_upload_timeout');
+      // Background-removal output is always a static raster image, never an animated GIF.
+      await withTimeout(onImageUpload(activeLayer.id, file, name, false), 30000, 'image_upload_timeout');
     } catch (err) {
       if (err instanceof Error && err.message === 'auth_required') { /* Auth modal opened upstream */ }
       else showToast(t('removeBgFailed'));
@@ -249,15 +255,15 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
             onImageFileInputChange={onImageFileInputChange}
             showImageCompressedNote={showImageCompressedNote}
             isImageProcessing={isImageProcessing}
-            onOpenBgEditor={activeLayer.imageDataUrl && !activeLayer.isAnimatedGif ? () => setIsBgEditorOpen(true) : undefined}
+            onOpenBgEditor={imageDataUrl && !isAnimatedGif ? () => setIsBgEditorOpen(true) : undefined}
           />
         )}
         sections={[]}
         commonProps={commonProps}
       />
-      {isBgEditorOpen && activeLayer.imageDataUrl && !activeLayer.isAnimatedGif && (
+      {isBgEditorOpen && imageDataUrl && !isAnimatedGif && (
         <BgRemoveEditor
-          imageUrl={activeLayer.imageDataUrl}
+          imageUrl={imageDataUrl}
           imageBaseName={imageBaseName}
           onAutoRemove={onAutoRemove}
           onApply={onBgEditorApply}

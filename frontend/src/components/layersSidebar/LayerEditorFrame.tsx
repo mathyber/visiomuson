@@ -154,8 +154,8 @@ function subtitleSummary(layer: Layer): string {
 
 function imageSummary(layer: Layer, t: Translate): string {
   return [
-    layer.imageName ?? t('imageLayer'),
-    `fit ${layer.fit ?? 'contain'}`,
+    (layer.imageParams?.imageName as string | undefined) ?? t('imageLayer'),
+    `fit ${(layer.imageParams?.fit as string | undefined) ?? 'contain'}`,
     isImageMaskActive(layer) ? `mask ${layer.imageClipShapeKind}` : null,
   ].filter(Boolean).join(' / ');
 }

@@ -292,7 +292,8 @@ async function syncImageBitmaps(newLayers: Layer[]): Promise<void> {
     }
   }
   for (const layer of newLayers) {
-    if (layer.layerType !== 'image' || !layer.imageDataUrl) {
+    const imageDataUrl = layer.imageParams?.imageDataUrl as string | undefined;
+    if (layer.layerType !== 'image' || !imageDataUrl) {
       const bmp = imageBitmapCache.get(layer.id);
       if (bmp) { bmp.close(); imageBitmapCache.delete(layer.id); }
       const gif = gifFrameCache.get(layer.id);
@@ -300,8 +301,9 @@ async function syncImageBitmaps(newLayers: Layer[]): Promise<void> {
       imageLoadedUrlById.delete(layer.id);
       continue;
     }
-    const alreadyLoaded = imageLoadedUrlById.get(layer.id) === layer.imageDataUrl
-      && (layer.isAnimatedGif ? gifFrameCache.has(layer.id) : imageBitmapCache.has(layer.id));
+    const isAnimatedGif = !!layer.imageParams?.isAnimatedGif;
+    const alreadyLoaded = imageLoadedUrlById.get(layer.id) === imageDataUrl
+      && (isAnimatedGif ? gifFrameCache.has(layer.id) : imageBitmapCache.has(layer.id));
     if (alreadyLoaded) continue;
 
     // Evict stale cache entries when the URL changes.
@@ -311,20 +313,20 @@ async function syncImageBitmaps(newLayers: Layer[]): Promise<void> {
     if (oldGif) { closeGifFrames(oldGif); gifFrameCache.delete(layer.id); }
 
     try {
-      const resp = await fetch(layer.imageDataUrl);
+      const resp = await fetch(imageDataUrl);
       const blob = await resp.blob();
-      if (layer.isAnimatedGif) {
+      if (isAnimatedGif) {
         const gifData = await decodeGifFrames(blob);
         if (gifData) {
           gifFrameCache.set(layer.id, gifData);
-          imageLoadedUrlById.set(layer.id, layer.imageDataUrl);
+          imageLoadedUrlById.set(layer.id, imageDataUrl);
           continue;
         }
         // ImageDecoder unavailable or single-frame GIF — fall through to static bitmap.
       }
       const bmp = await createImageBitmap(blob);
       imageBitmapCache.set(layer.id, bmp);
-      imageLoadedUrlById.set(layer.id, layer.imageDataUrl);
+      imageLoadedUrlById.set(layer.id, imageDataUrl);
     } catch { /* skip if image fails to load */ }
   }
 }
@@ -575,7 +577,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
               lh / 2 - ct * lh,
             );
           }
-          const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, LW, lh, layer.fit);
+          const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, LW, lh, layer.imageParams?.fit as 'contain' | 'cover' | 'fill' | 'none' | undefined);
           const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
           cCtx.drawImage(bmp, dx + px, dy + py, dw, dh);
         }
@@ -616,7 +618,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         if (isImageClipMaskActive(layer)) {
           applyImageShapeClip(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData);
         }
-        const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, LW, lh, layer.fit);
+        const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, LW, lh, layer.imageParams?.fit as 'contain' | 'cover' | 'fill' | 'none' | undefined);
         const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
         pulseProcessor.apply(renderCtx as unknown as Ctx2D, LW, lh, layerData, currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, enabled: pulseAfterWarp ? false : layer.pulse });
         renderCtx.drawImage(bmp, dx + px, dy + py, dw, dh);

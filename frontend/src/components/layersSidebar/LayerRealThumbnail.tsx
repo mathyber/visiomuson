@@ -177,17 +177,18 @@ function StaticLayerThumbnail({ layer }: { layer: Layer }) {
     canvas.height = THUMB_H;
     setCanvasHasImage(layer.layerType !== 'image');
 
-    if (layer.layerType === 'image' && layer.imageDataUrl) {
+    const layerImageDataUrl = layer.imageParams?.imageDataUrl as string | undefined;
+    if (layer.layerType === 'image' && layerImageDataUrl) {
       const cached = imageRef.current;
-      if (cached?.url === layer.imageDataUrl && cached.loaded) {
+      if (cached?.url === layerImageDataUrl && cached.loaded) {
         imageReady = true;
         setCanvasHasImage(true);
       } else {
         const image = new Image();
-        imageRef.current = { url: layer.imageDataUrl, image, loaded: false };
+        imageRef.current = { url: layerImageDataUrl, image, loaded: false };
         const markLoaded = () => {
           const entry = imageRef.current;
-          if (!cancelled && entry && entry.url === layer.imageDataUrl) {
+          if (!cancelled && entry && entry.url === layerImageDataUrl) {
             entry.loaded = true;
             imageReady = true;
             setCanvasHasImage(true);
@@ -197,10 +198,10 @@ function StaticLayerThumbnail({ layer }: { layer: Layer }) {
         image.onload = markLoaded;
         image.onerror = () => {
           const entry = imageRef.current;
-          if (entry && entry.url === layer.imageDataUrl) entry.loaded = false;
+          if (entry && entry.url === layerImageDataUrl) entry.loaded = false;
           scheduleDraw();
         };
-        image.src = layer.imageDataUrl;
+        image.src = layerImageDataUrl;
         if (image.complete && image.naturalWidth > 0) {
           markLoaded();
         } else {
@@ -235,7 +236,7 @@ function StaticLayerThumbnail({ layer }: { layer: Layer }) {
           entry.image.naturalHeight,
           THUMB_W,
           THUMB_H,
-          layer.fit ?? 'contain',
+          (layer.imageParams?.fit as 'contain' | 'cover' | 'fill' | 'none' | undefined) ?? 'contain',
         );
         const { px, py } = computeImageClipPanPixelShift(layer, THUMB_W, THUMB_H, dx, dy, dw, dh);
         ctx.drawImage(entry.image, dx + px, dy + py, dw, dh);
@@ -318,9 +319,9 @@ function StaticLayerThumbnail({ layer }: { layer: Layer }) {
 
   return (
     <div className="layer-real-thumbnail" aria-hidden="true">
-      {layer.layerType === 'image' && layer.imageDataUrl && !canvasHasImage && (
+      {layer.layerType === 'image' && typeof layer.imageParams?.imageDataUrl === 'string' && !canvasHasImage && (
         <img
-          src={layer.imageDataUrl}
+          src={layer.imageParams.imageDataUrl}
           alt=""
           className="layer-real-thumbnail-img"
           draggable={false}

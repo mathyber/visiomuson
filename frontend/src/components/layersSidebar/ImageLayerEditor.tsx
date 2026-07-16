@@ -70,8 +70,8 @@ export default function ImageLayerEditor({
       <SidebarSection title={t('imageDisplay')}>
         <SliderSelect
           label={t('imageFit')}
-          value={activeLayer.fit ?? 'contain'}
-          onChange={(value) => onLayerChange(activeLayer.id, { fit: value as Layer['fit'] })}
+          value={(activeLayer.imageParams?.fit as string | undefined) ?? 'contain'}
+          onChange={(value) => onLayerChange(activeLayer.id, { imageParams: { ...activeLayer.imageParams, fit: value } })}
           options={IMAGE_FIT_OPTIONS.map(o => ({ value: o.value, label: t(o.labelKey) }))}
         />
       </SidebarSection>

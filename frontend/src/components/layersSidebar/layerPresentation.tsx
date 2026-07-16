@@ -57,7 +57,7 @@ export function getLayerDisplayName(
   threeDEffectPreviewData: ThreeDEffectPreviewData,
   maxTextLength = 18,
 ): string {
-  if (layer.layerType === 'image') return layer.imageName ?? t('imageLayer');
+  if (layer.layerType === 'image') return (layer.imageParams?.imageName as string | undefined) ?? t('imageLayer');
   if (layer.layerType === 'text') {
     const firstLine = layer.text ? layer.text.split('\n')[0].slice(0, maxTextLength) : '';
     return firstLine || t('textLayer');
@@ -94,8 +94,9 @@ export function renderLayerPreview(
   resolvePalette: (layer: Layer) => string[],
 ): React.ReactNode {
   if (layer.layerType === 'image') {
-    return layer.imageDataUrl
-      ? <img className="layer-preview" src={layer.imageDataUrl} alt="" />
+    const imageDataUrl = layer.imageParams?.imageDataUrl as string | undefined;
+    return imageDataUrl
+      ? <img className="layer-preview" src={imageDataUrl} alt="" />
       : <div className="layer-preview layer-preview--empty">?</div>;
   }
   if (layer.layerType === 'text') {

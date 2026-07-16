@@ -773,9 +773,9 @@ export default function App() {
   const stripInlineImages = useCallback((layersInput: Layer[]) => {
     return layersInput.map((layer) => {
       if (layer.layerType !== 'image') return layer;
-      const url = typeof layer.imageDataUrl === 'string' ? layer.imageDataUrl : '';
+      const url = typeof layer.imageParams?.imageDataUrl === 'string' ? layer.imageParams.imageDataUrl : '';
       if (url.startsWith('data:') || url.startsWith('blob:')) {
-        return { ...layer, imageDataUrl: undefined };
+        return { ...layer, imageParams: { ...layer.imageParams, imageDataUrl: undefined } };
       }
       return layer;
     });
@@ -799,12 +799,16 @@ export default function App() {
     });
   }, []);
 
-  const handleImageUpload = useCallback(async (layerId: string, file: File, originalName: string) => {
+  const handleImageUpload = useCallback(async (layerId: string, file: File, originalName: string, isAnimatedGif: boolean) => {
+    // Merge onto the layer's existing `imageParams` (e.g. a user-set `fit`) rather than replacing
+    // it wholesale — `handleLayerChange` only shallow-merges top-level Layer fields. `isAnimatedGif`
+    // is written in this SAME patch (not a separate follow-up `onLayerChange` call) so a stale
+    // `imageParams` snapshot from before the upload can't clobber the freshly-set `imageDataUrl`.
+    const existingParams = layers.find(l => l.id === layerId)?.imageParams;
     if (!user) {
       const dataUrl = await fileToDataUrl(file);
       handleLayerChange(layerId, {
-        imageDataUrl: dataUrl,
-        imageName: originalName,
+        imageParams: { ...existingParams, imageDataUrl: dataUrl, imageName: originalName, isAnimatedGif },
       });
       return;
     }
@@ -812,10 +816,9 @@ export default function App() {
     const project = await ensureProjectForSave(currentProject?.name ?? t('untitledProject'), baseSettings);
     const uploaded = await api.projects.uploadImage(project.id, file);
     handleLayerChange(layerId, {
-      imageDataUrl: uploaded.imageUrl,
-      imageName: uploaded.imageName ?? originalName,
+      imageParams: { ...existingParams, imageDataUrl: uploaded.imageUrl, imageName: uploaded.imageName ?? originalName, isAnimatedGif },
     });
-  }, [user, fileToDataUrl, buildProjectSettings, ensureProjectForSave, currentProject, t, handleLayerChange]);
+  }, [user, fileToDataUrl, buildProjectSettings, ensureProjectForSave, currentProject, t, handleLayerChange, layers]);
 
   const resolveAudioFile = useCallback(async (): Promise<File | null> => {
     if (loadedFileRef.current) return loadedFileRef.current;
@@ -1418,9 +1421,9 @@ export default function App() {
     handleLayerReorder(from, to);
   }, [handleLayerReorder, projectLockedForRecording]);
 
-  const guardedImageUpload = useCallback(async (layerId: string, file: File, originalName: string) => {
+  const guardedImageUpload = useCallback(async (layerId: string, file: File, originalName: string, isAnimatedGif: boolean) => {
     if (projectLockedForRecording) return;
-    await handleImageUpload(layerId, file, originalName);
+    await handleImageUpload(layerId, file, originalName, isAnimatedGif);
   }, [handleImageUpload, projectLockedForRecording]);
 
   const guardedProjectLayerColorChange = useCallback((index: number, newHex: string) => {

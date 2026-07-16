@@ -126,27 +126,28 @@ export class VisualizerEngine {
     }
     for (const layer of layers) {
       if (layer.layerType !== 'image') continue;
-      if (!layer.imageDataUrl) {
+      const imageDataUrl = layer.imageParams?.imageDataUrl as string | undefined;
+      if (!imageDataUrl) {
         this.evictImage(layer.id);
         continue;
       }
-      const sameUrl = this.imageLoadedUrlById.get(layer.id) === layer.imageDataUrl;
-      if (layer.isAnimatedGif) {
+      const sameUrl = this.imageLoadedUrlById.get(layer.id) === imageDataUrl;
+      if (layer.imageParams?.isAnimatedGif) {
         if (!sameUrl) {
           // New URL: evict old frames and restart decode.
           this.evictImage(layer.id);
-          this.imageLoadedUrlById.set(layer.id, layer.imageDataUrl);
+          this.imageLoadedUrlById.set(layer.id, imageDataUrl);
         }
         // Start decode if not already done (also handles isAnimatedGif transitioning from false→true).
         if (!this.gifFrameCache.has(layer.id)) {
-          void this.decodeGifLayer(layer.id, layer.imageDataUrl);
+          void this.decodeGifLayer(layer.id, imageDataUrl);
         }
       } else {
         if (!sameUrl || !this.imageCache.has(layer.id)) {
           this.evictImage(layer.id);
-          this.imageLoadedUrlById.set(layer.id, layer.imageDataUrl);
+          this.imageLoadedUrlById.set(layer.id, imageDataUrl);
           const img = new Image();
-          img.src = layer.imageDataUrl;
+          img.src = imageDataUrl;
           this.imageCache.set(layer.id, img);
         }
       }
@@ -545,7 +546,7 @@ export class VisualizerEngine {
                 lh / 2 - ct * lh,
               );
             }
-            const { dx, dy, dw, dh } = computeDrawRect(natW, natH, LW, lh, layer.fit);
+            const { dx, dy, dw, dh } = computeDrawRect(natW, natH, LW, lh, layer.imageParams?.fit as 'contain' | 'cover' | 'fill' | 'none' | undefined);
             const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
             cCtx.drawImage(source, dx + px, dy + py, dw, dh);
           }
@@ -585,7 +586,7 @@ export class VisualizerEngine {
           if (isImageClipMaskActive(layer)) {
             applyImageShapeClip(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
           }
-          const { dx, dy, dw, dh } = computeDrawRect(natW, natH, LW, lh, layer.fit);
+          const { dx, dy, dw, dh } = computeDrawRect(natW, natH, LW, lh, layer.imageParams?.fit as 'contain' | 'cover' | 'fill' | 'none' | undefined);
           const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
           pulseProcessor.apply(renderCtx as unknown as Ctx2D, LW, lh, layerData ?? null, this.currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, enabled: pulseAfterWarp ? false : layer.pulse });
           renderCtx.drawImage(source, dx + px, dy + py, dw, dh);
@@ -764,7 +765,7 @@ export class VisualizerEngine {
         const imgSrc = this.getLayerImageSource(layer.id, performance.now());
         if (imgSrc) {
           const { source, natW, natH } = imgSrc;
-          const { dx, dy, dw, dh } = computeDrawRect(natW, natH, MID_W, MID_H, layer.fit);
+          const { dx, dy, dw, dh } = computeDrawRect(natW, natH, MID_W, MID_H, layer.imageParams?.fit as 'contain' | 'cover' | 'fill' | 'none' | undefined);
           const { px, py } = computeImageClipPanPixelShift(layer, MID_W, MID_H, dx, dy, dw, dh);
           mCtx.drawImage(source, dx + px, dy + py, dw, dh);
         }

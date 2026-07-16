@@ -45,7 +45,7 @@ interface Props {
 }
 
 function getLayerName(layer: Layer, lang: string, t: (k: TranslationKey) => string): string {
-  if (layer.layerType === 'image') return layer.imageName ?? t('imageLayer');
+  if (layer.layerType === 'image') return (layer.imageParams?.imageName as string | undefined) ?? t('imageLayer');
   if (layer.layerType === 'text') {
     return layer.text ? layer.text.split('\n')[0].slice(0, 18) || t('textLayer') : t('textLayer');
   }

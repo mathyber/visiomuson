@@ -81,7 +81,7 @@ interface Props {
   onLayerCopy: (layer: Layer) => void;
   onLayerChange: (id: string, patch: LayerPatch) => void;
   onLayerReorder: (from: number, to: number) => void;
-  onImageUpload: (layerId: string, file: File, originalName: string) => Promise<void>;
+  onImageUpload: (layerId: string, file: File, originalName: string, isAnimatedGif: boolean) => Promise<void>;
 }
 
 function LayersSidebar({

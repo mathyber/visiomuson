@@ -114,7 +114,7 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
       ...base,
       layerType: 'image',
       blendMode: 'source-over',
-      fit: 'contain',
+      imageParams: { fit: 'contain' },
       pulse: false,
       pulseIntensity: 0.3,
     };
