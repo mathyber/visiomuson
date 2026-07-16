@@ -120,6 +120,7 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
 
   const removeStep = (type: LayerProcessorType) => {
     setStepEnabled(type, false, false);
+    getResetHandler(type, onTransformChange, onProcessingChange)();
     if (expandedType === type) setExpandedType(null);
   };
 

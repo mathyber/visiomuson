@@ -54,11 +54,12 @@ const MENU_EDGE_MARGIN = 12;
  * postFx field groups below) — this component only owns the slot chrome (drag handle, remove,
  * expand/collapse, add menu) and the add/remove/reorder logic against `Layer.processors[]`.
  *
- * "Remove" never deletes a step's configured values — it only flips `enabled: false` (same
- * `LayerProcessorInstance` shape as before), so re-adding a previously-removed step restores
- * whatever it was set to. Reordering only ever reorders the *enabled* subsequence — disabled
- * entries' position in the underlying array is irrelevant (nothing reads it) and always gets
- * appended after the reordered enabled entries on persist.
+ * "Remove" both flips `enabled: false` (same `LayerProcessorInstance` shape as before) *and*
+ * resets the step's configured values back to its defaults (`getResetPatch`, shared with the
+ * per-step reset button) — re-adding a previously-removed step starts fresh, not from whatever
+ * was last dialed in. Reordering only ever reorders the *enabled* subsequence — disabled entries'
+ * position in the underlying array is irrelevant (nothing reads it) and always gets appended
+ * after the reordered enabled entries on persist.
  */
 export default function ModuleChainList({ activeLayer, onLayerChange }: Props) {
   const { t } = useT();
@@ -138,6 +139,7 @@ export default function ModuleChainList({ activeLayer, onLayerChange }: Props) {
 
   const removeStep = (type: LayerProcessorType) => {
     setStepEnabled(type, false, false);
+    onLayerChange(activeLayer.id, getResetPatch(type));
     if (expandedType === type) setExpandedType(null);
   };
 
@@ -264,21 +266,27 @@ const MOTION_DEFAULTS: LayerPatch = {
   panZoom: false, panZoomZoomTo: 1.15, panZoomX: 0, panZoomY: 0, panZoomSpeed: 1,
 };
 
-function getResetHandler(type: LayerProcessorType, activeLayer: Layer, onLayerChange: OnLayerChange): () => void {
+/** Default-values patch for a step — shared by the per-step reset button and by "Remove", which
+ * resets the step's values on top of disabling it (see the component doc comment). */
+function getResetPatch(type: LayerProcessorType): LayerPatch {
   switch (type) {
     case 'crop':
-      return () => onLayerChange(activeLayer.id, { ...CROP_DEFAULTS });
+      return { ...CROP_DEFAULTS };
     case 'warp':
-      return () => onLayerChange(activeLayer.id, { warp: { ...DEFAULT_LAYER_WARP_DATA } });
+      return { warp: { ...DEFAULT_LAYER_WARP_DATA } };
     case 'transform':
-      return () => onLayerChange(activeLayer.id, { transform: { ...DEFAULT_TRANSFORM } });
+      return { transform: { ...DEFAULT_TRANSFORM } };
     case 'pulse':
-      return () => onLayerChange(activeLayer.id, { pulseIntensity: 0.3 });
+      return { pulseIntensity: 0.3 };
     case 'layerMotion':
-      return () => onLayerChange(activeLayer.id, { ...MOTION_DEFAULTS });
+      return { ...MOTION_DEFAULTS };
     case 'postFx':
-      return () => onLayerChange(activeLayer.id, { postFx: { blurPx: 0, brightness: 1 } });
+      return { postFx: { blurPx: 0, brightness: 1 } };
   }
+}
+
+function getResetHandler(type: LayerProcessorType, activeLayer: Layer, onLayerChange: OnLayerChange): () => void {
+  return () => onLayerChange(activeLayer.id, getResetPatch(type));
 }
 
 function ModuleChainSlotHeader({
