@@ -4101,13 +4101,147 @@ a.account-audio-pill--link:hover {
   gap: 4px;
 }
 
-/* ── Module chain (processor reorder list) ── */
-.module-chain-item {
-  border-top: 2px solid var(--border);
+/* ── Module chain (processor add/remove/reorder list) ── */
+.module-chain-empty {
+  font-size: 11px;
+  color: var(--text-dim);
+  padding: 4px 0;
 }
 
-.module-chain-item:first-child {
-  border-top: none;
+.module-chain-slot {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  margin-bottom: 6px;
+  background: var(--bg-mid, var(--bg));
+}
+
+.module-chain-slot.module-chain-drag-over {
+  border-color: var(--accent);
+}
+
+.module-chain-slot-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  cursor: pointer;
+  color: var(--text-dim);
+}
+
+.module-chain-slot-row:hover {
+  background: var(--bg-hover, rgba(255, 255, 255, 0.04));
+}
+
+.module-chain-drag-handle {
+  color: var(--text-dim);
+  cursor: grab;
+  line-height: 1;
+  padding: 0 2px;
+  flex-shrink: 0;
+  touch-action: none;
+  display: flex;
+}
+
+.module-chain-drag-handle:active {
+  cursor: grabbing;
+}
+
+.module-chain-slot-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Plain, transparent header icon buttons (reset + remove) — no button "pad"/background, same
+   treatment as `.layer-remove` in the layers list (which the global `button`/`button:hover`
+   base styles would otherwise override: those set a background + accent border on hover at
+   higher specificity than a bare `.foo:hover` class rule, hence needing `:hover:not(:disabled)`
+   here to win). `height: auto` also overrides the global `button`'s fixed `--control-h`, so
+   these sit at their icon's natural size instead of full control height. */
+.module-chain-slot-remove,
+.module-chain-slot-reset {
+  font-size: 13px;
+  background: none;
+  border: none;
+  height: auto;
+  padding: 0 2px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.module-chain-slot-remove {
+  color: var(--danger);
+}
+
+.module-chain-slot-remove:hover:not(:disabled) {
+  background: none;
+  border-color: transparent;
+  color: var(--danger);
+  text-decoration: underline;
+}
+
+.module-chain-slot-reset {
+  color: var(--text-dim);
+  /* Same reveal-on-row-hover affordance as `.sb-slider-row:hover .slider-reset` — hidden until
+     you're actually interacting with this row, not a permanent fixture next to every slot. */
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.module-chain-slot-row:hover .module-chain-slot-reset {
+  opacity: 0.8;
+}
+
+.module-chain-slot-reset:hover:not(:disabled) {
+  background: none;
+  border-color: transparent;
+  color: var(--text);
+  opacity: 1;
+}
+
+.module-chain-slot-body {
+  padding: 8px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Add-step trigger: a plain full-width button (same look as every other button — no special
+   dashed "add" styling), with a hover-reveal menu mirroring `.sb-file-source-hover` (Sidebar.tsx's
+   recent-audio popover) — same `.topbar-dropdown` panel styling, opacity/transform transition
+   instead of mount/unmount so it doesn't jump. Opens *upward* (the trigger sits at the bottom of
+   the chain, below the last slot) — `bottom` instead of `.topbar-dropdown`'s default `top`. */
+.module-chain-add-wrap {
+  position: relative;
+}
+
+.module-chain-add-menu.topbar-dropdown {
+  top: auto;
+  bottom: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  width: auto;
+  min-width: 0;
+  box-sizing: border-box;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(4px);
+  transition: opacity 0.12s ease, transform 0.12s ease, visibility 0.12s;
+}
+
+.module-chain-add-menu.topbar-dropdown.is-open {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
 }
 
 /* ── Player resolution select ── */

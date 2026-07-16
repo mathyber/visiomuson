@@ -1,33 +1,85 @@
-import { ChevronUp, ChevronDown, Eye, EyeOff } from 'lucide-react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
+import {
+  ChevronDown, ChevronRight, GripVertical, Plus, RotateCcw, X,
+  Crop as CropIcon, Zap, Box, Move, RotateCw, Sparkles,
+} from 'lucide-react';
 import SidebarSection from '../SidebarSection.js';
-import { WarpSidebarSection, CropSidebarSection, TransformSidebarSection } from '../Transform.js';
-import { DEFAULT_TRANSFORM, type EffectTransform } from '../../visualizer/transform.js';
+import { Crop as CropForm, Transform as TransformForm, Warp as WarpForm } from '../Transform.js';
+import { CROP_DEFAULTS, DEFAULT_TRANSFORM, type EffectTransform } from '../../visualizer/transform.js';
 import { useT } from '../../i18n/index.js';
 import type { Layer, LayerProcessorInstance, LayerProcessorType } from '../../api/client.js';
-import { isLayerWarpActive, buildLayerPostFxFilter } from '@shared/renderUtils.js';
+import { LAYER_PROCESSOR_TYPES } from '../../api/client.js';
+import { isLayerWarpActive, buildLayerPostFxFilter, DEFAULT_LAYER_WARP_DATA } from '@shared/renderUtils.js';
 import { defaultProcessorInstances } from '@shared/modules/resolveProcessorChain.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
+import { useClickOutside } from '../../hooks/useClickOutside.js';
 import LabeledToggle from '../LabeledToggle.js';
 import { FieldSlider } from '../FieldSlider.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
+type OnLayerChange = (id: string, patch: LayerPatch) => void;
 
 interface Props {
   activeLayer: Layer;
-  onLayerChange: (id: string, patch: LayerPatch) => void;
+  onLayerChange: OnLayerChange;
 }
 
+const PROCESSOR_ICONS: Record<LayerProcessorType, ComponentType<{ size?: number }>> = {
+  crop: CropIcon,
+  pulse: Zap,
+  warp: Box,
+  transform: Move,
+  layerMotion: RotateCw,
+  postFx: Sparkles,
+};
+
+const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'layerCrop' | 'imagePulse' | 'layerWarp' | 'layerTransform' | 'layerMotion' | 'layerPostFx'> = {
+  crop: 'layerCrop',
+  pulse: 'imagePulse',
+  warp: 'layerWarp',
+  transform: 'layerTransform',
+  layerMotion: 'layerMotion',
+  postFx: 'layerPostFx',
+};
+
 /**
- * The fixed post-stack (crop/pulse/warp/transform/motion/postFx) as a reorderable chain —
- * migration phase 6b, later split into independent Transform/Motion steps. Reuses each step's
- * existing detail controls unchanged (`WarpSidebarSection`, `CropSidebarSection`,
- * `TransformSidebarSection`, plus the pulse/motion/postFx bodies that used to live inline in the
- * old fixed `layerAnimation`/`layerPostFx` sections); this component only adds ordering + bypass
- * around them. Reorder is up/down buttons only (no drag-and-drop) and there's no `mix` slider yet
- * — both explicitly deferred by the user for phase 6b.
+ * The fixed post-stack (crop/pulse/warp/transform/layerMotion/postFx) as an add/remove +
+ * drag-reorder chain, FL Studio FX-chain style — only steps the user has actually added show up
+ * as slots; the rest live behind "+ Добавить обработку" until added. Reuses each step's existing
+ * raw form component (`Crop`/`Warp`/`Transform` from `../Transform.js`, plus the pulse/motion/
+ * postFx field groups below) — this component only owns the slot chrome (drag handle, remove,
+ * expand/collapse, add menu) and the add/remove/reorder logic against `Layer.processors[]`.
+ *
+ * "Remove" never deletes a step's configured values — it only flips `enabled: false` (same
+ * `LayerProcessorInstance` shape as before), so re-adding a previously-removed step restores
+ * whatever it was set to. Reordering only ever reorders the *enabled* subsequence — disabled
+ * entries' position in the underlying array is irrelevant (nothing reads it) and always gets
+ * appended after the reordered enabled entries on persist.
  */
 export default function ModuleChainList({ activeLayer, onLayerChange }: Props) {
+  const { t } = useT();
   const isShape = resolveGeneratorType(activeLayer) === 'shape';
+  const [expandedType, setExpandedType] = useState<LayerProcessorType | null>(null);
+  const dragTypeRef = useRef<LayerProcessorType | null>(null);
+  const [dragOverType, setDragOverType] = useState<LayerProcessorType | null>(null);
+
+  const [addOpen, setAddOpen] = useState(false);
+  const addWrapRef = useRef<HTMLDivElement>(null);
+  const addEnterTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const addLeaveTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useClickOutside(addWrapRef, addOpen, () => setAddOpen(false));
+  useEffect(() => () => {
+    if (addEnterTRef.current) clearTimeout(addEnterTRef.current);
+    if (addLeaveTRef.current) clearTimeout(addLeaveTRef.current);
+  }, []);
+  const onAddAreaEnter = () => {
+    if (addLeaveTRef.current) { clearTimeout(addLeaveTRef.current); addLeaveTRef.current = null; }
+    addEnterTRef.current = setTimeout(() => setAddOpen(true), 48);
+  };
+  const onAddAreaLeave = () => {
+    if (addEnterTRef.current) { clearTimeout(addEnterTRef.current); addEnterTRef.current = null; }
+    addLeaveTRef.current = setTimeout(() => setAddOpen(false), 180);
+  };
 
   const cl = activeLayer.cropLeft ?? 0, cr = activeLayer.cropRight ?? 0;
   const ct = activeLayer.cropTop ?? 0, cb = activeLayer.cropBottom ?? 0;
@@ -46,69 +98,211 @@ export default function ModuleChainList({ activeLayer, onLayerChange }: Props) {
   // Filter after resolving defaults (not before) so an existing `layer.processors` that predates
   // this exclusion — or a default list computed before we knew the layer was shape — never lets a
   // stray 'pulse' entry sneak into what's rendered or re-persisted for a shape layer.
-  const instances = isShape ? storedInstances.filter(inst => inst.type !== 'pulse') : storedInstances;
+  const allInstances = isShape ? storedInstances.filter(inst => inst.type !== 'pulse') : storedInstances;
 
   const persist = (next: LayerProcessorInstance[]) => {
     onLayerChange(activeLayer.id, { processors: next });
   };
 
-  const moveStep = (index: number, dir: -1 | 1) => {
-    const target = index + dir;
-    if (target < 0 || target >= instances.length) return;
-    const next = [...instances];
-    [next[index], next[target]] = [next[target], next[index]];
+  const activeInstances = allInstances.filter(inst => inst.enabled);
+  const availableTypes = (LAYER_PROCESSOR_TYPES as readonly LayerProcessorType[])
+    .filter(type => !isShape || type !== 'pulse')
+    .filter(type => !activeInstances.some(inst => inst.type === type));
+
+  const setStepEnabled = (type: LayerProcessorType, enabled: boolean, moveToEnd: boolean) => {
+    const existing = allInstances.find(inst => inst.type === type);
+    const next = existing
+      ? (moveToEnd
+        ? [...allInstances.filter(inst => inst.type !== type), { ...existing, enabled }]
+        : allInstances.map(inst => inst.type === type ? { ...inst, enabled } : inst))
+      : [...allInstances, { id: type, type, enabled }];
     persist(next);
   };
 
-  const toggleEnabled = (type: LayerProcessorType) => {
-    persist(instances.map(inst => inst.type === type ? { ...inst, enabled: !inst.enabled } : inst));
+  const addStep = (type: LayerProcessorType) => {
+    setStepEnabled(type, true, true);
+    setExpandedType(type);
+    setAddOpen(false);
+  };
+
+  const removeStep = (type: LayerProcessorType) => {
+    setStepEnabled(type, false, false);
+    if (expandedType === type) setExpandedType(null);
+  };
+
+  const reorder = (fromType: LayerProcessorType, toType: LayerProcessorType) => {
+    if (fromType === toType) return;
+    const activeTypes = activeInstances.map(inst => inst.type);
+    const fromIdx = activeTypes.indexOf(fromType);
+    const toIdx = activeTypes.indexOf(toType);
+    if (fromIdx === -1 || toIdx === -1) return;
+    const nextActiveTypes = [...activeTypes];
+    const [moved] = nextActiveTypes.splice(fromIdx, 1);
+    nextActiveTypes.splice(toIdx, 0, moved);
+    const reordered = nextActiveTypes.map(type => allInstances.find(inst => inst.type === type)!);
+    const disabled = allInstances.filter(inst => !inst.enabled);
+    persist([...reordered, ...disabled]);
+  };
+
+  const startPointerDrag = (e: React.PointerEvent<HTMLDivElement>, type: LayerProcessorType) => {
+    if (e.pointerType === 'mouse') return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    dragTypeRef.current = type;
+    let currentOverType = type;
+    setDragOverType(type);
+
+    const onPointerMove = (ev: PointerEvent) => {
+      ev.preventDefault();
+      const target = document.elementFromPoint(ev.clientX, ev.clientY);
+      const el = target?.closest<HTMLElement>('[data-processor-type]');
+      if (!el) return;
+      const nextType = el.dataset.processorType as LayerProcessorType;
+      currentOverType = nextType;
+      setDragOverType(nextType);
+    };
+    const onPointerUp = () => {
+      if (dragTypeRef.current !== null && currentOverType !== dragTypeRef.current) {
+        reorder(dragTypeRef.current, currentOverType);
+      }
+      dragTypeRef.current = null;
+      setDragOverType(null);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+    };
+    window.addEventListener('pointermove', onPointerMove, { passive: false });
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
   };
 
   return (
-    <>
-      {instances.map((inst, index) => (
-        <ChainItem
+    <SidebarSection title={t('layerProcessorChain')}>
+      {activeInstances.length === 0 && (
+        <div className="module-chain-empty">{t('moduleChainEmpty')}</div>
+      )}
+      {activeInstances.map((inst) => (
+        <div
           key={inst.type}
-          enabled={inst.enabled}
-          isFirst={index === 0}
-          isLast={index === instances.length - 1}
-          onMoveUp={() => moveStep(index, -1)}
-          onMoveDown={() => moveStep(index, 1)}
-          onToggleEnabled={() => toggleEnabled(inst.type)}
+          data-processor-type={inst.type}
+          className={`module-chain-slot${dragOverType === inst.type ? ' module-chain-drag-over' : ''}`}
+          onDragOver={(e) => { e.preventDefault(); setDragOverType(inst.type); }}
+          onDrop={(e) => {
+            e.preventDefault();
+            if (dragTypeRef.current) reorder(dragTypeRef.current, inst.type);
+            dragTypeRef.current = null;
+            setDragOverType(null);
+          }}
+          onDragEnd={() => { dragTypeRef.current = null; setDragOverType(null); }}
         >
-          <StepBody type={inst.type} activeLayer={activeLayer} onLayerChange={onLayerChange} />
-        </ChainItem>
+          <ModuleChainSlotHeader
+            type={inst.type}
+            expanded={expandedType === inst.type}
+            onToggleExpand={() => setExpandedType(cur => cur === inst.type ? null : inst.type)}
+            onRemove={() => removeStep(inst.type)}
+            onReset={getResetHandler(inst.type, activeLayer, onLayerChange)}
+            onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; dragTypeRef.current = inst.type; }}
+            onPointerDown={(e) => startPointerDrag(e, inst.type)}
+          />
+          {expandedType === inst.type && (
+            <div className="module-chain-slot-body">
+              <StepBody type={inst.type} activeLayer={activeLayer} onLayerChange={onLayerChange} />
+            </div>
+          )}
+        </div>
       ))}
-    </>
+
+      {availableTypes.length > 0 && (
+        <div
+          className="module-chain-add-wrap"
+          ref={addWrapRef}
+          onMouseEnter={onAddAreaEnter}
+          onMouseLeave={onAddAreaLeave}
+        >
+          <button type="button" className="btn-full" onClick={() => setAddOpen(o => !o)}>
+            <Plus size={14} />
+            <span>{t('moduleChainAdd')}</span>
+          </button>
+          <div className={`topbar-dropdown module-chain-add-menu${addOpen ? ' is-open' : ''}`}>
+            {availableTypes.map((type) => {
+              const Icon = PROCESSOR_ICONS[type];
+              return (
+                <button key={type} className="topbar-dropdown-item-load" onClick={() => addStep(type)}>
+                  <Icon size={14} />
+                  <span className="topbar-dropdown-item-name">{t(PROCESSOR_LABEL_KEYS[type])}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </SidebarSection>
   );
 }
 
-function ChainItem({
-  enabled, isFirst, isLast, onMoveUp, onMoveDown, onToggleEnabled, children,
+// Mirrors MotionStepBody's FieldSlider `defaultValue`s below — kept as one object so a reset
+// restores every sub-behaviour (spin/swing/sway/panZoom) to off + its own default at once.
+const MOTION_DEFAULTS: LayerPatch = {
+  spin: false, spinSpeedDegPerSec: 45,
+  swing: false, swingAmplitudeDeg: 15, swingSpeedHz: 0.5,
+  sway: false, swayAmplitudeX: 5, swayAmplitudeY: 0, swaySpeedHz: 0.5, swayPhase: 90,
+  panZoom: false, panZoomZoomTo: 1.15, panZoomX: 0, panZoomY: 0, panZoomSpeed: 1,
+};
+
+function getResetHandler(type: LayerProcessorType, activeLayer: Layer, onLayerChange: OnLayerChange): () => void {
+  switch (type) {
+    case 'crop':
+      return () => onLayerChange(activeLayer.id, { ...CROP_DEFAULTS });
+    case 'warp':
+      return () => onLayerChange(activeLayer.id, { warp: { ...DEFAULT_LAYER_WARP_DATA } });
+    case 'transform':
+      return () => onLayerChange(activeLayer.id, { transform: { ...DEFAULT_TRANSFORM } });
+    case 'pulse':
+      return () => onLayerChange(activeLayer.id, { pulseIntensity: 0.3 });
+    case 'layerMotion':
+      return () => onLayerChange(activeLayer.id, { ...MOTION_DEFAULTS });
+    case 'postFx':
+      return () => onLayerChange(activeLayer.id, { postFx: { blurPx: 0, brightness: 1 } });
+  }
+}
+
+function ModuleChainSlotHeader({
+  type, expanded, onToggleExpand, onRemove, onReset, onDragStart, onPointerDown,
 }: {
-  enabled: boolean;
-  isFirst: boolean;
-  isLast: boolean;
-  onMoveUp: () => void;
-  onMoveDown: () => void;
-  onToggleEnabled: () => void;
-  children: React.ReactNode;
+  type: LayerProcessorType;
+  expanded: boolean;
+  onToggleExpand: () => void;
+  onRemove: () => void;
+  onReset: () => void;
+  onDragStart: (e: React.DragEvent<HTMLDivElement>) => void;
+  onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
 }) {
   const { t } = useT();
+  const Icon = PROCESSOR_ICONS[type];
   return (
-    <div className="module-chain-item" style={{ opacity: enabled ? 1 : 0.55 }}>
-      <div className="sb-section-actions" style={{ padding: '2px 8px', gap: 2 }}>
-        <button className="sb-reset-btn btn-icon" title={t('moduleChainMoveUp')} disabled={isFirst} onClick={onMoveUp}>
-          <ChevronUp size={13} />
-        </button>
-        <button className="sb-reset-btn btn-icon" title={t('moduleChainMoveDown')} disabled={isLast} onClick={onMoveDown}>
-          <ChevronDown size={13} />
-        </button>
-        <button className="sb-reset-btn btn-icon" title={enabled ? t('moduleChainDisable') : t('moduleChainEnable')} onClick={onToggleEnabled}>
-          {enabled ? <Eye size={13} /> : <EyeOff size={13} />}
-        </button>
+    <div
+      className="module-chain-slot-row"
+      draggable
+      onDragStart={onDragStart}
+      onClick={onToggleExpand}
+    >
+      <div
+        className="module-chain-drag-handle"
+        onPointerDown={onPointerDown}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <GripVertical size={14} />
       </div>
-      {children}
+      <Icon size={14} />
+      <span className="module-chain-slot-name">{t(PROCESSOR_LABEL_KEYS[type])}</span>
+      <button className="module-chain-slot-reset" title={t('resetTransform')} onClick={(e) => { e.stopPropagation(); onReset(); }}>
+        <RotateCcw size={12} />
+      </button>
+      {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+      <button className="module-chain-slot-remove" title={t('moduleChainRemove')} onClick={(e) => { e.stopPropagation(); onRemove(); }}>
+        <X size={14} />
+      </button>
     </div>
   );
 }
@@ -116,32 +310,30 @@ function ChainItem({
 function StepBody({ type, activeLayer, onLayerChange }: {
   type: LayerProcessorType;
   activeLayer: Layer;
-  onLayerChange: (id: string, patch: LayerPatch) => void;
+  onLayerChange: OnLayerChange;
 }) {
   switch (type) {
     case 'crop':
       return (
-        <CropSidebarSection
-          crop={activeLayer}
+        <CropForm
+          form={activeLayer}
           onChange={(patch) => onLayerChange(activeLayer.id, { ...patch })}
-          label='layerCrop'
         />
       );
     case 'pulse':
       return <PulseStepBody activeLayer={activeLayer} onLayerChange={onLayerChange} />;
     case 'warp':
       return (
-        <WarpSidebarSection
-          warp={activeLayer.warp}
+        <WarpForm
+          form={activeLayer.warp}
           onChange={(patch) => onLayerChange(activeLayer.id, { warp: patch })}
         />
       );
     case 'transform':
       return (
-        <TransformSidebarSection
-          transform={{ ...DEFAULT_TRANSFORM, ...(activeLayer.transform ?? {}) } as EffectTransform}
+        <TransformForm
+          form={{ ...DEFAULT_TRANSFORM, ...(activeLayer.transform ?? {}) } as EffectTransform}
           onChange={(patch) => onLayerChange(activeLayer.id, { transform: { ...patch } })}
-          label='layerTransform'
         />
       );
     case 'layerMotion':
@@ -153,187 +345,183 @@ function StepBody({ type, activeLayer, onLayerChange }: {
 
 function PulseStepBody({ activeLayer, onLayerChange }: {
   activeLayer: Layer;
-  onLayerChange: (id: string, patch: LayerPatch) => void;
+  onLayerChange: OnLayerChange;
 }) {
-  const { t } = useT();
   return (
-    <SidebarSection title={t('imagePulse')}>
-      <FieldSlider
-        label={'pulseIntensity'}
-        min={0}
-        max={1}
-        step={0.05}
-        value={activeLayer.pulseIntensity ?? 0.3}
-        onChange={v => onLayerChange(activeLayer.id, { pulseIntensity: v })}
-        getValueString={v => `${Math.round(v * 100)}%`}
-        defaultValue={0.3}
-      />
-    </SidebarSection>
+    <FieldSlider
+      label={'pulseIntensity'}
+      min={0}
+      max={1}
+      step={0.05}
+      value={activeLayer.pulseIntensity ?? 0.3}
+      onChange={v => onLayerChange(activeLayer.id, { pulseIntensity: v })}
+      getValueString={v => `${Math.round(v * 100)}%`}
+      defaultValue={0.3}
+    />
   );
 }
 
 function MotionStepBody({ activeLayer, onLayerChange }: {
   activeLayer: Layer;
-  onLayerChange: (id: string, patch: LayerPatch) => void;
+  onLayerChange: OnLayerChange;
 }) {
   const { t } = useT();
   return (
-      <SidebarSection title={t('layerMotion')}>
-        <LabeledToggle
-          label={t('layerSpin')}
-          checked={!!activeLayer.spin}
-          onChange={v => onLayerChange(activeLayer.id, { spin: v })}
+    <>
+      <LabeledToggle
+        label={t('layerSpin')}
+        checked={!!activeLayer.spin}
+        onChange={v => onLayerChange(activeLayer.id, { spin: v })}
+      />
+      {activeLayer.spin && (
+        <FieldSlider
+          label={'layerSpinSpeed'}
+          min={-360}
+          max={360}
+          step={1}
+          value={activeLayer.spinSpeedDegPerSec ?? 45}
+          onChange={v => onLayerChange(activeLayer.id, { spinSpeedDegPerSec: v })}
+          getValueString={v => `${Math.round(v)}°/s`}
+          defaultValue={45}
         />
-        {activeLayer.spin && (
+      )}
+      <LabeledToggle
+        label={t('layerSwing')}
+        checked={!!activeLayer.swing}
+        onChange={v => onLayerChange(activeLayer.id, { swing: v })}
+      />
+      {activeLayer.swing && (
+        <>
           <FieldSlider
-            label={'layerSpinSpeed'}
-            min={-360}
+            label={'layerSwingAmplitude'}
+            min={0}
+            max={180}
+            step={1}
+            value={activeLayer.swingAmplitudeDeg ?? 15}
+            onChange={v => onLayerChange(activeLayer.id, { swingAmplitudeDeg: v })}
+            getValueString={v => `${Math.round(v)}°`}
+            defaultValue={15}
+          />
+          <FieldSlider
+            label={'layerSwingSpeed'}
+            min={0.05}
+            max={5}
+            step={0.05}
+            value={activeLayer.swingSpeedHz ?? 0.5}
+            onChange={v => onLayerChange(activeLayer.id, { swingSpeedHz: v })}
+            getValueString={v => `${v.toFixed(2)} Hz`}
+            defaultValue={0.5}
+          />
+        </>
+      )}
+      <LabeledToggle
+        label={t('layerSway')}
+        checked={!!activeLayer.sway}
+        onChange={v => onLayerChange(activeLayer.id, { sway: v })}
+      />
+      {activeLayer.sway && (
+        <>
+          <FieldSlider
+            label={'layerSwayAmplitudeX'}
+            min={0}
+            max={100}
+            step={0.5}
+            value={activeLayer.swayAmplitudeX ?? 5}
+            onChange={v => onLayerChange(activeLayer.id, { swayAmplitudeX: v })}
+            getValueString={v => `${v.toFixed(1)}%`}
+            defaultValue={5}
+          />
+          <FieldSlider
+            label={'layerSwayAmplitudeY'}
+            min={0}
+            max={100}
+            step={0.5}
+            value={activeLayer.swayAmplitudeY ?? 0}
+            onChange={v => onLayerChange(activeLayer.id, { swayAmplitudeY: v })}
+            getValueString={v => `${v.toFixed(1)}%`}
+            defaultValue={0}
+          />
+          <FieldSlider
+            label={'layerSwaySpeed'}
+            min={0.05}
+            max={5}
+            step={0.05}
+            value={activeLayer.swaySpeedHz ?? 0.5}
+            onChange={v => onLayerChange(activeLayer.id, { swaySpeedHz: v })}
+            getValueString={v => `${v.toFixed(2)} Hz`}
+            defaultValue={0.5}
+          />
+          <FieldSlider
+            label={'layerSwayPhase'}
+            min={0}
             max={360}
             step={1}
-            value={activeLayer.spinSpeedDegPerSec ?? 45}
-            onChange={v => onLayerChange(activeLayer.id, { spinSpeedDegPerSec: v })}
-            getValueString={v => `${Math.round(v)}°/s`}
-            defaultValue={45}
+            value={activeLayer.swayPhase ?? 90}
+            onChange={v => onLayerChange(activeLayer.id, { swayPhase: v })}
+            getValueString={v => `${Math.round(v)}°`}
+            defaultValue={90}
           />
-        )}
-        <LabeledToggle
-          label={t('layerSwing')}
-          checked={!!activeLayer.swing}
-          onChange={v => onLayerChange(activeLayer.id, { swing: v })}
-        />
-        {activeLayer.swing && (
-          <>
-            <FieldSlider
-              label={'layerSwingAmplitude'}
-              min={0}
-              max={180}
-              step={1}
-              value={activeLayer.swingAmplitudeDeg ?? 15}
-              onChange={v => onLayerChange(activeLayer.id, { swingAmplitudeDeg: v })}
-              getValueString={v => `${Math.round(v)}°`}
-              defaultValue={15}
-            />
-            <FieldSlider
-              label={'layerSwingSpeed'}
-              min={0.05}
-              max={5}
-              step={0.05}
-              value={activeLayer.swingSpeedHz ?? 0.5}
-              onChange={v => onLayerChange(activeLayer.id, { swingSpeedHz: v })}
-              getValueString={v => `${v.toFixed(2)} Hz`}
-              defaultValue={0.5}
-            />
-          </>
-        )}
-        <LabeledToggle
-          label={t('layerSway')}
-          checked={!!activeLayer.sway}
-          onChange={v => onLayerChange(activeLayer.id, { sway: v })}
-        />
-        {activeLayer.sway && (
-          <>
-            <FieldSlider
-              label={'layerSwayAmplitudeX'}
-              min={0}
-              max={100}
-              step={0.5}
-              value={activeLayer.swayAmplitudeX ?? 5}
-              onChange={v => onLayerChange(activeLayer.id, { swayAmplitudeX: v })}
-              getValueString={v => `${v.toFixed(1)}%`}
-              defaultValue={5}
-            />
-            <FieldSlider
-              label={'layerSwayAmplitudeY'}
-              min={0}
-              max={100}
-              step={0.5}
-              value={activeLayer.swayAmplitudeY ?? 0}
-              onChange={v => onLayerChange(activeLayer.id, { swayAmplitudeY: v })}
-              getValueString={v => `${v.toFixed(1)}%`}
-              defaultValue={0}
-            />
-            <FieldSlider
-              label={'layerSwaySpeed'}
-              min={0.05}
-              max={5}
-              step={0.05}
-              value={activeLayer.swaySpeedHz ?? 0.5}
-              onChange={v => onLayerChange(activeLayer.id, { swaySpeedHz: v })}
-              getValueString={v => `${v.toFixed(2)} Hz`}
-              defaultValue={0.5}
-            />
-            <FieldSlider
-              label={'layerSwayPhase'}
-              min={0}
-              max={360}
-              step={1}
-              value={activeLayer.swayPhase ?? 90}
-              onChange={v => onLayerChange(activeLayer.id, { swayPhase: v })}
-              getValueString={v => `${Math.round(v)}°`}
-              defaultValue={90}
-            />
-          </>
-        )}
-        <LabeledToggle
-          label={t('layerPanZoom')}
-          checked={!!activeLayer.panZoom}
-          onChange={v => onLayerChange(activeLayer.id, { panZoom: v })}
-        />
-        {activeLayer.panZoom && (
-          <>
-            <FieldSlider
-              label={'layerPanZoomZoomTo'}
-              min={1}
-              max={2}
-              step={0.01}
-              value={activeLayer.panZoomZoomTo ?? 1.15}
-              onChange={v => onLayerChange(activeLayer.id, { panZoomZoomTo: v })}
-              getValueString={v => `${Math.round(v * 100)}%`}
-              defaultValue={1.15}
-            />
-            <FieldSlider
-              label={'layerPanZoomX'}
-              min={-1}
-              max={1}
-              step={0.05}
-              value={activeLayer.panZoomX ?? 0}
-              onChange={v => onLayerChange(activeLayer.id, { panZoomX: v })}
-              getValueString={v => `${Math.round(v * 100)}%`}
-              defaultValue={0}
-            />
-            <FieldSlider
-              label={'layerPanZoomY'}
-              min={-1}
-              max={1}
-              step={0.05}
-              value={activeLayer.panZoomY ?? 0}
-              onChange={v => onLayerChange(activeLayer.id, { panZoomY: v })}
-              getValueString={v => `${Math.round(v * 100)}%`}
-              defaultValue={0}
-            />
-            <FieldSlider
-              label={'layerPanZoomSpeed'}
-              min={0.1}
-              max={5}
-              step={0.1}
-              value={activeLayer.panZoomSpeed ?? 1}
-              onChange={v => onLayerChange(activeLayer.id, { panZoomSpeed: v })}
-              getValueString={v => `${v.toFixed(1)}×`}
-              defaultValue={1}
-            />
-          </>
-        )}
-      </SidebarSection>
+        </>
+      )}
+      <LabeledToggle
+        label={t('layerPanZoom')}
+        checked={!!activeLayer.panZoom}
+        onChange={v => onLayerChange(activeLayer.id, { panZoom: v })}
+      />
+      {activeLayer.panZoom && (
+        <>
+          <FieldSlider
+            label={'layerPanZoomZoomTo'}
+            min={1}
+            max={2}
+            step={0.01}
+            value={activeLayer.panZoomZoomTo ?? 1.15}
+            onChange={v => onLayerChange(activeLayer.id, { panZoomZoomTo: v })}
+            getValueString={v => `${Math.round(v * 100)}%`}
+            defaultValue={1.15}
+          />
+          <FieldSlider
+            label={'layerPanZoomX'}
+            min={-1}
+            max={1}
+            step={0.05}
+            value={activeLayer.panZoomX ?? 0}
+            onChange={v => onLayerChange(activeLayer.id, { panZoomX: v })}
+            getValueString={v => `${Math.round(v * 100)}%`}
+            defaultValue={0}
+          />
+          <FieldSlider
+            label={'layerPanZoomY'}
+            min={-1}
+            max={1}
+            step={0.05}
+            value={activeLayer.panZoomY ?? 0}
+            onChange={v => onLayerChange(activeLayer.id, { panZoomY: v })}
+            getValueString={v => `${Math.round(v * 100)}%`}
+            defaultValue={0}
+          />
+          <FieldSlider
+            label={'layerPanZoomSpeed'}
+            min={0.1}
+            max={5}
+            step={0.1}
+            value={activeLayer.panZoomSpeed ?? 1}
+            onChange={v => onLayerChange(activeLayer.id, { panZoomSpeed: v })}
+            getValueString={v => `${v.toFixed(1)}×`}
+            defaultValue={1}
+          />
+        </>
+      )}
+    </>
   );
 }
 
 function PostFxStepBody({ activeLayer, onLayerChange }: {
   activeLayer: Layer;
-  onLayerChange: (id: string, patch: LayerPatch) => void;
+  onLayerChange: OnLayerChange;
 }) {
-  const { t } = useT();
   return (
-    <SidebarSection title={t('layerPostFx')}>
+    <>
       <FieldSlider
         label={'postFxBlur'}
         min={0}
@@ -354,6 +542,6 @@ function PostFxStepBody({ activeLayer, onLayerChange }: {
         getValueString={v => `${(v * 100).toFixed(0)}%`}
         defaultValue={1}
       />
-    </SidebarSection>
+    </>
   );
 }
