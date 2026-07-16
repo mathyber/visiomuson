@@ -19,7 +19,7 @@ import {
   pickBestSnapFromPositions,
   textFrameBoundsOverlay,
 } from './layerOverlaySnap.js';
-import { ensureProcessorEnabled } from '@shared/modules/resolveProcessorChain.js';
+import { ensureProcessorEnabled, resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
 
 type ImageClipResizeMode = 'br' | 'tl' | 'tr' | 'bl' | 'e' | 'w' | 'n' | 's';
 
@@ -109,6 +109,33 @@ export default function LayerOverlay({
   const cropBoxRef = useRef<HTMLDivElement | null>(null);
   const warp = resolveLayerWarp(layer.warp);
   const warpActive = warp.enabled;
+
+  // `CropProcessor` always clips a plain axis-aligned rectangle out of whatever buffer it
+  // currently receives — it has no idea a rotation happened before it. So the crop box only
+  // rotates/moves together with the layer's local (elW×elH) box when `crop` runs *before*
+  // `transform` in the resolved chain (the classic default) — the whole cropped result then gets
+  // carried along by that later rotation. When `transform` runs first instead, Crop clips a
+  // straight rectangle out of the already-transformed canvas, so its true on-canvas position is a
+  // plain axis-aligned rect in full LW×lh space, not something that rotates with the layer box.
+  // Defaults to `true` (today's behavior) whenever either step is absent from the chain, since
+  // there's then no reordering to account for. Warp/Motion between Crop and Transform aren't
+  // accounted for here (same scoping as PulseProcessor's pivot-tracking) — an edge case, not
+  // worth the added complexity for an editor overlay.
+  const chain = resolveProcessorChain(layer.processors);
+  const cropIdxInChain = chain.indexOf('crop');
+  const transformIdxInChain = chain.indexOf('transform');
+  const cropRotatesWithTransform = cropIdxInChain === -1 || transformIdxInChain === -1 || cropIdxInChain < transformIdxInChain;
+  const axisCropL = cl * LW * scaleF;
+  const axisCropT = ct * lh * scaleF;
+  const axisCropW = (1 - cl - cr) * LW * scaleF;
+  const axisCropH = (1 - ct - cb) * lh * scaleF;
+  // Move/scale/rotate handles sit at the cropped local bounds when Crop precedes Transform (the
+  // crop moves/rotates together with it), or the full un-cropped box when Transform runs first
+  // (nothing's cropped yet at the point Transform acts).
+  const moveBoxL = cropRotatesWithTransform ? cropL : 0;
+  const moveBoxT = cropRotatesWithTransform ? cropT : 0;
+  const moveBoxW = cropRotatesWithTransform ? cropW : elW;
+  const moveBoxH = cropRotatesWithTransform ? cropH : elH;
 
   const handleMovePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
@@ -220,6 +247,44 @@ export default function LayerOverlay({
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onUp);
   }, [cl, cr, ct, cb, elW, elH, displayRotation, mirrorSignX, mirrorSignY, onLayerChange, layer]);
+
+  /** Axis-aligned counterpart of `handleCropPointerDown`, used when `!cropRotatesWithTransform` —
+   * no rotation compensation needed, since `CropProcessor` clips a plain rectangle out of the
+   * already-transformed, screen-axis-aligned canvas at this point. */
+  const handleAxisCropPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>, side: 'left' | 'right' | 'top' | 'bottom') => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onLayerChange({ processors: ensureProcessorEnabled(layer.processors, 'crop') });
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startCl = cl, startCr = cr, startCt = ct, startCb = cb;
+    const w = LW * scaleF, h = lh * scaleF;
+
+    const onMove = (ev: PointerEvent) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (side === 'left') {
+        onLayerChange({ cropLeft: Math.max(0, Math.min(1 - startCr - 0.01, startCl + dx / w)) });
+      } else if (side === 'right') {
+        onLayerChange({ cropRight: Math.max(0, Math.min(1 - startCl - 0.01, startCr - dx / w)) });
+      } else if (side === 'top') {
+        onLayerChange({ cropTop: Math.max(0, Math.min(1 - startCb - 0.01, startCt + dy / h)) });
+      } else {
+        onLayerChange({ cropBottom: Math.max(0, Math.min(1 - startCt - 0.01, startCb - dy / h)) });
+      }
+    };
+    const onUp = () => {
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
+    };
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
+  }, [cl, cr, ct, cb, LW, lh, scaleF, onLayerChange, layer]);
 
   const handleScaleCornerPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>, hSide: 'left' | 'right', vSide: 'top' | 'bottom') => {
     if (e.button !== 0) return;
@@ -869,26 +934,28 @@ export default function LayerOverlay({
         )}
 
         {/* Dashed outline for full layer extent (only shown when crop is active) */}
-        {hasCrop && (
+        {cropRotatesWithTransform && hasCrop && (
           <div className="overlay-crop-outline" />
         )}
 
         {/* Dark overlays for cropped regions */}
-        {hasCrop && <>
+        {cropRotatesWithTransform && hasCrop && <>
           {cl > 0 && <div className="overlay-crop-shadow" style={{ left: 0, top: 0, width: cropL, height: elH }} />}
           {cr > 0 && <div className="overlay-crop-shadow" style={{ left: cropL + cropW, top: 0, width: cr * elW, height: elH }} />}
           {ct > 0 && <div className="overlay-crop-shadow" style={{ left: cropL, top: 0, width: cropW, height: cropT }} />}
           {cb > 0 && <div className="overlay-crop-shadow" style={{ left: cropL, top: cropT + cropH, width: cropW, height: cb * elH }} />}
         </>}
 
-        {/* Solid crop-region border + drag-to-move zone */}
+        {/* Solid crop-region border + drag-to-move zone — spans the local box's cropped bounds
+            when Crop precedes Transform (the crop moves/rotates together with it), or the full
+            un-cropped box when Transform runs first (nothing's cropped yet at this point). */}
         <div
           style={{
             position: 'absolute',
-            left: cropL,
-            top: cropT,
-            width: cropW,
-            height: cropH,
+            left: moveBoxL,
+            top: moveBoxT,
+            width: moveBoxW,
+            height: moveBoxH,
             border: '2px solid rgba(255,255,255,0.85)',
             boxSizing: 'border-box',
             cursor: 'move',
@@ -896,8 +963,8 @@ export default function LayerOverlay({
           }}
           ref={cropBoxRef}
           onPointerDown={handleMovePointerDown}
-          onDoubleClick={hasCrop ? handleCropReset : undefined}
-          title={hasCrop ? 'Drag to move · Double-click to reset crop' : 'Drag to move'}
+          onDoubleClick={cropRotatesWithTransform && hasCrop ? handleCropReset : undefined}
+          title={cropRotatesWithTransform && hasCrop ? 'Drag to move · Double-click to reset crop' : 'Drag to move'}
         />
 
 
@@ -905,8 +972,8 @@ export default function LayerOverlay({
         <div
           style={{
             ...handleStyle('nwse-resize'),
-            left: cropL - HANDLE_CORNER / 2,
-            top: cropT - HANDLE_CORNER / 2,
+            left: moveBoxL - HANDLE_CORNER / 2,
+            top: moveBoxT - HANDLE_CORNER / 2,
             width: HANDLE_CORNER,
             height: HANDLE_CORNER,
           }}
@@ -916,8 +983,8 @@ export default function LayerOverlay({
         <div
           style={{
             ...handleStyle('nesw-resize'),
-            left: cropL + cropW - HANDLE_CORNER / 2,
-            top: cropT - HANDLE_CORNER / 2,
+            left: moveBoxL + moveBoxW - HANDLE_CORNER / 2,
+            top: moveBoxT - HANDLE_CORNER / 2,
             width: HANDLE_CORNER,
             height: HANDLE_CORNER,
           }}
@@ -927,8 +994,8 @@ export default function LayerOverlay({
         <div
           style={{
             ...handleStyle('nesw-resize'),
-            left: cropL - HANDLE_CORNER / 2,
-            top: cropT + cropH - HANDLE_CORNER / 2,
+            left: moveBoxL - HANDLE_CORNER / 2,
+            top: moveBoxT + moveBoxH - HANDLE_CORNER / 2,
             width: HANDLE_CORNER,
             height: HANDLE_CORNER,
           }}
@@ -938,8 +1005,8 @@ export default function LayerOverlay({
         <div
           style={{
             ...handleStyle('nwse-resize'),
-            left: cropL + cropW - HANDLE_CORNER / 2,
-            top: cropT + cropH - HANDLE_CORNER / 2,
+            left: moveBoxL + moveBoxW - HANDLE_CORNER / 2,
+            top: moveBoxT + moveBoxH - HANDLE_CORNER / 2,
             width: HANDLE_CORNER,
             height: HANDLE_CORNER,
           }}
@@ -951,8 +1018,8 @@ export default function LayerOverlay({
         <div
           style={{
             ...rotateHandleStyle,
-            left: cropL - ROTATE_OFFSET - ROTATE_SIZE / 2,
-            top: cropT - ROTATE_OFFSET - ROTATE_SIZE / 2,
+            left: moveBoxL - ROTATE_OFFSET - ROTATE_SIZE / 2,
+            top: moveBoxT - ROTATE_OFFSET - ROTATE_SIZE / 2,
           }}
           onPointerDown={handleRotatePointerDown}
           title="Rotate"
@@ -960,8 +1027,8 @@ export default function LayerOverlay({
         <div
           style={{
             ...rotateHandleStyle,
-            left: cropL + cropW + ROTATE_OFFSET - ROTATE_SIZE / 2,
-            top: cropT - ROTATE_OFFSET - ROTATE_SIZE / 2,
+            left: moveBoxL + moveBoxW + ROTATE_OFFSET - ROTATE_SIZE / 2,
+            top: moveBoxT - ROTATE_OFFSET - ROTATE_SIZE / 2,
           }}
           onPointerDown={handleRotatePointerDown}
           title="Rotate"
@@ -969,8 +1036,8 @@ export default function LayerOverlay({
         <div
           style={{
             ...rotateHandleStyle,
-            left: cropL - ROTATE_OFFSET - ROTATE_SIZE / 2,
-            top: cropT + cropH + ROTATE_OFFSET - ROTATE_SIZE / 2,
+            left: moveBoxL - ROTATE_OFFSET - ROTATE_SIZE / 2,
+            top: moveBoxT + moveBoxH + ROTATE_OFFSET - ROTATE_SIZE / 2,
           }}
           onPointerDown={handleRotatePointerDown}
           title="Rotate"
@@ -978,61 +1045,65 @@ export default function LayerOverlay({
         <div
           style={{
             ...rotateHandleStyle,
-            left: cropL + cropW + ROTATE_OFFSET - ROTATE_SIZE / 2,
-            top: cropT + cropH + ROTATE_OFFSET - ROTATE_SIZE / 2,
+            left: moveBoxL + moveBoxW + ROTATE_OFFSET - ROTATE_SIZE / 2,
+            top: moveBoxT + moveBoxH + ROTATE_OFFSET - ROTATE_SIZE / 2,
           }}
           onPointerDown={handleRotatePointerDown}
           title="Rotate"
         />
 
-        {/* Crop handle — left */}
-        <div
-          style={{
-            ...handleStyle('ew-resize'),
-            left: cropL - HANDLE_OFFSET,
-            top: cropT + cropH / 2 - HANDLE_LONG / 2,
-            width: HANDLE_SHORT,
-            height: HANDLE_LONG,
-          }}
-          onPointerDown={(e) => handleCropPointerDown(e, 'left')}
-          title="Crop left"
-        />
-        {/* Crop handle — right */}
-        <div
-          style={{
-            ...handleStyle('ew-resize'),
-            left: cropL + cropW - HANDLE_OFFSET,
-            top: cropT + cropH / 2 - HANDLE_LONG / 2,
-            width: HANDLE_SHORT,
-            height: HANDLE_LONG,
-          }}
-          onPointerDown={(e) => handleCropPointerDown(e, 'right')}
-          title="Crop right"
-        />
-        {/* Crop handle — top */}
-        <div
-          style={{
-            ...handleStyle('ns-resize'),
-            left: cropL + cropW / 2 - HANDLE_LONG / 2,
-            top: cropT - HANDLE_OFFSET,
-            width: HANDLE_LONG,
-            height: HANDLE_SHORT,
-          }}
-          onPointerDown={(e) => handleCropPointerDown(e, 'top')}
-          title="Crop top"
-        />
-        {/* Crop handle — bottom */}
-        <div
-          style={{
-            ...handleStyle('ns-resize'),
-            left: cropL + cropW / 2 - HANDLE_LONG / 2,
-            top: cropT + cropH - HANDLE_OFFSET,
-            width: HANDLE_LONG,
-            height: HANDLE_SHORT,
-          }}
-          onPointerDown={(e) => handleCropPointerDown(e, 'bottom')}
-          title="Crop bottom"
-        />
+        {cropRotatesWithTransform && (
+          <>
+            {/* Crop handle — left */}
+            <div
+              style={{
+                ...handleStyle('ew-resize'),
+                left: cropL - HANDLE_OFFSET,
+                top: cropT + cropH / 2 - HANDLE_LONG / 2,
+                width: HANDLE_SHORT,
+                height: HANDLE_LONG,
+              }}
+              onPointerDown={(e) => handleCropPointerDown(e, 'left')}
+              title="Crop left"
+            />
+            {/* Crop handle — right */}
+            <div
+              style={{
+                ...handleStyle('ew-resize'),
+                left: cropL + cropW - HANDLE_OFFSET,
+                top: cropT + cropH / 2 - HANDLE_LONG / 2,
+                width: HANDLE_SHORT,
+                height: HANDLE_LONG,
+              }}
+              onPointerDown={(e) => handleCropPointerDown(e, 'right')}
+              title="Crop right"
+            />
+            {/* Crop handle — top */}
+            <div
+              style={{
+                ...handleStyle('ns-resize'),
+                left: cropL + cropW / 2 - HANDLE_LONG / 2,
+                top: cropT - HANDLE_OFFSET,
+                width: HANDLE_LONG,
+                height: HANDLE_SHORT,
+              }}
+              onPointerDown={(e) => handleCropPointerDown(e, 'top')}
+              title="Crop top"
+            />
+            {/* Crop handle — bottom */}
+            <div
+              style={{
+                ...handleStyle('ns-resize'),
+                left: cropL + cropW / 2 - HANDLE_LONG / 2,
+                top: cropT + cropH - HANDLE_OFFSET,
+                width: HANDLE_LONG,
+                height: HANDLE_SHORT,
+              }}
+              onPointerDown={(e) => handleCropPointerDown(e, 'bottom')}
+              title="Crop bottom"
+            />
+          </>
+        )}
 
         {tfPx && (
           <>
@@ -1252,6 +1323,93 @@ export default function LayerOverlay({
           </>
         )}
       </div>
+
+      {/* Axis-aligned crop overlay — used instead of the rotated one above when Transform runs
+          before Crop in the chain (see `cropRotatesWithTransform`'s comment): CropProcessor clips
+          a plain rectangle out of the already-transformed canvas at that point, so its true
+          on-canvas position doesn't rotate/move with the layer box. */}
+      {!cropRotatesWithTransform && (
+        <>
+          {hasCrop && (
+            <div
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                width: LW * scaleF,
+                height: lh * scaleF,
+                border: '1px dashed rgba(255,255,255,0.35)',
+                boxSizing: 'border-box',
+                pointerEvents: 'none',
+              }}
+            />
+          )}
+          {hasCrop && <>
+            {cl > 0 && <div className="overlay-crop-shadow" style={{ left: 0, top: 0, width: axisCropL, height: lh * scaleF }} />}
+            {cr > 0 && <div className="overlay-crop-shadow" style={{ left: axisCropL + axisCropW, top: 0, width: cr * LW * scaleF, height: lh * scaleF }} />}
+            {ct > 0 && <div className="overlay-crop-shadow" style={{ left: axisCropL, top: 0, width: axisCropW, height: axisCropT }} />}
+            {cb > 0 && <div className="overlay-crop-shadow" style={{ left: axisCropL, top: axisCropT + axisCropH, width: axisCropW, height: cb * lh * scaleF }} />}
+          </>}
+          <div
+            style={{
+              position: 'absolute',
+              left: axisCropL,
+              top: axisCropT,
+              width: axisCropW,
+              height: axisCropH,
+              border: '2px solid rgba(255,255,255,0.85)',
+              boxSizing: 'border-box',
+              pointerEvents: hasCrop ? 'auto' : 'none',
+            }}
+            onDoubleClick={hasCrop ? handleCropReset : undefined}
+            title={hasCrop ? 'Double-click to reset crop' : undefined}
+          />
+          <div
+            style={{
+              ...handleStyle('ew-resize'),
+              left: axisCropL - HANDLE_OFFSET,
+              top: axisCropT + axisCropH / 2 - HANDLE_LONG / 2,
+              width: HANDLE_SHORT,
+              height: HANDLE_LONG,
+            }}
+            onPointerDown={(e) => handleAxisCropPointerDown(e, 'left')}
+            title="Crop left"
+          />
+          <div
+            style={{
+              ...handleStyle('ew-resize'),
+              left: axisCropL + axisCropW - HANDLE_OFFSET,
+              top: axisCropT + axisCropH / 2 - HANDLE_LONG / 2,
+              width: HANDLE_SHORT,
+              height: HANDLE_LONG,
+            }}
+            onPointerDown={(e) => handleAxisCropPointerDown(e, 'right')}
+            title="Crop right"
+          />
+          <div
+            style={{
+              ...handleStyle('ns-resize'),
+              left: axisCropL + axisCropW / 2 - HANDLE_LONG / 2,
+              top: axisCropT - HANDLE_OFFSET,
+              width: HANDLE_LONG,
+              height: HANDLE_SHORT,
+            }}
+            onPointerDown={(e) => handleAxisCropPointerDown(e, 'top')}
+            title="Crop top"
+          />
+          <div
+            style={{
+              ...handleStyle('ns-resize'),
+              left: axisCropL + axisCropW / 2 - HANDLE_LONG / 2,
+              top: axisCropT + axisCropH - HANDLE_OFFSET,
+              width: HANDLE_LONG,
+              height: HANDLE_SHORT,
+            }}
+            onPointerDown={(e) => handleAxisCropPointerDown(e, 'bottom')}
+            title="Crop bottom"
+          />
+        </>
+      )}
       </div>
     </div>
   );
