@@ -6,18 +6,20 @@
 - export/recording worker: `frontend/src/offline/OfflineRenderWorker.ts`
 
 
-- `frontend/src/visualizer/shared/effects/*` и `frontend/src/visualizer/shared/effects/registry.ts` для `layerType: 'effect'`
-- `frontend/src/visualizer/shared/spectrum/*` и `frontend/src/visualizer/shared/spectrum/registry.ts` для `layerType: 'spectrum'`
+- `frontend/src/visualizer/shared/effects/*` и `frontend/src/visualizer/shared/effects/registry.ts` для слоёв-генераторов типа `'effect'`
+- `frontend/src/visualizer/shared/spectrum/*` и `frontend/src/visualizer/shared/spectrum/registry.ts` для слоёв-генераторов типа `'spectrum'`
+
+(Тип генератора слоя читается через `resolveGeneratorType(layer)`, не поле `layerType` — см. `CLAUDE.md` → "Module-chain migration".)
 
 ## Что Называется Эффектом, Спектром И Пресетом
 
 В проекте есть три разных вида работы, которые нельзя смешивать.
 
-**Новый effect** — отдельная аудио-реактивная визуальная сцена или образ. Он живёт в `frontend/src/visualizer/shared/effects/MyEffect.ts`, регистрируется в `EFFECT_REGISTRY` и выбирается в слое `layerType: 'effect'`.
+**Новый effect** — отдельная аудио-реактивная визуальная сцена или образ. Он живёт в `frontend/src/visualizer/shared/effects/MyEffect.ts`, регистрируется в `EFFECT_REGISTRY` и выбирается в слое-генераторе типа `'effect'`.
 
 Примеры: `heartpulse`, `fire`, `colorsmoke`, `hypnovortex`, `neonorbital`.
 
-**Новый spectrum renderer** — новая TypeScript-реализация отрисовки частотного спектра. Это именно новый `.ts` файл в `frontend/src/visualizer/shared/spectrum/` с классом renderer-а и собственной `SpectrumDefinition`, а не набор настроек для существующего Studio Spectrum. Он регистрируется в `SPECTRUM_REGISTRY` и выбирается в слое `layerType: 'spectrum'`.
+**Новый spectrum renderer** — новая TypeScript-реализация отрисовки частотного спектра. Это именно новый `.ts` файл в `frontend/src/visualizer/shared/spectrum/` с классом renderer-а и собственной `SpectrumDefinition`, а не набор настроек для существующего Studio Spectrum. Он регистрируется в `SPECTRUM_REGISTRY` и выбирается в слое-генераторе типа `'spectrum'`.
 
 Примеры базовых renderer-ов: `bars`, `circular`, `studio`.
 
@@ -33,22 +35,22 @@
 
 ## Структура Слоя
 
-`layerType: 'spectrum'` используется, когда главным визуальным объектом является частотная форма музыки.
+Генератор `'spectrum'` используется, когда главным визуальным объектом является частотная форма музыки. Дискриминатор генератора хранится в `layer.modules[0].type` (читается через `resolveGeneratorType(layer)`), а не как отдельное поле на слое — но собственные поля спектра/эффекта остаются плоскими, как показано ниже:
 
 ```ts
-type SpectrumLayer = {
-  layerType: 'spectrum';
+// layer.modules === [{ type: 'spectrum', ... }]
+type SpectrumLayerFields = {
   spectrumStyle: SpectrumStyle;
   spectrumCommon?: SpectrumCommonSettings;
   spectrumParams?: Record<string, unknown>;
 };
 ```
 
-`layerType: 'effect'` используется, когда главным объектом является самостоятельная сцена, форма или мотив, а аудио управляет ими.
+Генератор `'effect'` используется, когда главным объектом является самостоятельная сцена, форма или мотив, а аудио управляет ими.
 
 ```ts
-type EffectLayer = {
-  layerType: 'effect';
+// layer.modules === [{ type: 'effect', ... }]
+type EffectLayerFields = {
   effect: EffectName;
   effectSpectrumCommon?: SpectrumCommonSettings;
   effectParams?: Record<string, unknown>;
@@ -311,7 +313,7 @@ export const myEffectDefinition = {
 
 ## Новый 3D Effect
 
-`layerType: '3d'` — WebGL/three.js-аналог обычного effect-а, всё ещё диагностический прототип (см. CLAUDE.md), но добавляется тем же способом: один новый файл + одна строка в реестре.
+Генератор `'3d'` — WebGL/three.js-аналог обычного effect-а, всё ещё диагностический прототип (см. CLAUDE.md), но добавляется тем же способом: один новый файл + одна строка в реестре.
 
 Живёт отдельно от `frontend/src/visualizer/shared/` (в `frontend/src/visualizer/threeDEffects/`), потому что зависит от `three` — хотя после переноса `shared/` в `frontend/` (см. CLAUDE.md) бэкенд теперь в принципе не видит ни 2D, ни 3D эффекты.
 
@@ -370,7 +372,7 @@ export const THREE_D_REGISTRY = reg({
 После этого автоматически работают:
 
 - тип `ThreeDEffectName`;
-- picker в UI (модалка "Add Visual Layer", вместе с effect/spectrum, но технически отдельный `layerType: '3d'`);
+- picker в UI (модалка "Add Visual Layer", вместе с effect/spectrum, но технически отдельный генератор `'3d'`);
 - живое превью карточки в picker-е и превью в шапке редактора слоя (`ThreeDPreviewRenderer`);
 - живой рендер (`VisualizerEngine.ts`) и локальный экспорт/запись (`OfflineRenderWorker.ts`);
 - покраска через палитру слоя (`layer.palette`/`customPalette`), включая проектный "заменить цвет везде" (`layerColorRemap.ts`), если в `params` есть поля `type: 'color'`.

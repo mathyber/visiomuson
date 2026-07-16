@@ -4,6 +4,18 @@
 **Статус:** реализовано (MVP)  
 **Приоритет:** выполненный функциональный блок из `FEATURE_GAPS.md` п. 1.4
 
+> **⚠️ Устарело по форме данных (актуализация 2026-07-16).** Этот документ фиксирует UX-решения
+> MVP (набор фигур, логика заливки/обводки/повтора/пульсации) — они остаются верными. Но
+> конкретная форма полей ниже (`layerType: 'shape'` как поле `Layer`, вложенные объекты
+> `shapeStyle`/`shapeGeometry`/`shapeRepeat`/`shapeAudio`) устарела: после module-chain миграции
+> тип генератора хранится в `layer.modules[0].type` (читается через `resolveGeneratorType()`), а
+> все поля фигуры собраны в один плоский `Layer.shapeParams` без вложенных объектов (плюс
+> `distributionMode`/`jitter`/`autoFitToCanvas`/`seed` из `shapeRepeat` ниже были выкинуты как
+> мёртвый код — `drawShape` их не читал). Актуальная форма — `docs/CURRENT_FUNCTIONALITY.md` §3.7,
+> технические детали миграции — `CLAUDE.md`. Также §6.2 ниже упоминает "4 рендер-пайплайна" —
+> сейчас их 2 (`VisualizerEngine.ts` + `OfflineRenderWorker.ts`), `VisualizerWorker.ts` как
+> отдельный контекст не существует.
+
 ---
 
 ## 1. Цель

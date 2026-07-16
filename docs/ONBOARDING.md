@@ -1,6 +1,6 @@
 ?# Visiomuson — Developer Onboarding
 
-> Актуально на: **май 2026**. Основано на анализе исходного кода + документов в `docs/`.
+> Актуально на: **июль 2026**. Основано на анализе исходного кода + документов в `docs/`.
 
 ---
 
@@ -41,7 +41,7 @@ musiclights/
 │   ├── visualizer/
 │   │   ├── VisualizerEngine.ts    # RAF рендеринг (main thread)
 │   │   ├── fontLoader.ts          # Ленивая загрузка шрифтов
-│   │   ├── threeDEffects/         # WebGL 3D-эффекты (layerType: '3d'), диагностический прототип
+│   │   ├── threeDEffects/         # WebGL 3D-эффекты (генератор '3d'), диагностический прототип
 │   │   └── shared/                # Эффекты/спектры/аудио-утилиты — frontend-internal, бэкенд не использует
 │   │       ├── effects/
 │   │       │   ├── registry.ts    # Единый реестр всех эффектов
@@ -177,36 +177,38 @@ complexityScore =
 
 ---
 
-## Критически важно: правило «5 мест» при добавлении поля в Layer
+## Добавление поля в Layer — где что трогать
 
-Это задокументировано в `CLAUDE.md` (корень проекта), здесь — суть.
+Это задокументировано в `CLAUDE.md` (корень проекта, раздел "Adding new Layer fields") — здесь
+только суть, полная версия там.
 
-Когда добавляешь новое поле в интерфейс `Layer`, его нужно прописать в **5 местах**. Пропуск любого из них — **молчаливая поломка**: поле теряется, ошибок нет.
+Старое правило «трогай 5 мест на каждое новое поле» **больше не действует**: оно было нужно,
+пока `VisualizerEngine.ts` и `OfflineRenderWorker.ts` каждый по отдельности вручную
+переизобретали отрисовку каждого генератора и фикс-стека пост-обработки. После module-chain
+миграции оба движка диспетчеризуют через одни и те же общие функции (`resolveGeneratorType()`,
+`drawShape`/`drawText`/`renderSpectrum`/`BaseEffect.draw` и т. п. из `shared/`) — какие места
+трогать, зависит от **вида** добавляемого поля:
 
-```
-[ ] frontend/src/api/client.ts              — Layer интерфейс (frontend source of truth)
-[ ] frontend/src/visualizer/VisualizerEngine.ts    — использование в drawText/render
-[ ] frontend/src/offline/OfflineRenderWorker.ts    — то же для WebCodecs/записи
-[ ] frontend/src/components/Sidebar.tsx     — UI (если поле пользовательское)
-[ ] frontend/src/i18n/index.tsx             — переводы (если пользовательское)
-```
+- **новый параметр существующего генератора** (effect/spectrum/shape/text/image/3d/subtitles) —
+  обычно 1 файл (своя схема параметров), ни один из движков трогать не нужно;
+- **новый шаг цепочки пост-обработки** (сверх текущих `crop`/`pulse`/`warp`/`transform`/
+  `layerMotion`/`postFx`) — реальный мультифайловый чеклист;
+- **новый тип генератора** (8-й, сверх текущих 7) — тоже мультифайловый чеклист, но на практике
+  редкий случай;
+- **истинно layer-level поле** (`opacity`, `blendMode`, `transform`, `startTime`/`segments`) —
+  обычно только `Layer`-интерфейс плюс то одно место, где эта настройка централизованно
+  применяется.
 
-### Почему `routes.ts` — главная ловушка
+Точные списки файлов по каждому случаю — в `CLAUDE.md`, случаи A–D.
 
+### Бэкенд про поля `Layer` почти ничего не знает
 
-```typescript
-// Пример из routes.ts:
-if (l.layerType === 'text') {
-  return {
-    ...base,
-    text: typeof l.text === 'string' ? l.text : '',
-    fontFamily: typeof l.fontFamily === 'string' ? l.fontFamily : 'Arial',
-    // ... каждое поле ЯВНО
-  };
-}
-```
-
-Это намеренная защитная санитизация входных данных (валидация типов без cast). Но цена — любое поле, не упомянутое здесь явно, **исчезает бесследно** до того, как попадёт в рендерер. Никакого предупреждения нет.
+`settings` в БД хранится как непрозрачный JSON — бэкенд не валидирует поля конкретных типов
+слоёв построчно, единственное исключение — `backend/src/db/layerMigrations.ts`, который знает
+форму слоя ровно настолько, насколько нужно для миграции старых данных на новую схему
+(`layerType` → `modules[0]`, плоские поля shape/text/image → `shapeParams`/`textParams`/
+`imageParams` и т. д.). Если меняешь форму `Layer` на фронтенде, туда лезть не нужно, если только
+это не структурное изменение wire-формата, которое требует миграции существующих данных в БД.
 
 ---
 
@@ -235,20 +237,25 @@ if (l.layerType === 'text') {
 ```
 frequencies[...]   — FFT по bin-ам, 0–1; сырой спектр
 octaveBands[30]    — 30 полос 1/3 октавы, 20 Hz – 20 kHz; основной спектр для новых музыкальных эффектов
+rawOctaveBands[30] — те же полосы, но raw (sensitivity=1, без сглаживания) — для порогов crossing-детекторов
 waveform[256]      — осциллограмма, -1…1
 bass, mid, treble  — частотные полосы 0–1
 subBass            — 20–60 Hz (удар бочки)
 presence           — 2–5 kHz (вокал, гитара)
+air                — 10+ kHz (тарелки)
 spectralCentroid   — центр тяжести спектра
 spectralFlux       — скорость изменения спектра
+spectralRolloff    — порог 85% энергии спектра, 0–1 (+ spectralRolloffHz в Hz)
 energy             — RMS громкость
 energySmoothed     — медленный RMS (~200 ms)
-isBeat             — boolean (обнаружен удар)
-bpm                — BPM (приблизительный)
-beatStrength       — сила удара 0–1
-beatPhase          — фаза внутри удара 0–1
-timeSinceLastBeat  — ms с последнего удара
+crossings          — Array<{active, level}>, по одному элементу на project-level crossing-детектор
 ```
+
+> ⚠️ Глобальный beat-детектор (`isBeat`/`bpm`/`beatStrength`/`beatPhase`/`timeSinceLastBeat`/
+> `beatConfidence`/`tempoStability`) **полностью удалён** из `AudioData` — этих полей больше нет.
+> Его функционально заменяет система **crossing-детекторов** (project-level, настраиваемая полоса
+> частот + порог + гистерезис + удержание, см. `docs/CURRENT_FUNCTIONALITY.md` §19). Слой
+> подписывается на детектор(ы) через `crossingSources: number[]`.
 
 - `octaveBands` и `frequencies` приходят в каждый эффект одновременно.
 - Для новых спектральных эффектов по умолчанию используй `octaveBands`.
@@ -286,26 +293,61 @@ GlobalFonts.registerFromData(buffer, { family: familyName });
 
 ## Слои — поля и типы
 
+Полная актуальная таблица полей по каждому типу — `docs/CURRENT_FUNCTIONALITY.md` §3. Здесь —
+только ориентир для быстрого старта.
+
+Тип генератора слоя (какой из 7: `effect`/`spectrum`/`shape`/`text`/`image`/`subtitles`/`3d`)
+хранится в `layer.modules[0].type`, читается через `resolveGeneratorType(layer)` — поля
+`layerType` на `Layer` больше нет.
+
 ### Общие для всех слоёв
 
 `id`, `visible`, `opacity` (0–1), `blendMode` (`source-over`/`screen`/`lighter`/`multiply`), `transform` (rotation, mirrorX/Y, offsetX/Y, scale, scaleX, scaleY), `cropLeft/Right/Top/Bottom` (0–1).
 
-### Effect layer (`layerType: 'effect'`)
+Кроме этого у каждого слоя есть `processors[]` — переставляемая и включаемая/выключаемая по шагам
+цепочка пост-обработки (`crop`/`pulse`/`warp`/`transform`/`layerMotion`/`postFx`). См.
+`docs/LAYERS_CONCEPT.ru.md` для объяснения на пользовательском языке и `CLAUDE.md` →
+"Module-chain migration" для технических деталей.
+
+### Effect layer (генератор `'effect'`)
 
 `effect` (EffectName), `palette` (имя), `customPalette` (hex[]).
 
-### Image layer (`layerType: 'image'`)
+### Spectrum layer (генератор `'spectrum'`)
 
-`imageDataUrl` — либо base64, либо `/api/projects/:id/images/:file` (сервер резолвит сам).
-`imageName`, `fit` (`contain`/`cover`/`fill`/`none`), `pulse` (boolean), `pulseIntensity`.
+`spectrumStyle` (SpectrumStyle), `spectrumCommon`, `spectrumParams`.
 
-### Text layer (`layerType: 'text'`)
+### Image layer (генератор `'image'`)
 
-`text`, `fontFamily`, `fontSize` (в «1080p-единицах»), `fontWeight`, `fontStyle`, `textColor`, `textDecoration`, `textStrokeEnabled`, `textStrokeColor`, `textStrokeOpacity`, `textStrokeWidth`, `textAlign`, `pulse`, `pulseIntensity`.
+Поля собраны в `imageParams`: `imageDataUrl` (либо base64, либо `/api/projects/:id/images/:file`,
+сервер резолвит сам), `imageName`, `fit` (`contain`/`cover`/`fill`/`none`). `pulse`/`pulseIntensity`
+остаются плоскими полями `Layer` (это значения общего шага `pulse` цепочки, не часть `imageParams`).
 
-### Shape layer (`layerType: 'shape'`)
+### Text layer (генератор `'text'`)
 
-`shapeKind`, `shapeStyle` (render mode, цвета, непрозрачности, толщина), `shapeGeometry` (width/height/cornerRadius/sides/lineCap), `shapeRepeat` (single/repeat + grid/radial + параметры распределения), `shapeAudio` (`pulseMode`, `pulseAmount`).
+`text` остаётся плоским полем. Стилевые поля собраны в `textParams`: `fontFamily`, `fontSize`
+(в «1080p-единицах»), `fontWeight`, `fontStyle`, `textColor`, `textDecoration`,
+`textStrokeEnabled`, `textStrokeColor`, `textStrokeOpacity`, `textStrokeWidth`, `textAlign`.
+`pulse`/`pulseIntensity` — плоские поля `Layer` (значения общего шага `pulse` цепочки).
+
+### Subtitles layer (генератор `'subtitles'`)
+
+Переиспользует `textParams`/`textFrame` текстового слоя. Свои поля: `cues` (тайминг-строки),
+`subtitleSource` (`manual`/`import`/`auto`).
+
+### Shape layer (генератор `'shape'`)
+
+Все поля собраны в один `shapeParams` (плоский объект, без вложенных `shapeStyle`/
+`shapeGeometry`/`shapeRepeat`/`shapeAudio` — та вложенная структура была до миграции):
+render mode, цвета, непрозрачности, толщина, `width`/`height`/`cornerRadius`/`sides`/`lineCap`,
+`repeatCount`/`layout`/`gapX`/`gapY`/`radialRadius`/`radialStartAngle`, `pulseMode`/`pulseAmount`.
+`shapeKind` остаётся отдельным плоским полем `Layer` (дискриминатор формы). Пульсация фигуры —
+своя, встроенная в `shapeParams.pulseMode`, а не через общий шаг `pulse` цепочки (shape-слои из
+него исключены).
+
+### 3D layer (генератор `'3d'`) — диагностический прототип
+
+`threeDEffect` (ThreeDEffectName), `threeDParams`.
 
 ---
 
@@ -412,14 +454,14 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 ---
 
-## Текущий статус (май 2026)
+## Текущий статус (июль 2026)
 
 ### Готово
 
 - Регистрация / вход / верификация email / сброс пароля / удаление аккаунта
-- Слои: `effect`, `image`, `text`, `shape`, `spectrum` — с трансформами, crop, blend mode (где применимо)
-- В реестре **16** эффектов (`frontend/src/visualizer/shared/effects/registry.ts`); для обычного пользователя в пикере **13** (без `adminOnly`: `testeffect`, `audiofields`, `renderdiagnostics`); 6 встроенных палитр + custom palette
-- 4 темы UI, 2 языка (EN/RU, ~540 ключей в `i18n/index.tsx`)
+- Слои: `effect`, `spectrum`, `shape`, `text`, `image`, `subtitles`, `3d` (7 типов) — с трансформами, обрезкой, blend mode (где применимо), плюс переставляемая цепочка пост-обработки (`processors[]`, см. `docs/LAYERS_CONCEPT.ru.md`)
+- В реестре **42** эффекта (`frontend/src/visualizer/shared/effects/registry.ts`); для обычного пользователя в пикере **39** (без `adminOnly`); 10 стилей спектра (1 скрыт из пикера — `crossingDetector`); 6 встроенных палитр + custom palette
+- 4 темы UI, 2 языка (EN/RU, ~690 ключей в `i18n/index.tsx`)
 - Undo/Redo (50 шагов), autosave, drag-and-drop сортировка слоёв
 - Hotkeys: Space, F, R, Ctrl+Z, Ctrl+S
 

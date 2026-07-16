@@ -59,8 +59,9 @@ happens often today.
 
 These apply uniformly regardless of generator/processor — usually just `client.ts`'s `Layer`
 interface plus wherever that concern is centralized (opacity/blendMode: the single composite step
-at the end of each engine's per-layer loop; transform: `applyLayerTransform` in
-`shared/renderUtils.ts`, shared by both engines already).
+at the end of each engine's per-layer loop; `Layer.transform` itself: `applyManualLayerTransform`
+in `shared/renderUtils.ts`, via `TransformProcessor` in the main chain — see Case B's Transform/
+Motion note; the combined `applyLayerTransform` is only for the simplified thumbnail paths now).
 
 ## Architecture overview
 
