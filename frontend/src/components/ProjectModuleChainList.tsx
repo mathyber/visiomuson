@@ -9,8 +9,7 @@ import { CROP_DEFAULTS, DEFAULT_TRANSFORM, type EffectTransform } from '../visua
 import { useT } from '../i18n/index.js';
 import type { LayerProcessorInstance, LayerProcessorType, ProcessorChainFields } from '../api/client.js';
 import { LAYER_PROCESSOR_TYPES } from '../api/client.js';
-import { isLayerWarpActive, buildLayerPostFxFilter, DEFAULT_LAYER_WARP_DATA } from '../visualizer/shared/renderUtils.js';
-import { defaultProcessorInstances } from '../visualizer/shared/modules/resolveProcessorChain.js';
+import { DEFAULT_LAYER_WARP_DATA } from '../visualizer/shared/renderUtils.js';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import LabeledToggle from './LabeledToggle.js';
 import { FieldSlider } from './FieldSlider.js';
@@ -92,18 +91,8 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
     addLeaveTRef.current = setTimeout(() => setAddOpen(false), 180);
   };
 
-  const cl = processing.cropLeft ?? 0, cr = processing.cropRight ?? 0;
-  const ct = processing.cropTop ?? 0, cb = processing.cropBottom ?? 0;
-  const autoActive = {
-    hasCrop: cl > 0 || cr > 0 || ct > 0 || cb > 0,
-    pulseActive: !!processing.pulse,
-    warpActive: isLayerWarpActive(processing.warp),
-    postFxActive: !!buildLayerPostFxFilter(processing),
-  };
-
-  const allInstances = (processing.processors && processing.processors.length > 0)
-    ? processing.processors
-    : defaultProcessorInstances(autoActive);
+  // Nothing runs by default — an untouched project has an empty chain (see resolveProcessorChain.ts).
+  const allInstances = processing.processors ?? [];
 
   const persist = (next: LayerProcessorInstance[]) => {
     onProcessingChange({ processors: next });

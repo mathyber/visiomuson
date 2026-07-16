@@ -46,11 +46,9 @@ import {
   applyAudioSettings,
   applySpectrumCommonSettings,
   hasDistinctLayerAudioSettings,
-  buildLayerPostFxFilter,
   applyImageShapeClip,
   isImageClipMaskActive,
   computeImageClipPanPixelShift,
-  isLayerWarpActive,
   isLayerActiveAtTime,
   resolveActiveSubtitleCueText,
   scaleAudioData,
@@ -579,10 +577,6 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
     // needsPulseCrop/usesBuiltinPulse special-casing.
     const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
     const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
-    const hasCrop = cl > 0 || cr > 0 || ct > 0 || cb > 0;
-    const warpActive = isLayerWarpActive(layer.warp);
-    const postFxFilter = buildLayerPostFxFilter(layer);
-    const pulseActive = !!layer.pulse && generatorType !== 'shape';
 
     const runStep = (step: (input: CanvasImageSource, output: Ctx2D) => void) => {
       dstCtx.clearRect(0, 0, LW, lh);
@@ -615,7 +609,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
       }
     };
 
-    for (const type of resolveProcessorChain(layer.processors, { hasCrop, pulseActive, warpActive, postFxActive: !!postFxFilter })) {
+    for (const type of resolveProcessorChain(layer.processors)) {
       runProcessorStep(type);
     }
 
@@ -636,12 +630,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
   // output aspect differs from 16:9). `bufferA`/`bufferB` are free at this point.
   const gcl = globalProcessing.cropLeft ?? 0, gcr = globalProcessing.cropRight ?? 0;
   const gct = globalProcessing.cropTop ?? 0, gcb = globalProcessing.cropBottom ?? 0;
-  const globalChain = resolveProcessorChain(globalProcessing.processors, {
-    hasCrop: gcl > 0 || gcr > 0 || gct > 0 || gcb > 0,
-    pulseActive: !!globalProcessing.pulse,
-    warpActive: isLayerWarpActive(globalProcessing.warp),
-    postFxActive: !!buildLayerPostFxFilter(globalProcessing),
-  });
+  const globalChain = resolveProcessorChain(globalProcessing.processors);
 
   let sceneCanvas: OffscreenCanvas = workingCanvas;
   if (globalChain.length > 0) {

@@ -14,7 +14,7 @@ import {
   renderSpectrum,
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, resolveTextFrame, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerWarpActive, isLayerActiveAtTime, resolveActiveSubtitleCueText } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, resolveTextFrame, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerActiveAtTime, resolveActiveSubtitleCueText } from '@shared/renderUtils.js';
 import { warpProcessor, postFxProcessor, layerMotionProcessor, transformProcessor, pulseProcessor, cropProcessor } from '@shared/modules/processors/index.js';
 import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
@@ -556,12 +556,6 @@ export class VisualizerEngine {
       // and writes `dstCanvas`, then the two swap — 2 buffers suffice for any chain length.
       const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
       const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
-      const hasCrop = cl > 0 || cr > 0 || ct > 0 || cb > 0;
-      const warpActive = isLayerWarpActive(layer.warp);
-      const postFxFilter = buildLayerPostFxFilter(layer);
-      // Shape keeps its own independent `shapeParams.pulseMode` pulse (scale/strokeWidth/
-      // fillOpacity) baked into `drawShape` itself — it doesn't participate in this generic step.
-      const pulseActive = !!layer.pulse && generatorType !== 'shape';
 
       const runStep = (step: (input: CanvasImageSource, output: Ctx2D) => void) => {
         dstCtx.clearRect(0, 0, LW, lh);
@@ -594,7 +588,7 @@ export class VisualizerEngine {
         }
       };
 
-      for (const type of resolveProcessorChain(layer.processors, { hasCrop, pulseActive, warpActive, postFxActive: !!postFxFilter })) {
+      for (const type of resolveProcessorChain(layer.processors)) {
         runProcessorStep(type);
       }
 
@@ -616,12 +610,7 @@ export class VisualizerEngine {
     // see the final blit's comment for the one disclosed edge-case difference this causes.
     const gcl = this.globalProcessing.cropLeft ?? 0, gcr = this.globalProcessing.cropRight ?? 0;
     const gct = this.globalProcessing.cropTop ?? 0, gcb = this.globalProcessing.cropBottom ?? 0;
-    const globalChain = resolveProcessorChain(this.globalProcessing.processors, {
-      hasCrop: gcl > 0 || gcr > 0 || gct > 0 || gcb > 0,
-      pulseActive: !!this.globalProcessing.pulse,
-      warpActive: isLayerWarpActive(this.globalProcessing.warp),
-      postFxActive: !!buildLayerPostFxFilter(this.globalProcessing),
-    });
+    const globalChain = resolveProcessorChain(this.globalProcessing.processors);
 
     let sceneCanvas: OffscreenCanvas = this.workingCanvas;
     if (globalChain.length > 0) {

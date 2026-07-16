@@ -9,8 +9,7 @@ import { CROP_DEFAULTS, DEFAULT_TRANSFORM, type EffectTransform } from '../../vi
 import { useT } from '../../i18n/index.js';
 import type { Layer, LayerProcessorInstance, LayerProcessorType } from '../../api/client.js';
 import { LAYER_PROCESSOR_TYPES } from '../../api/client.js';
-import { isLayerWarpActive, buildLayerPostFxFilter, DEFAULT_LAYER_WARP_DATA } from '@shared/renderUtils.js';
-import { defaultProcessorInstances } from '@shared/modules/resolveProcessorChain.js';
+import { DEFAULT_LAYER_WARP_DATA } from '@shared/renderUtils.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import { useClickOutside } from '../../hooks/useClickOutside.js';
 import LabeledToggle from '../LabeledToggle.js';
@@ -104,23 +103,12 @@ export default function ModuleChainList({ activeLayer, onLayerChange }: Props) {
     addLeaveTRef.current = setTimeout(() => setAddOpen(false), 180);
   };
 
-  const cl = activeLayer.cropLeft ?? 0, cr = activeLayer.cropRight ?? 0;
-  const ct = activeLayer.cropTop ?? 0, cb = activeLayer.cropBottom ?? 0;
-  const autoActive = {
-    hasCrop: cl > 0 || cr > 0 || ct > 0 || cb > 0,
-    // Shape has its own independent `shapeParams.pulseMode` pulse, baked into `drawShape` itself —
-    // it never participates in this generic chain, same exclusion the render engines apply.
-    pulseActive: !!activeLayer.pulse && !isShape,
-    warpActive: isLayerWarpActive(activeLayer.warp),
-    postFxActive: !!buildLayerPostFxFilter(activeLayer),
-  };
-
-  const storedInstances = (activeLayer.processors && activeLayer.processors.length > 0)
-    ? activeLayer.processors
-    : defaultProcessorInstances(autoActive);
-  // Filter after resolving defaults (not before) so an existing `layer.processors` that predates
-  // this exclusion — or a default list computed before we knew the layer was shape — never lets a
-  // stray 'pulse' entry sneak into what's rendered or re-persisted for a shape layer.
+  // Nothing runs by default — an untouched layer has an empty chain (see resolveProcessorChain.ts).
+  const storedInstances = activeLayer.processors ?? [];
+  // Shape has its own independent `shapeParams.pulseMode` pulse, baked into `drawShape` itself — it
+  // never participates in this generic chain, same exclusion the render engines apply. Filtered here
+  // (not just from `availableTypes` below) so a stray 'pulse' entry that predates this exclusion
+  // never gets rendered or re-persisted for a shape layer.
   const allInstances = isShape ? storedInstances.filter(inst => inst.type !== 'pulse') : storedInstances;
 
   const persist = (next: LayerProcessorInstance[]) => {
