@@ -57,6 +57,7 @@ import {
 } from '@shared/renderUtils.js';
 import { warpProcessor, postFxProcessor, layerMotionProcessor, pulseProcessor, cropProcessor } from '@shared/modules/processors/index.js';
 import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
@@ -510,7 +511,8 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
     let dstCtx = bufferBCtx!;
     srcCtx.clearRect(0, 0, LW, lh);
     srcCtx.save();
-    if (layer.layerType === 'spectrum') {
+    const generatorType = resolveGeneratorType(layer);
+    if (generatorType === 'spectrum') {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
         : getPalette(layer.palette ?? 'neon');
@@ -526,12 +528,12 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         { cache: statefulSpectrumCache, layerId: layer.id },
         globalCrossingDetectors,
       );
-    } else if (layer.layerType === 'shape') {
+    } else if (generatorType === 'shape') {
       drawShape(srcCtx as unknown as Ctx2D, layer, LW, lh, layerData);
-    } else if (layer.layerType === '3d') {
+    } else if (generatorType === '3d') {
       const canvas3d = getTest3dCanvas(layer, LW, lh, layerData, currentTimeSec);
       if (canvas3d) srcCtx.drawImage(canvas3d, 0, 0, LW, lh);
-    } else if (layer.layerType === 'image') {
+    } else if (generatorType === 'image') {
       const gifData = gifFrameCache.get(layer.id);
       const bmp = gifData
         ? gifFrameAtTime(gifData, currentTimeSec * 1000)
@@ -544,7 +546,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
         srcCtx.drawImage(bmp, dx + px, dy + py, dw, dh);
       }
-    } else if (layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined) {
+    } else if (generatorType === 'text' || generatorType === 'subtitles' || layer.text !== undefined) {
       drawText(srcCtx as unknown as Ctx2D, textRenderLayer, LW, lh);
     } else {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0

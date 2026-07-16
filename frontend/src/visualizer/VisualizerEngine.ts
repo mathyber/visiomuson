@@ -17,6 +17,7 @@ import {
 import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, resolveTextFrame, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerWarpActive, isLayerActiveAtTime, resolveActiveSubtitleCueText } from '@shared/renderUtils.js';
 import { warpProcessor, postFxProcessor, layerMotionProcessor, pulseProcessor, cropProcessor } from '@shared/modules/processors/index.js';
 import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
@@ -478,7 +479,8 @@ export class VisualizerEngine {
       let dstCtx = this.bufferBCtx!;
       srcCtx.clearRect(0, 0, LW, lh);
       srcCtx.save();
-      if (layer.layerType === 'spectrum' && layerData) {
+      const generatorType = resolveGeneratorType(layer);
+      if (generatorType === 'spectrum' && layerData) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
           : getPalette(layer.palette ?? 'neon');
@@ -494,12 +496,12 @@ export class VisualizerEngine {
           { cache: this.statefulSpectrumCache, layerId: layer.id },
           this.crossingDetectors,
         );
-      } else if (layer.layerType === 'shape') {
+      } else if (generatorType === 'shape') {
         drawShape(srcCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
-      } else if (layer.layerType === '3d') {
+      } else if (generatorType === '3d') {
         const canvas3d = this.getTest3dCanvas(layer, LW, lh, layerData ?? null);
         if (canvas3d) srcCtx.drawImage(canvas3d, 0, 0, LW, lh);
-      } else if (layer.layerType === 'image') {
+      } else if (generatorType === 'image') {
         const imgSrc = this.getLayerImageSource(layer.id, timestamp);
         if (imgSrc) {
           const { source, natW, natH } = imgSrc;
@@ -510,7 +512,7 @@ export class VisualizerEngine {
           const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
           srcCtx.drawImage(source, dx + px, dy + py, dw, dh);
         }
-      } else if (layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined) {
+      } else if (generatorType === 'text' || generatorType === 'subtitles' || layer.text !== undefined) {
         srcCtx.drawImage(this.getOrRenderTextLayer(textRenderLayer, LW, lh), 0, 0);
       } else if (layerData) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0

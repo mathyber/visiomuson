@@ -475,14 +475,24 @@ export interface FontsListResponse {
   mine: CustomFontEntry[];
 }
 
-export { LAYER_PROCESSOR_TYPES, type LayerProcessorType, type LayerProcessorInstance } from '../visualizer/shared/modules/types.js';
-import type { LayerProcessorInstance } from '../visualizer/shared/modules/types.js';
+export {
+  LAYER_PROCESSOR_TYPES, type LayerProcessorType, type LayerProcessorInstance,
+  LAYER_GENERATOR_TYPES, type LayerGeneratorType,
+} from '../visualizer/shared/modules/types.js';
+import type { LayerProcessorInstance, ModuleInstance } from '../visualizer/shared/modules/types.js';
 
 export interface Layer {
   id: string;
   /** Undefined means pre-module-chain shape (see docs/module-chain migration plan). Bumped when `Layer`'s wire format changes structurally (e.g. `modules[]` introduced) — not read anywhere yet. */
   schemaVersion?: number;
   layerType?: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles' | '3d';  // undefined means 'effect'
+  /**
+   * Slot 0 of the eventual unified module list (migration phase 7, step 1: type only — nothing
+   * writes this yet, `layerType` remains the actual source of truth). Once phase 7's cleanup pass
+   * lands, `modules[0]` replaces `layerType` and `modules[1:]` replaces `processors[]`; see
+   * `resolveGeneratorType.ts` for the read-side shim bridging the transition.
+   */
+  modules?: ModuleInstance[];
   postFx?: {
     blurPx?: number;      // 0..64
     brightness?: number;  // 0..3, 1 = neutral

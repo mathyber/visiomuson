@@ -138,3 +138,12 @@ export interface LayerProcessorInstance {
   type: LayerProcessorType;
   enabled: boolean;
 }
+
+/**
+ * Generator type identifiers — mirrors today's `Layer.layerType` enum (including its 'effect'
+ * default for `undefined`) as string literals shareable with `ModuleInstance.type`. Migration
+ * phase 7 step 1: additive/type-only, paired with `resolveGeneratorType.ts` — see that file for
+ * why nothing behaves differently yet.
+ */
+export const LAYER_GENERATOR_TYPES = ['effect', 'spectrum', 'image', 'text', 'shape', 'subtitles', '3d'] as const;
+export type LayerGeneratorType = typeof LAYER_GENERATOR_TYPES[number];
