@@ -42,6 +42,11 @@ const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'layerCrop' | 'imagePulse
   postFx: 'layerPostFx',
 };
 
+/** Minimum breathing room (px) the add-step menu must keep below the viewport edge to still open
+ * downward — a menu that would land flush against the edge flips upward instead, same as one that
+ * doesn't fit at all. */
+const MENU_EDGE_MARGIN = 12;
+
 /**
  * The fixed post-stack (crop/pulse/warp/transform/layerMotion/postFx) as an add/remove +
  * drag-reorder chain, FL Studio FX-chain style — only steps the user has actually added show up
@@ -64,7 +69,9 @@ export default function ModuleChainList({ activeLayer, onLayerChange }: Props) {
   const [dragOverType, setDragOverType] = useState<LayerProcessorType | null>(null);
 
   const [addOpen, setAddOpen] = useState(false);
+  const [addDirection, setAddDirection] = useState<'down' | 'up'>('down');
   const addWrapRef = useRef<HTMLDivElement>(null);
+  const addMenuRef = useRef<HTMLDivElement>(null);
   const addEnterTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const addLeaveTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useClickOutside(addWrapRef, addOpen, () => setAddOpen(false));
@@ -72,9 +79,25 @@ export default function ModuleChainList({ activeLayer, onLayerChange }: Props) {
     if (addEnterTRef.current) clearTimeout(addEnterTRef.current);
     if (addLeaveTRef.current) clearTimeout(addLeaveTRef.current);
   }, []);
+  // The menu stays in normal layout flow even while hidden (opacity/visibility only, not
+  // `display:none`), so its real rendered height is always available to measure here — no need
+  // to estimate from item count. Flip upward only when there's genuinely more room above than
+  // below and the menu wouldn't fit below with at least MENU_EDGE_MARGIN of breathing room —
+  // "technically fits with zero px to spare" still counts as not fitting.
+  const openAddMenu = () => {
+    const wrapEl = addWrapRef.current, menuEl = addMenuRef.current;
+    if (wrapEl && menuEl) {
+      const wrapRect = wrapEl.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - wrapRect.bottom;
+      const spaceAbove = wrapRect.top;
+      const fitsBelow = spaceBelow >= menuEl.offsetHeight + MENU_EDGE_MARGIN;
+      setAddDirection(!fitsBelow && spaceAbove > spaceBelow ? 'up' : 'down');
+    }
+    setAddOpen(true);
+  };
   const onAddAreaEnter = () => {
     if (addLeaveTRef.current) { clearTimeout(addLeaveTRef.current); addLeaveTRef.current = null; }
-    addEnterTRef.current = setTimeout(() => setAddOpen(true), 48);
+    addEnterTRef.current = setTimeout(openAddMenu, 48);
   };
   const onAddAreaLeave = () => {
     if (addEnterTRef.current) { clearTimeout(addEnterTRef.current); addEnterTRef.current = null; }
@@ -178,7 +201,35 @@ export default function ModuleChainList({ activeLayer, onLayerChange }: Props) {
   };
 
   return (
-    <SidebarSection title={t('layerProcessorChain')}>
+    <SidebarSection
+      title={t('layerProcessorChain')}
+      actions={availableTypes.length > 0 && (
+        <div
+          className="module-chain-add-wrap"
+          ref={addWrapRef}
+          onMouseEnter={onAddAreaEnter}
+          onMouseLeave={onAddAreaLeave}
+        >
+          <button type="button" className="sb-reset-btn btn-icon" title={t('moduleChainAdd')} onClick={() => addOpen ? setAddOpen(false) : openAddMenu()}>
+            <Plus size={13} />
+          </button>
+          <div
+            ref={addMenuRef}
+            className={`topbar-dropdown module-chain-add-menu module-chain-add-menu--${addDirection}${addOpen ? ' is-open' : ''}`}
+          >
+            {availableTypes.map((type) => {
+              const Icon = PROCESSOR_ICONS[type];
+              return (
+                <button key={type} className="topbar-dropdown-item-load" onClick={() => addStep(type)}>
+                  <Icon size={14} />
+                  <span className="topbar-dropdown-item-name">{t(PROCESSOR_LABEL_KEYS[type])}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    >
       {activeInstances.length === 0 && (
         <div className="module-chain-empty">{t('moduleChainEmpty')}</div>
       )}
@@ -212,31 +263,6 @@ export default function ModuleChainList({ activeLayer, onLayerChange }: Props) {
           )}
         </div>
       ))}
-
-      {availableTypes.length > 0 && (
-        <div
-          className="module-chain-add-wrap"
-          ref={addWrapRef}
-          onMouseEnter={onAddAreaEnter}
-          onMouseLeave={onAddAreaLeave}
-        >
-          <button type="button" className="btn-full" onClick={() => setAddOpen(o => !o)}>
-            <Plus size={14} />
-            <span>{t('moduleChainAdd')}</span>
-          </button>
-          <div className={`topbar-dropdown module-chain-add-menu${addOpen ? ' is-open' : ''}`}>
-            {availableTypes.map((type) => {
-              const Icon = PROCESSOR_ICONS[type];
-              return (
-                <button key={type} className="topbar-dropdown-item-load" onClick={() => addStep(type)}>
-                  <Icon size={14} />
-                  <span className="topbar-dropdown-item-name">{t(PROCESSOR_LABEL_KEYS[type])}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </SidebarSection>
   );
 }

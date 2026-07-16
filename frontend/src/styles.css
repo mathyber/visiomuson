@@ -4111,7 +4111,6 @@ a.account-audio-pill--link:hover {
 .module-chain-slot {
   border: 1px solid var(--border);
   border-radius: 4px;
-  margin-bottom: 6px;
   background: var(--bg-mid, var(--bg));
 }
 
@@ -4213,28 +4212,42 @@ a.account-audio-pill--link:hover {
   gap: 6px;
 }
 
-/* Add-step trigger: a plain full-width button (same look as every other button — no special
-   dashed "add" styling), with a hover-reveal menu mirroring `.sb-file-source-hover` (Sidebar.tsx's
-   recent-audio popover) — same `.topbar-dropdown` panel styling, opacity/transform transition
-   instead of mount/unmount so it doesn't jump. Opens *upward* (the trigger sits at the bottom of
-   the chain, below the last slot) — `bottom` instead of `.topbar-dropdown`'s default `top`. */
+/* Add-step trigger: lives in the section header now (`SidebarSection`'s `actions` slot), same
+   compact "+" icon button as the crossing-detector section's `addDetector`. Hover-reveal menu
+   mirrors `.sb-file-source-hover` (Sidebar.tsx's recent-audio popover) — same `.topbar-dropdown`
+   panel styling, opacity/transform transition instead of mount/unmount so it doesn't jump.
+   Right-aligned (anchored top-right of the section, like every other header dropdown) instead of
+   `.topbar-dropdown`'s default full-width left-aligned panel. Direction (`--down`/`--up`) is
+   picked at runtime in `openAddMenu()` (`ModuleChainList.tsx`) from actual available viewport
+   space — the menu stays in normal layout flow even while hidden, so its real height is always
+   measurable, no hardcoded item-height guess. */
 .module-chain-add-wrap {
   position: relative;
+  display: inline-flex;
 }
 
 .module-chain-add-menu.topbar-dropdown {
-  top: auto;
-  bottom: calc(100% + 4px);
-  left: 0;
+  left: auto;
   right: 0;
   width: auto;
-  min-width: 0;
+  min-width: 180px;
   box-sizing: border-box;
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
-  transform: translateY(4px);
   transition: opacity 0.12s ease, transform 0.12s ease, visibility 0.12s;
+}
+
+.module-chain-add-menu--down {
+  top: calc(100% + 4px);
+  bottom: auto;
+  transform: translateY(-4px);
+}
+
+.module-chain-add-menu--up {
+  top: auto;
+  bottom: calc(100% + 4px);
+  transform: translateY(4px);
 }
 
 .module-chain-add-menu.topbar-dropdown.is-open {
