@@ -567,7 +567,7 @@ export class VisualizerEngine {
             runStep((input, output) => cropProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { left: cl, right: cr, top: ct, bottom: cb }));
             break;
           case 'pulse':
-            runStep((input, output) => pulseProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, enabled: true }));
+            runStep((input, output) => pulseProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3 }));
             break;
           case 'warp':
             runStep((input, output) => warpProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { warp: layer.warp }));

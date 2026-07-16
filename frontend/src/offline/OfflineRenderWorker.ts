@@ -594,7 +594,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
           runStep((input, output) => cropProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { left: cl, right: cr, top: ct, bottom: cb }));
           break;
         case 'pulse':
-          runStep((input, output) => pulseProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, enabled: true }));
+          runStep((input, output) => pulseProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3 }));
           break;
         case 'warp':
           runStep((input, output) => warpProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { warp: layer.warp }));

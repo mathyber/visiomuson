@@ -158,23 +158,16 @@ function PulseStepBody({ activeLayer, onLayerChange }: {
   const { t } = useT();
   return (
     <SidebarSection title={t('imagePulse')}>
-      <LabeledToggle
-        label={t('imagePulse')}
-        checked={!!activeLayer.pulse}
-        onChange={v => onLayerChange(activeLayer.id, { pulse: v })}
+      <FieldSlider
+        label={'pulseIntensity'}
+        min={0}
+        max={1}
+        step={0.05}
+        value={activeLayer.pulseIntensity ?? 0.3}
+        onChange={v => onLayerChange(activeLayer.id, { pulseIntensity: v })}
+        getValueString={v => `${Math.round(v * 100)}%`}
+        defaultValue={0.3}
       />
-      {activeLayer.pulse && (
-        <FieldSlider
-          label={'pulseIntensity'}
-          min={0}
-          max={1}
-          step={0.05}
-          value={activeLayer.pulseIntensity ?? 0.3}
-          onChange={v => onLayerChange(activeLayer.id, { pulseIntensity: v })}
-          getValueString={v => `${Math.round(v * 100)}%`}
-          defaultValue={0.3}
-        />
-      )}
     </SidebarSection>
   );
 }
