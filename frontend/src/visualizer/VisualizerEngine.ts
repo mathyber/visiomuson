@@ -1,6 +1,6 @@
 import type { AudioData } from '../audio/types.js';
 import { getPalette } from './palettes.js';
-import type { Layer } from '../api/client.js';
+import type { Layer, LayerProcessorType } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
 import { collectLayerText, RENDER_FALLBACK_FONTS } from './fonts.js';
@@ -16,6 +16,7 @@ import {
 } from '@shared/spectrum/registry.js';
 import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, resolveTextFrame, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerWarpActive, isLayerActiveAtTime, resolveActiveSubtitleCueText } from '@shared/renderUtils.js';
 import { warpProcessor, postFxProcessor, layerMotionProcessor, pulseProcessor, cropProcessor } from '@shared/modules/processors/index.js';
+import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
@@ -555,18 +556,28 @@ export class VisualizerEngine {
         dstCanvas = nc; dstCtx = ncx;
       };
 
-      if (hasCrop) {
-        runStep((input, output) => cropProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { left: cl, right: cr, top: ct, bottom: cb }));
-      }
-      if (pulseActive) {
-        runStep((input, output) => pulseProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, enabled: true }));
-      }
-      if (warpActive) {
-        runStep((input, output) => warpProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { warp: layer.warp }));
-      }
-      runStep((input, output) => layerMotionProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { layer }));
-      if (postFxFilter) {
-        runStep((input, output) => postFxProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { postFx: layer.postFx }));
+      const runProcessorStep = (type: LayerProcessorType) => {
+        switch (type) {
+          case 'crop':
+            runStep((input, output) => cropProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { left: cl, right: cr, top: ct, bottom: cb }));
+            break;
+          case 'pulse':
+            runStep((input, output) => pulseProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, enabled: true }));
+            break;
+          case 'warp':
+            runStep((input, output) => warpProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { warp: layer.warp }));
+            break;
+          case 'layerMotion':
+            runStep((input, output) => layerMotionProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { layer }));
+            break;
+          case 'postFx':
+            runStep((input, output) => postFxProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { postFx: layer.postFx }));
+            break;
+        }
+      };
+
+      for (const type of resolveProcessorChain(layer.processors, { hasCrop, pulseActive, warpActive, postFxActive: !!postFxFilter })) {
+        runProcessorStep(type);
       }
 
       // 3. Composite the finished chain onto the working canvas — the one place opacity/blendMode

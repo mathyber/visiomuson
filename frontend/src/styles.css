@@ -4101,6 +4101,15 @@ a.account-audio-pill--link:hover {
   gap: 4px;
 }
 
+/* ── Module chain (processor reorder list) ── */
+.module-chain-item {
+  border-top: 2px solid var(--border);
+}
+
+.module-chain-item:first-child {
+  border-top: none;
+}
+
 /* ── Player resolution select ── */
 .player-res-select {
   font-size: 11px;

@@ -475,6 +475,9 @@ export interface FontsListResponse {
   mine: CustomFontEntry[];
 }
 
+export { LAYER_PROCESSOR_TYPES, type LayerProcessorType, type LayerProcessorInstance } from '../visualizer/shared/modules/types.js';
+import type { LayerProcessorInstance } from '../visualizer/shared/modules/types.js';
+
 export interface Layer {
   id: string;
   /** Undefined means pre-module-chain shape (see docs/module-chain migration plan). Bumped when `Layer`'s wire format changes structurally (e.g. `modules[]` introduced) — not read anywhere yet. */
@@ -485,6 +488,19 @@ export interface Layer {
     brightness?: number;  // 0..3, 1 = neutral
   };
   warp?: LayerWarpData;
+  /**
+   * Order + bypass for the fixed post-stack (crop/pulse/warp/motion/postFx), migration phase 6b.
+   * Undefined/empty = classic fixed order, auto-enabled from whether crop/pulse/warp/postFx are
+   * actually configured (today's behavior, unchanged). Once set (user reordered/toggled in the
+   * UI), it fully takes over: only the steps with `enabled: true` run, in this array's order —
+   * a step whose underlying values are unconfigured just runs as a harmless no-op (e.g. `crop`
+   * enabled with no crop edges set draws through unchanged).
+   *
+   * The step's own parameters (`cropLeft`/`warp`/`pulseIntensity`/`postFx`/spin+swing+sway+panZoom)
+   * still live on their existing `Layer` fields, not here — this array is purely order + bypass,
+   * not a full per-instance params bag (that's `Layer.modules[]`, migration phase 7).
+   */
+  processors?: LayerProcessorInstance[];
   visible?: boolean;
   // Effect fields
   crossingSources?: number[];

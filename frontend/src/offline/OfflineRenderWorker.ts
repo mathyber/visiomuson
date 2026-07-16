@@ -23,7 +23,7 @@ import {
 import type { EffectTransform } from '../visualizer/transform.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import type { AudioData } from '../audio/types.js';
-import type { Layer } from '../api/client.js';
+import type { Layer, LayerProcessorType } from '../api/client.js';
 import { buildGoogleFontCssRequestUrl, collectLayerText, getFontDef, parseWoff2Url, RENDER_FALLBACK_FONTS, resolveCustomFontUrl } from '../visualizer/fonts.js';
 import { buildFontTextHint } from '@shared/fontTextHint.js';
 import { type GifFrameData, decodeGifFrames, gifFrameAtTime, closeGifFrames } from '../visualizer/gifUtils.js';
@@ -56,6 +56,7 @@ import {
   scaleAudioData,
 } from '@shared/renderUtils.js';
 import { warpProcessor, postFxProcessor, layerMotionProcessor, pulseProcessor, cropProcessor } from '@shared/modules/processors/index.js';
+import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
@@ -584,18 +585,28 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
       dstCanvas = nc; dstCtx = ncx;
     };
 
-    if (hasCrop) {
-      runStep((input, output) => cropProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { left: cl, right: cr, top: ct, bottom: cb }));
-    }
-    if (pulseActive) {
-      runStep((input, output) => pulseProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, enabled: true }));
-    }
-    if (warpActive) {
-      runStep((input, output) => warpProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { warp: layer.warp }));
-    }
-    runStep((input, output) => layerMotionProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { layer }));
-    if (postFxFilter) {
-      runStep((input, output) => postFxProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { postFx: layer.postFx }));
+    const runProcessorStep = (type: LayerProcessorType) => {
+      switch (type) {
+        case 'crop':
+          runStep((input, output) => cropProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { left: cl, right: cr, top: ct, bottom: cb }));
+          break;
+        case 'pulse':
+          runStep((input, output) => pulseProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, enabled: true }));
+          break;
+        case 'warp':
+          runStep((input, output) => warpProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { warp: layer.warp }));
+          break;
+        case 'layerMotion':
+          runStep((input, output) => layerMotionProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { layer }));
+          break;
+        case 'postFx':
+          runStep((input, output) => postFxProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { postFx: layer.postFx }));
+          break;
+      }
+    };
+
+    for (const type of resolveProcessorChain(layer.processors, { hasCrop, pulseActive, warpActive, postFxActive: !!postFxFilter })) {
+      runProcessorStep(type);
     }
 
     // 3. Composite the finished chain onto the working canvas.
