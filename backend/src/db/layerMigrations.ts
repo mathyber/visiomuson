@@ -76,8 +76,14 @@ function migrateToV1(layerIn: AnyLayer): AnyLayer {
  * v1, so the type name alone is a stable, sufficient id). */
 function migrateToV2(layerIn: AnyLayer): AnyLayer {
   const layer: AnyLayer = { ...layerIn };
-  const generatorType = typeof layer.layerType === 'string' ? layer.layerType : 'effect';
-  layer.modules = [{ id: generatorType, type: generatorType, enabled: true, params: {} }];
+  // Layers already carrying a valid `modules[]` (e.g. a freshly created default layer that never
+  // got a `schemaVersion` stamped) are already on the new shape — rebuilding from `layerType` here
+  // would silently clobber their real generator type with the 'effect' fallback, since they never
+  // had `layerType` to begin with.
+  if (!Array.isArray(layer.modules) || layer.modules.length === 0) {
+    const generatorType = typeof layer.layerType === 'string' ? layer.layerType : 'effect';
+    layer.modules = [{ id: generatorType, type: generatorType, enabled: true, params: {} }];
+  }
   delete layer.layerType;
   return layer;
 }
