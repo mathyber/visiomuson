@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import {
   ChevronDown, ChevronRight, GripVertical, Plus, RotateCcw, X,
-  Crop as CropIcon, Zap, Box, Move, RotateCw, Sparkles,
+  Crop as CropIcon, Zap, Box, Move, RotateCw, Sparkles, Droplet,
 } from 'lucide-react';
 import SidebarSection from './SidebarSection.js';
 import { Crop as CropForm, Transform as TransformForm, Warp as WarpForm } from './Transform.js';
@@ -23,6 +23,10 @@ interface Props {
   onProcessingChange: OnProcessingChange;
 }
 
+// `opacity` is deliberately absent from `availableTypes` below (no per-layer buffer to fade at
+// project scope — see LAYER_PROCESSOR_TYPES's doc comment) and so never actually reachable through
+// this component, but still needs an entry here/in getResetHandler/StepBody to satisfy
+// `Record<LayerProcessorType, ...>`/switch exhaustiveness against the shared, wider union type.
 const PROCESSOR_ICONS: Record<LayerProcessorType, ComponentType<{ size?: number }>> = {
   crop: CropIcon,
   pulse: Zap,
@@ -30,15 +34,17 @@ const PROCESSOR_ICONS: Record<LayerProcessorType, ComponentType<{ size?: number 
   transform: Move,
   layerMotion: RotateCw,
   postFx: Sparkles,
+  opacity: Droplet,
 };
 
-const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'projectCrop' | 'imagePulse' | 'layerWarp' | 'projectTransform' | 'layerMotion' | 'layerPostFx'> = {
+const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'projectCrop' | 'imagePulse' | 'layerWarp' | 'projectTransform' | 'layerMotion' | 'layerPostFx' | 'opacity'> = {
   crop: 'projectCrop',
   pulse: 'imagePulse',
   warp: 'layerWarp',
   transform: 'projectTransform',
   layerMotion: 'layerMotion',
   postFx: 'layerPostFx',
+  opacity: 'opacity',
 };
 
 /** Same breathing-room rule as the per-layer chain's add menu — see ModuleChainList.tsx. */
@@ -100,6 +106,7 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
 
   const activeInstances = allInstances.filter(inst => inst.enabled);
   const availableTypes = (LAYER_PROCESSOR_TYPES as readonly LayerProcessorType[])
+    .filter(type => type !== 'opacity')
     .filter(type => !activeInstances.some(inst => inst.type === type));
 
   const setStepEnabled = (type: LayerProcessorType, enabled: boolean, moveToEnd: boolean) => {
@@ -265,6 +272,8 @@ function getResetHandler(
       return () => onProcessingChange({ ...MOTION_DEFAULTS });
     case 'postFx':
       return () => onProcessingChange({ postFx: { blurPx: 0, brightness: 1 } });
+    case 'opacity':
+      return () => {}; // unreachable — excluded from availableTypes, see PROCESSOR_ICONS comment
   }
 }
 
@@ -343,6 +352,8 @@ function StepBody({ type, transform, onTransformChange, processing, onProcessing
       return <MotionStepBody processing={processing} onProcessingChange={onProcessingChange} />;
     case 'postFx':
       return <PostFxStepBody processing={processing} onProcessingChange={onProcessingChange} />;
+    case 'opacity':
+      return null; // unreachable — excluded from availableTypes, see PROCESSOR_ICONS comment
   }
 }
 

@@ -7,7 +7,6 @@ import { useT } from '../../i18n/index.js';
 import type { Layer } from '../../api/client.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
 import LabeledToggle from '../LabeledToggle.js';
-import { FieldSlider } from '../FieldSlider.js';
 import PaletteColorsBlock from '../PaletteColorsBlock.js';
 import ModuleChainList from './ModuleChainList.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
@@ -80,16 +79,6 @@ export default function LayerCommonSections({
             }}
           />
         )}
-        <FieldSlider
-          label={'opacity'}
-          min={0}
-          max={1}
-          step={0.05}
-          value={activeLayer.opacity}
-          onChange={v => onLayerChange(activeLayer.id, { opacity: v })}
-          getValueString={v => `${Math.round(v * 100)}%`}
-          defaultValue={1}
-        />
         <SliderSelect
           label={t('blendMode')}
           value={activeLayer.blendMode}

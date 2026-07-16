@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import {
   ChevronDown, ChevronRight, GripVertical, Plus, RotateCcw, X,
-  Crop as CropIcon, Zap, Box, Move, RotateCw, Sparkles,
+  Crop as CropIcon, Zap, Box, Move, RotateCw, Sparkles, Droplet,
 } from 'lucide-react';
 import SidebarSection from '../SidebarSection.js';
 import { Crop as CropForm, Transform as TransformForm, Warp as WarpForm } from '../Transform.js';
@@ -30,15 +30,17 @@ const PROCESSOR_ICONS: Record<LayerProcessorType, ComponentType<{ size?: number 
   transform: Move,
   layerMotion: RotateCw,
   postFx: Sparkles,
+  opacity: Droplet,
 };
 
-const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'layerCrop' | 'imagePulse' | 'layerWarp' | 'layerTransform' | 'layerMotion' | 'layerPostFx'> = {
+const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'layerCrop' | 'imagePulse' | 'layerWarp' | 'layerTransform' | 'layerMotion' | 'layerPostFx' | 'opacity'> = {
   crop: 'layerCrop',
   pulse: 'imagePulse',
   warp: 'layerWarp',
   transform: 'layerTransform',
   layerMotion: 'layerMotion',
   postFx: 'layerPostFx',
+  opacity: 'opacity',
 };
 
 /** Minimum breathing room (px) the add-step menu must keep below the viewport edge to still open
@@ -47,7 +49,7 @@ const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'layerCrop' | 'imagePulse
 const MENU_EDGE_MARGIN = 12;
 
 /**
- * The fixed post-stack (crop/pulse/warp/transform/layerMotion/postFx) as an add/remove +
+ * The fixed post-stack (crop/pulse/warp/transform/layerMotion/postFx/opacity) as an add/remove +
  * drag-reorder chain, FL Studio FX-chain style — only steps the user has actually added show up
  * as slots; the rest live behind "+ Добавить обработку" until added. Reuses each step's existing
  * raw form component (`Crop`/`Warp`/`Transform` from `../Transform.js`, plus the pulse/motion/
@@ -282,6 +284,8 @@ function getResetPatch(type: LayerProcessorType): LayerPatch {
       return { ...MOTION_DEFAULTS };
     case 'postFx':
       return { postFx: { blurPx: 0, brightness: 1 } };
+    case 'opacity':
+      return { opacity: 1 };
   }
 }
 
@@ -362,6 +366,19 @@ function StepBody({ type, activeLayer, onLayerChange }: {
       return <MotionStepBody activeLayer={activeLayer} onLayerChange={onLayerChange} />;
     case 'postFx':
       return <PostFxStepBody activeLayer={activeLayer} onLayerChange={onLayerChange} />;
+    case 'opacity':
+      return (
+        <FieldSlider
+          label={'opacity'}
+          min={0}
+          max={1}
+          step={0.05}
+          value={activeLayer.opacity}
+          onChange={v => onLayerChange(activeLayer.id, { opacity: v })}
+          getValueString={v => `${Math.round(v * 100)}%`}
+          defaultValue={1}
+        />
+      );
   }
 }
 

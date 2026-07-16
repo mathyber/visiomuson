@@ -29,10 +29,13 @@ touch `VisualizerEngine.ts` or `OfflineRenderWorker.ts` for this.
 [ ] frontend/src/i18n/index.tsx - EN + RU labels, if user-facing
 ```
 
-### Case B — a new processor step (crop/pulse/warp/transform/layerMotion/postFx are the fixed v1 set)
+### Case B — a new processor step (crop/pulse/warp/transform/layerMotion/postFx/opacity are the fixed v1 set)
 
 Processors are dispatched via a fixed switch (`LAYER_PROCESSOR_TYPES`), not a generic registry
-loop — adding a 7th one is a real multi-file change, not a doc exercise:
+loop — adding an 8th one is a real multi-file change, not a doc exercise. `opacity` is layer-only —
+excluded from the project-level chain (`ProjectModuleChainList.tsx`), since there's no per-layer
+buffer to fade at that scope (`blendMode` stayed a true Case D field for the same shared-canvas
+reason — see that case below):
 
 ```text
 [ ] frontend/src/api/client.ts                              - add to LAYER_PROCESSOR_TYPES
@@ -40,11 +43,17 @@ loop — adding a 7th one is a real multi-file change, not a doc exercise:
 [ ] frontend/src/visualizer/shared/modules/resolveProcessorChain.ts - default order/enabled
 [ ] VisualizerEngine.ts + OfflineRenderWorker.ts             - add the case to runProcessorStep
 [ ] frontend/src/components/layersSidebar/ModuleChainList.tsx - new chain-item body
+[ ] frontend/src/components/ProjectModuleChainList.tsx       - new chain-item body, unless the
+    field genuinely has no project-wide meaning (like opacity — still needs a dead-but-type-safe
+    entry/case there to satisfy `Record<LayerProcessorType, ...>`/switch exhaustiveness, since it
+    shares the same union type; excluded from that component's `availableTypes` instead)
 [ ] frontend/src/i18n/index.tsx                              - EN + RU labels
-[ ] backend/src/db/layerMigrations.ts                        - only if splitting/renaming an
-    EXISTING type (like the transform/motion split did) — a new type appended to the fixed
-    default order needs no migration, since untouched layers have no `processors[]` yet and pick
-    up new defaults for free; only *already-persisted* `processors[]` arrays need a migration step
+[ ] backend/src/db/layerMigrations.ts                        - if splitting/renaming an EXISTING
+    type (like the transform/motion split did), OR if the new type gates a field that was already
+    always-applied outside the chain before (like opacity moving out of the fixed composite step —
+    every already-persisted layer needs the new type appended so it keeps applying). A genuinely
+    new type/field with no prior always-on behavior needs no migration: untouched layers have no
+    `processors[]` yet and pick up new defaults for free.
 ```
 
 ### Case C — a new generator type (an 8th one, alongside effect/spectrum/shape/text/image/subtitles/3d)
@@ -55,13 +64,17 @@ generator-dispatch branch, `layers/layerFactories.ts`, `layersSidebar/layerPrese
 change the module-chain migration was building toward generalizing away, not something that
 happens often today.
 
-### Case D — a true layer-level field (opacity, blendMode, transform, startTime/segments, schemaVersion)
+### Case D — a true layer-level field (blendMode, transform, startTime/segments, schemaVersion)
 
 These apply uniformly regardless of generator/processor — usually just `client.ts`'s `Layer`
-interface plus wherever that concern is centralized (opacity/blendMode: the single composite step
-at the end of each engine's per-layer loop; `Layer.transform` itself: `applyManualLayerTransform`
-in `shared/renderUtils.ts`, via `TransformProcessor` in the main chain — see Case B's Transform/
-Motion note; the combined `applyLayerTransform` is only for the simplified thumbnail paths now).
+interface plus wherever that concern is centralized (blendMode: the single composite step at the
+end of each engine's per-layer loop, since it needs the shared working canvas other layers are
+already on — a buffer-in/buffer-out chain step can't see that, see Case B; `Layer.transform`
+itself: `applyManualLayerTransform` in `shared/renderUtils.ts`, via `TransformProcessor` in the
+main chain — see Case B's Transform/Motion note; the combined `applyLayerTransform` is only for
+the simplified thumbnail paths now). `opacity` used to live here too but moved into the processor
+chain (Case B) — it only scales this layer's own buffer, no shared-canvas dependency like
+blendMode's, so it could become a normal reorderable/bypassable step.
 
 ## Architecture overview
 

@@ -54,7 +54,7 @@ import {
   resolveActiveSubtitleCueText,
   scaleAudioData,
 } from '@shared/renderUtils.js';
-import { warpProcessor, postFxProcessor, layerMotionProcessor, transformProcessor, pulseProcessor, cropProcessor } from '@shared/modules/processors/index.js';
+import { warpProcessor, postFxProcessor, layerMotionProcessor, transformProcessor, pulseProcessor, cropProcessor, opacityProcessor } from '@shared/modules/processors/index.js';
 import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import type { Ctx2D } from '@shared/canvas.js';
@@ -620,6 +620,9 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         case 'postFx':
           runStep((input, output) => postFxProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { postFx: layer.postFx }));
           break;
+        case 'opacity':
+          runStep((input, output) => opacityProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { opacity: layer.opacity }));
+          break;
       }
     };
 
@@ -627,9 +630,11 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
       runProcessorStep(type);
     }
 
-    // 3. Composite the finished chain onto the working canvas.
+    // 3. Composite the finished chain onto the working canvas — blendMode still applies here,
+    // uniformly, since it needs the layers already on this shared canvas (see PostFxProcessor.ts's
+    // doc comment). Opacity moved into the chain itself (the 'opacity' step above) — already baked
+    // into srcCanvas if present, otherwise this layer never had one and defaults to fully opaque.
     wCtx.save();
-    wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
     wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
     wCtx.drawImage(srcCanvas, 0, 0);
     wCtx.restore();

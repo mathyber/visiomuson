@@ -103,6 +103,22 @@ function migrateToV3(layerIn: AnyLayer): AnyLayer {
   return layer;
 }
 
+/** v3 → v4: `opacity` moves from an always-applied `Layer` field composited at the very end (after
+ * the whole processor chain) into its own 'opacity' processor step, so it becomes reorderable/
+ * bypassable like the others — `blendMode` stays exactly where it was (still applied only at that
+ * same final "composite onto the working canvas" draw, since it needs the shared canvas other
+ * layers are already on, not just this layer's own buffer — see CLAUDE.md/PostFxProcessor.ts).
+ * Every existing layer implicitly "ran" opacity at the end before this, so append an enabled
+ * 'opacity' entry to whatever `processors` it already has (or start one), matching the always-
+ * applied behavior it's replacing. No-op if 'opacity' is already present (idempotent). */
+function migrateToV4(layerIn: AnyLayer): AnyLayer {
+  const layer: AnyLayer = { ...layerIn };
+  const processors = Array.isArray(layer.processors) ? layer.processors : [];
+  if (processors.some(p => (p as AnyLayer)?.type === 'opacity')) return layer;
+  layer.processors = [...processors, { id: 'opacity', type: 'opacity', enabled: true }];
+  return layer;
+}
+
 interface MigrationStep {
   toVersion: number;
   apply: (layer: AnyLayer) => AnyLayer;
@@ -113,6 +129,7 @@ const STEPS: MigrationStep[] = [
   { toVersion: 1, apply: migrateToV1 },
   { toVersion: 2, apply: migrateToV2 },
   { toVersion: 3, apply: migrateToV3 },
+  { toVersion: 4, apply: migrateToV4 },
 ];
 
 export const CURRENT_LAYER_SCHEMA_VERSION = STEPS[STEPS.length - 1]?.toVersion ?? 0;
