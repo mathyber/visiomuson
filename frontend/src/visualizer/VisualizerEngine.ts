@@ -1,6 +1,6 @@
 import type { AudioData } from '../audio/types.js';
 import { getPalette } from './palettes.js';
-import type { Layer, LayerProcessorType } from '../api/client.js';
+import type { Layer, LayerProcessorType, ProcessorChainFields } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
 import { collectLayerText, RENDER_FALLBACK_FONTS } from './fonts.js';
@@ -42,6 +42,11 @@ export class VisualizerEngine {
   private getAudioData: (() => AudioData | null) | null = null;
   private dpr: number;
   private globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
+  /** Project-level processor chain (crop/pulse/warp/transform/motion/postFx applied once to the
+   * whole composited scene) — same shape and semantics as `Layer.processors[]`, see `ProcessorChainFields`'s
+   * doc comment in `api/client.ts`. `transform` itself stays on `globalTransform` above; this only
+   * holds the OTHER steps' values plus the `processors[]` order/bypass array. */
+  private globalProcessing: ProcessorChainFields = {};
   private cropToDefaultRatio = false;
   private backgroundColor = '#0a0a0f';
   private workingCanvas: OffscreenCanvas | null = null;
@@ -297,6 +302,11 @@ export class VisualizerEngine {
 
   setTransform(t: Partial<EffectTransform>): void {
     this.globalTransform = { ...this.globalTransform, ...t };
+    this.requestRender();
+  }
+
+  setProcessing(p: ProcessorChainFields): void {
+    this.globalProcessing = p;
     this.requestRender();
   }
 
@@ -597,22 +607,86 @@ export class VisualizerEngine {
       wCtx.restore();
     }
 
-    // 2. Blit working canvas onto display canvas with global transform applied.
-    // Clear first so previous frame content doesn't bleed (trail lives on workingCanvas).
+    // 2. Run the project-level processor chain (crop/pulse/warp/transform/motion/postFx) on the
+    // fully-composited working canvas — the exact same `ProcessorModule`s and buffer ping-pong as
+    // the per-layer chain above, just applied once to the whole scene instead of per-layer.
+    // `bufferA`/`bufferB` are free at this point (the per-layer loop is done with them this frame).
+    // `transform` (this.globalTransform) is consumed *inside* this chain now, same-size (LW×lh),
+    // instead of being combined with the cropToDefaultRatio cover-scale in one blit like before —
+    // see the final blit's comment for the one disclosed edge-case difference this causes.
+    const gcl = this.globalProcessing.cropLeft ?? 0, gcr = this.globalProcessing.cropRight ?? 0;
+    const gct = this.globalProcessing.cropTop ?? 0, gcb = this.globalProcessing.cropBottom ?? 0;
+    const globalChain = resolveProcessorChain(this.globalProcessing.processors, {
+      hasCrop: gcl > 0 || gcr > 0 || gct > 0 || gcb > 0,
+      pulseActive: !!this.globalProcessing.pulse,
+      warpActive: isLayerWarpActive(this.globalProcessing.warp),
+      postFxActive: !!buildLayerPostFxFilter(this.globalProcessing),
+    });
+
+    let sceneCanvas: OffscreenCanvas = this.workingCanvas;
+    if (globalChain.length > 0) {
+      // Never let the global chain's ping-pong land its output back in `workingCanvas` — it's
+      // the persistent trail accumulator (survives across frames, only ever meant to be written
+      // by the low-alpha fillRect above and the per-layer composite). Swapping straight off
+      // `workingCanvas` would do exactly that whenever the chain has an even number of steps
+      // (e.g. the common default Transform+Motion pair), baking each frame's rotation/motion
+      // permanently into the next frame's trail base and compounding forever. Copy into bufferA
+      // first and ping-pong exclusively between bufferA/bufferB instead, both free here (the
+      // per-layer loop is done with them this frame).
+      this.bufferACtx!.clearRect(0, 0, LW, lh);
+      this.bufferACtx!.drawImage(this.workingCanvas, 0, 0);
+      let gSrcCanvas: OffscreenCanvas = this.bufferA!;
+      let gSrcCtx = this.bufferACtx!;
+      let gDstCanvas = this.bufferB!;
+      let gDstCtx = this.bufferBCtx!;
+      const runGlobalStep = (step: (input: CanvasImageSource, output: Ctx2D) => void) => {
+        gDstCtx.clearRect(0, 0, LW, lh);
+        step(gSrcCanvas, gDstCtx as unknown as Ctx2D);
+        const nc = gSrcCanvas, ncx = gSrcCtx;
+        gSrcCanvas = gDstCanvas; gSrcCtx = gDstCtx;
+        gDstCanvas = nc; gDstCtx = ncx;
+      };
+      for (const type of globalChain) {
+        switch (type) {
+          case 'crop':
+            runGlobalStep((input, output) => cropProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { left: gcl, right: gcr, top: gct, bottom: gcb }));
+            break;
+          case 'pulse':
+            runGlobalStep((input, output) => pulseProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { intensity: this.globalProcessing.pulseIntensity ?? 0.3 }));
+            break;
+          case 'warp':
+            runGlobalStep((input, output) => warpProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { warp: this.globalProcessing.warp }));
+            break;
+          case 'transform':
+            runGlobalStep((input, output) => transformProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { layer: { transform: this.globalTransform } }));
+            break;
+          case 'layerMotion':
+            runGlobalStep((input, output) => layerMotionProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { layer: this.globalProcessing }));
+            break;
+          case 'postFx':
+            runGlobalStep((input, output) => postFxProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { postFx: this.globalProcessing.postFx }));
+            break;
+        }
+      }
+      sceneCanvas = gSrcCanvas;
+    }
+
+    // 3. Blit the (possibly processed) scene onto the display canvas. `coverScale` only resizes
+    // the fixed-16:9 authoring frame into a differently-shaped actual output (cropToDefaultRatio)
+    // — a pure uniform scale, so it's a no-op (`coverScale === 1`) whenever `lh === outLh` (i.e.
+    // cropToDefaultRatio is off). Disclosed edge case vs. the old single combined blit: today's
+    // manual offsetX/offsetY (in the "Transform" step above) reads as a percentage of the *scene's*
+    // own half-width/height (LW×lh) rather than the *final output's* (LW×outLh) — identical result
+    // unless cropToDefaultRatio is on AND offsetY is nonzero AND the output aspect actually differs
+    // from 16:9, in which case the vertical offset now reads relative to the fixed 1080 authoring
+    // height instead of the true export height. Clear first so previous frame content doesn't
+    // bleed (trail lives on workingCanvas).
     this.ctx.save();
     this.ctx.scale(scale, scale);
     this.ctx.clearRect(0, 0, LW, outLh);
-    if (this.cropToDefaultRatio) {
-      // Fold an automatic "cover" scale into the global transform so the fixed 16:9
-      // working canvas always fully covers the (possibly differently-shaped) output
-      // frame — the user's own transform offset/scale then pans/zooms within that.
-      const coverScale = Math.max(1, outLh / lh);
-      const blitTransform = { ...this.globalTransform, scale: this.globalTransform.scale * coverScale };
-      applyTransform(this.ctx as unknown as Ctx2D, blitTransform, LW, outLh, LW, lh);
-    } else {
-      applyTransform(this.ctx as unknown as Ctx2D, this.globalTransform, LW, outLh);
-    }
-    this.ctx.drawImage(this.workingCanvas, 0, 0);
+    const coverScale = Math.max(1, outLh / lh);
+    applyTransform(this.ctx as unknown as Ctx2D, { ...DEFAULT_TRANSFORM, scale: coverScale }, LW, outLh, LW, lh);
+    this.ctx.drawImage(sceneCanvas, 0, 0);
     this.ctx.restore();
   }
 

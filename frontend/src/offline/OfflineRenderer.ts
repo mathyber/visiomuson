@@ -1,5 +1,5 @@
 import type { EffectTransform } from '../visualizer/transform.js';
-import type { Layer } from '../api/client.js';
+import type { Layer, ProcessorChainFields } from '../api/client.js';
 import OfflineRenderWorkerCtor from './OfflineRenderWorker?worker';
 import { normalizeRenderRange } from '@shared/renderRange.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
@@ -7,6 +7,7 @@ import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 export interface OfflineRenderSettings {
   layers: Layer[];
   transform: EffectTransform;
+  processing?: ProcessorChainFields;
   cropToDefaultRatio?: boolean;
   backgroundColor: string;
   sensitivity: number;
@@ -730,6 +731,7 @@ async function runOfflineRender(
     audioEndSample,
     layers: settings.layers,
     transform: settings.transform,
+    processing: settings.processing,
     cropToDefaultRatio: settings.cropToDefaultRatio,
     backgroundColor: settings.backgroundColor,
     sensitivity: settings.sensitivity,

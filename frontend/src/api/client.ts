@@ -778,7 +778,86 @@ export interface CrossingPreset {
   updatedAt: number;
 }
 
-export interface ProjectSettings {
+/**
+ * The fixed post-stack's per-instance values — same field names as their `Layer` equivalents
+ * (see `Layer.processors`'s doc comment for the chain concept itself), factored into its own type
+ * so `Layer` and `ProjectSettings` declare identical fields instead of two copies drifting apart.
+ * `Layer` doesn't `extends` this (would mean touching its already-large, established interface for
+ * no functional gain) — only `ProjectSettings` does, since it's new here. `transform` itself is
+ * deliberately NOT in this shared shape: both `Layer` and `ProjectSettings` already have their own
+ * pre-existing `transform` field with different optionality, so the "Transform" chain step just
+ * reads whichever one is already there.
+ */
+export interface ProcessorChainFields {
+  processors?: LayerProcessorInstance[];
+  cropLeft?: number;
+  cropRight?: number;
+  cropTop?: number;
+  cropBottom?: number;
+  warp?: LayerWarpData;
+  pulse?: boolean;
+  pulseIntensity?: number;
+  postFx?: {
+    blurPx?: number;
+    brightness?: number;
+  };
+  spin?: boolean;
+  spinSpeedDegPerSec?: number;
+  swing?: boolean;
+  swingAmplitudeDeg?: number;
+  swingSpeedHz?: number;
+  sway?: boolean;
+  swayAmplitudeX?: number;
+  swayAmplitudeY?: number;
+  swaySpeedHz?: number;
+  swayPhase?: number;
+  panZoom?: boolean;
+  panZoomZoomTo?: number;
+  panZoomX?: number;
+  panZoomY?: number;
+  panZoomSpeed?: number;
+}
+
+/** Picks just `ProcessorChainFields`'s keys out of a `ProjectSettings`-shaped object (e.g. after
+ * loading a project) — narrower and more explicit than assigning the wider object directly, so
+ * project-level processing state never ends up silently holding a stale copy of `layers`/`transform`. */
+export function extractProcessorChainFields(s: Partial<ProcessorChainFields>): ProcessorChainFields {
+  return {
+    processors: s.processors,
+    cropLeft: s.cropLeft,
+    cropRight: s.cropRight,
+    cropTop: s.cropTop,
+    cropBottom: s.cropBottom,
+    warp: s.warp,
+    pulse: s.pulse,
+    pulseIntensity: s.pulseIntensity,
+    postFx: s.postFx,
+    spin: s.spin,
+    spinSpeedDegPerSec: s.spinSpeedDegPerSec,
+    swing: s.swing,
+    swingAmplitudeDeg: s.swingAmplitudeDeg,
+    swingSpeedHz: s.swingSpeedHz,
+    sway: s.sway,
+    swayAmplitudeX: s.swayAmplitudeX,
+    swayAmplitudeY: s.swayAmplitudeY,
+    swaySpeedHz: s.swaySpeedHz,
+    swayPhase: s.swayPhase,
+    panZoom: s.panZoom,
+    panZoomZoomTo: s.panZoomZoomTo,
+    panZoomX: s.panZoomX,
+    panZoomY: s.panZoomY,
+    panZoomSpeed: s.panZoomSpeed,
+  };
+}
+
+/**
+ * `ProjectSettings` gains the same fixed post-stack as `Layer` (crop/pulse/warp/transform/
+ * motion/postFx, see `ProcessorChainFields`) — applied once to the whole composited scene, in the
+ * same left-sidebar spot that used to be just "Transform". Same undefined/empty-`processors`-means-
+ * classic-fallback semantics as the per-layer version; `transform` (below) is what the "Transform"
+ * step reads.
+ */
+export interface ProjectSettings extends ProcessorChainFields {
   layers: Layer[];
   transform: Record<string, unknown>;
   backgroundColor: string;

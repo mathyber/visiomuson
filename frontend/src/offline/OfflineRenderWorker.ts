@@ -23,7 +23,7 @@ import {
 import type { EffectTransform } from '../visualizer/transform.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import type { AudioData } from '../audio/types.js';
-import type { Layer, LayerProcessorType } from '../api/client.js';
+import type { Layer, LayerProcessorType, ProcessorChainFields } from '../api/client.js';
 import { buildGoogleFontCssRequestUrl, collectLayerText, getFontDef, parseWoff2Url, RENDER_FALLBACK_FONTS, resolveCustomFontUrl } from '../visualizer/fonts.js';
 import { buildFontTextHint } from '@shared/fontTextHint.js';
 import { type GifFrameData, decodeGifFrames, gifFrameAtTime, closeGifFrames } from '../visualizer/gifUtils.js';
@@ -111,6 +111,9 @@ type InitMsg = {
   useFakeAudio?: boolean;
   layers: Layer[];
   transform: EffectTransform;
+  /** Project-level processor chain (crop/pulse/warp/motion/postFx on the whole scene) — `transform`
+   * itself stays the separate field above, see `ProcessorChainFields`'s doc comment in `api/client.ts`. */
+  processing?: ProcessorChainFields;
   cropToDefaultRatio?: boolean;
   backgroundColor: string;
   sensitivity: number;
@@ -186,6 +189,7 @@ let showWatermark = true;
 let bgAlpha = trailAlpha(30);
 let layers: Layer[] = [];
 let globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
+let globalProcessing: ProcessorChainFields = {};
 let cropToDefaultRatio = false;
 let backgroundColor = '#0a0a0f';
 let globalSensitivity = DEFAULT_AUDIO_SENSITIVITY;
@@ -623,20 +627,71 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
     wCtx.restore();
   }
 
+  // Project-level processor chain (crop/pulse/warp/transform/motion/postFx) on the fully-
+  // composited working canvas — mirrors `VisualizerEngine.ts`'s matching comment (migration:
+  // project-level processing) for why `transform` is consumed *inside* this chain now instead of
+  // combined with the cropToDefaultRatio cover-scale in one blit, and the one disclosed edge-case
+  // difference that causes (offsetY reads relative to the fixed 1080 authoring height instead of
+  // the true export height, only when cropToDefaultRatio is on AND offsetY is nonzero AND the
+  // output aspect differs from 16:9). `bufferA`/`bufferB` are free at this point.
+  const gcl = globalProcessing.cropLeft ?? 0, gcr = globalProcessing.cropRight ?? 0;
+  const gct = globalProcessing.cropTop ?? 0, gcb = globalProcessing.cropBottom ?? 0;
+  const globalChain = resolveProcessorChain(globalProcessing.processors, {
+    hasCrop: gcl > 0 || gcr > 0 || gct > 0 || gcb > 0,
+    pulseActive: !!globalProcessing.pulse,
+    warpActive: isLayerWarpActive(globalProcessing.warp),
+    postFxActive: !!buildLayerPostFxFilter(globalProcessing),
+  });
+
+  let sceneCanvas: OffscreenCanvas = workingCanvas;
+  if (globalChain.length > 0) {
+    // See VisualizerEngine.ts's matching comment: never let the global chain's ping-pong land
+    // its output back in `workingCanvas` (the persistent trail accumulator) — copy into bufferA
+    // first and ping-pong exclusively between bufferA/bufferB instead.
+    bufferACtx!.clearRect(0, 0, LW, lh);
+    bufferACtx!.drawImage(workingCanvas, 0, 0);
+    let gSrcCanvas: OffscreenCanvas = bufferA!;
+    let gSrcCtx = bufferACtx!;
+    let gDstCanvas = bufferB!;
+    let gDstCtx = bufferBCtx!;
+    const runGlobalStep = (step: (input: CanvasImageSource, output: Ctx2D) => void) => {
+      gDstCtx.clearRect(0, 0, LW, lh);
+      step(gSrcCanvas, gDstCtx as unknown as Ctx2D);
+      const nc = gSrcCanvas, ncx = gSrcCtx;
+      gSrcCanvas = gDstCanvas; gSrcCtx = gDstCtx;
+      gDstCanvas = nc; gDstCtx = ncx;
+    };
+    for (const type of globalChain) {
+      switch (type) {
+        case 'crop':
+          runGlobalStep((input, output) => cropProcessor.process(input, output, LW, lh, globalData, currentTimeSec, { left: gcl, right: gcr, top: gct, bottom: gcb }));
+          break;
+        case 'pulse':
+          runGlobalStep((input, output) => pulseProcessor.process(input, output, LW, lh, globalData, currentTimeSec, { intensity: globalProcessing.pulseIntensity ?? 0.3 }));
+          break;
+        case 'warp':
+          runGlobalStep((input, output) => warpProcessor.process(input, output, LW, lh, globalData, currentTimeSec, { warp: globalProcessing.warp }));
+          break;
+        case 'transform':
+          runGlobalStep((input, output) => transformProcessor.process(input, output, LW, lh, globalData, currentTimeSec, { layer: { transform: globalTransform } }));
+          break;
+        case 'layerMotion':
+          runGlobalStep((input, output) => layerMotionProcessor.process(input, output, LW, lh, globalData, currentTimeSec, { layer: globalProcessing }));
+          break;
+        case 'postFx':
+          runGlobalStep((input, output) => postFxProcessor.process(input, output, LW, lh, globalData, currentTimeSec, { postFx: globalProcessing.postFx }));
+          break;
+      }
+    }
+    sceneCanvas = gSrcCanvas;
+  }
+
   ctx.save();
   ctx.scale(scale, scale);
   ctx.clearRect(0, 0, LW, outLh);
-  if (cropToDefaultRatio) {
-    // Fold an automatic "cover" scale into the global transform so the fixed 16:9
-    // working canvas always fully covers the (possibly differently-shaped) output
-    // frame — the user's own transform offset/scale then pans/zooms within that.
-    const coverScale = Math.max(1, outLh / lh);
-    const blitTransform = { ...globalTransform, scale: globalTransform.scale * coverScale };
-    applyTransform(ctx as unknown as Ctx2D, blitTransform, LW, outLh, LW, lh);
-  } else {
-    applyTransform(ctx as unknown as Ctx2D, globalTransform, LW, outLh);
-  }
-  ctx.drawImage(workingCanvas, 0, 0);
+  const coverScale = Math.max(1, outLh / lh);
+  applyTransform(ctx as unknown as Ctx2D, { ...DEFAULT_TRANSFORM, scale: coverScale }, LW, outLh, LW, lh);
+  ctx.drawImage(sceneCanvas, 0, 0);
   ctx.restore();
 
   if (showWatermark) drawWatermark();
@@ -974,6 +1029,7 @@ async function runRender(msg: InitMsg): Promise<void> {
   bgAlpha = trailAlpha(fps);
   layers = msg.layers;
   globalTransform = msg.transform;
+  globalProcessing = msg.processing ?? {};
   cropToDefaultRatio = !!msg.cropToDefaultRatio;
   backgroundColor = msg.backgroundColor;
   globalSensitivity = msg.sensitivity;

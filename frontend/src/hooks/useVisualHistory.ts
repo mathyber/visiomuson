@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type { Layer } from '../api/client.js';
+import type { Layer, ProcessorChainFields } from '../api/client.js';
 import type { EffectTransform } from '../visualizer/transform.js';
 import type { AspectRatio } from '../components/CanvasArea.js';
 
@@ -11,6 +11,7 @@ export type VisualSnapshot = {
   aspectRatio: AspectRatio;
   cropToDefaultRatio: boolean;
   transform: EffectTransform;
+  processing: ProcessorChainFields;
 };
 
 interface Params {
@@ -39,7 +40,8 @@ export function useVisualHistory({ snapshot, historyMax }: Params) {
         last.smoothing === snapshot.smoothing &&
         last.aspectRatio === snapshot.aspectRatio &&
         last.cropToDefaultRatio === snapshot.cropToDefaultRatio &&
-        last.transform === snapshot.transform
+        last.transform === snapshot.transform &&
+        last.processing === snapshot.processing
       )) {
         h.splice(idx + 1);
         h.push(snapshot);
@@ -66,6 +68,7 @@ export function useVisualHistory({ snapshot, historyMax }: Params) {
     snapshot.aspectRatio,
     snapshot.cropToDefaultRatio,
     snapshot.transform,
+    snapshot.processing,
     historyMax,
   ]);
 

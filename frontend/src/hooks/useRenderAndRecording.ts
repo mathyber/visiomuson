@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
-import type { Layer } from '../api/client.js';
+import type { Layer, ProcessorChainFields } from '../api/client.js';
 import type { EffectTransform } from '../visualizer/transform.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
 import type { AudioSourceManager } from '../audio/AudioSourceManager.js';
@@ -31,6 +31,7 @@ interface Params {
   resolveAudioFile: () => Promise<File | null>;
   layers: Layer[];
   transform: EffectTransform;
+  processing: ProcessorChainFields;
   cropToDefaultRatio: boolean;
   backgroundColor: string;
   sensitivity: number;
@@ -62,6 +63,7 @@ export function useRenderAndRecording(params: Params) {
     resolveAudioFile,
     layers,
     transform,
+    processing,
     cropToDefaultRatio,
     backgroundColor,
     sensitivity,
@@ -145,6 +147,7 @@ export function useRenderAndRecording(params: Params) {
       {
         layers: visibleLayers,
         transform,
+        processing,
         cropToDefaultRatio,
         backgroundColor,
         sensitivity,
@@ -225,6 +228,7 @@ export function useRenderAndRecording(params: Params) {
     aspectRatio,
     layers,
     transform,
+    processing,
     backgroundColor,
     sensitivity,
     smoothing,
