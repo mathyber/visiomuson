@@ -26,6 +26,7 @@ import {
   validateImageUploadMeta,
 } from '../uploads/imageValidation.js';
 import { applyStorageDelta, checkStorageQuota, getFileSizeBytes } from '../storage/stats.js';
+import { migrateProjectSettings } from '../db/layerMigrations.js';
 
 /** Hover-preview clips are short (~4s), low-bitrate, muted MP4s — generous cap for safety. */
 const MAX_PREVIEW_CLIP_FILE_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
@@ -178,6 +179,13 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       return reply.status(404).send({ error: 'Project not found' });
     }
 
+    // Lazily self-heal old-format `Layer` data on read (see `../db/layerMigrations.ts`) — persist
+    // once so this project doesn't pay the migration cost again on its next fetch.
+    const { settings: migratedSettings, changed } = migrateProjectSettings(project.settings);
+    if (changed) {
+      db.update(projects).set({ settings: migratedSettings }).where(eq(projects.id, project.id)).run();
+    }
+
     return reply.send({
       id: project.id,
       name: project.name,
@@ -186,7 +194,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       audioUrl: buildProjectAudioUrl(project.id, project),
       isDemoProject: project.isDemoProject,
       isLayerComposition: project.isLayerComposition,
-      settings: safeParseJson(project.settings),
+      settings: safeParseJson(migratedSettings),
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
     });

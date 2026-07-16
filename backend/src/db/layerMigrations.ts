@@ -1,0 +1,124 @@
+/**
+ * Permanent, idempotent replacement for the one-off scripts used while migrating `Layer`'s wire
+ * format (shape/text/image params-bag, migration phases 3/4a/4b) — a hand-run script had to touch
+ * every place that understood the OLD shape by hand, including two backend spots that got missed
+ * and briefly caused real image files to be deleted on save. This runs automatically wherever a
+ * project is read (see `GET /:id` in `../projects/routes.ts`), so old-format data self-heals on
+ * next access instead of relying on a human remembering to run a script — and doubles as the
+ * eventual production migration: shipping every phase's frontend/backend code together and letting
+ * this run against whatever shape production data is already in needs no separate migration event.
+ *
+ * Each phase that changes `Layer`'s wire format again (subtitles-specific fields, `processors[]`,
+ * final `modules[]` merge) appends one more `{ toVersion, apply }` step to `STEPS` below — never
+ * edit an already-shipped step, since old data may still be sitting at that version.
+ */
+
+type AnyLayer = Record<string, unknown>;
+
+const SHAPE_KEYS = ['shapeStyle', 'shapeGeometry', 'shapeRepeat', 'shapeAudio'] as const;
+const TEXT_KEYS = ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'textColor', 'textDecoration', 'textStrokeEnabled', 'textStrokeColor', 'textStrokeOpacity', 'textStrokeWidth', 'textAlign', 'textLineHeight'] as const;
+const IMAGE_KEYS = ['imageDataUrl', 'imageName', 'isAnimatedGif', 'fit'] as const;
+
+/** v0 → v1: shape/text(+subtitles)/image bespoke fields collapse into `shapeParams`/`textParams`/`imageParams`. */
+function migrateToV1(layerIn: AnyLayer): AnyLayer {
+  const layer: AnyLayer = { ...layerIn };
+
+  if (layer.layerType === 'shape' && (layer.shapeStyle || layer.shapeGeometry || layer.shapeRepeat || layer.shapeAudio)) {
+    const style = (layer.shapeStyle as AnyLayer) ?? {};
+    const geom = (layer.shapeGeometry as AnyLayer) ?? {};
+    const repeat = (layer.shapeRepeat as AnyLayer) ?? {};
+    const audio = (layer.shapeAudio as AnyLayer) ?? {};
+    layer.shapeParams = {
+      ...(layer.shapeParams as AnyLayer ?? {}),
+      renderMode: style.renderMode, fillColor: style.fillColor, fillOpacity: style.fillOpacity,
+      strokeColor: style.strokeColor, strokeOpacity: style.strokeOpacity, strokeWidth: style.strokeWidth,
+      width: geom.width, height: geom.height, cornerRadius: geom.cornerRadius, sides: geom.sides, lineCap: geom.lineCap,
+      repeatCount: repeat.repeatCount, layout: repeat.layout, gapX: repeat.gapX, gapY: repeat.gapY,
+      radialRadius: repeat.radialRadius, radialStartAngle: repeat.radialStartAngle,
+      pulseMode: audio.pulseMode, pulseAmount: audio.pulseAmount,
+    };
+  }
+  for (const k of SHAPE_KEYS) delete layer[k];
+  // Dead fields drawShape/buildShapeOffsets never read — dropped even from already-partial shapeParams.
+  if (layer.shapeParams && typeof layer.shapeParams === 'object') {
+    const p = { ...(layer.shapeParams as AnyLayer) };
+    delete p.distributionMode; delete p.jitter; delete p.autoFitToCanvas; delete p.seed;
+    layer.shapeParams = p;
+  }
+
+  if ((layer.layerType === 'text' || layer.layerType === 'subtitles') && TEXT_KEYS.some(k => layer[k] !== undefined)) {
+    const textParams: AnyLayer = { ...(layer.textParams as AnyLayer ?? {}) };
+    for (const key of TEXT_KEYS) {
+      if (layer[key] !== undefined) textParams[key] = layer[key];
+    }
+    layer.textParams = textParams;
+  }
+  for (const k of TEXT_KEYS) delete layer[k];
+
+  if (layer.layerType === 'image' && IMAGE_KEYS.some(k => layer[k] !== undefined)) {
+    const imageParams: AnyLayer = { ...(layer.imageParams as AnyLayer ?? {}) };
+    for (const key of IMAGE_KEYS) {
+      if (layer[key] !== undefined) imageParams[key] = layer[key];
+    }
+    layer.imageParams = imageParams;
+  }
+  for (const k of IMAGE_KEYS) delete layer[k];
+
+  return layer;
+}
+
+interface MigrationStep {
+  toVersion: number;
+  apply: (layer: AnyLayer) => AnyLayer;
+}
+
+/** Append future phases here — never mutate a step that has already shipped. */
+const STEPS: MigrationStep[] = [
+  { toVersion: 1, apply: migrateToV1 },
+];
+
+export const CURRENT_LAYER_SCHEMA_VERSION = STEPS[STEPS.length - 1]?.toVersion ?? 0;
+
+/** Runs every step this layer hasn't reached yet, in order. Idempotent: a layer already at
+ * `CURRENT_LAYER_SCHEMA_VERSION` passes through untouched. */
+export function migrateLayer(layerRaw: unknown): { layer: AnyLayer; changed: boolean } {
+  if (!layerRaw || typeof layerRaw !== 'object') return { layer: (layerRaw as AnyLayer) ?? {}, changed: false };
+  let layer = layerRaw as AnyLayer;
+  let version = typeof layer.schemaVersion === 'number' ? layer.schemaVersion : 0;
+  let changed = false;
+  for (const step of STEPS) {
+    if (version >= step.toVersion) continue;
+    layer = { ...step.apply(layer), schemaVersion: step.toVersion };
+    version = step.toVersion;
+    changed = true;
+  }
+  return { layer, changed };
+}
+
+/** Parses `settings` JSON, migrates every layer, and re-serializes only if something changed
+ * (so callers can skip a DB write when nothing needed migrating). Malformed JSON / missing
+ * `layers` array is returned unchanged — not this function's job to repair structural corruption. */
+export function migrateProjectSettings(settingsRaw: string | null | undefined): { settings: string; changed: boolean } {
+  const fallback = settingsRaw ?? '{}';
+  if (!settingsRaw) return { settings: fallback, changed: false };
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(settingsRaw);
+  } catch {
+    return { settings: fallback, changed: false };
+  }
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray((parsed as { layers?: unknown }).layers)) {
+    return { settings: fallback, changed: false };
+  }
+
+  const settings = parsed as { layers: unknown[] };
+  let changed = false;
+  settings.layers = settings.layers.map((layer) => {
+    const result = migrateLayer(layer);
+    if (result.changed) changed = true;
+    return result.layer;
+  });
+
+  return { settings: changed ? JSON.stringify(settings) : settingsRaw, changed };
+}
