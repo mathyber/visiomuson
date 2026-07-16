@@ -158,8 +158,6 @@ export interface TextLayerData {
   text?: string;
   textParams?: Record<string, unknown>;
   textFrame?: TextFrame;
-  pulse?: boolean;
-  pulseIntensity?: number;
 }
 
 export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'polygon' | 'heart' | 'star';
@@ -1126,15 +1124,15 @@ function drawLineWithRuns(
 }
 
 /**
- * Render a text layer into any compatible 2D canvas context.
- * When `audioData` is null (e.g. for static cache rendering) pulse is disabled.
+ * Render a text layer into any compatible 2D canvas context. Pulse is no longer this function's
+ * concern (migration phase 6) — it's the generic `PulseProcessor` chain step, applied to whatever
+ * buffer this drew into, same as every other generator except shape.
  */
 export function drawText(
   c: Ctx2D,
   layer: TextLayerData,
   w: number,
   h: number,
-  audioData: AudioData | null,
 ): void {
   const text = layer.text ?? '';
   if (!text) return;
@@ -1146,8 +1144,6 @@ export function drawText(
   const fy = tf.y * h;
   const fw = tf.w * w;
   const fh = tf.h * h;
-  const pulseCx = fx + fw / 2;
-  const pulseCy = fy + fh / 2;
 
   const unit = Math.min(w, h) / 1080;
   const fontSize = Math.round((typeof p.fontSize === 'number' ? p.fontSize : 64) * unit);
@@ -1183,14 +1179,7 @@ export function drawText(
     else lineBaselines.push(lineBaselines[i - 1]! + lineHeight);
   }
 
-  const pulseScale = computePulseScale(audioData, layer.pulseIntensity ?? 0.3, layer.pulse);
-
   c.save();
-  if (pulseScale !== 1) {
-    c.translate(pulseCx, pulseCy);
-    c.scale(pulseScale, pulseScale);
-    c.translate(-pulseCx, -pulseCy);
-  }
   const strokeEnabled = !!p.textStrokeEnabled;
   const strokeColor = (p.textStrokeColor as string | undefined) ?? '#000000';
   const strokeOpacity = typeof p.textStrokeOpacity === 'number' ? p.textStrokeOpacity : 1;

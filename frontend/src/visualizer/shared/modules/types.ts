@@ -63,11 +63,22 @@ export interface DrawModule {
 }
 
 /**
- * Transform/post-processing module — the future home of today's warp/postFx/motion/pulse/crop
- * fixed stack (`../renderUtils.ts`). Reads the layer's pixels composited so far from `input` and
+ * Transform/post-processing module — warp/postFx/motion/pulse/crop (`../renderUtils.ts`'s fixed
+ * stack, migration phases 1 and 6). Reads the layer's pixels composited so far from `input` and
  * writes the processed result into `output` (same dimensions); a no-op processor just draws
  * `input` into `output` unchanged. Deliberately a distinct shape from `DrawModule`: a generator
  * has no meaningful "input", a processor always does.
+ *
+ * Motion/pulse/crop were originally a second shape (`TransformProcessorModule`, mutate-the-live-
+ * ctx-transform-in-place, no separate buffer) because that's how they already worked pre-migration
+ * — cheaper (no extra buffer) and lossless for vector content (rotating/scaling *before* an effect
+ * draws its vector paths avoids a resample). Phase 6 needed every processor reorderable relative to
+ * every other one (warp before or after crop, pulse before or after either), which the mutate-in-
+ * place shape can't express — whether motion/pulse/crop must run before or after a buffer-owning
+ * step like warp depended on knowing what ran earlier in the chain. Unified onto this one shape at
+ * the cost of an extra buffer + resample per reordered instance (accepted trade-off, not
+ * accidental): simplicity and true reorderability over that last bit of quality/perf for the
+ * generic effect/spectrum pulse case.
  */
 export abstract class ProcessorModule {
   abstract readonly name: string;
@@ -83,29 +94,7 @@ export abstract class ProcessorModule {
   ): void;
 }
 
-/**
- * Discovered while extracting the fixed post-stack (migration phase 1): not every processor
- * reads/writes a separate pixel buffer like `ProcessorModule` above — warp and postFx do (they
- * already own dedicated offscreen canvases today), but motion/pulse/crop instead mutate the
- * *active drawing context's transform/clip state* before the generator draws into it, with no
- * separate input/output canvas of their own. Forcing those into `ProcessorModule`'s shape would
- * mean rendering the generator into an extra intermediate canvas that doesn't exist today, purely
- * to satisfy the interface — a real behavior/perf change. `TransformProcessorModule` is that
- * second, distinct shape.
- */
-export abstract class TransformProcessorModule {
-  abstract readonly name: string;
-  abstract apply(
-    ctx: Ctx2D,
-    width: number,
-    height: number,
-    data: AudioData | null,
-    timeSec: number,
-    params?: ResolvedModuleParams,
-  ): void;
-}
-
-export type ModuleKind = 'draw' | 'scene' | 'processor' | 'transform';
+export type ModuleKind = 'draw' | 'scene' | 'processor';
 
 interface ModuleDefinitionCommon {
   icon: string;
@@ -134,5 +123,4 @@ interface ModuleDefinitionCommon {
 export type ModuleDefinition =
   | (ModuleDefinitionCommon & { kind: 'draw'; ctor: new () => DrawModule })
   | (ModuleDefinitionCommon & { kind: 'processor'; ctor: new () => ProcessorModule })
-  | (ModuleDefinitionCommon & { kind: 'transform'; ctor: new () => TransformProcessorModule })
   | (ModuleDefinitionCommon & { kind: 'scene'; ctor: unknown });

@@ -1,22 +1,22 @@
-import { TransformProcessorModule, type ResolvedModuleParams } from '../types.js';
+import { ProcessorModule, type ResolvedModuleParams } from '../types.js';
 import { applyLayerTransform, type LayerWithSpinAndTransform } from '../../renderUtils.js';
 import type { Ctx2D } from '../../canvas.js';
 import type { AudioData } from '../../audioData.js';
 
 /**
- * Thin wrapper around `applyLayerTransform` (`../../renderUtils.ts`) — bundles manual transform +
- * spin + swing + sway + panZoom as ONE module, not four independently-orderable ones. They're
- * additive in `applyLayerTransform` today (order-independent); decomposing them into separate
- * reorderable processors would make composition sequential instead (order would start to matter,
- * a real behavior change) — deliberately out of scope for this migration, see the plan's
- * "important nuance" note. `LayerWithSpinAndTransform` is already exactly the flat-scalar shape a
- * future `ModuleInstance.params` for this module would hold.
+ * Buffer-based (see `ProcessorModule`'s own doc comment for why): draws `input` into `output`
+ * transformed by manual transform + spin + swing + sway + panZoom, bundled as ONE module rather
+ * than five independently-orderable ones — they're additive in `applyLayerTransform` (order
+ * doesn't matter among themselves); decomposing them would make their combination sequential
+ * instead, a real behavior change with no requested benefit. `LayerWithSpinAndTransform` is
+ * already exactly the flat-scalar shape this module's `params` holds.
  */
-export class LayerMotionProcessor extends TransformProcessorModule {
+export class LayerMotionProcessor extends ProcessorModule {
   readonly name = 'layerMotion';
 
-  apply(
-    ctx: Ctx2D,
+  process(
+    input: CanvasImageSource,
+    output: Ctx2D,
     width: number,
     height: number,
     _data: AudioData | null,
@@ -24,6 +24,9 @@ export class LayerMotionProcessor extends TransformProcessorModule {
     params?: ResolvedModuleParams,
   ): void {
     const layer = (params?.layer as LayerWithSpinAndTransform | undefined) ?? {};
-    applyLayerTransform(ctx, layer, width, height, timeSec);
+    output.save();
+    applyLayerTransform(output, layer, width, height, timeSec);
+    output.drawImage(input, 0, 0);
+    output.restore();
   }
 }

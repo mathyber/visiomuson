@@ -244,12 +244,12 @@ function StaticLayerThumbnail({ layer }: { layer: Layer }) {
       }
 
       if (layer.layerType === 'text' || layer.text !== undefined) {
-        drawText(c, layer, THUMB_W, THUMB_H, demoAudioData);
+        drawText(c, layer, THUMB_W, THUMB_H);
         return;
       }
 
       if (layer.layerType === 'subtitles') {
-        drawText(c, { ...layer, text: layer.cues?.[0]?.text ?? '' }, THUMB_W, THUMB_H, demoAudioData);
+        drawText(c, { ...layer, text: layer.cues?.[0]?.text ?? '' }, THUMB_W, THUMB_H);
         return;
       }
 

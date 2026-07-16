@@ -191,10 +191,13 @@ let globalSmoothing = DEFAULT_AUDIO_SMOOTHING;
 let globalCrossingDetectors: CrossingConfig[] = [];
 let workingCanvas: OffscreenCanvas | null = null;
 let workingCtx: OffscreenCanvasRenderingContext2D | null = null;
-let postFxCanvas: OffscreenCanvas | null = null;
-let postFxCtx: OffscreenCanvasRenderingContext2D | null = null;
-let warpCanvas: OffscreenCanvas | null = null;
-let warpCtx: OffscreenCanvasRenderingContext2D | null = null;
+/** Generic 2-buffer ping-pong pool every layer's processor chain reads/writes through (migration
+ * phase 6) — replaces the old named `postFxCanvas`/`warpCanvas`, see `VisualizerEngine.ts`'s
+ * matching fields for the full rationale. */
+let bufferA: OffscreenCanvas | null = null;
+let bufferACtx: OffscreenCanvasRenderingContext2D | null = null;
+let bufferB: OffscreenCanvas | null = null;
+let bufferBCtx: OffscreenCanvasRenderingContext2D | null = null;
 let watermarkCanvas: OffscreenCanvas | null = null;
 let timelineMode = false;
 /** When true, the background fill is skipped so the canvas alpha channel can drive GIF transparency. */
@@ -221,7 +224,6 @@ const imageBitmapCache = new Map<string, ImageBitmap>();
 const gifFrameCache = new Map<string, GifFrameData>();
 const loadedFonts = new Set<string>();
 const loadedCharsByFamily = new Map<string, Set<string>>();
-const pulseCropCache = new Map<string, { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D; w: number; h: number }>();
 const layerPrevAudio = new Map<string, AudioData>();
 let globalPrevAudio: AudioData | null = null;
 
@@ -442,18 +444,16 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
     workingCtx.imageSmoothingQuality = 'high';
   }
   const wCtx = workingCtx!;
-  if (!postFxCanvas || postFxCanvas.width !== LW || postFxCanvas.height !== lh) {
-    postFxCanvas = new OffscreenCanvas(LW, lh);
-    postFxCtx = postFxCanvas.getContext('2d')!;
-    postFxCtx.imageSmoothingQuality = 'high';
+  if (!bufferA || bufferA.width !== LW || bufferA.height !== lh) {
+    bufferA = new OffscreenCanvas(LW, lh);
+    bufferACtx = bufferA.getContext('2d')!;
+    bufferACtx.imageSmoothingQuality = 'high';
   }
-  const fxCtx = postFxCtx!;
-  if (!warpCanvas || warpCanvas.width !== LW || warpCanvas.height !== lh) {
-    warpCanvas = new OffscreenCanvas(LW, lh);
-    warpCtx = warpCanvas.getContext('2d')!;
-    warpCtx.imageSmoothingQuality = 'high';
+  if (!bufferB || bufferB.width !== LW || bufferB.height !== lh) {
+    bufferB = new OffscreenCanvas(LW, lh);
+    bufferBCtx = bufferB.getContext('2d')!;
+    bufferBCtx.imageSmoothingQuality = 'high';
   }
-  const wrpCtx = warpCtx!;
 
   pruneStatefulEffectCache(statefulEffectCache, layers);
   pruneStatefulSpectrumCache(statefulSpectrumCache, layers);
@@ -495,105 +495,26 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
       layerPrevAudio.delete(layer.id);
     }
 
-    const postFxFilter = buildLayerPostFxFilter(layer);
-    const targetCtx = postFxFilter ? fxCtx : wCtx;
-    if (postFxFilter) {
-      targetCtx.clearRect(0, 0, LW, lh);
-    }
-    const warpActive = isLayerWarpActive(layer.warp);
-    const renderCtx = warpActive ? wrpCtx : targetCtx;
-    if (warpActive) {
-      renderCtx.clearRect(0, 0, LW, lh);
-    }
-
-    renderCtx.save();
-    if (!warpActive && !postFxFilter) {
-      renderCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-      renderCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
-    }
-    if (!warpActive) {
-      layerMotionProcessor.apply(renderCtx as unknown as Ctx2D, LW, lh, layerData, currentTimeSec, { layer });
-    }
-
-    const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
-    const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
-    const hasCrop = cl > 0 || cr > 0 || ct > 0 || cb > 0;
-    const pulseAfterWarp = !!(warpActive && layer.pulse && layer.layerType === 'image');
-    const pulseNeedsPrecomposite =
-      layer.layerType === 'image'
-        ? hasCrop || isImageClipMaskActive(layer)
-        : hasCrop;
-    const needsPulseCrop = !!(
-      layer.pulse
-      && !pulseAfterWarp
-      && pulseNeedsPrecomposite
-      && (layer.layerType === 'image' || layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined)
-    );
-    const usesBuiltinPulse =
-      layer.layerType === 'image'
-      || layer.layerType === 'text'
-      || layer.layerType === 'subtitles'
-      || layer.text !== undefined
-      || layer.layerType === 'shape';
-    const applyGenericPulse = !!(layer.pulse && !pulseAfterWarp && !needsPulseCrop && !usesBuiltinPulse);
     const textRenderLayer: Layer = layer.layerType === 'subtitles'
       ? { ...layer, text: resolveActiveSubtitleCueText(layer, currentTimeSec) ?? '' }
       : layer;
 
-    if (hasCrop && !needsPulseCrop) {
-      cropProcessor.apply(renderCtx as unknown as Ctx2D, LW, lh, layerData, currentTimeSec, { left: cl, right: cr, top: ct, bottom: cb });
-    }
-    if (applyGenericPulse) {
-      pulseProcessor.apply(renderCtx as unknown as Ctx2D, LW, lh, layerData, currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, enabled: true });
-    }
-
-    if (needsPulseCrop) {
-      const cropW = Math.max(1, Math.round((1 - cl - cr) * LW));
-      const cropH = Math.max(1, Math.round((1 - ct - cb) * lh));
-      let entry = pulseCropCache.get(layer.id);
-      if (!entry || entry.w !== cropW || entry.h !== cropH) {
-        const c = new OffscreenCanvas(cropW, cropH);
-        const cc = c.getContext('2d')!;
-        cc.imageSmoothingQuality = 'high';
-        entry = { canvas: c, ctx: cc, w: cropW, h: cropH };
-        pulseCropCache.set(layer.id, entry);
-      }
-      const cCtx = entry.ctx;
-      cCtx.clearRect(0, 0, cropW, cropH);
-      cCtx.save();
-      cCtx.translate(-cl * LW, -ct * lh);
-
-      if (layer.layerType === 'image') {
-        const bmp = imageBitmapCache.get(layer.id);
-        if (bmp) {
-          if (isImageClipMaskActive(layer)) {
-            applyImageShapeClip(
-              cCtx as unknown as Ctx2D,
-              layer,
-              LW,
-              lh,
-              layerData,
-              LW / 2 - cl * LW,
-              lh / 2 - ct * lh,
-            );
-          }
-          const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, LW, lh, layer.imageParams?.fit as 'contain' | 'cover' | 'fill' | 'none' | undefined);
-          const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
-          cCtx.drawImage(bmp, dx + px, dy + py, dw, dh);
-        }
-      } else {
-        drawText(cCtx as unknown as Ctx2D, textRenderLayer, LW, lh, null);
-      }
-      cCtx.restore();
-
-      pulseProcessor.apply(renderCtx as unknown as Ctx2D, LW, lh, layerData, currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, enabled: layer.pulse });
-      renderCtx.drawImage(entry.canvas, cl * LW, ct * lh);
-    } else if (layer.layerType === 'spectrum') {
+    // 1. Draw the generator into buffer A — see `VisualizerEngine.ts`'s matching comment
+    // (migration phase 6) for why this is always a fresh isolated buffer now, and why per-
+    // generator "builtin" pulse (old image/text handling) is gone in favor of the generic chain
+    // step below (every generator except shape, which keeps its own independent pulse).
+    let srcCanvas: OffscreenCanvas = bufferA!;
+    let srcCtx = bufferACtx!;
+    let dstCanvas: OffscreenCanvas = bufferB!;
+    let dstCtx = bufferBCtx!;
+    srcCtx.clearRect(0, 0, LW, lh);
+    srcCtx.save();
+    if (layer.layerType === 'spectrum') {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
         : getPalette(layer.palette ?? 'neon');
       renderSpectrum(
-        renderCtx as unknown as Ctx2D,
+        srcCtx as unknown as Ctx2D,
         layerData,
         LW,
         lh,
@@ -605,10 +526,10 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         globalCrossingDetectors,
       );
     } else if (layer.layerType === 'shape') {
-      drawShape(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData);
+      drawShape(srcCtx as unknown as Ctx2D, layer, LW, lh, layerData);
     } else if (layer.layerType === '3d') {
       const canvas3d = getTest3dCanvas(layer, LW, lh, layerData, currentTimeSec);
-      if (canvas3d) renderCtx.drawImage(canvas3d, 0, 0, LW, lh);
+      if (canvas3d) srcCtx.drawImage(canvas3d, 0, 0, LW, lh);
     } else if (layer.layerType === 'image') {
       const gifData = gifFrameCache.get(layer.id);
       const bmp = gifData
@@ -616,15 +537,14 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         : imageBitmapCache.get(layer.id);
       if (bmp) {
         if (isImageClipMaskActive(layer)) {
-          applyImageShapeClip(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData);
+          applyImageShapeClip(srcCtx as unknown as Ctx2D, layer, LW, lh, layerData);
         }
         const { dx, dy, dw, dh } = computeDrawRect(bmp.width, bmp.height, LW, lh, layer.imageParams?.fit as 'contain' | 'cover' | 'fill' | 'none' | undefined);
         const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
-        pulseProcessor.apply(renderCtx as unknown as Ctx2D, LW, lh, layerData, currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, enabled: pulseAfterWarp ? false : layer.pulse });
-        renderCtx.drawImage(bmp, dx + px, dy + py, dw, dh);
+        srcCtx.drawImage(bmp, dx + px, dy + py, dw, dh);
       }
     } else if (layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined) {
-      drawText(renderCtx as unknown as Ctx2D, textRenderLayer, LW, lh, layerData);
+      drawText(srcCtx as unknown as Ctx2D, textRenderLayer, LW, lh);
     } else {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
@@ -636,7 +556,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         { ...getEffectSpectrumCommonDefaults(effectName), ...layer.effectSpectrumCommon },
       );
       resolveEffectInstanceForDraw(statefulEffectCache, layer.id, effectName).draw(
-        renderCtx as unknown as Ctx2D,
+        srcCtx as unknown as Ctx2D,
         tunedData,
         LW,
         lh,
@@ -644,26 +564,46 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         effectParams,
       );
     }
+    srcCtx.restore();
 
-    renderCtx.restore();
+    // 2. Run this layer's processor chain — see `VisualizerEngine.ts`'s matching comment
+    // (migration phase 6) for the default order and why it replaces the old pulseAfterWarp/
+    // needsPulseCrop/usesBuiltinPulse special-casing.
+    const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
+    const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
+    const hasCrop = cl > 0 || cr > 0 || ct > 0 || cb > 0;
+    const warpActive = isLayerWarpActive(layer.warp);
+    const postFxFilter = buildLayerPostFxFilter(layer);
+    const pulseActive = !!layer.pulse && layer.layerType !== 'shape';
 
+    const runStep = (step: (input: CanvasImageSource, output: Ctx2D) => void) => {
+      dstCtx.clearRect(0, 0, LW, lh);
+      step(srcCanvas, dstCtx as unknown as Ctx2D);
+      const nc = srcCanvas, ncx = srcCtx;
+      srcCanvas = dstCanvas; srcCtx = dstCtx;
+      dstCanvas = nc; dstCtx = ncx;
+    };
+
+    if (hasCrop) {
+      runStep((input, output) => cropProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { left: cl, right: cr, top: ct, bottom: cb }));
+    }
+    if (pulseActive) {
+      runStep((input, output) => pulseProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, enabled: true }));
+    }
     if (warpActive) {
-      targetCtx.save();
-      if (!postFxFilter) {
-        targetCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-        targetCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
-      }
-      layerMotionProcessor.apply(targetCtx as unknown as Ctx2D, LW, lh, layerData, currentTimeSec, { layer });
-      if (pulseAfterWarp) {
-        pulseProcessor.apply(targetCtx as unknown as Ctx2D, LW, lh, layerData, currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, enabled: true });
-      }
-      warpProcessor.process(warpCanvas!, targetCtx as unknown as Ctx2D, LW, lh, layerData, currentTimeSec, { warp: layer.warp });
-      targetCtx.restore();
+      runStep((input, output) => warpProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { warp: layer.warp }));
+    }
+    runStep((input, output) => layerMotionProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { layer }));
+    if (postFxFilter) {
+      runStep((input, output) => postFxProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { postFx: layer.postFx }));
     }
 
-    if (postFxFilter) {
-      postFxProcessor.process(postFxCanvas!, wCtx as unknown as Ctx2D, LW, lh, layerData, currentTimeSec, { postFx: layer.postFx, opacity: layer.opacity, blendMode: layer.blendMode });
-    }
+    // 3. Composite the finished chain onto the working canvas.
+    wCtx.save();
+    wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
+    wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+    wCtx.drawImage(srcCanvas, 0, 0);
+    wCtx.restore();
   }
 
   ctx.save();
@@ -1031,9 +971,10 @@ async function runRender(msg: InitMsg): Promise<void> {
   useFakeAudio = !!msg.useFakeAudio;
   globalPrevAudio = null;
   layerPrevAudio.clear();
-  pulseCropCache.clear();
-  postFxCanvas = null;
-  postFxCtx = null;
+  bufferA = null;
+  bufferACtx = null;
+  bufferB = null;
+  bufferBCtx = null;
 
   if (showWatermark) prepareWatermark();
 

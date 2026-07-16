@@ -54,7 +54,7 @@ for (const [name, def] of Object.entries(SPECTRUM_REGISTRY)) {
 }
 
 const processorEntry = (
-  ctor: new () => WarpProcessor | PostFxProcessor,
+  ctor: new () => WarpProcessor | PostFxProcessor | LayerMotionProcessor | PulseProcessor | CropProcessor,
   icon: string,
   label: { en: string; ru: string },
 ): ModuleDefinition => ({
@@ -66,21 +66,8 @@ const processorEntry = (
   params: {},
 });
 
-const transformEntry = (
-  ctor: new () => LayerMotionProcessor | PulseProcessor | CropProcessor,
-  icon: string,
-  label: { en: string; ru: string },
-): ModuleDefinition => ({
-  kind: 'transform',
-  ctor,
-  icon,
-  label,
-  slot: 'processor',
-  params: {},
-});
-
 SHARED_MODULE_REGISTRY['processor:warp'] = processorEntry(WarpProcessor, 'grid', { en: 'Warp', ru: 'Деформация' });
 SHARED_MODULE_REGISTRY['processor:postFx'] = processorEntry(PostFxProcessor, 'sparkles', { en: 'Post FX', ru: 'Пост-эффекты' });
-SHARED_MODULE_REGISTRY['processor:layerMotion'] = transformEntry(LayerMotionProcessor, 'move', { en: 'Motion', ru: 'Движение' });
-SHARED_MODULE_REGISTRY['processor:pulse'] = transformEntry(PulseProcessor, 'activity', { en: 'Pulse', ru: 'Пульсация' });
-SHARED_MODULE_REGISTRY['processor:crop'] = transformEntry(CropProcessor, 'crop', { en: 'Crop', ru: 'Обрезка' });
+SHARED_MODULE_REGISTRY['processor:layerMotion'] = processorEntry(LayerMotionProcessor, 'move', { en: 'Motion', ru: 'Движение' });
+SHARED_MODULE_REGISTRY['processor:pulse'] = processorEntry(PulseProcessor, 'activity', { en: 'Pulse', ru: 'Пульсация' });
+SHARED_MODULE_REGISTRY['processor:crop'] = processorEntry(CropProcessor, 'crop', { en: 'Crop', ru: 'Обрезка' });

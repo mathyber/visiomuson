@@ -4,11 +4,12 @@ import type { Ctx2D } from '../../canvas.js';
 import type { AudioData } from '../../audioData.js';
 
 /**
- * Thin wrapper around `buildLayerPostFxFilter` (`../../renderUtils.ts`) plus the filter+opacity+
- * blendMode compositing block that already exists in both render paths. `input` is expected to be
- * the offscreen canvas the layer was rendered into while postFx-active (today's `postFxCanvas`).
- * Opacity/blendMode are folded into this step (not applied earlier) because today's orchestration
- * defers them here specifically when postFx is active — preserved as-is, not redesigned.
+ * Thin wrapper around `buildLayerPostFxFilter` (`../../renderUtils.ts`). Draws `input` into
+ * `output` with the CSS-style blur/brightness filter applied — always draws (even with no filter),
+ * unlike the pre-phase-6 version, since it's now one interchangeable step in `Layer.processors[]`
+ * rather than a special always-last stage. Opacity/blendMode moved out to the single "composite
+ * the finished chain onto the working canvas" step every layer goes through (phase 6) — no longer
+ * this processor's job specifically.
  */
 export class PostFxProcessor extends ProcessorModule {
   readonly name = 'postFx';
@@ -24,14 +25,8 @@ export class PostFxProcessor extends ProcessorModule {
   ): void {
     const postFx = (params?.postFx as LayerPostFxData['postFx'] | undefined) ?? undefined;
     const filter = buildLayerPostFxFilter({ postFx });
-    if (!filter) return;
-    const opacity = typeof params?.opacity === 'number' ? Math.max(0, Math.min(1, params.opacity)) : 1;
-    const blendMode = (params?.blendMode as string | undefined) ?? 'source-over';
-
     output.save();
-    output.globalAlpha = opacity;
-    output.globalCompositeOperation = blendMode;
-    output.filter = filter;
+    if (filter) output.filter = filter;
     output.drawImage(input, 0, 0);
     output.filter = 'none';
     output.restore();
