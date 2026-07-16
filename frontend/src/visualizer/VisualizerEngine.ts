@@ -14,7 +14,7 @@ import {
   renderSpectrum,
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, resolveTextFrame, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerActiveAtTime, resolveActiveSubtitleCueText } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, transformPoint, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, resolveTextFrame, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerActiveAtTime, resolveActiveSubtitleCueText } from '@shared/renderUtils.js';
 import { warpProcessor, postFxProcessor, layerMotionProcessor, transformProcessor, pulseProcessor, cropProcessor } from '@shared/modules/processors/index.js';
 import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
@@ -556,6 +556,14 @@ export class VisualizerEngine {
       // and writes `dstCanvas`, then the two swap — 2 buffers suffice for any chain length.
       const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
       const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
+      const chain = resolveProcessorChain(layer.processors);
+      // Pulse pivots on the crop rect's center as it currently sits in the buffer, tracked forward
+      // through any `transform` step that ran between Crop and Pulse (the common Crop→Transform→
+      // Pulse case), not Crop's raw pre-transform position or the plain buffer center. `layerMotion`/
+      // `warp` between them aren't tracked (motion is time-varying, warp is non-linear — not worth
+      // the complexity here), so the pivot can still be slightly off if either sits between Crop and
+      // Pulse in the chain.
+      let pulsePivotX = LW / 2, pulsePivotY = lh / 2;
 
       const runStep = (step: (input: CanvasImageSource, output: Ctx2D) => void) => {
         dstCtx.clearRect(0, 0, LW, lh);
@@ -568,17 +576,22 @@ export class VisualizerEngine {
       const runProcessorStep = (type: LayerProcessorType) => {
         switch (type) {
           case 'crop':
+            pulsePivotX = ((cl + (1 - cr)) / 2) * LW;
+            pulsePivotY = ((ct + (1 - cb)) / 2) * lh;
             runStep((input, output) => cropProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { left: cl, right: cr, top: ct, bottom: cb }));
             break;
           case 'pulse':
-            runStep((input, output) => pulseProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3 }));
+            runStep((input, output) => pulseProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, pivot: { x: pulsePivotX, y: pulsePivotY } }));
             break;
           case 'warp':
             runStep((input, output) => warpProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { warp: layer.warp }));
             break;
-          case 'transform':
+          case 'transform': {
+            const t = { ...DEFAULT_TRANSFORM, ...(layer.transform ?? {}) };
+            ({ x: pulsePivotX, y: pulsePivotY } = transformPoint(pulsePivotX, pulsePivotY, t, LW, lh));
             runStep((input, output) => transformProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { layer }));
             break;
+          }
           case 'layerMotion':
             runStep((input, output) => layerMotionProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { layer }));
             break;
@@ -588,7 +601,7 @@ export class VisualizerEngine {
         }
       };
 
-      for (const type of resolveProcessorChain(layer.processors)) {
+      for (const type of chain) {
         runProcessorStep(type);
       }
 
@@ -611,6 +624,9 @@ export class VisualizerEngine {
     const gcl = this.globalProcessing.cropLeft ?? 0, gcr = this.globalProcessing.cropRight ?? 0;
     const gct = this.globalProcessing.cropTop ?? 0, gcb = this.globalProcessing.cropBottom ?? 0;
     const globalChain = resolveProcessorChain(this.globalProcessing.processors);
+    // See the per-layer loop's matching comment: tracks the crop rect's center forward through any
+    // `transform` step before Pulse, instead of pivoting on the raw pre-transform position.
+    let globalPulsePivotX = LW / 2, globalPulsePivotY = lh / 2;
 
     let sceneCanvas: OffscreenCanvas = this.workingCanvas;
     if (globalChain.length > 0) {
@@ -638,15 +654,18 @@ export class VisualizerEngine {
       for (const type of globalChain) {
         switch (type) {
           case 'crop':
+            globalPulsePivotX = ((gcl + (1 - gcr)) / 2) * LW;
+            globalPulsePivotY = ((gct + (1 - gcb)) / 2) * lh;
             runGlobalStep((input, output) => cropProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { left: gcl, right: gcr, top: gct, bottom: gcb }));
             break;
           case 'pulse':
-            runGlobalStep((input, output) => pulseProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { intensity: this.globalProcessing.pulseIntensity ?? 0.3 }));
+            runGlobalStep((input, output) => pulseProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { intensity: this.globalProcessing.pulseIntensity ?? 0.3, pivot: { x: globalPulsePivotX, y: globalPulsePivotY } }));
             break;
           case 'warp':
             runGlobalStep((input, output) => warpProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { warp: this.globalProcessing.warp }));
             break;
           case 'transform':
+            ({ x: globalPulsePivotX, y: globalPulsePivotY } = transformPoint(globalPulsePivotX, globalPulsePivotY, this.globalTransform, LW, lh));
             runGlobalStep((input, output) => transformProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { layer: { transform: this.globalTransform } }));
             break;
           case 'layerMotion':

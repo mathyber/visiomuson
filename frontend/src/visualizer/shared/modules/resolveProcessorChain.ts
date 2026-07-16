@@ -12,3 +12,21 @@ export function resolveProcessorChain(
 ): LayerProcessorType[] {
   return (processors ?? []).filter(p => p.enabled).map(p => p.type);
 }
+
+/**
+ * Ensures a specific processor type is enabled, without disturbing the rest of the chain — for
+ * on-canvas interactions (e.g. LayerOverlay's move/scale/rotate/crop handles) that implicitly edit
+ * a processor's underlying values (`transform`, `cropLeft` etc.) and need that step actually in the
+ * chain for the edit to have a visible effect, since nothing runs by default. No-ops (returns the
+ * same reference) if already enabled. `id: type` mirrors the chain UI's own add convention.
+ */
+export function ensureProcessorEnabled(
+  processors: LayerProcessorInstance[] | undefined,
+  type: LayerProcessorType,
+): LayerProcessorInstance[] | undefined {
+  const list = processors ?? [];
+  const existing = list.find(p => p.type === type);
+  if (existing?.enabled) return processors;
+  if (existing) return list.map(p => p.type === type ? { ...p, enabled: true } : p);
+  return [...list, { id: type, type, enabled: true }];
+}

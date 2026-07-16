@@ -19,6 +19,7 @@ import {
   pickBestSnapFromPositions,
   textFrameBoundsOverlay,
 } from './layerOverlaySnap.js';
+import { ensureProcessorEnabled } from '@shared/modules/resolveProcessorChain.js';
 
 type ImageClipResizeMode = 'br' | 'tl' | 'tr' | 'bl' | 'e' | 'w' | 'n' | 's';
 
@@ -113,6 +114,7 @@ export default function LayerOverlay({
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    onLayerChange({ processors: ensureProcessorEnabled(layer.processors, 'transform') });
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
     const startX = e.clientX;
@@ -177,12 +179,13 @@ export default function LayerOverlay({
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onUp);
-  }, [allLayers, layer, tr.offsetX, tr.offsetY, tr.mirrorX, tr.mirrorY, canvasSize.width, canvasSize.height, elW, elH, cropL, cropT, cropW, cropH, cropCenterLocalX, cropCenterLocalY, scaleF, LW, lh, onTransformChange]);
+  }, [allLayers, layer, tr.offsetX, tr.offsetY, tr.mirrorX, tr.mirrorY, canvasSize.width, canvasSize.height, elW, elH, cropL, cropT, cropW, cropH, cropCenterLocalX, cropCenterLocalY, scaleF, LW, lh, onTransformChange, onLayerChange]);
 
   const handleCropPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>, side: 'left' | 'right' | 'top' | 'bottom') => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    onLayerChange({ processors: ensureProcessorEnabled(layer.processors, 'crop') });
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
     const startX = e.clientX;
@@ -216,12 +219,13 @@ export default function LayerOverlay({
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onUp);
-  }, [cl, cr, ct, cb, elW, elH, displayRotation, mirrorSignX, mirrorSignY, onLayerChange]);
+  }, [cl, cr, ct, cb, elW, elH, displayRotation, mirrorSignX, mirrorSignY, onLayerChange, layer]);
 
   const handleScaleCornerPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>, hSide: 'left' | 'right', vSide: 'top' | 'bottom') => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    onLayerChange({ processors: ensureProcessorEnabled(layer.processors, 'transform') });
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
     const startX = e.clientX;
@@ -267,12 +271,13 @@ export default function LayerOverlay({
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onUp);
-  }, [tr.scaleX, tr.scaleY, displayRotation, elW, elH, mirrorSignX, mirrorSignY, onTransformChange]);
+  }, [tr.scaleX, tr.scaleY, displayRotation, elW, elH, mirrorSignX, mirrorSignY, onTransformChange, layer, onLayerChange]);
 
   const handleRotatePointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
+    onLayerChange({ processors: ensureProcessorEnabled(layer.processors, 'transform') });
     const el = e.currentTarget;
     el.setPointerCapture(e.pointerId);
     const rect = cropBoxRef.current?.getBoundingClientRect();
@@ -295,7 +300,7 @@ export default function LayerOverlay({
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
     el.addEventListener('pointercancel', onUp);
-  }, [tr.rotation, onTransformChange]);
+  }, [tr.rotation, onTransformChange, layer, onLayerChange]);
 
   const handleCropReset = useCallback((e: React.MouseEvent) => {
     e.preventDefault();

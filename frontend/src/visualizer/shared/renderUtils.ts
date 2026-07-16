@@ -854,6 +854,26 @@ export function applyTransform(c: Ctx2D, t: TransformData, w: number, h: number,
   c.translate(-srcW / 2, -srcH / 2);
 }
 
+/** Maps a single point through the same `w×h` same-size transform `applyTransform` applies to a
+ * whole canvas — used to track where a reference point (e.g. a crop rect's center) ends up after a
+ * later `transform`/`layerMotion` chain step runs on top of it, so a step further down the chain
+ * (Pulse) can pivot on that point's *current* buffer position instead of its pre-transform one. */
+export function transformPoint(px: number, py: number, t: TransformData, w: number, h: number): { x: number; y: number } {
+  const { rotation, mirrorX, mirrorY, offsetX, offsetY, scale, scaleX, scaleY } = t;
+  const ox = (offsetX / 100) * (w / 2);
+  const oy = (offsetY / 100) * (h / 2);
+  const sx = scale * scaleX * (mirrorX ? -1 : 1);
+  const sy = scale * scaleY * (mirrorY ? -1 : 1);
+  const rot = (rotation * Math.PI) / 180;
+  const cos = Math.cos(rot), sin = Math.sin(rot);
+  const lx = (px - w / 2) * sx;
+  const ly = (py - h / 2) * sy;
+  return {
+    x: w / 2 + ox + (lx * cos - ly * sin),
+    y: h / 2 + oy + (lx * sin + ly * cos),
+  };
+}
+
 function lerpPoint(a: LayerWarpPoint, b: LayerWarpPoint, t: number): LayerWarpPoint {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
 }
