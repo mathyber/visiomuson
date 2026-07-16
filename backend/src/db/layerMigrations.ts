@@ -82,6 +82,27 @@ function migrateToV2(layerIn: AnyLayer): AnyLayer {
   return layer;
 }
 
+/** v2 → v3: the fused `layerMotion` processor step splits into independent `transform` +
+ * `layerMotion` steps (Transform/Motion split). Only matters for layers whose `processors[]` was
+ * already persisted (i.e. someone had opened the reorder UI, ModuleChainList.tsx, before this
+ * split shipped) — a fresh/untouched layer has no `processors[]` and just picks up the new
+ * default order for free. For an already-persisted array, insert `transform` (enabled: true,
+ * matching "always ran" — same as `layerMotion` itself always being enabled by default) directly
+ * before its `layerMotion` entry, preserving that layer's exact custom order otherwise. No-op if
+ * `transform` is already present (idempotent) or `layerMotion` isn't in the array at all. */
+function migrateToV3(layerIn: AnyLayer): AnyLayer {
+  const layer: AnyLayer = { ...layerIn };
+  const processors = layer.processors;
+  if (!Array.isArray(processors) || processors.length === 0) return layer;
+  const hasTransform = processors.some(p => (p as AnyLayer)?.type === 'transform');
+  const motionIndex = processors.findIndex(p => (p as AnyLayer)?.type === 'layerMotion');
+  if (hasTransform || motionIndex === -1) return layer;
+  const next = [...processors];
+  next.splice(motionIndex, 0, { id: 'transform', type: 'transform', enabled: true });
+  layer.processors = next;
+  return layer;
+}
+
 interface MigrationStep {
   toVersion: number;
   apply: (layer: AnyLayer) => AnyLayer;
@@ -91,6 +112,7 @@ interface MigrationStep {
 const STEPS: MigrationStep[] = [
   { toVersion: 1, apply: migrateToV1 },
   { toVersion: 2, apply: migrateToV2 },
+  { toVersion: 3, apply: migrateToV3 },
 ];
 
 export const CURRENT_LAYER_SCHEMA_VERSION = STEPS[STEPS.length - 1]?.toVersion ?? 0;

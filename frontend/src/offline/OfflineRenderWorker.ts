@@ -55,7 +55,7 @@ import {
   resolveActiveSubtitleCueText,
   scaleAudioData,
 } from '@shared/renderUtils.js';
-import { warpProcessor, postFxProcessor, layerMotionProcessor, pulseProcessor, cropProcessor } from '@shared/modules/processors/index.js';
+import { warpProcessor, postFxProcessor, layerMotionProcessor, transformProcessor, pulseProcessor, cropProcessor } from '@shared/modules/processors/index.js';
 import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import type { Ctx2D } from '@shared/canvas.js';
@@ -598,6 +598,9 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
           break;
         case 'warp':
           runStep((input, output) => warpProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { warp: layer.warp }));
+          break;
+        case 'transform':
+          runStep((input, output) => transformProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { layer }));
           break;
         case 'layerMotion':
           runStep((input, output) => layerMotionProcessor.process(input, output, LW, lh, layerData, currentTimeSec, { layer }));

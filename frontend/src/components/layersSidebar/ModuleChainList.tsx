@@ -18,12 +18,13 @@ interface Props {
 }
 
 /**
- * The fixed post-stack (crop/pulse/warp/motion/postFx) as a reorderable chain — migration phase
- * 6b. Reuses each step's existing detail controls unchanged (`WarpSidebarSection`, `CropSidebarSection`,
- * `TransformSidebarSection`, plus the pulse/postFx bodies that used to live inline in the old fixed
- * `layerAnimation`/`layerPostFx` sections); this component only adds ordering + bypass around them.
- * Reorder is up/down buttons only (no drag-and-drop) and there's no `mix` slider yet — both
- * explicitly deferred by the user for this phase.
+ * The fixed post-stack (crop/pulse/warp/transform/motion/postFx) as a reorderable chain —
+ * migration phase 6b, later split into independent Transform/Motion steps. Reuses each step's
+ * existing detail controls unchanged (`WarpSidebarSection`, `CropSidebarSection`,
+ * `TransformSidebarSection`, plus the pulse/motion/postFx bodies that used to live inline in the
+ * old fixed `layerAnimation`/`layerPostFx` sections); this component only adds ordering + bypass
+ * around them. Reorder is up/down buttons only (no drag-and-drop) and there's no `mix` slider yet
+ * — both explicitly deferred by the user for phase 6b.
  */
 export default function ModuleChainList({ activeLayer, onLayerChange }: Props) {
   const isShape = resolveGeneratorType(activeLayer) === 'shape';
@@ -135,6 +136,14 @@ function StepBody({ type, activeLayer, onLayerChange }: {
           onChange={(patch) => onLayerChange(activeLayer.id, { warp: patch })}
         />
       );
+    case 'transform':
+      return (
+        <TransformSidebarSection
+          transform={{ ...DEFAULT_TRANSFORM, ...(activeLayer.transform ?? {}) } as EffectTransform}
+          onChange={(patch) => onLayerChange(activeLayer.id, { transform: { ...patch } })}
+          label='layerTransform'
+        />
+      );
     case 'layerMotion':
       return <MotionStepBody activeLayer={activeLayer} onLayerChange={onLayerChange} />;
     case 'postFx':
@@ -176,7 +185,6 @@ function MotionStepBody({ activeLayer, onLayerChange }: {
 }) {
   const { t } = useT();
   return (
-    <>
       <SidebarSection title={t('layerMotion')}>
         <LabeledToggle
           label={t('layerSpin')}
@@ -323,13 +331,6 @@ function MotionStepBody({ activeLayer, onLayerChange }: {
           </>
         )}
       </SidebarSection>
-
-      <TransformSidebarSection
-        transform={{ ...DEFAULT_TRANSFORM, ...(activeLayer.transform ?? {}) } as EffectTransform}
-        onChange={(patch) => onLayerChange(activeLayer.id, { transform: { ...patch } })}
-        label='layerTransform'
-      />
-    </>
   );
 }
 

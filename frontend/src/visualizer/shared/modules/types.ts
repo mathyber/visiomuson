@@ -126,11 +126,12 @@ export type ModuleDefinition =
   | (ModuleDefinitionCommon & { kind: 'scene'; ctor: unknown });
 
 /**
- * The 5 steps of the fixed post-stack, in their classic default order — migration phase 6b.
+ * The 6 steps of the fixed post-stack, in their classic default order — migration phase 6b
+ * (`transform`/`layerMotion` were originally one fused `layerMotion` step, later split).
  * Defined here (not in `api/client.ts`) so `resolveProcessorChain.ts` and the rest of `shared/`
  * can reference it without importing the frontend-only `Layer` type; `client.ts` re-exports it.
  */
-export const LAYER_PROCESSOR_TYPES = ['crop', 'pulse', 'warp', 'layerMotion', 'postFx'] as const;
+export const LAYER_PROCESSOR_TYPES = ['crop', 'pulse', 'warp', 'transform', 'layerMotion', 'postFx'] as const;
 export type LayerProcessorType = typeof LAYER_PROCESSOR_TYPES[number];
 
 export interface LayerProcessorInstance {

@@ -15,7 +15,7 @@ import {
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
 import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, resolveTextFrame, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerWarpActive, isLayerActiveAtTime, resolveActiveSubtitleCueText } from '@shared/renderUtils.js';
-import { warpProcessor, postFxProcessor, layerMotionProcessor, pulseProcessor, cropProcessor } from '@shared/modules/processors/index.js';
+import { warpProcessor, postFxProcessor, layerMotionProcessor, transformProcessor, pulseProcessor, cropProcessor } from '@shared/modules/processors/index.js';
 import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import type { Ctx2D } from '@shared/canvas.js';
@@ -571,6 +571,9 @@ export class VisualizerEngine {
             break;
           case 'warp':
             runStep((input, output) => warpProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { warp: layer.warp }));
+            break;
+          case 'transform':
+            runStep((input, output) => transformProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { layer }));
             break;
           case 'layerMotion':
             runStep((input, output) => layerMotionProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { layer }));

@@ -510,16 +510,18 @@ export interface Layer {
   };
   warp?: LayerWarpData;
   /**
-   * Order + bypass for the fixed post-stack (crop/pulse/warp/motion/postFx), migration phase 6b.
-   * Undefined/empty = classic fixed order, auto-enabled from whether crop/pulse/warp/postFx are
-   * actually configured (today's behavior, unchanged). Once set (user reordered/toggled in the
+   * Order + bypass for the fixed post-stack (crop/pulse/warp/transform/layerMotion/postFx),
+   * migration phase 6b. Undefined/empty = classic fixed order, auto-enabled from whether
+   * crop/pulse/warp/postFx are actually configured (today's behavior, unchanged; transform and
+   * layerMotion always run, like before their split). Once set (user reordered/toggled in the
    * UI), it fully takes over: only the steps with `enabled: true` run, in this array's order —
    * a step whose underlying values are unconfigured just runs as a harmless no-op (e.g. `crop`
    * enabled with no crop edges set draws through unchanged).
    *
-   * The step's own parameters (`cropLeft`/`warp`/`pulseIntensity`/`postFx`/spin+swing+sway+panZoom)
-   * still live on their existing `Layer` fields, not here — this array is purely order + bypass,
-   * not a full per-instance params bag (that's `Layer.modules[]`, migration phase 7).
+   * The step's own parameters (`cropLeft`/`warp`/`pulseIntensity`/`postFx`/`transform`/
+   * spin+swing+sway+panZoom) still live on their existing `Layer` fields, not here — this array
+   * is purely order + bypass, not a full per-instance params bag. Deliberately kept as its own
+   * field rather than folded into `Layer.modules[]` — see `modules`'s own doc comment below.
    */
   processors?: LayerProcessorInstance[];
   visible?: boolean;

@@ -29,10 +29,10 @@ touch `VisualizerEngine.ts` or `OfflineRenderWorker.ts` for this.
 [ ] frontend/src/i18n/index.tsx - EN + RU labels, if user-facing
 ```
 
-### Case B — a new processor step (crop/pulse/warp/motion/postFx are the fixed v1 set)
+### Case B — a new processor step (crop/pulse/warp/transform/layerMotion/postFx are the fixed v1 set)
 
 Processors are dispatched via a fixed switch (`LAYER_PROCESSOR_TYPES`), not a generic registry
-loop — adding a 6th one is a real multi-file change, not a doc exercise:
+loop — adding a 7th one is a real multi-file change, not a doc exercise:
 
 ```text
 [ ] frontend/src/api/client.ts                              - add to LAYER_PROCESSOR_TYPES
@@ -41,6 +41,10 @@ loop — adding a 6th one is a real multi-file change, not a doc exercise:
 [ ] VisualizerEngine.ts + OfflineRenderWorker.ts             - add the case to runProcessorStep
 [ ] frontend/src/components/layersSidebar/ModuleChainList.tsx - new chain-item body
 [ ] frontend/src/i18n/index.tsx                              - EN + RU labels
+[ ] backend/src/db/layerMigrations.ts                        - only if splitting/renaming an
+    EXISTING type (like the transform/motion split did) — a new type appended to the fixed
+    default order needs no migration, since untouched layers have no `processors[]` yet and pick
+    up new defaults for free; only *already-persisted* `processors[]` arrays need a migration step
 ```
 
 ### Case C — a new generator type (an 8th one, alongside effect/spectrum/shape/text/image/subtitles/3d)
@@ -111,8 +115,8 @@ which the backend has no reason to load even hypothetically (unlike the 2D path 
 ## Adding a processor module
 
 See Case B above for the file checklist. Unlike 3D/effect/spectrum, processors aren't picked up
-automatically by a registry — `LAYER_PROCESSOR_TYPES` is a fixed 5-item tuple
-(`crop`/`pulse`/`warp`/`layerMotion`/`postFx`) and both render engines dispatch to them via an
+automatically by a registry — `LAYER_PROCESSOR_TYPES` is a fixed 6-item tuple
+(`crop`/`pulse`/`warp`/`transform`/`layerMotion`/`postFx`) and both render engines dispatch to them via an
 explicit `switch` in `runProcessorStep`, not a generic lookup. A `ProcessorModule` implementation
 (`frontend/src/visualizer/shared/modules/processors/*.ts`) is buffer-in/buffer-out:
 `process(input: CanvasImageSource, output: Ctx2D, width, height, data, timeSec, params?)` — a

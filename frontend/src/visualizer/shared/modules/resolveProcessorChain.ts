@@ -7,7 +7,9 @@ import type { LayerProcessorInstance, LayerProcessorType } from './types.js';
  * are configured (an enabled step with no-op values just draws through unchanged — cheap, correct,
  * simpler than trying to keep two "is this active" concepts in sync). Undefined/empty falls back to
  * the classic fixed order, auto-enabled from whether each step's values are actually configured —
- * today's exact behavior, unchanged for every layer that hasn't been touched.
+ * today's exact behavior, unchanged for every layer that hasn't been touched. `transform`/
+ * `layerMotion` are the split-out manual-transform/motion steps (Transform/Motion split) — both
+ * always run by default, same as their fused predecessor always did.
  */
 export function resolveProcessorChain(
   processors: LayerProcessorInstance[] | undefined,
@@ -20,6 +22,10 @@ export function resolveProcessorChain(
   if (autoActive.hasCrop) chain.push('crop');
   if (autoActive.pulseActive) chain.push('pulse');
   if (autoActive.warpActive) chain.push('warp');
+  // Transform then Motion (Transform/Motion split) — always run, same as the old fused
+  // "layerMotion" step always ran; adjacent by default so the common case (only one of
+  // manual-transform/motion actually configured) renders identically to before the split.
+  chain.push('transform');
   chain.push('layerMotion');
   if (autoActive.postFxActive) chain.push('postFx');
   return chain;
@@ -34,10 +40,11 @@ export function defaultProcessorInstances(
     crop: autoActive.hasCrop,
     pulse: autoActive.pulseActive,
     warp: autoActive.warpActive,
+    transform: true,
     layerMotion: true,
     postFx: autoActive.postFxActive,
   };
-  return (['crop', 'pulse', 'warp', 'layerMotion', 'postFx'] as const).map(type => ({
+  return (['crop', 'pulse', 'warp', 'transform', 'layerMotion', 'postFx'] as const).map(type => ({
     id: type,
     type,
     enabled: enabledByType[type],

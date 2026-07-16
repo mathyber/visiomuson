@@ -425,7 +425,20 @@ export function computeLayerPanZoom(
   };
 }
 
-/** Per-layer transform including time-based spin, sway and pan/zoom; `audioTimeSec` is timeline / playback time in seconds. */
+/**
+ * Per-layer transform including time-based spin, sway and pan/zoom (manual transform + motion
+ * combined into ONE matrix); `audioTimeSec` is timeline / playback time in seconds.
+ *
+ * Only used by the simplified third render path (`LayerRealThumbnail.tsx`'s live thumbnail,
+ * `VisualizerEngine.ts`'s project-thumbnail loop) — the main preview/export pipeline uses
+ * `applyManualLayerTransform`/`applyMotionOnlyTransform` below as two independent, reorderable
+ * processor steps (`TransformProcessor`/`LayerMotionProcessor`, migration: Transform/Motion split).
+ * Combining manual transform + motion into one matrix here is NOT pixel-identical to running them
+ * as two sequential buffer transforms when both a nonzero manual offset AND active spin/swing/
+ * panZoom-scale are present (the manual offset ends up rotated/scaled by the motion transform in
+ * the sequential case, since rotating/scaling a translation is not the same as just adding
+ * offsets) — an accepted, disclosed trade-off for true chain reorderability, not a bug.
+ */
 export function applyLayerTransform(
   c: Ctx2D,
   layer: LayerWithSpinAndTransform,
@@ -444,6 +457,38 @@ export function applyLayerTransform(
     offsetX: t.offsetX + sway.x + panZoom.offsetXPercent,
     offsetY: t.offsetY + sway.y + panZoom.offsetYPercent,
     scale: t.scale * panZoom.scale,
+  }, w, h);
+}
+
+/** Manual transform only (offset/scale/rotation/mirror) — the `TransformProcessor` chain step. */
+export function applyManualLayerTransform(
+  c: Ctx2D,
+  layer: Pick<LayerWithSpinAndTransform, 'transform'>,
+  w: number,
+  h: number,
+): void {
+  const t = { ...DEFAULT_TRANSFORM_DATA, ...(layer.transform ?? {}) };
+  applyTransform(c, t, w, h);
+}
+
+/** Spin + swing + sway + panZoom only, no manual transform — the `LayerMotionProcessor` chain step. */
+export function applyMotionOnlyTransform(
+  c: Ctx2D,
+  layer: LayerWithSpinAndTransform,
+  w: number,
+  h: number,
+  audioTimeSec: number,
+): void {
+  const spinDeg = computeLayerSpinRotationDeg(layer, audioTimeSec);
+  const swingDeg = computeLayerSwingRotationDeg(layer, audioTimeSec);
+  const sway = computeLayerSwayOffset(layer, audioTimeSec);
+  const panZoom = computeLayerPanZoom(layer, audioTimeSec);
+  applyTransform(c, {
+    ...DEFAULT_TRANSFORM_DATA,
+    rotation: spinDeg + swingDeg,
+    offsetX: sway.x + panZoom.offsetXPercent,
+    offsetY: sway.y + panZoom.offsetYPercent,
+    scale: panZoom.scale,
   }, w, h);
 }
 
