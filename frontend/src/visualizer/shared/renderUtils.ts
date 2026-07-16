@@ -146,30 +146,18 @@ const TEXT_LINE_HEIGHT_MAX = 3;
 const DEFAULT_TEXT_LINE_HEIGHT = 1.25;
 
 export function resolveTextLineHeight(layer: TextLayerData): number {
-  const v = layer.textLineHeight;
+  const v = layer.textParams?.textLineHeight;
   if (typeof v !== 'number' || !Number.isFinite(v)) return DEFAULT_TEXT_LINE_HEIGHT;
   return Math.max(TEXT_LINE_HEIGHT_MIN, Math.min(TEXT_LINE_HEIGHT_MAX, v));
 }
 
-/** Fields used by drawText — structural subset of any Layer type. */
+/** Fields used by drawText — structural subset of any Layer type. `textParams` (font/color/
+ * decoration/alignment/stroke) is shared by `text` and `subtitles` layers alike — see
+ * `./textSchema.ts` for why it's a flat bag here rather than a typed shape. */
 export interface TextLayerData {
   text?: string;
-  fontFamily?: string;
-  fontSize?: number;
-  fontWeight?: 'normal' | 'bold';
-  fontStyle?: 'normal' | 'italic';
-  textColor?: string;
-  textDecoration?: 'none' | 'underline' | 'line-through';
-  textStrokeEnabled?: boolean;
-  textStrokeColor?: string;
-  textStrokeOpacity?: number;
-  textStrokeWidth?: number;
-  textAlign?: 'left' | 'center' | 'right';
-  /** Line height as multiple of font size (1 = tight, 1.25 = default, up to ~3). */
-  textLineHeight?: number;
+  textParams?: Record<string, unknown>;
   textFrame?: TextFrame;
-  pulse?: boolean;
-  pulseIntensity?: number;
 }
 
 export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'polygon' | 'heart' | 'star';
@@ -437,7 +425,20 @@ export function computeLayerPanZoom(
   };
 }
 
-/** Per-layer transform including time-based spin, sway and pan/zoom; `audioTimeSec` is timeline / playback time in seconds. */
+/**
+ * Per-layer transform including time-based spin, sway and pan/zoom (manual transform + motion
+ * combined into ONE matrix); `audioTimeSec` is timeline / playback time in seconds.
+ *
+ * Only used by the simplified third render path (`LayerRealThumbnail.tsx`'s live thumbnail,
+ * `VisualizerEngine.ts`'s project-thumbnail loop) — the main preview/export pipeline uses
+ * `applyManualLayerTransform`/`applyMotionOnlyTransform` below as two independent, reorderable
+ * processor steps (`TransformProcessor`/`LayerMotionProcessor`, migration: Transform/Motion split).
+ * Combining manual transform + motion into one matrix here is NOT pixel-identical to running them
+ * as two sequential buffer transforms when both a nonzero manual offset AND active spin/swing/
+ * panZoom-scale are present (the manual offset ends up rotated/scaled by the motion transform in
+ * the sequential case, since rotating/scaling a translation is not the same as just adding
+ * offsets) — an accepted, disclosed trade-off for true chain reorderability, not a bug.
+ */
 export function applyLayerTransform(
   c: Ctx2D,
   layer: LayerWithSpinAndTransform,
@@ -456,6 +457,38 @@ export function applyLayerTransform(
     offsetX: t.offsetX + sway.x + panZoom.offsetXPercent,
     offsetY: t.offsetY + sway.y + panZoom.offsetYPercent,
     scale: t.scale * panZoom.scale,
+  }, w, h);
+}
+
+/** Manual transform only (offset/scale/rotation/mirror) — the `TransformProcessor` chain step. */
+export function applyManualLayerTransform(
+  c: Ctx2D,
+  layer: Pick<LayerWithSpinAndTransform, 'transform'>,
+  w: number,
+  h: number,
+): void {
+  const t = { ...DEFAULT_TRANSFORM_DATA, ...(layer.transform ?? {}) };
+  applyTransform(c, t, w, h);
+}
+
+/** Spin + swing + sway + panZoom only, no manual transform — the `LayerMotionProcessor` chain step. */
+export function applyMotionOnlyTransform(
+  c: Ctx2D,
+  layer: LayerWithSpinAndTransform,
+  w: number,
+  h: number,
+  audioTimeSec: number,
+): void {
+  const spinDeg = computeLayerSpinRotationDeg(layer, audioTimeSec);
+  const swingDeg = computeLayerSwingRotationDeg(layer, audioTimeSec);
+  const sway = computeLayerSwayOffset(layer, audioTimeSec);
+  const panZoom = computeLayerPanZoom(layer, audioTimeSec);
+  applyTransform(c, {
+    ...DEFAULT_TRANSFORM_DATA,
+    rotation: spinDeg + swingDeg,
+    offsetX: sway.x + panZoom.offsetXPercent,
+    offsetY: sway.y + panZoom.offsetYPercent,
+    scale: panZoom.scale,
   }, w, h);
 }
 
@@ -821,6 +854,26 @@ export function applyTransform(c: Ctx2D, t: TransformData, w: number, h: number,
   c.translate(-srcW / 2, -srcH / 2);
 }
 
+/** Maps a single point through the same `w×h` same-size transform `applyTransform` applies to a
+ * whole canvas — used to track where a reference point (e.g. a crop rect's center) ends up after a
+ * later `transform`/`layerMotion` chain step runs on top of it, so a step further down the chain
+ * (Pulse) can pivot on that point's *current* buffer position instead of its pre-transform one. */
+export function transformPoint(px: number, py: number, t: TransformData, w: number, h: number): { x: number; y: number } {
+  const { rotation, mirrorX, mirrorY, offsetX, offsetY, scale, scaleX, scaleY } = t;
+  const ox = (offsetX / 100) * (w / 2);
+  const oy = (offsetY / 100) * (h / 2);
+  const sx = scale * scaleX * (mirrorX ? -1 : 1);
+  const sy = scale * scaleY * (mirrorY ? -1 : 1);
+  const rot = (rotation * Math.PI) / 180;
+  const cos = Math.cos(rot), sin = Math.sin(rot);
+  const lx = (px - w / 2) * sx;
+  const ly = (py - h / 2) * sy;
+  return {
+    x: w / 2 + ox + (lx * cos - ly * sin),
+    y: h / 2 + oy + (lx * sin + ly * cos),
+  };
+}
+
 function lerpPoint(a: LayerWarpPoint, b: LayerWarpPoint, t: number): LayerWarpPoint {
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
 }
@@ -1136,39 +1189,39 @@ function drawLineWithRuns(
 }
 
 /**
- * Render a text layer into any compatible 2D canvas context.
- * When `audioData` is null (e.g. for static cache rendering) pulse is disabled.
+ * Render a text layer into any compatible 2D canvas context. Pulse is no longer this function's
+ * concern (migration phase 6) — it's the generic `PulseProcessor` chain step, applied to whatever
+ * buffer this drew into, same as every other generator except shape.
  */
 export function drawText(
   c: Ctx2D,
   layer: TextLayerData,
   w: number,
   h: number,
-  audioData: AudioData | null,
 ): void {
   const text = layer.text ?? '';
   if (!text) return;
+
+  const p = layer.textParams ?? {};
 
   const tf = resolveTextFrame(layer.textFrame);
   const fx = tf.x * w;
   const fy = tf.y * h;
   const fw = tf.w * w;
   const fh = tf.h * h;
-  const pulseCx = fx + fw / 2;
-  const pulseCy = fy + fh / 2;
 
   const unit = Math.min(w, h) / 1080;
-  const fontSize = Math.round((layer.fontSize ?? 64) * unit);
-  const fontFamily = resolveRenderableFontFamily(layer.fontFamily);
+  const fontSize = Math.round((typeof p.fontSize === 'number' ? p.fontSize : 64) * unit);
+  const fontFamily = resolveRenderableFontFamily(p.fontFamily as string | undefined);
   const fontParts: string[] = [];
-  if (layer.fontStyle === 'italic') fontParts.push('italic');
-  if (layer.fontWeight === 'bold') fontParts.push('bold');
+  if (p.fontStyle === 'italic') fontParts.push('italic');
+  if (p.fontWeight === 'bold') fontParts.push('bold');
   fontParts.push(`${fontSize}px`);
   const fontPrefix = fontParts.join(' ');
 
   const innerW = Math.max(1, fw);
   const innerFx = fx;
-  const textAlign = layer.textAlign ?? 'center';
+  const textAlign = (p.textAlign as 'left' | 'center' | 'right' | undefined) ?? 'center';
   const anchorX = textAlign === 'left'
     ? innerFx
     : textAlign === 'right'
@@ -1191,16 +1244,15 @@ export function drawText(
     else lineBaselines.push(lineBaselines[i - 1]! + lineHeight);
   }
 
-  const pulseScale = computePulseScale(audioData, layer.pulseIntensity ?? 0.3, layer.pulse);
-
   c.save();
-  if (pulseScale !== 1) {
-    c.translate(pulseCx, pulseCy);
-    c.scale(pulseScale, pulseScale);
-    c.translate(-pulseCx, -pulseCy);
-  }
-  const strokeMargin = layer.textStrokeEnabled
-    ? Math.max(1, (layer.textStrokeWidth ?? 3) * unit) / 2
+  const strokeEnabled = !!p.textStrokeEnabled;
+  const strokeColor = (p.textStrokeColor as string | undefined) ?? '#000000';
+  const strokeOpacity = typeof p.textStrokeOpacity === 'number' ? p.textStrokeOpacity : 1;
+  const strokeWidthBase = typeof p.textStrokeWidth === 'number' ? p.textStrokeWidth : 3;
+  const textColor = (p.textColor as string | undefined) ?? '#ffffff';
+
+  const strokeMargin = strokeEnabled
+    ? Math.max(1, strokeWidthBase * unit) / 2
     : 0;
   c.beginPath();
   c.rect(fx - strokeMargin, fy - strokeMargin, fw + strokeMargin * 2, fh + strokeMargin * 2);
@@ -1208,21 +1260,21 @@ export function drawText(
 
   c.textAlign = textAlign;
 
-  if (layer.textStrokeEnabled) {
-    c.strokeStyle = toRgba(layer.textStrokeColor ?? '#000000', layer.textStrokeOpacity ?? 1);
-    c.lineWidth = Math.max(1, (layer.textStrokeWidth ?? 3) * unit);
+  if (strokeEnabled) {
+    c.strokeStyle = toRgba(strokeColor, strokeOpacity);
+    c.lineWidth = Math.max(1, strokeWidthBase * unit);
     c.lineJoin = 'round';
     for (let i = 0; i < lines.length; i++) {
       drawLineWithRuns(c, lines[i], x, lineBaselines[i]!, textAlign, fontPrefix, fontFamily, 'stroke');
     }
   }
 
-  c.fillStyle = layer.textColor ?? '#ffffff';
+  c.fillStyle = textColor;
   for (let i = 0; i < lines.length; i++) {
     drawLineWithRuns(c, lines[i], x, lineBaselines[i]!, textAlign, fontPrefix, fontFamily, 'fill');
   }
 
-  const textDecoration = layer.textDecoration ?? 'none';
+  const textDecoration = (p.textDecoration as 'none' | 'underline' | 'line-through' | undefined) ?? 'none';
   if (textDecoration !== 'none') {
     const decorLineWidth = Math.max(1, fontSize * 0.05);
     for (let i = 0; i < lines.length; i++) {
@@ -1239,16 +1291,16 @@ export function drawText(
       const decorY = textDecoration === 'underline'
         ? baseline + fontSize * 0.15
         : baseline - fontSize * 0.35;
-      if (layer.textStrokeEnabled) {
-        c.strokeStyle = toRgba(layer.textStrokeColor ?? '#000000', layer.textStrokeOpacity ?? 1);
-        c.lineWidth = decorLineWidth + Math.max(1, (layer.textStrokeWidth ?? 3) * unit);
+      if (strokeEnabled) {
+        c.strokeStyle = toRgba(strokeColor, strokeOpacity);
+        c.lineWidth = decorLineWidth + Math.max(1, strokeWidthBase * unit);
         c.lineCap = 'round';
         c.beginPath();
         c.moveTo(lx, decorY);
         c.lineTo(lx + tw, decorY);
         c.stroke();
       }
-      c.strokeStyle = layer.textColor ?? '#ffffff';
+      c.strokeStyle = textColor;
       c.lineWidth = decorLineWidth;
       c.lineCap = 'butt';
       c.beginPath();
@@ -1500,9 +1552,22 @@ function buildShapeOffsets(
   return out;
 }
 
+/** `shapeKind` is the generator discriminator (like `effect: EffectName`); `shapeParams` is the
+ * flat params bag (`SHAPE_PARAMS_SCHEMA`, `./shapeSchema.ts`) — unrelated to `ShapeLayerData`
+ * above, which is still the nested shape `imageClip*` fields reuse for the image-clip-mask
+ * feature (a different, still-nested-shaped feature, not migrated by this). */
+export interface ShapeGeneratorLayer {
+  shapeKind?: ShapeKind;
+  shapeParams?: Record<string, unknown>;
+}
+
+function numOr(v: unknown, fallback: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+}
+
 export function drawShape(
   c: Ctx2D,
-  layer: ShapeLayerData,
+  layer: ShapeGeneratorLayer,
   w: number,
   h: number,
   audioData: AudioData | null,
@@ -1510,24 +1575,21 @@ export function drawShape(
   const kind: ShapeKind = layer.shapeKind ?? 'rect';
   const unit = Math.min(w, h) / 1080;
 
-  const geometry = layer.shapeGeometry ?? {};
-  const style = layer.shapeStyle ?? {};
-  const repeat = layer.shapeRepeat ?? {};
-  const shapeAudio = layer.shapeAudio ?? {};
+  const p = layer.shapeParams ?? {};
 
-  const baseWidthPx = Math.max(1, (geometry.width ?? 35) * unit);
-  const baseHeightPx = Math.max(1, (geometry.height ?? 35) * unit);
-  const baseCornerRadiusPx = Math.max(0, (geometry.cornerRadius ?? 0) * unit);
-  const polygonSides = geometry.sides ?? 5;
-  const lineCap: ShapeLineCap = geometry.lineCap ?? 'round';
+  const baseWidthPx = Math.max(1, numOr(p.width, 35) * unit);
+  const baseHeightPx = Math.max(1, numOr(p.height, 35) * unit);
+  const baseCornerRadiusPx = Math.max(0, numOr(p.cornerRadius, 0) * unit);
+  const polygonSides = numOr(p.sides, 5);
+  const lineCap: ShapeLineCap = (p.lineCap as ShapeLineCap | undefined) ?? 'round';
 
-  const repeatCount = clamp(Math.round(repeat.repeatCount ?? 1), 1, SHAPE_REPEAT_MAX);
-  const layout: ShapeLayout = repeat.layout ?? 'grid';
+  const repeatCount = clamp(Math.round(numOr(p.repeatCount, 1)), 1, SHAPE_REPEAT_MAX);
+  const layout: ShapeLayout = (p.layout as ShapeLayout | undefined) ?? 'grid';
 
-  const gapXPx = (repeat.gapX ?? 12) * unit;
-  const gapYPx = (repeat.gapY ?? 12) * unit;
-  const radialRadiusPx = (repeat.radialRadius ?? 25) * unit;
-  const radialStartAngleDeg = repeat.radialStartAngle ?? 0;
+  const gapXPx = numOr(p.gapX, 12) * unit;
+  const gapYPx = numOr(p.gapY, 12) * unit;
+  const radialRadiusPx = numOr(p.radialRadius, 25) * unit;
+  const radialStartAngleDeg = numOr(p.radialStartAngle, 0);
   const offsets = buildShapeOffsets(
     repeatCount,
     layout,
@@ -1539,13 +1601,13 @@ export function drawShape(
     radialStartAngleDeg,
   );
 
-  const pulseMode: ShapePulseMode = shapeAudio.pulseMode ?? 'scale';
-  const pulseAmount = clamp(shapeAudio.pulseAmount ?? 0.3, 0, 2);
+  const pulseMode: ShapePulseMode = (p.pulseMode as ShapePulseMode | undefined) ?? 'scale';
+  const pulseAmount = clamp(numOr(p.pulseAmount, 0.3), 0, 2);
   const pulseFactor = computePulseScale(audioData, pulseAmount, pulseMode !== 'none');
   const pulseResponse = Math.max(0, pulseFactor - 1);
 
   const isLine = kind === 'line';
-  let renderMode: ShapeRenderMode = style.renderMode ?? 'fill+stroke';
+  let renderMode: ShapeRenderMode = (p.renderMode as ShapeRenderMode | undefined) ?? 'fill+stroke';
   if (isLine && renderMode === 'fill') renderMode = 'stroke';
 
   const canFill = renderMode === 'fill' || renderMode === 'fill+stroke';
@@ -1557,10 +1619,10 @@ export function drawShape(
   const strokePulseFactor = 1 + pulseResponse * 4.5;
   const strokeWidthPx = Math.max(
     0.5,
-    (style.strokeWidth ?? 4) * unit * (pulseMode === 'strokeWidth' ? strokePulseFactor : 1),
+    numOr(p.strokeWidth, 4) * unit * (pulseMode === 'strokeWidth' ? strokePulseFactor : 1),
   );
 
-  const baseFillOpacity = clamp(style.fillOpacity ?? 0.18, 0, 1);
+  const baseFillOpacity = clamp(numOr(p.fillOpacity, 0.18), 0, 1);
   const fillPulseMix = clamp(pulseResponse * 2.2, 0, 1);
   const fillOpacity = clamp(
     pulseMode === 'fillOpacity'
@@ -1569,9 +1631,9 @@ export function drawShape(
     0,
     1,
   );
-  const strokeOpacity = clamp(style.strokeOpacity ?? 1, 0, 1);
-  const fillColor = style.fillColor ?? '#ffffff';
-  const strokeColor = style.strokeColor ?? '#ffffff';
+  const strokeOpacity = clamp(numOr(p.strokeOpacity, 1), 0, 1);
+  const fillColor = (p.fillColor as string | undefined) ?? '#ffffff';
+  const strokeColor = (p.strokeColor as string | undefined) ?? '#ffffff';
 
   c.save();
   c.translate(w / 2, h / 2);

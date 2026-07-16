@@ -33,11 +33,14 @@
 `testeffect` и `audiofields` помечены как `adminOnly` и скрыты в production UI для обычных пользователей (видны только `admin`).
 
 **1.3 ~~Глобальные эффекты слоя (post-processing)~~** ✅ *реализовано*
+Обрезка/пульсация/3D-деформация/трансформ/движение/пост-эффекты — переставляемая и
+включаемая/выключаемая по шагам цепочка (`Layer.processors[]`), редактируется через
+`ModuleChainList.tsx` (кнопки вверх/вниз + вкл/выкл на каждый шаг). См. `docs/LAYERS_CONCEPT.ru.md`.
 
 ### Желательно
 
 **1.4 ~~Слои-фигуры (Shape layer)~~** ✅ *реализовано*
-Добавлен `layerType: 'shape'` с фигурами `rect/ellipse/line/polygon`, стилем (заливка/обводка), распределением (`single/repeat` + `grid/radial`) и аудио-пульсацией (`none/scale/strokeWidth/fillOpacity`).
+Добавлен генератор `shape` (`Layer.modules[0].type === 'shape'`) с фигурами `rect/ellipse/line/polygon/heart/star`, стилем (заливка/обводка), распределением (`single/repeat` + `grid/radial`) и аудио-пульсацией (`none/scale/strokeWidth/fillOpacity`).
 
 **1.5 Градиентный слой**
 Статичный или анимированный (rotating) градиент как фон или оверлей. Альтернатива однотонному `backgroundColor`.

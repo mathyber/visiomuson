@@ -8,6 +8,7 @@ import { api, type CustomFontEntry, type Layer } from '../../api/client.js';
 import LabeledToggle from '../LabeledToggle.js';
 import { FieldSlider } from '../FieldSlider.js';
 import { InlineLabeledRow } from '../InlineLabeledSelect.js';
+import ColorField from '../ColorField.js';
 
 interface Props {
   activeLayer: Layer;
@@ -166,11 +167,21 @@ export function FontSelect({ value, onChange }: { value: string; onChange: (fami
 /** Font/color/alignment/stroke controls shared by the text layer and the subtitles layer. */
 export default function TextStyleControls({ activeLayer, onLayerChange }: Props) {
   const { t } = useT();
+  const params = activeLayer.textParams ?? {};
+  const set = (patch: Record<string, unknown>) =>
+    onLayerChange(activeLayer.id, { textParams: { ...params, ...patch } });
+
+  const fontWeight = (params.fontWeight as string | undefined) ?? 'normal';
+  const fontStyle = (params.fontStyle as string | undefined) ?? 'normal';
+  const textDecoration = (params.textDecoration as string | undefined) ?? 'none';
+  const textAlign = (params.textAlign as string | undefined) ?? 'center';
+  const textStrokeEnabled = !!params.textStrokeEnabled;
+
   return (
     <>
       <SidebarSection title={t('textStyle')}>
         <InlineLabeledRow label={t('textFont')}>
-          <FontSelect value={activeLayer.fontFamily ?? 'Roboto'} onChange={v => onLayerChange(activeLayer.id, { fontFamily: v })} />
+          <FontSelect value={(params.fontFamily as string | undefined) ?? 'Roboto'} onChange={v => set({ fontFamily: v })} />
         </InlineLabeledRow>
         <FieldSlider
           label={'textSize'}
@@ -178,8 +189,8 @@ export default function TextStyleControls({ activeLayer, onLayerChange }: Props)
           max={300}
           step={1}
           defaultValue={64}
-          value={activeLayer.fontSize ?? 64}
-          onChange={v => onLayerChange(activeLayer.id, { fontSize: v })}
+          value={(params.fontSize as number | undefined) ?? 64}
+          onChange={v => set({ fontSize: v })}
           getValueString={v => `${v}px`}
         />
         <FieldSlider
@@ -188,44 +199,49 @@ export default function TextStyleControls({ activeLayer, onLayerChange }: Props)
           max={3}
           step={0.05}
           defaultValue={1.25}
-          value={activeLayer.textLineHeight ?? 1.25}
-          onChange={v => onLayerChange(activeLayer.id, { textLineHeight: v })}
+          value={(params.textLineHeight as number | undefined) ?? 1.25}
+          onChange={v => set({ textLineHeight: v })}
           getValueString={v => `${v.toFixed(2)}×`}
         />
         <div className="sb-row">
-          <button className={`btn-full btn-format${activeLayer.fontWeight === 'bold' ? ' active' : ''}`} title={t('textBold')} style={{ fontWeight: 'bold' }} onClick={() => onLayerChange(activeLayer.id, { fontWeight: activeLayer.fontWeight === 'bold' ? 'normal' : 'bold' })}>B</button>
-          <button className={`btn-full btn-format${activeLayer.fontStyle === 'italic' ? ' active' : ''}`} title={t('textItalic')} style={{ fontStyle: 'italic' }} onClick={() => onLayerChange(activeLayer.id, { fontStyle: activeLayer.fontStyle === 'italic' ? 'normal' : 'italic' })}>I</button>
-          <button className={`btn-full btn-format${activeLayer.textDecoration === 'underline' ? ' active' : ''}`} title={t('textUnderline')} style={{ textDecoration: 'underline' }} onClick={() => onLayerChange(activeLayer.id, { textDecoration: activeLayer.textDecoration === 'underline' ? 'none' : 'underline' })}>U</button>
-          <button className={`btn-full btn-format${activeLayer.textDecoration === 'line-through' ? ' active' : ''}`} title={t('textStrikethrough')} style={{ textDecoration: 'line-through' }} onClick={() => onLayerChange(activeLayer.id, { textDecoration: activeLayer.textDecoration === 'line-through' ? 'none' : 'line-through' })}>S</button>
-          <input type="color" value={activeLayer.textColor ?? '#ffffff'} onChange={e => onLayerChange(activeLayer.id, { textColor: e.target.value })} title={t('textColor')} className="sb-color-input" style={{ flex: 1 }} />
+          <button className={`btn-full btn-format${fontWeight === 'bold' ? ' active' : ''}`} title={t('textBold')} style={{ fontWeight: 'bold' }} onClick={() => set({ fontWeight: fontWeight === 'bold' ? 'normal' : 'bold' })}>B</button>
+          <button className={`btn-full btn-format${fontStyle === 'italic' ? ' active' : ''}`} title={t('textItalic')} style={{ fontStyle: 'italic' }} onClick={() => set({ fontStyle: fontStyle === 'italic' ? 'normal' : 'italic' })}>I</button>
+          <button className={`btn-full btn-format${textDecoration === 'underline' ? ' active' : ''}`} title={t('textUnderline')} style={{ textDecoration: 'underline' }} onClick={() => set({ textDecoration: textDecoration === 'underline' ? 'none' : 'underline' })}>U</button>
+          <button className={`btn-full btn-format${textDecoration === 'line-through' ? ' active' : ''}`} title={t('textStrikethrough')} style={{ textDecoration: 'line-through' }} onClick={() => set({ textDecoration: textDecoration === 'line-through' ? 'none' : 'line-through' })}>S</button>
+          <div className="btn-group" style={{ width: '100%' }}>
+            {(['left', 'center', 'right'] as const).map(align => (
+              <button key={align} className={textAlign === align ? 'active' : ''} title={align} onClick={() => set({ textAlign: align })}>
+                {align === 'left' ? <AlignLeft size={14} /> : align === 'center' ? <AlignCenter size={14} /> : <AlignRight size={14} />}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="sb-row">
-          {(['left', 'center', 'right'] as const).map(align => (
-            <button key={align} className={`btn-full${(activeLayer.textAlign ?? 'center') === align ? ' active' : ''}`} title={align} onClick={() => onLayerChange(activeLayer.id, { textAlign: align })}>
-              {align === 'left' ? <AlignLeft size={14} /> : align === 'center' ? <AlignCenter size={14} /> : <AlignRight size={14} />}
-            </button>
-          ))}
-        </div>
+        <ColorField
+          label={t('textColor')}
+          value={(params.textColor as string | undefined) ?? '#ffffff'}
+          onChange={hex => set({ textColor: hex })}
+        />
       </SidebarSection>
       <SidebarSection title={t('textStroke')}>
         <LabeledToggle
           label={t('textStroke')}
-          checked={!!activeLayer.textStrokeEnabled}
-          onChange={v => onLayerChange(activeLayer.id, { textStrokeEnabled: v })}
+          checked={textStrokeEnabled}
+          onChange={v => set({ textStrokeEnabled: v })}
         />
-        {activeLayer.textStrokeEnabled && (
+        {textStrokeEnabled && (
           <>
-            <div className="sb-row">
-              <span className="sb-slider-label sb-slider-label--full">{t('textStrokeColor')}</span>
-              <input type="color" value={activeLayer.textStrokeColor ?? '#000000'} onChange={e => onLayerChange(activeLayer.id, { textStrokeColor: e.target.value })} title={t('textStrokeColor')} className="sb-color-input" style={{ width: 48 }} />
-            </div>
+            <ColorField
+              label={t('textStrokeColor')}
+              value={(params.textStrokeColor as string | undefined) ?? '#000000'}
+              onChange={hex => set({ textStrokeColor: hex })}
+            />
             <FieldSlider
               label={'textStrokeOpacity'}
               min={0}
               max={1}
               step={0.05}
-              value={activeLayer.textStrokeOpacity ?? 1}
-              onChange={v => onLayerChange(activeLayer.id, { textStrokeOpacity: v })}
+              value={(params.textStrokeOpacity as number | undefined) ?? 1}
+              onChange={v => set({ textStrokeOpacity: v })}
               getValueString={v => `${Math.round(v * 100)}%`}
               defaultValue={1}
             />
@@ -234,8 +250,8 @@ export default function TextStyleControls({ activeLayer, onLayerChange }: Props)
               min={1}
               max={30}
               step={1}
-              value={activeLayer.textStrokeWidth ?? 3}
-              onChange={v => onLayerChange(activeLayer.id, { textStrokeWidth: v })}
+              value={(params.textStrokeWidth as number | undefined) ?? 3}
+              onChange={v => set({ textStrokeWidth: v })}
               getValueString={v => `${v}px`}
               defaultValue={3}
             />

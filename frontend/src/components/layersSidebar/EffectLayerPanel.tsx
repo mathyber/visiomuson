@@ -7,6 +7,7 @@ import { EffectParamsSection, EffectSpectrumCommonSection } from './LayerDynamic
 import { effectUsesSpectrum, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { getSpectrumDefaults, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import { getThreeDEffectDefaults } from '../../visualizer/threeDEffects/registry.js';
+import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
 
 interface Props {
   activeLayer: Layer;
@@ -44,19 +45,19 @@ export default function EffectLayerPanel({
           spectrumStylePreviewData={commonProps.spectrumStylePreviewData}
           threeDEffectPreviewData={commonProps.threeDEffectPreviewData}
           onSelectEffect={name => onLayerChange(activeLayer.id, {
-            layerType: 'effect',
+            modules: [makeGeneratorModule('effect')],
             effect: name,
             effectSpectrumCommon: effectUsesSpectrum(name) ? getEffectSpectrumCommonDefaults(name) : undefined,
             effectParams: getEffectDefaults(name),
           })}
           onSelectSpectrum={(style: SpectrumStyle) => onLayerChange(activeLayer.id, {
-            layerType: 'spectrum',
+            modules: [makeGeneratorModule('spectrum')],
             spectrumStyle: style,
             spectrumCommon: getSpectrumStyleCommonDefaults(style),
             spectrumParams: getSpectrumDefaults(style),
           })}
           onSelect3d={(name) => onLayerChange(activeLayer.id, {
-            layerType: '3d',
+            modules: [makeGeneratorModule('3d')],
             threeDEffect: name,
             threeDParams: getThreeDEffectDefaults(name),
           })}

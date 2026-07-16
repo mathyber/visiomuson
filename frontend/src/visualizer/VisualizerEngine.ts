@@ -1,6 +1,6 @@
 import type { AudioData } from '../audio/types.js';
 import { getPalette } from './palettes.js';
-import type { Layer } from '../api/client.js';
+import type { Layer, LayerProcessorType, ProcessorChainFields } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
 import { collectLayerText, RENDER_FALLBACK_FONTS } from './fonts.js';
@@ -14,7 +14,10 @@ import {
   renderSpectrum,
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, computePulseScale, resolveTextFrame, resolveTextLineHeight, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerWarpActive, drawWarpedCanvas, isLayerActiveAtTime, resolveActiveSubtitleCueText } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, transformPoint, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, resolveTextFrame, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerActiveAtTime, resolveActiveSubtitleCueText } from '@shared/renderUtils.js';
+import { warpProcessor, postFxProcessor, layerMotionProcessor, transformProcessor, pulseProcessor, cropProcessor, opacityProcessor } from '@shared/modules/processors/index.js';
+import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
@@ -39,14 +42,23 @@ export class VisualizerEngine {
   private getAudioData: (() => AudioData | null) | null = null;
   private dpr: number;
   private globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
+  /** Project-level processor chain (crop/pulse/warp/transform/motion/postFx applied once to the
+   * whole composited scene) — same shape and semantics as `Layer.processors[]`, see `ProcessorChainFields`'s
+   * doc comment in `api/client.ts`. `transform` itself stays on `globalTransform` above; this only
+   * holds the OTHER steps' values plus the `processors[]` order/bypass array. */
+  private globalProcessing: ProcessorChainFields = {};
   private cropToDefaultRatio = false;
   private backgroundColor = '#0a0a0f';
   private workingCanvas: OffscreenCanvas | null = null;
   private workingCtx: OffscreenCanvasRenderingContext2D | null = null;
-  private postFxCanvas: OffscreenCanvas | null = null;
-  private postFxCtx: OffscreenCanvasRenderingContext2D | null = null;
-  private warpCanvas: OffscreenCanvas | null = null;
-  private warpCtx: OffscreenCanvasRenderingContext2D | null = null;
+  /** Generic 2-buffer ping-pong pool every layer's processor chain reads/writes through
+   * (migration phase 6) — replaces the old named `postFxCanvas`/`warpCanvas`, which only worked
+   * because exactly two fixed-order stages existed. A chain of any length/order only ever needs 2:
+   * each processor's output becomes the next one's input. */
+  private bufferA: OffscreenCanvas | null = null;
+  private bufferACtx: OffscreenCanvasRenderingContext2D | null = null;
+  private bufferB: OffscreenCanvas | null = null;
+  private bufferBCtx: OffscreenCanvasRenderingContext2D | null = null;
   private fixedSize: { width: number; height: number } | null = null;
   private imageCache = new Map<string, HTMLImageElement>();
   /** Source URL last wired into imageCache / gifFrameCache per layer. */
@@ -54,7 +66,6 @@ export class VisualizerEngine {
   /** Decoded frames for animated GIF layers, keyed by layer id. */
   private gifFrameCache = new Map<string, GifFrameData>();
   private textCache = new Map<string, { canvas: OffscreenCanvas; key: string }>();
-  private pulseCropCache = new Map<string, { canvas: OffscreenCanvas; ctx: OffscreenCanvasRenderingContext2D; w: number; h: number }>();
   private lastFrameTime = 0;
   private previewWidth = 1280;
   private preloadPromise: Promise<void> | null = null;
@@ -111,9 +122,6 @@ export class VisualizerEngine {
     for (const id of this.textCache.keys()) {
       if (!activeIds.has(id)) this.textCache.delete(id);
     }
-    for (const id of this.pulseCropCache.keys()) {
-      if (!activeIds.has(id)) this.pulseCropCache.delete(id);
-    }
     for (const id of this.layerPrevAudio.keys()) {
       if (!activeIds.has(id)) this.layerPrevAudio.delete(id);
     }
@@ -124,28 +132,29 @@ export class VisualizerEngine {
       }
     }
     for (const layer of layers) {
-      if (layer.layerType !== 'image') continue;
-      if (!layer.imageDataUrl) {
+      if (resolveGeneratorType(layer) !== 'image') continue;
+      const imageDataUrl = layer.imageParams?.imageDataUrl as string | undefined;
+      if (!imageDataUrl) {
         this.evictImage(layer.id);
         continue;
       }
-      const sameUrl = this.imageLoadedUrlById.get(layer.id) === layer.imageDataUrl;
-      if (layer.isAnimatedGif) {
+      const sameUrl = this.imageLoadedUrlById.get(layer.id) === imageDataUrl;
+      if (layer.imageParams?.isAnimatedGif) {
         if (!sameUrl) {
           // New URL: evict old frames and restart decode.
           this.evictImage(layer.id);
-          this.imageLoadedUrlById.set(layer.id, layer.imageDataUrl);
+          this.imageLoadedUrlById.set(layer.id, imageDataUrl);
         }
         // Start decode if not already done (also handles isAnimatedGif transitioning from false→true).
         if (!this.gifFrameCache.has(layer.id)) {
-          void this.decodeGifLayer(layer.id, layer.imageDataUrl);
+          void this.decodeGifLayer(layer.id, imageDataUrl);
         }
       } else {
         if (!sameUrl || !this.imageCache.has(layer.id)) {
           this.evictImage(layer.id);
-          this.imageLoadedUrlById.set(layer.id, layer.imageDataUrl);
+          this.imageLoadedUrlById.set(layer.id, imageDataUrl);
           const img = new Image();
-          img.src = layer.imageDataUrl;
+          img.src = imageDataUrl;
           this.imageCache.set(layer.id, img);
         }
       }
@@ -247,12 +256,14 @@ export class VisualizerEngine {
     const families = new Set<string>(RENDER_FALLBACK_FONTS);
 
     for (const layer of layers) {
-      if (layer.layerType === 'image') {
+      const gt = resolveGeneratorType(layer);
+      if (gt === 'image') {
         const img = this.imageCache.get(layer.id);
         if (img) tasks.push(img.decode().catch(() => {}));
       }
-      if ((layer.layerType === 'text' || layer.layerType === 'subtitles') && layer.fontFamily) {
-        families.add(layer.fontFamily);
+      const layerFontFamily = layer.textParams?.fontFamily;
+      if ((gt === 'text' || gt === 'subtitles') && typeof layerFontFamily === 'string') {
+        families.add(layerFontFamily);
       }
     }
 
@@ -270,15 +281,17 @@ export class VisualizerEngine {
     // Drop bitmaps drawn before fonts settled (same cache key as post-load would
     // otherwise keep a fallback-font render).
     for (const layer of layers) {
-      if (layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined) {
+      const gt = resolveGeneratorType(layer);
+      if (gt === 'text' || gt === 'subtitles' || layer.text !== undefined) {
         this.textCache.delete(layer.id);
       }
     }
 
     for (const layer of layers) {
-      if (layer.layerType !== 'text' && layer.layerType !== 'subtitles') continue;
+      const gt = resolveGeneratorType(layer);
+      if (gt !== 'text' && gt !== 'subtitles') continue;
       if (layer.pulse) continue;
-      const renderLayer = layer.layerType === 'subtitles'
+      const renderLayer = gt === 'subtitles'
         ? { ...layer, text: resolveActiveSubtitleCueText(layer, this.currentTimeSec) ?? '' }
         : layer;
       this.getOrRenderTextLayer(renderLayer, lw, lh);
@@ -289,6 +302,11 @@ export class VisualizerEngine {
 
   setTransform(t: Partial<EffectTransform>): void {
     this.globalTransform = { ...this.globalTransform, ...t };
+    this.requestRender();
+  }
+
+  setProcessing(p: ProcessorChainFields): void {
+    this.globalProcessing = p;
     this.requestRender();
   }
 
@@ -365,16 +383,7 @@ export class VisualizerEngine {
   }
 
   private textCacheKey(layer: Layer, lh: number): string {
-    const fontFamily = layer.fontFamily ?? 'Roboto';
-    const fontSize = Math.round((layer.fontSize ?? 64) * (lh / 1080));
-    return JSON.stringify([
-      layer.text, fontFamily, fontSize,
-      layer.fontWeight, layer.fontStyle,
-      layer.textColor, layer.textDecoration,
-      layer.textStrokeEnabled, layer.textStrokeColor,
-      layer.textStrokeOpacity, layer.textStrokeWidth,
-      layer.textAlign, resolveTextLineHeight(layer), resolveTextFrame(layer.textFrame), lh,
-    ]);
+    return JSON.stringify([layer.text, layer.textParams ?? {}, resolveTextFrame(layer.textFrame), lh]);
   }
 
   private getOrRenderTextLayer(layer: Layer, lw: number, lh: number): OffscreenCanvas {
@@ -385,7 +394,7 @@ export class VisualizerEngine {
     const offscreen = new OffscreenCanvas(lw, lh);
     const ctx = offscreen.getContext('2d')!;
     ctx.imageSmoothingQuality = 'high';
-    drawText(ctx as unknown as Ctx2D, layer, lw, lh, null);
+    drawText(ctx as unknown as Ctx2D, layer, lw, lh);
     this.textCache.set(layer.id, { canvas: offscreen, key });
     return offscreen;
   }
@@ -427,18 +436,16 @@ export class VisualizerEngine {
       this.workingCtx.imageSmoothingQuality = 'high';
     }
     const wCtx = this.workingCtx!;
-    if (!this.postFxCanvas || this.postFxCanvas.width !== LW || this.postFxCanvas.height !== lh) {
-      this.postFxCanvas = new OffscreenCanvas(LW, lh);
-      this.postFxCtx = this.postFxCanvas.getContext('2d')!;
-      this.postFxCtx.imageSmoothingQuality = 'high';
+    if (!this.bufferA || this.bufferA.width !== LW || this.bufferA.height !== lh) {
+      this.bufferA = new OffscreenCanvas(LW, lh);
+      this.bufferACtx = this.bufferA.getContext('2d')!;
+      this.bufferACtx.imageSmoothingQuality = 'high';
     }
-    const postFxCtx = this.postFxCtx!;
-    if (!this.warpCanvas || this.warpCanvas.width !== LW || this.warpCanvas.height !== lh) {
-      this.warpCanvas = new OffscreenCanvas(LW, lh);
-      this.warpCtx = this.warpCanvas.getContext('2d')!;
-      this.warpCtx.imageSmoothingQuality = 'high';
+    if (!this.bufferB || this.bufferB.width !== LW || this.bufferB.height !== lh) {
+      this.bufferB = new OffscreenCanvas(LW, lh);
+      this.bufferBCtx = this.bufferB.getContext('2d')!;
+      this.bufferBCtx.imageSmoothingQuality = 'high';
     }
-    const warpCtx = this.warpCtx!;
 
     // 1. Render background trail + all layers into working canvas (per-layer transforms only)
     wCtx.fillStyle = toRgba(this.backgroundColor, trailAlpha(30));
@@ -469,119 +476,29 @@ export class VisualizerEngine {
         this.layerPrevAudio.delete(layer.id);
       }
 
-      const postFxFilter = buildLayerPostFxFilter(layer);
-      const targetCtx = postFxFilter ? postFxCtx : wCtx;
-      if (postFxFilter) {
-        targetCtx.clearRect(0, 0, LW, lh);
-      }
-      const warpActive = isLayerWarpActive(layer.warp);
-      const renderCtx = warpActive ? warpCtx : targetCtx;
-      if (warpActive) {
-        renderCtx.clearRect(0, 0, LW, lh);
-      }
-
-      renderCtx.save();
-      if (!warpActive && !postFxFilter) {
-        renderCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-        renderCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
-      }
-      if (!warpActive) {
-        applyLayerTransform(renderCtx as unknown as Ctx2D, layer, LW, lh, this.currentTimeSec);
-      }
-
-      const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
-      const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
-      const hasCrop = cl > 0 || cr > 0 || ct > 0 || cb > 0;
-      const pulseAfterWarp = !!(warpActive && layer.pulse && layer.layerType === 'image');
-      const pulseNeedsPrecomposite =
-        layer.layerType === 'image'
-          ? hasCrop || isImageClipMaskActive(layer)
-          : hasCrop;
-      const needsPulseCrop = !!(
-        layer.pulse
-        && !pulseAfterWarp
-        && pulseNeedsPrecomposite
-        && (layer.layerType === 'image' || layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined)
-      );
-      const usesBuiltinPulse =
-        layer.layerType === 'image'
-        || layer.layerType === 'text'
-        || layer.layerType === 'subtitles'
-        || layer.text !== undefined
-        || layer.layerType === 'shape';
-      const applyGenericPulse = !!(layer.pulse && !pulseAfterWarp && !needsPulseCrop && !usesBuiltinPulse);
-      const textRenderLayer: Layer = layer.layerType === 'subtitles'
+      const generatorType = resolveGeneratorType(layer);
+      const textRenderLayer: Layer = generatorType === 'subtitles'
         ? { ...layer, text: resolveActiveSubtitleCueText(layer, this.currentTimeSec) ?? '' }
         : layer;
 
-      if (hasCrop && !needsPulseCrop) {
-        renderCtx.beginPath();
-        renderCtx.rect(cl * LW, ct * lh, (1 - cl - cr) * LW, (1 - ct - cb) * lh);
-        renderCtx.clip();
-      }
-      if (applyGenericPulse) {
-        const pulseScale = computePulseScale(layerData ?? null, layer.pulseIntensity ?? 0.3, true);
-        if (pulseScale !== 1) {
-          renderCtx.translate(LW / 2, lh / 2);
-          renderCtx.scale(pulseScale, pulseScale);
-          renderCtx.translate(-LW / 2, -lh / 2);
-        }
-      }
-
-      if (needsPulseCrop) {
-        const cropW = Math.max(1, Math.round((1 - cl - cr) * LW));
-        const cropH = Math.max(1, Math.round((1 - ct - cb) * lh));
-        let entry = this.pulseCropCache.get(layer.id);
-        if (!entry || entry.w !== cropW || entry.h !== cropH) {
-          const canvas = new OffscreenCanvas(cropW, cropH);
-          const ctx = canvas.getContext('2d')!;
-          ctx.imageSmoothingQuality = 'high';
-          entry = { canvas, ctx, w: cropW, h: cropH };
-          this.pulseCropCache.set(layer.id, entry);
-        }
-        const cCtx = entry.ctx;
-        cCtx.clearRect(0, 0, cropW, cropH);
-        cCtx.save();
-        cCtx.translate(-cl * LW, -ct * lh);
-
-        if (layer.layerType === 'image') {
-          const imgSrc = this.getLayerImageSource(layer.id, timestamp);
-          if (imgSrc) {
-            const { source, natW, natH } = imgSrc;
-            if (isImageClipMaskActive(layer)) {
-              applyImageShapeClip(
-                cCtx as unknown as Ctx2D,
-                layer,
-                LW,
-                lh,
-                layerData ?? null,
-                LW / 2 - cl * LW,
-                lh / 2 - ct * lh,
-              );
-            }
-            const { dx, dy, dw, dh } = computeDrawRect(natW, natH, LW, lh, layer.fit);
-            const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
-            cCtx.drawImage(source, dx + px, dy + py, dw, dh);
-          }
-        } else {
-          const bitmap = this.getOrRenderTextLayer(textRenderLayer, LW, lh);
-          cCtx.drawImage(bitmap, 0, 0);
-        }
-        cCtx.restore();
-
-        const pulseScale = computePulseScale(layerData ?? null, layer.pulseIntensity ?? 0.3, layer.pulse);
-        if (pulseScale !== 1) {
-          renderCtx.translate(LW / 2, lh / 2);
-          renderCtx.scale(pulseScale, pulseScale);
-          renderCtx.translate(-LW / 2, -lh / 2);
-        }
-        renderCtx.drawImage(entry.canvas, cl * LW, ct * lh);
-      } else if (layer.layerType === 'spectrum' && layerData) {
+      // 1. Draw the generator into buffer A — always a fresh, isolated buffer now (migration
+      // phase 6), not conditionally the working/warp/postFx canvas depending on which fixed
+      // stages happened to be active. Per-generator pulse (image/text's old "builtin" handling)
+      // is gone: pulse is now always the generic chain step below, for every generator except
+      // shape (see `pulseActive` — shape's own `shapeParams.pulseMode` is a different, unrelated
+      // mechanism it keeps doing internally).
+      let srcCanvas: OffscreenCanvas = this.bufferA!;
+      let srcCtx = this.bufferACtx!;
+      let dstCanvas: OffscreenCanvas = this.bufferB!;
+      let dstCtx = this.bufferBCtx!;
+      srcCtx.clearRect(0, 0, LW, lh);
+      srcCtx.save();
+      if (generatorType === 'spectrum' && layerData) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
           : getPalette(layer.palette ?? 'neon');
         renderSpectrum(
-          renderCtx as unknown as Ctx2D,
+          srcCtx as unknown as Ctx2D,
           layerData,
           LW,
           lh,
@@ -592,34 +509,24 @@ export class VisualizerEngine {
           { cache: this.statefulSpectrumCache, layerId: layer.id },
           this.crossingDetectors,
         );
-      } else if (layer.layerType === 'shape') {
-        drawShape(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
-      } else if (layer.layerType === '3d') {
+      } else if (generatorType === 'shape') {
+        drawShape(srcCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
+      } else if (generatorType === '3d') {
         const canvas3d = this.getTest3dCanvas(layer, LW, lh, layerData ?? null);
-        if (canvas3d) renderCtx.drawImage(canvas3d, 0, 0, LW, lh);
-      } else if (layer.layerType === 'image') {
+        if (canvas3d) srcCtx.drawImage(canvas3d, 0, 0, LW, lh);
+      } else if (generatorType === 'image') {
         const imgSrc = this.getLayerImageSource(layer.id, timestamp);
         if (imgSrc) {
           const { source, natW, natH } = imgSrc;
           if (isImageClipMaskActive(layer)) {
-            applyImageShapeClip(renderCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
+            applyImageShapeClip(srcCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
           }
-          const pulseScale = computePulseScale(layerData ?? null, layer.pulseIntensity ?? 0.3, pulseAfterWarp ? false : layer.pulse);
-          const { dx, dy, dw, dh } = computeDrawRect(natW, natH, LW, lh, layer.fit);
+          const { dx, dy, dw, dh } = computeDrawRect(natW, natH, LW, lh, layer.imageParams?.fit as 'contain' | 'cover' | 'fill' | 'none' | undefined);
           const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
-          if (pulseScale !== 1) {
-            renderCtx.translate(LW / 2, lh / 2);
-            renderCtx.scale(pulseScale, pulseScale);
-            renderCtx.translate(-LW / 2, -lh / 2);
-          }
-          renderCtx.drawImage(source, dx + px, dy + py, dw, dh);
+          srcCtx.drawImage(source, dx + px, dy + py, dw, dh);
         }
-      } else if (layer.layerType === 'text' || layer.layerType === 'subtitles' || layer.text !== undefined) {
-        if (layer.pulse) {
-          drawText(renderCtx as unknown as Ctx2D, textRenderLayer, LW, lh, layerData ?? null);
-        } else {
-          renderCtx.drawImage(this.getOrRenderTextLayer(textRenderLayer, LW, lh), 0, 0);
-        }
+      } else if (generatorType === 'text' || generatorType === 'subtitles' || layer.text !== undefined) {
+        srcCtx.drawImage(this.getOrRenderTextLayer(textRenderLayer, LW, lh), 0, 0);
       } else if (layerData) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
@@ -631,7 +538,7 @@ export class VisualizerEngine {
           { ...getEffectSpectrumCommonDefaults(effectName), ...layer.effectSpectrumCommon },
         );
         resolveEffectInstanceForDraw(this.statefulEffectCache, layer.id, effectName).draw(
-          renderCtx as unknown as Ctx2D,
+          srcCtx as unknown as Ctx2D,
           tunedData,
           LW,
           lh,
@@ -639,55 +546,159 @@ export class VisualizerEngine {
           effectParams,
         );
       }
+      srcCtx.restore();
 
-      renderCtx.restore();
+      // 2. Run this layer's processor chain — default order Crop → Pulse → Warp → Motion →
+      // PostFx (migration phase 6, replaces the old pulseAfterWarp/needsPulseCrop/usesBuiltinPulse
+      // special-casing: those were fixed interactions between exactly two stages: reordering here
+      // reproduces them for free, e.g. Crop-then-Pulse scales the already-cropped buffer around
+      // canvas center, same pixels as the old crop+pulse precompose). Each step reads `srcCanvas`
+      // and writes `dstCanvas`, then the two swap — 2 buffers suffice for any chain length.
+      const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
+      const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
+      const chain = resolveProcessorChain(layer.processors);
+      // Pulse pivots on the crop rect's center as it currently sits in the buffer, tracked forward
+      // through any `transform` step that ran between Crop and Pulse (the common Crop→Transform→
+      // Pulse case), not Crop's raw pre-transform position or the plain buffer center. `layerMotion`/
+      // `warp` between them aren't tracked (motion is time-varying, warp is non-linear — not worth
+      // the complexity here), so the pivot can still be slightly off if either sits between Crop and
+      // Pulse in the chain.
+      let pulsePivotX = LW / 2, pulsePivotY = lh / 2;
 
-      if (warpActive) {
-        targetCtx.save();
-        if (!postFxFilter) {
-          targetCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-          targetCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
-        }
-        applyLayerTransform(targetCtx as unknown as Ctx2D, layer, LW, lh, this.currentTimeSec);
-        if (pulseAfterWarp) {
-          const pulseScale = computePulseScale(layerData ?? null, layer.pulseIntensity ?? 0.3, true);
-          if (pulseScale !== 1) {
-            targetCtx.translate(LW / 2, lh / 2);
-            targetCtx.scale(pulseScale, pulseScale);
-            targetCtx.translate(-LW / 2, -lh / 2);
+      const runStep = (step: (input: CanvasImageSource, output: Ctx2D) => void) => {
+        dstCtx.clearRect(0, 0, LW, lh);
+        step(srcCanvas, dstCtx as unknown as Ctx2D);
+        const nc = srcCanvas, ncx = srcCtx;
+        srcCanvas = dstCanvas; srcCtx = dstCtx;
+        dstCanvas = nc; dstCtx = ncx;
+      };
+
+      const runProcessorStep = (type: LayerProcessorType) => {
+        switch (type) {
+          case 'crop':
+            pulsePivotX = ((cl + (1 - cr)) / 2) * LW;
+            pulsePivotY = ((ct + (1 - cb)) / 2) * lh;
+            runStep((input, output) => cropProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { left: cl, right: cr, top: ct, bottom: cb }));
+            break;
+          case 'pulse':
+            runStep((input, output) => pulseProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, pivot: { x: pulsePivotX, y: pulsePivotY } }));
+            break;
+          case 'warp':
+            runStep((input, output) => warpProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { warp: layer.warp }));
+            break;
+          case 'transform': {
+            const t = { ...DEFAULT_TRANSFORM, ...(layer.transform ?? {}) };
+            ({ x: pulsePivotX, y: pulsePivotY } = transformPoint(pulsePivotX, pulsePivotY, t, LW, lh));
+            runStep((input, output) => transformProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { layer }));
+            break;
           }
+          case 'layerMotion':
+            runStep((input, output) => layerMotionProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { layer }));
+            break;
+          case 'postFx':
+            runStep((input, output) => postFxProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { postFx: layer.postFx }));
+            break;
+          case 'opacity':
+            runStep((input, output) => opacityProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { opacity: layer.opacity }));
+            break;
         }
-        drawWarpedCanvas(targetCtx as unknown as Ctx2D, this.warpCanvas!, layer.warp, LW, lh);
-        targetCtx.restore();
+      };
+
+      for (const type of chain) {
+        runProcessorStep(type);
       }
 
-      if (postFxFilter) {
-        wCtx.save();
-        wCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-        wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
-        wCtx.filter = postFxFilter;
-        wCtx.drawImage(this.postFxCanvas!, 0, 0);
-        wCtx.filter = 'none';
-        wCtx.restore();
-      }
+      // 3. Composite the finished chain onto the working canvas — blendMode still applies here,
+      // uniformly, since it needs the layers already on this shared canvas (see PostFxProcessor.ts's
+      // doc comment). Opacity moved into the chain itself (the 'opacity' step above) — already baked
+      // into srcCanvas if present, otherwise this layer never had one and defaults to fully opaque.
+      wCtx.save();
+      wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+      wCtx.drawImage(srcCanvas, 0, 0);
+      wCtx.restore();
     }
 
-    // 2. Blit working canvas onto display canvas with global transform applied.
-    // Clear first so previous frame content doesn't bleed (trail lives on workingCanvas).
+    // 2. Run the project-level processor chain (crop/pulse/warp/transform/motion/postFx) on the
+    // fully-composited working canvas — the exact same `ProcessorModule`s and buffer ping-pong as
+    // the per-layer chain above, just applied once to the whole scene instead of per-layer.
+    // `bufferA`/`bufferB` are free at this point (the per-layer loop is done with them this frame).
+    // `transform` (this.globalTransform) is consumed *inside* this chain now, same-size (LW×lh),
+    // instead of being combined with the cropToDefaultRatio cover-scale in one blit like before —
+    // see the final blit's comment for the one disclosed edge-case difference this causes.
+    const gcl = this.globalProcessing.cropLeft ?? 0, gcr = this.globalProcessing.cropRight ?? 0;
+    const gct = this.globalProcessing.cropTop ?? 0, gcb = this.globalProcessing.cropBottom ?? 0;
+    const globalChain = resolveProcessorChain(this.globalProcessing.processors);
+    // See the per-layer loop's matching comment: tracks the crop rect's center forward through any
+    // `transform` step before Pulse, instead of pivoting on the raw pre-transform position.
+    let globalPulsePivotX = LW / 2, globalPulsePivotY = lh / 2;
+
+    let sceneCanvas: OffscreenCanvas = this.workingCanvas;
+    if (globalChain.length > 0) {
+      // Never let the global chain's ping-pong land its output back in `workingCanvas` — it's
+      // the persistent trail accumulator (survives across frames, only ever meant to be written
+      // by the low-alpha fillRect above and the per-layer composite). Swapping straight off
+      // `workingCanvas` would do exactly that whenever the chain has an even number of steps
+      // (e.g. the common default Transform+Motion pair), baking each frame's rotation/motion
+      // permanently into the next frame's trail base and compounding forever. Copy into bufferA
+      // first and ping-pong exclusively between bufferA/bufferB instead, both free here (the
+      // per-layer loop is done with them this frame).
+      this.bufferACtx!.clearRect(0, 0, LW, lh);
+      this.bufferACtx!.drawImage(this.workingCanvas, 0, 0);
+      let gSrcCanvas: OffscreenCanvas = this.bufferA!;
+      let gSrcCtx = this.bufferACtx!;
+      let gDstCanvas = this.bufferB!;
+      let gDstCtx = this.bufferBCtx!;
+      const runGlobalStep = (step: (input: CanvasImageSource, output: Ctx2D) => void) => {
+        gDstCtx.clearRect(0, 0, LW, lh);
+        step(gSrcCanvas, gDstCtx as unknown as Ctx2D);
+        const nc = gSrcCanvas, ncx = gSrcCtx;
+        gSrcCanvas = gDstCanvas; gSrcCtx = gDstCtx;
+        gDstCanvas = nc; gDstCtx = ncx;
+      };
+      for (const type of globalChain) {
+        switch (type) {
+          case 'crop':
+            globalPulsePivotX = ((gcl + (1 - gcr)) / 2) * LW;
+            globalPulsePivotY = ((gct + (1 - gcb)) / 2) * lh;
+            runGlobalStep((input, output) => cropProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { left: gcl, right: gcr, top: gct, bottom: gcb }));
+            break;
+          case 'pulse':
+            runGlobalStep((input, output) => pulseProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { intensity: this.globalProcessing.pulseIntensity ?? 0.3, pivot: { x: globalPulsePivotX, y: globalPulsePivotY } }));
+            break;
+          case 'warp':
+            runGlobalStep((input, output) => warpProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { warp: this.globalProcessing.warp }));
+            break;
+          case 'transform':
+            ({ x: globalPulsePivotX, y: globalPulsePivotY } = transformPoint(globalPulsePivotX, globalPulsePivotY, this.globalTransform, LW, lh));
+            runGlobalStep((input, output) => transformProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { layer: { transform: this.globalTransform } }));
+            break;
+          case 'layerMotion':
+            runGlobalStep((input, output) => layerMotionProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { layer: this.globalProcessing }));
+            break;
+          case 'postFx':
+            runGlobalStep((input, output) => postFxProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { postFx: this.globalProcessing.postFx }));
+            break;
+        }
+      }
+      sceneCanvas = gSrcCanvas;
+    }
+
+    // 3. Blit the (possibly processed) scene onto the display canvas. `coverScale` only resizes
+    // the fixed-16:9 authoring frame into a differently-shaped actual output (cropToDefaultRatio)
+    // — a pure uniform scale, so it's a no-op (`coverScale === 1`) whenever `lh === outLh` (i.e.
+    // cropToDefaultRatio is off). Disclosed edge case vs. the old single combined blit: today's
+    // manual offsetX/offsetY (in the "Transform" step above) reads as a percentage of the *scene's*
+    // own half-width/height (LW×lh) rather than the *final output's* (LW×outLh) — identical result
+    // unless cropToDefaultRatio is on AND offsetY is nonzero AND the output aspect actually differs
+    // from 16:9, in which case the vertical offset now reads relative to the fixed 1080 authoring
+    // height instead of the true export height. Clear first so previous frame content doesn't
+    // bleed (trail lives on workingCanvas).
     this.ctx.save();
     this.ctx.scale(scale, scale);
     this.ctx.clearRect(0, 0, LW, outLh);
-    if (this.cropToDefaultRatio) {
-      // Fold an automatic "cover" scale into the global transform so the fixed 16:9
-      // working canvas always fully covers the (possibly differently-shaped) output
-      // frame — the user's own transform offset/scale then pans/zooms within that.
-      const coverScale = Math.max(1, outLh / lh);
-      const blitTransform = { ...this.globalTransform, scale: this.globalTransform.scale * coverScale };
-      applyTransform(this.ctx as unknown as Ctx2D, blitTransform, LW, outLh, LW, lh);
-    } else {
-      applyTransform(this.ctx as unknown as Ctx2D, this.globalTransform, LW, outLh);
-    }
-    this.ctx.drawImage(this.workingCanvas, 0, 0);
+    const coverScale = Math.max(1, outLh / lh);
+    applyTransform(this.ctx as unknown as Ctx2D, { ...DEFAULT_TRANSFORM, scale: coverScale }, LW, outLh, LW, lh);
+    this.ctx.drawImage(sceneCanvas, 0, 0);
     this.ctx.restore();
   }
 
@@ -777,9 +788,10 @@ export class VisualizerEngine {
       mCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
       mCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
       applyLayerTransform(mCtx as unknown as Ctx2D, layer, MID_W, MID_H, this.currentTimeSec);
-      if (layer.layerType === 'shape') {
+      const thumbGeneratorType = resolveGeneratorType(layer);
+      if (thumbGeneratorType === 'shape') {
         drawShape(mCtx as unknown as Ctx2D, layer, MID_W, MID_H, data);
-      } else if (layer.layerType === 'spectrum') {
+      } else if (thumbGeneratorType === 'spectrum') {
         const palette = layer.palette === 'custom' && layer.customPalette?.length
           ? layer.customPalette
           : getPalette(layer.palette ?? 'neon');
@@ -795,18 +807,18 @@ export class VisualizerEngine {
           { cache: this.statefulSpectrumCache, layerId: layer.id },
           this.crossingDetectors,
         );
-      } else if (layer.layerType === 'image') {
+      } else if (thumbGeneratorType === 'image') {
         const imgSrc = this.getLayerImageSource(layer.id, performance.now());
         if (imgSrc) {
           const { source, natW, natH } = imgSrc;
-          const { dx, dy, dw, dh } = computeDrawRect(natW, natH, MID_W, MID_H, layer.fit);
+          const { dx, dy, dw, dh } = computeDrawRect(natW, natH, MID_W, MID_H, layer.imageParams?.fit as 'contain' | 'cover' | 'fill' | 'none' | undefined);
           const { px, py } = computeImageClipPanPixelShift(layer, MID_W, MID_H, dx, dy, dw, dh);
           mCtx.drawImage(source, dx + px, dy + py, dw, dh);
         }
-      } else if (layer.layerType === 'subtitles') {
-        drawText(mCtx as unknown as Ctx2D, { ...layer, text: layer.cues?.[0]?.text ?? '' }, MID_W, MID_H, null);
-      } else if (layer.layerType === 'text' || layer.text !== undefined) {
-        drawText(mCtx as unknown as Ctx2D, layer, MID_W, MID_H, null);
+      } else if (thumbGeneratorType === 'subtitles') {
+        drawText(mCtx as unknown as Ctx2D, { ...layer, text: layer.cues?.[0]?.text ?? '' }, MID_W, MID_H);
+      } else if (thumbGeneratorType === 'text' || layer.text !== undefined) {
+        drawText(mCtx as unknown as Ctx2D, layer, MID_W, MID_H);
       } else {
         const palette = layer.palette === 'custom' && layer.customPalette?.length
           ? layer.customPalette
@@ -847,8 +859,6 @@ export class VisualizerEngine {
     this.resizeObserver.disconnect();
     this.imageCache.clear();
     this.textCache.clear();
-    this.postFxCanvas = null;
-    this.postFxCtx = null;
     for (const state of this.test3dStates.values()) disposeTest3dLayerState(state);
     this.test3dStates.clear();
   }

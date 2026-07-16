@@ -40,6 +40,7 @@ import {
   isImageClipMaskActive,
   isLayerWarpActive,
 } from '@shared/renderUtils.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 
 const THUMB_W = 320;
 const THUMB_H = 180;
@@ -68,7 +69,8 @@ function applyCropClip(ctx: CanvasRenderingContext2D, layer: Layer): void {
 }
 
 export default function LayerRealThumbnail({ layer }: { layer: Layer }) {
-  if (layer.layerType === 'spectrum' || layer.layerType === '3d' || (layer.layerType ?? 'effect') === 'effect') {
+  const gt = resolveGeneratorType(layer);
+  if (gt === 'spectrum' || gt === '3d' || gt === 'effect') {
     return <PickerLayerThumbnail layer={layer} />;
   }
   return <StaticLayerThumbnail layer={layer} />;
@@ -77,7 +79,7 @@ export default function LayerRealThumbnail({ layer }: { layer: Layer }) {
 function PickerLayerThumbnail({ layer }: { layer: Layer }) {
   const palette = useMemo(() => resolveLayerPalette(layer), [layer]);
 
-  if (layer.layerType === 'spectrum') {
+  if (resolveGeneratorType(layer) === 'spectrum') {
     const style = (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle;
     const spectrumParams = {
       ...getSpectrumStyleCommonDefaults(style),
@@ -102,7 +104,7 @@ function PickerLayerThumbnail({ layer }: { layer: Layer }) {
     );
   }
 
-  if (layer.layerType === '3d') {
+  if (resolveGeneratorType(layer) === '3d') {
     const threeDEffect = (layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName;
     const threeDParams = { ...getThreeDEffectDefaults(threeDEffect), ...(layer.threeDParams ?? {}) };
     return (
@@ -163,31 +165,33 @@ function StaticLayerThumbnail({ layer }: { layer: Layer }) {
   const layerCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const warpCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const demoAudioData = useMemo(() => makeStaticVisualPreviewAudioData(), []);
-  const [canvasHasImage, setCanvasHasImage] = useState(layer.layerType !== 'image');
+  const [canvasHasImage, setCanvasHasImage] = useState(resolveGeneratorType(layer) !== 'image');
 
   useEffect(() => {
     let cancelled = false;
     let rafId: number | null = null;
-    let imageReady = layer.layerType !== 'image';
+    const gt = resolveGeneratorType(layer);
+    let imageReady = gt !== 'image';
 
     const canvas = canvasRef.current;
     if (!canvas) return;
 
     canvas.width = THUMB_W;
     canvas.height = THUMB_H;
-    setCanvasHasImage(layer.layerType !== 'image');
+    setCanvasHasImage(gt !== 'image');
 
-    if (layer.layerType === 'image' && layer.imageDataUrl) {
+    const layerImageDataUrl = layer.imageParams?.imageDataUrl as string | undefined;
+    if (gt === 'image' && layerImageDataUrl) {
       const cached = imageRef.current;
-      if (cached?.url === layer.imageDataUrl && cached.loaded) {
+      if (cached?.url === layerImageDataUrl && cached.loaded) {
         imageReady = true;
         setCanvasHasImage(true);
       } else {
         const image = new Image();
-        imageRef.current = { url: layer.imageDataUrl, image, loaded: false };
+        imageRef.current = { url: layerImageDataUrl, image, loaded: false };
         const markLoaded = () => {
           const entry = imageRef.current;
-          if (!cancelled && entry && entry.url === layer.imageDataUrl) {
+          if (!cancelled && entry && entry.url === layerImageDataUrl) {
             entry.loaded = true;
             imageReady = true;
             setCanvasHasImage(true);
@@ -197,17 +201,17 @@ function StaticLayerThumbnail({ layer }: { layer: Layer }) {
         image.onload = markLoaded;
         image.onerror = () => {
           const entry = imageRef.current;
-          if (entry && entry.url === layer.imageDataUrl) entry.loaded = false;
+          if (entry && entry.url === layerImageDataUrl) entry.loaded = false;
           scheduleDraw();
         };
-        image.src = layer.imageDataUrl;
+        image.src = layerImageDataUrl;
         if (image.complete && image.naturalWidth > 0) {
           markLoaded();
         } else {
           void image.decode?.().then(markLoaded).catch(() => {});
         }
       }
-    } else if (layer.layerType !== 'image') {
+    } else if (gt !== 'image') {
       imageRef.current = null;
     }
 
@@ -219,12 +223,12 @@ function StaticLayerThumbnail({ layer }: { layer: Layer }) {
 
     function drawLayerContents(ctx: CanvasRenderingContext2D) {
       const c = ctx as unknown as Ctx2D;
-      if (layer.layerType === 'shape') {
+      if (gt === 'shape') {
         drawShape(c, layer, THUMB_W, THUMB_H, demoAudioData);
         return;
       }
 
-      if (layer.layerType === 'image') {
+      if (gt === 'image') {
         const entry = imageRef.current;
         if (!imageReady || !entry?.loaded || !entry.image.complete || entry.image.naturalWidth <= 0) return;
         if (isImageClipMaskActive(layer)) {
@@ -235,20 +239,20 @@ function StaticLayerThumbnail({ layer }: { layer: Layer }) {
           entry.image.naturalHeight,
           THUMB_W,
           THUMB_H,
-          layer.fit ?? 'contain',
+          (layer.imageParams?.fit as 'contain' | 'cover' | 'fill' | 'none' | undefined) ?? 'contain',
         );
         const { px, py } = computeImageClipPanPixelShift(layer, THUMB_W, THUMB_H, dx, dy, dw, dh);
         ctx.drawImage(entry.image, dx + px, dy + py, dw, dh);
         return;
       }
 
-      if (layer.layerType === 'text' || layer.text !== undefined) {
-        drawText(c, layer, THUMB_W, THUMB_H, demoAudioData);
+      if (gt === 'text' || layer.text !== undefined) {
+        drawText(c, layer, THUMB_W, THUMB_H);
         return;
       }
 
-      if (layer.layerType === 'subtitles') {
-        drawText(c, { ...layer, text: layer.cues?.[0]?.text ?? '' }, THUMB_W, THUMB_H, demoAudioData);
+      if (gt === 'subtitles') {
+        drawText(c, { ...layer, text: layer.cues?.[0]?.text ?? '' }, THUMB_W, THUMB_H);
         return;
       }
 
@@ -318,9 +322,9 @@ function StaticLayerThumbnail({ layer }: { layer: Layer }) {
 
   return (
     <div className="layer-real-thumbnail" aria-hidden="true">
-      {layer.layerType === 'image' && layer.imageDataUrl && !canvasHasImage && (
+      {resolveGeneratorType(layer) === 'image' && typeof layer.imageParams?.imageDataUrl === 'string' && !canvasHasImage && (
         <img
-          src={layer.imageDataUrl}
+          src={layer.imageParams.imageDataUrl}
           alt=""
           className="layer-real-thumbnail-img"
           draggable={false}

@@ -3906,8 +3906,25 @@ a.account-audio-pill--link:hover {
 }
 
 /* ── Color inputs ── */
-.sb-color-input {
-  height: 24px;
+.color-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.color-field-label {
+  font-size: 11px;
+  color: var(--text-dim);
+  flex: 1;
+}
+
+.color-field-hex {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.color-field-swatch {
+  flex-shrink: 0;
 }
 
 /* ── Image preview ── */
@@ -4099,6 +4116,162 @@ a.account-audio-pill--link:hover {
 .sb-section-actions {
   display: flex;
   gap: 4px;
+}
+
+/* ── Module chain (processor add/remove/reorder list) ── */
+.module-chain-empty {
+  font-size: 11px;
+  color: var(--text-dim);
+  padding: 4px 0;
+}
+
+.module-chain-slot {
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-mid, var(--bg));
+}
+
+.module-chain-slot.module-chain-drag-over {
+  border-color: var(--accent);
+}
+
+.module-chain-slot-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  cursor: pointer;
+  color: var(--text-dim);
+}
+
+.module-chain-slot-row:hover {
+  background: var(--bg-hover, rgba(255, 255, 255, 0.04));
+}
+
+.module-chain-drag-handle {
+  color: var(--text-dim);
+  cursor: grab;
+  line-height: 1;
+  padding: 0 2px;
+  flex-shrink: 0;
+  touch-action: none;
+  display: flex;
+}
+
+.module-chain-drag-handle:active {
+  cursor: grabbing;
+}
+
+.module-chain-slot-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Plain, transparent header icon buttons (reset + remove) — no button "pad"/background, same
+   treatment as `.layer-remove` in the layers list (which the global `button`/`button:hover`
+   base styles would otherwise override: those set a background + accent border on hover at
+   higher specificity than a bare `.foo:hover` class rule, hence needing `:hover:not(:disabled)`
+   here to win). `height: auto` also overrides the global `button`'s fixed `--control-h`, so
+   these sit at their icon's natural size instead of full control height. */
+.module-chain-slot-remove,
+.module-chain-slot-reset {
+  font-size: 13px;
+  background: none;
+  border: none;
+  height: auto;
+  padding: 0 2px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.module-chain-slot-remove {
+  color: var(--danger);
+}
+
+.module-chain-slot-remove:hover:not(:disabled) {
+  background: none;
+  border-color: transparent;
+  color: var(--danger);
+  text-decoration: underline;
+}
+
+.module-chain-slot-reset {
+  color: var(--text-dim);
+  /* Same reveal-on-row-hover affordance as `.sb-slider-row:hover .slider-reset` — hidden until
+     you're actually interacting with this row, not a permanent fixture next to every slot. */
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.module-chain-slot-row:hover .module-chain-slot-reset {
+  opacity: 0.8;
+}
+
+.module-chain-slot-reset:hover:not(:disabled) {
+  background: none;
+  border-color: transparent;
+  color: var(--text);
+  opacity: 1;
+}
+
+.module-chain-slot-body {
+  padding: 8px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Add-step trigger: lives in the section header now (`SidebarSection`'s `actions` slot), same
+   compact "+" icon button as the crossing-detector section's `addDetector`. Hover-reveal menu
+   mirrors `.sb-file-source-hover` (Sidebar.tsx's recent-audio popover) — same `.topbar-dropdown`
+   panel styling, opacity/transform transition instead of mount/unmount so it doesn't jump.
+   Right-aligned (anchored top-right of the section, like every other header dropdown) instead of
+   `.topbar-dropdown`'s default full-width left-aligned panel. Direction (`--down`/`--up`) is
+   picked at runtime in `openAddMenu()` (`ModuleChainList.tsx`) from actual available viewport
+   space — the menu stays in normal layout flow even while hidden, so its real height is always
+   measurable, no hardcoded item-height guess. */
+.module-chain-add-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.module-chain-add-menu.topbar-dropdown {
+  left: auto;
+  right: 0;
+  width: auto;
+  min-width: 180px;
+  box-sizing: border-box;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease, transform 0.12s ease, visibility 0.12s;
+}
+
+.module-chain-add-menu--down {
+  top: calc(100% + 4px);
+  bottom: auto;
+  transform: translateY(-4px);
+}
+
+.module-chain-add-menu--up {
+  top: auto;
+  bottom: calc(100% + 4px);
+  transform: translateY(4px);
+}
+
+.module-chain-add-menu.topbar-dropdown.is-open {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
 }
 
 /* ── Player resolution select ── */

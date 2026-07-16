@@ -5,6 +5,7 @@ import { useT } from '../i18n/index.js';
 import type { ParamDef, ParamPrimitive, ParamSchema } from '@shared/effects/definitions.js';
 import LabeledToggle from './LabeledToggle.js';
 import { FieldSlider } from './FieldSlider.js';
+import ColorField from './ColorField.js';
 
 type Props = {
   title: string;
@@ -157,14 +158,12 @@ export default function SchemaParamsPanel({ title, schema, current, onChange, re
         }
         if (def.type === 'color') {
           return (
-            <div key={key} className="slider-row">
-              <span className="slider-row-label">{def.label[lang]}</span>
-              <input
-                type="color"
-                value={typeof value === 'string' ? value : def.default}
-                onChange={(e) => set(key, e.target.value)}
-              />
-            </div>
+            <ColorField
+              key={key}
+              label={def.label[lang]}
+              value={typeof value === 'string' ? value : def.default}
+              onChange={(nextValue) => set(key, nextValue)}
+            />
           );
         }
         if (def.type === 'select') {

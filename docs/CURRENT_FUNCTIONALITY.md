@@ -144,32 +144,49 @@ Visiomuson — веб-приложение для создания аудиор�
 
 ## 3. Слои — типы и поля
 
-`layerType` теперь имеет **7 значений**: `effect`, `spectrum`, `image`, `text`, `shape`, `subtitles`, `3d`
-(`frontend/src/api/client.ts`).
+> Модель слоёв прошла миграцию на модульную архитектуру (см. `CLAUDE.md` → "Module-chain
+> migration"). Ниже — актуальное состояние на дату этого документа; поле `layerType` **больше не
+> существует**.
+
+Тип генератора слоя (что именно рисует слой) хранится в `layer.modules[0].type` и читается через
+`resolveGeneratorType(layer)` (`frontend/src/visualizer/shared/modules/resolveGeneratorType.ts`),
+которая всегда возвращает одно из **7 значений**: `effect`, `spectrum`, `image`, `text`, `shape`,
+`subtitles`, `3d`. `modules[0].params` при этом всегда пустой — собственные параметры генератора
+по-прежнему лежат на плоских полях `Layer`, описанных ниже по каждому типу (только сам
+дискриминатор типа переехал в `modules[0]`).
+
+Отдельно от генератора у каждого слоя есть **цепочка пост-обработки** — `layer.processors[]`:
+переставляемый и включаемый/выключаемый по шагам список из `crop`, `pulse`, `warp`, `transform`,
+`layerMotion`, `postFx` (`LAYER_PROCESSOR_TYPES`, `frontend/src/api/client.ts`). Пока пользователь
+не трогал порядок в UI (`ModuleChainList.tsx`), поле пустое и используется классический
+фиксированный порядок: Обрезка → Пульсация → 3D-деформация → Трансформ → Движение → Пост-эффекты,
+с автовключением каждого шага по тому, заданы ли у него значения (Трансформ и Движение включены
+всегда). Сами значения каждого шага (`cropLeft`/`warp`/`pulseIntensity`/`postFx`/`transform`/
+spin+swing+sway+panZoom) остаются на своих плоских полях `Layer`, как и раньше — `processors[]`
+хранит только порядок и вкл/выкл, а не значения. Подробное объяснение простым языком — в
+`docs/LAYERS_CONCEPT.ru.md`.
 
 ### 3.1 Общие поля (все слои)
 | Поле | Тип | Диапазон |
 |---|---|---|
 | `id` | string | — |
-| `layerType` | enum | `effect`, `spectrum`, `image`, `text`, `shape`, `subtitles`, `3d` |
+| `modules` | `ModuleInstance[]?` | `modules[0].type` — дискриминатор генератора, см. выше |
+| `processors` | `LayerProcessorInstance[]?` | порядок/вкл-выкл цепочки пост-обработки, см. выше |
 | `visible` | boolean | — |
 | `opacity` | number | 0–1 |
 | `blendMode` | enum | `source-over`, `screen`, `lighter`, `multiply` |
-| `transform` | EffectTransform | см. 3.7 |
-| `postFx.blurPx` | number? | 0–64 |
-| `postFx.brightness` | number? | 0–3 (1 = нейтрально) |
-| `warp` | LayerWarpData? | пер-слойное искажение |
-| `cropLeft` | number | 0–1 |
-| `cropRight` | number | 0–1 |
-| `cropTop` | number | 0–1 |
-| `cropBottom` | number | 0–1 |
+| `transform` | EffectTransform | см. 3.9; применяется шагом `transform` цепочки |
+| `postFx.blurPx` | number? | 0–64; применяется шагом `postFx` цепочки |
+| `postFx.brightness` | number? | 0–3 (1 = нейтрально); применяется шагом `postFx` цепочки |
+| `warp` | LayerWarpData? | пер-слойное искажение; применяется шагом `warp` цепочки |
+| `cropLeft` / `cropRight` / `cropTop` / `cropBottom` | number | 0–1; применяется шагом `crop` цепочки |
 | `layerSensitivity` | number? | 0.2–3 (если не задан — используется глобальный) |
 | `layerSmoothing` | number? | 0–0.99 (если не задан — используется глобальный) |
 | `startTime` | number? | секунды от начала аудио, legacy single-range (игнорируется, если задан `segments`) |
 | `endTime` | number? | секунды, legacy single-range (игнорируется, если задан `segments`) |
 | `segments` | LayerTimeSegment[]? | несколько независимых интервалов видимости, см. §18 |
 
-**Motion-пресеты (общие для image/text и др.):**
+**Поля шага "Движение" (`layerMotion`) цепочки — общие для всех типов слоя:**
 | Поле | Тип | Описание |
 |---|---|---|
 | `spin` / `spinSpeedDegPerSec` | boolean / number | непрерывное вращение вокруг центра слоя |
@@ -177,7 +194,14 @@ Visiomuson — веб-приложение для создания аудиор�
 | `sway` / `swayAmplitudeX` / `swayAmplitudeY` / `swaySpeedHz` / `swayPhase` | boolean / number... | синусоидальное покачивание позиции по X/Y |
 | `panZoom` / `panZoomZoomTo` / `panZoomX` / `panZoomY` / `panZoomSpeed` | boolean / number... | медленный зум+пан ("Ken Burns") по всему слою |
 
-### 3.2 Effect layer (`layerType: 'effect'`)
+`transform` (шаг "Трансформ", §3.9) и `layerMotion` (шаг "Движение", таблица выше) — раньше были
+одним общим шагом, посчитанным как одна матрица; сейчас это два независимых шага цепочки со своим
+включением и порядком. Из-за этого при **одновременном** использовании ручного `transform`-сдвига
+и активного `spin`/`swing`/`panZoom` результат зависит от их взаимного порядка в `processors[]` —
+принятый и задокументированный компромисс ради настоящей переставляемости (подробности:
+`applyLayerTransform`'s doc comment в `frontend/src/visualizer/shared/renderUtils.ts`).
+
+### 3.2 Effect layer (`modules[0].type === 'effect'`)
 | Поле | Тип |
 |---|---|
 | `effect` | EffectName (из `frontend/src/visualizer/shared/effects/registry.ts`, 42 записи) |
@@ -187,25 +211,29 @@ Visiomuson — веб-приложение для создания аудиор�
 | `effectSpectrumCommon` | SpectrumCommonSettings? — для эффектов с `usesSpectrum: true` |
 | `effectParams` | Record<string, unknown> (параметры конкретного эффекта) |
 
-### 3.3 Spectrum layer (`layerType: 'spectrum'`)
+### 3.3 Spectrum layer (`modules[0].type === 'spectrum'`)
 | Поле | Тип |
 |---|---|
 | `spectrumStyle` | SpectrumStyle (из `frontend/src/visualizer/shared/spectrum/registry.ts`) |
 | `spectrumCommon` | SpectrumCommonSettings |
 | `spectrumParams` | Record<string, unknown> |
 
-### 3.4 Image layer (`layerType: 'image'`)
+### 3.4 Image layer (`modules[0].type === 'image'`)
+
+Собственные поля отображения/анимации собраны в `imageParams` (params-bag, миграция фазы 4b) —
+`imageDataUrl`/`imageName`/`isAnimatedGif`/`fit` больше не лежат прямо на `Layer`.
+
 | Поле | Тип | Описание |
 |---|---|---|
-| `imageDataUrl` | string | data URL (base64) или `/api/projects/:id/images/:file` |
-| `imageName` | string | имя файла |
-| `isAnimatedGif` | boolean | — |
-| `fit` | enum | `contain`, `cover`, `fill`, `none` |
+| `imageParams.imageDataUrl` | string | data URL (base64) или `/api/projects/:id/images/:file` |
+| `imageParams.imageName` | string | имя файла |
+| `imageParams.isAnimatedGif` | boolean | — |
+| `imageParams.fit` | enum | `contain`, `cover`, `fill`, `none` |
 | `imageClipMaskEnabled` | boolean | вкл/выкл clip-маску |
 | `imageClipShapeKind` | ShapeKind | форма маски (та же модель, что у shape-слоя) |
-| `imageClipGeometry` / `imageClipStyle` / `imageClipRepeat` / `imageClipAudio` | как у shape-слоя | геометрия/стиль/повтор/аудио-реакция маски |
+| `imageClipGeometry` / `imageClipStyle` / `imageClipRepeat` / `imageClipAudio` | как у shape-слоя | геометрия/стиль/повтор/аудио-реакция маски (эти поля clip-маски остались плоскими, в params-bag миграцию не попали) |
 | `imageClipPanX` / `imageClipPanY` | number | −1…1, панорамирование изображения под маской |
-| `pulse` | boolean | пульсация с энергией |
+| `pulse` | boolean | пульсация с энергией; применяется общим шагом `pulse` цепочки |
 | `pulseIntensity` | number | 0–1 |
 
 Ограничения изображений:
@@ -213,65 +241,76 @@ Visiomuson — веб-приложение для создания аудиор�
 - Автоматическое сжатие (WebP → PNG), несколько итераций
 - Макс. разрешение после сжатия: 4096 → 1024px
 
-### 3.5 Text layer (`layerType: 'text'`)
+### 3.5 Text layer (`modules[0].type === 'text'`)
+
+Стилевые поля собраны в `textParams` (params-bag, миграция фазы 4a) — `fontFamily`/`fontSize`/…
+больше не лежат прямо на `Layer`. Схема `textParams` общая для Text и Subtitles (§3.6).
+
 | Поле | Тип | Описание |
 |---|---|---|
-| `text` | string | содержимое |
-| `fontFamily` | string | шрифт (Google Font или кастомный `af_`/`uf_`) |
-| `fontSize` | number | в "1080p units" |
-| `fontWeight` | enum | `normal`, `bold` |
-| `fontStyle` | enum | `normal`, `italic` |
-| `textColor` | string | hex |
-| `textDecoration` | enum | `none`, `underline`, `line-through` |
-| `textStrokeEnabled` | boolean | — |
-| `textStrokeColor` | string | hex |
-| `textStrokeOpacity` | number | 0–1 |
-| `textStrokeWidth` | number | px в 1080p units |
-| `textAlign` | enum | `left`, `center`, `right` |
-| `textLineHeight` | number | множитель высоты строки, 1–3 (по умолчанию 1.25) |
-| `textFrame` | `{x,y,w,h}`? | опциональный бокс раскладки текста (доли 0–1); без него — legacy full-canvas |
-| `pulse` | boolean | пульсация с энергией |
+| `text` | string | содержимое (остался плоским полем — это контент, а не стиль) |
+| `textParams.fontFamily` | string | шрифт (Google Font или кастомный `af_`/`uf_`) |
+| `textParams.fontSize` | number | в "1080p units" |
+| `textParams.fontWeight` | enum | `normal`, `bold` |
+| `textParams.fontStyle` | enum | `normal`, `italic` |
+| `textParams.textColor` | string | hex |
+| `textParams.textDecoration` | enum | `none`, `underline`, `line-through` |
+| `textParams.textStrokeEnabled` | boolean | — |
+| `textParams.textStrokeColor` | string | hex |
+| `textParams.textStrokeOpacity` | number | 0–1 |
+| `textParams.textStrokeWidth` | number | px в 1080p units |
+| `textParams.textAlign` | enum | `left`, `center`, `right` |
+| `textParams.textLineHeight` | number | множитель высоты строки, 1–3 (по умолчанию 1.25) |
+| `textFrame` | `{x,y,w,h}`? | опциональный бокс раскладки текста (доли 0–1); без него — legacy full-canvas; остался плоским полем |
+| `pulse` | boolean | пульсация с энергией; применяется общим шагом `pulse` цепочки |
 | `pulseIntensity` | number | 0–1 |
 
-### 3.6 Subtitles layer (`layerType: 'subtitles'`) — новый
+### 3.6 Subtitles layer (`modules[0].type === 'subtitles'`)
 
-Переиспользует поля стиля текстового слоя (`fontFamily`, `fontSize`, `textColor`, stroke-поля, `textAlign`, `textLineHeight`, `textFrame`).
+Переиспользует `textParams` и `textFrame` текстового слоя (§3.5) — общий компонент
+`TextStyleControls.tsx` рендерится для обоих типов.
 
 | Поле | Тип | Описание |
 |---|---|---|
 | `cues` | SubtitleCue[]? | тайминг-строки, показываются по одной при пересечении playhead-ом их интервала; отсортированы по `startTime`, без пересечений |
 | `subtitleSource` | `'manual' \| 'import' \| 'auto'` | ручной ввод, импорт из SRT/VTT или (в будущем) авто-детект |
 
-### 3.7 Shape layer (`layerType: 'shape'`)
-| Поле | Тип | Описание |
+### 3.7 Shape layer (`modules[0].type === 'shape'`)
+
+Все поля собраны в `shapeParams` (params-bag, миграция фазы 3) — `shapeStyle`/`shapeGeometry`/
+`shapeRepeat`/`shapeAudio` как отдельные вложенные объекты больше не существуют, все их поля
+переехали плоским списком ключей внутрь одного `shapeParams`.
+
+| Поле (внутри `shapeParams`) | Тип | Описание |
 |---|---|---|
-| `shapeKind` | enum | `rect`, `ellipse`, `line`, `polygon`, `heart`, `star` |
-| `shapeStyle.renderMode` | enum | `fill`, `stroke`, `fill+stroke` |
-| `shapeStyle.fillColor` | string | hex |
-| `shapeStyle.fillOpacity` | number | 0–1 |
-| `shapeStyle.strokeColor` | string | hex |
-| `shapeStyle.strokeOpacity` | number | 0–1 |
-| `shapeStyle.strokeWidth` | number | px в 1080p units |
-| `shapeGeometry.width` | number | в % от канваса |
-| `shapeGeometry.height` | number | в % от канваса |
-| `shapeGeometry.cornerRadius` | number | в % от минимальной стороны |
-| `shapeGeometry.sides` | number | 3–12 (для polygon) |
-| `shapeGeometry.lineCap` | enum | `butt`, `round`, `square` |
-| `shapeRepeat.distributionMode` | enum | `single`, `repeat` |
-| `shapeRepeat.repeatCount` | number | 1–200 |
-| `shapeRepeat.layout` | enum | `grid`, `radial` |
-| `shapeRepeat.gapX` / `shapeRepeat.gapY` | number | шаг сетки, % |
-| `shapeRepeat.radialRadius` | number | радиус, % |
-| `shapeRepeat.radialStartAngle` | number | угол в градусах |
-| `shapeRepeat.jitter` | number | 0–1 |
-| `shapeRepeat.autoFitToCanvas` | boolean | авто-вписывание повторов |
-| `shapeRepeat.seed` | number | seed для детерминированного jitter |
-| `shapeAudio.pulseMode` | enum | `none`, `scale`, `strokeWidth`, `fillOpacity` |
-| `shapeAudio.pulseAmount` | number | 0–2 |
+| `shapeKind` | enum | `rect`, `ellipse`, `line`, `polygon`, `heart`, `star` (остался отдельным полем `Layer`, не в `shapeParams` — это дискриминатор формы, не стиль) |
+| `renderMode` | enum | `fill`, `stroke`, `fill+stroke` |
+| `fillColor` | string | hex |
+| `fillOpacity` | number | 0–1 |
+| `strokeColor` | string | hex |
+| `strokeOpacity` | number | 0–1 |
+| `strokeWidth` | number | px в 1080p units |
+| `width` | number | в % от канваса |
+| `height` | number | в % от канваса |
+| `cornerRadius` | number | в % от минимальной стороны |
+| `sides` | number | 3–12 (для polygon) |
+| `lineCap` | enum | `butt`, `round`, `square` |
+| `repeatCount` | number | 1–200 |
+| `layout` | enum | `grid`, `radial` |
+| `gapX` / `gapY` | number | шаг сетки, % |
+| `radialRadius` | number | радиус, % |
+| `radialStartAngle` | number | угол в градусах |
+| `pulseMode` | enum | `none`, `scale`, `strokeWidth`, `fillOpacity` — **своя, независимая пульсация**, не через общий шаг `pulse` цепочки (shape-слои исключены из этого шага) |
+| `pulseAmount` | number | 0–2 |
 
-Shape-модель (`shapeGeometry`/`shapeStyle`/`shapeRepeat`/`shapeAudio`) переиспользуется в image clip-маске (§3.4).
+Убраны как мёртвые (не читались `drawShape`): `distributionMode`, `jitter`, `autoFitToCanvas`,
+`seed`.
 
-### 3.8 3D layer (`layerType: '3d'`) — диагностический прототип, см. §21
+Старая shape-модель (`shapeGeometry`/`shapeStyle`/`shapeRepeat`/`shapeAudio`) по-прежнему
+используется отдельно в image clip-маске (§3.4, `imageClipGeometry`/`imageClipStyle`/
+`imageClipRepeat`/`imageClipAudio`) — та миграция её не затронула.
+
+### 3.8 3D layer (`modules[0].type === '3d'`) — диагностический прототип, см. §21
 
 | Поле | Тип |
 |---|---|
@@ -294,7 +333,7 @@ Shape-модель (`shapeGeometry`/`shapeStyle`/`shapeRepeat`/`shapeAudio`) п�
 
 ## 4. Визуальные слои: эффекты и спектры
 
-Спектры (`layerType: 'spectrum'`) вынесены отдельно от эффектов (`layerType: 'effect'`). Общие настройки частотной обработки живут в `spectrumCommon` / `effectSpectrumCommon`, а параметры конкретной реализации — в `spectrumParams` / `effectParams`.
+Спектры (генератор `'spectrum'`) вынесены отдельно от эффектов (генератор `'effect'`). Общие настройки частотной обработки живут в `spectrumCommon` / `effectSpectrumCommon`, а параметры конкретной реализации — в `spectrumParams` / `effectParams`.
 
 ### 4.1 Spectrum styles (`frontend/src/visualizer/shared/spectrum/registry.ts`)
 
@@ -778,7 +817,7 @@ Project-level переключатель (`timelineMode`, сохраняется
 
 ---
 
-## 21. 3D effect layers (`layerType: '3d'`) — диагностический прототип
+## 21. 3D effect layers (генератор `'3d'`) — диагностический прототип
 
 WebGL/three.js слой, отдельный от 2D-эффектов; используется, чтобы прощупать, стоит ли развивать 3D-рендеринг дальше (см. `CLAUDE.md` → "Adding a new 3D effect").
 

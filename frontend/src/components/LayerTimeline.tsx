@@ -1,6 +1,7 @@
 import { useRef, useState, useCallback, useEffect } from 'react';
 import { ChevronDown, ChevronUp, LocateFixed, LocateOff, Minus, Plus, X } from 'lucide-react';
 import type { Layer } from '../api/client.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import { EFFECT_REGISTRY, type EffectName } from '@shared/effects/registry.js';
 import { DEFAULT_SPECTRUM_STYLE, SPECTRUM_REGISTRY, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import { getLayerTimeSegments, type LayerTimeSegment } from '@shared/renderUtils.js';
@@ -45,15 +46,16 @@ interface Props {
 }
 
 function getLayerName(layer: Layer, lang: string, t: (k: TranslationKey) => string): string {
-  if (layer.layerType === 'image') return layer.imageName ?? t('imageLayer');
-  if (layer.layerType === 'text') {
+  const gt = resolveGeneratorType(layer);
+  if (gt === 'image') return (layer.imageParams?.imageName as string | undefined) ?? t('imageLayer');
+  if (gt === 'text') {
     return layer.text ? layer.text.split('\n')[0].slice(0, 18) || t('textLayer') : t('textLayer');
   }
-  if (layer.layerType === 'subtitles') {
+  if (gt === 'subtitles') {
     const firstLine = layer.cues?.[0]?.text.split('\n')[0].slice(0, 18);
     return firstLine || t('subtitleLayer');
   }
-  if (layer.layerType === 'shape') {
+  if (gt === 'shape') {
     switch (layer.shapeKind) {
       case 'ellipse': return t('shapeEllipse');
       case 'line': return t('shapeLine');
@@ -65,11 +67,11 @@ function getLayerName(layer: Layer, lang: string, t: (k: TranslationKey) => stri
         return t('shapeRect');
     }
   }
-  if (layer.layerType === 'spectrum') {
+  if (gt === 'spectrum') {
     const style = (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle;
     return SPECTRUM_REGISTRY[style]?.label[lang as 'en' | 'ru'] ?? t('spectrumLayer');
   }
-  if (layer.layerType === '3d') {
+  if (gt === '3d') {
     const threeDEffect = (layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName;
     return THREE_D_REGISTRY[threeDEffect]?.label[lang as 'en' | 'ru'] ?? t('effectLayer');
   }

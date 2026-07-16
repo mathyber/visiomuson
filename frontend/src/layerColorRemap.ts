@@ -1,4 +1,5 @@
 import type { Layer } from './api/client.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import type { ParamSchema } from '@shared/effects/definitions.js';
 import { getEffectSchema, type EffectName } from '@shared/effects/registry.js';
 import {
@@ -12,6 +13,8 @@ import {
   type ThreeDEffectName,
 } from './visualizer/threeDEffects/registry.js';
 import { DEFAULT_PALETTE, getPalette } from './visualizer/palettes.js';
+import { SHAPE_PARAMS_SCHEMA } from './visualizer/shared/shapeSchema.js';
+import { TEXT_STYLE_SCHEMA } from './visualizer/shared/textSchema.js';
 
 /** Normalize #RGB / #RRGGBB to lowercase #rrggbb, or null if not a hex color. */
 export function normalizeHexColor(input: string): string | null {
@@ -27,7 +30,8 @@ export function normalizeHexColor(input: string): string | null {
 }
 
 export function resolveLayerPaletteColors(layer: Layer): string[] {
-  if (layer.layerType !== 'effect' && layer.layerType !== 'spectrum' && layer.layerType !== '3d') return [];
+  const gt = resolveGeneratorType(layer);
+  if (gt !== 'effect' && gt !== 'spectrum' && gt !== '3d') return [];
   if (layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0) {
     return layer.customPalette.map(String);
   }
@@ -60,17 +64,15 @@ export function collectOrderedUniqueLayerColors(layers: Layer[]): string[] {
   };
 
   for (const layer of layers) {
-    const lt = layer.layerType ?? 'effect';
+    const lt = resolveGeneratorType(layer);
     if (lt === 'effect' || lt === 'spectrum' || lt === '3d') {
       for (const c of resolveLayerPaletteColors(layer)) push(c);
     }
     if (lt === 'text') {
-      push(layer.textColor ?? '#ffffff');
-      push(layer.textStrokeColor ?? '#000000');
+      collectFromSchemaParams(layer.textParams, TEXT_STYLE_SCHEMA, push);
     }
     if (lt === 'shape') {
-      push(layer.shapeStyle?.fillColor ?? '#ffffff');
-      push(layer.shapeStyle?.strokeColor ?? '#ffffff');
+      collectFromSchemaParams(layer.shapeParams, SHAPE_PARAMS_SCHEMA, push);
     }
     if (lt === 'effect') {
       collectFromSchemaParams(layer.effectParams, getEffectSchema((layer.effect ?? 'waveform') as EffectName), push);
@@ -115,7 +117,7 @@ function remapSchemaColors(
 }
 
 function remapPaletteFields(layer: Layer, oldN: string, newC: string): Pick<Layer, 'palette' | 'customPalette'> | null {
-  const lt = layer.layerType ?? 'effect';
+  const lt = resolveGeneratorType(layer);
   if (lt !== 'effect' && lt !== 'spectrum' && lt !== '3d') return null;
   const resolved = resolveLayerPaletteColors(layer);
   if (!resolved.some(c => normalizeHexColor(c) === oldN)) return null;
@@ -130,30 +132,16 @@ export function remapLayerColorEverywhere(layer: Layer, oldN: string, newC: stri
   const pal = remapPaletteFields(n, oldN, newC);
   if (pal) n = { ...n, ...pal };
 
-  const lt = n.layerType ?? 'effect';
+  const lt = resolveGeneratorType(n);
 
   if (lt === 'text') {
-    const textPatch: Partial<Layer> = {};
-    if (normalizeHexColor(n.textColor ?? '#ffffff') === oldN) textPatch.textColor = newC;
-    if (normalizeHexColor(n.textStrokeColor ?? '#000000') === oldN) textPatch.textStrokeColor = newC;
-    if (Object.keys(textPatch).length) n = { ...n, ...textPatch };
+    const rp = remapSchemaColors(n.textParams, TEXT_STYLE_SCHEMA, oldN, newC);
+    if (rp) n = { ...n, textParams: rp };
   }
 
   if (lt === 'shape') {
-    const fill = n.shapeStyle?.fillColor ?? '#ffffff';
-    const stroke = n.shapeStyle?.strokeColor ?? '#ffffff';
-    const hitFill = normalizeHexColor(fill) === oldN;
-    const hitStroke = normalizeHexColor(stroke) === oldN;
-    if (hitFill || hitStroke) {
-      n = {
-        ...n,
-        shapeStyle: {
-          ...(n.shapeStyle ?? {}),
-          ...(hitFill ? { fillColor: newC } : {}),
-          ...(hitStroke ? { strokeColor: newC } : {}),
-        },
-      };
-    }
+    const rp = remapSchemaColors(n.shapeParams, SHAPE_PARAMS_SCHEMA, oldN, newC);
+    if (rp) n = { ...n, shapeParams: rp };
   }
 
   if (lt === 'effect') {
@@ -186,7 +174,7 @@ function removePaletteFromLayer(
   removedN: string,
   fallbackN: string,
 ): Pick<Layer, 'palette' | 'customPalette'> | null {
-  const lt = layer.layerType ?? 'effect';
+  const lt = resolveGeneratorType(layer);
   if (lt !== 'effect' && lt !== 'spectrum' && lt !== '3d') return null;
   const resolved = resolveLayerPaletteColors(layer);
   const filtered = resolved.filter(c => normalizeHexColor(c) !== removedN);
@@ -208,30 +196,16 @@ export function removeColorFromLayerEverywhere(layer: Layer, removedN: string, f
   const pal = removePaletteFromLayer(n, removedN, fallbackN);
   if (pal) n = { ...n, ...pal };
 
-  const lt = n.layerType ?? 'effect';
+  const lt = resolveGeneratorType(n);
 
   if (lt === 'text') {
-    const textPatch: Partial<Layer> = {};
-    if (normalizeHexColor(n.textColor ?? '#ffffff') === removedN) textPatch.textColor = fallbackN;
-    if (normalizeHexColor(n.textStrokeColor ?? '#000000') === removedN) textPatch.textStrokeColor = fallbackN;
-    if (Object.keys(textPatch).length) n = { ...n, ...textPatch };
+    const rp = remapSchemaColors(n.textParams, TEXT_STYLE_SCHEMA, removedN, fallbackN);
+    if (rp) n = { ...n, textParams: rp };
   }
 
   if (lt === 'shape') {
-    const fill = n.shapeStyle?.fillColor ?? '#ffffff';
-    const stroke = n.shapeStyle?.strokeColor ?? '#ffffff';
-    const hitFill = normalizeHexColor(fill) === removedN;
-    const hitStroke = normalizeHexColor(stroke) === removedN;
-    if (hitFill || hitStroke) {
-      n = {
-        ...n,
-        shapeStyle: {
-          ...(n.shapeStyle ?? {}),
-          ...(hitFill ? { fillColor: fallbackN } : {}),
-          ...(hitStroke ? { strokeColor: fallbackN } : {}),
-        },
-      };
-    }
+    const rp = remapSchemaColors(n.shapeParams, SHAPE_PARAMS_SCHEMA, removedN, fallbackN);
+    if (rp) n = { ...n, shapeParams: rp };
   }
 
   if (lt === 'effect') {
@@ -309,7 +283,7 @@ export function pickNewProjectAddColor(layers: Layer[], desired: string = DEFAUL
 export function appendHexToAllPaletteLayers(layers: Layer[], hex: string = DEFAULT_ADD_HEX): Layer[] {
   const h = normalizeHexColor(hex) ?? hex;
   return layers.map((layer) => {
-    const lt = layer.layerType ?? 'effect';
+    const lt = resolveGeneratorType(layer);
     if (lt !== 'effect' && lt !== 'spectrum' && lt !== '3d') return layer;
     const resolved = resolveLayerPaletteColors(layer);
     return { ...layer, palette: 'custom' as const, customPalette: [...resolved, h] };
@@ -341,29 +315,21 @@ export function applyPresetToAllLayers(layers: Layer[], presetName: string): Lay
   if (pal.length === 0) return layers;
 
   return layers.map((layer) => {
-    const lt = layer.layerType ?? 'effect';
+    const lt = resolveGeneratorType(layer);
     let n: Layer = { ...layer };
 
     if (lt === 'effect' || lt === 'spectrum' || lt === '3d') {
       n = { ...n, palette: 'custom', customPalette: [...pal] };
     }
 
-    let idx = 0;
-    const take = () => pal[idx++ % pal.length]!;
-
     if (lt === 'text') {
-      n = { ...n, textColor: take(), textStrokeColor: take() };
+      const rp = mergeCyclingColorParams(n.textParams, TEXT_STYLE_SCHEMA, pal);
+      if (rp) n = { ...n, textParams: rp };
     }
 
     if (lt === 'shape') {
-      n = {
-        ...n,
-        shapeStyle: {
-          ...(n.shapeStyle ?? {}),
-          fillColor: take(),
-          strokeColor: take(),
-        },
-      };
+      const rp = mergeCyclingColorParams(n.shapeParams, SHAPE_PARAMS_SCHEMA, pal);
+      if (rp) n = { ...n, shapeParams: rp };
     }
 
     if (lt === 'effect') {

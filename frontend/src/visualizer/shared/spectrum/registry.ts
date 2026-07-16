@@ -8,9 +8,11 @@ import { studioSpectrumDefinition } from './StudioSpectrum.js';
 import { BaseSpectrumRenderer, type SpectrumParams } from './BaseSpectrumRenderer.js';
 import type { SpectrumDefinition } from './definitions.js';
 import type { ParamSchema } from '../effects/definitions.js';
+import { resolveGeneratorType } from '../modules/resolveGeneratorType.js';
 import { getSpectrumCommonDefaults, SPECTRUM_COMMON_SCHEMA, type SpectrumCommonSettings } from './common.js';
 import { customizableSpectrumDefinition } from './CustomizableSpectrum.js';
 import { crossingDetectorDefinition } from './CrossingDetector.js';
+import { resolveStatefulModuleInstance, pruneStatefulModuleCache } from '../modules/stateCache.js';
 import { spectrum3DBarsDefinition } from './Spectrum3DBars.js';
 import { spectrumIsoCityDefinition } from './SpectrumIsoCity.js';
 
@@ -506,20 +508,17 @@ export function resolveSpectrumRendererForDraw(
   layerId: string,
   style: SpectrumStyle,
 ): BaseSpectrumRenderer {
-  if (!spectrumStyleUsesStatefulRenderer(style)) {
-    return spectrumInstances[style] ?? spectrumInstances[DEFAULT_SPECTRUM_STYLE];
-  }
-  const key = `${layerId}:${style}`;
-  let inst = cache.get(key);
-  if (!inst) {
+  return resolveStatefulModuleInstance(
+    cache,
+    layerId,
+    style,
+    (s) => spectrumStyleUsesStatefulRenderer(s as SpectrumStyle),
+    (s) => spectrumInstances[s as SpectrumStyle] ?? spectrumInstances[DEFAULT_SPECTRUM_STYLE],
     // Must match `spectrumInstances`: raw ctor only. `createSpectrumRenderer` wraps
     // `ConfiguredSpectrumRenderer`, whose draw() re-resolves common as `undefined` and
     // replaces the tuned AudioData from `renderSpectrum` — layer spectrumCommon is lost.
-    const Renderer = getRenderDefinition(style).ctor;
-    inst = new Renderer();
-    cache.set(key, inst);
-  }
-  return inst;
+    (s) => new (getRenderDefinition(s as SpectrumStyle).ctor)(),
+  );
 }
 
 export function pruneStatefulSpectrumCache(
@@ -528,22 +527,20 @@ export function pruneStatefulSpectrumCache(
     id: string;
     visible?: boolean;
     opacity?: number;
-    layerType?: string;
+    modules?: { type: string; enabled: boolean }[];
     spectrumStyle?: string;
   }[],
 ): void {
   const allowed = new Set<string>();
   for (const layer of layers) {
     if (layer.visible === false || layer.opacity === 0) continue;
-    if (layer.layerType !== 'spectrum') continue;
+    if (resolveGeneratorType(layer) !== 'spectrum') continue;
     const style = (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle;
     if (spectrumStyleUsesStatefulRenderer(style)) {
       allowed.add(`${layer.id}:${style}`);
     }
   }
-  for (const key of [...cache.keys()]) {
-    if (!allowed.has(key)) cache.delete(key);
-  }
+  pruneStatefulModuleCache(cache, allowed);
 }
 
 export function renderSpectrum(

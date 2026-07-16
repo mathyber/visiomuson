@@ -1,10 +1,13 @@
 import type { Layer } from '../api/client.js';
 import type { ShapeKind } from '@shared/renderUtils.js';
 import { DEFAULT_TEXT_FRAME } from '@shared/renderUtils.js';
+import { getShapeParamDefaults } from '@shared/shapeSchema.js';
+import { getTextParamDefaults } from '@shared/textSchema.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import { DEFAULT_SPECTRUM_STYLE, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import { DEFAULT_THREE_D_EFFECT, getThreeDEffectDefaults, type ThreeDEffectName } from '../visualizer/threeDEffects/registry.js';
+import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
 
 export type LayerKind = 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles' | '3d';
 
@@ -63,7 +66,7 @@ export function defaultImageClipMaskPatch(imageClipShapeKind: ShapeKind): Pick<L
 export function createDefaultSpectrumLayer(id = 'default'): Layer {
   return {
     id,
-    layerType: 'spectrum',
+    modules: [makeGeneratorModule('spectrum')],
     spectrumStyle: DEFAULT_SPECTRUM_STYLE,
     spectrumCommon: getSpectrumStyleCommonDefaults(DEFAULT_SPECTRUM_STYLE),
     palette: 'neon',
@@ -87,7 +90,7 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
     const style = (variant as SpectrumStyle) ?? DEFAULT_SPECTRUM_STYLE;
     return {
       ...base,
-      layerType: 'spectrum',
+      modules: [makeGeneratorModule('spectrum')],
       blendMode: 'source-over',
       spectrumStyle: style,
       spectrumCommon: getSpectrumStyleCommonDefaults(style),
@@ -97,48 +100,22 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
   if (type === 'shape') {
     return {
       ...base,
-      layerType: 'shape',
+      modules: [makeGeneratorModule('shape')],
       blendMode: 'source-over',
       shapeKind: 'rect',
-      shapeStyle: {
-        renderMode: 'fill+stroke',
-        fillColor: '#ffffff',
-        fillOpacity: 0.18,
-        strokeColor: '#ffffff',
-        strokeOpacity: 1,
-        strokeWidth: 4,
-      },
-      shapeGeometry: {
+      shapeParams: {
+        ...getShapeParamDefaults(),
         width: 200,
         height: 200,
-        cornerRadius: 0,
-        sides: 5,
-        lineCap: 'round',
-      },
-      shapeRepeat: {
-        distributionMode: 'single',
-        repeatCount: 1,
-        layout: 'grid',
-        gapX: 12,
-        gapY: 12,
-        radialRadius: 25,
-        radialStartAngle: 0,
-        jitter: 0,
-        autoFitToCanvas: false,
-        seed: 1,
-      },
-      shapeAudio: {
-        pulseMode: 'scale',
-        pulseAmount: 0.3,
       },
     };
   }
   if (type === 'image') {
     return {
       ...base,
-      layerType: 'image',
+      modules: [makeGeneratorModule('image')],
       blendMode: 'source-over',
-      fit: 'contain',
+      imageParams: { fit: 'contain' },
       pulse: false,
       pulseIntensity: 0.3,
     };
@@ -146,14 +123,10 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
   if (type === 'text') {
     return {
       ...base,
-      layerType: 'text',
+      modules: [makeGeneratorModule('text')],
       blendMode: 'source-over',
       text: 'Text',
-      fontFamily: 'Roboto',
-      fontSize: 64,
-      fontWeight: 'normal',
-      textColor: '#ffffff',
-      textAlign: 'center',
+      textParams: { ...getTextParamDefaults() },
       textFrame: { ...DEFAULT_TEXT_FRAME },
       pulse: false,
       pulseIntensity: 0.3,
@@ -163,7 +136,7 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
     const threeDEffect = (variant as ThreeDEffectName) ?? DEFAULT_THREE_D_EFFECT;
     return {
       ...base,
-      layerType: '3d',
+      modules: [makeGeneratorModule('3d')],
       blendMode: 'source-over',
       threeDEffect,
       threeDParams: getThreeDEffectDefaults(threeDEffect),
@@ -173,27 +146,26 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
   if (type === 'subtitles') {
     return {
       ...base,
-      layerType: 'subtitles',
+      modules: [makeGeneratorModule('subtitles')],
       blendMode: 'source-over',
       cues: [],
       subtitleSource: 'manual',
-      fontFamily: 'Roboto',
-      fontSize: SUBTITLE_FONT_SIZE,
-      fontWeight: 'normal',
-      textColor: '#ffffff',
-      textAlign: 'center',
+      textParams: {
+        ...getTextParamDefaults(),
+        fontSize: SUBTITLE_FONT_SIZE,
+        textStrokeEnabled: true,
+        textStrokeColor: '#000000',
+        textStrokeOpacity: 1,
+        textStrokeWidth: 4,
+      },
       textFrame: { ...DEFAULT_SUBTITLE_FRAME },
-      textStrokeEnabled: true,
-      textStrokeColor: '#000000',
-      textStrokeOpacity: 1,
-      textStrokeWidth: 4,
       pulse: false,
       pulseIntensity: 0.3,
     };
   }
   return {
     ...base,
-    layerType: 'effect',
+    modules: [makeGeneratorModule('effect')],
     blendMode: 'source-over',
     effect: (variant as EffectName) ?? 'waveform',
     palette: 'neon',

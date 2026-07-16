@@ -475,14 +475,55 @@ export interface FontsListResponse {
   mine: CustomFontEntry[];
 }
 
+export {
+  LAYER_PROCESSOR_TYPES, type LayerProcessorType, type LayerProcessorInstance,
+  LAYER_GENERATOR_TYPES, type LayerGeneratorType,
+} from '../visualizer/shared/modules/types.js';
+import type { LayerProcessorInstance, ModuleInstance } from '../visualizer/shared/modules/types.js';
+
 export interface Layer {
   id: string;
-  layerType?: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles' | '3d';  // undefined means 'effect'
+  /** Backend-only bookkeeping (`backend/src/db/layerMigrations.ts`) — stamped on read after migration, never set by the frontend. */
+  schemaVersion?: number;
+  /**
+   * `modules[0]` is the generator discriminator — replaces the old `layer.layerType` enum as of
+   * migration phase 7 step 2 (backend migrates `layerType` → `modules: [{id, type, enabled: true,
+   * params: {}}]` on read, see `layerMigrations.ts`'s `migrateToV2`). Read via `resolveGeneratorType()`
+   * (`@shared/modules/resolveGeneratorType.js`), never `layer.modules?.[0]?.type` directly, since it
+   * also validates the value and falls back to `'effect'`.
+   *
+   * `modules[0].params` is deliberately left empty — the generator's own fields (`effect`/
+   * `shapeParams`/`textParams`/`imageParams`/`spectrumStyle`+`spectrumParams`/`threeDEffect`+
+   * `threeDParams`/`text`+`cues` etc.) still live on their existing flat `Layer` fields, unchanged.
+   *
+   * Only slot 0 is ever populated — `processors[]` (below) is a deliberately separate field, not
+   * `modules[1:]`. The original plan called for a full merge into one array; once `layerType` was
+   * actually gone, merging `processors[]` in too would have meant re-touching `ModuleChainList.tsx`,
+   * `resolveProcessorChain.ts`, and both render engines a second time for a purely cosmetic API-shape
+   * change (both already work as independent ordered-instance-list fields) — not worth it unless/
+   * until a real reason to unify them shows up.
+   */
+  modules?: ModuleInstance[];
   postFx?: {
     blurPx?: number;      // 0..64
     brightness?: number;  // 0..3, 1 = neutral
   };
   warp?: LayerWarpData;
+  /**
+   * Order + bypass for the fixed post-stack (crop/pulse/warp/transform/layerMotion/postFx),
+   * migration phase 6b. Undefined/empty = classic fixed order, auto-enabled from whether
+   * crop/pulse/warp/postFx are actually configured (today's behavior, unchanged; transform and
+   * layerMotion always run, like before their split). Once set (user reordered/toggled in the
+   * UI), it fully takes over: only the steps with `enabled: true` run, in this array's order —
+   * a step whose underlying values are unconfigured just runs as a harmless no-op (e.g. `crop`
+   * enabled with no crop edges set draws through unchanged).
+   *
+   * The step's own parameters (`cropLeft`/`warp`/`pulseIntensity`/`postFx`/`transform`/
+   * spin+swing+sway+panZoom) still live on their existing `Layer` fields, not here — this array
+   * is purely order + bypass, not a full per-instance params bag. Deliberately kept as its own
+   * field rather than folded into `Layer.modules[]` — see `modules`'s own doc comment below.
+   */
+  processors?: LayerProcessorInstance[];
   visible?: boolean;
   // Effect fields
   crossingSources?: number[];
@@ -495,11 +536,13 @@ export interface Layer {
   spectrumStyle?: SpectrumStyle;
   spectrumCommon?: SpectrumCommonSettings;
   spectrumParams?: Record<string, unknown>;
-  // Image fields
-  imageDataUrl?: string; // data URL or /api/projects/:id/images/:file
-  imageName?: string;
-  isAnimatedGif?: boolean;
-  fit?: 'contain' | 'cover' | 'fill' | 'none';
+  // Image fields — collapsed into `imageParams`: `imageDataUrl` (data URL or
+  // /api/projects/:id/images/:file), `imageName`, `isAnimatedGif`, `fit`. None of these are
+  // schema-rendered (`@shared/imageSchema.js` `IMAGE_PARAMS_SCHEMA` only declares `fit` — the
+  // rest are set by the upload flow / auto-detected, not a generic control), same bespoke-UI
+  // pattern as `shapeParams.width/height` and `text`. Image clip-mask fields (`imageClip*`,
+  // below) are a separate, still-nested feature deliberately NOT migrated in this pass.
+  imageParams?: Record<string, unknown>;
   /** When `false`, mask is off. Omitted with `imageClipShapeKind` set = legacy “on”. */
   imageClipMaskEnabled?: boolean;
   /** When set, the image bitmap is clipped to this mask (same model as a shape layer). */
@@ -512,62 +555,24 @@ export interface Layer {
   imageClipPanX?: number;
   /** -1..1: pan fitted image under the clip mask (vertical). */
   imageClipPanY?: number;
-  // Text fields
+  // Text fields — style (font/color/decoration/alignment/stroke) lives in `textParams`, validated
+  // by `TEXT_STYLE_SCHEMA` (`@shared/textSchema.js`), same split as effect/spectrum/shape params.
+  // Shared with subtitles (see below) — `TextStyleControls.tsx` is one component both use.
   text?: string;
-  fontFamily?: string;
-  fontSize?: number;         // in "1080p units", scaled by canvas height/1080
-  fontWeight?: 'normal' | 'bold';
-  fontStyle?: 'normal' | 'italic';
-  textColor?: string;        // hex, default '#ffffff'
-  textDecoration?: 'none' | 'underline' | 'line-through';
-  textStrokeEnabled?: boolean;
-  textStrokeColor?: string;    // hex, default '#000000'
-  textStrokeOpacity?: number;  // 0..1, default 1
-  textStrokeWidth?: number;    // in "1080p units", default 3
-  textAlign?: 'left' | 'center' | 'right';
-  /** Line height as multiple of font size (1–3, default 1.25). */
-  textLineHeight?: number;
+  textParams?: Record<string, unknown>;
   /** Optional box for text layout (fractions of layer width/height, 0..1). Omit for legacy full-canvas text. */
   textFrame?: { x: number; y: number; w: number; h: number };
-  // Subtitle fields (layerType 'subtitles' — reuses the text style fields above: fontFamily, fontSize, textColor, stroke, textAlign, textLineHeight, textFrame)
+  // Subtitle fields (generator type 'subtitles' — reuses `textParams`/`textFrame` above)
   /** Timed lines shown one at a time as playback crosses their range. Sorted ascending by startTime, non-overlapping. */
   cues?: SubtitleCue[];
   /** How `cues` were produced: hand-authored, imported from an SRT/VTT file, or (future) auto-detected. */
   subtitleSource?: 'manual' | 'import' | 'auto';
-  // Shape fields
+  // Shape fields — `shapeKind` is the generator discriminator (like `effect: EffectName`);
+  // everything else lives in `shapeParams`, validated by `SHAPE_PARAMS_SCHEMA`
+  // (`@shared/shapeSchema.js`), same split as effect/spectrum params.
   shapeKind?: ShapeKind;
-  shapeStyle?: {
-    renderMode?: 'fill' | 'stroke' | 'fill+stroke';
-    fillColor?: string;
-    fillOpacity?: number;
-    strokeColor?: string;
-    strokeOpacity?: number;
-    strokeWidth?: number;
-  };
-  shapeGeometry?: {
-    width?: number;
-    height?: number;
-    cornerRadius?: number;
-    sides?: number;
-    lineCap?: 'butt' | 'round' | 'square';
-  };
-  shapeRepeat?: {
-    distributionMode?: 'single' | 'repeat';
-    repeatCount?: number;
-    layout?: 'grid' | 'radial';
-    gapX?: number;
-    gapY?: number;
-    radialRadius?: number;
-    radialStartAngle?: number;
-    jitter?: number;
-    autoFitToCanvas?: boolean;
-    seed?: number;
-  };
-  shapeAudio?: {
-    pulseMode?: 'none' | 'scale' | 'strokeWidth' | 'fillOpacity';
-    pulseAmount?: number;
-  };
-  // 3D effect fields (diagnostic prototype, layerType '3d' — see shared/threeD/registry.ts)
+  shapeParams?: Record<string, unknown>;
+  // 3D effect fields (diagnostic prototype, generator type '3d' — see shared/threeD/registry.ts)
   threeDEffect?: ThreeDEffectName;
   threeDParams?: Record<string, unknown>;
   // Shared (image + text)
@@ -773,7 +778,86 @@ export interface CrossingPreset {
   updatedAt: number;
 }
 
-export interface ProjectSettings {
+/**
+ * The fixed post-stack's per-instance values — same field names as their `Layer` equivalents
+ * (see `Layer.processors`'s doc comment for the chain concept itself), factored into its own type
+ * so `Layer` and `ProjectSettings` declare identical fields instead of two copies drifting apart.
+ * `Layer` doesn't `extends` this (would mean touching its already-large, established interface for
+ * no functional gain) — only `ProjectSettings` does, since it's new here. `transform` itself is
+ * deliberately NOT in this shared shape: both `Layer` and `ProjectSettings` already have their own
+ * pre-existing `transform` field with different optionality, so the "Transform" chain step just
+ * reads whichever one is already there.
+ */
+export interface ProcessorChainFields {
+  processors?: LayerProcessorInstance[];
+  cropLeft?: number;
+  cropRight?: number;
+  cropTop?: number;
+  cropBottom?: number;
+  warp?: LayerWarpData;
+  pulse?: boolean;
+  pulseIntensity?: number;
+  postFx?: {
+    blurPx?: number;
+    brightness?: number;
+  };
+  spin?: boolean;
+  spinSpeedDegPerSec?: number;
+  swing?: boolean;
+  swingAmplitudeDeg?: number;
+  swingSpeedHz?: number;
+  sway?: boolean;
+  swayAmplitudeX?: number;
+  swayAmplitudeY?: number;
+  swaySpeedHz?: number;
+  swayPhase?: number;
+  panZoom?: boolean;
+  panZoomZoomTo?: number;
+  panZoomX?: number;
+  panZoomY?: number;
+  panZoomSpeed?: number;
+}
+
+/** Picks just `ProcessorChainFields`'s keys out of a `ProjectSettings`-shaped object (e.g. after
+ * loading a project) — narrower and more explicit than assigning the wider object directly, so
+ * project-level processing state never ends up silently holding a stale copy of `layers`/`transform`. */
+export function extractProcessorChainFields(s: Partial<ProcessorChainFields>): ProcessorChainFields {
+  return {
+    processors: s.processors,
+    cropLeft: s.cropLeft,
+    cropRight: s.cropRight,
+    cropTop: s.cropTop,
+    cropBottom: s.cropBottom,
+    warp: s.warp,
+    pulse: s.pulse,
+    pulseIntensity: s.pulseIntensity,
+    postFx: s.postFx,
+    spin: s.spin,
+    spinSpeedDegPerSec: s.spinSpeedDegPerSec,
+    swing: s.swing,
+    swingAmplitudeDeg: s.swingAmplitudeDeg,
+    swingSpeedHz: s.swingSpeedHz,
+    sway: s.sway,
+    swayAmplitudeX: s.swayAmplitudeX,
+    swayAmplitudeY: s.swayAmplitudeY,
+    swaySpeedHz: s.swaySpeedHz,
+    swayPhase: s.swayPhase,
+    panZoom: s.panZoom,
+    panZoomZoomTo: s.panZoomZoomTo,
+    panZoomX: s.panZoomX,
+    panZoomY: s.panZoomY,
+    panZoomSpeed: s.panZoomSpeed,
+  };
+}
+
+/**
+ * `ProjectSettings` gains the same fixed post-stack as `Layer` (crop/pulse/warp/transform/
+ * motion/postFx, see `ProcessorChainFields`) — applied once to the whole composited scene, in the
+ * same left-sidebar spot that used to be just "Transform". Same undefined/empty-`processors`-means-
+ * classic-fallback semantics as the per-layer version; `transform` (below) is what the "Transform"
+ * step reads.
+ */
+export interface ProjectSettings extends ProcessorChainFields {
   layers: Layer[];
   transform: Record<string, unknown>;
   backgroundColor: string;

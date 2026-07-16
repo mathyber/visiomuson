@@ -1,4 +1,6 @@
 import type { Layer } from '../api/client.js';
+import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
+import { ensureProcessorEnabled } from '@shared/modules/resolveProcessorChain.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
 import { getPaletteNames } from '../visualizer/palettes.js';
 import {
@@ -358,7 +360,7 @@ function buildEffectLayer(effect: EffectName, cropPatch: Partial<Record<CropEdge
   const fullscreen = isFullscreenEffect(effect);
   return {
     id: crypto.randomUUID(),
-    layerType: 'effect',
+    modules: [makeGeneratorModule('effect')],
     effect,
     ...randomPaletteChoice(),
     effectParams: randomEffectParams(effect),
@@ -388,7 +390,7 @@ function buildSpectrumLayer(): Layer {
   const spectrumStyle = pickSpectrumStyle();
   return {
     id: crypto.randomUUID(),
-    layerType: 'spectrum',
+    modules: [makeGeneratorModule('spectrum')],
     spectrumStyle,
     spectrumCommon: getSpectrumStyleCommonDefaults(spectrumStyle),
     ...randomPaletteChoice(),
@@ -414,7 +416,7 @@ function build3DLayer(): Layer {
   const threeDEffect = pickThreeDEffectName();
   return {
     id: crypto.randomUUID(),
-    layerType: '3d',
+    modules: [makeGeneratorModule('3d')],
     threeDEffect,
     threeDParams: randomThreeDParams(threeDEffect),
     ...randomPaletteChoice(),
@@ -462,5 +464,6 @@ export function createRandomLayerSet(): Layer[] {
   // can hang the browser, so at most one layer per batch gets a reduced opacity.
   const varied = layers[Math.floor(Math.random() * layers.length)];
   varied.opacity = round2(0.55 + Math.random() * 0.45);
+  varied.processors = ensureProcessorEnabled(varied.processors, 'opacity');
   return layers;
 }

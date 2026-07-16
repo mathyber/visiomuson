@@ -10,7 +10,6 @@ import {
 import { CROP_DEFAULTS, DEFAULT_TRANSFORM, type EffectTransform } from "../visualizer/transform";
 import SidebarSection from "./SidebarSection";
 import { FieldSlider, FieldSettings, NumericFieldDef } from "./FieldSlider";
-import LabeledToggle from "./LabeledToggle";
 import { InlineLabeledSelect as SliderSelect } from "./InlineLabeledSelect.js";
 export type { GetValueString, NumericFieldDef, FieldSettings } from "./FieldSlider";
 
@@ -191,114 +190,105 @@ export function Warp({
 
     return (
         <>
-            <LabeledToggle
-                label={t('warpEnabled')}
-                checked={warp.enabled}
-                onChange={(enabled) => onChange({ ...form, mode: form?.mode ?? DEFAULT_LAYER_WARP_DATA.mode, enabled })}
+            <SliderSelect
+                label={t('warpMode')}
+                value={warp.mode}
+                onChange={switchMode}
+                options={[
+                    { value: 'tilt', label: t('warpModeTilt') },
+                    { value: 'corners', label: t('warpModeCorners') },
+                ]}
             />
-            {warp.enabled && (
+            {warp.mode === 'tilt' ? (
                 <>
-                    <SliderSelect
-                        label={t('warpMode')}
-                        value={warp.mode}
-                        onChange={switchMode}
-                        options={[
-                            { value: 'tilt', label: t('warpModeTilt') },
-                            { value: 'corners', label: t('warpModeCorners') },
-                        ]}
-                    />
-                    {warp.mode === 'tilt' ? (
-                        <>
-                            <FieldSlider
-                                label="warpYaw"
-                                min={-75}
-                                max={75}
-                                step={1}
-                                value={Math.round(warp.tiltYawDeg)}
-                                defaultValue={DEFAULT_LAYER_WARP_DATA.tiltYawDeg}
-                                resetLabel="resetTransform"
-                                onChange={(tiltYawDeg) => onChange({ ...form, enabled: true, mode: 'tilt', tiltYawDeg })}
-                                getValueString={(v) => `${v}°`}
-                            />
-                            <FieldSlider
-                                label="warpPitch"
-                                min={-75}
-                                max={75}
-                                step={1}
-                                value={Math.round(warp.tiltPitchDeg)}
-                                defaultValue={DEFAULT_LAYER_WARP_DATA.tiltPitchDeg}
-                                resetLabel="resetTransform"
-                                onChange={(tiltPitchDeg) => onChange({ ...form, enabled: true, mode: 'tilt', tiltPitchDeg })}
-                                getValueString={(v) => `${v}°`}
-                            />
-                            <FieldSlider
-                                label="warpPerspective"
-                                min={0}
-                                max={2}
-                                step={0.05}
-                                value={warp.tiltPerspective}
-                                defaultValue={DEFAULT_LAYER_WARP_DATA.tiltPerspective}
-                                resetLabel="resetTransform"
-                                onChange={(tiltPerspective) => onChange({ ...form, enabled: true, mode: 'tilt', tiltPerspective })}
-                                getValueString={(v) => `${v.toFixed(2)}×`}
-                            />
-                        </>
-                    ) : (
-                        <>
-                            {WarpCornerKeys.map((corner) => (
-                                <div key={corner}>
-                                    <div className="sb-label" style={{ marginTop: 8 }}>{t(WarpCornerLabels[corner])}</div>
-                                    <FieldSlider
-                                        label="X"
-                                        min={-100}
-                                        max={200}
-                                        step={1}
-                                        value={Math.round(warp[corner].x * 100)}
-                                        defaultValue={DEFAULT_LAYER_WARP_POINTS[corner].x * 100}
-                                        resetLabel={t('resetTransform')}
-                                        translateLabel={false}
-                                        translateResetLabel={false}
-                                        onChange={(value) => setCorner(corner, 'x', value)}
-                                        getValueString={(v) => `${v}%`}
-                                    />
-                                    <FieldSlider
-                                        label="Y"
-                                        min={-100}
-                                        max={200}
-                                        step={1}
-                                        value={Math.round(warp[corner].y * 100)}
-                                        defaultValue={DEFAULT_LAYER_WARP_POINTS[corner].y * 100}
-                                        resetLabel={t('resetTransform')}
-                                        translateLabel={false}
-                                        translateResetLabel={false}
-                                        onChange={(value) => setCorner(corner, 'y', value)}
-                                        getValueString={(v) => `${v}%`}
-                                    />
-                                </div>
-                            ))}
-                        </>
-                    )}
-                    <SliderSelect
-                        label={t('warpProjection')}
-                        value={warp.projection}
-                        onChange={(projection) => onChange({ ...form, enabled: true, projection: projection as LayerWarpData['projection'] })}
-                        options={[
-                            { value: 'perspective', label: t('warpProjectionPerspective') },
-                            { value: 'bilinear', label: t('warpProjectionBilinear') },
-                        ]}
+                    <FieldSlider
+                        label="warpYaw"
+                        min={-75}
+                        max={75}
+                        step={1}
+                        value={Math.round(warp.tiltYawDeg)}
+                        defaultValue={DEFAULT_LAYER_WARP_DATA.tiltYawDeg}
+                        resetLabel="resetTransform"
+                        onChange={(tiltYawDeg) => onChange({ ...form, enabled: true, mode: 'tilt', tiltYawDeg })}
+                        getValueString={(v) => `${v}°`}
                     />
                     <FieldSlider
-                        label="warpMesh"
-                        min={2}
-                        max={24}
+                        label="warpPitch"
+                        min={-75}
+                        max={75}
                         step={1}
-                        value={warp.subdivisions}
-                        defaultValue={DEFAULT_LAYER_WARP_DATA.subdivisions}
+                        value={Math.round(warp.tiltPitchDeg)}
+                        defaultValue={DEFAULT_LAYER_WARP_DATA.tiltPitchDeg}
                         resetLabel="resetTransform"
-                        onChange={(subdivisions) => onChange({ ...form, subdivisions })}
+                        onChange={(tiltPitchDeg) => onChange({ ...form, enabled: true, mode: 'tilt', tiltPitchDeg })}
+                        getValueString={(v) => `${v}°`}
+                    />
+                    <FieldSlider
+                        label="warpPerspective"
+                        min={0}
+                        max={2}
+                        step={0.05}
+                        value={warp.tiltPerspective}
+                        defaultValue={DEFAULT_LAYER_WARP_DATA.tiltPerspective}
+                        resetLabel="resetTransform"
+                        onChange={(tiltPerspective) => onChange({ ...form, enabled: true, mode: 'tilt', tiltPerspective })}
+                        getValueString={(v) => `${v.toFixed(2)}×`}
                     />
                 </>
+            ) : (
+                <>
+                    {WarpCornerKeys.map((corner) => (
+                        <div key={corner}>
+                            <div className="sb-label" style={{ marginTop: 8 }}>{t(WarpCornerLabels[corner])}</div>
+                            <FieldSlider
+                                label="X"
+                                min={-100}
+                                max={200}
+                                step={1}
+                                value={Math.round(warp[corner].x * 100)}
+                                defaultValue={DEFAULT_LAYER_WARP_POINTS[corner].x * 100}
+                                resetLabel={t('resetTransform')}
+                                translateLabel={false}
+                                translateResetLabel={false}
+                                onChange={(value) => setCorner(corner, 'x', value)}
+                                getValueString={(v) => `${v}%`}
+                            />
+                            <FieldSlider
+                                label="Y"
+                                min={-100}
+                                max={200}
+                                step={1}
+                                value={Math.round(warp[corner].y * 100)}
+                                defaultValue={DEFAULT_LAYER_WARP_POINTS[corner].y * 100}
+                                resetLabel={t('resetTransform')}
+                                translateLabel={false}
+                                translateResetLabel={false}
+                                onChange={(value) => setCorner(corner, 'y', value)}
+                                getValueString={(v) => `${v}%`}
+                            />
+                        </div>
+                    ))}
+                </>
             )}
+            <SliderSelect
+                label={t('warpProjection')}
+                value={warp.projection}
+                onChange={(projection) => onChange({ ...form, enabled: true, projection: projection as LayerWarpData['projection'] })}
+                options={[
+                    { value: 'perspective', label: t('warpProjectionPerspective') },
+                    { value: 'bilinear', label: t('warpProjectionBilinear') },
+                ]}
+            />
+            <FieldSlider
+                label="warpMesh"
+                min={2}
+                max={24}
+                step={1}
+                value={warp.subdivisions}
+                defaultValue={DEFAULT_LAYER_WARP_DATA.subdivisions}
+                resetLabel="resetTransform"
+                onChange={(subdivisions) => onChange({ ...form, subdivisions })}
+            />
         </>
     );
 }

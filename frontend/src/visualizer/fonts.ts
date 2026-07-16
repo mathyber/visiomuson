@@ -1,4 +1,5 @@
 import { buildFontTextHint } from '@shared/fontTextHint.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 
 export interface FontDef {
   label: string;
@@ -80,12 +81,13 @@ export async function resolveCustomFontUrl(family: string): Promise<string | nul
 
 export const RENDER_FALLBACK_FONTS = ['Roboto', 'Noto Sans Symbols', 'Noto Sans Symbols 2'] as const;
 
-export function collectLayerText(layers: Array<{ layerType?: string; text?: string; cues?: Array<{ text: string }> }>): string {
+export function collectLayerText(layers: Array<{ modules?: { type: string; enabled: boolean }[]; text?: string; cues?: Array<{ text: string }> }>): string {
   let out = '';
   for (const layer of layers) {
-    if (layer.layerType === 'text') {
+    const gt = resolveGeneratorType(layer);
+    if (gt === 'text') {
       if (typeof layer.text === 'string' && layer.text.length > 0) out += layer.text;
-    } else if (layer.layerType === 'subtitles') {
+    } else if (gt === 'subtitles') {
       for (const cue of layer.cues ?? []) out += cue.text;
     }
   }

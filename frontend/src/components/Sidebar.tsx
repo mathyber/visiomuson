@@ -11,10 +11,11 @@ import type { ExportResolution, RecordFps, RecordQuality } from '../render/expor
 import ExportPanel from './ExportPanel.js';
 import LabeledToggle from './LabeledToggle.js';
 import SidebarSection from './SidebarSection.js';
-import type { Layer, UserAudioListItem } from '../api/client.js';
+import type { Layer, UserAudioListItem, ProcessorChainFields } from '../api/client.js';
 import ProjectLayerColorsSection from './ProjectLayerColorsSection.js';
+import ColorField from './ColorField.js';
 import type { EffectName } from '@shared/effects/registry.js';
-import { TransformSidebarSection } from './Transform.js';
+import ProjectModuleChainList from './ProjectModuleChainList.js';
 import { AudioSidebarSection } from './AudioSettings.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
 import type { AudioSourceManager } from '../audio/AudioSourceManager.js';
@@ -215,6 +216,7 @@ interface Props {
   aspectRatio: AspectRatio;
   cropToDefaultRatio: boolean;
   transform: EffectTransform;
+  processing: ProcessorChainFields;
   // Handlers
   onFileLoad: (file: File) => void;
   onMicToggle: () => void;
@@ -225,6 +227,7 @@ interface Props {
   onAspectRatioChange: (ar: AspectRatio) => void;
   onCropToDefaultRatioChange: (v: boolean) => void;
   onTransformChange: (t: Partial<EffectTransform>) => void;
+  onProcessingChange: (p: Partial<ProcessorChainFields>) => void;
   exportResolution: ExportResolution;
   onExportResolutionChange: (r: ExportResolution) => void;
   recordQuality: RecordQuality;
@@ -263,11 +266,11 @@ interface Props {
 
 function Sidebar({
   sourceType, isMicActive, isRecording, projectLocked = false,
-  sensitivity, smoothing, crossingDetectors, onCrossingDetectorsChange, audioManager, backgroundColor, aspectRatio, cropToDefaultRatio, transform,
+  sensitivity, smoothing, crossingDetectors, onCrossingDetectorsChange, audioManager, backgroundColor, aspectRatio, cropToDefaultRatio, transform, processing,
   exportResolution, onExportResolutionChange,
   recordQuality, onRecordQualityChange,
   onFileLoad, onMicToggle, onDisplayToggle, onSensitivityChange, onSmoothingChange,
-  onBackgroundColorChange, onAspectRatioChange, onCropToDefaultRatioChange, onTransformChange,
+  onBackgroundColorChange, onAspectRatioChange, onCropToDefaultRatioChange, onTransformChange, onProcessingChange,
   onRecordToggle,
   duration,
   onLocalExport,
@@ -509,21 +512,12 @@ function Sidebar({
             onProjectPalettePresetSelect={onProjectPalettePresetSelect}
           />
 
-          <div className="sb-ctrl-row">
-            <span className="sb-ctrl-label">{t('background')}</span>
-            <div className="sb-row" style={{ gap: '8px', flex: 1 }}>
-              <span style={{ fontSize: 11, color: 'var(--text-dim)' }}>
-                {backgroundColor.toUpperCase()}
-              </span>
-              <input
-                type="color"
-                value={backgroundColor}
-                disabled={projectLocked}
-                onChange={(e) => onBackgroundColorChange(e.target.value)}
-                title={backgroundColor}
-              />
-            </div>
-          </div>
+          <ColorField
+            label={t('background')}
+            value={backgroundColor}
+            disabled={projectLocked}
+            onChange={onBackgroundColorChange}
+          />
 
           <SliderRow label={t('aspectRatio')}>
             <>
@@ -579,12 +573,12 @@ function Sidebar({
           />
         </SidebarSection>
 
-        {/* ── Transform ── */}
-        <TransformSidebarSection
-          onChange={onTransformChange}
+        {/* ── Processing (project-level module chain: crop/pulse/warp/transform/motion/postFx) ── */}
+        <ProjectModuleChainList
           transform={transform}
-          label='sectionTransform'
-          defaultOpen={false}
+          onTransformChange={onTransformChange}
+          processing={processing}
+          onProcessingChange={onProcessingChange}
         />
         <div className="sb-section-separator" />
       </div>

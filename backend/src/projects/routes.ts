@@ -26,6 +26,7 @@ import {
   validateImageUploadMeta,
 } from '../uploads/imageValidation.js';
 import { applyStorageDelta, checkStorageQuota, getFileSizeBytes } from '../storage/stats.js';
+import { migrateProjectSettings } from '../db/layerMigrations.js';
 
 /** Hover-preview clips are short (~4s), low-bitrate, muted MP4s — generous cap for safety. */
 const MAX_PREVIEW_CLIP_FILE_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
@@ -178,6 +179,13 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       return reply.status(404).send({ error: 'Project not found' });
     }
 
+    // Lazily self-heal old-format `Layer` data on read (see `../db/layerMigrations.ts`) — persist
+    // once so this project doesn't pay the migration cost again on its next fetch.
+    const { settings: migratedSettings, changed } = migrateProjectSettings(project.settings);
+    if (changed) {
+      db.update(projects).set({ settings: migratedSettings }).where(eq(projects.id, project.id)).run();
+    }
+
     return reply.send({
       id: project.id,
       name: project.name,
@@ -186,7 +194,7 @@ export default async function projectRoutes(app: FastifyInstance): Promise<void>
       audioUrl: buildProjectAudioUrl(project.id, project),
       isDemoProject: project.isDemoProject,
       isLayerComposition: project.isLayerComposition,
-      settings: safeParseJson(project.settings),
+      settings: safeParseJson(migratedSettings),
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
     });
@@ -903,9 +911,16 @@ function collectProjectImageFiles(settings: unknown, projectId: string): Set<str
   const prefix = `/api/projects/${projectId}/images/`;
   for (const layer of layers) {
     if (!layer || typeof layer !== 'object') continue;
-    const l = layer as { layerType?: unknown; imageDataUrl?: unknown };
-    if (l.layerType !== 'image') continue;
-    const url = typeof l.imageDataUrl === 'string' ? l.imageDataUrl : '';
+    const l = layer as { layerType?: unknown; modules?: { type?: unknown }[]; imageDataUrl?: unknown; imageParams?: { imageDataUrl?: unknown } };
+    // `layerType` moved into `modules[0].type` (module-chain migration phase 7) — read both so
+    // projects saved by an older/newer client build are never mistaken for having no images.
+    const generatorType = l.modules?.[0]?.type ?? l.layerType;
+    if (generatorType !== 'image') continue;
+    // `imageDataUrl` moved into `imageParams` on the frontend (module-chain migration) — read both
+    // so projects saved by an older/newer client build are never mistaken for having no images.
+    const url = typeof l.imageParams?.imageDataUrl === 'string'
+      ? l.imageParams.imageDataUrl
+      : typeof l.imageDataUrl === 'string' ? l.imageDataUrl : '';
     if (url.startsWith(prefix)) {
       const file = basename(url.slice(prefix.length));
       if (file) out.add(file);

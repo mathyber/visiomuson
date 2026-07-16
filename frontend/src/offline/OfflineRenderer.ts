@@ -1,11 +1,13 @@
 import type { EffectTransform } from '../visualizer/transform.js';
-import type { Layer } from '../api/client.js';
+import type { Layer, ProcessorChainFields } from '../api/client.js';
 import OfflineRenderWorkerCtor from './OfflineRenderWorker?worker';
 import { normalizeRenderRange } from '@shared/renderRange.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 
 export interface OfflineRenderSettings {
   layers: Layer[];
   transform: EffectTransform;
+  processing?: ProcessorChainFields;
   cropToDefaultRatio?: boolean;
   backgroundColor: string;
   sensitivity: number;
@@ -275,8 +277,8 @@ async function preloadLayerBitmaps(layers: Layer[]): Promise<PreloadedBitmap[]> 
   for (const layer of layers) {
     // Animated GIFs are decoded frame-by-frame in the worker via ImageDecoder;
     // createImageBitmap() would only capture the first frame.
-    if (layer.layerType !== 'image' || !layer.imageDataUrl || layer.isAnimatedGif) continue;
-    const url = layer.imageDataUrl;
+    const url = layer.imageParams?.imageDataUrl as string | undefined;
+    if (resolveGeneratorType(layer) !== 'image' || !url || layer.imageParams?.isAnimatedGif) continue;
     tasks.push((async () => {
       try {
         const resp = await fetch(url);
@@ -729,6 +731,7 @@ async function runOfflineRender(
     audioEndSample,
     layers: settings.layers,
     transform: settings.transform,
+    processing: settings.processing,
     cropToDefaultRatio: settings.cropToDefaultRatio,
     backgroundColor: settings.backgroundColor,
     sensitivity: settings.sensitivity,

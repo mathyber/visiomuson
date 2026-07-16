@@ -17,6 +17,8 @@ import {
   type Project,
   type Layer,
   type UserAudioListItem,
+  type ProcessorChainFields,
+  extractProcessorChainFields,
   projectAudioSelectionKey,
 } from './api/client.js';
 import { useToast } from './components/Toast.js';
@@ -44,6 +46,7 @@ import {
 import { createDefaultSpectrumLayer, createLayerByType, isUntouchedDefaultLayerSet, type LayerKind } from './layers/layerFactories.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import type { ThreeDEffectName } from './visualizer/threeDEffects/registry.js';
 import { createRandomLayerSet } from './layers/randomizeLayers.js';
 import Modal from './components/Modal.js';
@@ -143,6 +146,10 @@ export default function App() {
   const [cropToDefaultRatio, setCropToDefaultRatio] = useState(false);
   const [previewWidth, setPreviewWidth] = useState<PreviewWidth>(1280);
   const [transform, setTransform] = useState<EffectTransform>({ ...DEFAULT_TRANSFORM });
+  /** Project-level processor chain (crop/pulse/warp/motion/postFx on the whole scene) — same
+   * shape as a `Layer`'s, see `ProcessorChainFields` in `api/client.ts`. `transform` above is what
+   * the chain's "Transform" step reads; this holds the other steps' values + `processors[]` order. */
+  const [processing, setProcessing] = useState<ProcessorChainFields>({});
   const [exportResolution, setExportResolution] = useState<ExportResolution>('1080p');
   const [recordQuality, setRecordQuality] = useState<RecordQuality>('high');
   const [loop, setLoop] = useState(false);
@@ -211,7 +218,7 @@ export default function App() {
     undo,
     redo,
   } = useVisualHistory({
-    snapshot: { layers, backgroundColor, sensitivity, smoothing, aspectRatio, cropToDefaultRatio, transform },
+    snapshot: { layers, backgroundColor, sensitivity, smoothing, aspectRatio, cropToDefaultRatio, transform, processing },
     historyMax: HISTORY_MAX,
   });
 
@@ -289,10 +296,11 @@ export default function App() {
     layers: [...layers],
     transform: { ...DEFAULT_TRANSFORM },
     backgroundColor,
+    processing: {} as ProcessorChainFields,
   });
   useEffect(() => {
-    visualSettingsRef.current = { layers, transform, backgroundColor };
-  }, [layers, transform, backgroundColor]);
+    visualSettingsRef.current = { layers, transform, backgroundColor, processing };
+  }, [layers, transform, backgroundColor, processing]);
 
   const { t } = useT();
 
@@ -377,6 +385,10 @@ export default function App() {
     visualizerRef.current?.setTransform(transform);
     previewWorkerRef.current?.postMessage({ type: 'setTransform', transform });
   }, [transform]);
+  useEffect(() => {
+    visualizerRef.current?.setProcessing(processing);
+    previewWorkerRef.current?.postMessage({ type: 'setProcessing', processing });
+  }, [processing]);
   useEffect(() => {
     visualizerRef.current?.setCropToDefaultRatio(cropToDefaultRatio);
     previewWorkerRef.current?.postMessage({ type: 'setCropToDefaultRatio', cropToDefaultRatio });
@@ -611,6 +623,10 @@ export default function App() {
     setTransform(prev => ({ ...prev, ...patch }));
   }, []);
 
+  const handleProcessingChange = useCallback((patch: Partial<ProcessorChainFields>) => {
+    setProcessing(prev => ({ ...prev, ...patch }));
+  }, []);
+
   const handleSeek = useCallback((time: number) => {
     audioManagerRef.current?.seek(time);
   }, []);
@@ -760,6 +776,7 @@ export default function App() {
     return {
       layers: layersOverride ?? s.layers,
       transform: s.transform as Record<string, unknown>,
+      ...s.processing,
       backgroundColor,
       sensitivity,
       smoothing,
@@ -772,10 +789,10 @@ export default function App() {
 
   const stripInlineImages = useCallback((layersInput: Layer[]) => {
     return layersInput.map((layer) => {
-      if (layer.layerType !== 'image') return layer;
-      const url = typeof layer.imageDataUrl === 'string' ? layer.imageDataUrl : '';
+      if (resolveGeneratorType(layer) !== 'image') return layer;
+      const url = typeof layer.imageParams?.imageDataUrl === 'string' ? layer.imageParams.imageDataUrl : '';
       if (url.startsWith('data:') || url.startsWith('blob:')) {
-        return { ...layer, imageDataUrl: undefined };
+        return { ...layer, imageParams: { ...layer.imageParams, imageDataUrl: undefined } };
       }
       return layer;
     });
@@ -799,12 +816,16 @@ export default function App() {
     });
   }, []);
 
-  const handleImageUpload = useCallback(async (layerId: string, file: File, originalName: string) => {
+  const handleImageUpload = useCallback(async (layerId: string, file: File, originalName: string, isAnimatedGif: boolean) => {
+    // Merge onto the layer's existing `imageParams` (e.g. a user-set `fit`) rather than replacing
+    // it wholesale — `handleLayerChange` only shallow-merges top-level Layer fields. `isAnimatedGif`
+    // is written in this SAME patch (not a separate follow-up `onLayerChange` call) so a stale
+    // `imageParams` snapshot from before the upload can't clobber the freshly-set `imageDataUrl`.
+    const existingParams = layers.find(l => l.id === layerId)?.imageParams;
     if (!user) {
       const dataUrl = await fileToDataUrl(file);
       handleLayerChange(layerId, {
-        imageDataUrl: dataUrl,
-        imageName: originalName,
+        imageParams: { ...existingParams, imageDataUrl: dataUrl, imageName: originalName, isAnimatedGif },
       });
       return;
     }
@@ -812,10 +833,9 @@ export default function App() {
     const project = await ensureProjectForSave(currentProject?.name ?? t('untitledProject'), baseSettings);
     const uploaded = await api.projects.uploadImage(project.id, file);
     handleLayerChange(layerId, {
-      imageDataUrl: uploaded.imageUrl,
-      imageName: uploaded.imageName ?? originalName,
+      imageParams: { ...existingParams, imageDataUrl: uploaded.imageUrl, imageName: uploaded.imageName ?? originalName, isAnimatedGif },
     });
-  }, [user, fileToDataUrl, buildProjectSettings, ensureProjectForSave, currentProject, t, handleLayerChange]);
+  }, [user, fileToDataUrl, buildProjectSettings, ensureProjectForSave, currentProject, t, handleLayerChange, layers]);
 
   const resolveAudioFile = useCallback(async (): Promise<File | null> => {
     if (loadedFileRef.current) return loadedFileRef.current;
@@ -851,6 +871,7 @@ export default function App() {
     resolveAudioFile,
     layers,
     transform,
+    processing,
     cropToDefaultRatio,
     backgroundColor,
     sensitivity,
@@ -886,6 +907,7 @@ export default function App() {
     setAspectRatio(snapshot.aspectRatio);
     setCropToDefaultRatio(snapshot.cropToDefaultRatio);
     setTransform(snapshot.transform);
+    setProcessing(snapshot.processing);
     audioManagerRef.current?.setSensitivity(snapshot.sensitivity);
     audioManagerRef.current?.setSmoothing(snapshot.smoothing);
   }, []);
@@ -907,6 +929,7 @@ export default function App() {
         aspectRatio: typeof s.aspectRatio === 'string' ? s.aspectRatio : '16:9',
         cropToDefaultRatio: typeof s.cropToDefaultRatio === 'boolean' ? s.cropToDefaultRatio : false,
         transform: { ...DEFAULT_TRANSFORM, ...(s.transform as Partial<EffectTransform>) },
+        processing: extractProcessorChainFields(s),
       });
     } else {
       const loadedSensitivity = typeof s.sensitivity === 'number' && Number.isFinite(s.sensitivity) ? s.sensitivity : DEFAULT_AUDIO_SENSITIVITY;
@@ -917,6 +940,7 @@ export default function App() {
       setAspectRatio(typeof s.aspectRatio === 'string' ? s.aspectRatio : '16:9');
       setCropToDefaultRatio(typeof s.cropToDefaultRatio === 'boolean' ? s.cropToDefaultRatio : false);
       setTransform(prev => ({ ...prev, ...(s.transform as Partial<EffectTransform>) }));
+      setProcessing(extractProcessorChainFields(s));
       audioManagerRef.current?.setSensitivity(loadedSensitivity);
       audioManagerRef.current?.setSmoothing(loadedSmoothing);
     }
@@ -1378,6 +1402,11 @@ export default function App() {
     handleTransformChange(patch);
   }, [handleTransformChange, projectLockedForRecording]);
 
+  const guardedProcessingChange = useCallback((patch: Partial<ProcessorChainFields>) => {
+    if (projectLockedForRecording) return;
+    handleProcessingChange(patch);
+  }, [handleProcessingChange, projectLockedForRecording]);
+
   const guardedTimelineModeChange = useCallback((value: boolean) => {
     if (projectLockedForRecording) return;
     setTimelineMode(value);
@@ -1418,9 +1447,9 @@ export default function App() {
     handleLayerReorder(from, to);
   }, [handleLayerReorder, projectLockedForRecording]);
 
-  const guardedImageUpload = useCallback(async (layerId: string, file: File, originalName: string) => {
+  const guardedImageUpload = useCallback(async (layerId: string, file: File, originalName: string, isAnimatedGif: boolean) => {
     if (projectLockedForRecording) return;
-    await handleImageUpload(layerId, file, originalName);
+    await handleImageUpload(layerId, file, originalName, isAnimatedGif);
   }, [handleImageUpload, projectLockedForRecording]);
 
   const guardedProjectLayerColorChange = useCallback((index: number, newHex: string) => {
@@ -1638,6 +1667,8 @@ export default function App() {
             onCropToDefaultRatioChange={guardedCropToDefaultRatioChange}
             transform={transform}
             onTransformChange={guardedTransformChange}
+            processing={processing}
+            onProcessingChange={guardedProcessingChange}
             exportResolution={exportResolution}
             onExportResolutionChange={setExportResolution}
             recordQuality={recordQuality}

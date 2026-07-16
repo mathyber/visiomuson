@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import type { Layer } from '../api/client.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 
 type UploadImageFn = (projectId: string, file: File) => Promise<{ imageUrl: string; imageName: string }>;
 
@@ -14,22 +15,25 @@ export function useInlineImageUpload(uploadImage: UploadImageFn) {
     let changed = false;
     const next: Layer[] = [];
     for (const layer of layersInput) {
-      if (layer.layerType !== 'image' || !layer.imageDataUrl) {
+      const url = layer.imageParams?.imageDataUrl as string | undefined;
+      if (resolveGeneratorType(layer) !== 'image' || !url) {
         next.push(layer);
         continue;
       }
-      const url = layer.imageDataUrl;
       if (!url.startsWith('data:') && !url.startsWith('blob:')) {
         next.push(layer);
         continue;
       }
-      const fileName = layer.imageName ?? `image-${layer.id}.png`;
+      const fileName = (layer.imageParams?.imageName as string | undefined) ?? `image-${layer.id}.png`;
       const file = await dataUrlToFile(url, fileName);
       const uploaded = await uploadImage(projectId, file);
       next.push({
         ...layer,
-        imageDataUrl: uploaded.imageUrl,
-        imageName: uploaded.imageName ?? layer.imageName,
+        imageParams: {
+          ...layer.imageParams,
+          imageDataUrl: uploaded.imageUrl,
+          imageName: uploaded.imageName ?? layer.imageParams?.imageName,
+        },
       });
       changed = true;
     }

@@ -171,9 +171,12 @@ function collectProjectImageNames(settingsRaw: string | null, imagePrefix: strin
 
   for (const layer of layers) {
     if (!layer || typeof layer !== 'object') continue;
-    const url = typeof (layer as { imageDataUrl?: unknown }).imageDataUrl === 'string'
-      ? String((layer as { imageDataUrl?: unknown }).imageDataUrl)
-      : '';
+    // `imageDataUrl` moved into `imageParams` on the frontend (module-chain migration) — read both
+    // so projects saved by an older/newer client build are never mistaken for having no images.
+    const l = layer as { imageDataUrl?: unknown; imageParams?: { imageDataUrl?: unknown } };
+    const url = typeof l.imageParams?.imageDataUrl === 'string'
+      ? String(l.imageParams.imageDataUrl)
+      : typeof l.imageDataUrl === 'string' ? String(l.imageDataUrl) : '';
     if (!url) continue;
     const idx = url.indexOf(imagePrefix);
     if (idx < 0) continue;

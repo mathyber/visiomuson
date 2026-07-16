@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import type { Layer } from '../../api/client.js';
+import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import type { TranslationKey } from '../../i18n/index.js';
 import { useT } from '../../i18n/index.js';
 import type { EffectTransform } from '../../visualizer/transform.js';
@@ -61,7 +62,7 @@ function getLayerTypeIcon(
   spectrumStylePreviewData: SpectrumStylePreviewData,
   threeDEffectPreviewData: ThreeDEffectPreviewData,
 ): string | null {
-  const type = layer.layerType ?? 'effect';
+  const type = resolveGeneratorType(layer);
   if (type === 'effect') return effectLayerPreviewData[(layer.effect ?? 'waveform') as EffectName]?.icon ?? null;
   if (type === 'spectrum') return spectrumStylePreviewData[(layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle]?.icon ?? null;
   if (type === '3d') return threeDEffectPreviewData[(layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName]?.icon ?? null;
@@ -115,29 +116,35 @@ function schemaDiffSummary(
 }
 
 function shapeSummary(layer: Layer): string {
-  const geom = layer.shapeGeometry ?? {};
-  const repeatCount = Math.round(layer.shapeRepeat?.repeatCount ?? 1);
+  const p = layer.shapeParams ?? {};
+  const width = typeof p.width === 'number' ? p.width : 200;
+  const height = typeof p.height === 'number' ? p.height : 200;
+  const repeatCount = Math.round(typeof p.repeatCount === 'number' ? p.repeatCount : 1);
   const size = layer.shapeKind === 'line'
-    ? `${Math.round(geom.width ?? 200)}px`
-    : `${Math.round(geom.width ?? 200)}x${Math.round(geom.height ?? 200)}`;
+    ? `${Math.round(width)}px`
+    : `${Math.round(width)}x${Math.round(height)}`;
+  const pulseMode = typeof p.pulseMode === 'string' ? p.pulseMode : 'scale';
   return [
     layer.shapeKind ?? 'rect',
-    layer.shapeStyle?.renderMode ?? 'fill+stroke',
+    typeof p.renderMode === 'string' ? p.renderMode : 'fill+stroke',
     size,
-    repeatCount > 1 ? `${repeatCount}x ${layer.shapeRepeat?.layout ?? 'grid'}` : null,
-    layer.shapeAudio?.pulseMode && layer.shapeAudio.pulseMode !== 'none' ? `pulse ${layer.shapeAudio.pulseMode}` : null,
+    repeatCount > 1 ? `${repeatCount}x ${typeof p.layout === 'string' ? p.layout : 'grid'}` : null,
+    pulseMode !== 'none' ? `pulse ${pulseMode}` : null,
   ].filter(Boolean).join(' / ');
 }
 
 function textSummary(layer: Layer): string {
+  const p = layer.textParams ?? {};
+  const fontSize = typeof p.fontSize === 'number' ? p.fontSize : 64;
+  const textDecoration = typeof p.textDecoration === 'string' ? p.textDecoration : 'none';
   return [
-    layer.fontFamily ?? 'Roboto',
-    `${Math.round(layer.fontSize ?? 64)}px`,
-    layer.textAlign ?? 'center',
-    layer.fontWeight === 'bold' ? 'bold' : null,
-    layer.fontStyle === 'italic' ? 'italic' : null,
-    layer.textDecoration && layer.textDecoration !== 'none' ? layer.textDecoration : null,
-    layer.textStrokeEnabled ? 'stroke' : null,
+    typeof p.fontFamily === 'string' ? p.fontFamily : 'Roboto',
+    `${Math.round(fontSize)}px`,
+    typeof p.textAlign === 'string' ? p.textAlign : 'center',
+    p.fontWeight === 'bold' ? 'bold' : null,
+    p.fontStyle === 'italic' ? 'italic' : null,
+    textDecoration !== 'none' ? textDecoration : null,
+    p.textStrokeEnabled ? 'stroke' : null,
   ].filter(Boolean).join(' / ');
 }
 
@@ -148,8 +155,8 @@ function subtitleSummary(layer: Layer): string {
 
 function imageSummary(layer: Layer, t: Translate): string {
   return [
-    layer.imageName ?? t('imageLayer'),
-    `fit ${layer.fit ?? 'contain'}`,
+    (layer.imageParams?.imageName as string | undefined) ?? t('imageLayer'),
+    `fit ${(layer.imageParams?.fit as string | undefined) ?? 'contain'}`,
     isImageMaskActive(layer) ? `mask ${layer.imageClipShapeKind}` : null,
   ].filter(Boolean).join(' / ');
 }
@@ -261,12 +268,13 @@ function makeLayerSettingsSummary(
   globalSmoothing: number,
 ): string {
   const typed = (() => {
-    if (layer.layerType === 'image') return imageSummary(layer, t);
-    if (layer.layerType === 'text') return textSummary(layer);
-    if (layer.layerType === 'subtitles') return subtitleSummary(layer);
-    if (layer.layerType === 'shape') return shapeSummary(layer);
-    if (layer.layerType === 'spectrum') return spectrumSummary(layer, t, lang, spectrumStylePreviewData);
-    if (layer.layerType === '3d') return threeDSummary(layer, t, lang, threeDEffectPreviewData);
+    const gt = resolveGeneratorType(layer);
+    if (gt === 'image') return imageSummary(layer, t);
+    if (gt === 'text') return textSummary(layer);
+    if (gt === 'subtitles') return subtitleSummary(layer);
+    if (gt === 'shape') return shapeSummary(layer);
+    if (gt === 'spectrum') return spectrumSummary(layer, t, lang, spectrumStylePreviewData);
+    if (gt === '3d') return threeDSummary(layer, t, lang, threeDEffectPreviewData);
     return effectSummary(layer, t, lang, effectLayerPreviewData);
   })();
   return [typed, ...commonLayerSummary(layer, globalSensitivity, globalSmoothing)].filter(Boolean).join(' / ');

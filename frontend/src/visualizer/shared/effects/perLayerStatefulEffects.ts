@@ -5,16 +5,18 @@ import {
   effectInstances,
   type EffectName,
 } from './registry.js';
+import { resolveStatefulModuleInstance, pruneStatefulModuleCache } from '../modules/stateCache.js';
+import { resolveGeneratorType } from '../modules/resolveGeneratorType.js';
 
 /** True if the layer is drawn via the audio-driven effect path (not spectrum/shape/image/text). */
 export function layerDrawsAudioEffect(layer: {
   visible?: boolean;
   opacity?: number;
-  layerType?: string;
+  modules?: { type: string; enabled: boolean }[];
   text?: string;
 }): boolean {
   if (layer.visible === false || layer.opacity === 0) return false;
-  const lt = layer.layerType;
+  const lt = resolveGeneratorType(layer);
   if (lt === 'spectrum' || lt === 'shape' || lt === 'image') return false;
   if (lt === 'text' || layer.text !== undefined) return false;
   return true;
@@ -25,16 +27,14 @@ export function resolveEffectInstanceForDraw(
   layerId: string,
   effectName: EffectName,
 ): BaseEffect {
-  if (!STATEFUL_EFFECT_NAMES.has(effectName)) {
-    return effectInstances[effectName] ?? effectInstances.waveform;
-  }
-  const key = `${layerId}:${effectName}`;
-  let inst = cache.get(key);
-  if (!inst) {
-    inst = createEffectInstance(effectName, layerId);
-    cache.set(key, inst);
-  }
-  return inst;
+  return resolveStatefulModuleInstance(
+    cache,
+    layerId,
+    effectName,
+    (name) => STATEFUL_EFFECT_NAMES.has(name as EffectName),
+    (name) => effectInstances[name as EffectName] ?? effectInstances.waveform,
+    (name, lid) => createEffectInstance(name as EffectName, lid),
+  );
 }
 
 export function pruneStatefulEffectCache(
@@ -43,7 +43,7 @@ export function pruneStatefulEffectCache(
     id: string;
     visible?: boolean;
     opacity?: number;
-    layerType?: string;
+    modules?: { type: string; enabled: boolean }[];
     text?: string;
     effect?: string;
   }[],
@@ -56,7 +56,5 @@ export function pruneStatefulEffectCache(
       allowed.add(`${layer.id}:${eName}`);
     }
   }
-  for (const key of [...cache.keys()]) {
-    if (!allowed.has(key)) cache.delete(key);
-  }
+  pruneStatefulModuleCache(cache, allowed);
 }
