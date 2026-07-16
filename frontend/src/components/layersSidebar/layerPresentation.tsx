@@ -101,14 +101,14 @@ export function renderLayerPreview(
   if (layer.layerType === 'text') {
     return (
       <div className="layer-preview" style={{ background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <span style={{ color: layer.textColor ?? '#fff', fontSize: 15, fontWeight: 700, fontFamily: layer.fontFamily ?? 'serif', lineHeight: 1 }}>T</span>
+        <span style={{ color: (layer.textParams?.textColor as string | undefined) ?? '#fff', fontSize: 15, fontWeight: 700, fontFamily: (layer.textParams?.fontFamily as string | undefined) ?? 'serif', lineHeight: 1 }}>T</span>
       </div>
     );
   }
   if (layer.layerType === 'subtitles') {
     return (
       <div className="layer-preview" style={{ background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <span style={{ color: layer.textColor ?? '#fff', fontSize: 10, fontWeight: 700, fontFamily: layer.fontFamily ?? 'serif', lineHeight: 1 }}>CC</span>
+        <span style={{ color: (layer.textParams?.textColor as string | undefined) ?? '#fff', fontSize: 10, fontWeight: 700, fontFamily: (layer.textParams?.fontFamily as string | undefined) ?? 'serif', lineHeight: 1 }}>CC</span>
       </div>
     );
   }

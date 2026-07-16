@@ -13,6 +13,7 @@ import {
 } from './visualizer/threeDEffects/registry.js';
 import { DEFAULT_PALETTE, getPalette } from './visualizer/palettes.js';
 import { SHAPE_PARAMS_SCHEMA } from './visualizer/shared/shapeSchema.js';
+import { TEXT_STYLE_SCHEMA } from './visualizer/shared/textSchema.js';
 
 /** Normalize #RGB / #RRGGBB to lowercase #rrggbb, or null if not a hex color. */
 export function normalizeHexColor(input: string): string | null {
@@ -66,8 +67,7 @@ export function collectOrderedUniqueLayerColors(layers: Layer[]): string[] {
       for (const c of resolveLayerPaletteColors(layer)) push(c);
     }
     if (lt === 'text') {
-      push(layer.textColor ?? '#ffffff');
-      push(layer.textStrokeColor ?? '#000000');
+      collectFromSchemaParams(layer.textParams, TEXT_STYLE_SCHEMA, push);
     }
     if (lt === 'shape') {
       collectFromSchemaParams(layer.shapeParams, SHAPE_PARAMS_SCHEMA, push);
@@ -133,10 +133,8 @@ export function remapLayerColorEverywhere(layer: Layer, oldN: string, newC: stri
   const lt = n.layerType ?? 'effect';
 
   if (lt === 'text') {
-    const textPatch: Partial<Layer> = {};
-    if (normalizeHexColor(n.textColor ?? '#ffffff') === oldN) textPatch.textColor = newC;
-    if (normalizeHexColor(n.textStrokeColor ?? '#000000') === oldN) textPatch.textStrokeColor = newC;
-    if (Object.keys(textPatch).length) n = { ...n, ...textPatch };
+    const rp = remapSchemaColors(n.textParams, TEXT_STYLE_SCHEMA, oldN, newC);
+    if (rp) n = { ...n, textParams: rp };
   }
 
   if (lt === 'shape') {
@@ -199,10 +197,8 @@ export function removeColorFromLayerEverywhere(layer: Layer, removedN: string, f
   const lt = n.layerType ?? 'effect';
 
   if (lt === 'text') {
-    const textPatch: Partial<Layer> = {};
-    if (normalizeHexColor(n.textColor ?? '#ffffff') === removedN) textPatch.textColor = fallbackN;
-    if (normalizeHexColor(n.textStrokeColor ?? '#000000') === removedN) textPatch.textStrokeColor = fallbackN;
-    if (Object.keys(textPatch).length) n = { ...n, ...textPatch };
+    const rp = remapSchemaColors(n.textParams, TEXT_STYLE_SCHEMA, removedN, fallbackN);
+    if (rp) n = { ...n, textParams: rp };
   }
 
   if (lt === 'shape') {
@@ -324,11 +320,9 @@ export function applyPresetToAllLayers(layers: Layer[], presetName: string): Lay
       n = { ...n, palette: 'custom', customPalette: [...pal] };
     }
 
-    let idx = 0;
-    const take = () => pal[idx++ % pal.length]!;
-
     if (lt === 'text') {
-      n = { ...n, textColor: take(), textStrokeColor: take() };
+      const rp = mergeCyclingColorParams(n.textParams, TEXT_STYLE_SCHEMA, pal);
+      if (rp) n = { ...n, textParams: rp };
     }
 
     if (lt === 'shape') {

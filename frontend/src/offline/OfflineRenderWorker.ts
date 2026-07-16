@@ -333,7 +333,8 @@ async function syncFonts(newLayers: Layer[]): Promise<void> {
   const textHint = buildFontTextHint(collectLayerText(newLayers));
   const families = new Set<string>(RENDER_FALLBACK_FONTS);
   for (const layer of newLayers) {
-    if ((layer.layerType === 'text' || layer.layerType === 'subtitles') && layer.fontFamily) families.add(layer.fontFamily);
+    const layerFontFamily = layer.textParams?.fontFamily;
+    if ((layer.layerType === 'text' || layer.layerType === 'subtitles') && typeof layerFontFamily === 'string') families.add(layerFontFamily);
   }
 
   const hasAllChars = (family: string): boolean => {

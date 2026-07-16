@@ -146,27 +146,17 @@ const TEXT_LINE_HEIGHT_MAX = 3;
 const DEFAULT_TEXT_LINE_HEIGHT = 1.25;
 
 export function resolveTextLineHeight(layer: TextLayerData): number {
-  const v = layer.textLineHeight;
+  const v = layer.textParams?.textLineHeight;
   if (typeof v !== 'number' || !Number.isFinite(v)) return DEFAULT_TEXT_LINE_HEIGHT;
   return Math.max(TEXT_LINE_HEIGHT_MIN, Math.min(TEXT_LINE_HEIGHT_MAX, v));
 }
 
-/** Fields used by drawText — structural subset of any Layer type. */
+/** Fields used by drawText — structural subset of any Layer type. `textParams` (font/color/
+ * decoration/alignment/stroke) is shared by `text` and `subtitles` layers alike — see
+ * `./textSchema.ts` for why it's a flat bag here rather than a typed shape. */
 export interface TextLayerData {
   text?: string;
-  fontFamily?: string;
-  fontSize?: number;
-  fontWeight?: 'normal' | 'bold';
-  fontStyle?: 'normal' | 'italic';
-  textColor?: string;
-  textDecoration?: 'none' | 'underline' | 'line-through';
-  textStrokeEnabled?: boolean;
-  textStrokeColor?: string;
-  textStrokeOpacity?: number;
-  textStrokeWidth?: number;
-  textAlign?: 'left' | 'center' | 'right';
-  /** Line height as multiple of font size (1 = tight, 1.25 = default, up to ~3). */
-  textLineHeight?: number;
+  textParams?: Record<string, unknown>;
   textFrame?: TextFrame;
   pulse?: boolean;
   pulseIntensity?: number;
@@ -1149,6 +1139,8 @@ export function drawText(
   const text = layer.text ?? '';
   if (!text) return;
 
+  const p = layer.textParams ?? {};
+
   const tf = resolveTextFrame(layer.textFrame);
   const fx = tf.x * w;
   const fy = tf.y * h;
@@ -1158,17 +1150,17 @@ export function drawText(
   const pulseCy = fy + fh / 2;
 
   const unit = Math.min(w, h) / 1080;
-  const fontSize = Math.round((layer.fontSize ?? 64) * unit);
-  const fontFamily = resolveRenderableFontFamily(layer.fontFamily);
+  const fontSize = Math.round((typeof p.fontSize === 'number' ? p.fontSize : 64) * unit);
+  const fontFamily = resolveRenderableFontFamily(p.fontFamily as string | undefined);
   const fontParts: string[] = [];
-  if (layer.fontStyle === 'italic') fontParts.push('italic');
-  if (layer.fontWeight === 'bold') fontParts.push('bold');
+  if (p.fontStyle === 'italic') fontParts.push('italic');
+  if (p.fontWeight === 'bold') fontParts.push('bold');
   fontParts.push(`${fontSize}px`);
   const fontPrefix = fontParts.join(' ');
 
   const innerW = Math.max(1, fw);
   const innerFx = fx;
-  const textAlign = layer.textAlign ?? 'center';
+  const textAlign = (p.textAlign as 'left' | 'center' | 'right' | undefined) ?? 'center';
   const anchorX = textAlign === 'left'
     ? innerFx
     : textAlign === 'right'
@@ -1199,8 +1191,14 @@ export function drawText(
     c.scale(pulseScale, pulseScale);
     c.translate(-pulseCx, -pulseCy);
   }
-  const strokeMargin = layer.textStrokeEnabled
-    ? Math.max(1, (layer.textStrokeWidth ?? 3) * unit) / 2
+  const strokeEnabled = !!p.textStrokeEnabled;
+  const strokeColor = (p.textStrokeColor as string | undefined) ?? '#000000';
+  const strokeOpacity = typeof p.textStrokeOpacity === 'number' ? p.textStrokeOpacity : 1;
+  const strokeWidthBase = typeof p.textStrokeWidth === 'number' ? p.textStrokeWidth : 3;
+  const textColor = (p.textColor as string | undefined) ?? '#ffffff';
+
+  const strokeMargin = strokeEnabled
+    ? Math.max(1, strokeWidthBase * unit) / 2
     : 0;
   c.beginPath();
   c.rect(fx - strokeMargin, fy - strokeMargin, fw + strokeMargin * 2, fh + strokeMargin * 2);
@@ -1208,21 +1206,21 @@ export function drawText(
 
   c.textAlign = textAlign;
 
-  if (layer.textStrokeEnabled) {
-    c.strokeStyle = toRgba(layer.textStrokeColor ?? '#000000', layer.textStrokeOpacity ?? 1);
-    c.lineWidth = Math.max(1, (layer.textStrokeWidth ?? 3) * unit);
+  if (strokeEnabled) {
+    c.strokeStyle = toRgba(strokeColor, strokeOpacity);
+    c.lineWidth = Math.max(1, strokeWidthBase * unit);
     c.lineJoin = 'round';
     for (let i = 0; i < lines.length; i++) {
       drawLineWithRuns(c, lines[i], x, lineBaselines[i]!, textAlign, fontPrefix, fontFamily, 'stroke');
     }
   }
 
-  c.fillStyle = layer.textColor ?? '#ffffff';
+  c.fillStyle = textColor;
   for (let i = 0; i < lines.length; i++) {
     drawLineWithRuns(c, lines[i], x, lineBaselines[i]!, textAlign, fontPrefix, fontFamily, 'fill');
   }
 
-  const textDecoration = layer.textDecoration ?? 'none';
+  const textDecoration = (p.textDecoration as 'none' | 'underline' | 'line-through' | undefined) ?? 'none';
   if (textDecoration !== 'none') {
     const decorLineWidth = Math.max(1, fontSize * 0.05);
     for (let i = 0; i < lines.length; i++) {
@@ -1239,16 +1237,16 @@ export function drawText(
       const decorY = textDecoration === 'underline'
         ? baseline + fontSize * 0.15
         : baseline - fontSize * 0.35;
-      if (layer.textStrokeEnabled) {
-        c.strokeStyle = toRgba(layer.textStrokeColor ?? '#000000', layer.textStrokeOpacity ?? 1);
-        c.lineWidth = decorLineWidth + Math.max(1, (layer.textStrokeWidth ?? 3) * unit);
+      if (strokeEnabled) {
+        c.strokeStyle = toRgba(strokeColor, strokeOpacity);
+        c.lineWidth = decorLineWidth + Math.max(1, strokeWidthBase * unit);
         c.lineCap = 'round';
         c.beginPath();
         c.moveTo(lx, decorY);
         c.lineTo(lx + tw, decorY);
         c.stroke();
       }
-      c.strokeStyle = layer.textColor ?? '#ffffff';
+      c.strokeStyle = textColor;
       c.lineWidth = decorLineWidth;
       c.lineCap = 'butt';
       c.beginPath();

@@ -133,14 +133,17 @@ function shapeSummary(layer: Layer): string {
 }
 
 function textSummary(layer: Layer): string {
+  const p = layer.textParams ?? {};
+  const fontSize = typeof p.fontSize === 'number' ? p.fontSize : 64;
+  const textDecoration = typeof p.textDecoration === 'string' ? p.textDecoration : 'none';
   return [
-    layer.fontFamily ?? 'Roboto',
-    `${Math.round(layer.fontSize ?? 64)}px`,
-    layer.textAlign ?? 'center',
-    layer.fontWeight === 'bold' ? 'bold' : null,
-    layer.fontStyle === 'italic' ? 'italic' : null,
-    layer.textDecoration && layer.textDecoration !== 'none' ? layer.textDecoration : null,
-    layer.textStrokeEnabled ? 'stroke' : null,
+    typeof p.fontFamily === 'string' ? p.fontFamily : 'Roboto',
+    `${Math.round(fontSize)}px`,
+    typeof p.textAlign === 'string' ? p.textAlign : 'center',
+    p.fontWeight === 'bold' ? 'bold' : null,
+    p.fontStyle === 'italic' ? 'italic' : null,
+    textDecoration !== 'none' ? textDecoration : null,
+    p.textStrokeEnabled ? 'stroke' : null,
   ].filter(Boolean).join(' / ');
 }
 

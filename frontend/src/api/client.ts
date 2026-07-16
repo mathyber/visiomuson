@@ -514,24 +514,14 @@ export interface Layer {
   imageClipPanX?: number;
   /** -1..1: pan fitted image under the clip mask (vertical). */
   imageClipPanY?: number;
-  // Text fields
+  // Text fields — style (font/color/decoration/alignment/stroke) lives in `textParams`, validated
+  // by `TEXT_STYLE_SCHEMA` (`@shared/textSchema.js`), same split as effect/spectrum/shape params.
+  // Shared with subtitles (see below) — `TextStyleControls.tsx` is one component both use.
   text?: string;
-  fontFamily?: string;
-  fontSize?: number;         // in "1080p units", scaled by canvas height/1080
-  fontWeight?: 'normal' | 'bold';
-  fontStyle?: 'normal' | 'italic';
-  textColor?: string;        // hex, default '#ffffff'
-  textDecoration?: 'none' | 'underline' | 'line-through';
-  textStrokeEnabled?: boolean;
-  textStrokeColor?: string;    // hex, default '#000000'
-  textStrokeOpacity?: number;  // 0..1, default 1
-  textStrokeWidth?: number;    // in "1080p units", default 3
-  textAlign?: 'left' | 'center' | 'right';
-  /** Line height as multiple of font size (1–3, default 1.25). */
-  textLineHeight?: number;
+  textParams?: Record<string, unknown>;
   /** Optional box for text layout (fractions of layer width/height, 0..1). Omit for legacy full-canvas text. */
   textFrame?: { x: number; y: number; w: number; h: number };
-  // Subtitle fields (layerType 'subtitles' — reuses the text style fields above: fontFamily, fontSize, textColor, stroke, textAlign, textLineHeight, textFrame)
+  // Subtitle fields (layerType 'subtitles' — reuses `textParams`/`textFrame` above)
   /** Timed lines shown one at a time as playback crosses their range. Sorted ascending by startTime, non-overlapping. */
   cues?: SubtitleCue[];
   /** How `cues` were produced: hand-authored, imported from an SRT/VTT file, or (future) auto-detected. */

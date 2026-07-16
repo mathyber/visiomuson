@@ -2,6 +2,7 @@ import type { Layer } from '../api/client.js';
 import type { ShapeKind } from '@shared/renderUtils.js';
 import { DEFAULT_TEXT_FRAME } from '@shared/renderUtils.js';
 import { getShapeParamDefaults } from '@shared/shapeSchema.js';
+import { getTextParamDefaults } from '@shared/textSchema.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import { DEFAULT_SPECTRUM_STYLE, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { EffectName } from '@shared/effects/registry.js';
@@ -124,11 +125,7 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
       layerType: 'text',
       blendMode: 'source-over',
       text: 'Text',
-      fontFamily: 'Roboto',
-      fontSize: 64,
-      fontWeight: 'normal',
-      textColor: '#ffffff',
-      textAlign: 'center',
+      textParams: { ...getTextParamDefaults() },
       textFrame: { ...DEFAULT_TEXT_FRAME },
       pulse: false,
       pulseIntensity: 0.3,
@@ -152,16 +149,15 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
       blendMode: 'source-over',
       cues: [],
       subtitleSource: 'manual',
-      fontFamily: 'Roboto',
-      fontSize: SUBTITLE_FONT_SIZE,
-      fontWeight: 'normal',
-      textColor: '#ffffff',
-      textAlign: 'center',
+      textParams: {
+        ...getTextParamDefaults(),
+        fontSize: SUBTITLE_FONT_SIZE,
+        textStrokeEnabled: true,
+        textStrokeColor: '#000000',
+        textStrokeOpacity: 1,
+        textStrokeWidth: 4,
+      },
       textFrame: { ...DEFAULT_SUBTITLE_FRAME },
-      textStrokeEnabled: true,
-      textStrokeColor: '#000000',
-      textStrokeOpacity: 1,
-      textStrokeWidth: 4,
       pulse: false,
       pulseIntensity: 0.3,
     };

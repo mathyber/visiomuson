@@ -14,7 +14,7 @@ import {
   renderSpectrum,
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, resolveTextFrame, resolveTextLineHeight, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerWarpActive, isLayerActiveAtTime, resolveActiveSubtitleCueText } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, buildLayerPostFxFilter, resolveTextFrame, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerWarpActive, isLayerActiveAtTime, resolveActiveSubtitleCueText } from '@shared/renderUtils.js';
 import { warpProcessor, postFxProcessor, layerMotionProcessor, pulseProcessor, cropProcessor } from '@shared/modules/processors/index.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
@@ -252,8 +252,9 @@ export class VisualizerEngine {
         const img = this.imageCache.get(layer.id);
         if (img) tasks.push(img.decode().catch(() => {}));
       }
-      if ((layer.layerType === 'text' || layer.layerType === 'subtitles') && layer.fontFamily) {
-        families.add(layer.fontFamily);
+      const layerFontFamily = layer.textParams?.fontFamily;
+      if ((layer.layerType === 'text' || layer.layerType === 'subtitles') && typeof layerFontFamily === 'string') {
+        families.add(layerFontFamily);
       }
     }
 
@@ -366,16 +367,7 @@ export class VisualizerEngine {
   }
 
   private textCacheKey(layer: Layer, lh: number): string {
-    const fontFamily = layer.fontFamily ?? 'Roboto';
-    const fontSize = Math.round((layer.fontSize ?? 64) * (lh / 1080));
-    return JSON.stringify([
-      layer.text, fontFamily, fontSize,
-      layer.fontWeight, layer.fontStyle,
-      layer.textColor, layer.textDecoration,
-      layer.textStrokeEnabled, layer.textStrokeColor,
-      layer.textStrokeOpacity, layer.textStrokeWidth,
-      layer.textAlign, resolveTextLineHeight(layer), resolveTextFrame(layer.textFrame), lh,
-    ]);
+    return JSON.stringify([layer.text, layer.textParams ?? {}, resolveTextFrame(layer.textFrame), lh]);
   }
 
   private getOrRenderTextLayer(layer: Layer, lw: number, lh: number): OffscreenCanvas {
