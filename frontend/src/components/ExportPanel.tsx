@@ -8,7 +8,6 @@ import type { RecordFps } from '../render/exportOptions.js';
 import { normalizeRenderRange } from '@shared/renderRange.js';
 import {
   estimateOutputSizeBytes,
-  isShowSaveFilePickerSupported,
   probeExportFormat,
 } from '../offline/OfflineRenderer.js';
 
@@ -175,7 +174,6 @@ export default function ExportPanel({
     ? estimateOutputSizeBytes(localVideoBitrate, effectiveLocalDurationSec)
     : 0;
   const localShowLargeFileHint = !isLiveSource && !exportAsGif && localEstimatedBytes >= LOCAL_EXPORT_LARGE_FILE_BYTES;
-  const localSaveAsSupported = isShowSaveFilePickerSupported();
   const localRangeErrorText = hasRangeParseError
     ? t('exportRangeInvalid')
     : (durationSec > 0 && !normalizedLocalRange ? t('exportRangeTooShort') : '');
@@ -229,12 +227,6 @@ export default function ExportPanel({
           {t('localExportChromiumRecommended')}
         </p>
       )}
-      {webCodecsSupported && localSaveAsSupported && (
-        <p className="export-hint">
-          {t('localExportSaveAsHint')}
-        </p>
-      )}
-
       {!webCodecsSupported ? (
         <div className="export-progress">
           <div className="export-status export-status--error">{t('localExportUnsupported')}</div>

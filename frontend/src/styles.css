@@ -3103,7 +3103,7 @@ select:focus {
 .custom-palette-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 2px;
   align-items: center;
   margin-top: 4px;
 }
@@ -3165,6 +3165,7 @@ select:focus {
   opacity: 0;
   pointer-events: none;
   transition: opacity 100ms ease;
+  z-index: 1;
 }
 
 .custom-color:hover .color-remove {
