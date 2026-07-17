@@ -15,6 +15,8 @@ import { triggerDownload } from '../utils/download.js';
 import { buildBrandSuffixFromUrl, buildExportFilename } from '@shared/exportFilename.js';
 import { LiveAudioRecorder } from '../recorder/LiveAudioRecorder.js';
 import type { LocalRenderState } from '../components/RenderStatusContext.js';
+import { toFriendlyRenderErrorSummary } from '../offline/friendlyRenderError.js';
+import { useT } from '../i18n/index.js';
 import {
   QUALITY_BITRATES,
   RESOLUTION_HEIGHTS,
@@ -28,6 +30,7 @@ interface Params {
   showToast: (message: string) => void;
   setLocalRenderState: (state: LocalRenderState) => void;
   registerLocalCancel: (cancel: (() => void) | null) => void;
+  registerLocalRetry: (retry: (() => void) | null) => void;
   resolveAudioFile: () => Promise<File | null>;
   layers: Layer[];
   transform: EffectTransform;
@@ -60,6 +63,7 @@ export function useRenderAndRecording(params: Params) {
     showToast,
     setLocalRenderState,
     registerLocalCancel,
+    registerLocalRetry,
     resolveAudioFile,
     layers,
     transform,
@@ -76,6 +80,7 @@ export function useRenderAndRecording(params: Params) {
     audioManagerRef,
   } = params;
 
+  const { t } = useT();
   const [isRecording, setIsRecording] = useState(false);
   const [recDurationMs, setRecDurationMs] = useState(0);
 
@@ -142,6 +147,15 @@ export function useRenderAndRecording(params: Params) {
     let handle: OfflineRenderHandle | null = null;
     registerLocalCancel(() => { handle?.cancel(); });
 
+    // Retry only for a plain local export: `cleanup` (e.g. revoking a temp recording blob)
+    // has already run by the time an error reaches the user (see onError below), so a
+    // 'recording' source may no longer be valid to re-render from.
+    registerLocalRetry(
+      fileKind === 'local'
+        ? () => { void renderSource(source, fps, removeWatermark, range, fileKind, undefined, exportAsGif); }
+        : null,
+    );
+
     handle = await startOfflineRender(
       source,
       {
@@ -180,6 +194,7 @@ export function useRenderAndRecording(params: Params) {
         },
         onComplete: (result) => {
           registerLocalCancel(null);
+          registerLocalRetry(null);
           if (result.kind === 'saved') {
             setLocalRenderState({
               phase: 'done',
@@ -211,11 +226,17 @@ export function useRenderAndRecording(params: Params) {
         },
         onError: (message) => {
           registerLocalCancel(null);
-          setLocalRenderState({ phase: 'error', message });
+          // Retry stays registered (if set above) so the user can re-run the same export.
+          setLocalRenderState({
+            phase: 'error',
+            message: toFriendlyRenderErrorSummary(message, t),
+            detail: message,
+          });
           runCleanup();
         },
         onCancelled: () => {
           registerLocalCancel(null);
+          registerLocalRetry(null);
           setLocalRenderState({ phase: 'cancelled' });
           runCleanup();
           setTimeout(() => setLocalRenderState({ phase: 'idle' }), 4000);
@@ -235,6 +256,8 @@ export function useRenderAndRecording(params: Params) {
     timelineMode,
     setLocalRenderState,
     registerLocalCancel,
+    registerLocalRetry,
+    t,
     brandSuffix,
     projectName,
     untitledProjectName,

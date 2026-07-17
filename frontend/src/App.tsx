@@ -225,6 +225,7 @@ export default function App() {
   const {
     setLocalRenderState,
     registerLocalCancel,
+    registerLocalRetry,
   } = useRenderStatus();
 
   const { user, loading: authLoading } = useAuth();
@@ -868,6 +869,7 @@ export default function App() {
     showToast,
     setLocalRenderState,
     registerLocalCancel,
+    registerLocalRetry,
     resolveAudioFile,
     layers,
     transform,

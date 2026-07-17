@@ -23,7 +23,7 @@ export type LocalRenderState =
     }
   | { phase: 'done'; result: LocalRenderResult }
   | { phase: 'cancelled' }
-  | { phase: 'error'; message: string };
+  | { phase: 'error'; message: string; detail?: string };
 
 interface RenderStatusCtx {
   localRenderState: LocalRenderState;
@@ -31,6 +31,9 @@ interface RenderStatusCtx {
   resetLocalRender: () => void;
   registerLocalCancel: (cancel: (() => void) | null) => void;
   cancelLocalRender: () => void;
+  registerLocalRetry: (retry: (() => void) | null) => void;
+  retryLocalRender: () => void;
+  canRetryLocalRender: boolean;
 }
 
 const RenderStatusContext = createContext<RenderStatusCtx>({
@@ -39,11 +42,16 @@ const RenderStatusContext = createContext<RenderStatusCtx>({
   resetLocalRender: () => {},
   registerLocalCancel: () => {},
   cancelLocalRender: () => {},
+  registerLocalRetry: () => {},
+  retryLocalRender: () => {},
+  canRetryLocalRender: false,
 });
 
 export function RenderStatusProvider({ children }: { children: ReactNode }) {
   const [localRenderState, setLocalRenderState] = useState<LocalRenderState>({ phase: 'idle' });
+  const [canRetryLocalRender, setCanRetryLocalRender] = useState(false);
   const localCancelRef = useRef<(() => void) | null>(null);
+  const localRetryRef = useRef<(() => void) | null>(null);
 
   const registerLocalCancel = useCallback((cancel: (() => void) | null) => {
     localCancelRef.current = cancel;
@@ -53,6 +61,17 @@ export function RenderStatusProvider({ children }: { children: ReactNode }) {
     const cancel = localCancelRef.current;
     if (!cancel) return;
     cancel();
+  }, []);
+
+  const registerLocalRetry = useCallback((retry: (() => void) | null) => {
+    localRetryRef.current = retry;
+    setCanRetryLocalRender(retry !== null);
+  }, []);
+
+  const retryLocalRender = useCallback(() => {
+    const retry = localRetryRef.current;
+    if (!retry) return;
+    retry();
   }, []);
 
   const resetLocalRender = useCallback(() => {
@@ -66,6 +85,9 @@ export function RenderStatusProvider({ children }: { children: ReactNode }) {
       resetLocalRender,
       registerLocalCancel,
       cancelLocalRender,
+      registerLocalRetry,
+      retryLocalRender,
+      canRetryLocalRender,
     }}>
       {children}
     </RenderStatusContext.Provider>

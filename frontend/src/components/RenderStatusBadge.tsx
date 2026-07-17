@@ -31,6 +31,8 @@ export default function RenderStatusBadge() {
     localRenderState,
     cancelLocalRender,
     resetLocalRender,
+    retryLocalRender,
+    canRetryLocalRender,
   } = useRenderStatus();
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -137,6 +139,17 @@ export default function RenderStatusBadge() {
                 <span className="topbar-render-detail">{t('renderStatusError')}</span>
               </div>
               <div className="topbar-render-warning">{localRenderState.message || t('localExportError')}</div>
+              {localRenderState.detail && (
+                <div className="topbar-render-note" title={localRenderState.detail}>{localRenderState.detail}</div>
+              )}
+              {canRetryLocalRender && (
+                <button
+                  className="btn-full"
+                  onClick={() => { retryLocalRender(); setOpen(false); }}
+                >
+                  {t('localExportRetry')}
+                </button>
+              )}
               <button
                 className="btn-full topbar-render-cancel"
                 onClick={() => { resetLocalRender(); setOpen(false); }}

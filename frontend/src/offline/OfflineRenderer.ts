@@ -510,6 +510,35 @@ async function runOfflineRender(
     ? 'gif'
     : (mp4Codecs.useMp4 ? 'mp4' : 'webm');
 
+  // WebM is the last-resort fallback once MP4 (AVC/HEVC/AV1) is ruled out — verify VP9/Opus
+  // are actually usable here rather than finding out deep inside the worker, after encoders
+  // and (for a user-picked save location) the output file stream are already open.
+  if (exportFormat === 'webm') {
+    if (typeof VideoEncoder === 'undefined') {
+      cbs.onError('This browser does not support in-browser video export (WebCodecs API is missing). Try a recent Chrome, Edge, or Firefox.');
+      return;
+    }
+    const videoOk = await VideoEncoder.isConfigSupported({
+      codec: 'vp09.00.10.08',
+      width: evenW,
+      height: evenH,
+      bitrate: settings.videoBitrate,
+      framerate: settings.fps,
+    }).then((r) => r.supported ?? false).catch(() => false);
+    const audioOk = typeof AudioEncoder === 'undefined'
+      ? false
+      : await AudioEncoder.isConfigSupported({
+          codec: 'opus',
+          numberOfChannels: Math.max(1, audioChannels),
+          sampleRate: TARGET_SR,
+          bitrate: 192_000,
+        }).then((r) => r.supported ?? false).catch(() => false);
+    if (!videoOk || !audioOk) {
+      cbs.onError('No supported video codec found in this browser (tried MP4 and WebM). Try a recent Chrome, Edge, or Firefox.');
+      return;
+    }
+  }
+
   // 4. Pick the streaming output target.
   //
   //    Priority:

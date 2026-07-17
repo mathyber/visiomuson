@@ -1170,80 +1170,89 @@ async function runRender(msg: InitMsg): Promise<void> {
   }
   self.postMessage({ type: 'ready' });
 
-  // ── Phase 1: preroll (warmup analyzer state, canvas trail, stateful effects) ──
-  // Fake-audio clips have no analyzer to warm up and always start at frame 0.
-  let analyzer: StreamingAnalyzer | null = null;
-  if (!useFakeAudio) {
-    // Build mono buffer once for analysis (does NOT free original L/R — encoder still needs them).
-    const monoBuf = mixToMonoFromChannels(msg.audioLeft, msg.audioRight);
-    const audioSource: AudioSourceWindow = { mono: monoBuf, sampleRate: msg.audioSampleRate };
-    analyzer = createStreamingAnalyzer(audioSource, fps);
+  // Phases 1-3 render/encode frames without their own try/catch around each awaited step —
+  // a thrown exception (e.g. a broken effect mid-frame) must still close the encoders and
+  // the output file stream instead of leaking them, so the whole block is one try/catch.
+  try {
+    // ── Phase 1: preroll (warmup analyzer state, canvas trail, stateful effects) ──
+    // Fake-audio clips have no analyzer to warm up and always start at frame 0.
+    let analyzer: StreamingAnalyzer | null = null;
+    if (!useFakeAudio) {
+      // Build mono buffer once for analysis (does NOT free original L/R — encoder still needs them).
+      const monoBuf = mixToMonoFromChannels(msg.audioLeft, msg.audioRight);
+      const audioSource: AudioSourceWindow = { mono: monoBuf, sampleRate: msg.audioSampleRate };
+      analyzer = createStreamingAnalyzer(audioSource, fps);
 
-    if (!(await runPrerollFrames(msg, analyzer))) {
-      await teardown(videoEncoder, audioEncoder, setup, true);
-      self.postMessage({ type: 'cancelled' });
-      return;
-    }
-  }
-
-  // ── Phase 2: encode video frames ──
-  self.postMessage({ type: 'phase', phase: 'rendering', total: totalFrames });
-  let framesEncoded = 0;
-  const keyEvery = Math.max(1, fps * 2);
-
-  for (let i = 0; i < totalFrames; i++) {
-    if (cancelled) {
-      await teardown(videoEncoder, audioEncoder, setup, true);
-      self.postMessage({ type: 'cancelled' });
-      return;
-    }
-    const absFrame = msg.startFrame + i;
-    const audioData = useFakeAudio
-      ? makeVisualPreviewAudioData(absFrame / fps, DEFAULT_VISUAL_PREVIEW_BIAS)
-      : analyzer!.forRenderFrame(absFrame);
-    renderScene(audioData, absFrame / fps);
-
-    await waitEncoderDrain(videoEncoder, MAX_VIDEO_QUEUE);
-    if (cancelled) {
-      await teardown(videoEncoder, audioEncoder, setup, true);
-      self.postMessage({ type: 'cancelled' });
-      return;
+      if (!(await runPrerollFrames(msg, analyzer))) {
+        await teardown(videoEncoder, audioEncoder, setup, true);
+        self.postMessage({ type: 'cancelled' });
+        return;
+      }
     }
 
-    const timestampUs = Math.round((i / fps) * 1_000_000);
-    const durationUs = Math.round((1 / fps) * 1_000_000);
-    const frame = new VideoFrame(canvas!, { timestamp: timestampUs, duration: durationUs });
-    videoEncoder.encode(frame, { keyFrame: i % keyEvery === 0 });
-    frame.close();
+    // ── Phase 2: encode video frames ──
+    self.postMessage({ type: 'phase', phase: 'rendering', total: totalFrames });
+    let framesEncoded = 0;
+    const keyEvery = Math.max(1, fps * 2);
 
-    framesEncoded++;
-    postProgress(framesEncoded, totalFrames);
+    for (let i = 0; i < totalFrames; i++) {
+      if (cancelled) {
+        await teardown(videoEncoder, audioEncoder, setup, true);
+        self.postMessage({ type: 'cancelled' });
+        return;
+      }
+      const absFrame = msg.startFrame + i;
+      const audioData = useFakeAudio
+        ? makeVisualPreviewAudioData(absFrame / fps, DEFAULT_VISUAL_PREVIEW_BIAS)
+        : analyzer!.forRenderFrame(absFrame);
+      renderScene(audioData, absFrame / fps);
 
-    // Yield occasionally so other tasks (cancel message, encoder output callbacks) can run.
-    if (i % YIELD_EVERY_FRAMES === YIELD_EVERY_FRAMES - 1) {
-      await yieldMicro(0);
+      await waitEncoderDrain(videoEncoder, MAX_VIDEO_QUEUE);
+      if (cancelled) {
+        await teardown(videoEncoder, audioEncoder, setup, true);
+        self.postMessage({ type: 'cancelled' });
+        return;
+      }
+
+      const timestampUs = Math.round((i / fps) * 1_000_000);
+      const durationUs = Math.round((1 / fps) * 1_000_000);
+      const frame = new VideoFrame(canvas!, { timestamp: timestampUs, duration: durationUs });
+      videoEncoder.encode(frame, { keyFrame: i % keyEvery === 0 });
+      frame.close();
+
+      framesEncoded++;
+      postProgress(framesEncoded, totalFrames);
+
+      // Yield occasionally so other tasks (cancel message, encoder output callbacks) can run.
+      if (i % YIELD_EVERY_FRAMES === YIELD_EVERY_FRAMES - 1) {
+        await yieldMicro(0);
+      }
     }
-  }
-  postProgress(framesEncoded, totalFrames, /*force*/ true);
+    postProgress(framesEncoded, totalFrames, /*force*/ true);
 
-  // ── Phase 3: encode audio (chunked, with backpressure) ──
-  if (audioEncoder) {
-    self.postMessage({ type: 'phase', phase: 'audio' });
-    await encodeAudioChunked(
-      audioEncoder,
-      msg.audioLeft,
-      msg.audioRight,
-      msg.audioStartSample,
-      msg.audioEndSample,
-      msg.audioSampleRate,
-      msg.format,
-      audioPcmChunkSamples,
-    );
-    if (cancelled) {
-      await teardown(videoEncoder, audioEncoder, setup, true);
-      self.postMessage({ type: 'cancelled' });
-      return;
+    // ── Phase 3: encode audio (chunked, with backpressure) ──
+    if (audioEncoder) {
+      self.postMessage({ type: 'phase', phase: 'audio' });
+      await encodeAudioChunked(
+        audioEncoder,
+        msg.audioLeft,
+        msg.audioRight,
+        msg.audioStartSample,
+        msg.audioEndSample,
+        msg.audioSampleRate,
+        msg.format,
+        audioPcmChunkSamples,
+      );
+      if (cancelled) {
+        await teardown(videoEncoder, audioEncoder, setup, true);
+        self.postMessage({ type: 'cancelled' });
+        return;
+      }
     }
+  } catch (err) {
+    await teardown(videoEncoder, audioEncoder, setup, true);
+    self.postMessage({ type: 'error', message: `Render failed: ${err instanceof Error ? err.message : String(err)}` });
+    return;
   }
 
   // ── Phase 4: finalize ──
