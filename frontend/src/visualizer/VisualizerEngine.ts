@@ -807,6 +807,9 @@ export class VisualizerEngine {
           { cache: this.statefulSpectrumCache, layerId: layer.id },
           this.crossingDetectors,
         );
+      } else if (thumbGeneratorType === '3d') {
+        const canvas3d = this.getTest3dCanvas(layer, MID_W, MID_H, data);
+        if (canvas3d) mCtx.drawImage(canvas3d, 0, 0, MID_W, MID_H);
       } else if (thumbGeneratorType === 'image') {
         const imgSrc = this.getLayerImageSource(layer.id, performance.now());
         if (imgSrc) {
