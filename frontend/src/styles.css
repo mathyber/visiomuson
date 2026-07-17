@@ -2556,16 +2556,28 @@ select:focus {
   gap: 7px;
 }
 
-.export-range-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+.export-range-label {
+  cursor: help;
+  width: 100px;
 }
 
-.export-range-field {
+.export-range-inline {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.export-range-inline .sb-param-number-input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+}
+
+.export-range-sep {
+  color: var(--text-dim);
+  font-size: 11px;
 }
 
 .export-progress {

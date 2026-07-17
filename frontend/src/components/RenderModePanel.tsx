@@ -8,6 +8,11 @@ type QualityOption<Q extends string> = {
   label: string;
 };
 
+/** Range fields only accept m:ss / h:mm:ss / plain seconds — strip anything else as the user types. */
+function sanitizeRangeInputChars(value: string): string {
+  return value.replace(/[^0-9:.]/g, '');
+}
+
 interface Props<R extends string, F extends number, Q extends string> {
   // VideoSettings
   resolution: R;
@@ -48,6 +53,7 @@ interface Props<R extends string, F extends number, Q extends string> {
   onRangeToBlur?: () => void;
   rangeErrorText?: string;
   rangeHintText?: string;
+  rangeToPlaceholder?: string;
   showRange?: boolean;
 
   // State
@@ -63,6 +69,7 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
   removeWatermark, onRemoveWatermarkChange,
   showGifToggle, exportAsGif, onExportAsGifChange, gifHintText,
   rangeFromValue, rangeToValue, onRangeFromChange, onRangeToChange, onRangeFromBlur, onRangeToBlur, rangeErrorText, rangeHintText,
+  rangeToPlaceholder,
   showRange = true,
   phase,
 }: Props<R, F, Q>) {
@@ -85,6 +92,41 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
         disabled={settingsDisabled}
       />
 
+      {showRange && (
+        <div className="sb-ctrl-row">
+          <span className="sb-ctrl-label export-range-label" title={rangeHintText}>{t('exportRange')}</span>
+          <div className="export-range-inline">
+            <input
+              className="sb-param-number-input"
+              type="text"
+              inputMode="numeric"
+              placeholder="0:00"
+              aria-label={t('exportRangeFrom')}
+              value={rangeFromValue}
+              onChange={(e) => onRangeFromChange(sanitizeRangeInputChars(e.target.value))}
+              onBlur={onRangeFromBlur}
+              disabled={settingsDisabled}
+            />
+            <span className="export-range-sep">–</span>
+            <input
+              className="sb-param-number-input"
+              type="text"
+              inputMode="numeric"
+              placeholder={rangeToPlaceholder || '0:00'}
+              aria-label={t('exportRangeTo')}
+              value={rangeToValue}
+              onChange={(e) => onRangeToChange(sanitizeRangeInputChars(e.target.value))}
+              onBlur={onRangeToBlur}
+              disabled={settingsDisabled}
+            />
+          </div>
+        </div>
+      )}
+
+      {showRange && rangeErrorText && (
+        <p className="export-hint export-hint--danger">{rangeErrorText}</p>
+      )}
+
       <LabeledToggle
         label={t('removeWatermark')}
         checked={removeWatermark}
@@ -101,43 +143,6 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
           hint={gifHintText}
         />
       )}
-
-      {showRange && (
-        <div className="export-range-grid">
-          <label className="export-range-field">
-            <span className="sb-ctrl-label">{t('exportRangeFrom')}</span>
-            <input
-              className="sb-param-number-input"
-              type="text"
-              inputMode="numeric"
-              placeholder="0:00"
-              value={rangeFromValue}
-              onChange={(e) => onRangeFromChange(e.target.value)}
-              onBlur={onRangeFromBlur}
-              disabled={settingsDisabled}
-            />
-          </label>
-          <label className="export-range-field">
-            <span className="sb-ctrl-label">{t('exportRangeTo')}</span>
-            <input
-              className="sb-param-number-input"
-              type="text"
-              inputMode="numeric"
-              placeholder="0:00"
-              value={rangeToValue}
-              onChange={(e) => onRangeToChange(e.target.value)}
-              onBlur={onRangeToBlur}
-              disabled={settingsDisabled}
-            />
-          </label>
-        </div>
-      )}
-
-      {showRange && rangeErrorText ? (
-        <p className="export-hint export-hint--danger">{rangeErrorText}</p>
-      ) : showRange && rangeHintText ? (
-        <p className="export-hint">{rangeHintText}</p>
-      ) : null}
 
       <div className='d-flex'>
         {bitrateHint && (

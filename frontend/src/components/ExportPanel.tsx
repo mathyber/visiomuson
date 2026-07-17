@@ -253,7 +253,8 @@ export default function ExportPanel({
           onRangeFromBlur={handleRangeFromBlur}
           onRangeToBlur={handleRangeToBlur}
           rangeErrorText={localRangeErrorText || undefined}
-          rangeHintText={localRangeErrorText ? undefined : t('exportRangeHint')}
+          rangeHintText={t('exportRangeHint')}
+          rangeToPlaceholder={durationSec > 0 ? formatSecondsForInput(durationSec) : undefined}
           showRange={!isLiveSource}
           onExport={() => {
             if (isLiveSource) {
