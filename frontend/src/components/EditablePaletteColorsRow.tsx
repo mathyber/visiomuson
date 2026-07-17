@@ -1,5 +1,6 @@
+import { Plus, X } from 'lucide-react';
 import { useT } from '../i18n/index.js';
-import { useRef, useState, type DragEvent } from 'react';
+import { useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { normalizeHexColor } from '../layerColorRemap.js';
 import { useRafThrottledCallback } from '../hooks/useRafThrottledCallback.js';
 
@@ -18,6 +19,8 @@ export interface EditablePaletteColorsRowProps {
   allowRemoveLast?: boolean;
   /** When set, the "add color" button is disabled once `colors.length` reaches this. */
   maxColors?: number;
+  /** Rendered as the first item in the row, before the first color swatch. */
+  leading?: ReactNode;
 }
 
 export default function EditablePaletteColorsRow({
@@ -29,6 +32,7 @@ export default function EditablePaletteColorsRow({
   onColorReorder,
   allowRemoveLast = false,
   maxColors,
+  leading,
 }: EditablePaletteColorsRowProps) {
   const { t } = useT();
   const canRemove = allowRemoveLast ? colors.length > 0 : colors.length > 1;
@@ -138,6 +142,7 @@ export default function EditablePaletteColorsRow({
 
   return (
     <div className="custom-palette-row">
+      {leading}
       {colors.map((color, colorIdx) => {
         const safe = normalizeHexColor(color) ?? '#ffffff';
         return (
@@ -161,23 +166,30 @@ export default function EditablePaletteColorsRow({
               title={color}
               onChange={(e) => throttledColorChange(colorIdx, e.target.value)}
             />
-            <button
-              type="button"
-              draggable={false}
-              className="color-remove"
-              disabled={!canRemove}
-              onClick={() => {
-                if (!canRemove) return;
-                onColorRemove(colorIdx);
-              }}
-            >
-              ×
-            </button>
+            {canRemove && (
+              <button
+                type="button"
+                draggable={false}
+                className="color-remove"
+                title={t('removeColor')}
+                aria-label={t('removeColor')}
+                onClick={() => onColorRemove(colorIdx)}
+              >
+                <X size={10} strokeWidth={3} />
+              </button>
+            )}
           </div>
         );
       })}
-      <button type="button" className="color-add" disabled={!canAdd} onClick={onColorAdd}>
-        + {t('addColor')}
+      <button
+        type="button"
+        className="color-add"
+        disabled={!canAdd}
+        title={t('addColor')}
+        aria-label={t('addColor')}
+        onClick={onColorAdd}
+      >
+        <Plus size={14} />
       </button>
     </div>
   );

@@ -3091,13 +3091,13 @@ select:focus {
 
 .palette-picker-anchor {
   position: relative;
-  top: -3px
+  flex-shrink: 0;
 }
 
 .palette-presets-popup {
   position: absolute;
   top: calc(100% + 6px);
-  right: 0;
+  left: 0;
   z-index: 20;
   max-height: 240px;
   overflow-y: auto;
@@ -3116,11 +3116,12 @@ select:focus {
 }
 
 .custom-color {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 4px;
-  transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
   border: 1px solid transparent;
+  border-radius: 3px;
+  transition: border-color 120ms ease;
 }
 
 .custom-color:not(.draggable) {
@@ -3132,20 +3133,12 @@ select:focus {
   touch-action: none;
 }
 
-.custom-color.draggable:hover {
-  cursor: grab !important;
-  transform: translateY(-1px);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
-}
-
 .custom-color.draggable:hover input[type="color"] {
   cursor: grab !important;
 }
 
 .custom-color.drag-over {
   cursor: grabbing !important;
-  transform: translateY(-1px);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
   border-color: var(--accent);
 }
 
@@ -3163,10 +3156,33 @@ select:focus {
 }
 
 .color-remove {
-  width: 20px;
-  height: 20px;
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 14px;
+  height: 14px;
   padding: 0;
-  font-size: 12px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text-dim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 100ms ease;
+}
+
+.custom-color:hover .color-remove {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.color-remove:hover {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: #fff;
 }
 
 .palette-presets-inline-grid {
@@ -3452,9 +3468,13 @@ select:focus {
 /* ============================================================ */
 
 .color-add {
+  width: 28px;
   height: 22px;
-  padding: 0 6px;
-  font-size: 10px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .d-flex {

@@ -48,48 +48,51 @@ export default function PaletteColorsBlock({
     return () => document.removeEventListener('mousedown', handlePointerDown);
   }, [showPalettePresets]);
 
+  const paletteButton = (
+    <div className="palette-picker-anchor" ref={palettePopupRef}>
+      <button
+        type="button"
+        className={`sb-reset-btn btn-icon palette-choose-button-icon${showPalettePresets ? ' active' : ''}`}
+        onClick={() => setShowPalettePresets((v) => !v)}
+        aria-expanded={showPalettePresets}
+        title={t('choosePalette')}
+        aria-label={t('choosePalette')}
+      >
+        <Palette size={12} />
+      </button>
+      {showPalettePresets && (
+        <div className="palette-presets-popup">
+          <div className="palette-presets-inline-grid">
+            {presetNames.map((name) => {
+              const presetColors = getPalette(name);
+              const gradient = `linear-gradient(90deg, ${presetColors.join(', ')})`;
+              const displayName = name.charAt(0).toUpperCase() + name.slice(1);
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  className="palette-preset-option"
+                  title={displayName}
+                  onClick={() => {
+                    onPresetSelect(name);
+                    setShowPalettePresets(false);
+                  }}
+                >
+                  <span className="palette-preset-swatch" style={{ background: gradient }} />
+                  <span className="palette-preset-name">{displayName}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <div className="custom-palette" style={containerStyle}>
       <div className="custom-palette-header">
         <span className="custom-palette-title">{t('paletteColorsTitle')}</span>
-        <div className="palette-picker-anchor" ref={palettePopupRef}>
-          <button
-            type="button"
-            className={`sb-reset-btn btn-icon palette-choose-button-icon${showPalettePresets ? ' active' : ''}`}
-            onClick={() => setShowPalettePresets((v) => !v)}
-            aria-expanded={showPalettePresets}
-            title={t('choosePalette')}
-            aria-label={t('choosePalette')}
-          >
-            <Palette size={12} />
-          </button>
-          {showPalettePresets && (
-            <div className="palette-presets-popup">
-              <div className="palette-presets-inline-grid">
-                {presetNames.map((name) => {
-                  const presetColors = getPalette(name);
-                  const gradient = `linear-gradient(90deg, ${presetColors.join(', ')})`;
-                  const displayName = name.charAt(0).toUpperCase() + name.slice(1);
-                  return (
-                    <button
-                      key={name}
-                      type="button"
-                      className="palette-preset-option"
-                      title={displayName}
-                      onClick={() => {
-                        onPresetSelect(name);
-                        setShowPalettePresets(false);
-                      }}
-                    >
-                      <span className="palette-preset-swatch" style={{ background: gradient }} />
-                      <span className="palette-preset-name">{displayName}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
       </div>
       <EditablePaletteColorsRow
         reactKeyPrefix={reactKeyPrefix}
@@ -100,6 +103,7 @@ export default function PaletteColorsBlock({
         onColorRemove={onColorRemove}
         onColorAdd={onColorAdd}
         onColorReorder={onColorReorder}
+        leading={paletteButton}
       />
     </div>
   );
