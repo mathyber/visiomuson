@@ -92,7 +92,7 @@ export default function PaletteColorsBlock({
   return (
     <div className="custom-palette" style={containerStyle}>
       <div className="custom-palette-header">
-        <span className="custom-palette-title">{t('paletteColorsTitle')}</span>
+        <span className="sb-slider-label">{t('paletteColorsTitle')}</span>
       </div>
       <EditablePaletteColorsRow
         reactKeyPrefix={reactKeyPrefix}

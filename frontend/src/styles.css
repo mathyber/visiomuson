@@ -3073,14 +3073,6 @@ select:focus {
   gap: 8px;
 }
 
-.custom-palette-title {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-dim);
-  margin-bottom: auto;
-}
-
 .palette-choose-button-icon {
   width: 22px;
   height: 22px;
@@ -3113,6 +3105,7 @@ select:focus {
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
+  margin-top: 4px;
 }
 
 .custom-color {
