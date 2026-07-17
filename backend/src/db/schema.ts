@@ -130,3 +130,20 @@ export const userFonts = sqliteTable('user_fonts', {
   byteSize: integer('byte_size').notNull().default(0),
   createdAt: integer('created_at').notNull(),
 });
+
+/** Deduplicated client-side error reports (window.onerror / unhandledrejection / React boundary), admin-visible only. */
+export const clientErrors = sqliteTable('client_errors', {
+  id: text('id').primaryKey(),
+  /** Hash of message + top stack frames, used to collapse repeat occurrences into one row. */
+  fingerprint: text('fingerprint').notNull().unique(),
+  message: text('message').notNull(),
+  stack: text('stack'),
+  source: text('source', { enum: ['window_error', 'unhandled_rejection', 'react_boundary'] }).notNull(),
+  url: text('url').notNull(),
+  userAgent: text('user_agent').notNull(),
+  userId: text('user_id').references(() => users.id),
+  occurrenceCount: integer('occurrence_count').notNull().default(1),
+  firstSeenAt: integer('first_seen_at').notNull(),
+  lastSeenAt: integer('last_seen_at').notNull(),
+  resolved: integer('resolved', { mode: 'boolean' }).notNull().default(false),
+});

@@ -240,6 +240,14 @@ export const api = {
         body: JSON.stringify({ limit }),
       }),
     downloadBackupUrl: (backupId: string) => `${BASE}/api/admin/backup/${encodeURIComponent(backupId)}/download`,
+    listClientErrors: () => request<{ errors: AdminClientError[] }>('/api/admin/client-errors'),
+    resolveClientError: (id: string, resolved: boolean) =>
+      request<{ ok: boolean }>(`/api/admin/client-errors/${id}/resolve`, {
+        method: 'PATCH',
+        body: JSON.stringify({ resolved }),
+      }),
+    deleteClientError: (id: string) =>
+      request<{ ok: boolean }>(`/api/admin/client-errors/${id}`, { method: 'DELETE' }),
   },
   storage: {
     me: () => request<{ usage: StorageUsage }>('/api/storage/me').then(data => data.usage),
@@ -259,6 +267,18 @@ export const api = {
         if (!r.ok) throw new Error(errorMessageFromPayload(body, r.status));
         return body as { ok: boolean };
       });
+    },
+  },
+  clientErrors: {
+    // Fire-and-forget: never throws, never goes through the 401-refresh flow — a broken
+    // reporter must not itself become a source of noise or a redirect-to-login loop.
+    report: (payload: { message: string; stack?: string; source: ClientErrorSource; url: string; userAgent: string }) => {
+      fetch(`${BASE}/api/client-errors`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).catch(() => {});
     },
   },
   projects: {
@@ -669,6 +689,23 @@ export interface AdminUploadOrphanCleanupResult extends AdminUploadOrphanScanRes
   deletedFiles: number;
   deletedBytes: number;
   deleted: AdminUploadOrphanItem[];
+}
+
+export type ClientErrorSource = 'window_error' | 'unhandled_rejection' | 'react_boundary';
+
+export interface AdminClientError {
+  id: string;
+  fingerprint: string;
+  message: string;
+  stack: string | null;
+  source: ClientErrorSource;
+  url: string;
+  userAgent: string;
+  userId: string | null;
+  occurrenceCount: number;
+  firstSeenAt: number;
+  lastSeenAt: number;
+  resolved: boolean;
 }
 
 export interface StoragePolicyConfig {

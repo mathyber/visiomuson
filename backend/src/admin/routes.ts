@@ -13,6 +13,7 @@ import { getStoragePolicySnapshot, rollbackStoragePolicy, updateStoragePolicy, t
 import { getUserStorageUsage, recalculateAllUsersStorageStats, recalculateUserStorageStats } from '../storage/stats.js';
 import { createAdminBackupSnapshot, getAdminBackupRootDir } from './backup.js';
 import { cleanupUploadOrphans, scanUploadOrphans } from './uploadsOrphans.js';
+import { deleteClientError, listClientErrors, setClientErrorResolved } from '../clientErrors/store.js';
 
 interface BanBody {
   durationMinutes?: number;
@@ -34,6 +35,10 @@ interface AdminBackupCreateBody {
 
 interface AdminUploadOrphansCleanupBody {
   limit?: number;
+}
+
+interface ResolveClientErrorBody {
+  resolved?: boolean;
 }
 
 const ADMIN_BACKUP_CODE_TTL_MS = 10 * 60 * 1000;
@@ -415,6 +420,31 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
       const result = cleanupUploadOrphans({ limit: limit ?? 200 });
       recalculateAllUsersStorageStats();
       return reply.send({ ok: true, result });
+    },
+  );
+
+  app.get('/client-errors', { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] }, async (_request, reply) => {
+    return reply.send({ errors: listClientErrors() });
+  });
+
+  app.patch<{ Params: { id: string }; Body: ResolveClientErrorBody }>(
+    '/client-errors/:id/resolve',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const resolved = request.body?.resolved !== false;
+      const updated = setClientErrorResolved(request.params.id, resolved);
+      if (!updated) return reply.status(404).send({ error: 'Error report not found' });
+      return reply.send({ ok: true });
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>(
+    '/client-errors/:id',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const deleted = deleteClientError(request.params.id);
+      if (!deleted) return reply.status(404).send({ error: 'Error report not found' });
+      return reply.send({ ok: true });
     },
   );
 }
