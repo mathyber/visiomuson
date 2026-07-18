@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { Activity, Boxes, FileText, FolderOpen, Headphones, Info, Keyboard, Layers, Lightbulb, LogIn, PanelTop, Rocket, SlidersHorizontal } from 'lucide-react';
+import { Activity, Boxes, FolderOpen, Headphones, Info, Keyboard, Layers, Lightbulb, LogIn, PanelTop, Rocket, SlidersHorizontal } from 'lucide-react';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import AppTabNav from '../components/AppTabNav.js';
 import TabContentBlock from '../components/TabContentBlock.js';
@@ -1876,8 +1876,9 @@ function GuideProjectTab() {
 }
 
 function GuideAboutTab() {
-  const { lang } = useT();
+  const { lang, t } = useT();
   const text = aboutGuideCopy[lang];
+  const legalTitle = t('landingLegalTitle');
 
   return (
     <TabContentBlock label="guideAboutTab">
@@ -1886,6 +1887,17 @@ function GuideAboutTab() {
         <div className="guide-about-main">
           <p>{SITE_VERSION}</p>
           <p>{text.lead}</p>
+        </div>
+
+        <div className="guide-about-legal">
+          <span className="hl-footer-label">{legalTitle}</span>
+          <nav className="hl-footer-nav" aria-label={legalTitle}>
+            {LEGAL_LINKS.map((item) => (
+              <Link key={item.to} to={item.to} className="hl-footer-link">
+                {t(item.labelKey)}
+              </Link>
+            ))}
+          </nav>
         </div>
 
         <div className='guide-about-footer'>
@@ -2036,26 +2048,10 @@ const LEGAL_LINKS: readonly { to: string; labelKey: TranslationKey }[] = [
   { to: '/privacy', labelKey: 'legalPrivacyPolicy' },
   { to: '/terms', labelKey: 'legalTermsOfService' },
   { to: '/cookies', labelKey: 'legalCookiePolicy' },
-  { to: '/data-rights', labelKey: 'legalDataSubjectRights' },
+  { to: '/data-rights', labelKey: 'legalDataRights' },
   { to: '/security', labelKey: 'legalSecurity' },
   { to: '/copyright', labelKey: 'legalCopyright' },
 ];
-
-function GuideLegalTab() {
-  const { t } = useT();
-
-  return (
-    <TabContentBlock label="topbarLegalTitle">
-      <div className="guide-legal-links">
-        {LEGAL_LINKS.map((item) => (
-          <Link key={item.to} to={item.to} className="guide-legal-link">
-            <span>{t(item.labelKey)}</span>
-          </Link>
-        ))}
-      </div>
-    </TabContentBlock>
-  );
-}
 
 function GuideFeedbackTab() {
   const { t } = useT();
@@ -2142,7 +2138,6 @@ const GUIDE_TABS: readonly TabDef[] = [
   { id: 'my-audio', labelKey: 'tabMyAudio', icon: Headphones, component: GuideMyAudioTab },
   { id: 'audio-data', labelKey: 'guideAudioDataTab', icon: Activity, component: GuideAudioDataTab },
   { id: 'hotkeys', labelKey: 'hotkeysTitle', icon: Keyboard, component: GuideHotkeysTab },
-  { id: 'legal', labelKey: 'topbarLegalTitle', icon: FileText, component: GuideLegalTab },
   { id: 'feedback', labelKey: 'guideFeedbackTab', icon: Lightbulb, component: GuideFeedbackTab },
   { id: 'about', labelKey: 'guideAboutTab', icon: Info, component: GuideAboutTab },
 ];

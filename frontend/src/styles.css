@@ -5762,31 +5762,10 @@ p.demo-projects-empty {
   line-height: 1.45;
 }
 
-.guide-legal-links {
-  max-width: 760px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.guide-legal-link {
-  min-height: 48px;
-  padding: 0 14px;
+.guide-about-legal {
   display: flex;
-  align-items: center;
-  border: 1px solid color-mix(in srgb, var(--border-strong) 75%, transparent);
-  background: color-mix(in srgb, var(--surface2) 42%, transparent);
-  color: var(--text);
-  text-decoration: none;
-  font-size: 13px;
-  font-weight: 600;
-  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
-}
-
-.guide-legal-link:hover {
-  border-color: var(--accent);
-  background: var(--accent-dim);
-  color: var(--accent);
+  flex-direction: column;
+  gap: 12px;
 }
 
 @media (max-width: 720px) {
@@ -5802,10 +5781,6 @@ p.demo-projects-empty {
 
   .guide-about-logo {
     width: 100%;
-  }
-
-  .guide-legal-links {
-    grid-template-columns: 1fr;
   }
 
   .guide-hotkeys-row {
