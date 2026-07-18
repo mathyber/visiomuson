@@ -1110,7 +1110,6 @@ const authGuideCopy = {
         titleKey: 'profileDataExportSectionTitle',
         body: [
           '{profileDataExportSectionTitle} lets the user download account data.',
-          '{profileDataExportHint}',
           '{profileDataExportAction} starts the download. After success, the app shows {profileDataExportSuccess}.',
         ],
       },
@@ -1265,7 +1264,6 @@ const authGuideCopy = {
         titleKey: 'profileDataExportSectionTitle',
         body: [
           '{profileDataExportSectionTitle} позволяет скачать данные аккаунта.',
-          '{profileDataExportHint}',
           '{profileDataExportAction} запускает скачивание. После успеха приложение показывает {profileDataExportSuccess}.',
         ],
       },
