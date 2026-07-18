@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { Activity, FileText, FolderOpen, Headphones, Info, Keyboard, Layers, Lightbulb, LogIn, PanelTop, Rocket, SlidersHorizontal } from 'lucide-react';
+import { Activity, Boxes, FileText, FolderOpen, Headphones, Info, Keyboard, Layers, Lightbulb, LogIn, PanelTop, Rocket, SlidersHorizontal } from 'lucide-react';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import AppTabNav from '../components/AppTabNav.js';
 import TabContentBlock from '../components/TabContentBlock.js';
@@ -238,7 +238,7 @@ const projectGuideCopy = {
           '{sensitivity} - changes how strongly layers react to volume and spectrum data. Increase it for quiet tracks or subtle microphone input; reduce it if effects are constantly overdriven.',
           '{smoothing} - averages audio changes over time. Low values make motion sharper and more nervous; high values make animation calmer and less jumpy.',
           {
-            text: '{sectionCrossingDetector} is a separate, addable trigger: each detector watches a chosen frequency range and fires a project-level event when the signal crosses a threshold, with its own hysteresis and hold time to avoid rapid re-triggering. {addDetector} adds another detector when one range is not enough.',
+            text: '{sectionCrossingDetector} is a separate, addable trigger: it watches a chosen frequency range and fires a project-level event whenever the signal in that range crosses a threshold. Effects and spectrum styles across the project can react to this event, with the range, sensitivity, and timing fully configurable per detector.',
             screenshots: [
               guideScreenshot('project/crossing-detector.png', {
                 alt: 'Crossing Detector controls',
@@ -246,6 +246,12 @@ const projectGuideCopy = {
               }),
             ],
           },
+          'On the graph, the dashed green lines mark the zone boundaries and the red line marks the threshold; bars turn red and the background flashes green while the detector is active.',
+          '{crossingFreqMin} and {crossingFreqMax} set which part of the spectrum the detector watches, from 0 (lowest frequencies) to 1 (highest). A narrow low range picks out kick/bass hits; a narrow high range picks out hi-hats or cymbals.',
+          '{crossingThreshold} is the level the signal in that range must rise above to trigger the detector.',
+          '{crossingHysteresis} sets a gap between the trigger level and the reset level. Once triggered, the detector will not arm again for the next hit until the signal falls below threshold minus this gap - not just below the threshold itself. With hysteresis at 0, a signal hovering right at the threshold can retrigger repeatedly from tiny fluctuations (chattering); raising it creates a buffer zone the signal has to clear before the next hit counts.',
+          '{crossingHoldFrames} keeps the triggered state on for at least this many frames after a hit, so a very short spike still produces a usable, visible pulse instead of flickering for a single frame.',
+          '{addDetector} adds another independent detector with its own frequency range, threshold, and hysteresis - useful for reacting to more than one part of the spectrum separately, for example bass hits and hi-hats at the same time. {removeDetector} deletes a detector when more than one exists.',
         ],
       },
       {
@@ -298,7 +304,7 @@ const projectGuideCopy = {
               }),
             ],
           },
-          'The {projectTransform} step moves the position of the whole canvas image. {rotation} turns the whole scene. {mirrorX} and {mirrorY} flip it horizontally or vertically. {offsetX} and {offsetY} move the canvas inside the frame. {scale} changes the overall size, while {scaleX} and {scaleY} stretch only one axis.',
+          'See the {layerProcessorChain} tab in this guide for a full explanation of every step type, including steps that are only available inside individual layers.',
         ],
       },
       {
@@ -332,7 +338,6 @@ const projectGuideCopy = {
               }),
             ],
           },
-          'Changing the preview resolution only affects the display quality in the editor, it does not affect video export.',
         ],
       },
       {
@@ -351,7 +356,7 @@ const projectGuideCopy = {
           'In the normal Chromium flow, the browser first opens a save dialog. After you choose the location and file name, rendering starts and the worker writes directly into that selected file through the File System Access API. The file may already appear on disk during rendering, but it is only complete after the render finishes.',
           'If the save dialog API is unavailable, rejected, or the browser falls back to another path, the render is written to browser storage or memory first. In that mode the browser starts a regular download only after rendering and finalization are complete. If WebCodecs itself is unavailable, local video export cannot run in that browser.',
           'For {mic} and {displayAudio} sources the section shows {record}. Pressing it starts recording the live audio stream for the future video render. Pressing {stopRec} finishes the recording, then the normal video render starts.',
-          'For {loadFile} sources you can render only a part of the audio file by setting {exportRangeFrom} and {exportRangeTo}. An empty {exportRangeFrom} means from the beginning; an empty {exportRangeTo} means to the end. Supported formats are m:ss, h:mm:ss, and raw seconds. Leave both fields empty to export the whole track.',
+          'For {loadFile} sources, {exportRange} lets you render only part of the audio file: two fields for the start and end of the piece. An empty start field means from the beginning; an empty end field means to the end. Hover over the {exportRange} label to see the supported time formats (m:ss, h:mm:ss, or plain seconds). Leave both fields empty to export the whole track.',
           '{exportAsGif} renders a transparent-background GIF instead of a video, without an audio track; the {recordQuality} selector is hidden in this mode. Because GIF only supports 1-bit transparency, anti-aliased edges such as glow, blur, or soft text show a hard cutoff instead of a smooth fade.',
         ],
       },
@@ -405,7 +410,7 @@ const projectGuideCopy = {
           '{sensitivity} - сила реакции визуализации на громкость и спектр. Увеличивайте значение для тихих треков или слабого сигнала микрофона; уменьшайте, если эффекты постоянно перегружены и почти не возвращаются в спокойное состояние.',
           '{smoothing} - усреднение изменений аудиосигнала во времени. Низкие значения дают резкую, быструю и нервную анимацию; высокие делают движение плавнее и спокойнее.',
           {
-            text: '{sectionCrossingDetector} - отдельный, добавляемый триггер: каждый детектор следит за выбранным частотным диапазоном и создает событие на уровне проекта, когда сигнал пересекает порог, с собственным гистерезисом и временем удержания, чтобы избежать частых повторных срабатываний. {addDetector} добавляет еще один детектор, если одного диапазона недостаточно.',
+            text: '{sectionCrossingDetector} - отдельный, добавляемый триггер: он следит за выбранным частотным диапазоном и создает событие на уровне проекта каждый раз, когда сигнал в этом диапазоне пересекает порог. Эффекты и стили спектра в проекте могут реагировать на это событие, при этом диапазон, чувствительность и тайминг настраиваются отдельно для каждого детектора.',
             screenshots: [
               guideScreenshot('project/crossing-detector.png', {
                 alt: 'Настройки детектора пересечения',
@@ -413,6 +418,12 @@ const projectGuideCopy = {
               }),
             ],
           },
+          'На графике пунктирные зеленые линии отмечают границы диапазона, а красная линия - порог; столбики становятся красными, а фон вспыхивает зеленым, пока детектор активен.',
+          '{crossingFreqMin} и {crossingFreqMax} задают, за какой частью спектра следит детектор: от 0 (самые низкие частоты) до 1 (самые высокие). Узкий диапазон в начале шкалы выделяет удары баса и бочки; узкий диапазон в конце - хай-хэт или тарелки.',
+          '{crossingThreshold} - уровень, который сигнал в этом диапазоне должен превысить, чтобы сработал детектор.',
+          '{crossingHysteresis} задает зазор между уровнем срабатывания и уровнем сброса. После срабатывания детектор не готов сработать повторно, пока сигнал не опустится ниже порога минус этот зазор - а не просто ниже порога. При зазоре 0 сигнал, который держится ровно на уровне порога, может срабатывать многократно от малейших колебаний (дребезг); увеличение зазора создает буферную зону, которую сигнал должен пройти, прежде чем следующий удар засчитается.',
+          '{crossingHoldFrames} удерживает состояние "сработал" не меньше указанного числа кадров после удара, поэтому даже очень короткий всплеск дает заметный, пригодный для использования импульс, а не мигание на один кадр.',
+          '{addDetector} добавляет еще один независимый детектор со своим частотным диапазоном, порогом и зазором - удобно, когда нужно реагировать на разные части спектра отдельно, например одновременно на удары баса и хай-хэт. {removeDetector} удаляет детектор, если их больше одного.',
         ],
       },
       {
@@ -465,7 +476,7 @@ const projectGuideCopy = {
               }),
             ],
           },
-          'Шаг "{projectTransform}" двигает позицию всего холста. {rotation} поворачивает сцену. {mirrorX} и {mirrorY} отражают холст по горизонтали или вертикали. {offsetX} и {offsetY} сдвигают холст внутри кадра. {scale} меняет общий масштаб, а {scaleX} и {scaleY} растягивают только одну ось.',
+          'Подробное описание каждого шага - во вкладке гайда «{layerProcessorChain}», включая шаги, доступные только внутри отдельных слоев.',
         ],
       },
       {
@@ -499,7 +510,6 @@ const projectGuideCopy = {
               }),
             ],
           },
-          'Изменение разрешения превью влияет только на качество отображения в редакторе, никак не влияет на экспорт видео.',
         ],
       },
       {
@@ -518,7 +528,7 @@ const projectGuideCopy = {
           'В нормальном сценарии Chromium браузер сначала открывает диалог выбора места сохранения. После выбора папки и имени файла начинается рендер, а worker записывает данные напрямую в выбранный файл через File System Access API. Файл может появиться на диске уже во время рендера, но полностью готовым он становится только после завершения записи.',
           'Если API выбора файла недоступен, был отменен или браузер использует запасной путь, рендер сначала пишется во внутреннее хранилище браузера или в память. В таком режиме обычное скачивание через "Загрузки" запускается только после завершения рендера и финализации файла. Если в браузере нет WebCodecs, локальный экспорт видео в нем не запускается.',
           'Для источников "{mic}" и "{displayAudio}" в разделе находится кнопка "{record}", по нажатию на которую начинается запись аудиопотока для дальнейшего рендера видеофайла. Нажатие на "{stopRec}" завершает запись - после этого выполняется стандартный алгоритм рендера видео.',
-          'Для источника "{loadFile}" есть возможность отрендерить кусок аудиофайла, для этого требуется указать время начала и конца куска аудио. Пустое значение в поле "{exportRangeFrom}" равнозначно "с самого начала", пустое значение в "{exportRangeTo}" - "до самого конца". Поддерживается формат m:ss, h:mm:ss и секунды. Чтобы экспортировать весь трек, нужно оставить оба поля пустыми.',
+          'Для источника "{loadFile}" поле "{exportRange}" позволяет отрендерить только часть аудиофайла: два поля для начала и конца отрезка. Пустое поле начала равнозначно "с самого начала", пустое поле конца - "до самого конца". Наведите курсор на подпись "{exportRange}", чтобы увидеть поддерживаемые форматы времени (m:ss, h:mm:ss или просто секунды). Чтобы экспортировать весь трек, оставьте оба поля пустыми.',
           '"{exportAsGif}" рендерит GIF с прозрачным фоном вместо видео, без звуковой дорожки; в этом режиме селектор "{recordQuality}" скрывается. Так как GIF поддерживает только 1-битную прозрачность, сглаженные края (свечение, блюр, мягкий текст) обрезаются резко, а не плавно затухают.',
         ],
       },
@@ -1480,6 +1490,149 @@ const layersGuideCopy = {
   },
 } as const satisfies Record<string, { sections: readonly ProjectGuideSection[] }>;
 
+const processingGuideCopy = {
+  en: {
+    sections: [
+      {
+        body: [
+          'The processing chain is a reorderable sequence of buffer-in/buffer-out steps applied after a layer (or, at project scope, the whole composited scene) has already been drawn. Every step is optional: a fresh layer or project starts with an empty chain, and nothing runs until you add a step. The mechanic is identical at both scopes - {moduleChainAdd} opens a menu of the available step types, {moduleChainRemove} deletes a step, and any step can be dragged to change its position in the chain.',
+          'Order matters: each step receives the output of the step before it, so the same steps in a different order can produce a different result. For example, cropping before a 3D Warp trims a straight rectangle and then tilts it, while cropping after the Warp trims the already-tilted shape along straight screen-space edges. If you use both a manual Transform and an active Motion step, the result also depends on which one runs first - a manual offset can either stay fixed while Motion rotates the rest of the buffer around it, or move together with the rotation, depending on order.',
+          'Six step types are shared between the two scopes: {layerCrop} (called just {projectCrop} at the project level), {imagePulse}, {layerWarp}, {layerTransform} (called {projectTransform} at the project level), {layerMotion}, and {layerPostFx}. A seventh type, {opacity}, is only offered inside individual layers - a project has no single buffer of its own to fade the way a layer does, so it never appears in the project-level chain.',
+        ],
+      },
+      {
+        title: 'Crop',
+        body: [
+          'Crop hides parts of the buffer from each edge without scaling or moving the rest of the content. It is called {layerCrop} inside a layer and {projectCrop} at the project level, but it is the exact same step.',
+          '{cropLeft}, {cropRight}, {cropTop}, and {cropBottom} each trim from 0 to 99% of that side. {resetCrop} returns all four to 0%.',
+          'Crop has no invert or shape-mask option - it always trims straight edges from the four sides. For a shaped mask, use an {imageLayer}\'s clip-mask controls instead (see {layers}).',
+        ],
+      },
+      {
+        titleKey: 'imagePulse',
+        body: [
+          '{imagePulse} scales the whole buffer in and out around a pivot point, driven by the current audio level. {pulseIntensity} is its only field - it controls how strong the scale swing is; the louder the audio, the bigger the pulse.',
+          'The pivot is normally the center of the buffer, but if a Crop step ran earlier in the chain, {imagePulse} pulses around the center of the cropped rectangle instead of the full buffer - keep that in mind when combining Crop and Pulse.',
+          'This chain step is a general-purpose pulse, separate from the built-in audio pulse already available on shape, image, and text layers\' own generator parameters (for example {shapePulseMode} on a Shape layer). A shape layer\'s own pulse does not use this chain step at all, and the two can be combined at the same time.',
+        ],
+      },
+      {
+        titleKey: 'layerWarp',
+        body: [
+          '{layerWarp} tilts or corner-pins the buffer in fake 3D. {warpMode} switches between two ways of describing the deformation: {warpModeTilt} and {warpModeCorners}.',
+          'In {warpModeTilt} mode, {warpYaw} and {warpPitch} rotate the plane around its vertical and horizontal axis, and {warpPerspective} controls how strong the resulting foreshortening looks - higher values exaggerate the 3D effect, 1x is a neutral amount.',
+          'In {warpModeCorners} mode, each of the four corners ({warpCornerTopLeft}, {warpCornerTopRight}, {warpCornerBottomRight}, {warpCornerBottomLeft}) can be dragged independently along X and Y, letting you pin the buffer to an arbitrary quadrilateral instead of a simple tilt.',
+          '{warpProjection} chooses the math used to fill the deformed shape: {warpProjectionPerspective} keeps straight lines straight, like a real 3D plane, while {warpProjectionBilinear} interpolates directly between the four corners and can bend straight lines - useful for softer, less physically literal distortions. {warpMesh} sets how many subdivisions the canvas-based approximation uses; higher values follow the chosen projection more precisely at some extra render cost.',
+          '{resetWarp} returns the step to a flat, undeformed state.',
+        ],
+      },
+      {
+        title: 'Transform',
+        body: [
+          'Transform repositions the buffer as a rigid rectangle - it never bends or tilts it (use {layerWarp} for that). It is called {layerTransform} inside a layer and {projectTransform} at the project level.',
+          '{rotation} turns the buffer around its own center. {scale} resizes it uniformly, while {scaleX} and {scaleY} stretch one axis independently. {offsetX} and {offsetY} move it inside the frame. {mirrorX} and {mirrorY} flip it horizontally or vertically.',
+          'There is no anchor-point or skew control - rotation and scale always happen around the buffer\'s own center.',
+        ],
+      },
+      {
+        titleKey: 'layerMotion',
+        body: [
+          '{layerMotion} adds continuous, audio-independent animation - it keeps running the same way whether the track is loud, quiet, or paused. It packs four independent sub-behaviors that can be switched on together.',
+          '{layerSpin} rotates the buffer at a constant rate, set by {layerSpinSpeed} in degrees per second - negative values spin the other way.',
+          '{layerSwing} rocks the buffer back and forth like a pendulum. {layerSwingAmplitude} sets how far it swings in each direction, {layerSwingSpeed} sets how fast the swing repeats.',
+          '{layerSway} shifts the buffer from side to side instead of rotating it. {layerSwayAmplitudeX} and {layerSwayAmplitudeY} set how far it moves on each axis, {layerSwaySpeed} sets the speed, and {layerSwayPhase} offsets the vertical motion from the horizontal one so the buffer traces a loop instead of a straight line.',
+          '{layerPanZoom} is a slow zoom with drift, similar to a documentary "Ken Burns" pan. {layerPanZoomZoomTo} sets how far in it zooms before looping back out, {layerPanZoomX} and {layerPanZoomY} bias the pan direction, and {layerPanZoomSpeed} sets how fast the whole cycle runs.',
+          'All four sub-behaviors can run at once - Spin plus Pan & Zoom, for example - and each keeps its own settings even while switched off, so turning one on and off does not lose its tuning.',
+        ],
+      },
+      {
+        titleKey: 'layerPostFx',
+        body: [
+          '{layerPostFx} applies two simple image filters after everything earlier in the chain has been drawn. {postFxBlur} softens the buffer with a Gaussian-style blur, in pixels. {postFxBrightness} scales the buffer\'s brightness - 100% is unchanged, lower values darken it, higher values brighten it and can clip to white.',
+          '{blendMode} is not part of this step. It is a separate, always-present control (see {layerAppearance} at the layer level) because it needs the shared canvas a layer is composited onto, which a buffer-in/buffer-out chain step cannot see.',
+        ],
+      },
+      {
+        titleKey: 'opacity',
+        body: [
+          '{opacity} fades the whole buffer toward transparent, from 0 to 100%. It is the simplest step in the chain - one field, no sub-options.',
+          '{opacity} only exists inside individual layers. The project-level chain does not offer it, because the final composited scene has no single buffer of its own to fade - by the time everything is drawn together there is nothing left "behind" it to fade toward.',
+        ],
+      },
+    ],
+  },
+  ru: {
+    sections: [
+      {
+        body: [
+          'Цепочка обработки - это переставляемая последовательность шагов с буфером на входе и на выходе, которая применяется после того, как слой (или, на уровне проекта, вся итоговая сцена) уже отрисован. Каждый шаг опциональный: новый слой или проект начинается с пустой цепочки, и ничего не выполняется, пока вы не добавите шаг. Механизм одинаков на обоих уровнях - кнопка "{moduleChainAdd}" открывает меню доступных типов шагов, "{moduleChainRemove}" удаляет шаг, а любой шаг можно перетащить, чтобы изменить его позицию в цепочке.',
+          'Порядок имеет значение: каждый шаг получает на входе результат предыдущего, поэтому одни и те же шаги в разном порядке могут дать разный результат. Например, обрезка перед 3D-деформацией срезает прямой прямоугольник, а затем наклоняет его, а обрезка после деформации срезает уже наклоненную форму по прямым краям экрана. Если одновременно использовать ручной Трансформ и активное Движение, результат тоже зависит от их порядка - ручное смещение может либо оставаться на месте, пока Движение вращает весь остальной буфер вокруг него, либо двигаться вместе с вращением.',
+          'Шесть типов шагов общие для обоих уровней: {layerCrop} (на уровне проекта - просто "{projectCrop}"), {imagePulse}, {layerWarp}, {layerTransform} (на уровне проекта - "{projectTransform}"), {layerMotion} и {layerPostFx}. Седьмой тип, {opacity}, доступен только внутри отдельных слоев - у проекта нет единого собственного буфера, который можно было бы затухать, как у слоя, поэтому в цепочке уровня проекта его нет.',
+        ],
+      },
+      {
+        title: 'Обрезка',
+        body: [
+          'Обрезка скрывает части буфера с каждого края, не масштабируя и не сдвигая остальное содержимое. Внутри слоя этот шаг называется "{layerCrop}", а на уровне проекта - просто "{projectCrop}", но это один и тот же шаг.',
+          '{cropLeft}, {cropRight}, {cropTop} и {cropBottom} обрезают от 0 до 99% с соответствующей стороны. {resetCrop} возвращает все четыре значения к 0%.',
+          'У обрезки нет инверсии или фигурной маски - она всегда срезает прямые края с четырех сторон. Маска произвольной формы доступна отдельно, у слоя типа "{imageLayer}" (см. {layers}), а не через обрезку.',
+        ],
+      },
+      {
+        titleKey: 'imagePulse',
+        body: [
+          '{imagePulse} масштабирует весь буфер туда-обратно вокруг точки опоры в такт аудио. {pulseIntensity} - единственное поле шага: оно задает силу качания масштаба - чем громче звук, тем сильнее пульсация.',
+          'Точка опоры обычно находится в центре буфера, но если раньше в цепочке был шаг обрезки, {imagePulse} пульсирует вокруг центра обрезанного прямоугольника, а не всего буфера - это стоит учитывать, комбинируя обрезку и пульсацию.',
+          'Этот шаг цепочки - универсальная пульсация, отдельная от встроенной аудио-пульсации, которая уже есть у собственных параметров слоев фигур, изображений и текста (например, {shapePulseMode} у Shape layer). Собственная пульсация фигуры этот шаг цепочки вообще не использует, и оба механизма можно включить одновременно.',
+        ],
+      },
+      {
+        titleKey: 'layerWarp',
+        body: [
+          '{layerWarp} наклоняет или закрепляет по углам буфер в псевдо-3D. {warpMode} переключает между двумя способами описания деформации: {warpModeTilt} и {warpModeCorners}.',
+          'В режиме {warpModeTilt} поля {warpYaw} и {warpPitch} поворачивают плоскость вокруг вертикальной и горизонтальной оси, а {warpPerspective} задает силу получающегося перспективного искажения - более высокие значения усиливают эффект 3D, 1× - нейтральное значение.',
+          'В режиме {warpModeCorners} каждый из четырех углов ({warpCornerTopLeft}, {warpCornerTopRight}, {warpCornerBottomRight}, {warpCornerBottomLeft}) можно независимо перетаскивать по X и Y, что позволяет закрепить буфер на произвольном четырехугольнике, а не только наклонить его.',
+          '{warpProjection} выбирает математику заливки деформированной формы: {warpProjectionPerspective} сохраняет прямые линии прямыми, как настоящая 3D-плоскость, а {warpProjectionBilinear} интерполирует напрямую между четырьмя углами и может искривлять прямые линии - это удобно для более мягких, не строго физичных искажений. {warpMesh} задает число подразделений сетки, которую использует приближение на Canvas; более высокие значения точнее следуют выбранной проекции ценой небольшой дополнительной нагрузки на рендер.',
+          '{resetWarp} возвращает шаг в плоское, недеформированное состояние.',
+        ],
+      },
+      {
+        title: 'Трансформ',
+        body: [
+          'Трансформ перемещает буфер как жесткий прямоугольник - он никогда не гнет и не наклоняет его (для этого используйте {layerWarp}). Внутри слоя шаг называется "{layerTransform}", на уровне проекта - "{projectTransform}".',
+          '{rotation} поворачивает буфер вокруг его собственного центра. {scale} меняет размер равномерно, а {scaleX} и {scaleY} растягивают одну ось отдельно. {offsetX} и {offsetY} сдвигают буфер внутри кадра. {mirrorX} и {mirrorY} отражают его по горизонтали или вертикали.',
+          'Точки привязки или наклона (skew) нет - поворот и масштаб всегда происходят вокруг собственного центра буфера.',
+        ],
+      },
+      {
+        titleKey: 'layerMotion',
+        body: [
+          '{layerMotion} добавляет постоянную анимацию, не зависящую от аудио - она работает одинаково независимо от того, громкий трек, тихий или на паузе. Шаг объединяет четыре независимых поведения, которые можно включать вместе.',
+          '{layerSpin} вращает буфер с постоянной скоростью, заданной полем {layerSpinSpeed} в градусах в секунду - отрицательные значения вращают в другую сторону.',
+          '{layerSwing} раскачивает буфер вперед-назад, как маятник. {layerSwingAmplitude} задает размах качания в каждую сторону, {layerSwingSpeed} - скорость повторения качания.',
+          '{layerSway} сдвигает буфер из стороны в сторону вместо вращения. {layerSwayAmplitudeX} и {layerSwayAmplitudeY} задают размах по каждой оси, {layerSwaySpeed} - скорость, а {layerSwayPhase} сдвигает вертикальное движение относительно горизонтального, чтобы буфер описывал петлю, а не прямую линию.',
+          '{layerPanZoom} - это медленный зум со сдвигом, похожий на панораму "Кен Бернс" в документалках. {layerPanZoomZoomTo} задает, насколько сильно приближение заходит перед возвратом обратно, {layerPanZoomX} и {layerPanZoomY} смещают направление панорамирования, а {layerPanZoomSpeed} задает скорость всего цикла.',
+          'Все четыре поведения можно включить одновременно - например, Вращение и Панораму и зум - и каждое сохраняет свои настройки даже выключенным, поэтому включение и выключение не сбрасывает настройку.',
+        ],
+      },
+      {
+        titleKey: 'layerPostFx',
+        body: [
+          '{layerPostFx} применяет два простых фильтра изображения после того, как все предыдущие шаги цепочки уже отрисованы. {postFxBlur} смягчает буфер гауссовым размытием, в пикселях. {postFxBrightness} масштабирует яркость буфера - 100% без изменений, более низкие значения затемняют, более высокие - осветляют и могут обрезаться в белый.',
+          '{blendMode} не входит в этот шаг. Это отдельный, всегда присутствующий элемент управления (см. {layerAppearance} на уровне слоя), потому что ему нужен общий холст, на который композитится слой, а шаг цепочки с буфером на входе и выходе его не видит.',
+        ],
+      },
+      {
+        titleKey: 'opacity',
+        body: [
+          '{opacity} затухает весь буфер в прозрачность, от 0 до 100%. Это самый простой шаг цепочки - одно поле, без дополнительных настроек.',
+          '{opacity} существует только внутри отдельных слоев. На уровне проекта этого шага нет, потому что у итоговой скомпонованной сцены нет единого собственного буфера, который можно было бы затухать - к моменту, когда все уже отрисовано вместе, "позади" уже нечего затухать.',
+        ],
+      },
+    ],
+  },
+} as const satisfies Record<string, { sections: readonly ProjectGuideSection[] }>;
+
 function formatGuideParagraph(
   paragraph: string,
   labels: Partial<Record<LabelToken, string>>,
@@ -1559,6 +1712,7 @@ function buildGuideLabels(t: (key: TranslationKey) => string): Partial<Record<La
     audioDataGuideCopy,
     authGuideCopy,
     layersGuideCopy,
+    processingGuideCopy,
   ] as const;
 
   for (const group of sectionGroups) {
@@ -1779,6 +1933,19 @@ function GuideLayersTab() {
   );
 }
 
+function GuideProcessingTab() {
+  const { lang, t } = useT();
+  const paletteNames = getPaletteNames().map((name) => name.charAt(0).toUpperCase() + name.slice(1)).join(', ');
+  const labels = buildGuideLabels(t);
+  const sections: readonly ProjectGuideSection[] = processingGuideCopy[lang].sections;
+
+  return (
+    <TabContentBlock label="layerProcessorChain">
+      <GuideDocContent sections={sections} labels={labels} lang={lang} paletteNames={paletteNames} t={t} />
+    </TabContentBlock>
+  );
+}
+
 function GuideHotkeysTab() {
   const { lang } = useT();
 
@@ -1911,6 +2078,7 @@ const GUIDE_TABS: readonly TabDef[] = [
   { id: 'my-audio', labelKey: 'tabMyAudio', icon: Headphones, component: GuideMyAudioTab },
   { id: 'audio-data', labelKey: 'guideAudioDataTab', icon: Activity, component: GuideAudioDataTab },
   { id: 'layers', labelKey: 'layers', icon: Layers, component: GuideLayersTab },
+  { id: 'processing', labelKey: 'layerProcessorChain', icon: Boxes, component: GuideProcessingTab },
   { id: 'hotkeys', labelKey: 'hotkeysTitle', icon: Keyboard, component: GuideHotkeysTab },
   { id: 'legal', labelKey: 'topbarLegalTitle', icon: FileText, component: GuideLegalTab },
   { id: 'feedback', labelKey: 'guideFeedbackTab', icon: Lightbulb, component: GuideFeedbackTab },
