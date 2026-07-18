@@ -1263,7 +1263,6 @@ const layersGuideCopy = {
   en: {
     sections: [
       {
-        titleKey: 'layers',
         body: [
           '{layers} are the visual parts of a project. They are rendered from bottom to top: lower layers become the base, higher layers are drawn over them. Select a layer in the list to edit its settings.',
           '{addLayer} opens the layer creation controls. The project can add {addEffectLayer}, {addSpectrumLayer}, {addShapeLayer}, {addTextLayer}, {addImageLayer}, or {addLayerTemplate}.',
@@ -1369,7 +1368,6 @@ const layersGuideCopy = {
   ru: {
     sections: [
       {
-        titleKey: 'layers',
         body: [
           '{layers} - визуальные части проекта. Они отрисовываются снизу вверх: нижние слои становятся основой, верхние рисуются поверх них. Выберите слой в списке, чтобы редактировать его настройки.',
           '{addLayer} открывает управление созданием слоев. В проект можно добавить {addEffectLayer}, {addSpectrumLayer}, {addShapeLayer}, {addTextLayer}, {addImageLayer} или {addLayerTemplate}.',
