@@ -1565,14 +1565,14 @@ const processingGuideCopy = {
         body: [
           'The processing chain is a reorderable sequence of buffer-in/buffer-out steps applied after a layer (or, at project scope, the whole composited scene) has already been drawn. Every step is optional: a fresh layer or project starts with an empty chain, and nothing runs until you add a step. The mechanic is identical at both scopes - {moduleChainAdd} opens a menu of the available step types, {moduleChainRemove} deletes a step, and any step can be dragged to change its position in the chain.',
           'Order matters: each step receives the output of the step before it, so the same steps in a different order can produce a different result. For example, cropping before a 3D Warp trims a straight rectangle and then tilts it, while cropping after the Warp trims the already-tilted shape along straight screen-space edges. If you use both a manual Transform and an active Motion step, the result also depends on which one runs first - a manual offset can either stay fixed while Motion rotates the rest of the buffer around it, or move together with the rotation, depending on order.',
-          'Six step types are shared between the two scopes: {layerCrop} (called just {projectCrop} at the project level), {imagePulse}, {layerWarp}, {layerTransform} (called {projectTransform} at the project level), {layerMotion}, and {layerPostFx}. A seventh type, {opacity}, is only offered inside individual layers - a project has no single buffer of its own to fade the way a layer does, so it never appears in the project-level chain.',
+          'Six step types are shared between the two scopes: {layerCrop}, {imagePulse}, {layerWarp}, {layerTransform}, {layerMotion}, and {layerPostFx}. A seventh type, {opacity}, is only offered inside individual layers - a project has no single buffer of its own to fade the way a layer does, so it never appears in the project-level chain.',
         ],
       },
       {
         title: 'Crop',
         body: [
-          'Crop hides parts of the buffer from each edge without scaling or moving the rest of the content. It is called {layerCrop} inside a layer and {projectCrop} at the project level, but it is the exact same step.',
-          '{cropLeft}, {cropRight}, {cropTop}, and {cropBottom} each trim from 0 to 99% of that side. {resetCrop} returns all four to 0%.',
+          'Crop hides parts of the buffer from each edge without scaling or moving the rest of the content.',
+          '{cropLeft}, {cropRight}, {cropTop}, and {cropBottom} each trim from 0 to 99% of that side.',
           'Crop has no invert or shape-mask option - it always trims straight edges from the four sides. For a shaped mask, use an {imageLayer}\'s clip-mask controls instead (see {layers}).',
         ],
       },
@@ -1597,7 +1597,7 @@ const processingGuideCopy = {
       {
         title: 'Transform',
         body: [
-          'Transform repositions the buffer as a rigid rectangle - it never bends or tilts it (use {layerWarp} for that). It is called {layerTransform} inside a layer and {projectTransform} at the project level.',
+          'Transform repositions the buffer as a rigid rectangle - it never bends or tilts it (use {layerWarp} for that). It is the exact same step whether it runs inside a layer ({layerTransform}) or at the project level ({projectTransform}).',
           '{rotation} turns the buffer around its own center. {scale} resizes it uniformly, while {scaleX} and {scaleY} stretch one axis independently. {offsetX} and {offsetY} move it inside the frame. {mirrorX} and {mirrorY} flip it horizontally or vertically.',
           'There is no anchor-point or skew control - rotation and scale always happen around the buffer\'s own center.',
         ],
@@ -1635,14 +1635,14 @@ const processingGuideCopy = {
         body: [
           'Цепочка обработки - это переставляемая последовательность шагов с буфером на входе и на выходе, которая применяется после того, как слой (или, на уровне проекта, вся итоговая сцена) уже отрисован. Каждый шаг опциональный: новый слой или проект начинается с пустой цепочки, и ничего не выполняется, пока вы не добавите шаг. Механизм одинаков на обоих уровнях - кнопка "{moduleChainAdd}" открывает меню доступных типов шагов, "{moduleChainRemove}" удаляет шаг, а любой шаг можно перетащить, чтобы изменить его позицию в цепочке.',
           'Порядок имеет значение: каждый шаг получает на входе результат предыдущего, поэтому одни и те же шаги в разном порядке могут дать разный результат. Например, обрезка перед 3D-деформацией срезает прямой прямоугольник, а затем наклоняет его, а обрезка после деформации срезает уже наклоненную форму по прямым краям экрана. Если одновременно использовать ручной Трансформ и активное Движение, результат тоже зависит от их порядка - ручное смещение может либо оставаться на месте, пока Движение вращает весь остальной буфер вокруг него, либо двигаться вместе с вращением.',
-          'Шесть типов шагов общие для обоих уровней: {layerCrop} (на уровне проекта - просто "{projectCrop}"), {imagePulse}, {layerWarp}, {layerTransform} (на уровне проекта - "{projectTransform}"), {layerMotion} и {layerPostFx}. Седьмой тип, {opacity}, доступен только внутри отдельных слоев - у проекта нет единого собственного буфера, который можно было бы затухать, как у слоя, поэтому в цепочке уровня проекта его нет.',
+          'Шесть типов шагов общие для обоих уровней: {layerCrop}, {imagePulse}, {layerWarp}, {layerTransform}, {layerMotion} и {layerPostFx}. Седьмой тип, {opacity}, доступен только внутри отдельных слоев - у проекта нет единого собственного буфера, который можно было бы затухать, как у слоя, поэтому в цепочке уровня проекта его нет.',
         ],
       },
       {
         title: 'Обрезка',
         body: [
-          'Обрезка скрывает части буфера с каждого края, не масштабируя и не сдвигая остальное содержимое. Внутри слоя этот шаг называется "{layerCrop}", а на уровне проекта - просто "{projectCrop}", но это один и тот же шаг.',
-          '{cropLeft}, {cropRight}, {cropTop} и {cropBottom} обрезают от 0 до 99% с соответствующей стороны. {resetCrop} возвращает все четыре значения к 0%.',
+          'Обрезка скрывает части буфера с каждого края, не масштабируя и не сдвигая остальное содержимое.',
+          '{cropLeft}, {cropRight}, {cropTop} и {cropBottom} обрезают от 0 до 99% с соответствующей стороны.',
           'У обрезки нет инверсии или фигурной маски - она всегда срезает прямые края с четырех сторон. Маска произвольной формы доступна отдельно, у слоя типа "{imageLayer}" (см. {layers}), а не через обрезку.',
         ],
       },
@@ -1667,7 +1667,7 @@ const processingGuideCopy = {
       {
         title: 'Трансформ',
         body: [
-          'Трансформ перемещает буфер как жесткий прямоугольник - он никогда не гнет и не наклоняет его (для этого используйте {layerWarp}). Внутри слоя шаг называется "{layerTransform}", на уровне проекта - "{projectTransform}".',
+          'Трансформ перемещает буфер как жесткий прямоугольник - он никогда не гнет и не наклоняет его (для этого используйте {layerWarp}). Это один и тот же шаг и внутри слоя ({layerTransform}), и на уровне проекта ({projectTransform}).',
           '{rotation} поворачивает буфер вокруг его собственного центра. {scale} меняет размер равномерно, а {scaleX} и {scaleY} растягивают одну ось отдельно. {offsetX} и {offsetY} сдвигают буфер внутри кадра. {mirrorX} и {mirrorY} отражают его по горизонтали или вертикали.',
           'Точки привязки или наклона (skew) нет - поворот и масштаб всегда происходят вокруг собственного центра буфера.',
         ],
