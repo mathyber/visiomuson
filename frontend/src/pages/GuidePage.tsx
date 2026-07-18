@@ -1265,27 +1265,29 @@ const layersGuideCopy = {
       {
         body: [
           '{layers} are the visual parts of a project. They are rendered from bottom to top: lower layers become the base, higher layers are drawn over them. Select a layer in the list to edit its settings.',
-          '{addLayer} opens the layer creation controls. The project can add {addEffectLayer}, {addSpectrumLayer}, {addShapeLayer}, {addTextLayer}, {addImageLayer}, or {addLayerTemplate}.',
-          '{copyLayer} duplicates the selected layer with its current settings. {hideLayer} and {showLayer} toggle visibility without removing settings. {removeLayer} deletes the layer from the project.',
-          '{chooseLayerTemplate} inserts a saved composition of layers. {saveAsLayerTemplate} saves the current layer setup as a reusable composition for other projects.',
+          'The {addVisualLayer} button opens the {chooseVisualLayer} modal, which provides a unified picker for Effect, Spectrum, and 3D layers grouped by category. {addImageLayer}, {addTextLayer}, and {addShapeLayer} buttons each add that layer type directly. {addSubtitleLayer} button appears only while {timelineMode} is on, since subtitle cues are timed against the timeline.',
+          'The {copyLayer} button duplicates the selected layer with its current settings. {hideLayer} and {showLayer} toggle visibility without removing settings. {removeLayer} deletes the layer from the project.',
+          'The {chooseLayerTemplate} button inserts a saved composition of layers (a shared preset or one you saved yourself). {saveAsLayerTemplate} saves the current layer stack as a new preset.', 
+          'The {randomizeLayers} button replaces all layers with a random set of effects with random settings.',
         ],
       },
       {
         title: 'Layer types',
         body: [
-          '{effectLayer} reacts to audio through visual effects from the effect list. It is the main type for abstract audio-reactive visuals.',
-          '{spectrumLayer} draws frequency data directly. It is useful for bars, lines, and other spectrum-based views where the shape follows the current audio frequencies.',
-          '{shapeLayer} draws configurable geometric elements. It is useful for static design pieces and for simple audio-reactive pulses.',
-          '{textLayer} adds text to the composition. It can be used for titles, captions, labels, or typography that reacts together with the rest of the scene.',
-          '{imageLayer} places an image in the project. It can be transformed, cropped, fitted into the canvas, and combined with masks or audio pulse.',
+          '{effectLayer} - an animated visual that reacts to the music, picked from a list of ready-made effects. The main type for abstract, ever-changing visuals.',
+          '{spectrumLayer} - draws the audio itself as bars, lines, or other shapes that move with the current frequencies.',
+          '{threeDLayer} - like {effectLayer}, but rendered in 3D instead of flat on the canvas. Still a new feature, so only a handful of scenes are available so far.',
+          '{shapeLayer} - a geometric shape (circle, rectangle, star, and more) that can stay static or pulse with the beat.',
+          '{textLayer} - text on the canvas: titles, captions, or any typography that can move together with the rest of the scene.',
+          '{imageLayer} - a picture placed into the project. It can be positioned, cropped, fitted to the canvas, or masked into a shape.',
+          '{subtitleLayer} - captions that change over the track, one line at a time. Only available while {timelineMode} is on, since each line needs its own start and end time.',
         ],
       },
       {
         titleKey: 'layerAppearance',
         body: [
-          '{layerAppearance} controls how a layer is mixed into the canvas. {opacity} changes layer transparency without changing the layer itself.',
           '{blendMode} changes how pixels combine with the layers below. {blendNormal} draws the layer normally, {blendScreen} is good for bright light overlays, {blendLighter} adds brightness, and {blendMultiply} darkens by multiplying colors.',
-          '{paletteColorsTitle} in a layer is the color set used only by that layer. You can edit colors manually, reorder them, or use {choosePalette} to replace the layer colors with one of the suggested palettes: {palettes}.',
+          '{paletteColorsTitle} is available on {effectLayer}, {spectrumLayer}, and {threeDLayer} - the color set used only by that layer. Edit colors manually, reorder them, or use {choosePalette} to replace them with one of the suggested palettes: {palettes}.',
         ],
       },
       {
@@ -1293,29 +1295,20 @@ const layersGuideCopy = {
         body: [
           'Layer audio controls let one layer react differently from the project defaults. {layerSensitivity} changes how strongly this layer reacts to volume and spectrum changes.',
           '{layerSmoothing} controls how fast the layer follows audio changes. Lower values make motion sharper; higher values make motion calmer.',
-          '{layerAudioGlobal} means the layer uses the project-level audio settings from {sectionAudio}. Use separate layer values when one layer needs stronger or softer reaction than the rest of the composition.',
+          '{layerCrossingSources} appears on {effectLayer} and {spectrumLayer} once the project has more than one crossing detector. It picks which detector this layer reacts to, instead of every detector at once.',
         ],
       },
       {
-        titleKey: 'layerAnimation',
+        titleKey: 'layerProcessorChain',
         body: [
-          '{layerAnimation} contains simple movement controls that work independently from effect parameters. {layerSpin} enables constant rotation, and {layerSpinSpeed} controls how fast it rotates.',
-          '{imagePulse} and shape pulse settings make a layer react to audio by changing its size, stroke, or opacity depending on the layer type.',
-        ],
-      },
-      {
-        titleKey: 'layerTransform',
-        body: [
-          '{layerTransform} moves only the selected layer, unlike {sectionTransform}, which affects the whole canvas. Use it when a single visual element needs its own position or size.',
-          '{rotation} turns the layer. {offsetX} and {offsetY} move it inside the canvas. {scale} changes the full size, while {scaleX} and {scaleY} stretch one axis. {mirrorX} and {mirrorY} flip the layer horizontally or vertically.',
-          '{layerWarp} adds 3D deformation to the selected layer. It is applied before the final canvas transform and can be used to tilt or skew only one layer.',
-          '{layerCrop} hides parts of the selected layer. {cropLeft}, {cropRight}, {cropTop}, and {cropBottom} trim the layer from each side. {resetCrop} returns the crop values to the default state.',
+          'Beyond blend mode and audio reaction, each layer has its own optional processing chain: the same reorderable crop/pulse/warp/transform/motion/post-FX mechanic used at the project level, applied to just this layer instead of the whole scene. It starts empty, and nothing runs until a step is added.',
+          'One step, {opacity}, only exists inside this per-layer chain.',
+          'See the {layerProcessorChain} tab in this guide for what each step does.',
         ],
       },
       {
         titleKey: 'effectLayer',
         body: [
-          '{chooseEffect} selects the visual effect used by an {effectLayer}. Each effect has its own behavior, so the available controls can change after selecting another effect.',
           '{effectParameters} contains the parameters exposed by the selected effect: geometry, color usage, motion, density, audio reaction, and other effect-specific controls.',
           'Use an {effectLayer} when the project needs generated visuals that are driven by the current audio stream instead of a fixed image or text object.',
         ],
@@ -1323,28 +1316,33 @@ const layersGuideCopy = {
       {
         titleKey: 'spectrumLayer',
         body: [
-          '{chooseSpectrumStyle} selects how frequency data is drawn. Different styles can emphasize bass, high frequencies, symmetry, or line/bar movement.',
           '{spectrumParameters} controls the visual form of the spectrum. {spectrumProcessing} controls how audio data is prepared before drawing, so it is the right place to tune frequency response and smoothing for this layer.',
           'A {spectrumLayer} is usually the most direct way to show the audio structure because it draws the analyzed frequency bins rather than a decorative effect.',
         ],
       },
       {
+        titleKey: 'threeDLayer',
+        body: [
+          '{threeDParameters} contains the parameters exposed by that scene - audio reaction, geometry, and other scene-specific controls, the same role {effectParameters} plays for a 2D effect.',
+        ],
+      },
+      {
         titleKey: 'shapeLayer',
         body: [
-          '{shapeKind} selects the geometry of a {shapeLayer}. The layer can be used as a single design element or repeated as a pattern.',
+          '{shapeKind} selects the geometry of a {shapeLayer}.',
           '{shapeStyle} contains drawing controls. {shapeRenderMode} switches between {shapeFill}, {shapeStroke}, and {shapeFillStroke}. {shapeFillColor}, {shapeFillOpacity}, {shapeStrokeColor}, {shapeStrokeOpacity}, and {shapeStrokeWidth} define the final look.',
           '{shapeGeometry} controls dimensions and proportions: {shapeWidth}, {shapeHeight}, {shapeLockAspect}, {shapeCornerRadius}, and {shapeSides} where they apply.',
           '{shapeDistribution} repeats shapes. {shapeRepeatCount} sets the number of copies, {shapeLayout} switches between {shapeGrid} and {shapeRadial}, and spacing is controlled with {shapeGapX}, {shapeGapY}, {shapeRadialRadius}, and {shapeRadialStartAngle}.',
-          '{shapePulseMode} controls audio pulse behavior. {shapePulseNone} disables it, {shapePulseScale} changes size, {shapePulseStrokeWidth} changes stroke width, and {shapePulseFillOpacity} changes fill opacity. {shapePulseAmount} controls the strength of the pulse.',
+          '{shapePulseMode} controls audio pulse behavior. {shapePulseScale} changes size, {shapePulseStrokeWidth} changes stroke width, and {shapePulseFillOpacity} changes fill opacity. {shapePulseAmount} controls the strength of the pulse. This pulse is built into the shape itself, separate from the {layerProcessorChain}\'s general-purpose pulse step.',
+          '{shapeLayer} also has a direct {layerSpin} toggle in its own panel, next to the pulse controls - a shortcut for constant rotation without opening the processing chain\'s {layerMotion} step, which additionally offers swing, sway, and pan/zoom.',
         ],
       },
       {
         titleKey: 'textLayer',
         body: [
-          '{textContent} is the visible text. Use a {textLayer} for titles, captions, and static labels inside the visual composition.',
+          'Use a {textLayer} for titles, captions, and static labels inside the visual composition.',
           '{textFont}, {textSize}, {textColor}, and {textAlign} control the base text appearance. {textBold}, {textItalic}, {textUnderline}, and {textStrikethrough} add typographic styling.',
           '{textStroke} adds an outline around letters. {textStrokeColor}, {textStrokeOpacity}, and {textStrokeWidth} control the outline separately from the fill color.',
-          'A {textLayer} still uses normal layer controls: {opacity}, {blendMode}, {layerTransform}, {layerCrop}, and timeline visibility when {timelineMode} is enabled.',
         ],
       },
       {
@@ -1353,14 +1351,18 @@ const layersGuideCopy = {
           '{imageLayer} places a raster image into the scene. It can be used as a background, logo, texture, cover art, or any other fixed visual asset.',
           '{imageFit} controls how the image is fitted into its layer area. Use {layerTransform} for position and scale, and {layerCrop} when the source image needs trimming.',
           '{imageClipMaskSection} lets a shape work as a mask for the image. {imageClipMaskApply} enables the mask, while {imageClipPanX} and {imageClipPanY} move the image inside that masked area.',
-          '{imagePulse} lets the image react to audio without turning it into an effect layer.',
+        ],
+      },
+      {
+        titleKey: 'subtitleLayer',
+        body: [
+          'The {subtitleCues} section lists each caption with its own start and end time on the timeline. The {subtitleAddCue} button inserts an empty cue at the playhead, and {subtitleImport} reads an SRT or VTT file\'s cues and text at once - overlapping timings from the import are adjusted automatically rather than rejected.',
         ],
       },
       {
         titleKey: 'timelineMode',
         body: [
-          'When {timelineMode} is enabled, layers can have their own active ranges on the timeline. This lets one layer appear only for a specific part of the track while other layers continue working.',
-          'Timeline ranges do not change layer settings themselves. They only control when the layer participates in preview and export.',
+          'When {timelineMode} is enabled, layers can have their own active ranges on the timeline.',
         ],
       },
     ],
@@ -1370,27 +1372,29 @@ const layersGuideCopy = {
       {
         body: [
           '{layers} - визуальные части проекта. Они отрисовываются снизу вверх: нижние слои становятся основой, верхние рисуются поверх них. Выберите слой в списке, чтобы редактировать его настройки.',
-          '{addLayer} открывает управление созданием слоев. В проект можно добавить {addEffectLayer}, {addSpectrumLayer}, {addShapeLayer}, {addTextLayer}, {addImageLayer} или {addLayerTemplate}.',
-          '{copyLayer} дублирует выбранный слой с текущими настройками. {hideLayer} и {showLayer} переключают видимость без удаления настроек. {removeLayer} удаляет слой из проекта.',
-          '{chooseLayerTemplate} добавляет сохраненную композицию слоев. {saveAsLayerTemplate} сохраняет текущий набор слоев как переиспользуемую композицию для других проектов.',
+          'Кнопка {addVisualLayer} открывает модальное окно "{chooseVisualLayer}" - единый выбор для слоев Effect, Spectrum и 3D, сгруппированных по категориям. Кнопки {addImageLayer}, {addTextLayer} и {addShapeLayer} добавляют соответствующий слой напрямую. Кнопка {addSubtitleLayer} появляется только при включенном {timelineMode}, поскольку реплики субтитров привязаны по времени к таймлайну.',
+          'Кнопка {copyLayer} дублирует выбранный слой с текущими настройками. {hideLayer} и {showLayer} переключают видимость без удаления настроек. {removeLayer} удаляет слой из проекта.',
+          'Кнопка "{chooseLayerTemplate}" добавляет сохраненную композицию слоев (общий пресет или сохраненную вами). С помощью кнопки {saveAsLayerTemplate} в выпадающем меню в шапке сайта сохраняется текущий набор слоев для повторного использования.',
+          'Кнопка "{randomizeLayers}" заменяет все слои случайным набором эффектов со случайными настройками.'
         ],
       },
       {
         title: 'Типы слоев',
         body: [
-          '{effectLayer} реагирует на аудио через визуальные эффекты из списка эффектов. Это основной тип для абстрактной аудиореактивной графики.',
-          '{spectrumLayer} напрямую рисует частотные данные. Он подходит для столбиков, линий и других видов спектра, где форма следует текущим частотам аудио.',
-          '{shapeLayer} рисует настраиваемые геометрические элементы. Он полезен для статичных деталей композиции и для простых аудиореактивных пульсаций.',
-          '{textLayer} добавляет текст в композицию. Его можно использовать для заголовков, подписей, меток или типографики, которая работает вместе с остальной сценой.',
-          '{imageLayer} размещает изображение в проекте. Его можно трансформировать, обрезать, вписывать в холст и совмещать с маской или аудиопульсацией.',
+          '{effectLayer} - анимированная картинка, которая реагирует на музыку; эффект выбирается из готового списка. Основной тип для абстрактной, постоянно меняющейся визуализации.',
+          '{spectrumLayer} - рисует само аудио: столбики, линии или другие формы, которые двигаются вместе с текущими частотами.',
+          '{threeDLayer} - похож на {effectLayer}, но рисуется в 3D, а не плоско на холсте. Это пока новая возможность, поэтому доступно всего несколько сцен.',
+          '{shapeLayer} - геометрическая фигура (круг, прямоугольник, звезда и другие), которая может оставаться статичной или пульсировать в такт музыке.',
+          '{textLayer} - текст на холсте: заголовки, подписи или любая типографика, которая может двигаться вместе с остальной сценой.',
+          '{imageLayer} - изображение, добавленное в проект. Его можно позиционировать, обрезать, вписать в холст или наложить через маску произвольной формы.',
+          '{subtitleLayer} - субтитры, которые меняются по ходу трека, по одной строке за раз. Доступен только при включенном {timelineMode}, поскольку у каждой строки свое время начала и конца.',
         ],
       },
       {
         titleKey: 'layerAppearance',
         body: [
-          '{layerAppearance} управляет тем, как слой смешивается с холстом. {opacity} меняет прозрачность слоя, не меняя его собственные параметры.',
           '{blendMode} задает способ смешивания пикселей со слоями ниже. {blendNormal} рисует слой обычно, {blendScreen} подходит для световых наложений, {blendLighter} добавляет яркость, а {blendMultiply} затемняет через умножение цветов.',
-          '{paletteColorsTitle} в слое - это набор цветов только этого слоя. Цвета можно менять вручную, менять местами или через {choosePalette} заменить цвета слоя одной из предложенных палитр: {palettes}.',
+          '{paletteColorsTitle} доступна у {effectLayer}, {spectrumLayer} и {threeDLayer} - это набор цветов только этого слоя. Цвета можно менять вручную, менять местами или через {choosePalette} заменить одной из предложенных палитр: {palettes}.',
         ],
       },
       {
@@ -1398,58 +1402,54 @@ const layersGuideCopy = {
         body: [
           'Аудионастройки слоя позволяют одному слою реагировать иначе, чем задано в проекте. {layerSensitivity} меняет силу реакции этого слоя на громкость и изменения спектра.',
           '{layerSmoothing} управляет тем, как быстро слой следует за изменениями аудио. Низкие значения делают движение резче; высокие - спокойнее.',
-          '{layerAudioGlobal} означает, что слой использует общие настройки из {sectionAudio}. Отдельные значения слоя нужны, когда один слой должен реагировать сильнее или слабее остальной композиции.',
+          '{layerCrossingSources} появляется у {effectLayer} и {spectrumLayer}, когда в проекте больше одного детектора пересечения. Он выбирает, на какой именно детектор реагирует слой, вместо реакции на все сразу.',
         ],
       },
       {
-        titleKey: 'layerAnimation',
+        titleKey: 'layerProcessorChain',
         body: [
-          '{layerAnimation} содержит простое движение, которое работает независимо от параметров конкретного эффекта. {layerSpin} включает постоянное вращение, а {layerSpinSpeed} задает его скорость.',
-          '{imagePulse} и настройки пульсации фигур позволяют слою реагировать на аудио изменением размера, обводки или прозрачности в зависимости от типа слоя.',
-        ],
-      },
-      {
-        titleKey: 'layerTransform',
-        body: [
-          '{layerTransform} двигает только выбранный слой, в отличие от {sectionTransform}, который влияет на весь холст. Используйте его, когда отдельному визуальному элементу нужны собственные позиция или размер.',
-          '{rotation} поворачивает слой. {offsetX} и {offsetY} смещают его внутри холста. {scale} меняет общий размер, а {scaleX} и {scaleY} растягивают одну ось. {mirrorX} и {mirrorY} отражают слой по горизонтали или вертикали.',
-          '{layerWarp} добавляет 3D деформацию выбранного слоя. Она применяется до финального трансформа холста и позволяет наклонять или искажать только один слой.',
-          '{layerCrop} скрывает части выбранного слоя. {cropLeft}, {cropRight}, {cropTop} и {cropBottom} обрезают слой с каждой стороны. {resetCrop} возвращает значения обрезки к исходному состоянию.',
+          'Помимо смешивания и реакции на аудио, у каждого слоя есть собственная опциональная цепочка обработки - тот же переставляемый набор crop/pulse/warp/transform/motion/post-FX, что и на уровне проекта, но применяемый только к этому слою, а не ко всей сцене. Изначально она пуста, и ничего не выполняется, пока не добавлен шаг.',
+          'Один шаг, {opacity}, существует только в этой цепочке уровня слоя.',
+          'Что делает каждый шаг - см. вкладку гайда «{layerProcessorChain}».',
         ],
       },
       {
         titleKey: 'effectLayer',
         body: [
-          '{chooseEffect} выбирает визуальный эффект для {effectLayer}. У каждого эффекта свое поведение, поэтому набор доступных настроек может измениться после выбора другого эффекта.',
-          '{effectParameters} содержит параметры выбранного эффекта: геометрию, использование цветов, движение, плотность, реакцию на аудио и другие настройки конкретного эффекта.',
+          '{effectParameters} содержат параметры выбранного эффекта: геометрию, использование цветов, движение, плотность, реакцию на аудио и другие настройки конкретного эффекта.',
           '{effectLayer} нужен, когда проекту требуется генерируемая графика, управляемая текущим аудиопотоком, а не фиксированным изображением или текстом.',
         ],
       },
       {
         titleKey: 'spectrumLayer',
         body: [
-          '{chooseSpectrumStyle} выбирает способ отрисовки частотных данных. Разные стили могут выделять бас, высокие частоты, симметрию или движение линий и столбиков.',
           '{spectrumParameters} управляет визуальной формой спектра. {spectrumProcessing} отвечает за подготовку аудиоданных перед отрисовкой, поэтому здесь настраиваются частотная реакция и сглаживание этого слоя.',
           '{spectrumLayer} обычно самый прямой способ показать структуру аудио, потому что он рисует проанализированные частотные диапазоны, а не декоративный эффект.',
         ],
       },
       {
+        titleKey: 'threeDLayer',
+        body: [
+          '{threeDParameters} содержит параметры выбранной сцены - реакцию на аудио, геометрию и другие настройки конкретной сцены, ту же роль, что {effectParameters} играет для 2D-эффекта.',
+        ],
+      },
+      {
         titleKey: 'shapeLayer',
         body: [
-          '{shapeKind} выбирает геометрию {shapeLayer}. Слой можно использовать как один дизайнерский элемент или повторять его как паттерн.',
+          '{shapeKind} выбирает геометрию фигуры.',
           '{shapeStyle} содержит настройки отрисовки. {shapeRenderMode} переключает {shapeFill}, {shapeStroke} и {shapeFillStroke}. {shapeFillColor}, {shapeFillOpacity}, {shapeStrokeColor}, {shapeStrokeOpacity} и {shapeStrokeWidth} задают итоговый вид.',
           '{shapeGeometry} управляет размерами и пропорциями: {shapeWidth}, {shapeHeight}, {shapeLockAspect}, {shapeCornerRadius} и {shapeSides}, когда они применимы к выбранной фигуре.',
           '{shapeDistribution} повторяет фигуры. {shapeRepeatCount} задает количество копий, {shapeLayout} переключает {shapeGrid} и {shapeRadial}, а расстояния задаются через {shapeGapX}, {shapeGapY}, {shapeRadialRadius} и {shapeRadialStartAngle}.',
-          '{shapePulseMode} управляет аудиопульсацией. {shapePulseNone} отключает ее, {shapePulseScale} меняет размер, {shapePulseStrokeWidth} меняет толщину обводки, а {shapePulseFillOpacity} меняет прозрачность заливки. {shapePulseAmount} задает силу пульсации.',
+          '{shapePulseMode} управляет аудиопульсацией. {shapePulseScale} меняет размер, {shapePulseStrokeWidth} меняет толщину обводки, а {shapePulseFillOpacity} меняет прозрачность заливки. {shapePulseAmount} задает силу пульсации. Эта пульсация встроена в саму фигуру и не связана с общей пульсацией из {layerProcessorChain}.',
+          'У {shapeLayer} также есть отдельный переключатель {layerSpin} прямо в его панели, рядом с настройками пульсации, - быстрый способ включить постоянное вращение, не открывая шаг {layerMotion} в цепочке обработки, который дополнительно предлагает раскачивание, смещение и панораму с зумом.',
         ],
       },
       {
         titleKey: 'textLayer',
         body: [
-          '{textContent} - видимый текст. {textLayer} подходит для заголовков, подписей и статичных меток внутри визуальной композиции.',
+          '{textLayer} подходит для заголовков, подписей и статичных меток внутри визуальной композиции.',
           '{textFont}, {textSize}, {textColor} и {textAlign} управляют базовым видом текста. {textBold}, {textItalic}, {textUnderline} и {textStrikethrough} добавляют типографические стили.',
           '{textStroke} добавляет обводку вокруг букв. {textStrokeColor}, {textStrokeOpacity} и {textStrokeWidth} управляют обводкой отдельно от цвета заливки.',
-          '{textLayer} также использует обычные настройки слоя: {opacity}, {blendMode}, {layerTransform}, {layerCrop} и видимость на таймлайне при включенном {timelineMode}.',
         ],
       },
       {
@@ -1458,14 +1458,18 @@ const layersGuideCopy = {
           '{imageLayer} размещает растровое изображение в сцене. Его можно использовать как фон, логотип, текстуру, обложку или любой другой фиксированный визуальный материал.',
           '{imageFit} управляет тем, как изображение вписывается в область слоя. Для позиции и масштаба используйте {layerTransform}, а для подрезки исходного изображения - {layerCrop}.',
           '{imageClipMaskSection} позволяет использовать фигуру как маску изображения. {imageClipMaskApply} включает маску, а {imageClipPanX} и {imageClipPanY} сдвигают изображение внутри этой области.',
-          '{imagePulse} позволяет изображению реагировать на аудио без превращения его в слой эффекта.',
+        ],
+      },
+      {
+        titleKey: 'subtitleLayer',
+        body: [
+          'Блок "{subtitleCues}" перечисляет каждую реплику с собственным временем начала и конца на таймлайне. Кнопка "{subtitleAddCue}" добавляет пустую реплику на месте плейхеда, а {subtitleImport} за один раз читает реплики и текст из файла SRT или VTT - пересекающиеся тайминги при импорте исправляются автоматически, а не отклоняются.',
         ],
       },
       {
         titleKey: 'timelineMode',
         body: [
-          'Когда включен {timelineMode}, у слоев могут быть собственные активные диапазоны на таймлайне. Так один слой появляется только на конкретном участке трека, пока остальные продолжают работать.',
-          'Диапазоны таймлайна не меняют настройки слоя. Они только управляют тем, когда слой участвует в предпросмотре и экспорте.',
+          'Когда включен {timelineMode}, у слоев могут быть собственные активные диапазоны на таймлайне.',
         ],
       },
     ],
