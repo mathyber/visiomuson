@@ -603,7 +603,7 @@ const translations = {
     demoSaveCopy: 'Save as my copy',
     demoProjectsTitle: 'Example projects',
     demoProjectsSubtitle:
-      'Finished scenes you can open and study. Borrow ideas, change whatever you like, export a video — when you save, you get your own copy under My projects.',
+      'Ready-made projects that you can open in the editor, modify, and save as your own. Can be used as a template for your projects',
     demoProjectsOpen: 'Open',
     demoProjectsEmpty: 'No sample projects yet.',
     demoPublishToCatalog: 'Publish to /demo-projects',
@@ -1291,7 +1291,7 @@ const translations = {
     demoSaveCopy: 'Сохранить как свой',
     demoProjectsTitle: 'Примеры проектов',
     demoProjectsSubtitle:
-      'Готовые сцены, которые можно открыть и разобрать. Подсматривайте приёмы, меняйте как нужно, выгружайте видео — после сохранения у вас появится своя копия в «Мои проекты».',
+      'Готовые проекты, которые можно открыть в редакторе, изменить и сохранить как свои. Можно использовать как шаблон для своих проектов',
     demoProjectsOpen: 'Открыть',
     demoProjectsEmpty: 'Пока здесь ничего нет.',
     demoPublishToCatalog: 'Опубликовать в /demo-projects',
