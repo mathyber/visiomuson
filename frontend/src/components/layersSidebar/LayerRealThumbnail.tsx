@@ -2,7 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Layer } from '../../api/client.js';
 import { getPalette, DEFAULT_PALETTE } from '../../visualizer/palettes.js';
 import { makeStaticVisualPreviewAudioData } from '../../visualizer/previewFakeAudio.js';
-import VisualPickerPreviewCanvas from '../VisualPickerPreviewCanvas.js';
+import {
+  makeVisualPreviewAudioData,
+  VISUAL_PREVIEW_SENSITIVITY,
+  VISUAL_PREVIEW_STATIC_T,
+  type PreviewAudioBias,
+} from '../../visualizer/previewFakeAudio.js';
+import type { AudioData } from '@shared/audioData.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import {
   createEffectInstance,
@@ -39,11 +45,21 @@ import {
   drawWarpedCanvas,
   isImageClipMaskActive,
   isLayerWarpActive,
+  scaleAudioData,
 } from '@shared/renderUtils.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
+import type { LayerGeneratorType } from '@shared/modules/types.js';
 
 const THUMB_W = 320;
 const THUMB_H = 180;
+
+/** Effects whose layout only settles in after a few frames (spawns/reseeds sparse elements). */
+const SPARSE_WARMUP_EFFECTS = new Set(['randomshapes', 'laserbeams', 'paletteblink']);
+const WARMUP_STEP_SEC = 1 / 24;
+
+type ThumbnailRenderer = {
+  draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[], params?: Record<string, unknown>): void;
+};
 
 function createScratchCanvas(): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
@@ -68,103 +84,45 @@ function applyCropClip(ctx: CanvasRenderingContext2D, layer: Layer): void {
   ctx.clip();
 }
 
-export default function LayerRealThumbnail({ layer }: { layer: Layer }) {
-  const gt = resolveGeneratorType(layer);
-  if (gt === 'spectrum' || gt === '3d' || gt === 'effect') {
-    return <PickerLayerThumbnail layer={layer} />;
-  }
-  return <StaticLayerThumbnail layer={layer} />;
+/** How many frames to warm the generator up for before the thumbnail is considered settled. */
+function thumbnailFrameCount(gt: LayerGeneratorType, layer: Layer): number {
+  if (gt === '3d') return 24; // three.js loads lazily; the first several draw() calls are no-ops.
+  if (gt === 'effect' && SPARSE_WARMUP_EFFECTS.has(layer.effect ?? '')) return 24;
+  return 1;
 }
 
-function PickerLayerThumbnail({ layer }: { layer: Layer }) {
-  const palette = useMemo(() => resolveLayerPalette(layer), [layer]);
-
-  if (resolveGeneratorType(layer) === 'spectrum') {
+function createThumbnailRenderer(gt: LayerGeneratorType, layer: Layer): ThumbnailRenderer | null {
+  if (gt === 'effect') {
+    const effectName = (layer.effect ?? 'waveform') as EffectName;
+    return createEffectInstance(effectName, `layer-thumbnail:${layer.id}:${effectName}`);
+  }
+  if (gt === 'spectrum') {
     const style = (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle;
-    const spectrumParams = {
-      ...getSpectrumStyleCommonDefaults(style),
-      ...(layer.spectrumCommon ?? {}),
-      ...getSpectrumDefaults(style),
-      ...(layer.spectrumParams ?? {}),
-    };
-    return (
-      <div className="layer-real-thumbnail" aria-hidden="true">
-        <VisualPickerPreviewCanvas
-          item={style}
-          palette={palette}
-          bias={SPECTRUM_REGISTRY[style].audioBias}
-          createRenderer={createSpectrumRenderer}
-          width={THUMB_W}
-          height={THUMB_H}
-          sensitivity={6}
-          rendererParams={spectrumParams}
-          className="layer-real-thumbnail-canvas"
-        />
-      </div>
-    );
+    return createSpectrumRenderer(style);
   }
-
-  if (resolveGeneratorType(layer) === '3d') {
+  if (gt === '3d') {
     const threeDEffect = (layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName;
-    const threeDParams = { ...getThreeDEffectDefaults(threeDEffect), ...(layer.threeDParams ?? {}) };
-    return (
-      <div className="layer-real-thumbnail" aria-hidden="true">
-        <VisualPickerPreviewCanvas
-          item={threeDEffect}
-          palette={palette}
-          bias={THREE_D_REGISTRY[threeDEffect].audioBias}
-          createRenderer={(name) => new ThreeDPreviewRenderer(name)}
-          width={THUMB_W}
-          height={THUMB_H}
-          // Always warm up: the WebGL renderer needs a moment to lazy-load three.js before it can draw.
-          staticFrameCount={24}
-          staticFrameStepSec={1 / 24}
-          rendererParams={threeDParams}
-          className="layer-real-thumbnail-canvas"
-        />
-      </div>
-    );
+    return new ThreeDPreviewRenderer(threeDEffect);
   }
-
-  const effectName = (layer.effect ?? 'waveform') as EffectName;
-  const needsSparsePreviewWarmup = effectName === 'randomshapes' || effectName === 'laserbeams' || effectName === 'paletteblink';
-  const effectParams = {
-    ...getEffectDefaults(effectName),
-    ...(layer.effectParams ?? {}),
-  };
-  const effectSpectrumCommon = effectUsesSpectrum(effectName)
-    ? {
-      ...getEffectSpectrumCommonDefaults(effectName),
-      ...(layer.effectSpectrumCommon ?? {}),
-    }
-    : null;
-  return (
-    <div className="layer-real-thumbnail" aria-hidden="true">
-      <VisualPickerPreviewCanvas
-        item={effectName}
-        palette={palette}
-        bias={EFFECT_REGISTRY[effectName].audioBias}
-        createRenderer={(name) => createEffectInstance(name, `layer-thumbnail:${layer.id}:${name}`)}
-        width={THUMB_W}
-        height={THUMB_H}
-        staticFrameCount={needsSparsePreviewWarmup ? 24 : 1}
-        staticFrameStepSec={1 / 24}
-        rendererParams={effectParams}
-        transformAudioData={effectSpectrumCommon
-          ? (data) => applySpectrumCommonSettings(data, effectSpectrumCommon)
-          : undefined}
-        className="layer-real-thumbnail-canvas"
-      />
-    </div>
-  );
+  return null;
 }
 
-function StaticLayerThumbnail({ layer }: { layer: Layer }) {
+function makeFrameAudioData(bias: PreviewAudioBias, frameIndex: number, sensitivity: number): AudioData {
+  const raw = makeVisualPreviewAudioData(VISUAL_PREVIEW_STATIC_T + frameIndex * WARMUP_STEP_SEC, bias);
+  return sensitivity === 1 ? raw : scaleAudioData(raw, sensitivity);
+}
+
+export default function LayerRealThumbnail({ layer }: { layer: Layer }) {
+  return <LayerThumbnailCanvas layer={layer} />;
+}
+
+function LayerThumbnailCanvas({ layer }: { layer: Layer }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const imageRef = useRef<{ url: string; image: HTMLImageElement; loaded: boolean } | null>(null);
   const layerCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const warpCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const demoAudioData = useMemo(() => makeStaticVisualPreviewAudioData(), []);
+  const palette = useMemo(() => resolveLayerPalette(layer), [layer]);
   const [canvasHasImage, setCanvasHasImage] = useState(resolveGeneratorType(layer) !== 'image');
 
   useEffect(() => {
@@ -179,6 +137,10 @@ function StaticLayerThumbnail({ layer }: { layer: Layer }) {
     canvas.width = THUMB_W;
     canvas.height = THUMB_H;
     setCanvasHasImage(gt !== 'image');
+
+    const renderer = createThumbnailRenderer(gt, layer);
+    const frameCount = thumbnailFrameCount(gt, layer);
+    let frameIndex = 0;
 
     const layerImageDataUrl = layer.imageParams?.imageDataUrl as string | undefined;
     if (gt === 'image' && layerImageDataUrl) {
@@ -256,6 +218,40 @@ function StaticLayerThumbnail({ layer }: { layer: Layer }) {
         return;
       }
 
+      if (gt === 'effect' && renderer) {
+        const effectName = (layer.effect ?? 'waveform') as EffectName;
+        const effectParams = { ...getEffectDefaults(effectName), ...(layer.effectParams ?? {}) };
+        const bias = EFFECT_REGISTRY[effectName].audioBias;
+        let data = makeFrameAudioData(bias, frameIndex, VISUAL_PREVIEW_SENSITIVITY);
+        if (effectUsesSpectrum(effectName)) {
+          const common = { ...getEffectSpectrumCommonDefaults(effectName), ...(layer.effectSpectrumCommon ?? {}) };
+          data = applySpectrumCommonSettings(data, common);
+        }
+        renderer.draw(c, data, THUMB_W, THUMB_H, palette, effectParams);
+        return;
+      }
+
+      if (gt === 'spectrum' && renderer) {
+        const style = (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle;
+        const spectrumParams = {
+          ...getSpectrumStyleCommonDefaults(style),
+          ...(layer.spectrumCommon ?? {}),
+          ...getSpectrumDefaults(style),
+          ...(layer.spectrumParams ?? {}),
+        };
+        const bias = SPECTRUM_REGISTRY[style].audioBias;
+        const data = makeFrameAudioData(bias, frameIndex, 6);
+        renderer.draw(c, data, THUMB_W, THUMB_H, palette, spectrumParams);
+        return;
+      }
+
+      if (gt === '3d' && renderer) {
+        const threeDEffect = (layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName;
+        const threeDParams = { ...getThreeDEffectDefaults(threeDEffect), ...(layer.threeDParams ?? {}) };
+        const bias = THREE_D_REGISTRY[threeDEffect].audioBias;
+        const data = makeFrameAudioData(bias, frameIndex, VISUAL_PREVIEW_SENSITIVITY);
+        renderer.draw(c, data, THUMB_W, THUMB_H, palette, threeDParams);
+      }
     }
 
     function draw() {
@@ -310,6 +306,11 @@ function StaticLayerThumbnail({ layer }: { layer: Layer }) {
       ctx.drawImage(layerCanvas, 0, 0);
       ctx.filter = 'none';
       ctx.restore();
+
+      if (frameIndex < frameCount - 1) {
+        frameIndex += 1;
+        rafId = requestAnimationFrame(draw);
+      }
     }
 
     scheduleDraw();
@@ -318,7 +319,7 @@ function StaticLayerThumbnail({ layer }: { layer: Layer }) {
       cancelled = true;
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
-  }, [demoAudioData, layer]);
+  }, [demoAudioData, palette, layer]);
 
   return (
     <div className="layer-real-thumbnail" aria-hidden="true">
