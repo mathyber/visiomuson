@@ -721,7 +721,16 @@ const myAudioGuideCopy = {
     sections: [
       {
         body: [
-          'On this page you can see all audio files used by your projects. It is not a file-sharing service or a cloud drive for arbitrary audio files. Audio that is no longer referenced by any project is deleted.',
+          {
+            text: 'On this page you can see all audio files used by your projects. It is not a file-sharing service or a cloud drive for arbitrary audio files. Audio that is no longer referenced by any project is deleted.',
+            screenshots: [
+              guideScreenshot('dashboard/my-audio.png', {
+                alt: 'My Audio page',
+                caption: 'My Audio page',
+                width: 1200,
+              }),
+            ],
+          },
         ],
       },
       {
@@ -749,7 +758,16 @@ const myAudioGuideCopy = {
     sections: [
       {
         body: [
-          'На этой странице собраны все аудиофайлы, использованные в ваших проектах. Это не файлообменник и не облачный диск для произвольных аудиофайлов. Отвязанные от проекта аудиофайлы удаляются.',
+          {
+            text: 'На этой странице собраны все аудиофайлы, использованные в ваших проектах. Это не файлообменник и не облачный диск для произвольных аудиофайлов. Отвязанные от проекта аудиофайлы удаляются.',
+            screenshots: [
+              guideScreenshot('dashboard/my-audio.png', {
+                alt: 'Страница «Мои аудио»',
+                caption: 'Страница «Мои аудио»',
+                width: 1200,
+              }),
+            ],
+          },
         ],
       },
       {
