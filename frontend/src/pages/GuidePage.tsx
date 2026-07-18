@@ -1011,7 +1011,7 @@ const authGuideCopy = {
         titleKey: 'register',
         body: [
           {
-            text: '{register} asks for {email}, {password}, and {confirmPassword}. The two password fields must match; otherwise the dialog shows {passwordMismatch}.',
+            text: '{register} asks for {email}, {password}, and {confirmPassword}. The two password fields must match.',
             screenshots: [
               guideScreenshot('account/register.png', {
                 alt: 'Account registration form',
@@ -1166,7 +1166,7 @@ const authGuideCopy = {
         titleKey: 'register',
         body: [
           {
-            text: '{register} запрашивает {email}, {password} и {confirmPassword}. Оба поля пароля должны совпадать; иначе окно показывает {passwordMismatch}.',
+            text: '{register} запрашивает {email}, {password} и {confirmPassword}. Оба поля пароля должны совпадать.',
             screenshots: [
               guideScreenshot('account/register.png', {
                 alt: 'Форма регистрации аккаунта',
