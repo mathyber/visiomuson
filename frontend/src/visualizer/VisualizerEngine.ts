@@ -14,7 +14,7 @@ import {
   renderSpectrum,
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, transformPoint, applyLayerTransform, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, resolveTextFrame, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerActiveAtTime, resolveActiveSubtitleCueText } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, transformPoint, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, resolveTextFrame, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerActiveAtTime, resolveActiveSubtitleCueText } from '@shared/renderUtils.js';
 import { warpProcessor, postFxProcessor, layerMotionProcessor, transformProcessor, pulseProcessor, cropProcessor, opacityProcessor } from '@shared/modules/processors/index.js';
 import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
@@ -772,34 +772,52 @@ export class VisualizerEngine {
       }
     }
 
-    // Fallback: render a synthetic static frame at exact thumbnail dimensions
-    // (or the fixed 16:9 authoring frame, cover-cropped in below, in crop mode).
-    // Renders all layer types so the thumbnail represents the full project design.
+    // Fallback: render a synthetic static frame. Rendered at the same 1920-wide "authoring"
+    // resolution drawFrame() always uses (see its LW comment) — not the small thumbnail's own
+    // pixel size — so effects with absolute-pixel params (e.g. HeartPulseEffect's `minSize`)
+    // keep the same on-screen proportions as the live preview, then get downscaled at the very
+    // end; rendering generators straight at thumbnail size made such params comically oversized.
+    // Also runs each layer's real processor chain (resolveProcessorChain + the same
+    // ProcessorModule singletons drawFrame() uses) instead of only `applyLayerTransform`, so
+    // crop/pulse/warp/layerMotion/postFx aren't silently missing from the cover whenever this
+    // fallback (vs. the exact-frame-downscale fast path above) is the one that runs.
     const { w: MID_W, h: MID_H } = this.cropToDefaultRatio ? thumbnailPixelsForAspect('16:9') : { w: THUMB_W, h: THUMB_H };
-    const mid = new OffscreenCanvas(MID_W, MID_H);
-    const mCtx = mid.getContext('2d')!;
+    const RENDER_W = 1920;
+    const RENDER_H = Math.max(1, Math.round(RENDER_W * MID_H / MID_W));
+
+    const scene = new OffscreenCanvas(RENDER_W, RENDER_H);
+    const sceneCtx = scene.getContext('2d')!;
     const data = makeStaticVisualPreviewAudioData();
-    mCtx.fillStyle = this.backgroundColor;
-    mCtx.fillRect(0, 0, MID_W, MID_H);
+    sceneCtx.fillStyle = this.backgroundColor;
+    sceneCtx.fillRect(0, 0, RENDER_W, RENDER_H);
+
+    const genA = new OffscreenCanvas(RENDER_W, RENDER_H);
+    const genACtx = genA.getContext('2d')!;
+    const genB = new OffscreenCanvas(RENDER_W, RENDER_H);
+    const genBCtx = genB.getContext('2d')!;
 
     for (const layer of this.layers) {
       if (layer.visible === false || layer.opacity === 0) continue;
-      mCtx.save();
-      mCtx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-      mCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
-      applyLayerTransform(mCtx as unknown as Ctx2D, layer, MID_W, MID_H, this.currentTimeSec);
+
+      let srcCanvas: OffscreenCanvas = genA;
+      let srcCtx = genACtx;
+      let dstCanvas: OffscreenCanvas = genB;
+      let dstCtx = genBCtx;
+      srcCtx.clearRect(0, 0, RENDER_W, RENDER_H);
+      srcCtx.save();
+
       const thumbGeneratorType = resolveGeneratorType(layer);
       if (thumbGeneratorType === 'shape') {
-        drawShape(mCtx as unknown as Ctx2D, layer, MID_W, MID_H, data);
+        drawShape(srcCtx as unknown as Ctx2D, layer, RENDER_W, RENDER_H, data);
       } else if (thumbGeneratorType === 'spectrum') {
         const palette = layer.palette === 'custom' && layer.customPalette?.length
           ? layer.customPalette
           : getPalette(layer.palette ?? 'neon');
         renderSpectrum(
-          mCtx as unknown as Ctx2D,
+          srcCtx as unknown as Ctx2D,
           data,
-          MID_W,
-          MID_H,
+          RENDER_W,
+          RENDER_H,
           palette,
           (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle,
           layer.spectrumCommon,
@@ -808,20 +826,23 @@ export class VisualizerEngine {
           this.crossingDetectors,
         );
       } else if (thumbGeneratorType === '3d') {
-        const canvas3d = this.getTest3dCanvas(layer, MID_W, MID_H, data);
-        if (canvas3d) mCtx.drawImage(canvas3d, 0, 0, MID_W, MID_H);
+        const canvas3d = this.getTest3dCanvas(layer, RENDER_W, RENDER_H, data);
+        if (canvas3d) srcCtx.drawImage(canvas3d, 0, 0, RENDER_W, RENDER_H);
       } else if (thumbGeneratorType === 'image') {
         const imgSrc = this.getLayerImageSource(layer.id, performance.now());
         if (imgSrc) {
           const { source, natW, natH } = imgSrc;
-          const { dx, dy, dw, dh } = computeDrawRect(natW, natH, MID_W, MID_H, layer.imageParams?.fit as 'contain' | 'cover' | 'fill' | 'none' | undefined);
-          const { px, py } = computeImageClipPanPixelShift(layer, MID_W, MID_H, dx, dy, dw, dh);
-          mCtx.drawImage(source, dx + px, dy + py, dw, dh);
+          if (isImageClipMaskActive(layer)) {
+            applyImageShapeClip(srcCtx as unknown as Ctx2D, layer, RENDER_W, RENDER_H, data);
+          }
+          const { dx, dy, dw, dh } = computeDrawRect(natW, natH, RENDER_W, RENDER_H, layer.imageParams?.fit as 'contain' | 'cover' | 'fill' | 'none' | undefined);
+          const { px, py } = computeImageClipPanPixelShift(layer, RENDER_W, RENDER_H, dx, dy, dw, dh);
+          srcCtx.drawImage(source, dx + px, dy + py, dw, dh);
         }
       } else if (thumbGeneratorType === 'subtitles') {
-        drawText(mCtx as unknown as Ctx2D, { ...layer, text: layer.cues?.[0]?.text ?? '' }, MID_W, MID_H);
+        drawText(srcCtx as unknown as Ctx2D, { ...layer, text: layer.cues?.[0]?.text ?? '' }, RENDER_W, RENDER_H);
       } else if (thumbGeneratorType === 'text' || layer.text !== undefined) {
-        drawText(mCtx as unknown as Ctx2D, layer, MID_W, MID_H);
+        drawText(srcCtx as unknown as Ctx2D, layer, RENDER_W, RENDER_H);
       } else {
         const palette = layer.palette === 'custom' && layer.customPalette?.length
           ? layer.customPalette
@@ -833,26 +854,70 @@ export class VisualizerEngine {
           { ...getEffectSpectrumCommonDefaults(effectName), ...layer.effectSpectrumCommon },
         );
         resolveEffectInstanceForDraw(this.statefulEffectCache, layer.id, effectName).draw(
-          mCtx as unknown as Ctx2D,
+          srcCtx as unknown as Ctx2D,
           tunedData,
-          MID_W,
-          MID_H,
+          RENDER_W,
+          RENDER_H,
           palette,
           effectParams,
         );
       }
-      mCtx.restore();
+      srcCtx.restore();
+
+      const chain = resolveProcessorChain(layer.processors);
+      const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
+      const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
+      let pulsePivotX = RENDER_W / 2, pulsePivotY = RENDER_H / 2;
+
+      const runStep = (step: (input: CanvasImageSource, output: Ctx2D) => void) => {
+        dstCtx.clearRect(0, 0, RENDER_W, RENDER_H);
+        step(srcCanvas, dstCtx as unknown as Ctx2D);
+        const nc = srcCanvas, ncx = srcCtx;
+        srcCanvas = dstCanvas; srcCtx = dstCtx;
+        dstCanvas = nc; dstCtx = ncx;
+      };
+
+      for (const type of chain) {
+        switch (type) {
+          case 'crop':
+            pulsePivotX = ((cl + (1 - cr)) / 2) * RENDER_W;
+            pulsePivotY = ((ct + (1 - cb)) / 2) * RENDER_H;
+            runStep((input, output) => cropProcessor.process(input, output, RENDER_W, RENDER_H, data, this.currentTimeSec, { left: cl, right: cr, top: ct, bottom: cb }));
+            break;
+          case 'pulse':
+            runStep((input, output) => pulseProcessor.process(input, output, RENDER_W, RENDER_H, data, this.currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, pivot: { x: pulsePivotX, y: pulsePivotY } }));
+            break;
+          case 'warp':
+            runStep((input, output) => warpProcessor.process(input, output, RENDER_W, RENDER_H, data, this.currentTimeSec, { warp: layer.warp }));
+            break;
+          case 'transform':
+            runStep((input, output) => transformProcessor.process(input, output, RENDER_W, RENDER_H, data, this.currentTimeSec, { layer }));
+            break;
+          case 'layerMotion':
+            runStep((input, output) => layerMotionProcessor.process(input, output, RENDER_W, RENDER_H, data, this.currentTimeSec, { layer }));
+            break;
+          case 'postFx':
+            runStep((input, output) => postFxProcessor.process(input, output, RENDER_W, RENDER_H, data, this.currentTimeSec, { postFx: layer.postFx }));
+            break;
+          case 'opacity':
+            runStep((input, output) => opacityProcessor.process(input, output, RENDER_W, RENDER_H, data, this.currentTimeSec, { opacity: layer.opacity }));
+            break;
+        }
+      }
+
+      sceneCtx.save();
+      sceneCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
+      sceneCtx.drawImage(srcCanvas, 0, 0);
+      sceneCtx.restore();
     }
 
     tCtx.save();
-    if (this.cropToDefaultRatio) {
-      const coverScale = Math.max(THUMB_W / MID_W, THUMB_H / MID_H);
-      const blitTransform = { ...this.globalTransform, scale: this.globalTransform.scale * coverScale };
-      applyTransform(tCtx as unknown as Ctx2D, blitTransform, THUMB_W, THUMB_H, MID_W, MID_H);
-    } else {
-      applyTransform(tCtx as unknown as Ctx2D, this.globalTransform, THUMB_W, THUMB_H);
-    }
-    tCtx.drawImage(mid, 0, 0);
+    const coverScale = this.cropToDefaultRatio
+      ? Math.max(THUMB_W / RENDER_W, THUMB_H / RENDER_H)
+      : THUMB_W / RENDER_W; // RENDER_W×RENDER_H's aspect always matches THUMB_W×THUMB_H's exactly here
+    const blitTransform = { ...this.globalTransform, scale: this.globalTransform.scale * coverScale };
+    applyTransform(tCtx as unknown as Ctx2D, blitTransform, THUMB_W, THUMB_H, RENDER_W, RENDER_H);
+    tCtx.drawImage(scene, 0, 0);
     tCtx.restore();
     return thumb.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
   }
