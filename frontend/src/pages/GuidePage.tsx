@@ -652,7 +652,15 @@ const myProjectsGuideCopy = {
     sections: [
       {
         body: [
-          '{myProjects} is the account page with saved projects. It is available only after login and opens as the first tab in the app area.',
+          {
+            text: '{myProjects} is the account page with saved projects. It is available only after login and opens as the first tab in the app area.',
+            screenshots: [
+              guideScreenshot('dashboard/projects.png', {
+                alt: 'My Projects page',
+                caption: 'My Projects page',
+              }),
+            ],
+          },
         ],
       },
       {
@@ -677,7 +685,15 @@ const myProjectsGuideCopy = {
     sections: [
       {
         body: [
-          '{myProjects} - страница аккаунта с сохраненными проектами. Она доступна после входа и открывается первой вкладкой в области приложения.',
+          {
+            text: '{myProjects} - страница аккаунта с сохраненными проектами. Она доступна после входа и открывается первой вкладкой в области приложения.',
+            screenshots: [
+              guideScreenshot('dashboard/projects.png', {
+                alt: 'Страница «Мои проекты»',
+                caption: 'Страница «Мои проекты»',
+              }),
+            ],
+          },
         ],
       },
       {
@@ -704,28 +720,20 @@ const myAudioGuideCopy = {
   en: {
     sections: [
       {
-        titleKey: 'tabMyAudio',
         body: [
-          '{tabMyAudio} is a project audio overview, not a file exchange page and not a cloud drive for arbitrary audio files.',
-          '{myAudioTabHint}',
-          'Audio appears here because it is attached to at least one project. If a track is removed from all projects, it is removed from the server and disappears from {tabMyAudio}.',
+          'On this page you can see all audio files used by your projects. It is not a file-sharing service or a cloud drive for arbitrary audio files. Audio that is no longer referenced by any project is deleted.',
         ],
       },
       {
         title: 'What the list shows',
         body: [
-          'Each row represents one audio asset used by your projects. The row shows the file name and upload date.',
-          '{myAudioUsedIn} shows which projects currently reference that audio. Project names are links; opening one takes you to the corresponding project.',
-          'If the account has no project audio, the page shows {myAudioEmpty}. If loading fails, it shows {myAudioLoadFailed}.',
+          'Audio is shown in the list as cards with the file name, upload date, and a list of projects that use that audio.',
         ],
       },
       {
         title: 'Preview player',
         body: [
-          'The player at the top is for previewing project audio from the list. It does not detach, replace, upload, or manage files by itself.',
-          '{play} starts preview playback for the selected row. {pause} pauses it. While the track is being prepared, the row can show {myAudioTrackBuffering}.',
-          'The timeline seeks inside the selected track. {mute} and {unmute} toggle preview audio output; the volume slider changes preview volume only.',
-          'If preview loading fails, the app shows {failedToLoadAudio}.',
+          'At the top of the page is a player for previewing audio from the list.',
         ],
       },
       {
@@ -733,7 +741,6 @@ const myAudioGuideCopy = {
         body: [
           'Audio lifecycle is controlled from projects. To add audio, open a project and use {loadFile} in {sectionSource}.',
           'To stop using a track in a project, use {sidebarRemoveProjectAudio} from that project. If no other project uses the same audio, the file is deleted from the server.',
-          'Because of that, {tabMyAudio} should be read as an index of project audio, not as a place to store personal audio files independently from projects.',
         ],
       },
     ],
@@ -741,28 +748,20 @@ const myAudioGuideCopy = {
   ru: {
     sections: [
       {
-        titleKey: 'tabMyAudio',
         body: [
-          '{tabMyAudio} - это обзор аудио из проектов, а не файлообменник и не облачный диск для произвольных аудиофайлов.',
-          '{myAudioTabHint}',
-          'Аудио появляется здесь потому, что оно привязано хотя бы к одному проекту. Если трек отвязан от всех проектов, он удаляется с сервера и пропадает из {tabMyAudio}.',
+          'На этой странице собраны все аудиофайлы, использованные в ваших проектах. Это не файлообменник и не облачный диск для произвольных аудиофайлов. Отвязанные от проекта аудиофайлы удаляются.',
         ],
       },
       {
         title: 'Что показывает список',
         body: [
-          'Каждая строка представляет один аудиофайл, используемый вашими проектами. В строке отображаются имя файла и дата загрузки.',
-          '{myAudioUsedIn} показывает, какие проекты сейчас ссылаются на это аудио. Названия проектов являются ссылками: по ним открывается соответствующий проект.',
-          'Если в аккаунте нет аудио из проектов, страница показывает {myAudioEmpty}. Если список не удалось загрузить, отображается {myAudioLoadFailed}.',
+          'Аудиофайлы в списке отображаются в виде карточек, на которых указано название файла, дата загрузки и список проектов, в которых используется этот аудиофайл.',
         ],
       },
       {
         title: 'Плеер предпрослушивания',
         body: [
-          'Плеер сверху нужен для предпрослушивания аудио из списка. Сам по себе он не отвязывает, не заменяет, не загружает и не управляет файлами.',
-          '{play} запускает предпрослушивание выбранной строки. {pause} ставит воспроизведение на паузу. Пока трек подготавливается, строка может показывать {myAudioTrackBuffering}.',
-          'Таймлайн перематывает выбранный трек. {mute} и {unmute} переключают звук предпрослушивания; ползунок громкости меняет только громкость предпрослушивания.',
-          'Если предпрослушивание не удалось загрузить, приложение показывает {failedToLoadAudio}.',
+          'На странице вверху находится плеер для предпрослушивания аудио из списка.',
         ],
       },
       {
@@ -770,7 +769,6 @@ const myAudioGuideCopy = {
         body: [
           'Жизненный цикл аудио управляется через проекты. Чтобы добавить аудио, откройте проект и используйте {loadFile} в разделе {sectionSource}.',
           'Чтобы перестать использовать трек в проекте, используйте {sidebarRemoveProjectAudio} в этом проекте. Если это аудио больше не используется ни в одном другом проекте, файл удаляется с сервера.',
-          'Поэтому {tabMyAudio} нужно воспринимать как индекс аудио из проектов, а не как место для самостоятельного хранения личных аудиофайлов отдельно от проектов.',
         ],
       },
     ],
