@@ -336,18 +336,39 @@ function randomAnimationPatch(fullscreen: boolean): Partial<Layer> {
  * Shared transform/animation/post-fx dressing for any randomized visual layer (effect,
  * spectrum, or 3d) — the "is this laid over the whole frame or a smaller graphic" rules
  * (offset/animation-kind/post-fx strength) don't care which of those three produced the pixels.
+ *
+ * Under the current processor-chain architecture (see CLAUDE.md), `Layer.processors[]` is opt-in
+ * and starts empty — setting `layer.transform`/`postFx`/`cropLeft`/`pulse`/`spin`/etc. alone has
+ * no visible effect unless the matching step is also enabled in the chain (`ensureProcessorEnabled`,
+ * the same helper on-canvas handles use). So every patch below that actually fires also enables its
+ * processor type, added in the fixed stack's canonical order (crop, pulse, transform, layerMotion,
+ * postFx — `LAYER_PROCESSOR_TYPES`) since chain order is the run order.
  */
 function randomVisualDressing(fullscreen: boolean, cropPatch: Partial<Record<CropEdge, number>> = {}): Partial<Layer> {
   const allowMirror = Object.keys(cropPatch).length === 0;
-  const transformPatch = Math.random() < TRANSFORM_CHANCE ? randomTransformPatch(allowMirror, !fullscreen) : {};
-  const animationPatch = Math.random() < ANIMATION_CHANCE ? randomAnimationPatch(fullscreen) : {};
+  const hasCropPatch = Object.keys(cropPatch).length > 0;
+  const hasTransform = Math.random() < TRANSFORM_CHANCE;
+  const transformPatch = hasTransform ? randomTransformPatch(allowMirror, !fullscreen) : {};
+  const hasAnimation = Math.random() < ANIMATION_CHANCE;
+  const animationPatch = hasAnimation ? randomAnimationPatch(fullscreen) : {};
+  const isPulse = hasAnimation && 'pulse' in animationPatch;
   const postFxChance = fullscreen ? POSTFX_CHANCE_FULLSCREEN : POSTFX_CHANCE_LOCALIZED;
-  const postFxPatch = Math.random() < postFxChance ? randomPostFxPatch() : {};
+  const hasPostFx = Math.random() < postFxChance;
+  const postFxPatch = hasPostFx ? randomPostFxPatch() : {};
+
+  let processors: Layer['processors'];
+  if (hasCropPatch) processors = ensureProcessorEnabled(processors, 'crop');
+  if (isPulse) processors = ensureProcessorEnabled(processors, 'pulse');
+  if (hasTransform) processors = ensureProcessorEnabled(processors, 'transform');
+  if (hasAnimation && !isPulse) processors = ensureProcessorEnabled(processors, 'layerMotion');
+  if (hasPostFx) processors = ensureProcessorEnabled(processors, 'postFx');
+
   return {
     transform: { ...DEFAULT_TRANSFORM, ...transformPatch },
     ...cropPatch,
     ...animationPatch,
     ...postFxPatch,
+    ...(processors ? { processors } : {}),
   };
 }
 

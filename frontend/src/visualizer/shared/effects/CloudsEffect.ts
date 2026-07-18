@@ -89,6 +89,7 @@ export class CloudsEffect extends BaseEffect {
       speed:      clamp(numParam(params, 'speed', 0.5), 0, 3.0),
       size:       clamp(numParam(params, 'size', 0.95), 0.2, 3.0),
       audioReact: clamp(numParam(params, 'audioReact', 0.4), 0, 1.0),
+      lift:       clamp(numParam(params, 'lift', 0), 0, 1.0),
     };
   }
 
@@ -153,7 +154,9 @@ export class CloudsEffect extends BaseEffect {
       const rx = cloud.scale * p.size * width  * 0.16;
       const ry = rx * 0.42; // clouds are wider than tall
       const cx = cloud.cx * width;
-      const cy = cloud.cy * height;
+      // lift compresses the whole band toward the top edge, so raised clouds
+      // never need to be pushed past the bottom edge (which Layer transform would clip).
+      const cy = cloud.cy * (1 - p.lift) * height;
 
       for (const puff of cloud.puffs) {
         const px = cx + puff.ox * rx;
@@ -213,6 +216,14 @@ export const cloudsEffectDefinition = {
       type: 'number',
       label: { en: 'Audio React', ru: 'Реакция на звук' },
       default: 0.4,
+      min: 0,
+      max: 1.0,
+      step: 0.05,
+    },
+    lift: {
+      type: 'number',
+      label: { en: 'Lift', ru: 'Подъём' },
+      default: 0,
       min: 0,
       max: 1.0,
       step: 0.05,
