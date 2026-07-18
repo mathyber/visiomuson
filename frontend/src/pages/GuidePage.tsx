@@ -88,7 +88,7 @@ const gettingStartedGuideCopy = {
         body: [
           'Open {sectionSource}. For the first project, {loadFile} is the most predictable source because the track has fixed duration and can be replayed exactly.',
           '{mic} is useful for live input, and {displayAudio} is useful when you need sound from the device. Browser permissions are required for both live sources.',
-          'After audio is connected, use {sectionAudio} to set the basic reaction. Raise {sensitivity} if the visuals barely move; lower it if the project is always at maximum intensity. Increase {smoothing} if motion is too sharp. Adjust {beatMinLevel} if beat reactions fire too often or too rarely.',
+          'After audio is connected, use {sectionAudio} to set the basic reaction. Raise {sensitivity} if the visuals barely move; lower it if the project is always at maximum intensity. Increase {smoothing} if motion is too sharp.',
         ],
       },
       {
@@ -144,7 +144,7 @@ const gettingStartedGuideCopy = {
         body: [
           'Откройте {sectionSource}. Для первого проекта самый предсказуемый источник - {loadFile}, потому что у трека есть фиксированная длительность и его можно воспроизводить одинаково.',
           '{mic} полезен для живого входа, а {displayAudio} - когда нужен звук с устройства. Для обоих живых источников требуются разрешения браузера.',
-          'После подключения аудио настройте базовую реакцию в {sectionAudio}. Увеличьте {sensitivity}, если визуал почти не двигается; уменьшите, если проект постоянно находится на максимальной интенсивности. Увеличьте {smoothing}, если движение слишком резкое. Настройте {beatMinLevel}, если реакции на бит срабатывают слишком часто или слишком редко.',
+          'После подключения аудио настройте базовую реакцию в {sectionAudio}. Увеличьте {sensitivity}, если визуал почти не двигается; уменьшите, если проект постоянно находится на максимальной интенсивности. Увеличьте {smoothing}, если движение слишком резкое.',
         ],
       },
       {
@@ -799,7 +799,7 @@ const audioDataGuideCopy = {
       {
         title: 'Analysis pipeline',
         body: [
-          'The visualizer does not draw directly from the encoded file or from a microphone stream. Every layer receives an AudioData frame: a structured snapshot of the current audio moment with waveform, spectrum, dynamics, beat, pitch, and transient fields.',
+          'The visualizer does not draw directly from the encoded file or from a microphone stream. Every layer receives an AudioData frame: a structured snapshot of the current audio moment with waveform, spectrum, frequency-band, dynamics, pitch, and transient fields.',
           'All {sectionSource} variants are converted to PCM samples first. {loadFile} is decoded by the browser into an AudioBuffer. {mic} and {displayAudio} are connected as MediaStream audio sources. For {displayAudio}, the screen capture API is used only to get the audio track; video tracks are stopped and are not used for analysis.',
           'The live editor reads time-domain samples through Web Audio. Export uses the same shared analysis code, but runs it offline from decoded or recorded PCM so the render can request deterministic audio data for each video frame.',
         ],
@@ -809,7 +809,7 @@ const audioDataGuideCopy = {
         body: [
           'The base analysis window is 8192 samples. With a 48 kHz device that is about 170 ms of source audio; with 44.1 kHz it is about 186 ms. The actual frequency step is sampleRate / 8192, so 48 kHz gives about 5.86 Hz per FFT bin.',
           'Each analysis call receives the current FPS. The returned deltaTime is 1 / FPS and is used by visual code to make frame-based movement independent from the display or export frame rate.',
-          'During offline video export, audio analysis is intentionally advanced at 30 Hz. Render frames then reuse the latest analysis frame for their timestamp. One-frame events such as isBeat and feltHit are suppressed on duplicate render frames so a single detected hit is not fired several times at high export FPS.',
+          'During offline video export, audio analysis is intentionally advanced at 30 Hz. Render frames then reuse the latest analysis frame for their timestamp.',
         ],
       },
       {
@@ -842,7 +842,7 @@ const audioDataGuideCopy = {
           'energy is RMS level multiplied by {sensitivity}. energySmoothed is a slower exponential average used when an effect needs stable loudness rather than instant peaks. energySlope is the change of that smoothed energy from the previous frame.',
           'crestFactor is peak / RMS. loudnessDb is RMS converted to dBFS. dynamicRangeDb is the crest factor expressed in decibels. These values describe whether the signal is dense, quiet, peaky, compressed, or transient-heavy.',
           'spectralCentroid is the spectrum center of gravity normalized by Nyquist. spectralRolloff is the point where 85% of spectral power has accumulated, with spectralRolloffHz holding the same point in Hz. spectralSpread, spectralSkewness, and spectralKurtosis describe width, asymmetry, and peakiness of the spectrum.',
-          'spectralFlatness estimates noise-like content. noiseRatio follows flatness; tonalRatio is the opposite side of the same interpretation. spectralFlux measures positive spectral change from the previous frame and is one of the inputs for onset and beat detection.',
+          'spectralFlatness estimates noise-like content. noiseRatio follows flatness; tonalRatio is the opposite side of the same interpretation. spectralFlux measures positive spectral change from the previous frame and is the basis for onsetStrength and novelty.',
         ],
       },
       {
@@ -854,12 +854,11 @@ const audioDataGuideCopy = {
         ],
       },
       {
-        title: 'Beats, hits, and onsets',
+        title: 'Onsets and transients',
         body: [
-          'Beat detection is based on a short rolling history of energy and band changes. The analysis keeps 43 recent frames, requires a minimum gap of about 250 ms between beats, and waits for enough recent frames before trusting the adaptive thresholds.',
-          'A beat candidate uses low-frequency body, fresh attack, kick and bass spectral flux, energy excess over the recent floor, and the {beatMinLevel} gate. Mid/snare-dominant frames can be rejected so sharp high-frequency hits do not become bass beats automatically.',
-          'isBeat is a one-frame event. beatStrength is the normalized strength of the detected beat. bpm, beatPhase, timeSinceLastBeat, beatConfidence, tempoStability, and transientRate describe the current rhythmic state for effects that need tempo-aware motion.',
-          'feltImpact, feltHit, feltHitStrength, rawImpact, impactFloor, impactPeak, impactEventCandidate, freshAttack, novelty, and onsetStrength are more detailed transient fields. They are used when a layer needs a perceived punch or new attack instead of a strict tempo beat.',
+          'onsetStrength mirrors spectralFlux: it rises sharply on a new attack and settles down between attacks. transientRate is a smoothed density of recent onsets, useful for effects that care how busy the transient activity is right now rather than reacting to every single hit.',
+          'novelty combines spectral flux with rising smoothed energy into a single 0-1 change hint, useful for effects that want to react to a new section or a sudden jump in intensity.',
+          'There is no explicit beat or tempo field (no isBeat, bpm, or beat-phase value) in the current analysis. Layers that want a per-hit or rhythmic reaction read the kick, snare, and hat band levels, or onsetStrength and transientRate, directly on each frame.',
         ],
       },
       {
@@ -867,7 +866,6 @@ const audioDataGuideCopy = {
         body: [
           '{sensitivity} changes analysis values; it does not increase the playback volume. Globally it is applied while building the base audio data. Layer-level {layerSensitivity} can then scale the data again for only one layer.',
           '{smoothing} affects how quickly the spectrum and derived layer data move toward new values. Global smoothing is applied in the analyzer, and {layerSmoothing} can add additional per-layer smoothing after the shared AudioData frame is created.',
-          '{beatMinLevel} gates beat detection with the kick/sub-bass level. Lower values allow weaker low-frequency hits to fire isBeat; higher values require stronger low-frequency impact.',
         ],
       },
     ],
@@ -877,7 +875,7 @@ const audioDataGuideCopy = {
       {
         title: 'Пайплайн анализа',
         body: [
-          'Визуализатор не рисует напрямую из закодированного файла или потока микрофона. Каждый слой получает кадр AudioData: структурированный снимок текущего момента аудио с waveform, spectrum, dynamics, beat, pitch и transient-полями.',
+          'Визуализатор не рисует напрямую из закодированного файла или потока микрофона. Каждый слой получает кадр AudioData: структурированный снимок текущего момента аудио с waveform, spectrum, полосами частот, dynamics, pitch и transient-полями.',
           'Все варианты {sectionSource} сначала приводятся к PCM-сэмплам. {loadFile} декодируется браузером в AudioBuffer. {mic} и {displayAudio} подключаются как MediaStream-источники аудио. Для {displayAudio} API захвата экрана используется только для получения аудиодорожки; видеодорожки останавливаются и не участвуют в анализе.',
           'В живом редакторе временные сэмплы читаются через Web Audio. Экспорт использует тот же общий код анализа, но выполняет его офлайн по декодированному или записанному PCM, чтобы рендер мог получать детерминированные аудиоданные для каждого кадра видео.',
         ],
@@ -887,7 +885,7 @@ const audioDataGuideCopy = {
         body: [
           'Базовое окно анализа - 8192 сэмпла. При 48 кГц это примерно 170 мс исходного аудио; при 44.1 кГц - примерно 186 мс. Шаг частоты равен sampleRate / 8192, поэтому 48 кГц дает около 5.86 Гц на один FFT-бин.',
           'Каждый вызов анализа получает текущий FPS. Возвращаемый deltaTime равен 1 / FPS и используется визуальным кодом, чтобы покадровое движение не зависело от частоты экрана или FPS экспорта.',
-          'Во время офлайн-экспорта видео аудиоанализ намеренно продвигается с частотой 30 Гц. Кадры рендера затем используют последний кадр анализа для своего timestamp. Однокадровые события вроде isBeat и feltHit подавляются на повторных кадрах рендера, чтобы один найденный удар не срабатывал несколько раз при высоком FPS экспорта.',
+          'Во время офлайн-экспорта видео аудиоанализ намеренно продвигается с частотой 30 Гц. Кадры рендера затем используют последний кадр анализа для своего timestamp.',
         ],
       },
       {
@@ -920,7 +918,7 @@ const audioDataGuideCopy = {
           'energy - это RMS-уровень, умноженный на {sensitivity}. energySmoothed - более медленное экспоненциальное среднее для эффектов, которым нужна стабильная громкость, а не мгновенные пики. energySlope - изменение этой сглаженной энергии относительно предыдущего кадра.',
           'crestFactor - это peak / RMS. loudnessDb - RMS, переведенный в dBFS. dynamicRangeDb - crest factor в децибелах. Эти значения описывают, является ли сигнал плотным, тихим, пиковым, сжатым или насыщенным транзиентами.',
           'spectralCentroid - центр тяжести спектра, нормализованный частотой Найквиста. spectralRolloff - точка, в которой накоплено 85% спектральной мощности, а spectralRolloffHz хранит ту же точку в Гц. spectralSpread, spectralSkewness и spectralKurtosis описывают ширину, асимметрию и пиковость спектра.',
-          'spectralFlatness оценивает шумоподобность. noiseRatio следует flatness; tonalRatio является противоположной стороной этой же интерпретации. spectralFlux измеряет положительное изменение спектра относительно предыдущего кадра и используется как один из входов для определения onset и beat.',
+          'spectralFlatness оценивает шумоподобность. noiseRatio следует flatness; tonalRatio является противоположной стороной этой же интерпретации. spectralFlux измеряет положительное изменение спектра относительно предыдущего кадра и лежит в основе onsetStrength и novelty.',
         ],
       },
       {
@@ -932,12 +930,11 @@ const audioDataGuideCopy = {
         ],
       },
       {
-        title: 'Beats, hits и onsets',
+        title: 'Атаки и транзиенты',
         body: [
-          'Beat detection основан на короткой скользящей истории energy и изменений полос. Анализ хранит 43 последних кадра, требует минимальный разрыв около 250 мс между beat-событиями и ждет достаточного числа недавних кадров, прежде чем доверять адаптивным порогам.',
-          'Beat-кандидат использует low-frequency body, fresh attack, kick/bass spectral flux, превышение energy над недавним floor и gate {beatMinLevel}. Mid/snare-dominant кадры могут быть отклонены, чтобы резкие высокочастотные удары не становились басовыми битами автоматически.',
-          'isBeat - однокадровое событие. beatStrength - нормализованная сила найденного beat. bpm, beatPhase, timeSinceLastBeat, beatConfidence, tempoStability и transientRate описывают текущее ритмическое состояние для эффектов, которым нужно движение с учетом темпа.',
-          'feltImpact, feltHit, feltHitStrength, rawImpact, impactFloor, impactPeak, impactEventCandidate, freshAttack, novelty и onsetStrength - более детальные поля транзиентов. Они используются, когда слою нужен воспринимаемый punch или новая атака, а не строгий tempo beat.',
+          'onsetStrength повторяет spectralFlux: резко растет на новой атаке и спадает между атаками. transientRate - сглаженная плотность недавних атак; она полезна эффектам, которым важна текущая "плотность" транзиентной активности, а не реакция на каждый отдельный удар.',
+          'novelty объединяет spectral flux и рост сглаженной энергии в единую метку изменения 0-1 - полезно эффектам, которым нужно реагировать на новую часть композиции или резкий скачок интенсивности.',
+          'Явного поля бита или темпа (isBeat, bpm, фаза бита) в текущем анализе нет. Слоям, которым нужна реакция на конкретный удар или ритм, стоит напрямую читать уровни полос kick, snare и hat, либо onsetStrength и transientRate, покадрово.',
         ],
       },
       {
@@ -945,7 +942,6 @@ const audioDataGuideCopy = {
         body: [
           '{sensitivity} меняет значения анализа; она не увеличивает громкость воспроизведения. Глобально она применяется при сборке базовых аудиоданных. Затем {layerSensitivity} может дополнительно масштабировать данные только для одного слоя.',
           '{smoothing} влияет на то, как быстро спектр и производные данные слоя движутся к новым значениям. Глобальное сглаживание применяется в анализаторе, а {layerSmoothing} может добавить дополнительное сглаживание на уровне конкретного слоя после создания общего кадра AudioData.',
-          '{beatMinLevel} ограничивает beat detection уровнем kick/sub-bass. Более низкие значения позволяют слабым низкочастотным ударам запускать isBeat; более высокие требуют более сильного low-frequency impact.',
         ],
       },
     ],
@@ -2060,13 +2056,13 @@ function GuideFeedbackTab() {
 const GUIDE_TABS: readonly TabDef[] = [
   { id: DEFAULT_TAB_ID, labelKey: 'guideGettingStartedTab', icon: Rocket, component: GuideGettingStartedTab },
   { id: 'project', labelKey: 'sectionProject', icon: SlidersHorizontal, component: GuideProjectTab },
+  { id: 'layers', labelKey: 'layers', icon: Layers, component: GuideLayersTab },
+  { id: 'processing', labelKey: 'layerProcessorChain', icon: Boxes, component: GuideProcessingTab },
   { id: 'header', labelKey: 'guideHeaderTab', icon: PanelTop, component: GuideHeaderTab },
   { id: 'auth', labelKey: 'guideAuthTab', icon: LogIn, component: GuideAuthTab },
   { id: 'my-projects', labelKey: 'myProjects', icon: FolderOpen, component: GuideMyProjectsTab },
   { id: 'my-audio', labelKey: 'tabMyAudio', icon: Headphones, component: GuideMyAudioTab },
   { id: 'audio-data', labelKey: 'guideAudioDataTab', icon: Activity, component: GuideAudioDataTab },
-  { id: 'layers', labelKey: 'layers', icon: Layers, component: GuideLayersTab },
-  { id: 'processing', labelKey: 'layerProcessorChain', icon: Boxes, component: GuideProcessingTab },
   { id: 'hotkeys', labelKey: 'hotkeysTitle', icon: Keyboard, component: GuideHotkeysTab },
   { id: 'legal', labelKey: 'topbarLegalTitle', icon: FileText, component: GuideLegalTab },
   { id: 'feedback', labelKey: 'guideFeedbackTab', icon: Lightbulb, component: GuideFeedbackTab },
