@@ -5353,6 +5353,8 @@ p.demo-projects-empty {
   padding: 35px 10px;
   gap: 6px;
   background: var(--surface);
+  overflow-y: auto;
+  min-height: 0;
 }
 
 .app-tab-nav-item {
@@ -5362,6 +5364,7 @@ p.demo-projects-empty {
   gap: 9px;
   padding: 0 12px 0 10px;
   height: 40px;
+  flex-shrink: 0;
   width: 100%;
   font-size: 13px;
   font-weight: 600;
