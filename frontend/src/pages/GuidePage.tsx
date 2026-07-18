@@ -1019,7 +1019,7 @@ const authGuideCopy = {
               }),
             ],
           },
-          'Before creating an account, the user must accept the legal agreement row: {agreeToPolicy} {agreeToPolicyTerms} and {privacyPolicy}. If it is not accepted, the dialog shows {mustAgreeToPolicy}.',
+          'Before creating an account, the user must accept the legal agreement row: {agreeToPolicy} {agreeToPolicyTerms} and {privacyPolicy}.',
           'After successful registration, the dialog shows {verifyEmailNotice}. {resendVerification} sends the verification email again; after sending, the dialog shows {verificationSent}.',
         ],
       },
@@ -1124,7 +1124,15 @@ const authGuideCopy = {
         titleKey: 'dangerZone',
         body: [
           '{dangerZone} contains irreversible account actions.',
-          '{deleteAccount} opens {deleteAccountTitle}. The dialog shows {deleteAccountWarning}, asks for the current password with {deleteAccountPasswordHint}, and completes the deletion through {deleteAccountConfirm}.',
+          {
+            text: 'The {deleteAccount} button allows users to delete their account. The system will prompt for confirmation and request the current password.',
+            screenshots: [
+              guideScreenshot('account/delete-account.png', {
+                alt: 'Delete account confirmation dialog',
+                caption: 'Delete account confirmation dialog',
+              }),
+            ],
+          },
           'After successful deletion, the app shows {deleteAccountSuccess}, logs the user out, and returns to the public page.',
         ],
       },
@@ -1141,7 +1149,7 @@ const authGuideCopy = {
         titleKey: 'login',
         body: [
           {
-            text: 'Окно авторизации открывается через {login} в шапке сайта или автоматически, когда гость пытается выполнить действие, требующее аккаунт.',
+            text: 'Окно авторизации открывается через "{login}" в шапке сайта или автоматически, когда гость пытается выполнить действие, требующее аккаунт.',
             screenshots: [
               guideScreenshot('account/login.png', {
                 alt: 'Окно авторизации',
@@ -1149,9 +1157,9 @@ const authGuideCopy = {
               }),
             ],
           },
-          '{login} использует поля {email} и {password}. После успешного входа окно закрывается, а сессия аккаунта становится активной.',
-          '{forgotPassword} переключает окно в режим восстановления пароля.',
-          '{register} переключает окно в режим создания аккаунта.'
+          '"{login}" использует поля {email} и {password}. После успешного входа окно закрывается, а сессия аккаунта становится активной.',
+          '"{forgotPassword}" переключает окно в режим восстановления пароля.',
+          '"{register}" переключает окно в режим создания аккаунта.'
         ],
       },
       {
@@ -1166,7 +1174,7 @@ const authGuideCopy = {
               }),
             ],
           },
-          'Перед созданием аккаунта пользователь должен принять юридическое согласие: {agreeToPolicy} {agreeToPolicyTerms} и {privacyPolicy}. Если согласие не принято, окно показывает {mustAgreeToPolicy}.',
+          'Перед созданием аккаунта пользователь должен принять юридическое согласие: {agreeToPolicy} {agreeToPolicyTerms} и {privacyPolicy}.',
           'После успешной регистрации окно показывает {verifyEmailNotice}. {resendVerification} отправляет письмо подтверждения повторно; после отправки отображается {verificationSent}.',
         ],
       },
@@ -1174,7 +1182,7 @@ const authGuideCopy = {
         titleKey: 'forgotPasswordTitle',
         body: [
           {
-            text: '{forgotPasswordTitle} открывается через {forgotPassword}. Форма запрашивает только {email}.',
+            text: '{forgotPasswordTitle} открывается через "{forgotPassword}". Форма запрашивает только {email}.',
             screenshots: [
               guideScreenshot('account/reset-password.png', {
                 alt: 'Форма восстановления пароля',
@@ -1205,7 +1213,7 @@ const authGuideCopy = {
               }),
             ],
           },
-          'Успешная ссылка подтверждения показывает {emailVerifiedSuccess}. Устаревшая или недействительная ссылка показывает {emailVerifyFailed}.',
+          'Успешная ссылка подтверждения показывает "{emailVerifiedSuccess}"; устаревшая или недействительная ссылка показывает "{emailVerifyFailed}"',
         ],
       },
       {
@@ -1271,7 +1279,15 @@ const authGuideCopy = {
         titleKey: 'dangerZone',
         body: [
           '{dangerZone} содержит необратимые действия с аккаунтом.',
-          '{deleteAccount} открывает {deleteAccountTitle}. Окно показывает {deleteAccountWarning}, запрашивает текущий пароль через {deleteAccountPasswordHint} и завершает удаление через {deleteAccountConfirm}.',
+          {
+            text: 'Кнопка {deleteAccount} позволяет удалить аккаунт. Система попросит подтвердить действие и запросит текущий пароль.',
+            screenshots: [
+              guideScreenshot('account/delete-account.png', {
+                alt: 'Окно подтверждения удаления аккаунта',
+                caption: 'Окно подтверждения удаления аккаунта',
+              }),
+            ],
+          },
           'После успешного удаления приложение показывает {deleteAccountSuccess}, выходит из аккаунта и возвращает пользователя на публичную страницу.',
         ],
       },
