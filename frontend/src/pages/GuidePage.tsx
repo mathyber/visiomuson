@@ -1264,8 +1264,24 @@ const layersGuideCopy = {
     sections: [
       {
         body: [
-          '{layers} are the visual parts of a project. They are rendered from bottom to top: lower layers become the base, higher layers are drawn over them. Select a layer in the list to edit its settings.',
-          'The {addVisualLayer} button opens the {chooseVisualLayer} modal, which provides a unified picker for Effect, Spectrum, and 3D layers grouped by category. {addImageLayer}, {addTextLayer}, and {addShapeLayer} buttons each add that layer type directly. {addSubtitleLayer} button appears only while {timelineMode} is on, since subtitle cues are timed against the timeline.',
+          {
+            text: '{layers} are the visual parts of a project. They are rendered from bottom to top: lower layers become the base, higher layers are drawn over them. Select a layer in the list to edit its settings.',
+            screenshots: [
+              guideScreenshot('layers/toolbar.png', {
+                alt: 'Layer list and toolbar',
+                caption: 'Layer list and toolbar',
+              }),
+            ],
+          },
+          {
+            text: 'The {addVisualLayer} button opens the {chooseVisualLayer} modal, which provides a unified picker for Effect, Spectrum, and 3D layers grouped by category. {addImageLayer}, {addTextLayer}, and {addShapeLayer} buttons each add that layer type directly. {addSubtitleLayer} button appears only while {timelineMode} is on, since subtitle cues are timed against the timeline.',
+            screenshots: [
+              guideScreenshot('layers/add-visual-picker.png', {
+                alt: 'Choose visual layer picker',
+                caption: 'Choose visual layer picker',
+              }),
+            ],
+          },
           'The {copyLayer} button duplicates the selected layer with its current settings. {hideLayer} and {showLayer} toggle visibility without removing settings. {removeLayer} deletes the layer from the project.',
           'The {chooseLayerTemplate} button inserts a saved composition of layers (a shared preset or one you saved yourself). {saveAsLayerTemplate} saves the current layer stack as a new preset.', 
           'The {randomizeLayers} button replaces all layers with a random set of effects with random settings.',
@@ -1323,7 +1339,24 @@ const layersGuideCopy = {
       {
         titleKey: 'threeDLayer',
         body: [
-          '{threeDParameters} contains the parameters exposed by that scene - audio reaction, geometry, and other scene-specific controls, the same role {effectParameters} plays for a 2D effect.',
+          {
+            text: '{chooseVisualLayer} lists the available 3D scenes in their own category.',
+            screenshots: [
+              guideScreenshot('layers/3d-scenes.png', {
+                alt: '3D scene category in the visual layer picker',
+                caption: '3D scene category in the visual layer picker',
+              }),
+            ],
+          },
+          {
+            text: '{threeDParameters} contains the parameters exposed by that scene - audio reaction, geometry, and other scene-specific controls, the same role {effectParameters} plays for a 2D effect.',
+            screenshots: [
+              guideScreenshot('layers/3d-parameters.png', {
+                alt: '3D Parameters panel',
+                caption: '3D Parameters panel',
+              }),
+            ],
+          },
         ],
       },
       {
@@ -1356,7 +1389,15 @@ const layersGuideCopy = {
       {
         titleKey: 'subtitleLayer',
         body: [
-          'The {subtitleCues} section lists each caption with its own start and end time on the timeline. The {subtitleAddCue} button inserts an empty cue at the playhead, and {subtitleImport} reads an SRT or VTT file\'s cues and text at once - overlapping timings from the import are adjusted automatically rather than rejected.',
+          {
+            text: 'The {subtitleCues} section lists each caption with its own start and end time on the timeline. The {subtitleAddCue} button inserts an empty cue at the playhead, and {subtitleImport} reads an SRT or VTT file\'s cues and text at once - overlapping timings from the import are adjusted automatically rather than rejected.',
+            screenshots: [
+              guideScreenshot('layers/subtitle-cues.png', {
+                alt: 'Subtitle cues list',
+                caption: 'Subtitle cues list',
+              }),
+            ],
+          },
         ],
       },
       {
@@ -1371,8 +1412,24 @@ const layersGuideCopy = {
     sections: [
       {
         body: [
-          '{layers} - визуальные части проекта. Они отрисовываются снизу вверх: нижние слои становятся основой, верхние рисуются поверх них. Выберите слой в списке, чтобы редактировать его настройки.',
-          'Кнопка {addVisualLayer} открывает модальное окно "{chooseVisualLayer}" - единый выбор для слоев Effect, Spectrum и 3D, сгруппированных по категориям. Кнопки {addImageLayer}, {addTextLayer} и {addShapeLayer} добавляют соответствующий слой напрямую. Кнопка {addSubtitleLayer} появляется только при включенном {timelineMode}, поскольку реплики субтитров привязаны по времени к таймлайну.',
+          {
+            text: '{layers} - визуальные части проекта. Они отрисовываются снизу вверх: нижние слои становятся основой, верхние рисуются поверх них. Выберите слой в списке, чтобы редактировать его настройки.',
+            screenshots: [
+              guideScreenshot('layers/toolbar.png', {
+                alt: 'Список слоев и панель инструментов',
+                caption: 'Список слоев и панель инструментов',
+              }),
+            ],
+          },
+          {
+            text: 'Кнопка {addVisualLayer} открывает модальное окно "{chooseVisualLayer}" - единый выбор для слоев Effect, Spectrum и 3D, сгруппированных по категориям. Кнопки {addImageLayer}, {addTextLayer} и {addShapeLayer} добавляют соответствующий слой напрямую. Кнопка {addSubtitleLayer} появляется только при включенном {timelineMode}, поскольку реплики субтитров привязаны по времени к таймлайну.',
+            screenshots: [
+              guideScreenshot('layers/add-visual-picker.png', {
+                alt: 'Окно выбора визуального слоя',
+                caption: 'Окно выбора визуального слоя',
+              }),
+            ],
+          },
           'Кнопка {copyLayer} дублирует выбранный слой с текущими настройками. {hideLayer} и {showLayer} переключают видимость без удаления настроек. {removeLayer} удаляет слой из проекта.',
           'Кнопка "{chooseLayerTemplate}" добавляет сохраненную композицию слоев (общий пресет или сохраненную вами). С помощью кнопки {saveAsLayerTemplate} в выпадающем меню в шапке сайта сохраняется текущий набор слоев для повторного использования.',
           'Кнопка "{randomizeLayers}" заменяет все слои случайным набором эффектов со случайными настройками.'
@@ -1430,7 +1487,24 @@ const layersGuideCopy = {
       {
         titleKey: 'threeDLayer',
         body: [
-          '{threeDParameters} содержит параметры выбранной сцены - реакцию на аудио, геометрию и другие настройки конкретной сцены, ту же роль, что {effectParameters} играет для 2D-эффекта.',
+          {
+            text: '{chooseVisualLayer} выводит доступные 3D-сцены отдельной категорией.',
+            screenshots: [
+              guideScreenshot('layers/3d-scenes.png', {
+                alt: 'Категория 3D в окне выбора визуального слоя',
+                caption: 'Категория 3D в окне выбора визуального слоя',
+              }),
+            ],
+          },
+          {
+            text: '{threeDParameters} содержит параметры выбранной сцены - реакцию на аудио, геометрию и другие настройки конкретной сцены, ту же роль, что {effectParameters} играет для 2D-эффекта.',
+            screenshots: [
+              guideScreenshot('layers/3d-parameters.png', {
+                alt: 'Панель Параметры 3D',
+                caption: 'Панель Параметры 3D',
+              }),
+            ],
+          },
         ],
       },
       {
@@ -1463,7 +1537,15 @@ const layersGuideCopy = {
       {
         titleKey: 'subtitleLayer',
         body: [
-          'Блок "{subtitleCues}" перечисляет каждую реплику с собственным временем начала и конца на таймлайне. Кнопка "{subtitleAddCue}" добавляет пустую реплику на месте плейхеда, а {subtitleImport} за один раз читает реплики и текст из файла SRT или VTT - пересекающиеся тайминги при импорте исправляются автоматически, а не отклоняются.',
+          {
+            text: 'Блок "{subtitleCues}" перечисляет каждую реплику с собственным временем начала и конца на таймлайне. Кнопка "{subtitleAddCue}" добавляет пустую реплику на месте плейхеда, а {subtitleImport} за один раз читает реплики и текст из файла SRT или VTT - пересекающиеся тайминги при импорте исправляются автоматически, а не отклоняются.',
+            screenshots: [
+              guideScreenshot('layers/subtitle-cues.png', {
+                alt: 'Список реплик субтитров',
+                caption: 'Список реплик субтитров',
+              }),
+            ],
+          },
         ],
       },
       {
