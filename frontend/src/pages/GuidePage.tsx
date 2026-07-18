@@ -237,7 +237,15 @@ const projectGuideCopy = {
           },
           '{sensitivity} - changes how strongly layers react to volume and spectrum data. Increase it for quiet tracks or subtle microphone input; reduce it if effects are constantly overdriven.',
           '{smoothing} - averages audio changes over time. Low values make motion sharper and more nervous; high values make animation calmer and less jumpy.',
-          '{beatMinLevel} - the minimum level that is treated as a beat. Lower values catch more hits, including weak ones; higher values react only to stronger accents.',
+          {
+            text: '{sectionCrossingDetector} is a separate, addable trigger: each detector watches a chosen frequency range and fires a project-level event when the signal crosses a threshold, with its own hysteresis and hold time to avoid rapid re-triggering. {addDetector} adds another detector when one range is not enough.',
+            screenshots: [
+              guideScreenshot('project/crossing-detector.png', {
+                alt: 'Crossing Detector controls',
+                caption: 'Crossing Detector block',
+              }),
+            ],
+          },
         ],
       },
       {
@@ -256,6 +264,7 @@ const projectGuideCopy = {
           '{paletteColorsTitle} - all colors used by project layers in one place. {choosePalette} replaces the current colors with a ready-made palette: {palettes}. Editing colors here updates the colors used in layers.',
           '{background} - the canvas background color.',
           '{aspectRatio} - canvas proportions. You can enter custom values or choose one of the common presets.',
+          '{cropToDefaultRatio} keeps the layout fixed at 16:9 and crops/zooms into the chosen aspect ratio instead of repositioning every layer for the new frame. Pan and zoom the crop from the Transform step in the processing chain below.',
         ],
       },
       {
@@ -278,18 +287,18 @@ const projectGuideCopy = {
         ],
       },
       {
-        titleKey: 'sectionTransform',
+        titleKey: 'layerProcessorChain',
         body: [
           {
-            text: '{sectionTransform} controls the position of the whole canvas image before export. It is useful when you need to slightly rotate, mirror, shift, or scale the entire composition without editing every layer separately.',
+            text: 'The processing chain applies a sequence of steps to the whole composited canvas before export. It starts empty ({moduleChainEmpty}); use {moduleChainAdd} to add one or more of six steps: {projectCrop}, {imagePulse}, {layerWarp}, {projectTransform}, {layerMotion}, and {layerPostFx}. Each added step can be reordered by dragging, expanded to edit its fields, or removed. This is the same chain mechanic used inside individual layers (see {layers}), just applied to the final scene instead of one layer.',
             screenshots: [
-              guideScreenshot('project/canvas-transform.png', {
-                alt: 'Canvas transform controls',
-                caption: 'Canvas transform controls',
+              guideScreenshot('project/processing-chain.png', {
+                alt: 'Project processing chain',
+                caption: 'Project processing chain',
               }),
             ],
           },
-          '{rotation} turns the whole scene. {mirrorX} and {mirrorY} flip it horizontally or vertically. {offsetX} and {offsetY} move the canvas inside the frame. {scale} changes the overall size, while {scaleX} and {scaleY} stretch only one axis.',
+          'The {projectTransform} step moves the position of the whole canvas image. {rotation} turns the whole scene. {mirrorX} and {mirrorY} flip it horizontally or vertically. {offsetX} and {offsetY} move the canvas inside the frame. {scale} changes the overall size, while {scaleX} and {scaleY} stretch only one axis.',
         ],
       },
       {
@@ -304,7 +313,7 @@ const projectGuideCopy = {
               }),
             ],
           },
-          'The player bar controls playback for {loadFile} sources and shows the current position. {fullscreen} opens the preview area in fullscreen mode.',
+          'The player bar controls playback for {loadFile} sources and shows the current position. {loop} repeats playback from the start when the track ends. {mute} and {unmute} toggle preview audio output; the volume slider changes preview volume only. The resolution dropdown changes preview rendering quality. {fullscreen} opens the preview area in fullscreen mode.',
           {
             text: 'Layers are rendered from bottom to top. A project can contain effect, spectrum, shape, text, and image layers. Layer settings are edited in the layer sidebar: opacity, blend mode, transform, crop or mask settings, text settings, image settings, and effect-specific parameters.',
             screenshots: [
@@ -338,11 +347,12 @@ const projectGuideCopy = {
               }),
             ],
           },
-          'During render the editor redraws the project frame by frame at the selected {exportResolution} and {recordFps}, reads audio analysis for each moment of the track or recording, encodes video in the browser, and then combines it with the audio stream.',
+          'During render the editor redraws the project frame by frame at the selected {exportResolution} and {recordFps}, reads audio analysis for each moment of the track or recording, encodes video in the browser, and then combines it with the audio stream. {recordQuality} controls the target video bitrate for that resolution.',
           'In the normal Chromium flow, the browser first opens a save dialog. After you choose the location and file name, rendering starts and the worker writes directly into that selected file through the File System Access API. The file may already appear on disk during rendering, but it is only complete after the render finishes.',
           'If the save dialog API is unavailable, rejected, or the browser falls back to another path, the render is written to browser storage or memory first. In that mode the browser starts a regular download only after rendering and finalization are complete. If WebCodecs itself is unavailable, local video export cannot run in that browser.',
           'For {mic} and {displayAudio} sources the section shows {record}. Pressing it starts recording the live audio stream for the future video render. Pressing {stopRec} finishes the recording, then the normal video render starts.',
           'For {loadFile} sources you can render only a part of the audio file by setting {exportRangeFrom} and {exportRangeTo}. An empty {exportRangeFrom} means from the beginning; an empty {exportRangeTo} means to the end. Supported formats are m:ss, h:mm:ss, and raw seconds. Leave both fields empty to export the whole track.',
+          '{exportAsGif} renders a transparent-background GIF instead of a video, without an audio track; the {recordQuality} selector is hidden in this mode. Because GIF only supports 1-bit transparency, anti-aliased edges such as glow, blur, or soft text show a hard cutoff instead of a smooth fade.',
         ],
       },
     ],
@@ -394,7 +404,15 @@ const projectGuideCopy = {
           },
           '{sensitivity} - сила реакции визуализации на громкость и спектр. Увеличивайте значение для тихих треков или слабого сигнала микрофона; уменьшайте, если эффекты постоянно перегружены и почти не возвращаются в спокойное состояние.',
           '{smoothing} - усреднение изменений аудиосигнала во времени. Низкие значения дают резкую, быструю и нервную анимацию; высокие делают движение плавнее и спокойнее.',
-          '{beatMinLevel} - минимальный уровень, который считается битовым ударом. Чем ниже значение, тем чаще система отмечает биты, включая слабые акценты; чем выше значение, тем сильнее должен быть удар для реакции.',
+          {
+            text: '{sectionCrossingDetector} - отдельный, добавляемый триггер: каждый детектор следит за выбранным частотным диапазоном и создает событие на уровне проекта, когда сигнал пересекает порог, с собственным гистерезисом и временем удержания, чтобы избежать частых повторных срабатываний. {addDetector} добавляет еще один детектор, если одного диапазона недостаточно.',
+            screenshots: [
+              guideScreenshot('project/crossing-detector.png', {
+                alt: 'Настройки детектора пересечения',
+                caption: 'Блок детектора пересечения',
+              }),
+            ],
+          },
         ],
       },
       {
@@ -413,6 +431,7 @@ const projectGuideCopy = {
           '{paletteColorsTitle} - собранные в одном месте все используемые в проекте цвета. Кнопка "{choosePalette}" позволяет заменить цвета на готовую палитру цветов: {palettes}. Изменение цветов здесь приводит к изменению цветов в слоях.',
           '{background} - цвет холста проекта.',
           '{aspectRatio} - пропорции холста. Можно вводить свои значения или выбрать из предустановленных популярных пропорций.',
+          '{cropToDefaultRatio} держит раскладку фиксированной как 16:9 и обрезает/масштабирует под выбранное соотношение сторон, вместо пересчета позиций всех слоев под новый кадр. Панорамирование и зум обрезки настраиваются через шаг "Трансформ" в цепочке обработки ниже.',
         ],
       },
       {
@@ -435,18 +454,18 @@ const projectGuideCopy = {
         ],
       },
       {
-        titleKey: 'sectionTransform',
+        titleKey: 'layerProcessorChain',
         body: [
           {
-            text: '{sectionTransform} - сектор настройки позиции всего холста перед выводом в превью и экспорт. Он нужен, если нужно повернуть, отзеркалить, сдвинуть или масштабировать всю композицию целиком, не меняя каждый слой отдельно.',
+            text: 'Цепочка обработки применяет последовательность шагов ко всему итоговому холсту перед выводом в превью и экспорт. По умолчанию она пуста ({moduleChainEmpty}); кнопка "{moduleChainAdd}" добавляет один или несколько из шести шагов: {projectCrop}, {imagePulse}, {layerWarp}, {projectTransform}, {layerMotion} и {layerPostFx}. Каждый добавленный шаг можно перетащить для смены порядка, раскрыть для редактирования полей или удалить. Это тот же механизм цепочки, что используется внутри отдельных слоев (см. {layers}), только применяется ко всей сцене целиком, а не к одному слою.',
             screenshots: [
-              guideScreenshot('project/canvas-transform.png', {
-                alt: 'Настройки трансформации холста',
-                caption: 'Настройки трансформации холста',
+              guideScreenshot('project/processing-chain.png', {
+                alt: 'Цепочка обработки проекта',
+                caption: 'Цепочка обработки проекта',
               }),
             ],
           },
-          '{rotation} поворачивает сцену. {mirrorX} и {mirrorY} отражают холст по горизонтали или вертикали. {offsetX} и {offsetY} сдвигают холст внутри кадра. {scale} меняет общий масштаб, а {scaleX} и {scaleY} растягивают только одну ось.',
+          'Шаг "{projectTransform}" двигает позицию всего холста. {rotation} поворачивает сцену. {mirrorX} и {mirrorY} отражают холст по горизонтали или вертикали. {offsetX} и {offsetY} сдвигают холст внутри кадра. {scale} меняет общий масштаб, а {scaleX} и {scaleY} растягивают только одну ось.',
         ],
       },
       {
@@ -461,7 +480,7 @@ const projectGuideCopy = {
               }),
             ],
           },
-          'Панель плеера управляет воспроизведением для источника "{loadFile}" и показывает текущую позицию. Кнопка "{fullscreen}" раскрывает область превью на весь экран.',
+          'Панель плеера управляет воспроизведением для источника "{loadFile}" и показывает текущую позицию. {loop} повторяет воспроизведение с начала после окончания трека. {mute} и {unmute} переключают звук предпрослушивания; ползунок громкости меняет только громкость предпрослушивания. Выпадающий список разрешения меняет качество отрисовки превью. Кнопка "{fullscreen}" раскрывает область превью на весь экран.',
           {
             text: 'Слои рисуются снизу вверх. В проекте можно использовать слои эффектов, спектра, фигур, текста и изображений. Настройки активного слоя открываются в боковой панели: прозрачность, режим наложения, трансформ, обрезка или маска, параметры текста, изображения и конкретного эффекта.',
             screenshots: [
@@ -495,11 +514,12 @@ const projectGuideCopy = {
               }),
             ],
           },
-          'Во время рендера редактор покадрово перерисовывает проект в выбранном {exportResolution} и {recordFps}, считывает аудиоанализ для каждого момента трека или записи, кодирует видеопоток в браузере и затем собирает его вместе с аудио.',
+          'Во время рендера редактор покадрово перерисовывает проект в выбранном {exportResolution} и {recordFps}, считывает аудиоанализ для каждого момента трека или записи, кодирует видеопоток в браузере и затем собирает его вместе с аудио. "{recordQuality}" задает целевой битрейт видео для выбранного разрешения.',
           'В нормальном сценарии Chromium браузер сначала открывает диалог выбора места сохранения. После выбора папки и имени файла начинается рендер, а worker записывает данные напрямую в выбранный файл через File System Access API. Файл может появиться на диске уже во время рендера, но полностью готовым он становится только после завершения записи.',
           'Если API выбора файла недоступен, был отменен или браузер использует запасной путь, рендер сначала пишется во внутреннее хранилище браузера или в память. В таком режиме обычное скачивание через "Загрузки" запускается только после завершения рендера и финализации файла. Если в браузере нет WebCodecs, локальный экспорт видео в нем не запускается.',
           'Для источников "{mic}" и "{displayAudio}" в разделе находится кнопка "{record}", по нажатию на которую начинается запись аудиопотока для дальнейшего рендера видеофайла. Нажатие на "{stopRec}" завершает запись - после этого выполняется стандартный алгоритм рендера видео.',
           'Для источника "{loadFile}" есть возможность отрендерить кусок аудиофайла, для этого требуется указать время начала и конца куска аудио. Пустое значение в поле "{exportRangeFrom}" равнозначно "с самого начала", пустое значение в "{exportRangeTo}" - "до самого конца". Поддерживается формат m:ss, h:mm:ss и секунды. Чтобы экспортировать весь трек, нужно оставить оба поля пустыми.',
+          '"{exportAsGif}" рендерит GIF с прозрачным фоном вместо видео, без звуковой дорожки; в этом режиме селектор "{recordQuality}" скрывается. Так как GIF поддерживает только 1-битную прозрачность, сглаженные края (свечение, блюр, мягкий текст) обрезаются резко, а не плавно затухают.',
         ],
       },
     ],
