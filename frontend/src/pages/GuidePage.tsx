@@ -658,38 +658,17 @@ const myProjectsGuideCopy = {
       {
         titleKey: 'newProject',
         body: [
-          'The first card in the grid is {newProject}. It opens a clean editor state for creating a new project.',
-          'The card can be activated with a mouse click or with Enter when focused from the keyboard.',
+          'The first card in the grid is {newProject}. It creates a new project.',
         ],
       },
       {
         title: 'Project cards',
         body: [
           'Each saved project is shown as a card. Clicking the card opens that project in the editor.',
-          'If the project has a thumbnail, the card displays it. The card also shows the project name, or {untitledProject} when the name is empty.',
           'If the project has an attached audio file, the card shows the audio file name. The footer shows the last update date and time.',
           'If the project was saved as a reusable layer template with {saveAsMyComposition}, the card also shows a {layerCompositionBadge} badge.',
-        ],
-      },
-      {
-        titleKey: 'copyProjectTitle',
-        body: [
-          '{copyProjectTitle} creates a separate copy of the selected project.',
-          'After the copy is created, the app opens the copied project in the editor. If copying fails, the app shows {projectCopyFailed}.',
-        ],
-      },
-      {
-        titleKey: 'deleteProjectTitle',
-        body: [
-          '{deleteProjectTitle} opens a confirmation dialog for the selected project.',
-          'The dialog shows {deleteProjectWarning}. {deleteProjectConfirm} permanently removes the project and its files; {cancel} closes the dialog without deleting anything.',
-          'If deletion fails, the app shows {projectDeleteFailed}.',
-        ],
-      },
-      {
-        title: 'Loading more',
-        body: [
-          'The page uses automatic loading when there are more projects than the first page can show: scrolling near the end of the grid loads the next group.',
+          '{copyProjectTitle} creates a separate copy of the selected project. After the copy is created, the app opens the copied project in the editor.',
+          '{deleteProjectTitle} opens a confirmation dialog for the selected project. Deleting irreversibly removes the project and its files.',
         ],
       },
     ],
@@ -704,38 +683,17 @@ const myProjectsGuideCopy = {
       {
         titleKey: 'newProject',
         body: [
-          'Первая карточка в сетке - {newProject}. Она открывает чистое состояние редактора для создания нового проекта.',
-          'Карточку можно активировать кликом мыши или клавишей Enter, если она выбрана с клавиатуры.',
+          'Первая карточка в сетке - {newProject}. Она создает новый проект.',
         ],
       },
       {
         title: 'Карточки проектов',
         body: [
           'Каждый сохраненный проект отображается отдельной карточкой. Клик по карточке открывает этот проект в редакторе.',
-          'Если у проекта есть миниатюра, карточка показывает ее. Также карточка показывает название проекта или {untitledProject}, если название пустое.',
           'Если к проекту привязан аудиофайл, карточка показывает имя этого файла. В нижней части отображаются дата и время последнего изменения.',
           'Если проект сохранён как переиспользуемый шаблон слоёв через {saveAsMyComposition}, карточка также показывает бейдж {layerCompositionBadge}.',
-        ],
-      },
-      {
-        titleKey: 'copyProjectTitle',
-        body: [
-          '{copyProjectTitle} создает отдельную копию выбранного проекта.',
-          'После создания копии приложение открывает скопированный проект в редакторе. Если копирование не удалось, приложение показывает {projectCopyFailed}.',
-        ],
-      },
-      {
-        titleKey: 'deleteProjectTitle',
-        body: [
-          '{deleteProjectTitle} открывает окно подтверждения для выбранного проекта.',
-          'Окно показывает {deleteProjectWarning}. {deleteProjectConfirm} безвозвратно удаляет проект и его файлы; {cancel} закрывает окно без удаления.',
-          'Если удаление не удалось, приложение показывает {projectDeleteFailed}.',
-        ],
-      },
-      {
-        title: 'Подгрузка проектов',
-        body: [
-          'Страница автоматически подгружает проекты, когда их больше, чем помещается на первую страницу: при прокрутке к концу сетки загружается следующая группа.',
+          '{copyProjectTitle} создает отдельную копию выбранного проекта. После создания копии приложение открывает скопированный проект в редакторе.',
+          '{deleteProjectTitle} открывает окно подтверждения для выбранного проекта. Удаление безвозвратно удаляет проект и его файлы.',
         ],
       },
     ],
