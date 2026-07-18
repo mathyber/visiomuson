@@ -316,6 +316,9 @@ export default function LandingPage() {
           </div>
 
           <div className="hl-top-auth">
+            <Link to="/guide" className="hl-text-link hl-top-guide-link">
+              {t('userGuide')}
+            </Link>
             <button type="button" className="hl-btn hl-btn--solid" onClick={() => openAuthModal('register')}>
               {t('landingV2Register')}
             </button>

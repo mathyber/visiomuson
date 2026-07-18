@@ -4510,6 +4510,11 @@ a.account-audio-pill--link:hover {
   font-size: 13px;
 }
 
+.hl-top-guide-link {
+  font-size: 13px;
+  margin-right: 4px;
+}
+
 .hl-lang {
   display: flex;
   gap: 0;
