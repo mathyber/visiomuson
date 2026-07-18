@@ -544,7 +544,7 @@ const headerGuideCopy = {
       {
         body: [
           {
-            text: 'The site header is the fixed top navigation shared by application pages. This section describes only global controls: navigation, settings, and account actions.',
+            text: 'The site header is the fixed top navigation shared by application pages.',
             screenshots: [
               guideScreenshot('header/header.png', {
                 alt: 'Site header',
@@ -554,6 +554,7 @@ const headerGuideCopy = {
           },
           'The Visiomuson logo on the left works as a home link. For signed-in users it opens the main application area; for guests it opens the public start page.',
           '{userGuide} opens this guide. It is available from the help icon in the header, so reference information can be opened from any main page.',
+          'While a local export is rendering, a progress badge appears in the header next to the help icon. Clicking it opens a popover with export progress, an estimated time remaining, and a cancel action; after the export finishes or fails, the same popover shows the result or the error.',
         ],
       },
       {
@@ -576,7 +577,7 @@ const headerGuideCopy = {
         titleKey: 'accountSettings',
         body: [
           {
-            text: 'When you are signed in, the email button opens the account menu.',
+            text: 'When you are signed in, the account icon button opens the account menu. The menu header repeats your email address above the menu items.',
             screenshots: [
               guideScreenshot('header/account.png', {
                 alt: 'Site header account menu',
@@ -596,7 +597,7 @@ const headerGuideCopy = {
       {
         body: [
           {
-            text: 'Шапка сайта - это верхняя навигация, общая для основных страниц приложения. В этом разделе описаны только общие элементы: навигация, настройки и действия аккаунта.',
+            text: 'Шапка сайта - это верхняя навигация, общая для основных страниц приложения.',
             screenshots: [
               guideScreenshot('header/header.png', {
                 alt: 'Шапка сайта',
@@ -606,6 +607,7 @@ const headerGuideCopy = {
           },
           'Логотип Visiomuson слева работает как ссылка домой. Для авторизованного пользователя он открывает основную область приложения, для гостя - публичную стартовую страницу.',
           '{userGuide} открывает это руководство. Кнопка доступна через иконку помощи в шапке, поэтому справку можно открыть с любой основной страницы.',
+          'Пока идёт локальный рендер экспорта, рядом с иконкой помощи в шапке появляется значок прогресса. Клик по нему открывает всплывающее окно с прогрессом экспорта, оценкой оставшегося времени и кнопкой отмены; после завершения или ошибки экспорта то же окно показывает результат или текст ошибки.',
         ],
       },
       {
@@ -628,7 +630,7 @@ const headerGuideCopy = {
         titleKey: 'accountSettings',
         body: [
           {
-            text: 'Когда пользователь авторизован, кнопка с email открывает меню аккаунта.',
+            text: 'Когда пользователь авторизован, кнопка с иконкой аккаунта открывает меню аккаунта. В шапке меню повторяется email пользователя, над пунктами меню.',
             screenshots: [
               guideScreenshot('header/account.png', {
                 alt: 'Меню аккаунта в шапке сайта',
