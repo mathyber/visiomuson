@@ -9,6 +9,7 @@ import { db } from '../db/client.js';
 import { layerTemplates, projects } from '../db/schema.js';
 import { authenticate, optionalAuth, requireAdmin, requireVerifiedEmail } from '../auth/middleware.js';
 import { config } from '../config.js';
+import { migrateLayer } from '../db/layerMigrations.js';
 
 interface CreateFromProjectBody {
   name?: string;
@@ -44,9 +45,28 @@ export default async function layerTemplateRoutes(app: FastifyInstance): Promise
       return reply.status(404).send({ error: 'Layer template not found' });
     }
 
+    // Lazily self-heal old-format `Layer` data on read, same as `GET /:id` in
+    // `../projects/routes.ts` — templates are a frozen snapshot at creation time, so without this
+    // a template created before a schema migration shipped would stay on the old shape forever
+    // (unlike a regular project, which self-heals every time it's opened in the editor) and come
+    // out broken (`modules[]`-less layers falling back to the 'effect' generator, no `processors[]`)
+    // whenever applied elsewhere, even though its own source project renders fine.
+    let changed = false;
+    const migratedLayers = safeParseLayers(template.layers).map((layer) => {
+      const result = migrateLayer(layer);
+      if (result.changed) changed = true;
+      return result.layer;
+    });
+    if (changed) {
+      db.update(layerTemplates)
+        .set({ layers: JSON.stringify(migratedLayers) })
+        .where(eq(layerTemplates.id, template.id))
+        .run();
+    }
+
     return reply.send({
       ...toSummary(template, request.userRole === 'admin'),
-      layers: safeParseLayers(template.layers),
+      layers: migratedLayers,
     });
   });
 
