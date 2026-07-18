@@ -274,6 +274,21 @@ const projectGuideCopy = {
         ],
       },
       {
+        titleKey: 'layerProcessorChain',
+        body: [
+          {
+            text: 'The processing chain applies a sequence of steps to the whole composited canvas before export. It starts empty ({moduleChainEmpty}); use {moduleChainAdd} to add one or more of six steps: {projectCrop}, {imagePulse}, {layerWarp}, {projectTransform}, {layerMotion}, and {layerPostFx}. Each added step can be reordered by dragging, expanded to edit its fields, or removed. This is the same chain mechanic used inside individual layers (see {layers}), just applied to the final scene instead of one layer.',
+            screenshots: [
+              guideScreenshot('project/processing-chain.png', {
+                alt: 'Project processing chain',
+                caption: 'Project processing chain',
+              }),
+            ],
+          },
+          'See the {layerProcessorChain} tab in this guide for a full explanation of every step type, including steps that are only available inside individual layers.',
+        ],
+      },
+      {
         title: 'Project header',
         body: [
           {
@@ -289,22 +304,8 @@ const projectGuideCopy = {
           '{newProject} clears the current editor state and starts a new unsaved project.',
           '{copyProjectTitle} creates a copy of the current saved project and opens that copy. The button is disabled for unsaved projects and demo projects.',
           '{saveProject} saves the current project. For guests, save-related actions ask for {loginToSave}. For demo projects, the same save action is shown as {demoSaveCopy}.',
+          '{saveAsMyComposition} saves the current project (if it is not saved yet) and marks its current layer set as reusable. Marked projects appear under {myCompositions} in the {chooseLayerTemplate} picker (see {layers}), so the same layer set can be dropped into other projects. Pressing the same button again on an already-marked project shows {myCompositionUnmark} and removes the mark. This action is not available for demo projects or guests.',
           'The project name field edits the saved project name. If the field is left empty, the project uses {untitledProject}. Press Enter to apply the name; press Escape to return to the current saved name.',
-        ],
-      },
-      {
-        titleKey: 'layerProcessorChain',
-        body: [
-          {
-            text: 'The processing chain applies a sequence of steps to the whole composited canvas before export. It starts empty ({moduleChainEmpty}); use {moduleChainAdd} to add one or more of six steps: {projectCrop}, {imagePulse}, {layerWarp}, {projectTransform}, {layerMotion}, and {layerPostFx}. Each added step can be reordered by dragging, expanded to edit its fields, or removed. This is the same chain mechanic used inside individual layers (see {layers}), just applied to the final scene instead of one layer.',
-            screenshots: [
-              guideScreenshot('project/processing-chain.png', {
-                alt: 'Project processing chain',
-                caption: 'Project processing chain',
-              }),
-            ],
-          },
-          'See the {layerProcessorChain} tab in this guide for a full explanation of every step type, including steps that are only available inside individual layers.',
         ],
       },
       {
@@ -446,6 +447,21 @@ const projectGuideCopy = {
         ],
       },
       {
+        titleKey: 'layerProcessorChain',
+        body: [
+          {
+            text: 'Цепочка обработки применяет последовательность шагов ко всему итоговому холсту перед выводом в превью и экспорт. По умолчанию она пуста ({moduleChainEmpty}); кнопка "{moduleChainAdd}" добавляет один или несколько из шести шагов: {projectCrop}, {imagePulse}, {layerWarp}, {projectTransform}, {layerMotion} и {layerPostFx}. Каждый добавленный шаг можно перетащить для смены порядка, раскрыть для редактирования полей или удалить. Это тот же механизм цепочки, что используется внутри отдельных слоев (см. {layers}), только применяется ко всей сцене целиком, а не к одному слою.',
+            screenshots: [
+              guideScreenshot('project/processing-chain.png', {
+                alt: 'Цепочка обработки проекта',
+                caption: 'Цепочка обработки проекта',
+              }),
+            ],
+          },
+          'Подробное описание каждого шага - во вкладке гайда «{layerProcessorChain}», включая шаги, доступные только внутри отдельных слоев.',
+        ],
+      },
+      {
         title: 'Шапка проекта',
         body: [
           {
@@ -461,22 +477,8 @@ const projectGuideCopy = {
           '{newProject} очищает текущее состояние редактора и начинает новый несохраненный проект.',
           '{copyProjectTitle} создает копию текущего сохраненного проекта и открывает эту копию. Кнопка недоступна для несохраненных проектов и демо-проектов.',
           '{saveProject} сохраняет текущий проект. Для гостей действия сохранения требуют {loginToSave}. Для демо-проектов это же действие сохранения отображается как {demoSaveCopy}.',
+          '{saveAsMyComposition} сохраняет текущий проект (если он еще не сохранен) и помечает его текущий набор слоев как переиспользуемый. Помеченные проекты появляются в разделе {myCompositions} в окне "{chooseLayerTemplate}" (см. {layers}), откуда тот же набор слоев можно добавить в другие проекты. Повторное нажатие той же кнопки на уже помеченном проекте показывает "{myCompositionUnmark}" и убирает пометку. Для демо-проектов и гостей это действие недоступно.',
           'Поле имени проекта редактирует название сохраненного проекта. Если оставить поле пустым, используется {untitledProject}. Enter применяет название, Escape возвращает текущее сохраненное название.',
-        ],
-      },
-      {
-        titleKey: 'layerProcessorChain',
-        body: [
-          {
-            text: 'Цепочка обработки применяет последовательность шагов ко всему итоговому холсту перед выводом в превью и экспорт. По умолчанию она пуста ({moduleChainEmpty}); кнопка "{moduleChainAdd}" добавляет один или несколько из шести шагов: {projectCrop}, {imagePulse}, {layerWarp}, {projectTransform}, {layerMotion} и {layerPostFx}. Каждый добавленный шаг можно перетащить для смены порядка, раскрыть для редактирования полей или удалить. Это тот же механизм цепочки, что используется внутри отдельных слоев (см. {layers}), только применяется ко всей сцене целиком, а не к одному слою.',
-            screenshots: [
-              guideScreenshot('project/processing-chain.png', {
-                alt: 'Цепочка обработки проекта',
-                caption: 'Цепочка обработки проекта',
-              }),
-            ],
-          },
-          'Подробное описание каждого шага - во вкладке гайда «{layerProcessorChain}», включая шаги, доступные только внутри отдельных слоев.',
         ],
       },
       {
