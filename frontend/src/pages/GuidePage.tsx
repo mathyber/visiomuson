@@ -653,7 +653,6 @@ const myProjectsGuideCopy = {
       {
         body: [
           '{myProjects} is the account page with saved projects. It is available only after login and opens as the first tab in the app area.',
-          'The page loads projects in pages. While the first page is loading, it shows {loading}; if loading fails, the app shows {projectLoadFailed}.',
         ],
       },
       {
@@ -669,6 +668,7 @@ const myProjectsGuideCopy = {
           'Each saved project is shown as a card. Clicking the card opens that project in the editor.',
           'If the project has a thumbnail, the card displays it. The card also shows the project name, or {untitledProject} when the name is empty.',
           'If the project has an attached audio file, the card shows the audio file name. The footer shows the last update date and time.',
+          'If the project was saved as a reusable layer template with {saveAsMyComposition}, the card also shows a {layerCompositionBadge} badge.',
         ],
       },
       {
@@ -689,8 +689,7 @@ const myProjectsGuideCopy = {
       {
         title: 'Loading more',
         body: [
-          'The page uses automatic loading when there are more projects than the first page can show. Scrolling near the end of the grid loads the next group.',
-          'During this background load the page shows {loading} near the end of the list.',
+          'The page uses automatic loading when there are more projects than the first page can show: scrolling near the end of the grid loads the next group.',
         ],
       },
     ],
@@ -700,7 +699,6 @@ const myProjectsGuideCopy = {
       {
         body: [
           '{myProjects} - страница аккаунта с сохраненными проектами. Она доступна после входа и открывается первой вкладкой в области приложения.',
-          'Страница загружает проекты порциями. Пока загружается первая порция, отображается {loading}; если загрузка не удалась, приложение показывает {projectLoadFailed}.',
         ],
       },
       {
@@ -716,6 +714,7 @@ const myProjectsGuideCopy = {
           'Каждый сохраненный проект отображается отдельной карточкой. Клик по карточке открывает этот проект в редакторе.',
           'Если у проекта есть миниатюра, карточка показывает ее. Также карточка показывает название проекта или {untitledProject}, если название пустое.',
           'Если к проекту привязан аудиофайл, карточка показывает имя этого файла. В нижней части отображаются дата и время последнего изменения.',
+          'Если проект сохранён как переиспользуемый шаблон слоёв через {saveAsMyComposition}, карточка также показывает бейдж {layerCompositionBadge}.',
         ],
       },
       {
@@ -736,8 +735,7 @@ const myProjectsGuideCopy = {
       {
         title: 'Подгрузка проектов',
         body: [
-          'Страница автоматически подгружает проекты, когда их больше, чем помещается в первую порцию. При прокрутке к концу сетки загружается следующая группа.',
-          'Во время такой фоновой загрузки внизу списка отображается {loading}.',
+          'Страница автоматически подгружает проекты, когда их больше, чем помещается на первую страницу: при прокрутке к концу сетки загружается следующая группа.',
         ],
       },
     ],
