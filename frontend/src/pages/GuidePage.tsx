@@ -1563,68 +1563,65 @@ const processingGuideCopy = {
     sections: [
       {
         body: [
-          'The processing chain is a reorderable sequence of buffer-in/buffer-out steps applied after a layer (or, at project scope, the whole composited scene) has already been drawn. Every step is optional: a fresh layer or project starts with an empty chain, and nothing runs until you add a step. The mechanic is identical at both scopes - {moduleChainAdd} opens a menu of the available step types, {moduleChainRemove} deletes a step, and any step can be dragged to change its position in the chain.',
-          'Order matters: each step receives the output of the step before it, so the same steps in a different order can produce a different result. For example, cropping before a 3D Warp trims a straight rectangle and then tilts it, while cropping after the Warp trims the already-tilted shape along straight screen-space edges. If you use both a manual Transform and an active Motion step, the result also depends on which one runs first - a manual offset can either stay fixed while Motion rotates the rest of the buffer around it, or move together with the rotation, depending on order.',
-          'Six step types are shared between the two scopes: {layerCrop}, {imagePulse}, {layerWarp}, {layerTransform}, {layerMotion}, and {layerPostFx}. A seventh type, {opacity}, is only offered inside individual layers - a project has no single buffer of its own to fade the way a layer does, so it never appears in the project-level chain.',
+          'The processing chain is a reorderable sequence of steps applied after a layer (or, at project scope, the whole composited scene) has already been drawn - each step redraws the picture and passes the result to the next step. Every step is optional: a fresh layer or project starts with an empty chain, and nothing runs until you add a step. The mechanic is identical at both scopes - {moduleChainAdd} opens a menu of the available step types, {moduleChainRemove} deletes a step, and any step can be dragged to change its position in the chain.',
+          'Order matters: each step works on the result of the step before it, so the same steps in a different order can produce a different result. For example, cropping before a 3D Warp trims a straight rectangle and then tilts it, while cropping after the Warp trims the already-tilted shape along straight screen-space edges. If you use both a manual Transform and an active Motion step, the result also depends on which one runs first - a manual offset can either stay fixed while Motion rotates the rest of the picture around it, or move together with the rotation, depending on order.',
+          'Six step types are shared between the two scopes: {layerCrop}, {imagePulse}, {layerWarp}, {layerTransform}, {layerMotion}, and {layerPostFx}. A seventh type, {opacity}, is available only inside individual layers (see below).',
         ],
       },
       {
         title: 'Crop',
         body: [
-          'Crop hides parts of the buffer from each edge without scaling or moving the rest of the content.',
+          'Crop hides parts of the picture from each edge without scaling or moving the rest of it.',
           '{cropLeft}, {cropRight}, {cropTop}, and {cropBottom} each trim from 0 to 99% of that side.',
-          'Crop has no invert or shape-mask option - it always trims straight edges from the four sides. For a shaped mask, use an {imageLayer}\'s clip-mask controls instead (see {layers}).',
+          'Crop always trims straight edges from the four sides. For a shaped mask, use an {imageLayer}\'s clip-mask controls instead (see {layers}).',
         ],
       },
       {
         titleKey: 'imagePulse',
         body: [
-          '{imagePulse} scales the whole buffer in and out around a pivot point, driven by the current audio level. {pulseIntensity} is its only field - it controls how strong the scale swing is; the louder the audio, the bigger the pulse.',
-          'The pivot is normally the center of the buffer, but if a Crop step ran earlier in the chain, {imagePulse} pulses around the center of the cropped rectangle instead of the full buffer - keep that in mind when combining Crop and Pulse.',
-          'This chain step is a general-purpose pulse, separate from the built-in audio pulse already available on shape, image, and text layers\' own generator parameters (for example {shapePulseMode} on a Shape layer). A shape layer\'s own pulse does not use this chain step at all, and the two can be combined at the same time.',
+          '{imagePulse} scales the whole picture in and out around a pivot point, driven by the current audio level. {pulseIntensity} is its only field - it controls how strong the scale swing is; the louder the audio, the bigger the pulse.',
+          'The pivot is normally the center of the picture, but if a Crop step ran earlier in the chain, {imagePulse} pulses around the center of the cropped rectangle instead - keep that in mind when combining Crop and Pulse.',
+          'This chain step is a general-purpose pulse, separate from the built-in audio pulse already available on shape, image, and text layers\' own generator parameters. A shape layer\'s own pulse works independently of this chain step, and the two can be combined at the same time.',
         ],
       },
       {
         titleKey: 'layerWarp',
         body: [
-          '{layerWarp} tilts or corner-pins the buffer in fake 3D. {warpMode} switches between two ways of describing the deformation: {warpModeTilt} and {warpModeCorners}.',
+          '{layerWarp} tilts or corner-pins the picture in fake 3D. {warpMode} switches between two ways of describing the deformation: {warpModeTilt} and {warpModeCorners}.',
           'In {warpModeTilt} mode, {warpYaw} and {warpPitch} rotate the plane around its vertical and horizontal axis, and {warpPerspective} controls how strong the resulting foreshortening looks - higher values exaggerate the 3D effect, 1x is a neutral amount.',
-          'In {warpModeCorners} mode, each of the four corners ({warpCornerTopLeft}, {warpCornerTopRight}, {warpCornerBottomRight}, {warpCornerBottomLeft}) can be dragged independently along X and Y, letting you pin the buffer to an arbitrary quadrilateral instead of a simple tilt.',
+          'In {warpModeCorners} mode, each of the four corners ({warpCornerTopLeft}, {warpCornerTopRight}, {warpCornerBottomRight}, {warpCornerBottomLeft}) can be dragged independently along X and Y, letting you pin the picture to an arbitrary quadrilateral instead of a simple tilt.',
           '{warpProjection} chooses the math used to fill the deformed shape: {warpProjectionPerspective} keeps straight lines straight, like a real 3D plane, while {warpProjectionBilinear} interpolates directly between the four corners and can bend straight lines - useful for softer, less physically literal distortions. {warpMesh} sets how many subdivisions the canvas-based approximation uses; higher values follow the chosen projection more precisely at some extra render cost.',
-          '{resetWarp} returns the step to a flat, undeformed state.',
         ],
       },
       {
         title: 'Transform',
         body: [
-          'Transform repositions the buffer as a rigid rectangle - it never bends or tilts it (use {layerWarp} for that). It is the exact same step whether it runs inside a layer ({layerTransform}) or at the project level ({projectTransform}).',
-          '{rotation} turns the buffer around its own center. {scale} resizes it uniformly, while {scaleX} and {scaleY} stretch one axis independently. {offsetX} and {offsetY} move it inside the frame. {mirrorX} and {mirrorY} flip it horizontally or vertically.',
-          'There is no anchor-point or skew control - rotation and scale always happen around the buffer\'s own center.',
+          'Transform repositions the picture as a rigid rectangle - it never bends or tilts it (use {layerWarp} for that). It is the exact same step whether it runs inside a layer ({layerTransform}) or at the project level ({projectTransform}).',
+          '{rotation} turns the picture around its own center. {scale} resizes it uniformly, while {scaleX} and {scaleY} stretch one axis independently. {offsetX} and {offsetY} move it inside the frame. {mirrorX} and {mirrorY} flip it horizontally or vertically.',
+          'Rotation and scale always happen around the picture\'s own center.',
         ],
       },
       {
         titleKey: 'layerMotion',
         body: [
           '{layerMotion} adds continuous, audio-independent animation - it keeps running the same way whether the track is loud, quiet, or paused. It packs four independent sub-behaviors that can be switched on together.',
-          '{layerSpin} rotates the buffer at a constant rate, set by {layerSpinSpeed} in degrees per second - negative values spin the other way.',
-          '{layerSwing} rocks the buffer back and forth like a pendulum. {layerSwingAmplitude} sets how far it swings in each direction, {layerSwingSpeed} sets how fast the swing repeats.',
-          '{layerSway} shifts the buffer from side to side instead of rotating it. {layerSwayAmplitudeX} and {layerSwayAmplitudeY} set how far it moves on each axis, {layerSwaySpeed} sets the speed, and {layerSwayPhase} offsets the vertical motion from the horizontal one so the buffer traces a loop instead of a straight line.',
+          '{layerSpin} rotates the picture at a constant rate, set by {layerSpinSpeed} in degrees per second - negative values spin the other way.',
+          '{layerSwing} rocks the picture back and forth like a pendulum. {layerSwingAmplitude} sets how far it swings in each direction, {layerSwingSpeed} sets how fast the swing repeats.',
+          '{layerSway} shifts the picture from side to side instead of rotating it. {layerSwayAmplitudeX} and {layerSwayAmplitudeY} set how far it moves on each axis, {layerSwaySpeed} sets the speed, and {layerSwayPhase} offsets the vertical motion from the horizontal one so the picture traces a loop instead of a straight line.',
           '{layerPanZoom} is a slow zoom with drift, similar to a documentary "Ken Burns" pan. {layerPanZoomZoomTo} sets how far in it zooms before looping back out, {layerPanZoomX} and {layerPanZoomY} bias the pan direction, and {layerPanZoomSpeed} sets how fast the whole cycle runs.',
-          'All four sub-behaviors can run at once - Spin plus Pan & Zoom, for example - and each keeps its own settings even while switched off, so turning one on and off does not lose its tuning.',
+          'All four sub-behaviors can run at once.',
         ],
       },
       {
         titleKey: 'layerPostFx',
         body: [
-          '{layerPostFx} applies two simple image filters after everything earlier in the chain has been drawn. {postFxBlur} softens the buffer with a Gaussian-style blur, in pixels. {postFxBrightness} scales the buffer\'s brightness - 100% is unchanged, lower values darken it, higher values brighten it and can clip to white.',
-          '{blendMode} is not part of this step. It is a separate, always-present control (see {layerAppearance} at the layer level) because it needs the shared canvas a layer is composited onto, which a buffer-in/buffer-out chain step cannot see.',
+          '{layerPostFx} applies two simple image filters after everything earlier in the chain has been drawn. {postFxBlur} softens the picture with a Gaussian-style blur, in pixels. {postFxBrightness} scales the picture\'s brightness - 100% is unchanged, lower values darken it, higher values brighten it and can clip to white.',
         ],
       },
       {
         titleKey: 'opacity',
         body: [
-          '{opacity} fades the whole buffer toward transparent, from 0 to 100%. It is the simplest step in the chain - one field, no sub-options.',
-          '{opacity} only exists inside individual layers. The project-level chain does not offer it, because the final composited scene has no single buffer of its own to fade - by the time everything is drawn together there is nothing left "behind" it to fade toward.',
+          '{opacity} fades the whole picture toward transparent, from 0 to 100%. {opacity} is available only inside individual layers.',
         ],
       },
     ],
@@ -1633,68 +1630,65 @@ const processingGuideCopy = {
     sections: [
       {
         body: [
-          'Цепочка обработки - это переставляемая последовательность шагов с буфером на входе и на выходе, которая применяется после того, как слой (или, на уровне проекта, вся итоговая сцена) уже отрисован. Каждый шаг опциональный: новый слой или проект начинается с пустой цепочки, и ничего не выполняется, пока вы не добавите шаг. Механизм одинаков на обоих уровнях - кнопка "{moduleChainAdd}" открывает меню доступных типов шагов, "{moduleChainRemove}" удаляет шаг, а любой шаг можно перетащить, чтобы изменить его позицию в цепочке.',
-          'Порядок имеет значение: каждый шаг получает на входе результат предыдущего, поэтому одни и те же шаги в разном порядке могут дать разный результат. Например, обрезка перед 3D-деформацией срезает прямой прямоугольник, а затем наклоняет его, а обрезка после деформации срезает уже наклоненную форму по прямым краям экрана. Если одновременно использовать ручной Трансформ и активное Движение, результат тоже зависит от их порядка - ручное смещение может либо оставаться на месте, пока Движение вращает весь остальной буфер вокруг него, либо двигаться вместе с вращением.',
-          'Шесть типов шагов общие для обоих уровней: {layerCrop}, {imagePulse}, {layerWarp}, {layerTransform}, {layerMotion} и {layerPostFx}. Седьмой тип, {opacity}, доступен только внутри отдельных слоев - у проекта нет единого собственного буфера, который можно было бы затухать, как у слоя, поэтому в цепочке уровня проекта его нет.',
+          'Цепочка обработки - это переставляемая последовательность шагов, которая применяется после того, как слой (или, на уровне проекта, вся итоговая сцена) уже отрисован - каждый шаг перерисовывает картинку и передает результат следующему шагу. Каждый шаг опциональный: новый слой или проект начинается с пустой цепочки, и ничего не выполняется, пока вы не добавите шаг. Механизм одинаков на обоих уровнях - кнопка "{moduleChainAdd}" открывает меню доступных типов шагов, "{moduleChainRemove}" удаляет шаг, а любой шаг можно перетащить, чтобы изменить его позицию в цепочке.',
+          'Порядок имеет значение: каждый шаг работает с результатом предыдущего, поэтому одни и те же шаги в разном порядке могут дать разный результат. Например, обрезка перед 3D-деформацией срезает прямой прямоугольник, а затем наклоняет его, а обрезка после деформации срезает уже наклоненную форму по прямым краям экрана. Если одновременно использовать ручной Трансформ и активное Движение, результат тоже зависит от их порядка - ручное смещение может либо оставаться на месте, пока Движение вращает остальную картинку вокруг него, либо двигаться вместе с вращением.',
+          'Шесть типов шагов общие для обоих уровней: {layerCrop}, {imagePulse}, {layerWarp}, {layerTransform}, {layerMotion} и {layerPostFx}. Седьмой тип, {opacity}, доступен только внутри отдельных слоев (см. ниже).',
         ],
       },
       {
         title: 'Обрезка',
         body: [
-          'Обрезка скрывает части буфера с каждого края, не масштабируя и не сдвигая остальное содержимое.',
+          'Обрезка скрывает части картинки с каждого края, не масштабируя и не сдвигая остальное содержимое.',
           '{cropLeft}, {cropRight}, {cropTop} и {cropBottom} обрезают от 0 до 99% с соответствующей стороны.',
-          'У обрезки нет инверсии или фигурной маски - она всегда срезает прямые края с четырех сторон. Маска произвольной формы доступна отдельно, у слоя типа "{imageLayer}" (см. {layers}), а не через обрезку.',
+          'Обрезка всегда срезает прямые края с четырех сторон. Маска произвольной формы доступна отдельно, у слоя типа "{imageLayer}" (см. {layers}).',
         ],
       },
       {
         titleKey: 'imagePulse',
         body: [
-          '{imagePulse} масштабирует весь буфер туда-обратно вокруг точки опоры в такт аудио. {pulseIntensity} - единственное поле шага: оно задает силу качания масштаба - чем громче звук, тем сильнее пульсация.',
-          'Точка опоры обычно находится в центре буфера, но если раньше в цепочке был шаг обрезки, {imagePulse} пульсирует вокруг центра обрезанного прямоугольника, а не всего буфера - это стоит учитывать, комбинируя обрезку и пульсацию.',
-          'Этот шаг цепочки - универсальная пульсация, отдельная от встроенной аудио-пульсации, которая уже есть у собственных параметров слоев фигур, изображений и текста (например, {shapePulseMode} у Shape layer). Собственная пульсация фигуры этот шаг цепочки вообще не использует, и оба механизма можно включить одновременно.',
+          '{imagePulse} масштабирует всю картинку туда-обратно вокруг точки опоры в такт аудио. {pulseIntensity} - единственное поле шага: оно задает силу качания масштаба - чем громче звук, тем сильнее пульсация.',
+          'Точка опоры обычно находится в центре картинки, но если раньше в цепочке был шаг обрезки, {imagePulse} пульсирует вокруг центра обрезанного прямоугольника - это стоит учитывать, комбинируя обрезку и пульсацию.',
+          'Этот шаг цепочки - универсальная пульсация, отдельная от встроенной аудио-пульсации, которая уже есть у собственных параметров слоев фигур, изображений и текста. Собственная пульсация фигуры работает независимо от этого шага цепочки, и оба механизма можно включить одновременно.',
         ],
       },
       {
         titleKey: 'layerWarp',
         body: [
-          '{layerWarp} наклоняет или закрепляет по углам буфер в псевдо-3D. {warpMode} переключает между двумя способами описания деформации: {warpModeTilt} и {warpModeCorners}.',
+          '{layerWarp} наклоняет или закрепляет по углам картинку в псевдо-3D. {warpMode} переключает между двумя способами описания деформации: {warpModeTilt} и {warpModeCorners}.',
           'В режиме {warpModeTilt} поля {warpYaw} и {warpPitch} поворачивают плоскость вокруг вертикальной и горизонтальной оси, а {warpPerspective} задает силу получающегося перспективного искажения - более высокие значения усиливают эффект 3D, 1× - нейтральное значение.',
-          'В режиме {warpModeCorners} каждый из четырех углов ({warpCornerTopLeft}, {warpCornerTopRight}, {warpCornerBottomRight}, {warpCornerBottomLeft}) можно независимо перетаскивать по X и Y, что позволяет закрепить буфер на произвольном четырехугольнике, а не только наклонить его.',
+          'В режиме {warpModeCorners} каждый из четырех углов ({warpCornerTopLeft}, {warpCornerTopRight}, {warpCornerBottomRight}, {warpCornerBottomLeft}) можно независимо перетаскивать по X и Y, что позволяет закрепить картинку на произвольном четырехугольнике, а не только наклонить ее.',
           '{warpProjection} выбирает математику заливки деформированной формы: {warpProjectionPerspective} сохраняет прямые линии прямыми, как настоящая 3D-плоскость, а {warpProjectionBilinear} интерполирует напрямую между четырьмя углами и может искривлять прямые линии - это удобно для более мягких, не строго физичных искажений. {warpMesh} задает число подразделений сетки, которую использует приближение на Canvas; более высокие значения точнее следуют выбранной проекции ценой небольшой дополнительной нагрузки на рендер.',
-          '{resetWarp} возвращает шаг в плоское, недеформированное состояние.',
         ],
       },
       {
         title: 'Трансформ',
         body: [
-          'Трансформ перемещает буфер как жесткий прямоугольник - он никогда не гнет и не наклоняет его (для этого используйте {layerWarp}). Это один и тот же шаг и внутри слоя ({layerTransform}), и на уровне проекта ({projectTransform}).',
-          '{rotation} поворачивает буфер вокруг его собственного центра. {scale} меняет размер равномерно, а {scaleX} и {scaleY} растягивают одну ось отдельно. {offsetX} и {offsetY} сдвигают буфер внутри кадра. {mirrorX} и {mirrorY} отражают его по горизонтали или вертикали.',
-          'Точки привязки или наклона (skew) нет - поворот и масштаб всегда происходят вокруг собственного центра буфера.',
+          'Трансформ перемещает картинку как жесткий прямоугольник - он никогда не гнет и не наклоняет ее (для этого используйте {layerWarp}). Это один и тот же шаг и внутри слоя ({layerTransform}), и на уровне проекта ({projectTransform}).',
+          '{rotation} поворачивает картинку вокруг ее собственного центра. {scale} меняет размер равномерно, а {scaleX} и {scaleY} растягивают одну ось отдельно. {offsetX} и {offsetY} сдвигают картинку внутри кадра. {mirrorX} и {mirrorY} отражают ее по горизонтали или вертикали.',
+          'Поворот и масштаб всегда происходят вокруг собственного центра картинки.',
         ],
       },
       {
         titleKey: 'layerMotion',
         body: [
           '{layerMotion} добавляет постоянную анимацию, не зависящую от аудио - она работает одинаково независимо от того, громкий трек, тихий или на паузе. Шаг объединяет четыре независимых поведения, которые можно включать вместе.',
-          '{layerSpin} вращает буфер с постоянной скоростью, заданной полем {layerSpinSpeed} в градусах в секунду - отрицательные значения вращают в другую сторону.',
-          '{layerSwing} раскачивает буфер вперед-назад, как маятник. {layerSwingAmplitude} задает размах качания в каждую сторону, {layerSwingSpeed} - скорость повторения качания.',
-          '{layerSway} сдвигает буфер из стороны в сторону вместо вращения. {layerSwayAmplitudeX} и {layerSwayAmplitudeY} задают размах по каждой оси, {layerSwaySpeed} - скорость, а {layerSwayPhase} сдвигает вертикальное движение относительно горизонтального, чтобы буфер описывал петлю, а не прямую линию.',
+          '{layerSpin} вращает картинку с постоянной скоростью, заданной полем {layerSpinSpeed} в градусах в секунду - отрицательные значения вращают в другую сторону.',
+          '{layerSwing} раскачивает картинку вперед-назад, как маятник. {layerSwingAmplitude} задает размах качания в каждую сторону, {layerSwingSpeed} - скорость повторения качания.',
+          '{layerSway} сдвигает картинку из стороны в сторону вместо вращения. {layerSwayAmplitudeX} и {layerSwayAmplitudeY} задают размах по каждой оси, {layerSwaySpeed} - скорость, а {layerSwayPhase} сдвигает вертикальное движение относительно горизонтального, чтобы картинка описывала петлю, а не прямую линию.',
           '{layerPanZoom} - это медленный зум со сдвигом, похожий на панораму "Кен Бернс" в документалках. {layerPanZoomZoomTo} задает, насколько сильно приближение заходит перед возвратом обратно, {layerPanZoomX} и {layerPanZoomY} смещают направление панорамирования, а {layerPanZoomSpeed} задает скорость всего цикла.',
-          'Все четыре поведения можно включить одновременно - например, Вращение и Панораму и зум - и каждое сохраняет свои настройки даже выключенным, поэтому включение и выключение не сбрасывает настройку.',
+          'Все четыре поведения можно включить одновременно.',
         ],
       },
       {
         titleKey: 'layerPostFx',
         body: [
-          '{layerPostFx} применяет два простых фильтра изображения после того, как все предыдущие шаги цепочки уже отрисованы. {postFxBlur} смягчает буфер гауссовым размытием, в пикселях. {postFxBrightness} масштабирует яркость буфера - 100% без изменений, более низкие значения затемняют, более высокие - осветляют и могут обрезаться в белый.',
-          '{blendMode} не входит в этот шаг. Это отдельный, всегда присутствующий элемент управления (см. {layerAppearance} на уровне слоя), потому что ему нужен общий холст, на который композитится слой, а шаг цепочки с буфером на входе и выходе его не видит.',
+          '{layerPostFx} применяет два простых фильтра изображения после того, как все предыдущие шаги цепочки уже отрисованы. {postFxBlur} смягчает картинку гауссовым размытием, в пикселях. {postFxBrightness} масштабирует яркость картинки - 100% без изменений, более низкие значения затемняют, более высокие - осветляют и могут обрезаться в белый.',
         ],
       },
       {
         titleKey: 'opacity',
         body: [
-          '{opacity} затухает весь буфер в прозрачность, от 0 до 100%. Это самый простой шаг цепочки - одно поле, без дополнительных настроек.',
-          '{opacity} существует только внутри отдельных слоев. На уровне проекта этого шага нет, потому что у итоговой скомпонованной сцены нет единого собственного буфера, который можно было бы затухать - к моменту, когда все уже отрисовано вместе, "позади" уже нечего затухать.',
+          '{opacity} затухает всю картинку в прозрачность, от 0 до 100%. {opacity} доступен только внутри отдельных слоев.',
         ],
       },
     ],
