@@ -651,7 +651,6 @@ const myProjectsGuideCopy = {
   en: {
     sections: [
       {
-        titleKey: 'myProjects',
         body: [
           '{myProjects} is the account page with saved projects. It is available only after login and opens as the first tab in the app area.',
           'The page loads projects in pages. While the first page is loading, it shows {loading}; if loading fails, the app shows {projectLoadFailed}.',
@@ -699,7 +698,6 @@ const myProjectsGuideCopy = {
   ru: {
     sections: [
       {
-        titleKey: 'myProjects',
         body: [
           '{myProjects} - страница аккаунта с сохраненными проектами. Она доступна после входа и открывается первой вкладкой в области приложения.',
           'Страница загружает проекты порциями. Пока загружается первая порция, отображается {loading}; если загрузка не удалась, приложение показывает {projectLoadFailed}.',
