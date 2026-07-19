@@ -1034,6 +1034,7 @@ const authGuideCopy = {
             text: '{tabProfile} is opened from {accountSettings} in the account menu. It contains account state, security settings, storage information, legal links, data export, and account deletion.',
             screenshots: [
               guideScreenshot('account/profile.png', {
+                width: 700,
                 alt: 'Profile tab overview',
                 caption: 'Profile tab with security settings, storage, and legal links',
               }),
@@ -1188,6 +1189,7 @@ const authGuideCopy = {
             text: '{tabProfile} открывается через {accountSettings} в меню аккаунта. Здесь находятся состояние аккаунта, настройки безопасности, информация о хранилище, юридические ссылки, экспорт данных и удаление аккаунта.',
             screenshots: [
               guideScreenshot('account/profile.png', {
+                width: 700,
                 alt: 'Обзор вкладки профиля',
                 caption: 'Профиль с настройками безопасности, хранилищем и юридическими ссылками',
               }),
@@ -1563,7 +1565,16 @@ const processingGuideCopy = {
     sections: [
       {
         body: [
-          'The processing chain is a reorderable sequence of steps applied after a layer (or, at project scope, the whole composited scene) has already been drawn - each step redraws the picture and passes the result to the next step. Every step is optional: a fresh layer or project starts with an empty chain, and nothing runs until you add a step. The mechanic is identical at both scopes - {moduleChainAdd} opens a menu of the available step types, {moduleChainRemove} deletes a step, and any step can be dragged to change its position in the chain.',
+          {
+            text: 'The processing chain is a reorderable sequence of steps applied after a layer (or, at project scope, the whole composited scene) has already been drawn - each step redraws the picture and passes the result to the next step. Every step is optional: a fresh layer or project starts with an empty chain, and nothing runs until you add a step. The mechanic is identical at both scopes - {moduleChainAdd} opens a menu of the available step types, {moduleChainRemove} deletes a step, and any step can be dragged to change its position in the chain.',
+            screenshots: [
+              guideScreenshot('processing/overview.png', {
+                width: 286,
+                alt: 'A layer\'s processing chain with all seven step types added',
+                caption: 'A processing chain with every step type added and collapsed.',
+              }),
+            ],
+          },
           'Order matters: each step works on the result of the step before it, so the same steps in a different order can produce a different result. For example, cropping before a 3D Warp trims a straight rectangle and then tilts it, while cropping after the Warp trims the already-tilted shape along straight screen-space edges. If you use both a manual Transform and an active Motion step, the result also depends on which one runs first - a manual offset can either stay fixed while Motion rotates the rest of the picture around it, or move together with the rotation, depending on order.',
           'Six step types are shared between the two scopes: {layerCrop}, {imagePulse}, {layerWarp}, {layerTransform}, {layerMotion}, and {layerPostFx}. A seventh type, {opacity}, is available only inside individual layers (see below).',
         ],
@@ -1571,7 +1582,16 @@ const processingGuideCopy = {
       {
         title: 'Crop',
         body: [
-          'Crop hides parts of the picture from each edge without scaling or moving the rest of it.',
+          {
+            text: 'Crop hides parts of the picture from each edge without scaling or moving the rest of it.',
+            screenshots: [
+              guideScreenshot('processing/crop.png', {
+                width: 286,
+                alt: 'Crop step with left, right, top, and bottom fields',
+                caption: 'Crop trims each of the four edges independently.',
+              }),
+            ],
+          },
           '{cropLeft}, {cropRight}, {cropTop}, and {cropBottom} each trim from 0 to 99% of that side.',
           'Crop always trims straight edges from the four sides. For a shaped mask, use an {imageLayer}\'s clip-mask controls instead (see {layers}).',
         ],
@@ -1579,7 +1599,16 @@ const processingGuideCopy = {
       {
         titleKey: 'imagePulse',
         body: [
-          '{imagePulse} scales the whole picture in and out around a pivot point, driven by the current audio level. {pulseIntensity} is its only field - it controls how strong the scale swing is; the louder the audio, the bigger the pulse.',
+          {
+            text: '{imagePulse} scales the whole picture in and out around a pivot point, driven by the current audio level. {pulseIntensity} is its only field - it controls how strong the scale swing is; the louder the audio, the bigger the pulse.',
+            screenshots: [
+              guideScreenshot('processing/pulse.png', {
+                width: 286,
+                alt: 'Pulse step with its Pulse Intensity field',
+                caption: 'Pulse has a single field: how strong the audio-driven scale swing is.',
+              }),
+            ],
+          },
           'The pivot is normally the center of the picture, but if a Crop step ran earlier in the chain, {imagePulse} pulses around the center of the cropped rectangle instead - keep that in mind when combining Crop and Pulse.',
           'This chain step is a general-purpose pulse, separate from the built-in audio pulse already available on shape, image, and text layers\' own generator parameters. A shape layer\'s own pulse works independently of this chain step, and the two can be combined at the same time.',
         ],
@@ -1587,7 +1616,16 @@ const processingGuideCopy = {
       {
         titleKey: 'layerWarp',
         body: [
-          '{layerWarp} tilts or corner-pins the picture in fake 3D. {warpMode} switches between two ways of describing the deformation: {warpModeTilt} and {warpModeCorners}.',
+          {
+            text: '{layerWarp} tilts or corner-pins the picture in fake 3D. {warpMode} switches between two ways of describing the deformation: {warpModeTilt} and {warpModeCorners}.',
+            screenshots: [
+              guideScreenshot('processing/warp.png', {
+                width: 286,
+                alt: '3D Warp step in Tilt mode with Yaw, Pitch, Perspective, Projection, and Mesh fields',
+                caption: '3D Warp in Tilt mode.',
+              }),
+            ],
+          },
           'In {warpModeTilt} mode, {warpYaw} and {warpPitch} rotate the plane around its vertical and horizontal axis, and {warpPerspective} controls how strong the resulting foreshortening looks - higher values exaggerate the 3D effect, 1x is a neutral amount.',
           'In {warpModeCorners} mode, each of the four corners ({warpCornerTopLeft}, {warpCornerTopRight}, {warpCornerBottomRight}, {warpCornerBottomLeft}) can be dragged independently along X and Y, letting you pin the picture to an arbitrary quadrilateral instead of a simple tilt.',
           '{warpProjection} chooses the math used to fill the deformed shape: {warpProjectionPerspective} keeps straight lines straight, like a real 3D plane, while {warpProjectionBilinear} interpolates directly between the four corners and can bend straight lines - useful for softer, less physically literal distortions. {warpMesh} sets how many subdivisions the canvas-based approximation uses; higher values follow the chosen projection more precisely at some extra render cost.',
@@ -1596,7 +1634,16 @@ const processingGuideCopy = {
       {
         title: 'Transform',
         body: [
-          'Transform repositions the picture as a rigid rectangle - it never bends or tilts it (use {layerWarp} for that). It is the exact same step whether it runs inside a layer ({layerTransform}) or at the project level ({projectTransform}).',
+          {
+            text: 'Transform repositions the picture as a rigid rectangle - it never bends or tilts it (use {layerWarp} for that). It is the exact same step whether it runs inside a layer ({layerTransform}) or at the project level ({projectTransform}).',
+            screenshots: [
+              guideScreenshot('processing/transform.png', {
+                width: 286,
+                alt: 'Transform step with Rotation, Scale, Scale X, Scale Y, Offset X, Offset Y, and mirror buttons',
+                caption: 'Transform moves the picture as a rigid rectangle.',
+              }),
+            ],
+          },
           '{rotation} turns the picture around its own center. {scale} resizes it uniformly, while {scaleX} and {scaleY} stretch one axis independently. {offsetX} and {offsetY} move it inside the frame. {mirrorX} and {mirrorY} flip it horizontally or vertically.',
           'Rotation and scale always happen around the picture\'s own center.',
         ],
@@ -1604,7 +1651,16 @@ const processingGuideCopy = {
       {
         titleKey: 'layerMotion',
         body: [
-          '{layerMotion} adds continuous, audio-independent animation - it keeps running the same way whether the track is loud, quiet, or paused. It packs four independent sub-behaviors that can be switched on together.',
+          {
+            text: '{layerMotion} adds continuous, audio-independent animation - it keeps running the same way whether the track is loud, quiet, or paused. It packs four independent sub-behaviors that can be switched on together.',
+            screenshots: [
+              guideScreenshot('processing/motion.png', {
+                width: 286,
+                alt: 'Motion step with Spin enabled, showing its Spin speed field, and the Swing, Sway, and Pan & Zoom toggles',
+                caption: 'Motion with Spin switched on - each sub-behavior reveals its own fields once enabled.',
+              }),
+            ],
+          },
           '{layerSpin} rotates the picture at a constant rate, set by {layerSpinSpeed} in degrees per second - negative values spin the other way.',
           '{layerSwing} rocks the picture back and forth like a pendulum. {layerSwingAmplitude} sets how far it swings in each direction, {layerSwingSpeed} sets how fast the swing repeats.',
           '{layerSway} shifts the picture from side to side instead of rotating it. {layerSwayAmplitudeX} and {layerSwayAmplitudeY} set how far it moves on each axis, {layerSwaySpeed} sets the speed, and {layerSwayPhase} offsets the vertical motion from the horizontal one so the picture traces a loop instead of a straight line.',
@@ -1615,13 +1671,31 @@ const processingGuideCopy = {
       {
         titleKey: 'layerPostFx',
         body: [
-          '{layerPostFx} applies two simple image filters after everything earlier in the chain has been drawn. {postFxBlur} softens the picture with a Gaussian-style blur, in pixels. {postFxBrightness} scales the picture\'s brightness - 100% is unchanged, lower values darken it, higher values brighten it and can clip to white.',
+          {
+            text: '{layerPostFx} applies two simple image filters after everything earlier in the chain has been drawn. {postFxBlur} softens the picture with a Gaussian-style blur, in pixels. {postFxBrightness} scales the picture\'s brightness - 100% is unchanged, lower values darken it, higher values brighten it and can clip to white.',
+            screenshots: [
+              guideScreenshot('processing/postfx.png', {
+                width: 286,
+                alt: 'Post FX step with Blur and Brightness fields',
+                caption: 'Post FX: blur and brightness, applied last.',
+              }),
+            ],
+          },
         ],
       },
       {
         titleKey: 'opacity',
         body: [
-          '{opacity} fades the whole picture toward transparent, from 0 to 100%. {opacity} is available only inside individual layers.',
+          {
+            text: '{opacity} fades the whole picture toward transparent, from 0 to 100%. {opacity} is available only inside individual layers.',
+            screenshots: [
+              guideScreenshot('processing/opacity.png', {
+                width: 286,
+                alt: 'Opacity step with its single Opacity field',
+                caption: 'Opacity fades the layer\'s own picture - only available inside individual layers.',
+              }),
+            ],
+          },
         ],
       },
     ],
@@ -1630,7 +1704,16 @@ const processingGuideCopy = {
     sections: [
       {
         body: [
-          'Цепочка обработки - это переставляемая последовательность шагов, которая применяется после того, как слой (или, на уровне проекта, вся итоговая сцена) уже отрисован - каждый шаг перерисовывает картинку и передает результат следующему шагу. Каждый шаг опциональный: новый слой или проект начинается с пустой цепочки, и ничего не выполняется, пока вы не добавите шаг. Механизм одинаков на обоих уровнях - кнопка "{moduleChainAdd}" открывает меню доступных типов шагов, "{moduleChainRemove}" удаляет шаг, а любой шаг можно перетащить, чтобы изменить его позицию в цепочке.',
+          {
+            text: 'Цепочка обработки - это переставляемая последовательность шагов, которая применяется после того, как слой (или, на уровне проекта, вся итоговая сцена) уже отрисован - каждый шаг перерисовывает картинку и передает результат следующему шагу. Каждый шаг опциональный: новый слой или проект начинается с пустой цепочки, и ничего не выполняется, пока вы не добавите шаг. Механизм одинаков на обоих уровнях - кнопка "{moduleChainAdd}" открывает меню доступных типов шагов, "{moduleChainRemove}" удаляет шаг, а любой шаг можно перетащить, чтобы изменить его позицию в цепочке.',
+            screenshots: [
+              guideScreenshot('processing/overview.png', {
+                width: 286,
+                alt: 'Цепочка обработки слоя со всеми семью добавленными шагами',
+                caption: 'Цепочка обработки со всеми типами шагов, добавленными и свернутыми.',
+              }),
+            ],
+          },
           'Порядок имеет значение: каждый шаг работает с результатом предыдущего, поэтому одни и те же шаги в разном порядке могут дать разный результат. Например, обрезка перед 3D-деформацией срезает прямой прямоугольник, а затем наклоняет его, а обрезка после деформации срезает уже наклоненную форму по прямым краям экрана. Если одновременно использовать ручной Трансформ и активное Движение, результат тоже зависит от их порядка - ручное смещение может либо оставаться на месте, пока Движение вращает остальную картинку вокруг него, либо двигаться вместе с вращением.',
           'Шесть типов шагов общие для обоих уровней: {layerCrop}, {imagePulse}, {layerWarp}, {layerTransform}, {layerMotion} и {layerPostFx}. Седьмой тип, {opacity}, доступен только внутри отдельных слоев (см. ниже).',
         ],
@@ -1638,7 +1721,16 @@ const processingGuideCopy = {
       {
         title: 'Обрезка',
         body: [
-          'Обрезка скрывает части картинки с каждого края, не масштабируя и не сдвигая остальное содержимое.',
+          {
+            text: 'Обрезка скрывает части картинки с каждого края, не масштабируя и не сдвигая остальное содержимое.',
+            screenshots: [
+              guideScreenshot('processing/crop.png', {
+                width: 286,
+                alt: 'Шаг Обрезка с полями слева, справа, сверху и снизу',
+                caption: 'Обрезка независимо срезает каждую из четырех сторон.',
+              }),
+            ],
+          },
           '{cropLeft}, {cropRight}, {cropTop} и {cropBottom} обрезают от 0 до 99% с соответствующей стороны.',
           'Обрезка всегда срезает прямые края с четырех сторон. Маска произвольной формы доступна отдельно, у слоя типа "{imageLayer}" (см. {layers}).',
         ],
@@ -1646,7 +1738,16 @@ const processingGuideCopy = {
       {
         titleKey: 'imagePulse',
         body: [
-          '{imagePulse} масштабирует всю картинку туда-обратно вокруг точки опоры в такт аудио. {pulseIntensity} - единственное поле шага: оно задает силу качания масштаба - чем громче звук, тем сильнее пульсация.',
+          {
+            text: '{imagePulse} масштабирует всю картинку туда-обратно вокруг точки опоры в такт аудио. {pulseIntensity} - единственное поле шага: оно задает силу качания масштаба - чем громче звук, тем сильнее пульсация.',
+            screenshots: [
+              guideScreenshot('processing/pulse.png', {
+                width: 286,
+                alt: 'Шаг Пульсация с полем Сила пульсации',
+                caption: 'У Пульсации одно поле - сила аудио-качания масштаба.',
+              }),
+            ],
+          },
           'Точка опоры обычно находится в центре картинки, но если раньше в цепочке был шаг обрезки, {imagePulse} пульсирует вокруг центра обрезанного прямоугольника - это стоит учитывать, комбинируя обрезку и пульсацию.',
           'Этот шаг цепочки - универсальная пульсация, отдельная от встроенной аудио-пульсации, которая уже есть у собственных параметров слоев фигур, изображений и текста. Собственная пульсация фигуры работает независимо от этого шага цепочки, и оба механизма можно включить одновременно.',
         ],
@@ -1654,7 +1755,16 @@ const processingGuideCopy = {
       {
         titleKey: 'layerWarp',
         body: [
-          '{layerWarp} наклоняет или закрепляет по углам картинку в псевдо-3D. {warpMode} переключает между двумя способами описания деформации: {warpModeTilt} и {warpModeCorners}.',
+          {
+            text: '{layerWarp} наклоняет или закрепляет по углам картинку в псевдо-3D. {warpMode} переключает между двумя способами описания деформации: {warpModeTilt} и {warpModeCorners}.',
+            screenshots: [
+              guideScreenshot('processing/warp.png', {
+                width: 286,
+                alt: 'Шаг 3D-деформация в режиме Наклон с полями Поворот Y, Поворот X, Перспектива, Проекция и Сетка',
+                caption: '3D-деформация в режиме Наклон.',
+              }),
+            ],
+          },
           'В режиме {warpModeTilt} поля {warpYaw} и {warpPitch} поворачивают плоскость вокруг вертикальной и горизонтальной оси, а {warpPerspective} задает силу получающегося перспективного искажения - более высокие значения усиливают эффект 3D, 1× - нейтральное значение.',
           'В режиме {warpModeCorners} каждый из четырех углов ({warpCornerTopLeft}, {warpCornerTopRight}, {warpCornerBottomRight}, {warpCornerBottomLeft}) можно независимо перетаскивать по X и Y, что позволяет закрепить картинку на произвольном четырехугольнике, а не только наклонить ее.',
           '{warpProjection} выбирает математику заливки деформированной формы: {warpProjectionPerspective} сохраняет прямые линии прямыми, как настоящая 3D-плоскость, а {warpProjectionBilinear} интерполирует напрямую между четырьмя углами и может искривлять прямые линии - это удобно для более мягких, не строго физичных искажений. {warpMesh} задает число подразделений сетки, которую использует приближение на Canvas; более высокие значения точнее следуют выбранной проекции ценой небольшой дополнительной нагрузки на рендер.',
@@ -1663,7 +1773,16 @@ const processingGuideCopy = {
       {
         title: 'Трансформ',
         body: [
-          'Трансформ перемещает картинку как жесткий прямоугольник - он никогда не гнет и не наклоняет ее (для этого используйте {layerWarp}). Это один и тот же шаг и внутри слоя ({layerTransform}), и на уровне проекта ({projectTransform}).',
+          {
+            text: 'Трансформ перемещает картинку как жесткий прямоугольник - он никогда не гнет и не наклоняет ее (для этого используйте {layerWarp}). Это один и тот же шаг и внутри слоя ({layerTransform}), и на уровне проекта ({projectTransform}).',
+            screenshots: [
+              guideScreenshot('processing/transform.png', {
+                width: 286,
+                alt: 'Шаг Трансформ с полями Вращение, Масштаб, Масштаб X, Масштаб Y, Смещение X, Смещение Y и кнопками отражения',
+                caption: 'Трансформ перемещает картинку как жесткий прямоугольник.',
+              }),
+            ],
+          },
           '{rotation} поворачивает картинку вокруг ее собственного центра. {scale} меняет размер равномерно, а {scaleX} и {scaleY} растягивают одну ось отдельно. {offsetX} и {offsetY} сдвигают картинку внутри кадра. {mirrorX} и {mirrorY} отражают ее по горизонтали или вертикали.',
           'Поворот и масштаб всегда происходят вокруг собственного центра картинки.',
         ],
@@ -1671,7 +1790,16 @@ const processingGuideCopy = {
       {
         titleKey: 'layerMotion',
         body: [
-          '{layerMotion} добавляет постоянную анимацию, не зависящую от аудио - она работает одинаково независимо от того, громкий трек, тихий или на паузе. Шаг объединяет четыре независимых поведения, которые можно включать вместе.',
+          {
+            text: '{layerMotion} добавляет постоянную анимацию, не зависящую от аудио - она работает одинаково независимо от того, громкий трек, тихий или на паузе. Шаг объединяет четыре независимых поведения, которые можно включать вместе.',
+            screenshots: [
+              guideScreenshot('processing/motion.png', {
+                width: 286,
+                alt: 'Шаг Движение с включенным Вращением, его полем скорости и переключателями Маятник, Покачивание и Панорама и зум',
+                caption: 'Движение с включенным Вращением - каждое поведение показывает свои поля только после включения.',
+              }),
+            ],
+          },
           '{layerSpin} вращает картинку с постоянной скоростью, заданной полем {layerSpinSpeed} в градусах в секунду - отрицательные значения вращают в другую сторону.',
           '{layerSwing} раскачивает картинку вперед-назад, как маятник. {layerSwingAmplitude} задает размах качания в каждую сторону, {layerSwingSpeed} - скорость повторения качания.',
           '{layerSway} сдвигает картинку из стороны в сторону вместо вращения. {layerSwayAmplitudeX} и {layerSwayAmplitudeY} задают размах по каждой оси, {layerSwaySpeed} - скорость, а {layerSwayPhase} сдвигает вертикальное движение относительно горизонтального, чтобы картинка описывала петлю, а не прямую линию.',
@@ -1682,13 +1810,31 @@ const processingGuideCopy = {
       {
         titleKey: 'layerPostFx',
         body: [
-          '{layerPostFx} применяет два простых фильтра изображения после того, как все предыдущие шаги цепочки уже отрисованы. {postFxBlur} смягчает картинку гауссовым размытием, в пикселях. {postFxBrightness} масштабирует яркость картинки - 100% без изменений, более низкие значения затемняют, более высокие - осветляют и могут обрезаться в белый.',
+          {
+            text: '{layerPostFx} применяет два простых фильтра изображения после того, как все предыдущие шаги цепочки уже отрисованы. {postFxBlur} смягчает картинку гауссовым размытием, в пикселях. {postFxBrightness} масштабирует яркость картинки - 100% без изменений, более низкие значения затемняют, более высокие - осветляют и могут обрезаться в белый.',
+            screenshots: [
+              guideScreenshot('processing/postfx.png', {
+                width: 286,
+                alt: 'Шаг Пост-эффекты с полями Размытие и Яркость',
+                caption: 'Пост-эффекты: размытие и яркость, применяются последними.',
+              }),
+            ],
+          },
         ],
       },
       {
         titleKey: 'opacity',
         body: [
-          '{opacity} затухает всю картинку в прозрачность, от 0 до 100%. {opacity} доступен только внутри отдельных слоев.',
+          {
+            text: '{opacity} затухает всю картинку в прозрачность, от 0 до 100%. {opacity} доступен только внутри отдельных слоев.',
+            screenshots: [
+              guideScreenshot('processing/opacity.png', {
+                width: 286,
+                alt: 'Шаг Непрозрачность с единственным полем Непрозрачность',
+                caption: 'Непрозрачность затухает собственную картинку слоя - доступна только внутри отдельных слоев.',
+              }),
+            ],
+          },
         ],
       },
     ],
