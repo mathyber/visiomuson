@@ -34,9 +34,15 @@ type GuideScreenshot = {
   fullWidth?: boolean;
 };
 
+type GuideVideo = {
+  url: string;
+  title?: string;
+};
+
 type GuideParagraph = string | {
   text: string;
   screenshots?: readonly GuideScreenshot[];
+  video?: GuideVideo;
 };
 
 type ProjectGuideSection = {
@@ -51,6 +57,14 @@ type ProjectGuideSection = {
 export function guideScreenshot(src: string, options: Omit<GuideScreenshot, 'src'> = {}): GuideScreenshot {
   return {
     src,
+    ...options,
+  };
+}
+
+// Accepts a normal YouTube URL (youtu.be/... or youtube.com/watch?v=...); rendered as a responsive embed.
+export function guideVideo(url: string, options: Omit<GuideVideo, 'url'> = {}): GuideVideo {
+  return {
+    url,
     ...options,
   };
 }
@@ -131,7 +145,10 @@ const gettingStartedGuideCopy = {
       {
         title: 'First project',
         body: [
-          'After clicking {newProject} you see the project editor: the left panel holds project-wide settings ({sectionSource}, audio analysis, project settings, processing chain), the right panel holds layer settings. A new project starts with one default {spectrumLayer} layer - click its thumbnail below the layer list to replace it, or delete it.',
+          {
+            text: 'After clicking {newProject} you see the project editor: the left panel holds project-wide settings ({sectionSource}, audio analysis, project settings, processing chain), the right panel holds layer settings. A new project starts with one default {spectrumLayer} layer - click its thumbnail below the layer list to replace it, or delete it.',
+            video: guideVideo('https://youtu.be/8HRHQ5KAM5w'),
+          },
           'Press {play} to see the visualization react to the demo audio. Pick your own audio source in {sectionSource} on the left. When using an audio file, turning on {loop} while building the project is recommended.',
           'Add layers with the buttons to the right of the {layers} title. Try {addVisualLayer} and choose {waveform}. You will see a simple wave effect - try changing "Line width" in {effectParameters}. Try changing a color in {layerAppearance}: {addColor} a new one, then {removeColor} an existing one.',
           'Below that is {layerProcessorChain}: hover the {moduleChainAdd} button and pick {layerCrop} from the dropdown. Crop the layer with the sliders, or directly on the preview using the white crop handles.',
@@ -199,7 +216,10 @@ const gettingStartedGuideCopy = {
       {
         title: 'Первый проект',
         body: [
-          'После нажатия на {newProject} вы увидите редактор проекта: слева - настройка всего проекта ({sectionSource}, аудиоанализ, настройки проекта, цепочка обработки), справа - настройка слоев. Новый проект начинается с одного слоя {spectrumLayer} по умолчанию - его можно заменить, кликнув на миниатюру ниже списка слоев, или удалить.',
+          {
+            text: 'После нажатия на {newProject} вы увидите редактор проекта: слева - настройка всего проекта ({sectionSource}, аудиоанализ, настройки проекта, цепочка обработки), справа - настройка слоев. Новый проект начинается с одного слоя {spectrumLayer} по умолчанию - его можно заменить, кликнув на миниатюру ниже списка слоев, или удалить.',
+            video: guideVideo('https://youtu.be/8HRHQ5KAM5w'),
+          },
           'Нажмите {play} - вы увидите визуализацию под демо-аудио. Выбрать свой источник звука можно в блоке {sectionSource} слева. При выборе аудиофайла рекомендуем включить {loop} во время создания проекта.',
           'Добавьте слои - кнопки добавления разных типов слоев находятся справа от названия блока {layers}. Попробуйте нажать {addVisualLayer} и выберите {waveform}. Вы увидите простой эффект в виде волны - попробуйте изменить "Толщина линии" в блоке {effectParameters}. Попробуйте изменить цвет в разделе {layerAppearance}: {addColor}, затем {removeColor} существующий.',
           'Внизу вы увидите блок {layerProcessorChain}: наведите на кнопку {moduleChainAdd} и в выпадающем списке выберите {layerCrop}. Обрежьте слой с помощью ползунков или прямо на превью с помощью белых маркеров обрезки.',
@@ -1932,6 +1952,24 @@ function guideCssSize(value: number | string | undefined): string | undefined {
   return typeof value === 'number' ? `${value}px` : value;
 }
 
+function resolveGuideVideoEmbedSrc(url: string): string | null {
+  let videoId: string | null = null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname === 'youtu.be') {
+      videoId = parsed.pathname.slice(1);
+    } else if (parsed.hostname.endsWith('youtube.com')) {
+      videoId = parsed.pathname.startsWith('/embed/')
+        ? parsed.pathname.slice('/embed/'.length)
+        : parsed.searchParams.get('v');
+    }
+  } catch {
+    return null;
+  }
+  if (!videoId) return null;
+  return `https://www.youtube.com/embed/${videoId}`;
+}
+
 function buildGuideLabels(t: (key: TranslationKey) => string): Partial<Record<LabelToken, string>> {
   const labels: Partial<Record<LabelToken, string>> = {};
   const sectionGroups = [
@@ -1996,9 +2034,22 @@ function GuideDocContent({
               {section.body.map((item, paragraphIndex) => {
                 const paragraph = typeof item === 'string' ? item : item.text;
                 const screenshots = typeof item === 'string' ? [] : (item.screenshots ?? []);
+                const video = typeof item === 'string' ? undefined : item.video;
+                const videoSrc = video ? resolveGuideVideoEmbedSrc(video.url) : null;
                 return (
                   <div key={`${paragraph}-${paragraphIndex}`} className="guide-doc-block">
                     <p>{renderGuideText(paragraph, labels, paletteNames)}</p>
+                    {videoSrc ? (
+                      <div className="guide-video">
+                        <iframe
+                          src={videoSrc}
+                          title={video?.title ? formatGuideParagraph(video.title, labels, paletteNames) : 'Video'}
+                          loading="lazy"
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                          allowFullScreen
+                        />
+                      </div>
+                    ) : null}
                     {screenshots.length > 0 ? (
                       <div className="guide-screenshots">
                         {screenshots.map((screenshot, screenshotIndex) => {
