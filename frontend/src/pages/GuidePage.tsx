@@ -128,6 +128,19 @@ const gettingStartedGuideCopy = {
           'Video is rendered locally in the browser (WebCodecs), without uploading anything to a server. Chromium-based browsers are recommended for speed and reliability.',
         ],
       },
+      {
+        title: 'First project',
+        body: [
+          'After clicking {newProject} you see the project editor: the left panel holds project-wide settings ({sectionSource}, audio analysis, project settings, processing chain), the right panel holds layer settings. A new project starts with one default {spectrumLayer} layer - click its thumbnail below the layer list to replace it, or delete it.',
+          'Press {play} to see the visualization react to the demo audio. Pick your own audio source in {sectionSource} on the left. When using an audio file, turning on {loop} while building the project is recommended.',
+          'Add layers with the buttons to the right of the {layers} title. Try {addVisualLayer} and choose {waveform}. You will see a simple wave effect - try changing "Line width" in {effectParameters}. Try changing a color in {layerAppearance}: {addColor} a new one, then {removeColor} an existing one.',
+          'Below that is {layerProcessorChain}: hover the {moduleChainAdd} button and pick {layerCrop} from the dropdown. Crop the layer with the sliders, or directly on the preview using the white crop handles.',
+          'Add {layerTransform} and try rotating it with the {rotation} slider. Then try swapping the order of {layerTransform} and {layerCrop} and notice the difference - order matters.',
+          'Add a new layer, for example {imageLayer}. Load a file with {uploadImage}. Try {imageClipMaskApply} and change {shapeWidth} and {shapeHeight}. Add {imagePulse} in {layerProcessorChain} and try changing its pulse strength.',
+          'In {layers}, try swapping two layers and notice the difference.',
+          'In {exportVideo} on the left, pick {exportResolution}, {recordFps}, {recordQuality}, and press {localExportBtn}. Choose where to save the video and wait for the render to finish - progress is shown in the site header. Once it is done, open the video from the folder you chose (it will not appear in the browser\'s Downloads). Your first video is ready.',
+        ],
+      },
     ],
   },
   ru: {
@@ -181,6 +194,19 @@ const gettingStartedGuideCopy = {
         title: 'Экспорт',
         body: [
           'Видео рендерится локально в браузере (WebCodecs), без загрузки на сервер. Рекомендуются Chromium-браузеры для скорости и надежности.',
+        ],
+      },
+      {
+        title: 'Первый проект',
+        body: [
+          'После нажатия на {newProject} вы увидите редактор проекта: слева - настройка всего проекта ({sectionSource}, аудиоанализ, настройки проекта, цепочка обработки), справа - настройка слоев. Новый проект начинается с одного слоя {spectrumLayer} по умолчанию - его можно заменить, кликнув на миниатюру ниже списка слоев, или удалить.',
+          'Нажмите {play} - вы увидите визуализацию под демо-аудио. Выбрать свой источник звука можно в блоке {sectionSource} слева. При выборе аудиофайла рекомендуем включить {loop} во время создания проекта.',
+          'Добавьте слои - кнопки добавления разных типов слоев находятся справа от названия блока {layers}. Попробуйте нажать {addVisualLayer} и выберите {waveform}. Вы увидите простой эффект в виде волны - попробуйте изменить "Толщина линии" в блоке {effectParameters}. Попробуйте изменить цвет в разделе {layerAppearance}: {addColor}, затем {removeColor} существующий.',
+          'Внизу вы увидите блок {layerProcessorChain}: наведите на кнопку {moduleChainAdd} и в выпадающем списке выберите {layerCrop}. Обрежьте слой с помощью ползунков или прямо на превью с помощью белых маркеров обрезки.',
+          'Добавьте {layerTransform}, попробуйте повернуть с помощью ползунка {rotation}. Затем попробуйте поменять местами {layerTransform} и {layerCrop} и заметьте разницу - порядок значим.',
+          'Добавьте новый слой, например {imageLayer}. Загрузите файл с помощью кнопки {uploadImage}. Попробуйте нажать {imageClipMaskApply}, измените {shapeWidth} и {shapeHeight}. Добавьте в блоке {layerProcessorChain} обработку {imagePulse}, попробуйте менять силу пульсации.',
+          'В блоке {layers} попробуйте поменять местами два слоя и заметьте разницу.',
+          'В блоке {exportVideo} слева выберите {exportResolution}, {recordFps}, {recordQuality} и нажмите {localExportBtn}. Выберите место, куда скачать видео, и подождите окончания рендера - процесс отображается в шапке сайта. После готовности откройте видео в выбранной папке (видео не отобразится в "Загрузках" браузера). Ваше первое видео готово.',
         ],
       },
     ],
