@@ -161,9 +161,9 @@ if (hasFrontendBuild) {
     setHeaders(res, filePath) {
       const rel = relative(distDir, filePath).replace(/\\/g, '/');
       if (rel === 'index.html' || rel === 'ru.html') {
-        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.header('Cache-Control', 'no-cache, no-store, must-revalidate');
       } else if (rel.startsWith('assets/')) {
-        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        res.header('Cache-Control', 'public, max-age=31536000, immutable');
       }
     },
   });
