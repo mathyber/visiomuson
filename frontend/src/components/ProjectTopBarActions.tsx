@@ -124,17 +124,19 @@ export default function ProjectTopBarActions({
     if (isRecording) return;
     const trimmed = projectName.trim() || t('untitledProject');
     onProjectNameChange(trimmed);
-    if (user && currentProject && trimmed !== currentProject.name) {
-      setSaving(true);
-      try {
-        await onProjectSave(trimmed);
-        const updated = await api.projects.list();
-        setProjects(updated);
-      } catch (err: any) {
-        showToast(t(err?.message ?? 'saveError'), 'error');
-      } finally {
-        setSaving(false);
-      }
+    if (!user) return;
+    // No `currentProject` yet means this is a brand-new, never-persisted draft — the rename is
+    // exactly the moment to bootstrap its first save, not just a no-op local rename.
+    if (currentProject && trimmed === currentProject.name) return;
+    setSaving(true);
+    try {
+      await onProjectSave(trimmed);
+      const updated = await api.projects.list();
+      setProjects(updated);
+    } catch (err: any) {
+      showToast(t(err?.message ?? 'saveError'), 'error');
+    } finally {
+      setSaving(false);
     }
   };
 

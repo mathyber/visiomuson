@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useBlocker, type BlockerFunction } from 'react-router-dom';
 import { AudioSourceManager } from './audio/AudioSourceManager.js';
 import { isSupersededAudioLoad } from './audio/audioLoadAbort.js';
 import { VisualizerEngine } from './visualizer/VisualizerEngine.js';
@@ -1365,6 +1365,31 @@ export default function App() {
     await handleProjectSave(projectName || t('untitledProject'));
   }, [user, projectName, handleProjectSave, t]);
 
+  // Same "anything to lose" condition as the beforeunload guard below, but for in-app SPA
+  // navigation (e.g. clicking the logo), which beforeunload never sees. REPLACE actions are
+  // excluded because useProjectRouting uses them to sync the URL to the current project id
+  // without actually leaving the editor.
+  const shouldBlockNavigation = useCallback<BlockerFunction>(({ currentLocation, nextLocation, historyAction }) => {
+    if (historyAction === 'REPLACE') return false;
+    if (currentLocation.pathname === nextLocation.pathname) return false;
+    return isDirtyRef.current || isProjectAudioUploadingRef.current;
+  }, [isDirtyRef, isProjectAudioUploadingRef]);
+  const navigationBlocker = useBlocker(shouldBlockNavigation);
+  const [savingBeforeLeave, setSavingBeforeLeave] = useState(false);
+
+  const handleSaveAndLeave = useCallback(async () => {
+    if (navigationBlocker.state !== 'blocked') return;
+    setSavingBeforeLeave(true);
+    try {
+      await handleProjectSave(projectName || currentProject?.name || t('untitledProject'));
+      navigationBlocker.proceed();
+    } catch (err: any) {
+      showToast(t(err?.message ?? 'saveError'), 'error');
+    } finally {
+      setSavingBeforeLeave(false);
+    }
+  }, [navigationBlocker, handleProjectSave, projectName, currentProject, t, showToast]);
+
   const handleInvalidDrop = useCallback(() => {
     showToast(t('pleaseDropAudio'));
   }, [showToast, t]);
@@ -1837,6 +1862,33 @@ export default function App() {
               onCancel={() => setRandomizeConfirmOpen(false)}
               onConfirm={() => { setRandomizeConfirmOpen(false); handleLayersRandomize(); }}
             />
+          </Modal>
+        )}
+        {navigationBlocker.state === 'blocked' && (
+          <Modal title={t('unsavedChangesTitle')} onClose={() => navigationBlocker.reset()}>
+            <div className="auth-form auth-form--danger">
+              <p className="auth-notice auth-notice--danger">{t('unsavedChangesWarning')}</p>
+              <div className="auth-actions">
+                {user && (
+                  <button
+                    type="button"
+                    className="btn-full"
+                    disabled={savingBeforeLeave}
+                    onClick={handleSaveAndLeave}
+                  >
+                    {t('unsavedChangesSaveAndLeave')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-full btn-danger"
+                  disabled={savingBeforeLeave}
+                  onClick={() => navigationBlocker.proceed()}
+                >
+                  {t('unsavedChangesLeave')}
+                </button>
+              </div>
+            </div>
           </Modal>
         )}
       </div>
