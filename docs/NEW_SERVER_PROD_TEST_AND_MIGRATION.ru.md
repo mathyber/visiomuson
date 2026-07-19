@@ -75,7 +75,7 @@ sudo apt install -y git curl ca-certificates gnupg nginx certbot python3-certbot
 ```
 
 ```bash
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
 sudo apt update
 sudo apt install -y nodejs
 ```

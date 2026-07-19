@@ -27,7 +27,7 @@
 ```bash
 sudo apt update
 sudo apt install -y curl ca-certificates gnupg git sqlite3 nginx certbot python3-certbot-nginx
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
 sudo apt install -y nodejs
 
 sudo mkdir -p /opt/visiomuson/{app,bin,data/{uploads,backups}}
