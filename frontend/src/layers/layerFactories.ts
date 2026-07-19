@@ -63,12 +63,15 @@ export function defaultImageClipMaskPatch(imageClipShapeKind: ShapeKind): Pick<L
   };
 }
 
+/** New-project default layer's spectrum style — "Spectrum" ('bars'), not the shared fallback style used for legacy layers missing `spectrumStyle`. */
+const NEW_PROJECT_DEFAULT_SPECTRUM_STYLE: SpectrumStyle = 'bars';
+
 export function createDefaultSpectrumLayer(id = 'default'): Layer {
   return {
     id,
     modules: [makeGeneratorModule('spectrum')],
-    spectrumStyle: DEFAULT_SPECTRUM_STYLE,
-    spectrumCommon: getSpectrumStyleCommonDefaults(DEFAULT_SPECTRUM_STYLE),
+    spectrumStyle: NEW_PROJECT_DEFAULT_SPECTRUM_STYLE,
+    spectrumCommon: getSpectrumStyleCommonDefaults(NEW_PROJECT_DEFAULT_SPECTRUM_STYLE),
     palette: 'neon',
     opacity: 1,
     blendMode: 'source-over',
