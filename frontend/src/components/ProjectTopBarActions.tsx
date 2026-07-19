@@ -81,6 +81,11 @@ export default function ProjectTopBarActions({
   const saveAsEnterTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveAsLeaveTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingAuthActionRef = useRef<'save' | 'copy' | null>(null);
+  // `saving`/`copying` state only disables the button after React commits the next render —
+  // two click events landing before that commit (fast double-click, trackpad phantom taps) both
+  // slip past the `disabled` check and fire the handler twice. This ref is checked/set
+  // synchronously, closing that race regardless of render timing.
+  const actionInFlightRef = useRef(false);
   const projectActionsDisabled = isRecording || saving || copying;
 
   useEffect(() => {
@@ -147,6 +152,8 @@ export default function ProjectTopBarActions({
   };
 
   const doSave = async () => {
+    if (actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
     setSaving(true);
     try {
       await onProjectSave(projectName.trim() || t('untitledProject'));
@@ -156,6 +163,7 @@ export default function ProjectTopBarActions({
       showToast(t(err?.message ?? 'saveError'), 'error');
     } finally {
       setSaving(false);
+      actionInFlightRef.current = false;
     }
   };
 
@@ -170,51 +178,60 @@ export default function ProjectTopBarActions({
   };
 
   const handleToggleDemo = async () => {
-    if (isRecording || !onToggleDemoProject) return;
+    if (isRecording || !onToggleDemoProject || actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
     setSaving(true);
     try {
       await onToggleDemoProject();
     } finally {
       setSaving(false);
       setSaveAsOpen(false);
+      actionInFlightRef.current = false;
     }
   };
 
   const handleGeneratePreviewClip = async () => {
-    if (isRecording || !onGeneratePreviewClip) return;
+    if (isRecording || !onGeneratePreviewClip || actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
     setSaving(true);
     try {
       await onGeneratePreviewClip();
     } finally {
       setSaving(false);
       setSaveAsOpen(false);
+      actionInFlightRef.current = false;
     }
   };
 
   const handleCreateLayerTemplate = async () => {
-    if (isRecording || !onCreateLayerTemplate) return;
+    if (isRecording || !onCreateLayerTemplate || actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
     setSaving(true);
     try {
       await onCreateLayerTemplate();
     } finally {
       setSaving(false);
       setSaveAsOpen(false);
+      actionInFlightRef.current = false;
     }
   };
 
   const handleSaveAsMyComposition = async () => {
-    if (isRecording || !onSaveAsMyComposition) return;
+    if (isRecording || !onSaveAsMyComposition || actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
     setSaving(true);
     try {
       await onSaveAsMyComposition();
     } finally {
       setSaving(false);
       setSaveAsOpen(false);
+      actionInFlightRef.current = false;
     }
   };
 
   const doCopyCurrentProject = async () => {
-    if (!currentProject?.id || isDemo) return;
+    if (!currentProject?.id || isDemo || actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
     setCopying(true);
     try {
       const copied = await api.projects.copy(currentProject.id);
@@ -226,6 +243,7 @@ export default function ProjectTopBarActions({
       showToast(t('projectCopyFailed'), 'error');
     } finally {
       setCopying(false);
+      actionInFlightRef.current = false;
     }
   };
 
