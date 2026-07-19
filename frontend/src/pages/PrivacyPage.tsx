@@ -2,8 +2,8 @@ import { useT } from '../i18n/index.js';
 import LegalDocument from '../components/LegalDocument.js';
 import { LEGAL_CONTACT_EMAIL, LEGAL_OPERATOR_NAME } from '../config/siteMeta.js';
 
-const LAST_UPDATED = 'July 9, 2026';
-const LAST_UPDATED_RU = '9 июля 2026';
+const LAST_UPDATED = 'July 19, 2026';
+const LAST_UPDATED_RU = '19 июля 2026';
 
 const copy = {
   en: {
@@ -45,11 +45,12 @@ const copy = {
     ],
     thirdTitle: '6. Third-party services',
     thirdBody:
-      'Google Fonts may be requested from fonts.googleapis.com only when a Google font is explicitly selected by the user. Analytics and advertising trackers are not used.',
+      'Google Fonts may be requested from fonts.googleapis.com only when a Google font is explicitly selected by the user. Cloudflare Turnstile is used on the registration and feedback forms to detect automated abuse; this sends the submitted token and your IP address to Cloudflare, Inc. (USA, certified under the EU-US Data Privacy Framework) for verification. Analytics and advertising trackers are not used.',
     cookiesTitle: '7. Cookies',
     cookiesHead: ['Cookie', 'Purpose', 'Duration', 'Type'],
     cookiesRows: [
       ['refreshToken', 'Session authentication', '30 days', 'Strictly necessary'],
+      ['Cloudflare Turnstile', 'Anti-bot / fraud detection on the registration and feedback forms', 'Session', 'Strictly necessary'],
     ],
     rightsTitle: '8. Data subject rights',
     rightsItems: [
@@ -108,11 +109,12 @@ const copy = {
     ],
     thirdTitle: '6. Сторонние сервисы',
     thirdBody:
-      'Google Fonts может запрашиваться через fonts.googleapis.com только при явном выборе Google-шрифта пользователем. Аналитические и рекламные трекеры не применяются.',
+      'Google Fonts может запрашиваться через fonts.googleapis.com только при явном выборе Google-шрифта пользователем. Для защиты форм регистрации и обратной связи от автоматических запросов используется Cloudflare Turnstile: токен и IP-адрес передаются Cloudflare, Inc. (США, сертифицирована по EU-US Data Privacy Framework) для проверки. Аналитические и рекламные трекеры не применяются.',
     cookiesTitle: '7. Cookie',
     cookiesHead: ['Cookie', 'Назначение', 'Срок', 'Тип'],
     cookiesRows: [
       ['refreshToken', 'Авторизация сессии', '30 дней', 'Технически необходимая'],
+      ['Cloudflare Turnstile', 'Защита форм регистрации и обратной связи от автоматических запросов', 'Сессия', 'Технически необходимая'],
     ],
     rightsTitle: '8. Права субъекта данных',
     rightsItems: [
