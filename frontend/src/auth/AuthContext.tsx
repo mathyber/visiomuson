@@ -5,7 +5,7 @@ interface AuthCtx {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string, captchaToken: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -76,8 +76,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     persistUser(r.user);
   };
 
-  const register = async (email: string, password: string) => {
-    const r = await api.auth.register(email, password);
+  const register = async (email: string, password: string, captchaToken: string) => {
+    const r = await api.auth.register(email, password, captchaToken);
     setAuthToken(r.accessToken);
     persistUser(r.user);
   };

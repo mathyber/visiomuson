@@ -11,6 +11,7 @@ import type { TabDef } from './app/tabs.js';
 import Logo from '../components/Logo.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { api } from '../api/client.js';
+import TurnstileWidget from '../components/TurnstileWidget.js';
 
 const TAB_PARAM = 'tab';
 const DEFAULT_TAB_ID = 'getting-started';
@@ -2283,6 +2284,8 @@ function GuideFeedbackTab() {
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaKey, setCaptchaKey] = useState(0);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -2291,10 +2294,14 @@ function GuideFeedbackTab() {
       setError(t('feedbackMessageRequired'));
       return;
     }
+    if (!captchaToken) {
+      setError(t('captchaRequired'));
+      return;
+    }
     setStatus('sending');
     setError(null);
     try {
-      await api.feedback.submit({ message: trimmed, email: email.trim() || undefined, file });
+      await api.feedback.submit({ message: trimmed, email: email.trim() || undefined, file, captchaToken });
       setStatus('sent');
       setMessage('');
       setFile(null);
@@ -2302,6 +2309,8 @@ function GuideFeedbackTab() {
     } catch (err) {
       setStatus('idle');
       setError(err instanceof Error ? err.message : String(err));
+      setCaptchaToken(null);
+      setCaptchaKey(k => k + 1);
     }
   };
 
@@ -2338,8 +2347,9 @@ function GuideFeedbackTab() {
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
           />
           <p className="auth-notice">{t('feedbackFormatsNote')}</p>
+          <TurnstileWidget key={captchaKey} onToken={setCaptchaToken} />
           {error && <div className="auth-error">{error}</div>}
-          <button type="submit" className="btn-full" disabled={status === 'sending'}>
+          <button type="submit" className="btn-full" disabled={status === 'sending' || !captchaToken}>
             {status === 'sending' ? t('loading') : t('feedbackSubmit')}
           </button>
         </form>

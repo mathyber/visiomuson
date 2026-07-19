@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import multipart from '@fastify/multipart';
 import { config } from '../config.js';
 import { sendFeedbackEmail } from '../auth/email.js';
+import { verifyTurnstileToken } from '../auth/turnstile.js';
 import { getVerifiedAdminEmails } from '../ops/alerts.js';
 import {
   MAX_FEEDBACK_ATTACHMENT_SIZE_BYTES,
@@ -68,6 +69,7 @@ export default async function feedbackRoutes(app: FastifyInstance): Promise<void
 
     let message = '';
     let fromEmail = '';
+    let captchaToken = '';
     let attachment: { filename: string; content: Buffer; contentType: string } | undefined;
 
     try {
@@ -89,6 +91,8 @@ export default async function feedbackRoutes(app: FastifyInstance): Promise<void
           message = part.value;
         } else if (part.fieldname === 'email' && typeof part.value === 'string') {
           fromEmail = part.value.trim();
+        } else if (part.fieldname === 'captchaToken' && typeof part.value === 'string') {
+          captchaToken = part.value;
         }
       }
     } catch {
@@ -104,6 +108,11 @@ export default async function feedbackRoutes(app: FastifyInstance): Promise<void
     }
     if (fromEmail && !isValidEmail(fromEmail)) {
       return reply.status(400).send({ error: 'Invalid email address' });
+    }
+
+    const captchaOk = await verifyTurnstileToken(captchaToken, request.ip);
+    if (!captchaOk) {
+      return reply.status(400).send({ error: 'Captcha verification failed', errorCode: 'CAPTCHA_FAILED' });
     }
 
     try {

@@ -3,6 +3,7 @@ import { useAuth } from '../auth/AuthContext.js';
 import { useT } from '../i18n/index.js';
 import { api } from '../api/client.js';
 import Modal from './Modal.js';
+import TurnstileWidget from './TurnstileWidget.js';
 
 type View = 'login' | 'register' | 'forgot';
 
@@ -29,6 +30,8 @@ export default function AuthModal({ onClose, onSuccess, resetToken, onToast, ini
   const [registerDone, setRegisterDone] = useState(false);
   const [forgotDone, setForgotDone] = useState(false);
   const [resendDone, setResendDone] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaKey, setCaptchaKey] = useState(0);
 
   const switchView = (next: View) => {
     setView(next);
@@ -36,6 +39,8 @@ export default function AuthModal({ onClose, onSuccess, resetToken, onToast, ini
     setRegisterDone(false);
     setForgotDone(false);
     setAgreedToPolicy(false);
+    setCaptchaToken(null);
+    setCaptchaKey(k => k + 1);
   };
 
   if (resetToken) {
@@ -100,6 +105,10 @@ export default function AuthModal({ onClose, onSuccess, resetToken, onToast, ini
       setError(t('mustAgreeToPolicy'));
       return;
     }
+    if (view === 'register' && !captchaToken) {
+      setError(t('captchaRequired'));
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -108,7 +117,7 @@ export default function AuthModal({ onClose, onSuccess, resetToken, onToast, ini
         onClose();
         onSuccess?.();
       } else if (view === 'register') {
-        await register(email, password);
+        await register(email, password, captchaToken!);
         api.auth.sendVerification().catch(() => {});
         setRegisterDone(true);
       } else {
@@ -117,6 +126,10 @@ export default function AuthModal({ onClose, onSuccess, resetToken, onToast, ini
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : t('authError'));
+      if (view === 'register') {
+        setCaptchaToken(null);
+        setCaptchaKey(k => k + 1);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -221,9 +234,17 @@ export default function AuthModal({ onClose, onSuccess, resetToken, onToast, ini
             </>
           )}
 
+          {view === 'register' && (
+            <TurnstileWidget key={captchaKey} onToken={setCaptchaToken} />
+          )}
+
           {error && <div className="auth-error">{error}</div>}
 
-          <button className="btn-full" type="submit" disabled={submitting}>
+          <button
+            className="btn-full"
+            type="submit"
+            disabled={submitting || (view === 'register' && !captchaToken)}
+          >
             {submitting ? '...' : (
               view === 'login' ? t('login') :
               view === 'register' ? t('register') :

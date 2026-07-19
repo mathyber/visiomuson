@@ -40,6 +40,10 @@ export const config = {
   port: Number(process.env.PORT ?? 43119),
   jwtAccessSecret: requireSecret('JWT_ACCESS_SECRET', 'dev-access-secret'),
   jwtRefreshSecret: requireSecret('JWT_REFRESH_SECRET', 'dev-refresh-secret'),
+  // Dev fallback is Cloudflare's published "always passes" test secret key, paired with the
+  // matching test sitekey (see frontend/src/config/turnstile.ts) — real bot protection requires
+  // a real key pair in production, same as the JWT secrets above.
+  turnstileSecretKey: requireSecret('TURNSTILE_SECRET_KEY', '1x0000000000000000000000000000000AA'),
   uploadsDir: process.env.UPLOADS_DIR ?? './data/uploads',
   dbPath: process.env.DB_PATH ?? './data/db.sqlite',
   frontendUrl: process.env.FRONTEND_URL ?? 'http://localhost:43117',

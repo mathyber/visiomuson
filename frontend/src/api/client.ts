@@ -145,10 +145,10 @@ export const api = {
     get: () => request<{ palettes: Record<string, string[]> }>('/api/config'),
   },
   auth: {
-    register: (email: string, password: string) =>
+    register: (email: string, password: string, captchaToken: string) =>
       request<{ user: User; accessToken: string }>('/api/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, captchaToken }),
       }),
     login: (email: string, password: string) =>
       request<{ user: User; accessToken: string }>('/api/auth/login', {
@@ -253,11 +253,12 @@ export const api = {
     me: () => request<{ usage: StorageUsage }>('/api/storage/me').then(data => data.usage),
   },
   feedback: {
-    submit: (payload: { message: string; email?: string; file?: File | null }) => {
+    submit: (payload: { message: string; email?: string; file?: File | null; captchaToken: string }) => {
       const form = new FormData();
       form.append('message', payload.message);
       if (payload.email) form.append('email', payload.email);
       if (payload.file) form.append('file', payload.file);
+      form.append('captchaToken', payload.captchaToken);
       return fetch(`${BASE}/api/feedback`, {
         method: 'POST',
         body: form,

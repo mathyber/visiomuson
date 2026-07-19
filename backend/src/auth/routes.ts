@@ -11,6 +11,7 @@ import { authenticate } from './middleware.js';
 import { sendEmailChangeVerificationEmail, sendVerificationEmail, sendPasswordResetEmail } from './email.js';
 import { deleteUserAccountData } from './userDeletion.js';
 import { formatBanErrorMessage, isUserBlockedNow, normalizeBanState } from './userAccess.js';
+import { verifyTurnstileToken } from './turnstile.js';
 import { config } from '../config.js';
 import { audioContentTypeForExt } from '../uploads/audioValidation.js';
 import { resolveProjectAudioDiskPath } from '../projects/projectAudio.js';
@@ -21,6 +22,7 @@ const ONE_MINUTE_MS = 60 * 1000;
 interface RegisterBody {
   email: string;
   password: string;
+  captchaToken?: string;
 }
 
 interface LoginBody {
@@ -252,13 +254,18 @@ function serializeSessionUser(user: typeof users.$inferSelect) {
 export default async function authRoutes(app: FastifyInstance): Promise<void> {
   // POST /register
   app.post<{ Body: RegisterBody }>('/register', { preHandler: [registerRateLimit] }, async (request, reply) => {
-    const { email, password } = request.body ?? {};
+    const { email, password, captchaToken } = request.body ?? {};
 
     if (!email || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return reply.status(400).send({ error: 'Valid email is required' });
     }
     if (!password || typeof password !== 'string' || password.length < 8) {
       return reply.status(400).send({ error: 'Password must be at least 8 characters' });
+    }
+
+    const captchaOk = await verifyTurnstileToken(captchaToken, request.ip);
+    if (!captchaOk) {
+      return reply.status(400).send({ error: 'Captcha verification failed', errorCode: 'CAPTCHA_FAILED' });
     }
 
     const existing = db.select().from(users).where(eq(users.email, email)).get();
