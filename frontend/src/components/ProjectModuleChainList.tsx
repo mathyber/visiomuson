@@ -271,7 +271,7 @@ function getResetHandler(
     case 'layerMotion':
       return () => onProcessingChange({ ...MOTION_DEFAULTS });
     case 'postFx':
-      return () => onProcessingChange({ postFx: { blurPx: 0, brightness: 1 } });
+      return () => onProcessingChange({ postFx: { blurPx: 0, brightness: 1, contrast: 1, saturation: 1, hueRotateDeg: 0, grayscale: 0, sepia: 0, invert: 0 } });
     case 'opacity':
       return () => {}; // unreachable — excluded from availableTypes, see PROCESSOR_ICONS comment
   }
@@ -555,6 +555,66 @@ function PostFxStepBody({ processing, onProcessingChange }: {
         onChange={v => onProcessingChange({ postFx: { ...(processing.postFx ?? {}), brightness: v } })}
         getValueString={v => `${(v * 100).toFixed(0)}%`}
         defaultValue={1}
+      />
+      <FieldSlider
+        label={'postFxContrast'}
+        min={0}
+        max={3}
+        step={0.05}
+        value={processing.postFx?.contrast ?? 1}
+        onChange={v => onProcessingChange({ postFx: { ...(processing.postFx ?? {}), contrast: v } })}
+        getValueString={v => `${(v * 100).toFixed(0)}%`}
+        defaultValue={1}
+      />
+      <FieldSlider
+        label={'postFxSaturation'}
+        min={0}
+        max={3}
+        step={0.05}
+        value={processing.postFx?.saturation ?? 1}
+        onChange={v => onProcessingChange({ postFx: { ...(processing.postFx ?? {}), saturation: v } })}
+        getValueString={v => `${(v * 100).toFixed(0)}%`}
+        defaultValue={1}
+      />
+      <FieldSlider
+        label={'postFxHueRotate'}
+        min={-180}
+        max={180}
+        step={1}
+        value={processing.postFx?.hueRotateDeg ?? 0}
+        onChange={v => onProcessingChange({ postFx: { ...(processing.postFx ?? {}), hueRotateDeg: v } })}
+        getValueString={v => `${v.toFixed(0)}°`}
+        defaultValue={0}
+      />
+      <FieldSlider
+        label={'postFxGrayscale'}
+        min={0}
+        max={1}
+        step={0.01}
+        value={processing.postFx?.grayscale ?? 0}
+        onChange={v => onProcessingChange({ postFx: { ...(processing.postFx ?? {}), grayscale: v } })}
+        getValueString={v => `${(v * 100).toFixed(0)}%`}
+        defaultValue={0}
+      />
+      <FieldSlider
+        label={'postFxSepia'}
+        min={0}
+        max={1}
+        step={0.01}
+        value={processing.postFx?.sepia ?? 0}
+        onChange={v => onProcessingChange({ postFx: { ...(processing.postFx ?? {}), sepia: v } })}
+        getValueString={v => `${(v * 100).toFixed(0)}%`}
+        defaultValue={0}
+      />
+      <FieldSlider
+        label={'postFxInvert'}
+        min={0}
+        max={1}
+        step={0.01}
+        value={processing.postFx?.invert ?? 0}
+        onChange={v => onProcessingChange({ postFx: { ...(processing.postFx ?? {}), invert: v } })}
+        getValueString={v => `${(v * 100).toFixed(0)}%`}
+        defaultValue={0}
       />
     </>
   );

@@ -978,7 +978,7 @@ export default function LayerOverlay({
             height: HANDLE_CORNER,
           }}
           onPointerDown={(e) => handleScaleCornerPointerDown(e, 'left', 'top')}
-          title="Scale top-left"
+          title={t('scaleHandleTopLeft')}
         />
         <div
           style={{
@@ -989,7 +989,7 @@ export default function LayerOverlay({
             height: HANDLE_CORNER,
           }}
           onPointerDown={(e) => handleScaleCornerPointerDown(e, 'right', 'top')}
-          title="Scale top-right"
+          title={t('scaleHandleTopRight')}
         />
         <div
           style={{
@@ -1000,7 +1000,7 @@ export default function LayerOverlay({
             height: HANDLE_CORNER,
           }}
           onPointerDown={(e) => handleScaleCornerPointerDown(e, 'left', 'bottom')}
-          title="Scale bottom-left"
+          title={t('scaleHandleBottomLeft')}
         />
         <div
           style={{
@@ -1011,7 +1011,7 @@ export default function LayerOverlay({
             height: HANDLE_CORNER,
           }}
           onPointerDown={(e) => handleScaleCornerPointerDown(e, 'right', 'bottom')}
-          title="Scale bottom-right"
+          title={t('scaleHandleBottomRight')}
         />
 
         {/* Rotate handles - corners */}
@@ -1022,7 +1022,7 @@ export default function LayerOverlay({
             top: moveBoxT - ROTATE_OFFSET - ROTATE_SIZE / 2,
           }}
           onPointerDown={handleRotatePointerDown}
-          title="Rotate"
+          title={t('rotateHandle')}
         />
         <div
           style={{
@@ -1031,7 +1031,7 @@ export default function LayerOverlay({
             top: moveBoxT - ROTATE_OFFSET - ROTATE_SIZE / 2,
           }}
           onPointerDown={handleRotatePointerDown}
-          title="Rotate"
+          title={t('rotateHandle')}
         />
         <div
           style={{
@@ -1040,7 +1040,7 @@ export default function LayerOverlay({
             top: moveBoxT + moveBoxH + ROTATE_OFFSET - ROTATE_SIZE / 2,
           }}
           onPointerDown={handleRotatePointerDown}
-          title="Rotate"
+          title={t('rotateHandle')}
         />
         <div
           style={{
@@ -1049,7 +1049,7 @@ export default function LayerOverlay({
             top: moveBoxT + moveBoxH + ROTATE_OFFSET - ROTATE_SIZE / 2,
           }}
           onPointerDown={handleRotatePointerDown}
-          title="Rotate"
+          title={t('rotateHandle')}
         />
 
         {cropRotatesWithTransform && (
@@ -1064,7 +1064,7 @@ export default function LayerOverlay({
                 height: HANDLE_LONG,
               }}
               onPointerDown={(e) => handleCropPointerDown(e, 'left')}
-              title="Crop left"
+              title={t('cropHandleLeft')}
             />
             {/* Crop handle — right */}
             <div
@@ -1076,7 +1076,7 @@ export default function LayerOverlay({
                 height: HANDLE_LONG,
               }}
               onPointerDown={(e) => handleCropPointerDown(e, 'right')}
-              title="Crop right"
+              title={t('cropHandleRight')}
             />
             {/* Crop handle — top */}
             <div
@@ -1088,7 +1088,7 @@ export default function LayerOverlay({
                 height: HANDLE_SHORT,
               }}
               onPointerDown={(e) => handleCropPointerDown(e, 'top')}
-              title="Crop top"
+              title={t('cropHandleTop')}
             />
             {/* Crop handle — bottom */}
             <div
@@ -1100,7 +1100,7 @@ export default function LayerOverlay({
                 height: HANDLE_SHORT,
               }}
               onPointerDown={(e) => handleCropPointerDown(e, 'bottom')}
-              title="Crop bottom"
+              title={t('cropHandleBottom')}
             />
           </>
         )}
@@ -1362,7 +1362,7 @@ export default function LayerOverlay({
               pointerEvents: hasCrop ? 'auto' : 'none',
             }}
             onDoubleClick={hasCrop ? handleCropReset : undefined}
-            title={hasCrop ? 'Double-click to reset crop' : undefined}
+            title={hasCrop ? t('cropDoubleClickReset') : undefined}
           />
           <div
             style={{
@@ -1373,7 +1373,7 @@ export default function LayerOverlay({
               height: HANDLE_LONG,
             }}
             onPointerDown={(e) => handleAxisCropPointerDown(e, 'left')}
-            title="Crop left"
+            title={t('cropHandleLeft')}
           />
           <div
             style={{
@@ -1384,7 +1384,7 @@ export default function LayerOverlay({
               height: HANDLE_LONG,
             }}
             onPointerDown={(e) => handleAxisCropPointerDown(e, 'right')}
-            title="Crop right"
+            title={t('cropHandleRight')}
           />
           <div
             style={{
@@ -1395,7 +1395,7 @@ export default function LayerOverlay({
               height: HANDLE_SHORT,
             }}
             onPointerDown={(e) => handleAxisCropPointerDown(e, 'top')}
-            title="Crop top"
+            title={t('cropHandleTop')}
           />
           <div
             style={{
@@ -1406,7 +1406,7 @@ export default function LayerOverlay({
               height: HANDLE_SHORT,
             }}
             onPointerDown={(e) => handleAxisCropPointerDown(e, 'bottom')}
-            title="Crop bottom"
+            title={t('cropHandleBottom')}
           />
         </>
       )}

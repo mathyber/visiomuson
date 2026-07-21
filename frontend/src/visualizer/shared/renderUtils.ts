@@ -565,6 +565,12 @@ export interface LayerPostFxData {
   postFx?: {
     blurPx?: number;
     brightness?: number;
+    contrast?: number;
+    saturation?: number;
+    hueRotateDeg?: number;
+    grayscale?: number;
+    sepia?: number;
+    invert?: number;
   };
 }
 
@@ -645,10 +651,34 @@ export function buildLayerPostFxFilter(layer: LayerPostFxData): string | null {
   const brightness = typeof layer.postFx?.brightness === 'number'
     ? Math.max(0, Math.min(3, layer.postFx.brightness))
     : 1;
+  const contrast = typeof layer.postFx?.contrast === 'number'
+    ? Math.max(0, Math.min(3, layer.postFx.contrast))
+    : 1;
+  const saturation = typeof layer.postFx?.saturation === 'number'
+    ? Math.max(0, Math.min(3, layer.postFx.saturation))
+    : 1;
+  const hueRotateDeg = typeof layer.postFx?.hueRotateDeg === 'number'
+    ? Math.max(-180, Math.min(180, layer.postFx.hueRotateDeg))
+    : 0;
+  const grayscale = typeof layer.postFx?.grayscale === 'number'
+    ? Math.max(0, Math.min(1, layer.postFx.grayscale))
+    : 0;
+  const sepia = typeof layer.postFx?.sepia === 'number'
+    ? Math.max(0, Math.min(1, layer.postFx.sepia))
+    : 0;
+  const invert = typeof layer.postFx?.invert === 'number'
+    ? Math.max(0, Math.min(1, layer.postFx.invert))
+    : 0;
 
   const parts: string[] = [];
   if (blurPx > 0.001) parts.push(`blur(${blurPx.toFixed(3)}px)`);
   if (Math.abs(brightness - 1) >= 0.001) parts.push(`brightness(${brightness.toFixed(3)})`);
+  if (Math.abs(contrast - 1) >= 0.001) parts.push(`contrast(${contrast.toFixed(3)})`);
+  if (Math.abs(saturation - 1) >= 0.001) parts.push(`saturate(${saturation.toFixed(3)})`);
+  if (Math.abs(hueRotateDeg) >= 0.001) parts.push(`hue-rotate(${hueRotateDeg.toFixed(3)}deg)`);
+  if (grayscale > 0.001) parts.push(`grayscale(${grayscale.toFixed(3)})`);
+  if (sepia > 0.001) parts.push(`sepia(${sepia.toFixed(3)})`);
+  if (invert > 0.001) parts.push(`invert(${invert.toFixed(3)})`);
   return parts.length > 0 ? parts.join(' ') : null;
 }
 
@@ -1377,6 +1407,20 @@ function drawHeartPath(c: Ctx2D, widthPx: number, heightPx: number): void {
   c.closePath();
 }
 
+/** Dash segment lengths scaled to stroke width, so the pattern stays proportional at any thickness. */
+function buildStrokeDashSegments(strokeDash: string, strokeWidthPx: number): number[] {
+  switch (strokeDash) {
+    case 'dashed':
+      return [strokeWidthPx * 3, strokeWidthPx * 2];
+    case 'dotted':
+      return [strokeWidthPx * 0.01, strokeWidthPx * 2];
+    case 'dashDot':
+      return [strokeWidthPx * 3, strokeWidthPx * 1.5, strokeWidthPx * 0.01, strokeWidthPx * 1.5];
+    default:
+      return [];
+  }
+}
+
 function drawShapePath(
   c: Ctx2D,
   kind: ShapeKind,
@@ -1582,6 +1626,7 @@ export function drawShape(
   const baseCornerRadiusPx = Math.max(0, numOr(p.cornerRadius, 0) * unit);
   const polygonSides = numOr(p.sides, 5);
   const lineCap: ShapeLineCap = (p.lineCap as ShapeLineCap | undefined) ?? 'round';
+  const strokeDash = (p.strokeDash as string | undefined) ?? 'solid';
 
   const repeatCount = clamp(Math.round(numOr(p.repeatCount, 1)), 1, SHAPE_REPEAT_MAX);
   const layout: ShapeLayout = (p.layout as ShapeLayout | undefined) ?? 'grid';
@@ -1652,6 +1697,7 @@ export function drawShape(
       c.lineWidth = strokeWidthPx;
       c.lineCap = lineCap;
       c.lineJoin = 'round';
+      c.setLineDash(buildStrokeDashSegments(strokeDash, strokeWidthPx));
       c.stroke();
     }
     c.restore();

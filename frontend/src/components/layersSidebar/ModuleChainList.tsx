@@ -283,7 +283,7 @@ function getResetPatch(type: LayerProcessorType): LayerPatch {
     case 'layerMotion':
       return { ...MOTION_DEFAULTS };
     case 'postFx':
-      return { postFx: { blurPx: 0, brightness: 1 } };
+      return { postFx: { blurPx: 0, brightness: 1, contrast: 1, saturation: 1, hueRotateDeg: 0, grayscale: 0, sepia: 0, invert: 0 } };
     case 'opacity':
       return { opacity: 1 };
   }
@@ -580,6 +580,66 @@ function PostFxStepBody({ activeLayer, onLayerChange }: {
         onChange={v => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), brightness: v } })}
         getValueString={v => `${(v * 100).toFixed(0)}%`}
         defaultValue={1}
+      />
+      <FieldSlider
+        label={'postFxContrast'}
+        min={0}
+        max={3}
+        step={0.05}
+        value={activeLayer.postFx?.contrast ?? 1}
+        onChange={v => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), contrast: v } })}
+        getValueString={v => `${(v * 100).toFixed(0)}%`}
+        defaultValue={1}
+      />
+      <FieldSlider
+        label={'postFxSaturation'}
+        min={0}
+        max={3}
+        step={0.05}
+        value={activeLayer.postFx?.saturation ?? 1}
+        onChange={v => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), saturation: v } })}
+        getValueString={v => `${(v * 100).toFixed(0)}%`}
+        defaultValue={1}
+      />
+      <FieldSlider
+        label={'postFxHueRotate'}
+        min={-180}
+        max={180}
+        step={1}
+        value={activeLayer.postFx?.hueRotateDeg ?? 0}
+        onChange={v => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), hueRotateDeg: v } })}
+        getValueString={v => `${v.toFixed(0)}°`}
+        defaultValue={0}
+      />
+      <FieldSlider
+        label={'postFxGrayscale'}
+        min={0}
+        max={1}
+        step={0.01}
+        value={activeLayer.postFx?.grayscale ?? 0}
+        onChange={v => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), grayscale: v } })}
+        getValueString={v => `${(v * 100).toFixed(0)}%`}
+        defaultValue={0}
+      />
+      <FieldSlider
+        label={'postFxSepia'}
+        min={0}
+        max={1}
+        step={0.01}
+        value={activeLayer.postFx?.sepia ?? 0}
+        onChange={v => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), sepia: v } })}
+        getValueString={v => `${(v * 100).toFixed(0)}%`}
+        defaultValue={0}
+      />
+      <FieldSlider
+        label={'postFxInvert'}
+        min={0}
+        max={1}
+        step={0.01}
+        value={activeLayer.postFx?.invert ?? 0}
+        onChange={v => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), invert: v } })}
+        getValueString={v => `${(v * 100).toFixed(0)}%`}
+        defaultValue={0}
       />
     </>
   );

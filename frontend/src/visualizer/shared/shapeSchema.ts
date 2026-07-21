@@ -54,6 +54,18 @@ export const SHAPE_STYLE_SCHEMA: ParamSchema = {
   strokeColor: { type: 'color', label: { en: 'Stroke Color', ru: 'Цвет обводки' }, default: '#ffffff', visibleWhen: { field: 'showStroke', equals: true } },
   strokeOpacity: { type: 'number', label: { en: 'Stroke Opacity', ru: 'Непрозрачность обводки' }, default: 1, min: 0, max: 1, step: 0.05, visibleWhen: { field: 'showStroke', equals: true } },
   strokeWidth: { type: 'number', label: { en: 'Stroke Width', ru: 'Толщина обводки' }, default: 4, min: 1, max: 60, step: 1, visibleWhen: { field: 'showStroke', equals: true } },
+  strokeDash: {
+    type: 'select',
+    label: { en: 'Stroke Style', ru: 'Стиль обводки' },
+    default: 'solid',
+    visibleWhen: { field: 'showStroke', equals: true },
+    options: [
+      { value: 'solid', label: { en: 'Solid', ru: 'Сплошная' } },
+      { value: 'dashed', label: { en: 'Dashed', ru: 'Пунктир' } },
+      { value: 'dotted', label: { en: 'Dotted', ru: 'Точки' } },
+      { value: 'dashDot', label: { en: 'Dash-dot', ru: 'Штрихпунктир' } },
+    ],
+  },
 };
 
 export const SHAPE_GEOMETRY_SCHEMA: ParamSchema = {

@@ -47,6 +47,7 @@ import { createDefaultSpectrumLayer, createLayerByType, isUntouchedDefaultLayerS
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
+import { ensureProcessorEnabled } from '@shared/modules/resolveProcessorChain.js';
 import type { ThreeDEffectName } from './visualizer/threeDEffects/registry.js';
 import { createRandomLayerSet } from './layers/randomizeLayers.js';
 import Modal from './components/Modal.js';
@@ -772,6 +773,23 @@ export default function App() {
     }
   }, [activeLayerId, handleLayerChange]);
 
+  const handleActiveLayerNudge = useCallback((dxPercent: number, dyPercent: number) => {
+    if (!activeLayerId) return;
+    setLayers(prev => prev.map((l): Layer => {
+      if (l.id !== activeLayerId) return l;
+      const t = l.transform ?? DEFAULT_TRANSFORM;
+      return {
+        ...l,
+        processors: ensureProcessorEnabled(l.processors, 'transform'),
+        transform: {
+          ...t,
+          offsetX: Math.max(-100, Math.min(100, t.offsetX + dxPercent)),
+          offsetY: Math.max(-100, Math.min(100, t.offsetY + dyPercent)),
+        },
+      };
+    }));
+  }, [activeLayerId]);
+
   const buildProjectSettings = useCallback((layersOverride?: Layer[]) => {
     const s = visualSettingsRef.current;
     return {
@@ -1434,6 +1452,11 @@ export default function App() {
     handleProcessingChange(patch);
   }, [handleProcessingChange, projectLockedForRecording]);
 
+  const guardedActiveLayerNudge = useCallback((dxPercent: number, dyPercent: number) => {
+    if (projectLockedForRecording) return;
+    handleActiveLayerNudge(dxPercent, dyPercent);
+  }, [handleActiveLayerNudge, projectLockedForRecording]);
+
   const guardedTimelineModeChange = useCallback((value: boolean) => {
     if (projectLockedForRecording) return;
     setTimelineMode(value);
@@ -1565,6 +1588,7 @@ export default function App() {
       handleAutoSave: guardedAutoSave,
       handleLayerCopy: guardedLayerCopy,
       handleLayerRemove: guardedLayerRemove,
+      handleLayerNudge: guardedActiveLayerNudge,
     },
     layers,
     activeLayerId,

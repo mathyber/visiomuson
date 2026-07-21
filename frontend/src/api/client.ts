@@ -526,8 +526,14 @@ export interface Layer {
    */
   modules?: ModuleInstance[];
   postFx?: {
-    blurPx?: number;      // 0..64
-    brightness?: number;  // 0..3, 1 = neutral
+    blurPx?: number;        // 0..64
+    brightness?: number;    // 0..3, 1 = neutral
+    contrast?: number;      // 0..3, 1 = neutral
+    saturation?: number;    // 0..3, 1 = neutral
+    hueRotateDeg?: number;  // -180..180, 0 = neutral
+    grayscale?: number;     // 0..1, 0 = neutral
+    sepia?: number;         // 0..1, 0 = neutral
+    invert?: number;        // 0..1, 0 = neutral
   };
   warp?: LayerWarpData;
   /**
@@ -838,6 +844,12 @@ export interface ProcessorChainFields {
   postFx?: {
     blurPx?: number;
     brightness?: number;
+    contrast?: number;
+    saturation?: number;
+    hueRotateDeg?: number;
+    grayscale?: number;
+    sepia?: number;
+    invert?: number;
   };
   spin?: boolean;
   spinSpeedDegPerSec?: number;

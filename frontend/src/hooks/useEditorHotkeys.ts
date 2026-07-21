@@ -11,6 +11,7 @@ interface Handlers {
   handleAutoSave: () => void | Promise<void>;
   handleLayerCopy: (layer: Layer) => void;
   handleLayerRemove: (id: string) => void;
+  handleLayerNudge: (dxPercent: number, dyPercent: number) => void;
 }
 
 interface Params {
@@ -59,7 +60,11 @@ export function useEditorHotkeys({
       if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') {
         if (e.defaultPrevented) return;
         e.preventDefault();
-        h.handleUndo();
+        if (e.shiftKey) {
+          h.handleRedo();
+        } else {
+          h.handleUndo();
+        }
         return;
       }
 
@@ -93,6 +98,19 @@ export function useEditorHotkeys({
         case 'Delete': {
           const { activeLayerId: aid } = activeLayerRef.current;
           if (aid) h.handleLayerRemove(aid);
+          break;
+        }
+        case 'ArrowLeft':
+        case 'ArrowRight':
+        case 'ArrowUp':
+        case 'ArrowDown': {
+          const { activeLayerId: aid } = activeLayerRef.current;
+          if (!aid) break;
+          e.preventDefault();
+          const step = e.shiftKey ? 5 : 1;
+          const dx = e.code === 'ArrowLeft' ? -step : e.code === 'ArrowRight' ? step : 0;
+          const dy = e.code === 'ArrowUp' ? -step : e.code === 'ArrowDown' ? step : 0;
+          h.handleLayerNudge(dx, dy);
           break;
         }
       }

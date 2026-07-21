@@ -19,9 +19,10 @@ export const HOTKEY_SECTIONS: Record<Lang, readonly HotkeySection[]> = {
       title: 'Edit',
       rows: [
         ['Ctrl / Cmd + Z', 'Undo'],
-        ['Ctrl / Cmd + Y', 'Redo'],
+        ['Ctrl / Cmd + Y / Shift + Z', 'Redo'],
         ['Ctrl / Cmd + D', 'Duplicate active layer'],
         ['Delete', 'Remove active layer'],
+        ['Arrow keys', 'Nudge active layer position (Shift = larger step)'],
       ],
     },
     {
@@ -44,9 +45,10 @@ export const HOTKEY_SECTIONS: Record<Lang, readonly HotkeySection[]> = {
       title: 'Редактирование',
       rows: [
         ['Ctrl / Cmd + Z', 'Отменить'],
-        ['Ctrl / Cmd + Y', 'Повторить'],
+        ['Ctrl / Cmd + Y / Shift + Z', 'Повторить'],
         ['Ctrl / Cmd + D', 'Дублировать активный слой'],
         ['Delete', 'Удалить активный слой'],
+        ['Стрелки', 'Сдвинуть активный слой (Shift — крупный шаг)'],
       ],
     },
     {
