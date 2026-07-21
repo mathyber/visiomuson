@@ -178,6 +178,12 @@ spin+swing+sway+panZoom) остаются на своих плоских пол�
 | `transform` | EffectTransform | см. 3.9; применяется шагом `transform` цепочки |
 | `postFx.blurPx` | number? | 0–64; применяется шагом `postFx` цепочки |
 | `postFx.brightness` | number? | 0–3 (1 = нейтрально); применяется шагом `postFx` цепочки |
+| `postFx.contrast` | number? | 0–3 (1 = нейтрально); применяется шагом `postFx` цепочки |
+| `postFx.saturation` | number? | 0–3 (1 = нейтрально); применяется шагом `postFx` цепочки |
+| `postFx.hueRotateDeg` | number? | -180–180 (0 = нейтрально); применяется шагом `postFx` цепочки |
+| `postFx.grayscale` | number? | 0–1 (0 = нейтрально); применяется шагом `postFx` цепочки |
+| `postFx.sepia` | number? | 0–1 (0 = нейтрально); применяется шагом `postFx` цепочки |
+| `postFx.invert` | number? | 0–1 (0 = нейтрально); применяется шагом `postFx` цепочки |
 | `warp` | LayerWarpData? | пер-слойное искажение; применяется шагом `warp` цепочки |
 | `cropLeft` / `cropRight` / `cropTop` / `cropBottom` | number | 0–1; применяется шагом `crop` цепочки |
 | `layerSensitivity` | number? | 0.2–3 (если не задан — используется глобальный) |
@@ -290,6 +296,7 @@ spin+swing+sway+panZoom) остаются на своих плоских пол�
 | `strokeColor` | string | hex |
 | `strokeOpacity` | number | 0–1 |
 | `strokeWidth` | number | px в 1080p units |
+| `strokeDash` | enum | `solid`, `dashed`, `dotted`, `dashDot` |
 | `width` | number | в % от канваса |
 | `height` | number | в % от канваса |
 | `cornerRadius` | number | в % от минимальной стороны |
@@ -664,7 +671,7 @@ spin+swing+sway+panZoom) остаются на своих плоских пол�
 
 ## 10. Горячие клавиши
 
-Без изменений, сгруппированы в HotkeysModal на разделы Playback / Edit / Project (`frontend/src/hotkeys.ts`):
+Сгруппированы в HotkeysModal на разделы Playback / Edit / Project (`frontend/src/hotkeys.ts`):
 
 | Клавиша | Действие |
 |---|---|
@@ -672,9 +679,10 @@ spin+swing+sway+panZoom) остаются на своих плоских пол�
 | `F` | Fullscreen |
 | `R` | Start / Stop recording |
 | `Ctrl+Z` | Undo |
-| `Ctrl+Y` | Redo |
+| `Ctrl+Y` / `Ctrl+Shift+Z` | Redo |
 | `Ctrl+D` | Дублировать активный слой |
 | `Delete` | Удалить активный слой |
+| `Стрелки` (`Shift` — крупный шаг) | Сдвинуть активный слой (`transform.offsetX`/`offsetY`); автоматически включает шаг `transform` на слое, если он ещё не включён |
 | `Ctrl+S` | Сохранить проект |
 
 ---
@@ -713,7 +721,7 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 
 ## 13. Локализация
 
-- Языки: **EN**, **RU** — теперь **~670 ключей в EN / ~677 в RU** (`frontend/src/i18n/index.tsx`; было 543, оба блока выросли примерно на четверть; небольшой разрыв в ~7 ключей между языками стоит перепроверять при следующем большом обновлении i18n)
+- Языки: **EN**, **RU** — теперь **~686 ключей в EN / ~693 в RU** (`frontend/src/i18n/index.tsx`; было 543, оба блока выросли примерно на четверть; небольшой разрыв в ~7 ключей между языками стоит перепроверять при следующем большом обновлении i18n)
 - Автодетект: `navigator.language.startsWith('ru')`
 - Хранится в `localStorage` (`ml_lang`)
 - Переключение в TopBar
@@ -722,11 +730,10 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 
 ## 14. Undo / Redo
 
-Без изменений:
 - Max 50 снимков состояния
 - Snapshot содержит: `layers`, `backgroundColor`, `sensitivity`, `smoothing`, `aspectRatio`, `transform`
 - Дебаунс 400ms на визуальные изменения
-- `Ctrl+Z` / `Ctrl+Y`
+- `Ctrl+Z` / `Ctrl+Y` (или `Ctrl+Shift+Z`)
 
 ---
 

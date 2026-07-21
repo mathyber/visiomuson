@@ -1410,7 +1410,7 @@ const layersGuideCopy = {
         titleKey: 'shapeLayer',
         body: [
           '{shapeKind} selects the geometry of a {shapeLayer}.',
-          '{shapeStyle} contains drawing controls. {shapeRenderMode} switches between {shapeFill}, {shapeStroke}, and {shapeFillStroke}. {shapeFillColor}, {shapeFillOpacity}, {shapeStrokeColor}, {shapeStrokeOpacity}, and {shapeStrokeWidth} define the final look.',
+          '{shapeStyle} contains drawing controls. {shapeRenderMode} switches between {shapeFill}, {shapeStroke}, and {shapeFillStroke}. {shapeFillColor}, {shapeFillOpacity}, {shapeStrokeColor}, {shapeStrokeOpacity}, and {shapeStrokeWidth} define the final look. {shapeStrokeDash} switches the outline itself between solid, dashed, dotted, and dash-dot.',
           '{shapeGeometry} controls dimensions and proportions: {shapeWidth}, {shapeHeight}, {shapeLockAspect}, {shapeCornerRadius}, and {shapeSides} where they apply.',
           '{shapeDistribution} repeats shapes. {shapeRepeatCount} sets the number of copies, {shapeLayout} switches between {shapeGrid} and {shapeRadial}, and spacing is controlled with {shapeGapX}, {shapeGapY}, {shapeRadialRadius}, and {shapeRadialStartAngle}.',
           '{shapePulseMode} controls audio pulse behavior. {shapePulseScale} changes size, {shapePulseStrokeWidth} changes stroke width, and {shapePulseFillOpacity} changes fill opacity. {shapePulseAmount} controls the strength of the pulse. This pulse is built into the shape itself, separate from the {layerProcessorChain}\'s general-purpose pulse step.',
@@ -1558,7 +1558,7 @@ const layersGuideCopy = {
         titleKey: 'shapeLayer',
         body: [
           '{shapeKind} выбирает геометрию фигуры.',
-          '{shapeStyle} содержит настройки отрисовки. {shapeRenderMode} переключает {shapeFill}, {shapeStroke} и {shapeFillStroke}. {shapeFillColor}, {shapeFillOpacity}, {shapeStrokeColor}, {shapeStrokeOpacity} и {shapeStrokeWidth} задают итоговый вид.',
+          '{shapeStyle} содержит настройки отрисовки. {shapeRenderMode} переключает {shapeFill}, {shapeStroke} и {shapeFillStroke}. {shapeFillColor}, {shapeFillOpacity}, {shapeStrokeColor}, {shapeStrokeOpacity} и {shapeStrokeWidth} задают итоговый вид. {shapeStrokeDash} переключает саму линию обводки между сплошной, пунктиром, точками и штрихпунктиром.',
           '{shapeGeometry} управляет размерами и пропорциями: {shapeWidth}, {shapeHeight}, {shapeLockAspect}, {shapeCornerRadius} и {shapeSides}, когда они применимы к выбранной фигуре.',
           '{shapeDistribution} повторяет фигуры. {shapeRepeatCount} задает количество копий, {shapeLayout} переключает {shapeGrid} и {shapeRadial}, а расстояния задаются через {shapeGapX}, {shapeGapY}, {shapeRadialRadius} и {shapeRadialStartAngle}.',
           '{shapePulseMode} управляет аудиопульсацией. {shapePulseScale} меняет размер, {shapePulseStrokeWidth} меняет толщину обводки, а {shapePulseFillOpacity} меняет прозрачность заливки. {shapePulseAmount} задает силу пульсации. Эта пульсация встроена в саму фигуру и не связана с общей пульсацией из {layerProcessorChain}.',
@@ -1691,6 +1691,7 @@ const processingGuideCopy = {
           },
           '{rotation} turns the picture around its own center. {scale} resizes it uniformly, while {scaleX} and {scaleY} stretch one axis independently. {offsetX} and {offsetY} move it inside the frame. {mirrorX} and {mirrorY} flip it horizontally or vertically.',
           'Rotation and scale always happen around the picture\'s own center.',
+          'With a layer selected, the arrow keys nudge {offsetX}/{offsetY} directly (hold Shift for a bigger step) - this automatically adds and enables {layerTransform} on that layer if it isn\'t there yet, the same as dragging a handle on the preview does.',
         ],
       },
       {
@@ -1717,12 +1718,12 @@ const processingGuideCopy = {
         titleKey: 'layerPostFx',
         body: [
           {
-            text: '{layerPostFx} applies two simple image filters after everything earlier in the chain has been drawn. {postFxBlur} softens the picture with a Gaussian-style blur, in pixels. {postFxBrightness} scales the picture\'s brightness - 100% is unchanged, lower values darken it, higher values brighten it and can clip to white.',
+            text: '{layerPostFx} applies a stack of simple image filters, in order, after everything earlier in the chain has been drawn. {postFxBlur} softens the picture with a Gaussian-style blur, in pixels. {postFxBrightness}, {postFxContrast}, and {postFxSaturation} each scale their effect from 0% up - 100% is unchanged, lower values reduce it, higher values exaggerate it and can clip. {postFxHueRotate} shifts every color around the color wheel, in degrees. {postFxGrayscale}, {postFxSepia}, and {postFxInvert} each mix in their effect from 0% (off) to 100% (full).',
             screenshots: [
               guideScreenshot('processing/postfx.png', {
                 width: 286,
-                alt: 'Post FX step with Blur and Brightness fields',
-                caption: 'Post FX: blur and brightness, applied last.',
+                alt: 'Post FX step with Blur, Brightness, Contrast, Saturation, Hue rotate, Grayscale, Sepia, and Invert fields',
+                caption: 'Post FX: color/tone filters, applied last.',
               }),
             ],
           },
@@ -1830,6 +1831,7 @@ const processingGuideCopy = {
           },
           '{rotation} поворачивает картинку вокруг ее собственного центра. {scale} меняет размер равномерно, а {scaleX} и {scaleY} растягивают одну ось отдельно. {offsetX} и {offsetY} сдвигают картинку внутри кадра. {mirrorX} и {mirrorY} отражают ее по горизонтали или вертикали.',
           'Поворот и масштаб всегда происходят вокруг собственного центра картинки.',
+          'Если слой выбран, стрелки на клавиатуре сдвигают {offsetX}/{offsetY} напрямую (Shift - более крупный шаг) - при этом на слое автоматически добавляется и включается шаг {layerTransform}, если его там еще нет, точно так же, как при перетаскивании ручки на превью.',
         ],
       },
       {
@@ -1856,12 +1858,12 @@ const processingGuideCopy = {
         titleKey: 'layerPostFx',
         body: [
           {
-            text: '{layerPostFx} применяет два простых фильтра изображения после того, как все предыдущие шаги цепочки уже отрисованы. {postFxBlur} смягчает картинку гауссовым размытием, в пикселях. {postFxBrightness} масштабирует яркость картинки - 100% без изменений, более низкие значения затемняют, более высокие - осветляют и могут обрезаться в белый.',
+            text: '{layerPostFx} применяет последовательность простых фильтров изображения после того, как все предыдущие шаги цепочки уже отрисованы. {postFxBlur} смягчает картинку гауссовым размытием, в пикселях. {postFxBrightness}, {postFxContrast} и {postFxSaturation} масштабируют свой эффект от 0% - 100% без изменений, более низкие значения его ослабляют, более высокие - усиливают и могут обрезаться. {postFxHueRotate} сдвигает все цвета по цветовому кругу, в градусах. {postFxGrayscale}, {postFxSepia} и {postFxInvert} подмешивают свой эффект от 0% (выключено) до 100% (полностью).',
             screenshots: [
               guideScreenshot('processing/postfx.png', {
                 width: 286,
-                alt: 'Шаг Пост-эффекты с полями Размытие и Яркость',
-                caption: 'Пост-эффекты: размытие и яркость, применяются последними.',
+                alt: 'Шаг Пост-эффекты с полями Размытие, Яркость, Контраст, Насыщенность, Сдвиг оттенка, Ч/б, Сепия и Инверсия',
+                caption: 'Пост-эффекты: цветовые фильтры, применяются последними.',
               }),
             ],
           },
