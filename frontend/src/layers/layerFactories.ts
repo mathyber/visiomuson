@@ -153,6 +153,8 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
       blendMode: 'source-over',
       cues: [],
       subtitleSource: 'manual',
+      karaokeEnabled: false,
+      karaokeHighlightColor: '#ffd23f',
       textParams: {
         ...getTextParamDefaults(),
         fontSize: SUBTITLE_FONT_SIZE,

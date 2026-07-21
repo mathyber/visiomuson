@@ -7068,3 +7068,38 @@ p.demo-projects-empty {
   width: 100%;
   margin: 0;
 }
+
+.subtitle-cue-words {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.subtitle-cue-words-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.subtitle-cue-words-label {
+  font-size: 10px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+.subtitle-cue-word-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.subtitle-cue-word-text {
+  flex: 1;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

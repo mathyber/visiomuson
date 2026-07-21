@@ -14,7 +14,7 @@ import {
   renderSpectrum,
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, transformPoint, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, resolveTextFrame, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerActiveAtTime, resolveActiveSubtitleCueText } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, transformPoint, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, resolveTextFrame, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerActiveAtTime, resolveActiveSubtitleCueText, resolveKaraokeWordStates } from '@shared/renderUtils.js';
 import { warpProcessor, postFxProcessor, layerMotionProcessor, transformProcessor, pulseProcessor, cropProcessor, opacityProcessor } from '@shared/modules/processors/index.js';
 import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
@@ -32,6 +32,11 @@ import {
   type Test3dLayerState,
 } from './test3dLayer.js';
 import { DEFAULT_THREE_D_EFFECT, getThreeDEffectDefaults, type ThreeDEffectName } from './threeDEffects/registry.js';
+
+/** `Layer` plus the render-only karaoke word state resolved per-frame for a subtitle layer.
+ *  Never persisted — `karaokeWords` only ever exists on the synthetic object built right before
+ *  a `drawText`/text-cache call, see `resolveKaraokeWordStates`. */
+type TextRenderLayer = Layer & { karaokeWords?: { text: string; sung: boolean }[] };
 
 export class VisualizerEngine {
   private canvas: HTMLCanvasElement;
@@ -292,7 +297,11 @@ export class VisualizerEngine {
       if (gt !== 'text' && gt !== 'subtitles') continue;
       if (layer.pulse) continue;
       const renderLayer = gt === 'subtitles'
-        ? { ...layer, text: resolveActiveSubtitleCueText(layer, this.currentTimeSec) ?? '' }
+        ? {
+            ...layer,
+            text: resolveActiveSubtitleCueText(layer, this.currentTimeSec) ?? '',
+            karaokeWords: resolveKaraokeWordStates(layer, this.currentTimeSec),
+          }
         : layer;
       this.getOrRenderTextLayer(renderLayer, lw, lh);
     }
@@ -382,11 +391,18 @@ export class VisualizerEngine {
     return this.canvas.height / this.dpr;
   }
 
-  private textCacheKey(layer: Layer, lh: number): string {
-    return JSON.stringify([layer.text, layer.textParams ?? {}, resolveTextFrame(layer.textFrame), lh]);
+  private textCacheKey(layer: TextRenderLayer, lh: number): string {
+    return JSON.stringify([
+      layer.text,
+      layer.textParams ?? {},
+      resolveTextFrame(layer.textFrame),
+      lh,
+      layer.karaokeWords ?? null,
+      layer.karaokeHighlightColor ?? null,
+    ]);
   }
 
-  private getOrRenderTextLayer(layer: Layer, lw: number, lh: number): OffscreenCanvas {
+  private getOrRenderTextLayer(layer: TextRenderLayer, lw: number, lh: number): OffscreenCanvas {
     const key = this.textCacheKey(layer, lh);
     const cached = this.textCache.get(layer.id);
     if (cached && cached.key === key) return cached.canvas;
@@ -477,8 +493,12 @@ export class VisualizerEngine {
       }
 
       const generatorType = resolveGeneratorType(layer);
-      const textRenderLayer: Layer = generatorType === 'subtitles'
-        ? { ...layer, text: resolveActiveSubtitleCueText(layer, this.currentTimeSec) ?? '' }
+      const textRenderLayer: TextRenderLayer = generatorType === 'subtitles'
+        ? {
+            ...layer,
+            text: resolveActiveSubtitleCueText(layer, this.currentTimeSec) ?? '',
+            karaokeWords: resolveKaraokeWordStates(layer, this.currentTimeSec),
+          }
         : layer;
 
       // 1. Draw the generator into buffer A — always a fresh, isolated buffer now (migration

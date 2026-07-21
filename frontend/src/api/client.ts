@@ -3,9 +3,9 @@ import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { ThreeDEffectName } from '../visualizer/threeDEffects/registry.js';
 import type { SpectrumCommonSettings } from '@shared/spectrum/common.js';
-import type { LayerTimeSegment, LayerWarpData, ShapeKind, ShapeLayerData, SubtitleCue } from '@shared/renderUtils.js';
+import type { LayerTimeSegment, LayerWarpData, ShapeKind, ShapeLayerData, SubtitleCue, SubtitleWord } from '@shared/renderUtils.js';
 
-export type { SubtitleCue };
+export type { SubtitleCue, SubtitleWord };
 
 const BASE = '';
 
@@ -592,8 +592,12 @@ export interface Layer {
   // Subtitle fields (generator type 'subtitles' — reuses `textParams`/`textFrame` above)
   /** Timed lines shown one at a time as playback crosses their range. Sorted ascending by startTime, non-overlapping. */
   cues?: SubtitleCue[];
-  /** How `cues` were produced: hand-authored, imported from an SRT/VTT file, or (future) auto-detected. */
+  /** How `cues` were produced: hand-authored, imported from a subtitle/karaoke file, or (future) auto-detected. */
   subtitleSource?: 'manual' | 'import' | 'auto';
+  /** Enables per-word karaoke highlighting for the active cue. Off by default (existing layers). */
+  karaokeEnabled?: boolean;
+  /** "Already sung" word fill color. Unsung words keep using `textParams.textColor`. */
+  karaokeHighlightColor?: string;
   // Shape fields — `shapeKind` is the generator discriminator (like `effect: EffectName`);
   // everything else lives in `shapeParams`, validated by `SHAPE_PARAMS_SCHEMA`
   // (`@shared/shapeSchema.js`), same split as effect/spectrum params.

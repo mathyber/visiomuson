@@ -60,6 +60,15 @@ export function isLayerActiveAtTime(layer: LayerTimingData, time: number): boole
 
 // ── Subtitle cue helpers ───────────────────────────────────────────────────
 
+/** One word's active-time window within a cue, in absolute seconds — same time base as
+ *  `SubtitleCue.startTime`/`endTime`. Populated by import parsers or manual cue-editor timing;
+ *  when a cue has none, `deriveEvenWordTiming` synthesizes one at render time (never persisted). */
+export interface SubtitleWord {
+  text: string;
+  startTime: number;
+  endTime: number;
+}
+
 /** One subtitle line with its own active time range, in seconds. */
 export interface SubtitleCue {
   /** Stable identity for the cue editor's UI (e.g. React keys); not used by rendering. */
@@ -67,17 +76,20 @@ export interface SubtitleCue {
   startTime: number;
   endTime: number;
   text: string;
+  /** Explicit per-word karaoke timing. Absent/empty falls back to `deriveEvenWordTiming`. */
+  words?: SubtitleWord[] | null;
 }
 
 interface SubtitleLayerData {
   cues?: SubtitleCue[] | null;
+  karaokeEnabled?: boolean;
 }
 
 /**
- * Text of the cue active at `time`, or `undefined` when no cue covers it.
+ * Cue active at `time`, or `undefined` when no cue covers it.
  * Assumes `cues` are sorted ascending by `startTime` and non-overlapping (enforced by the cue editor/importer).
  */
-export function resolveActiveSubtitleCueText(layer: SubtitleLayerData, time: number): string | undefined {
+export function resolveActiveSubtitleCue(layer: SubtitleLayerData, time: number): SubtitleCue | undefined {
   const cues = layer.cues;
   if (!cues || cues.length === 0) return undefined;
   let lo = 0, hi = cues.length - 1;
@@ -86,9 +98,66 @@ export function resolveActiveSubtitleCueText(layer: SubtitleLayerData, time: num
     const cue = cues[mid];
     if (time < cue.startTime) hi = mid - 1;
     else if (time >= cue.endTime) lo = mid + 1;
-    else return cue.text;
+    else return cue;
   }
   return undefined;
+}
+
+/** Text of the cue active at `time`, or `undefined` when no cue covers it. */
+export function resolveActiveSubtitleCueText(layer: SubtitleLayerData, time: number): string | undefined {
+  return resolveActiveSubtitleCue(layer, time)?.text;
+}
+
+/**
+ * Distributes `[start, end]` across `tokens` proportionally to each token's character length.
+ * The last token's `endTime` is snapped exactly to `end` to avoid float drift leaving a sliver
+ * unsung. Shared by `deriveEvenWordTiming` and every karaoke import parser (VTT/LRC/ASS), since
+ * each can have a single timestamp cover more than one word.
+ */
+export function distributeWordsEvenly(tokens: string[], start: number, end: number): SubtitleWord[] {
+  if (tokens.length === 0) return [];
+  const totalChars = tokens.reduce((sum, t) => sum + t.length, 0);
+  const duration = Math.max(0, end - start);
+  const words: SubtitleWord[] = [];
+  let cursor = start;
+  for (let i = 0; i < tokens.length; i++) {
+    const share = totalChars > 0 ? (tokens[i]!.length / totalChars) * duration : duration / tokens.length;
+    const wordStart = cursor;
+    const wordEnd = i === tokens.length - 1 ? end : cursor + share;
+    words.push({ text: tokens[i]!, startTime: wordStart, endTime: wordEnd });
+    cursor = wordEnd;
+  }
+  return words;
+}
+
+/**
+ * Whitespace-tokenizes `cue.text` (same `/\s+/` split `wrapParagraphToLines` uses for wrapping, so
+ * word order/count always matches what's actually drawn) and evenly distributes the cue's own
+ * time range across the tokens. Pure/deterministic — recomputed at render time, never persisted,
+ * so it tracks live edits to cue text or duration.
+ */
+export function deriveEvenWordTiming(cue: SubtitleCue): SubtitleWord[] {
+  const tokens = cue.text.split(/\s+/).filter(t => t.length > 0);
+  return distributeWordsEvenly(tokens, cue.startTime, cue.endTime);
+}
+
+/**
+ * Per-word sung/unsung state for whatever cue is active at `time`, or `undefined` when karaoke
+ * doesn't apply (disabled on the layer, or no active cue). Uses the active cue's own `words` when
+ * present, else falls back to `deriveEvenWordTiming`. "Sung" means the word's `startTime` has been
+ * reached or passed — highlighting turns on and stays on, it never resets (discrete per-word
+ * highlight, not a wipe that un-highlights after `endTime`).
+ */
+export function resolveKaraokeWordStates(
+  layer: SubtitleLayerData,
+  time: number,
+): { text: string; sung: boolean }[] | undefined {
+  if (!layer.karaokeEnabled) return undefined;
+  const cue = resolveActiveSubtitleCue(layer, time);
+  if (!cue) return undefined;
+  const words = cue.words && cue.words.length > 0 ? cue.words : deriveEvenWordTiming(cue);
+  if (words.length === 0) return undefined;
+  return words.map(w => ({ text: w.text, sung: time >= w.startTime }));
 }
 
 // ── Minimal layer types ───────────────────────────────────────────────────────
@@ -158,6 +227,13 @@ export interface TextLayerData {
   text?: string;
   textParams?: Record<string, unknown>;
   textFrame?: TextFrame;
+  /** Render-only, never persisted on `Layer` — callers resolve this per-frame via
+   *  `resolveKaraokeWordStates` and attach it to a synthetic layer object before calling
+   *  `drawText`. Same left-to-right order as `text`'s whitespace tokenization. Absent/empty
+   *  renders `text` in the uniform `textParams.textColor`, exactly as before this field existed. */
+  karaokeWords?: { text: string; sung: boolean }[];
+  /** Fill color for words where `sung === true`. Falls back to `textParams.textColor` if unset. */
+  karaokeHighlightColor?: string;
 }
 
 export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'polygon' | 'heart' | 'star';
@@ -1186,6 +1262,61 @@ function measureLineVerticalExtents(
   return { maxAscent, maxDescent };
 }
 
+/** One contiguous same-color slice of a line, indexed by code point position (matches
+ *  `buildTextRuns`'s own `Array.from(line)` indexing, so astral chars stay aligned). */
+interface LineColorSpan { start: number; end: number; sung: boolean }
+
+/** Mutable position in the flat karaokeWords stream, shared across every line drawn in one
+ *  `drawText` call — a word split across a wrapped line boundary just continues on the next line. */
+interface KaraokeCursor { wordIdx: number; charOffset: number }
+
+/**
+ * Consumes `lineChars` (a line already split into code points) against `karaokeWords`, advancing
+ * `cursor` in place. Whitespace merges into the preceding word's span (invisible ink either way);
+ * leading whitespace with nothing to attach to gets its own neutral span. If `karaokeWords` runs
+ * out before `lineChars` does (stale timing after a text edit), the remainder renders unsung
+ * rather than throwing.
+ */
+function computeLineColorSpans(
+  lineChars: string[],
+  karaokeWords: { text: string; sung: boolean }[],
+  cursor: KaraokeCursor,
+): LineColorSpan[] {
+  const spans: LineColorSpan[] = [];
+  let pos = 0;
+  while (pos < lineChars.length) {
+    const ch = lineChars[pos]!;
+    if (/\s/.test(ch)) {
+      const prev = spans[spans.length - 1];
+      if (prev) prev.end = pos + 1;
+      else spans.push({ start: pos, end: pos + 1, sung: false });
+      pos++;
+      continue;
+    }
+    if (cursor.wordIdx >= karaokeWords.length) {
+      spans.push({ start: pos, end: lineChars.length, sung: false });
+      break;
+    }
+    const word = karaokeWords[cursor.wordIdx]!;
+    const wordChars = Array.from(word.text);
+    const remain = wordChars.length - cursor.charOffset;
+    if (remain <= 0) {
+      cursor.wordIdx++;
+      cursor.charOffset = 0;
+      continue;
+    }
+    const take = Math.min(remain, lineChars.length - pos);
+    spans.push({ start: pos, end: pos + take, sung: word.sung });
+    pos += take;
+    cursor.charOffset += take;
+    if (cursor.charOffset >= wordChars.length) {
+      cursor.wordIdx++;
+      cursor.charOffset = 0;
+    }
+  }
+  return spans;
+}
+
 function drawLineWithRuns(
   c: Ctx2D,
   line: string,
@@ -1195,6 +1326,9 @@ function drawLineWithRuns(
   fontPrefix: string,
   baseFamily: string,
   mode: 'fill' | 'stroke',
+  colorSpans?: LineColorSpan[],
+  textColor?: string,
+  highlightColor?: string,
 ): void {
   const runs = buildTextRuns(line, baseFamily);
   const widths: number[] = [];
@@ -1210,6 +1344,28 @@ function drawLineWithRuns(
 
   c.textAlign = 'left';
   c.textBaseline = 'alphabetic';
+
+  if (mode === 'fill' && colorSpans && colorSpans.length > 0) {
+    let runCharOffset = 0;
+    for (let i = 0; i < runs.length; i += 1) {
+      c.font = buildFontSpec(fontPrefix, runs[i].family);
+      const runChars = Array.from(runs[i].text);
+      let localPos = 0;
+      while (localPos < runChars.length) {
+        const globalPos = runCharOffset + localPos;
+        const span = colorSpans.find(s => globalPos >= s.start && globalPos < s.end);
+        const spanEnd = span ? Math.min(span.end - runCharOffset, runChars.length) : runChars.length;
+        const chunk = runChars.slice(localPos, spanEnd).join('');
+        c.fillStyle = span?.sung ? (highlightColor ?? textColor ?? '#ffffff') : (textColor ?? '#ffffff');
+        c.fillText(chunk, cursorX, baselineY);
+        cursorX += c.measureText(chunk).width;
+        localPos = spanEnd;
+      }
+      runCharOffset += runChars.length;
+    }
+    return;
+  }
+
   for (let i = 0; i < runs.length; i += 1) {
     c.font = buildFontSpec(fontPrefix, runs[i].family);
     if (mode === 'stroke') c.strokeText(runs[i].text, cursorX, baselineY);
@@ -1300,8 +1456,13 @@ export function drawText(
   }
 
   c.fillStyle = textColor;
+  const karaokeWords = layer.karaokeWords;
+  const karaokeCursor: KaraokeCursor = { wordIdx: 0, charOffset: 0 };
   for (let i = 0; i < lines.length; i++) {
-    drawLineWithRuns(c, lines[i], x, lineBaselines[i]!, textAlign, fontPrefix, fontFamily, 'fill');
+    const colorSpans = karaokeWords && karaokeWords.length > 0
+      ? computeLineColorSpans(Array.from(lines[i]!), karaokeWords, karaokeCursor)
+      : undefined;
+    drawLineWithRuns(c, lines[i], x, lineBaselines[i]!, textAlign, fontPrefix, fontFamily, 'fill', colorSpans, textColor, layer.karaokeHighlightColor);
   }
 
   const textDecoration = (p.textDecoration as 'none' | 'underline' | 'line-through' | undefined) ?? 'none';

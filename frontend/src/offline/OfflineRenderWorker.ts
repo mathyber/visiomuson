@@ -52,6 +52,7 @@ import {
   computeImageClipPanPixelShift,
   isLayerActiveAtTime,
   resolveActiveSubtitleCueText,
+  resolveKaraokeWordStates,
   scaleAudioData,
 } from '@shared/renderUtils.js';
 import { warpProcessor, postFxProcessor, layerMotionProcessor, transformProcessor, pulseProcessor, cropProcessor, opacityProcessor } from '@shared/modules/processors/index.js';
@@ -502,8 +503,12 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
     }
 
     const generatorType = resolveGeneratorType(layer);
-    const textRenderLayer: Layer = generatorType === 'subtitles'
-      ? { ...layer, text: resolveActiveSubtitleCueText(layer, currentTimeSec) ?? '' }
+    const textRenderLayer: Layer & { karaokeWords?: { text: string; sung: boolean }[] } = generatorType === 'subtitles'
+      ? {
+          ...layer,
+          text: resolveActiveSubtitleCueText(layer, currentTimeSec) ?? '',
+          karaokeWords: resolveKaraokeWordStates(layer, currentTimeSec),
+        }
       : layer;
 
     // 1. Draw the generator into buffer A — see `VisualizerEngine.ts`'s matching comment
