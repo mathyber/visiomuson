@@ -111,9 +111,9 @@ effects below — WebGL has no Node equivalent, so that portability story doesn'
 
 ## Adding a new 3D effect (generator type `'3d'`)
 
-Diagnostic prototype (WebGL/three.js) — one new file, same shape as adding a 2D effect
-(see docs/EFFECTS_GUIDE.md "Новый Effect"), *not* Case C above: `THREE_D_REGISTRY` already covers
-every 3D effect generically, you're adding an entry to it, not a new generator type.
+One new file, same shape as adding a 2D effect (see docs/EFFECTS_GUIDE.md "Новый Effect"), *not*
+Case C above: `THREE_D_REGISTRY` already covers every 3D effect generically, you're adding an
+entry to it, not a new generator type.
 
 1. Create `frontend/src/visualizer/threeDEffects/MyScene.ts` — a `BaseThreeDScene` subclass
    (`build()`/`update()`/`dispose()`, mirrors `frontend/src/visualizer/shared/effects/BaseEffect.ts`)

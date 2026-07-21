@@ -17,9 +17,6 @@ export type { ThreeDEffectDefinition } from './BaseThreeDScene.js';
  * To add a new 3D effect: create `frontend/src/visualizer/threeDEffects/MyScene.ts`
  * (a `BaseThreeDScene` subclass + its `ThreeDEffectDefinition`) and add one entry below —
  * see docs/EFFECTS_GUIDE.md.
- *
- * Still a diagnostic prototype (see CLAUDE.md context) — used to test whether WebGL layers
- * are worth building out further.
  */
 function reg<const T extends Record<string, ThreeDEffectDefinition>>(r: T): { [K in keyof T]: ThreeDEffectDefinition } {
   return r;
