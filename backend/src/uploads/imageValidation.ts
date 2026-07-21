@@ -1,6 +1,6 @@
 import { extname } from 'path';
 
-export const MAX_IMAGE_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_IMAGE_FILE_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
 export const ALLOW_SVG_UPLOADS = false;
 
 const IMAGE_TYPES_BY_EXT: Record<string, string[]> = {

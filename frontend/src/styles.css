@@ -2645,12 +2645,6 @@ select:focus {
   opacity: 0.45;
 }
 
-.image-compress-note {
-  margin: 4px 0 2px;
-  font-size: 11px;
-  color: var(--text-dim);
-}
-
 .slider-reset {
   display: inline-flex;
   align-items: center;
@@ -2832,7 +2826,7 @@ select:focus {
   gap: 6px;
 }
 
-.layer-specific-content > :is(.sb-textarea, .effect-trigger-btn, .btn-full, .image-compress-note, .image-upload-row, .image-bg-status) {
+.layer-specific-content > :is(.sb-textarea, .effect-trigger-btn, .btn-full, .image-upload-row, .image-bg-status) {
   margin-inline: 8px;
 }
 

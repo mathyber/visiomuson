@@ -18,7 +18,6 @@ interface Props {
   activeLayer: Layer;
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
   onImageFileInputChange: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
-  showImageCompressedNote?: boolean;
   isImageProcessing?: boolean;
   onOpenBgEditor?: () => void;
 }
@@ -27,7 +26,6 @@ export default function ImageLayerEditor({
   activeLayer,
   onLayerChange,
   onImageFileInputChange,
-  showImageCompressedNote = false,
   isImageProcessing = false,
   onOpenBgEditor,
 }: Props) {
@@ -66,7 +64,6 @@ export default function ImageLayerEditor({
           </button>
         )}
       </div>
-      {showImageCompressedNote && <div className="image-compress-note">{t('imageCompressed')}</div>}
       <SidebarSection title={t('imageDisplay')}>
         <SliderSelect
           label={t('imageFit')}
