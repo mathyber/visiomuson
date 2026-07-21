@@ -1437,7 +1437,7 @@ const layersGuideCopy = {
         titleKey: 'subtitleLayer',
         body: [
           {
-            text: 'The {subtitleCues} section lists each caption with its own start and end time on the timeline. The {subtitleAddCue} button inserts an empty cue at the playhead, and {subtitleImport} reads an SRT or VTT file\'s cues and text at once - overlapping timings from the import are adjusted automatically rather than rejected.',
+            text: 'The {subtitleCues} section lists each caption with its own start and end time on the timeline. The {subtitleAddCue} button inserts an empty cue at the playhead, and {subtitleImport} reads a subtitle file\'s cues and text at once - overlapping timings from the import are adjusted automatically rather than rejected.',
             screenshots: [
               guideScreenshot('layers/subtitle-cues.png', {
                 alt: 'Subtitle cues list',
@@ -1445,6 +1445,9 @@ const layersGuideCopy = {
               }),
             ],
           },
+          '{subtitleKaraoke} highlights each word of the active cue as playback reaches it. Turn it on with {subtitleKaraokeEnable} and pick a {subtitleKaraokeHighlightColor} for words already sung - once a word lights up it stays highlighted for the rest of the cue.',
+          'Import supports plain SRT/VTT as well as three ready-made karaoke formats: WebVTT files with inline <hh:mm:ss.mmm> timestamps between words, "enhanced" LRC lyric files (one timestamp per word), and ASS/SSA files using \\k karaoke tags. Any of these gives per-word timing automatically.',
+          'Without imported timing, {subtitleKaraokeWords} lets you set each word\'s start time by hand under a cue - tap it in as playback crosses the word. {subtitleKaraokeAutoSplit} seeds an even split of the cue\'s duration across its words as a starting point to fine-tune. Cues with no per-word timing at all still highlight word-by-word, using that same even split automatically.',
         ],
       },
       {
@@ -1585,7 +1588,7 @@ const layersGuideCopy = {
         titleKey: 'subtitleLayer',
         body: [
           {
-            text: 'Блок "{subtitleCues}" перечисляет каждую реплику с собственным временем начала и конца на таймлайне. Кнопка "{subtitleAddCue}" добавляет пустую реплику на месте плейхеда, а {subtitleImport} за один раз читает реплики и текст из файла SRT или VTT - пересекающиеся тайминги при импорте исправляются автоматически, а не отклоняются.',
+            text: 'Блок "{subtitleCues}" перечисляет каждую реплику с собственным временем начала и конца на таймлайне. Кнопка "{subtitleAddCue}" добавляет пустую реплику на месте плейхеда, а {subtitleImport} за один раз читает реплики и текст из файла субтитров - пересекающиеся тайминги при импорте исправляются автоматически, а не отклоняются.',
             screenshots: [
               guideScreenshot('layers/subtitle-cues.png', {
                 alt: 'Список реплик субтитров',
@@ -1593,6 +1596,9 @@ const layersGuideCopy = {
               }),
             ],
           },
+          '{subtitleKaraoke} подсвечивает каждое слово активной реплики по мере того, как до него доходит воспроизведение. Включается тумблером {subtitleKaraokeEnable}, а {subtitleKaraokeHighlightColor} задаёт цвет для уже пропетых слов - как только слово подсветилось, оно остаётся подсвеченным до конца реплики.',
+          'Импорт понимает обычные SRT/VTT, а также три готовых караоке-формата: файлы WebVTT со встроенными тайм-кодами <чч:мм:сс.ммм> между словами, "расширенный" (enhanced) LRC-формат текстов песен (свой тайм-код на каждое слово) и файлы ASS/SSA с караоке-тегами \\k. Любой из них сразу даёт тайминг по словам.',
+          'Если готового тайминга нет, {subtitleKaraokeWords} позволяет вручную выставить время начала каждого слова под репликой - отмечайте его по ходу воспроизведения. Кнопка {subtitleKaraokeAutoSplit} задаёт равномерное распределение длительности реплики по словам как отправную точку для ручной подстройки. Реплики вовсе без тайминга по словам всё равно подсвечиваются слово за словом - по тому же равномерному распределению автоматически.',
         ],
       },
       {
