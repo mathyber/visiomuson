@@ -3920,6 +3920,146 @@ a.account-audio-pill--link:hover {
   }
 }
 
+/* ── Highlights tab ── */
+.highlights-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.highlights-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.highlights-status {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin: 0;
+}
+
+.highlights-window-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.highlights-window-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.highlights-window-options {
+  display: flex;
+  gap: 6px;
+}
+
+.highlights-window-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 6px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.highlights-window-btn:hover {
+  border-color: var(--accent);
+}
+
+.highlights-window-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.highlights-window-hint {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin: -6px 0 0;
+}
+
+.highlights-curve-canvas {
+  width: 100%;
+  height: 120px;
+  display: block;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.highlights-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.highlights-section-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.highlights-section-hint {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin: 0 0 4px;
+}
+
+.highlights-candidates {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.highlights-candidate {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 10px 12px;
+  font-size: 12px;
+  transition: border-color 0.12s, background 0.12s;
+}
+
+.highlights-candidate:hover {
+  border-color: var(--accent);
+}
+
+.highlights-candidate--active {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.highlights-candidate-rank {
+  font-weight: 700;
+  color: var(--text-dim);
+  min-width: 22px;
+}
+
+.highlights-candidate-range {
+  flex: 1;
+  color: var(--text);
+}
+
+.highlights-candidate-score {
+  color: var(--accent);
+  font-weight: 600;
+  min-width: 40px;
+  text-align: right;
+}
+
+.highlights-candidate-play:hover {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+
 /* ── Text format buttons ── */
 .btn-format {
   max-width: 32px;

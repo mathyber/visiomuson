@@ -1,0 +1,255 @@
+import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE } from '@shared/audioAnalysis.js';
+
+export const HIGHLIGHT_ANALYSIS_FPS = 30;
+
+export interface TrackCurve {
+  dt: number;
+  energy: Float32Array;
+  onset: Float32Array;
+  novelty: Float32Array;
+}
+
+export interface HighlightCandidate {
+  startSec: number;
+  endSec: number;
+  score: number;
+}
+
+export function downmixToMono(buffer: AudioBuffer): Float32Array {
+  const ch0 = buffer.getChannelData(0);
+  if (buffer.numberOfChannels === 1) return new Float32Array(ch0);
+  const ch1 = buffer.getChannelData(1);
+  const mono = new Float32Array(ch0.length);
+  for (let i = 0; i < ch0.length; i++) mono[i] = (ch0[i] + ch1[i]) * 0.5;
+  return mono;
+}
+
+/** Scans the whole track at HIGHLIGHT_ANALYSIS_FPS, reusing the same per-frame analyzer the live/offline engines use. */
+export function computeTrackCurve(
+  mono: Float32Array,
+  sampleRate: number,
+  onProgress?: (ratio: number) => void,
+): TrackCurve {
+  const fps = HIGHLIGHT_ANALYSIS_FPS;
+  const durationSec = mono.length / sampleRate;
+  const totalFrames = Math.max(1, Math.floor(durationSec * fps));
+  const energy = new Float32Array(totalFrames);
+  const onset = new Float32Array(totalFrames);
+  const novelty = new Float32Array(totalFrames);
+  const state = createAnalyzerState();
+  const scratch = new Float32Array(FFT_SIZE);
+  const progressStep = Math.max(1, Math.floor(totalFrames / 50));
+
+  for (let i = 0; i < totalFrames; i++) {
+    const endSample = Math.round((i / fps) * sampleRate);
+    const start = endSample - FFT_SIZE;
+    for (let k = 0; k < FFT_SIZE; k++) {
+      const idx = start + k;
+      scratch[k] = idx >= 0 && idx < mono.length ? mono[idx] : 0;
+    }
+    const data = analyzeFrameFromSamples(scratch, sampleRate, fps, 1, 0, state);
+    energy[i] = data.energySmoothed;
+    onset[i] = data.onsetStrength;
+    novelty[i] = data.novelty;
+    if (onProgress && i % progressStep === 0) onProgress(i / totalFrames);
+  }
+  onProgress?.(1);
+
+  return { dt: 1 / fps, energy, onset, novelty };
+}
+
+function prefixSum(values: Float32Array): Float64Array {
+  const sums = new Float64Array(values.length + 1);
+  for (let i = 0; i < values.length; i++) sums[i + 1] = sums[i] + values[i];
+  return sums;
+}
+
+function windowAvg(prefix: Float64Array, start: number, end: number): number {
+  const n = end - start;
+  if (n <= 0) return 0;
+  return (prefix[end] - prefix[start]) / n;
+}
+
+function localMinIndex(values: Float32Array, center: number, radius: number): number {
+  const lo = Math.max(0, center - radius);
+  const hi = Math.min(values.length - 1, center + radius);
+  let bestIdx = center;
+  let bestVal = center >= 0 && center < values.length ? values[center] : Infinity;
+  for (let i = lo; i <= hi; i++) {
+    if (values[i] < bestVal) {
+      bestVal = values[i];
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
+export interface RankHighlightsOptions {
+  /** Target segment length in seconds — short (15-60s) suits short-form/vertical export, longer for a single "best of" pick. */
+  windowSec: number;
+  topN?: number;
+  stepSec?: number;
+}
+
+/**
+ * Ranks non-overlapping candidate windows by a weighted mix of average loudness and onset
+ * density, then snaps each boundary to the nearest local energy dip so cuts don't land
+ * mid-beat/mid-word. A heuristic proxy for "representative"/"punchy" — not true chorus detection.
+ */
+export function rankHighlightCandidates(curve: TrackCurve, opts: RankHighlightsOptions): HighlightCandidate[] {
+  const { windowSec, topN = 3, stepSec = 2 } = opts;
+  const { dt, energy, onset } = curve;
+  const totalFrames = energy.length;
+  const trackDurationSec = totalFrames * dt;
+  if (totalFrames === 0 || windowSec <= 0) return [];
+
+  if (trackDurationSec <= windowSec) {
+    return [{ startSec: 0, endSec: trackDurationSec, score: 100 }];
+  }
+
+  const framesPerWindow = Math.max(1, Math.round(windowSec / dt));
+  const stepFrames = Math.max(1, Math.round(stepSec / dt));
+  const energyPrefix = prefixSum(energy);
+  const onsetPrefix = prefixSum(onset);
+
+  interface RawWindow {
+    startFrame: number;
+    endFrame: number;
+    energyAvg: number;
+    onsetAvg: number;
+  }
+  const raw: RawWindow[] = [];
+  for (let start = 0; start + framesPerWindow <= totalFrames; start += stepFrames) {
+    const end = start + framesPerWindow;
+    raw.push({
+      startFrame: start,
+      endFrame: end,
+      energyAvg: windowAvg(energyPrefix, start, end),
+      onsetAvg: windowAvg(onsetPrefix, start, end),
+    });
+  }
+  if (raw.length === 0) return [];
+
+  let minE = Infinity, maxE = -Infinity, minO = Infinity, maxO = -Infinity;
+  for (const r of raw) {
+    if (r.energyAvg < minE) minE = r.energyAvg;
+    if (r.energyAvg > maxE) maxE = r.energyAvg;
+    if (r.onsetAvg < minO) minO = r.onsetAvg;
+    if (r.onsetAvg > maxO) maxO = r.onsetAvg;
+  }
+  const rangeE = Math.max(1e-9, maxE - minE);
+  const rangeO = Math.max(1e-9, maxO - minO);
+
+  const scored = raw
+    .map((r) => ({
+      ...r,
+      weighted: ((r.energyAvg - minE) / rangeE) * 0.55 + ((r.onsetAvg - minO) / rangeO) * 0.45,
+    }))
+    .sort((a, b) => b.weighted - a.weighted);
+
+  const minCenterGapFrames = framesPerWindow * 0.6;
+  const picked: typeof scored = [];
+  for (const cand of scored) {
+    const candCenter = (cand.startFrame + cand.endFrame) / 2;
+    const tooClose = picked.some((p) => Math.abs(candCenter - (p.startFrame + p.endFrame) / 2) < minCenterGapFrames);
+    if (tooClose) continue;
+    picked.push(cand);
+    if (picked.length >= topN) break;
+  }
+
+  const maxScore = picked[0]?.weighted ?? 1;
+  const snapRadiusFrames = Math.max(1, Math.round(Math.min(3, windowSec * 0.15) / dt));
+
+  return picked
+    .sort((a, b) => a.startFrame - b.startFrame)
+    .map((p) => {
+      const snappedStart = localMinIndex(energy, p.startFrame, snapRadiusFrames);
+      const snappedEnd = localMinIndex(energy, p.endFrame, snapRadiusFrames);
+      const startFrame = Math.min(snappedStart, snappedEnd - 1);
+      const endFrame = Math.max(snappedEnd, startFrame + 1);
+      return {
+        startSec: Math.max(0, startFrame * dt),
+        endSec: Math.min(trackDurationSec, endFrame * dt),
+        score: Math.round((p.weighted / maxScore) * 100),
+      };
+    });
+}
+
+function meanAndStd(values: Float32Array): { mean: number; std: number } {
+  let sum = 0;
+  for (let i = 0; i < values.length; i++) sum += values[i];
+  const mean = values.length > 0 ? sum / values.length : 0;
+  let variance = 0;
+  for (let i = 0; i < values.length; i++) variance += (values[i] - mean) ** 2;
+  const std = values.length > 0 ? Math.sqrt(variance / values.length) : 0;
+  return { mean, std };
+}
+
+/** Local maxima of `novelty` at least `minGapFrames` apart, above `minHeight` — proxy for section-change points. */
+function findBoundaryFrames(novelty: Float32Array, minGapFrames: number, minHeight: number): number[] {
+  const picked: number[] = [];
+  for (let i = 1; i < novelty.length - 1; i++) {
+    if (novelty[i] < minHeight) continue;
+    if (novelty[i] < novelty[i - 1] || novelty[i] < novelty[i + 1]) continue;
+    const last = picked[picked.length - 1];
+    if (last === undefined || i - last >= minGapFrames) {
+      picked.push(i);
+    } else if (novelty[i] > novelty[last]) {
+      picked[picked.length - 1] = i;
+    }
+  }
+  return picked;
+}
+
+export interface FindStructuralSegmentsOptions {
+  minSegSec?: number;
+  maxSegSec?: number;
+  topN?: number;
+}
+
+/**
+ * Splits the track at detected section-change points (novelty peaks) instead of scanning a
+ * fixed-length window — surfaces musically "complete" chunks (e.g. a whole verse) even when
+ * they're quieter than the track's loudest moment, which `rankHighlightCandidates` would skip.
+ * Segments are scored by how strong their boundary transitions are, not by loudness.
+ */
+export function findStructuralSegments(curve: TrackCurve, opts: FindStructuralSegmentsOptions = {}): HighlightCandidate[] {
+  const { minSegSec = 12, maxSegSec = 90, topN = 3 } = opts;
+  const { dt, novelty } = curve;
+  const totalFrames = novelty.length;
+  const trackDurationSec = totalFrames * dt;
+  if (totalFrames === 0) return [];
+
+  const { mean, std } = meanAndStd(novelty);
+  const minHeight = mean + 0.5 * std;
+  const minGapFrames = Math.max(1, Math.round((minSegSec / 2) / dt));
+  const boundaryFrames = findBoundaryFrames(novelty, minGapFrames, minHeight);
+
+  const frames = [0, ...boundaryFrames, totalFrames].filter((f, i, arr) => arr.indexOf(f) === i).sort((a, b) => a - b);
+  if (frames.length < 2) return [];
+
+  interface RawSeg { startFrame: number; endFrame: number; edgeNovelty: number; }
+  const raw: RawSeg[] = [];
+  for (let i = 0; i < frames.length - 1; i++) {
+    const startFrame = frames[i];
+    const endFrame = frames[i + 1];
+    const durSec = (endFrame - startFrame) * dt;
+    if (durSec < minSegSec || durSec > maxSegSec) continue;
+    const startNovelty = startFrame === 0 ? mean : novelty[startFrame];
+    const endNovelty = endFrame >= totalFrames ? mean : novelty[endFrame];
+    raw.push({ startFrame, endFrame, edgeNovelty: (startNovelty + endNovelty) / 2 });
+  }
+  if (raw.length === 0) return [];
+
+  raw.sort((a, b) => b.edgeNovelty - a.edgeNovelty);
+  const picked = raw.slice(0, topN);
+  const maxEdge = picked[0]?.edgeNovelty ?? 1;
+
+  return picked
+    .sort((a, b) => a.startFrame - b.startFrame)
+    .map((s) => ({
+      startSec: Math.max(0, s.startFrame * dt),
+      endSec: Math.min(trackDurationSec, s.endFrame * dt),
+      score: Math.round((s.edgeNovelty / Math.max(1e-9, maxEdge)) * 100),
+    }));
+}
