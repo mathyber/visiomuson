@@ -185,20 +185,29 @@ function meanAndStd(values: Float32Array): { mean: number; std: number } {
   return { mean, std };
 }
 
-/** Local maxima of `novelty` at least `minGapFrames` apart, above `minHeight` — proxy for section-change points. */
-function findBoundaryFrames(novelty: Float32Array, minGapFrames: number, minHeight: number): number[] {
-  const picked: number[] = [];
+/**
+ * The `topN` local maxima of `novelty` by height, at least `minGapFrames` apart — ranked by
+ * prominence rather than an absolute threshold. Novelty scale/noise floor varies wildly between
+ * analysis backends (different feature extractors, different frame rates), so a fixed
+ * mean+stddev cutoff that works for one produces zero or spurious boundaries for another; ranking
+ * candidates and taking the strongest ones is scale-independent.
+ */
+function findBoundaryFrames(novelty: Float32Array, minGapFrames: number, maxBoundaries: number): number[] {
+  const candidates: Array<{ frame: number; height: number }> = [];
   for (let i = 1; i < novelty.length - 1; i++) {
-    if (novelty[i] < minHeight) continue;
-    if (novelty[i] < novelty[i - 1] || novelty[i] < novelty[i + 1]) continue;
-    const last = picked[picked.length - 1];
-    if (last === undefined || i - last >= minGapFrames) {
-      picked.push(i);
-    } else if (novelty[i] > novelty[last]) {
-      picked[picked.length - 1] = i;
+    if (novelty[i] >= novelty[i - 1] && novelty[i] >= novelty[i + 1]) {
+      candidates.push({ frame: i, height: novelty[i] });
     }
   }
-  return picked;
+  candidates.sort((a, b) => b.height - a.height);
+
+  const picked: number[] = [];
+  for (const c of candidates) {
+    if (picked.some((f) => Math.abs(f - c.frame) < minGapFrames)) continue;
+    picked.push(c.frame);
+    if (picked.length >= maxBoundaries) break;
+  }
+  return picked.sort((a, b) => a - b);
 }
 
 export interface FindStructuralSegmentsOptions {
@@ -220,26 +229,40 @@ export function findStructuralSegments(curve: TrackCurve, opts: FindStructuralSe
   const trackDurationSec = totalFrames * dt;
   if (totalFrames === 0) return [];
 
-  const { mean, std } = meanAndStd(novelty);
-  const minHeight = mean + 0.5 * std;
+  const { mean } = meanAndStd(novelty);
   const minGapFrames = Math.max(1, Math.round((minSegSec / 2) / dt));
-  const boundaryFrames = findBoundaryFrames(novelty, minGapFrames, minHeight);
+  const maxBoundaries = Math.max(6, topN * 3);
+  const boundaryFrames = findBoundaryFrames(novelty, minGapFrames, maxBoundaries);
 
   const frames = [0, ...boundaryFrames, totalFrames].filter((f, i, arr) => arr.indexOf(f) === i).sort((a, b) => a - b);
   if (frames.length < 2) return [];
 
-  interface RawSeg { startFrame: number; endFrame: number; edgeNovelty: number; }
-  const raw: RawSeg[] = [];
+  interface RawSeg { startFrame: number; endFrame: number; edgeNovelty: number; durSec: number; }
+  const allSegs: RawSeg[] = [];
   for (let i = 0; i < frames.length - 1; i++) {
     const startFrame = frames[i];
     const endFrame = frames[i + 1];
-    const durSec = (endFrame - startFrame) * dt;
-    if (durSec < minSegSec || durSec > maxSegSec) continue;
     const startNovelty = startFrame === 0 ? mean : novelty[startFrame];
     const endNovelty = endFrame >= totalFrames ? mean : novelty[endFrame];
-    raw.push({ startFrame, endFrame, edgeNovelty: (startNovelty + endNovelty) / 2 });
+    allSegs.push({
+      startFrame, endFrame,
+      durSec: (endFrame - startFrame) * dt,
+      edgeNovelty: (startNovelty + endNovelty) / 2,
+    });
   }
-  if (raw.length === 0) return [];
+  if (allSegs.length === 0) return [];
+
+  // Real music has harmonic movement within a section (chord changes every 1-4s) as well as at
+  // true section boundaries, so boundary detection alone can't tell them apart — many detected
+  // segments end up shorter than a real section. Rather than silently returning nothing when the
+  // strict bounds reject everything, progressively relax them before giving up.
+  let raw = allSegs.filter((s) => s.durSec >= minSegSec && s.durSec <= maxSegSec);
+  if (raw.length === 0) {
+    raw = allSegs.filter((s) => s.durSec >= minSegSec * 0.5 && s.durSec <= maxSegSec * 1.5);
+  }
+  if (raw.length === 0) {
+    raw = [...allSegs].sort((a, b) => b.durSec - a.durSec).slice(0, topN);
+  }
 
   raw.sort((a, b) => b.edgeNovelty - a.edgeNovelty);
   const picked = raw.slice(0, topN);

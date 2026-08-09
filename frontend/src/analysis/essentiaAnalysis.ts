@@ -1,8 +1,8 @@
 import type { TrackCurve } from './highlightDetection.js';
+import { checkerboardNovelty, DEFAULT_NOVELTY_RADIUS_SEC } from './selfSimilarity.js';
 
 const FRAME_SEC = 0.5;
 const HOP_SEC = 0.25;
-const NOVELTY_RADIUS_SEC = 4;
 
 let essentiaPromise: Promise<any> | null = null;
 
@@ -50,52 +50,6 @@ function safeDelete(value: unknown): void {
   if (value && typeof (value as { delete?: unknown }).delete === 'function') {
     (value as { delete: () => void }).delete();
   }
-}
-
-function l2Normalize(v: Float32Array): Float32Array {
-  let sum = 0;
-  for (let i = 0; i < v.length; i++) sum += v[i] * v[i];
-  const norm = Math.sqrt(sum) || 1;
-  const out = new Float32Array(v.length);
-  for (let i = 0; i < v.length; i++) out[i] = v[i] / norm;
-  return out;
-}
-
-/** Foote-style checkerboard novelty over an HPCP self-similarity matrix — peaks mark harmonic/section changes. */
-function checkerboardNovelty(vectors: Float32Array[], radiusFrames: number): Float32Array {
-  const n = vectors.length;
-  const novelty = new Float32Array(n);
-  if (n === 0) return novelty;
-  const normed = vectors.map(l2Normalize);
-
-  for (let i = 0; i < n; i++) {
-    const lo = Math.max(0, i - radiusFrames);
-    const hi = Math.min(n - 1, i + radiusFrames);
-    let sum = 0;
-    let count = 0;
-    for (let a = lo; a <= hi; a++) {
-      const va = normed[a];
-      const aBefore = a < i;
-      for (let b = lo; b <= hi; b++) {
-        const vb = normed[b];
-        let dot = 0;
-        for (let k = 0; k < va.length; k++) dot += va[k] * vb[k];
-        sum += (aBefore === (b < i) ? 1 : -1) * dot;
-        count++;
-      }
-    }
-    novelty[i] = count > 0 ? sum / count : 0;
-  }
-
-  let min = Infinity, max = -Infinity;
-  for (let i = 0; i < n; i++) {
-    if (novelty[i] < min) min = novelty[i];
-    if (novelty[i] > max) max = novelty[i];
-  }
-  const range = Math.max(1e-9, max - min);
-  const out = new Float32Array(n);
-  for (let i = 0; i < n; i++) out[i] = (novelty[i] - min) / range;
-  return out;
 }
 
 /**
@@ -161,7 +115,7 @@ export async function computeTrackCurveEssentia(
   safeDelete(zeroPhaseVec);
   onProgress?.(1);
 
-  const radiusFrames = Math.max(1, Math.round(NOVELTY_RADIUS_SEC / HOP_SEC));
+  const radiusFrames = Math.max(1, Math.round(DEFAULT_NOVELTY_RADIUS_SEC / HOP_SEC));
   const novelty = checkerboardNovelty(hpcpMatrix, radiusFrames);
 
   return { dt: HOP_SEC, energy, onset, novelty };

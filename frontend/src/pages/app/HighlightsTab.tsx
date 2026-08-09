@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, Upload } from 'lucide-react';
-import { useT } from '../../i18n/index.js';
+import { useT, type TranslationKey } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
 import AccountAudioTabPlayer from '../../components/AccountAudioTabPlayer.js';
@@ -11,7 +11,23 @@ import type { HighlightEngine, HighlightWorkerInMsg, HighlightWorkerOutMsg } fro
 import HighlightAnalysisWorkerCtor from '../../analysis/HighlightAnalysisWorker?worker';
 
 const WINDOW_OPTIONS_SEC = [15, 30, 60, 90] as const;
-const ENGINE_OPTIONS: readonly HighlightEngine[] = ['builtin', 'essentia'] as const;
+const ENGINE_OPTIONS: readonly HighlightEngine[] = ['builtin', 'essentia', 'meyda'] as const;
+
+const ENGINE_LABEL_KEYS: Record<HighlightEngine, TranslationKey> = {
+  builtin: 'highlightsEngineBuiltin',
+  essentia: 'highlightsEngineEssentia',
+  meyda: 'highlightsEngineMeyda',
+};
+const ENGINE_HINT_KEYS: Record<HighlightEngine, TranslationKey> = {
+  builtin: 'highlightsEngineBuiltinHint',
+  essentia: 'highlightsEngineEssentiaHint',
+  meyda: 'highlightsEngineMeydaHint',
+};
+const STRUCTURAL_HINT_KEYS: Record<HighlightEngine, TranslationKey> = {
+  builtin: 'highlightsStructuralHint',
+  essentia: 'highlightsStructuralHintEssentia',
+  meyda: 'highlightsStructuralHintMeyda',
+};
 
 function formatTime(secs: number): string {
   const m = Math.floor(secs / 60);
@@ -345,17 +361,13 @@ export default function HighlightsTab() {
                   onClick={() => setEngine(eng)}
                   disabled={status === 'analyzing'}
                 >
-                  {eng === 'builtin' ? t('highlightsEngineBuiltin') : t('highlightsEngineEssentia')}
+                  {t(ENGINE_LABEL_KEYS[eng])}
                 </button>
               ))}
             </div>
           </div>
         )}
-        {hasFile && (
-          <p className="highlights-window-hint">
-            {engine === 'builtin' ? t('highlightsEngineBuiltinHint') : t('highlightsEngineEssentiaHint')}
-          </p>
-        )}
+        {hasFile && <p className="highlights-window-hint">{t(ENGINE_HINT_KEYS[engine])}</p>}
 
         {hasFile && (
           <div className="highlights-window-row">
@@ -404,9 +416,7 @@ export default function HighlightsTab() {
 
             <div className="highlights-section">
               <h2 className="highlights-section-title">{t('highlightsStructuralTitle')}</h2>
-              <p className="highlights-section-hint">
-                {resultEngine === 'essentia' ? t('highlightsStructuralHintEssentia') : t('highlightsStructuralHint')}
-              </p>
+              <p className="highlights-section-hint">{t(STRUCTURAL_HINT_KEYS[resultEngine])}</p>
               {structuralSegments.length === 0 ? (
                 <p className="highlights-status">{t('highlightsStructuralEmpty')}</p>
               ) : (

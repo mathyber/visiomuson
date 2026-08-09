@@ -1,6 +1,6 @@
 import { computeTrackCurve, findStructuralSegments, rankHighlightCandidates, type HighlightCandidate } from './highlightDetection.js';
 
-export type HighlightEngine = 'builtin' | 'essentia';
+export type HighlightEngine = 'builtin' | 'essentia' | 'meyda';
 
 export interface HighlightAnalyzeRequest {
   type: 'analyze';
@@ -31,14 +31,20 @@ self.onmessage = (e: MessageEvent<HighlightWorkerInMsg>) => {
       const onProgress = (ratio: number) => {
         self.postMessage({ type: 'progress', ratio } satisfies HighlightWorkerOutMsg);
       };
-      const curve = msg.engine === 'essentia'
-        ? await (await import('./essentiaAnalysis.js')).computeTrackCurveEssentia(msg.mono, msg.sampleRate, onProgress)
-        : computeTrackCurve(msg.mono, msg.sampleRate, onProgress);
+      let curve;
+      if (msg.engine === 'essentia') {
+        curve = await (await import('./essentiaAnalysis.js')).computeTrackCurveEssentia(msg.mono, msg.sampleRate, onProgress);
+      } else if (msg.engine === 'meyda') {
+        curve = (await import('./meydaAnalysis.js')).computeTrackCurveMeyda(msg.mono, msg.sampleRate, onProgress);
+      } else {
+        curve = computeTrackCurve(msg.mono, msg.sampleRate, onProgress);
+      }
 
       const candidates = rankHighlightCandidates(curve, { windowSec: msg.windowSec });
       const structuralSegments = findStructuralSegments(curve, {
         minSegSec: Math.max(8, msg.windowSec * 0.5),
         maxSegSec: msg.windowSec * 3,
+        topN: 5,
       });
       self.postMessage(
         {
