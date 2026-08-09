@@ -3955,6 +3955,7 @@ a.account-audio-pill--link:hover {
 
 .highlights-window-options {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
@@ -4049,15 +4050,18 @@ a.account-audio-pill--link:hover {
 }
 
 .highlights-candidate-score {
-  color: var(--accent);
-  font-weight: 600;
-  min-width: 40px;
+  color: var(--text-dim);
+  font-weight: 400;
+  font-size: 11px;
+  min-width: 34px;
   text-align: right;
+  cursor: help;
 }
 
-.highlights-candidate-play:hover {
-  border-color: var(--accent);
-  background: var(--accent-dim);
+.highlights-score-hint {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin: -8px 0 0;
 }
 
 /* ── Text format buttons ── */

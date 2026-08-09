@@ -1,7 +1,3 @@
-import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE } from '@shared/audioAnalysis.js';
-
-export const HIGHLIGHT_ANALYSIS_FPS = 30;
-
 export interface TrackCurve {
   dt: number;
   energy: Float32Array;
@@ -22,40 +18,6 @@ export function downmixToMono(buffer: AudioBuffer): Float32Array {
   const mono = new Float32Array(ch0.length);
   for (let i = 0; i < ch0.length; i++) mono[i] = (ch0[i] + ch1[i]) * 0.5;
   return mono;
-}
-
-/** Scans the whole track at HIGHLIGHT_ANALYSIS_FPS, reusing the same per-frame analyzer the live/offline engines use. */
-export function computeTrackCurve(
-  mono: Float32Array,
-  sampleRate: number,
-  onProgress?: (ratio: number) => void,
-): TrackCurve {
-  const fps = HIGHLIGHT_ANALYSIS_FPS;
-  const durationSec = mono.length / sampleRate;
-  const totalFrames = Math.max(1, Math.floor(durationSec * fps));
-  const energy = new Float32Array(totalFrames);
-  const onset = new Float32Array(totalFrames);
-  const novelty = new Float32Array(totalFrames);
-  const state = createAnalyzerState();
-  const scratch = new Float32Array(FFT_SIZE);
-  const progressStep = Math.max(1, Math.floor(totalFrames / 50));
-
-  for (let i = 0; i < totalFrames; i++) {
-    const endSample = Math.round((i / fps) * sampleRate);
-    const start = endSample - FFT_SIZE;
-    for (let k = 0; k < FFT_SIZE; k++) {
-      const idx = start + k;
-      scratch[k] = idx >= 0 && idx < mono.length ? mono[idx] : 0;
-    }
-    const data = analyzeFrameFromSamples(scratch, sampleRate, fps, 1, 0, state);
-    energy[i] = data.energySmoothed;
-    onset[i] = data.onsetStrength;
-    novelty[i] = data.novelty;
-    if (onProgress && i % progressStep === 0) onProgress(i / totalFrames);
-  }
-  onProgress?.(1);
-
-  return { dt: 1 / fps, energy, onset, novelty };
 }
 
 function prefixSum(values: Float32Array): Float64Array {
