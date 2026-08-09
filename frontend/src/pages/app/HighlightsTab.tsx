@@ -7,10 +7,11 @@ import AccountAudioTabPlayer from '../../components/AccountAudioTabPlayer.js';
 import { AudioSourceManager } from '../../audio/AudioSourceManager.js';
 import { readMlVolume, writeMlVolume } from '../../utils/mlVolumeStorage.js';
 import { downmixToMono, type HighlightCandidate } from '../../analysis/highlightDetection.js';
-import type { HighlightWorkerInMsg, HighlightWorkerOutMsg } from '../../analysis/HighlightAnalysisWorker.js';
+import type { HighlightEngine, HighlightWorkerInMsg, HighlightWorkerOutMsg } from '../../analysis/HighlightAnalysisWorker.js';
 import HighlightAnalysisWorkerCtor from '../../analysis/HighlightAnalysisWorker?worker';
 
 const WINDOW_OPTIONS_SEC = [15, 30, 60, 90] as const;
+const ENGINE_OPTIONS: readonly HighlightEngine[] = ['builtin', 'essentia'] as const;
 
 function formatTime(secs: number): string {
   const m = Math.floor(secs / 60);
@@ -34,11 +35,13 @@ export default function HighlightsTab() {
   const [fileName, setFileName] = useState<string | null>(null);
   const [durationSec, setDurationSec] = useState(0);
   const [windowSec, setWindowSec] = useState<number>(30);
+  const [engine, setEngine] = useState<HighlightEngine>('builtin');
   const [status, setStatus] = useState<Status>('idle');
   const [progress, setProgress] = useState(0);
   const [candidates, setCandidates] = useState<HighlightCandidate[]>([]);
   const [structuralSegments, setStructuralSegments] = useState<HighlightCandidate[]>([]);
   const [curve, setCurve] = useState<{ dt: number; energy: Float32Array } | null>(null);
+  const [resultEngine, setResultEngine] = useState<HighlightEngine>('builtin');
 
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -130,6 +133,7 @@ export default function HighlightsTab() {
         setCandidates(msg.candidates);
         setStructuralSegments(msg.structuralSegments);
         setCurve({ dt: msg.curveDt, energy: msg.curveEnergy });
+        setResultEngine(engine);
         setStatus('done');
         worker.terminate();
         if (workerRef.current === worker) workerRef.current = null;
@@ -146,9 +150,9 @@ export default function HighlightsTab() {
     };
 
     const mono = downmixToMono(buffer);
-    const req: HighlightWorkerInMsg = { type: 'analyze', mono, sampleRate: buffer.sampleRate, windowSec };
+    const req: HighlightWorkerInMsg = { type: 'analyze', mono, sampleRate: buffer.sampleRate, windowSec, engine };
     worker.postMessage(req, [mono.buffer]);
-  }, [resetResults, showToast, t, windowSec]);
+  }, [resetResults, showToast, t, windowSec, engine]);
 
   const stopPreviewLoop = useCallback(() => {
     if (previewLoopIdRef.current !== null) {
@@ -331,6 +335,30 @@ export default function HighlightsTab() {
 
         {hasFile && (
           <div className="highlights-window-row">
+            <span className="highlights-window-label">{t('highlightsEngineLabel')}</span>
+            <div className="highlights-window-options">
+              {ENGINE_OPTIONS.map((eng) => (
+                <button
+                  key={eng}
+                  type="button"
+                  className={`highlights-window-btn${engine === eng ? ' active' : ''}`}
+                  onClick={() => setEngine(eng)}
+                  disabled={status === 'analyzing'}
+                >
+                  {eng === 'builtin' ? t('highlightsEngineBuiltin') : t('highlightsEngineEssentia')}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {hasFile && (
+          <p className="highlights-window-hint">
+            {engine === 'builtin' ? t('highlightsEngineBuiltinHint') : t('highlightsEngineEssentiaHint')}
+          </p>
+        )}
+
+        {hasFile && (
+          <div className="highlights-window-row">
             <span className="highlights-window-label">{t('highlightsWindowLabel')}</span>
             <div className="highlights-window-options">
               {WINDOW_OPTIONS_SEC.map((sec) => (
@@ -376,7 +404,9 @@ export default function HighlightsTab() {
 
             <div className="highlights-section">
               <h2 className="highlights-section-title">{t('highlightsStructuralTitle')}</h2>
-              <p className="highlights-section-hint">{t('highlightsStructuralHint')}</p>
+              <p className="highlights-section-hint">
+                {resultEngine === 'essentia' ? t('highlightsStructuralHintEssentia') : t('highlightsStructuralHint')}
+              </p>
               {structuralSegments.length === 0 ? (
                 <p className="highlights-status">{t('highlightsStructuralEmpty')}</p>
               ) : (
