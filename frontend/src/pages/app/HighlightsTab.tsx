@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pause, Play, Upload } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { FolderPlus, Pause, Play, Upload } from 'lucide-react';
 import { useT, type TranslationKey } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
 import AccountAudioTabPlayer from '../../components/AccountAudioTabPlayer.js';
 import { AudioSourceManager } from '../../audio/AudioSourceManager.js';
 import { readMlVolume, writeMlVolume } from '../../utils/mlVolumeStorage.js';
+import { sliceAudioBufferToWav } from '../../audio/wavEncode.js';
+import { api } from '../../api/client.js';
+import { createDefaultSpectrumLayer } from '../../layers/layerFactories.js';
+import { DEFAULT_TRANSFORM } from '../../visualizer/transform.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 import { downmixToMono, type HighlightCandidate } from '../../analysis/highlightDetection.js';
 import type { HighlightWorkerInMsg, HighlightWorkerOutMsg } from '../../analysis/HighlightAnalysisWorker.js';
 import HighlightAnalysisWorkerCtor from '../../analysis/HighlightAnalysisWorker?worker';
@@ -22,11 +28,31 @@ function formatTime(secs: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
+async function createProjectFromCandidate(buffer: AudioBuffer, baseName: string, candidate: HighlightCandidate) {
+  const wav = sliceAudioBufferToWav(buffer, candidate.startSec, candidate.endSec);
+  const file = new File([wav], 'highlight.wav', { type: 'audio/wav' });
+  const projectName = `${baseName} — ${formatTime(candidate.startSec)}–${formatTime(candidate.endSec)}`;
+
+  const project = await api.projects.create({
+    name: projectName,
+    settings: {
+      layers: [createDefaultSpectrumLayer()],
+      transform: { ...DEFAULT_TRANSFORM },
+      backgroundColor: '#0a0a0f',
+      sensitivity: DEFAULT_AUDIO_SENSITIVITY,
+      smoothing: DEFAULT_AUDIO_SMOOTHING,
+    },
+  });
+  await api.projects.uploadAudio(project.id, file);
+  return project;
+}
+
 type Status = 'idle' | 'decoding' | 'analyzing' | 'done' | 'error';
 
 export default function HighlightsTab() {
   const { t } = useT();
   const { showToast } = useToast();
+  const navigate = useNavigate();
 
   const audioManagerRef = useRef<AudioSourceManager | null>(null);
   const workerRef = useRef<Worker | null>(null);
@@ -49,6 +75,8 @@ export default function HighlightsTab() {
   const [activeSegmentKey, setActiveSegmentKey] = useState<string | null>(null);
   const [volume, setVolume] = useState(() => Math.min(1, readMlVolume()));
   const [isMuted, setIsMuted] = useState(false);
+  const [creatingProjectKey, setCreatingProjectKey] = useState<string | null>(null);
+  const [batchProgress, setBatchProgress] = useState<{ done: number; total: number } | null>(null);
 
   useEffect(() => {
     const am = new AudioSourceManager();
@@ -197,6 +225,52 @@ export default function HighlightsTab() {
     })();
   }, [activeSegmentKey, isMuted, volume, stopPreviewLoop]);
 
+  const onUseInNewProject = useCallback((key: string, candidate: HighlightCandidate) => {
+    const buffer = audioBufferRef.current;
+    if (!buffer || creatingProjectKey || batchProgress) return;
+    void (async () => {
+      setCreatingProjectKey(key);
+      try {
+        const baseName = (fileName ?? 'Track').replace(/\.[^./]+$/, '');
+        const project = await createProjectFromCandidate(buffer, baseName, candidate);
+        navigate(`/projects/${project.id}`);
+      } catch {
+        showToast(t('highlightsCreateProjectFailed'), 'error');
+      } finally {
+        setCreatingProjectKey(null);
+      }
+    })();
+  }, [creatingProjectKey, batchProgress, fileName, navigate, showToast, t]);
+
+  const onCreateAllProjects = useCallback(() => {
+    const buffer = audioBufferRef.current;
+    const all = [...candidates, ...structuralSegments];
+    if (!buffer || creatingProjectKey || batchProgress || all.length === 0) return;
+    void (async () => {
+      const baseName = (fileName ?? 'Track').replace(/\.[^./]+$/, '');
+      setBatchProgress({ done: 0, total: all.length });
+      let successCount = 0;
+      for (const candidate of all) {
+        try {
+          await createProjectFromCandidate(buffer, baseName, candidate);
+          successCount++;
+        } catch {
+          // keep going — report the partial result at the end rather than aborting the batch
+        }
+        setBatchProgress((p) => (p ? { done: p.done + 1, total: p.total } : p));
+      }
+      setBatchProgress(null);
+      if (successCount === all.length) {
+        showToast(t('highlightsCreateAllSuccess').replace('{n}', String(successCount)), 'success');
+      } else {
+        showToast(
+          t('highlightsCreateAllPartial').replace('{count}', String(successCount)).replace('{total}', String(all.length)),
+          successCount > 0 ? 'success' : 'error',
+        );
+      }
+    })();
+  }, [candidates, structuralSegments, creatingProjectKey, batchProgress, fileName, showToast, t]);
+
   const onTogglePlay = useCallback(() => {
     const run = async () => {
       const am = audioManagerRef.current;
@@ -291,6 +365,17 @@ export default function HighlightsTab() {
             >
               {showPause ? <Pause size={16} /> : <Play size={16} />}
             </button>
+            <button
+              type="button"
+              className="player-btn"
+              onClick={() => onUseInNewProject(key, c)}
+              disabled={creatingProjectKey !== null || batchProgress !== null}
+              title={t('highlightsUseInNewProject')}
+              aria-label={t('highlightsUseInNewProject')}
+              aria-busy={creatingProjectKey === key}
+            >
+              {creatingProjectKey === key ? <span className="player-btn-spinner" aria-hidden="true" /> : <FolderPlus size={16} />}
+            </button>
           </div>
         );
       })}
@@ -372,6 +457,31 @@ export default function HighlightsTab() {
           <>
             <canvas ref={canvasRef} className="highlights-curve-canvas" />
             <p className="highlights-score-hint">{t('highlightsScoreHint')}</p>
+
+            <div className="highlights-batch-row">
+              <button
+                type="button"
+                className="btn"
+                onClick={onCreateAllProjects}
+                disabled={creatingProjectKey !== null || batchProgress !== null || candidates.length + structuralSegments.length === 0}
+              >
+                <FolderPlus size={14} /> {t('highlightsCreateAllButton')}
+              </button>
+            </div>
+            {batchProgress && (
+              <div className="export-progress">
+                <div className="export-status">
+                  <div>{t('highlightsCreateAllProgress')}</div>
+                  <div>{batchProgress.done} / {batchProgress.total}</div>
+                </div>
+                <div className="export-progress-bar">
+                  <div
+                    className="export-progress-fill"
+                    style={{ width: `${Math.round((batchProgress.done / batchProgress.total) * 100)}%` }}
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="highlights-section">
               <h2 className="highlights-section-title">{t('highlightsEnergeticTitle')}</h2>

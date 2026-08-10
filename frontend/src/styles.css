@@ -3934,6 +3934,18 @@ a.account-audio-pill--link:hover {
   flex-wrap: wrap;
 }
 
+.highlights-batch-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.highlights-batch-row .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .highlights-status {
   font-size: 12px;
   color: var(--text-dim);
