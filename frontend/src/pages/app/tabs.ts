@@ -1,11 +1,12 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { FolderOpen, User, Headphones, Wand2 } from 'lucide-react';
+import { FolderOpen, User, Headphones, Wand2, Sparkles } from 'lucide-react';
 import type { TranslationKey } from '../../i18n/index.js';
 
 const ProjectsTab = lazy(() => import('./ProjectsTab.js'));
 const MyAudioTab = lazy(() => import('./MyAudioTab.js'));
 const HighlightsTab = lazy(() => import('./HighlightsTab.js'));
+const BatchPipelineTab = lazy(() => import('./BatchPipelineTab.js'));
 const ProfileTab = lazy(() => import('./ProfileTab.js'));
 
 export interface TabDef {
@@ -15,10 +16,14 @@ export interface TabDef {
   readonly component: ComponentType | LazyExoticComponent<ComponentType>;
 }
 
+/** Hidden from `getAppTabs()` unless the viewing user has `batchPipelineEnabled` — see AppPage.tsx. */
+export const BATCH_PIPELINE_TAB_ID = 'batch-pipeline';
+
 const BASE_TABS: readonly TabDef[] = [
   { id: 'projects', labelKey: 'myProjects', icon: FolderOpen, component: ProjectsTab },
   { id: 'my-audio', labelKey: 'tabMyAudio', icon: Headphones, component: MyAudioTab },
   { id: 'highlights', labelKey: 'tabHighlights', icon: Wand2, component: HighlightsTab },
+  { id: BATCH_PIPELINE_TAB_ID, labelKey: 'tabBatchPipeline', icon: Sparkles, component: BatchPipelineTab },
   { id: 'profile', labelKey: 'tabProfile', icon: User, component: ProfileTab },
 ];
 

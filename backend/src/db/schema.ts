@@ -21,6 +21,7 @@ export const users = sqliteTable('users', {
   adminBackupCodeRequestedAt: integer('admin_backup_code_requested_at'),
   adminBackupCodeAttempts: integer('admin_backup_code_attempts').notNull().default(0),
   adminOperationalEmails: integer('admin_operational_emails', { mode: 'boolean' }).notNull().default(true),
+  batchPipelineEnabled: integer('batch_pipeline_enabled', { mode: 'boolean' }).notNull().default(false),
 });
 
 export const userAudioAssets = sqliteTable('user_audio_assets', {

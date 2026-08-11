@@ -4076,6 +4076,28 @@ a.account-audio-pill--link:hover {
   margin: -8px 0 0;
 }
 
+.batch-pipeline-video-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 360px;
+}
+
+.batch-pipeline-row-status {
+  color: var(--text-dim);
+  font-weight: 400;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.batch-pipeline-row-status--done {
+  color: var(--accent);
+}
+
+.batch-pipeline-row-status--error {
+  color: var(--danger);
+}
+
 /* ── Text format buttons ── */
 .btn-format {
   max-width: 32px;

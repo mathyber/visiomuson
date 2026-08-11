@@ -41,6 +41,10 @@ interface ResolveClientErrorBody {
   resolved?: boolean;
 }
 
+interface BatchPipelineAccessBody {
+  enabled?: boolean;
+}
+
 const ADMIN_BACKUP_CODE_TTL_MS = 10 * 60 * 1000;
 const ADMIN_BACKUP_REQUEST_COOLDOWN_MS = 60 * 1000;
 const ADMIN_BACKUP_MAX_ATTEMPTS = 5;
@@ -67,6 +71,7 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
         createdAt: users.createdAt,
         banPermanent: users.banPermanent,
         bannedUntil: users.bannedUntil,
+        batchPipelineEnabled: users.batchPipelineEnabled,
         storageUsedBytes: userStorageStats.totalBytes,
         projectMediaBytes: userStorageStats.projectMediaBytes,
       })
@@ -132,6 +137,24 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
         .set({ banPermanent: false, bannedUntil })
         .where(eq(users.id, userId))
         .run();
+      return reply.send({ ok: true });
+    },
+  );
+
+  app.patch<{ Params: { userId: string }; Body: BatchPipelineAccessBody }>(
+    '/users/:userId/batch-pipeline-access',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const { userId } = request.params;
+      const { enabled } = request.body ?? {};
+      if (typeof enabled !== 'boolean') {
+        return reply.status(400).send({ error: 'enabled (boolean) is required' });
+      }
+
+      const target = db.select({ id: users.id }).from(users).where(eq(users.id, userId)).get();
+      if (!target) return reply.status(404).send({ error: 'User not found' });
+
+      db.update(users).set({ batchPipelineEnabled: enabled }).where(eq(users.id, userId)).run();
       return reply.send({ ok: true });
     },
   );

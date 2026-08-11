@@ -1,6 +1,6 @@
 import { Suspense, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { DEFAULT_TAB_ID, getAppTabs } from './app/tabs.js';
+import { BATCH_PIPELINE_TAB_ID, DEFAULT_TAB_ID, getAppTabs } from './app/tabs.js';
 import AppTabNav from '../components/AppTabNav.js';
 import Loader from '../components/Loader.js';
 import { useT } from '../i18n/index.js';
@@ -13,9 +13,10 @@ export default function AppPage() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const isRestrictedUnverifiedUser = user?.emailVerified === false && user.role !== 'admin';
-  const tabs = isRestrictedUnverifiedUser
+  const tabs = (isRestrictedUnverifiedUser
     ? getAppTabs().filter((tab) => tab.id === 'profile')
-    : getAppTabs();
+    : getAppTabs()
+  ).filter((tab) => tab.id !== BATCH_PIPELINE_TAB_ID || user?.batchPipelineEnabled === true);
 
   const rawTab = searchParams.get(TAB_PARAM) ?? DEFAULT_TAB_ID;
   const activeTab = tabs.find(t => t.id === rawTab) ?? tabs[0];

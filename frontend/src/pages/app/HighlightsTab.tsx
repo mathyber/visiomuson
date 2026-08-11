@@ -7,45 +7,17 @@ import TabContentBlock from '../../components/TabContentBlock.js';
 import AccountAudioTabPlayer from '../../components/AccountAudioTabPlayer.js';
 import { AudioSourceManager } from '../../audio/AudioSourceManager.js';
 import { readMlVolume, writeMlVolume } from '../../utils/mlVolumeStorage.js';
-import { sliceAudioBufferToWav } from '../../audio/wavEncode.js';
-import { api } from '../../api/client.js';
 import { createDefaultSpectrumLayer } from '../../layers/layerFactories.js';
-import { DEFAULT_TRANSFORM } from '../../visualizer/transform.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
 import { downmixToMono, type HighlightCandidate } from '../../analysis/highlightDetection.js';
 import type { HighlightWorkerInMsg, HighlightWorkerOutMsg } from '../../analysis/HighlightAnalysisWorker.js';
 import HighlightAnalysisWorkerCtor from '../../analysis/HighlightAnalysisWorker?worker';
+import { createProjectFromCandidate, formatTime } from '../../analysis/highlightProjectPipeline.js';
 
 const LENGTH_OPTIONS: ReadonlyArray<{ sec: number; labelKey: TranslationKey }> = [
   { sec: 15, labelKey: 'highlightsLengthShort' },
   { sec: 30, labelKey: 'highlightsLengthMedium' },
   { sec: 60, labelKey: 'highlightsLengthLong' },
 ];
-
-function formatTime(secs: number): string {
-  const m = Math.floor(secs / 60);
-  const s = Math.floor(secs % 60);
-  return `${m}:${String(s).padStart(2, '0')}`;
-}
-
-async function createProjectFromCandidate(buffer: AudioBuffer, baseName: string, candidate: HighlightCandidate) {
-  const wav = sliceAudioBufferToWav(buffer, candidate.startSec, candidate.endSec);
-  const file = new File([wav], 'highlight.wav', { type: 'audio/wav' });
-  const projectName = `${baseName} — ${formatTime(candidate.startSec)}–${formatTime(candidate.endSec)}`;
-
-  const project = await api.projects.create({
-    name: projectName,
-    settings: {
-      layers: [createDefaultSpectrumLayer()],
-      transform: { ...DEFAULT_TRANSFORM },
-      backgroundColor: '#0a0a0f',
-      sensitivity: DEFAULT_AUDIO_SENSITIVITY,
-      smoothing: DEFAULT_AUDIO_SMOOTHING,
-    },
-  });
-  await api.projects.uploadAudio(project.id, file);
-  return project;
-}
 
 type Status = 'idle' | 'decoding' | 'analyzing' | 'done' | 'error';
 
@@ -232,7 +204,7 @@ export default function HighlightsTab() {
       setCreatingProjectKey(key);
       try {
         const baseName = (fileName ?? 'Track').replace(/\.[^./]+$/, '');
-        const project = await createProjectFromCandidate(buffer, baseName, candidate);
+        const project = await createProjectFromCandidate(buffer, baseName, candidate, () => [createDefaultSpectrumLayer()]);
         navigate(`/projects/${project.id}`);
       } catch {
         showToast(t('highlightsCreateProjectFailed'), 'error');
@@ -252,7 +224,7 @@ export default function HighlightsTab() {
       let successCount = 0;
       for (const candidate of all) {
         try {
-          await createProjectFromCandidate(buffer, baseName, candidate);
+          await createProjectFromCandidate(buffer, baseName, candidate, () => [createDefaultSpectrumLayer()]);
           successCount++;
         } catch {
           // keep going — report the partial result at the end rather than aborting the batch

@@ -88,6 +88,16 @@ export default function AdminUsersTab() {
     }
   };
 
+  const handleToggleBatchPipelineAccess = async (userId: string, enabled: boolean) => {
+    setError('');
+    try {
+      await api.admin.setBatchPipelineAccess(userId, enabled);
+      await loadUsers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('adminUsersBatchPipelineToggleFailed'));
+    }
+  };
+
   const handleDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
@@ -121,6 +131,7 @@ export default function AdminUsersTab() {
               <th>{t('adminUsersRole')}</th>
               <th>{t('adminUsersVerified')}</th>
               <th>{t('adminUsersBan')}</th>
+              <th>{t('adminUsersBatchPipelineAccess')}</th>
               <th>{t('adminUsersStorage')}</th>
               <th>{t('adminUsersCreated')}</th>
               <th>{t('adminUsersActions')}</th>
@@ -135,6 +146,14 @@ export default function AdminUsersTab() {
                   <td>{isAdmin ? t('adminUsersRoleAdmin') : t('adminUsersRoleUser')}</td>
                   <td>{user.emailVerified ? t('adminUsersYes') : t('adminUsersNo')}</td>
                   <td>{formatBan(user, { forever: t('adminUsersBanForever'), none: t('adminUsersNo') })}</td>
+                  <td>
+                    <button
+                      className="btn"
+                      onClick={() => void handleToggleBatchPipelineAccess(user.id, !user.batchPipelineEnabled)}
+                    >
+                      {user.batchPipelineEnabled ? t('adminUsersBatchPipelineDisableBtn') : t('adminUsersBatchPipelineEnableBtn')}
+                    </button>
+                  </td>
                   <td title={`${t('storageProjectMedia')}: ${formatBytes(user.projectMediaBytes)}`}>
                     {formatBytes(user.storageUsedBytes)}
                   </td>

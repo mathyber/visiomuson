@@ -207,6 +207,11 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify(payload),
       }),
+    setBatchPipelineAccess: (userId: string, enabled: boolean) =>
+      request<{ ok: boolean }>(`/api/admin/users/${userId}/batch-pipeline-access`, {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled }),
+      }),
     deleteUser: (userId: string) =>
       request<{ ok: boolean }>(`/api/admin/users/${userId}`, {
         method: 'DELETE',
@@ -656,6 +661,8 @@ export interface User {
   banPermanent?: boolean;
   /** Admin only: operational alert emails */
   adminOperationalEmails?: boolean;
+  /** Allowlisted access to the batch highlight->render pipeline tab. */
+  batchPipelineEnabled?: boolean;
 }
 
 export interface AdminUser {
@@ -666,6 +673,7 @@ export interface AdminUser {
   createdAt: number;
   bannedUntil: number | null;
   banPermanent: boolean;
+  batchPipelineEnabled: boolean;
   storageUsedBytes: number;
   projectMediaBytes: number;
 }
