@@ -98,6 +98,16 @@ export default function AdminUsersTab() {
     }
   };
 
+  const handleToggleAiEffectsAccess = async (userId: string, enabled: boolean) => {
+    setError('');
+    try {
+      await api.admin.setAiEffectsAccess(userId, enabled);
+      await loadUsers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('adminUsersAiEffectsToggleFailed'));
+    }
+  };
+
   const handleDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
@@ -132,6 +142,7 @@ export default function AdminUsersTab() {
               <th>{t('adminUsersVerified')}</th>
               <th>{t('adminUsersBan')}</th>
               <th>{t('adminUsersBatchPipelineAccess')}</th>
+              <th>{t('adminUsersAiEffectsAccess')}</th>
               <th>{t('adminUsersStorage')}</th>
               <th>{t('adminUsersCreated')}</th>
               <th>{t('adminUsersActions')}</th>
@@ -152,6 +163,14 @@ export default function AdminUsersTab() {
                       onClick={() => void handleToggleBatchPipelineAccess(user.id, !user.batchPipelineEnabled)}
                     >
                       {user.batchPipelineEnabled ? t('adminUsersBatchPipelineDisableBtn') : t('adminUsersBatchPipelineEnableBtn')}
+                    </button>
+                  </td>
+                  <td>
+                    <button
+                      className="btn"
+                      onClick={() => void handleToggleAiEffectsAccess(user.id, !user.aiEffectsEnabled)}
+                    >
+                      {user.aiEffectsEnabled ? t('adminUsersAiEffectsDisableBtn') : t('adminUsersAiEffectsEnableBtn')}
                     </button>
                   </td>
                   <td title={`${t('storageProjectMedia')}: ${formatBytes(user.projectMediaBytes)}`}>

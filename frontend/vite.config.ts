@@ -10,7 +10,12 @@ export default defineConfig({
     format: 'es',
   },
   optimizeDeps: {
-    exclude: ['@huggingface/transformers'],
+    // Both @huggingface/transformers and quickjs-emscripten load a .wasm file at a path
+    // resolved relative to their own JS — esbuild's dev-server pre-bundling relocates that JS
+    // into node_modules/.vite/deps, which breaks the relative lookup and makes the .wasm fetch
+    // hit a wrong URL (falls through to the SPA's index.html fallback, so the "wasm" response is
+    // actually HTML). Excluding them from pre-bundling keeps their own asset resolution intact.
+    exclude: ['@huggingface/transformers', 'quickjs-emscripten-core', '@jitl/quickjs-wasmfile-release-sync'],
   },
   resolve: {
     alias: { '@shared': path.resolve(__dirname, './src/visualizer/shared') },

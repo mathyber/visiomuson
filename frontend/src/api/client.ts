@@ -212,6 +212,18 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify({ enabled }),
       }),
+    setAiEffectsAccess: (userId: string, enabled: boolean) =>
+      request<{ ok: boolean }>(`/api/admin/users/${userId}/ai-effects-access`, {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled }),
+      }),
+    getAiEffectsSettings: () =>
+      request<AiEffectsSettingsSummary>('/api/admin/ai-effects-settings'),
+    updateAiEffectsSettings: (patch: { apiKey?: string | null; model?: string }) =>
+      request<AiEffectsSettingsSummary>('/api/admin/ai-effects-settings', {
+        method: 'PUT',
+        body: JSON.stringify(patch),
+      }),
     deleteUser: (userId: string) =>
       request<{ ok: boolean }>(`/api/admin/users/${userId}`, {
         method: 'DELETE',
@@ -286,6 +298,13 @@ export const api = {
         body: JSON.stringify(payload),
       }).catch(() => {});
     },
+  },
+  aiEffects: {
+    generate: (prompt: string) =>
+      request<{ code: string }>('/api/ai-effects/generate', {
+        method: 'POST',
+        body: JSON.stringify({ prompt }),
+      }),
   },
   projects: {
     list: () => request<ProjectListResponse>(withQuery('/api/projects', { limit: 500, hideLayerTemplateSources: 'true', hideDemoProjects: 'true' })).then(data => data.items),
@@ -663,6 +682,15 @@ export interface User {
   adminOperationalEmails?: boolean;
   /** Allowlisted access to the batch highlight->render pipeline tab. */
   batchPipelineEnabled?: boolean;
+  /** Allowlisted access to the experimental AI-generated custom effect feature. */
+  aiEffectsEnabled?: boolean;
+}
+
+export interface AiEffectsSettingsSummary {
+  configured: boolean;
+  keyPreview: string | null;
+  model: string;
+  usingEnvFallback: boolean;
 }
 
 export interface AdminUser {
@@ -674,6 +702,7 @@ export interface AdminUser {
   bannedUntil: number | null;
   banPermanent: boolean;
   batchPipelineEnabled: boolean;
+  aiEffectsEnabled: boolean;
   storageUsedBytes: number;
   projectMediaBytes: number;
 }

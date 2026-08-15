@@ -153,6 +153,30 @@ export async function requireAdmin(
   }
 }
 
+export async function requireAiEffectsAccess(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<void> {
+  if (!request.userId) {
+    await reply.status(401).send({ error: 'Unauthorized' });
+    return;
+  }
+  if (request.userRole === 'admin') {
+    return;
+  }
+  const user = db
+    .select({ aiEffectsEnabled: users.aiEffectsEnabled })
+    .from(users)
+    .where(eq(users.id, request.userId))
+    .get();
+  if (!user?.aiEffectsEnabled) {
+    await reply.status(403).send({
+      error: 'AI effect generation is not enabled for this account.',
+      errorCode: 'AI_EFFECTS_NOT_ENABLED',
+    });
+  }
+}
+
 export async function requireVerifiedEmail(
   request: FastifyRequest,
   reply: FastifyReply,

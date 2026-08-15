@@ -23,6 +23,7 @@ interface Props {
   lang: 'ru' | 'en';
   t: Translate;
   userRole?: 'user' | 'admin';
+  aiEffectsEnabled?: boolean;
   effectLayerPreviewData: EffectLayerPreviewData;
   spectrumStylePreviewData: SpectrumStylePreviewData;
   threeDEffectPreviewData: ThreeDEffectPreviewData;
@@ -49,6 +50,7 @@ export default function LayersListSection({
   lang,
   t,
   userRole = 'user',
+  aiEffectsEnabled = false,
   effectLayerPreviewData,
   spectrumStylePreviewData,
   threeDEffectPreviewData,
@@ -187,6 +189,7 @@ export default function LayersListSection({
     {addVisualOpen && (
       <AddVisualLayerModal
         userRole={userRole}
+        aiEffectsEnabled={aiEffectsEnabled}
         paletteName="neon"
         effectLayerPreviewData={effectLayerPreviewData}
         spectrumStylePreviewData={spectrumStylePreviewData}

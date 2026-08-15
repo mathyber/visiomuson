@@ -1854,6 +1854,7 @@ export default function App() {
             globalSmoothing={smoothing}
             crossingDetectors={crossingDetectors}
             userRole={user?.role ?? 'user'}
+            aiEffectsEnabled={user?.aiEffectsEnabled ?? false}
             activeLayerId={activeLayerId}
             onLayerSelect={setActiveLayerId}
             timelineMode={timelineMode}

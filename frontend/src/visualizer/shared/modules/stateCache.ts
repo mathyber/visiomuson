@@ -30,13 +30,21 @@ export function resolveStatefulModuleInstance<T>(
   return inst;
 }
 
-/** Drops cache entries for keys no longer in `allowedKeys` (layer removed/hidden, or type changed). */
+/**
+ * Drops cache entries for keys no longer in `allowedKeys` (layer removed/hidden, or type changed).
+ * Calls the evicted instance's `dispose()` first, if it has one — most module types own nothing
+ * beyond plain JS objects and don't implement it, but a WASM-heap-backed instance (the AI custom
+ * effect sandbox) isn't reclaimed by leaving it unreferenced and would otherwise leak.
+ */
 export function pruneStatefulModuleCache<T>(
   cache: ModuleInstanceStateCache<T>,
   allowedKeys: Iterable<string>,
 ): void {
   const allowed = allowedKeys instanceof Set ? allowedKeys : new Set(allowedKeys);
   for (const key of [...cache.keys()]) {
-    if (!allowed.has(key)) cache.delete(key);
+    if (!allowed.has(key)) {
+      (cache.get(key) as { dispose?: () => void } | undefined)?.dispose?.();
+      cache.delete(key);
+    }
   }
 }

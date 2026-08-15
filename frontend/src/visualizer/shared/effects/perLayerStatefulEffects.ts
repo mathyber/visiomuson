@@ -3,6 +3,7 @@ import {
   STATEFUL_EFFECT_NAMES,
   createEffectInstance,
   effectInstances,
+  getEffectDefaults,
   type EffectName,
 } from './registry.js';
 import { resolveStatefulModuleInstance, pruneStatefulModuleCache } from '../modules/stateCache.js';
@@ -35,6 +36,37 @@ export function resolveEffectInstanceForDraw(
     (name) => effectInstances[name as EffectName] ?? effectInstances.waveform,
     (name, lid) => createEffectInstance(name as EffectName, lid),
   );
+}
+
+/**
+ * Resolves every stateful-effect layer's instance and awaits its `warmUp()` (if it has one)
+ * before the caller starts producing real output frames — see `BaseEffect.warmUp`'s doc comment
+ * for why this matters specifically for local export/recording, not live preview. A no-op for
+ * every effect except ones that actually implement `warmUp` (currently just `AiCustomEffect`).
+ */
+export async function warmUpStatefulEffects(
+  cache: Map<string, BaseEffect>,
+  layers: readonly {
+    id: string;
+    visible?: boolean;
+    opacity?: number;
+    modules?: { type: string; enabled: boolean }[];
+    text?: string;
+    effect?: string;
+    effectParams?: Record<string, unknown>;
+  }[],
+): Promise<void> {
+  const tasks: Promise<void>[] = [];
+  for (const layer of layers) {
+    if (!layerDrawsAudioEffect(layer)) continue;
+    const effectName = (layer.effect ?? 'waveform') as EffectName;
+    if (!STATEFUL_EFFECT_NAMES.has(effectName)) continue;
+    const instance = resolveEffectInstanceForDraw(cache, layer.id, effectName);
+    if (!instance.warmUp) continue;
+    const params = { ...getEffectDefaults(effectName), ...layer.effectParams };
+    tasks.push(instance.warmUp(params));
+  }
+  await Promise.all(tasks);
 }
 
 export function pruneStatefulEffectCache(

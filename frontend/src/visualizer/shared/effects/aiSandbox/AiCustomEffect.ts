@@ -1,0 +1,206 @@
+import {
+  Scope,
+  shouldInterruptAfterDeadline,
+  type QuickJSContext,
+  type QuickJSHandle,
+  type QuickJSRuntime,
+} from 'quickjs-emscripten-core';
+import { BaseEffect, type EffectParams } from '../BaseEffect.js';
+import type { EffectDefinition } from '../definitions.js';
+import type { Ctx2D } from '../../canvas.js';
+import type { AudioData } from '../../audioData.js';
+import { getQuickJSModule } from './quickjsModule.js';
+import { buildHostCtxBridge, type HostCtxBridge } from './hostCtxBridge.js';
+import { buildHostAudioBridge, type HostAudioBridge } from './hostAudioBridge.js';
+import { AI_SANDBOX_COMPILE_TIMEOUT_MS, AI_SANDBOX_FRAME_TIMEOUT_MS, AI_SANDBOX_MEMORY_LIMIT_BYTES } from './limits.js';
+
+type SandboxState = 'compiling' | 'ready' | 'faulted';
+
+// A single interrupted/erroring draw() call (e.g. a QuickJS interrupt firing under CPU
+// contention from other layers drawing in the same synchronous turn — much more likely during
+// offline export, which runs many more draw() calls per real second than live preview) is not
+// proof the generated effect is broken. Only treat it as permanently dead after this many
+// *consecutive* frame failures — a real circuit breaker, not a hair-trigger on the first hiccup.
+const MAX_CONSECUTIVE_FRAME_FAILURES = 30;
+
+/**
+ * Runs an LLM-generated `draw()` function inside a QuickJS-WASM interpreter — no `fetch`/DOM/
+ * `import`/etc exist as VM globals there, so generated code has no capability beyond the handful
+ * of drawing/audio-data functions this class hands it via hostCtxBridge/hostAudioBridge. See
+ * CLAUDE.md and the AI-generated custom effects plan for the full design rationale.
+ *
+ * Source arrives via `params.aiSource` (not the constructor — `createEffectInstance` only calls
+ * a zero-arg constructor) and is recompiled whenever it changes; an unchanged, *repeatedly*
+ * failing source stops being retried (see `MAX_CONSECUTIVE_FRAME_FAILURES`), but a single bad
+ * frame does not kill the effect for the rest of playback/export.
+ */
+export class AiCustomEffect extends BaseEffect {
+  readonly name = 'AI Custom Effect';
+
+  private state: SandboxState = 'compiling';
+  private lastSeenSource: string | null = null;
+  private faultReason: string | null = null;
+  private compileGeneration = 0;
+  private consecutiveFrameFailures = 0;
+  /** The in-flight (or most recently settled) compile for `lastSeenSource` — always resolves,
+   * never rejects (`beginCompile` catches its own failures into `fault()`), so `warmUp()` can
+   * safely await it without needing its own try/catch. */
+  private compilePromise: Promise<void> | null = null;
+
+  private runtime: QuickJSRuntime | null = null;
+  private context: QuickJSContext | null = null;
+  private drawFnHandle: QuickJSHandle | null = null;
+  private ctxBridge: HostCtxBridge | null = null;
+  private audioBridge: HostAudioBridge | null = null;
+
+  draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[], params: EffectParams = {}): void {
+    const source = typeof params.aiSource === 'string' ? params.aiSource : undefined;
+    if (source && source !== this.lastSeenSource) {
+      this.lastSeenSource = source;
+      this.compilePromise = this.beginCompile(source);
+    }
+
+    if (this.state !== 'ready') return;
+
+    try {
+      this.runFrame(ctx, data, width, height, palette);
+      this.consecutiveFrameFailures = 0;
+    } catch (err) {
+      this.consecutiveFrameFailures += 1;
+      if (this.consecutiveFrameFailures >= MAX_CONSECUTIVE_FRAME_FAILURES) {
+        console.warn(
+          `[AiCustomEffect] draw() failed ${MAX_CONSECUTIVE_FRAME_FAILURES} frames in a row — disabling until the effect is regenerated. Last error: ${errorMessage(err)}`,
+        );
+        this.fault(err);
+      } else if (this.consecutiveFrameFailures === 1) {
+        // Only log the first failure of a streak — a genuinely broken effect would otherwise
+        // spam this every frame until the circuit breaker above trips.
+        console.warn(`[AiCustomEffect] draw() failed on one frame (will retry next frame): ${errorMessage(err)}`);
+      }
+      // Below the threshold: skip drawing this frame only, stay 'ready', try again next frame.
+      // QuickJS interrupts/errors are safely catchable — the runtime/context stay usable.
+    }
+  }
+
+  getFaultReason(): string | null {
+    return this.faultReason;
+  }
+
+  /**
+   * Compiles `params.aiSource` and waits for it to finish (success or failure) instead of the
+   * fire-and-forget trigger `draw()` uses — see `BaseEffect.warmUp`'s doc comment for why local
+   * export needs this. No-op if there's nothing to compile or the current source is already
+   * ready/being compiled.
+   */
+  async warmUp(params: EffectParams = {}): Promise<void> {
+    const source = typeof params.aiSource === 'string' ? params.aiSource : undefined;
+    if (!source) return;
+    if (source !== this.lastSeenSource) {
+      this.lastSeenSource = source;
+      this.compilePromise = this.beginCompile(source);
+    }
+    await this.compilePromise;
+  }
+
+  dispose(): void {
+    this.drawFnHandle?.dispose();
+    this.audioBridge?.dispose();
+    this.ctxBridge?.dispose();
+    this.context?.dispose();
+    this.runtime?.dispose();
+    this.drawFnHandle = null;
+    this.audioBridge = null;
+    this.ctxBridge = null;
+    this.context = null;
+    this.runtime = null;
+  }
+
+  private runFrame(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[]): void {
+    const context = this.context!;
+    const runtime = this.runtime!;
+    const ctxBridge = this.ctxBridge!;
+    const audioBridge = this.audioBridge!;
+
+    ctxBridge.setLiveCtx(ctx);
+    audioBridge.updateFrame(data);
+    runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + AI_SANDBOX_FRAME_TIMEOUT_MS));
+
+    Scope.withScope((scope) => {
+      const widthHandle = scope.manage(context.newNumber(width));
+      const heightHandle = scope.manage(context.newNumber(height));
+      const paletteHandle = scope.manage(context.newArray());
+      palette.forEach((color, i) => {
+        const colorHandle = scope.manage(context.newString(color));
+        context.setProp(paletteHandle, i, colorHandle);
+      });
+
+      const resultHandle = scope.manage(
+        context.unwrapResult(
+          context.callFunction(this.drawFnHandle!, context.undefined, [
+            ctxBridge.ctxHandle,
+            audioBridge.dataHandle,
+            widthHandle,
+            heightHandle,
+            paletteHandle,
+          ]),
+        ),
+      );
+      void resultHandle;
+    });
+  }
+
+  private async beginCompile(source: string): Promise<void> {
+    const generation = ++this.compileGeneration;
+    this.dispose();
+    this.state = 'compiling';
+
+    try {
+      const mod = await getQuickJSModule();
+      if (generation !== this.compileGeneration) return;
+
+      const runtime = mod.newRuntime();
+      runtime.setMemoryLimit(AI_SANDBOX_MEMORY_LIMIT_BYTES);
+      runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + AI_SANDBOX_COMPILE_TIMEOUT_MS));
+
+      const context = runtime.newContext();
+      const drawFnHandle = context.unwrapResult(
+        context.evalCode(
+          `${source}\n;(typeof draw === 'function' ? draw : (() => { throw new Error('draw() not defined'); })())`,
+        ),
+      );
+      const ctxBridge = buildHostCtxBridge(context);
+      const audioBridge = buildHostAudioBridge(context, source);
+
+      this.runtime = runtime;
+      this.context = context;
+      this.drawFnHandle = drawFnHandle;
+      this.ctxBridge = ctxBridge;
+      this.audioBridge = audioBridge;
+      this.faultReason = null;
+      this.consecutiveFrameFailures = 0;
+      this.state = 'ready';
+    } catch (err) {
+      if (generation !== this.compileGeneration) return;
+      console.warn(`[AiCustomEffect] compile failed: ${errorMessage(err)}`);
+      this.fault(err);
+    }
+  }
+
+  private fault(err: unknown): void {
+    this.faultReason = errorMessage(err);
+    this.dispose();
+    this.state = 'faulted';
+  }
+}
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+export const aiCustomEffectDefinition = {
+  ctor: AiCustomEffect,
+  icon: '✨',
+  label: { en: 'AI Custom Effect', ru: 'ИИ-эффект' },
+  audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 },
+  stateful: true,
+} satisfies EffectDefinition;

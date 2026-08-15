@@ -44,6 +44,8 @@ function parseKey(item: AddVisualKey): ['effect', EffectName] | ['spectrum', Spe
 
 interface Props {
   userRole: 'user' | 'admin';
+  /** Allowlisted access to the experimental AI-generated custom effect card. */
+  aiEffectsEnabled?: boolean;
   /** Preselects a card, e.g. when reopening this modal from an existing effect/spectrum/3d layer's editor. */
   current?: AddVisualKey;
   paletteName: string;
@@ -59,6 +61,7 @@ interface Props {
 
 export default function AddVisualLayerModal({
   userRole,
+  aiEffectsEnabled = false,
   current,
   paletteName,
   customPalette,
@@ -72,7 +75,10 @@ export default function AddVisualLayerModal({
 }: Props) {
   const { t, lang } = useT();
 
-  const effectNames = useMemo(() => getEffectNamesForRole(userRole), [userRole]);
+  const effectNames = useMemo(
+    () => getEffectNamesForRole(userRole).filter((name) => name !== 'aicustom' || aiEffectsEnabled),
+    [userRole, aiEffectsEnabled],
+  );
   const spectrumStyleList = useMemo(() => spectrumStylesForPicker(), []);
 
   const items = useMemo<AddVisualKey[]>(() => [

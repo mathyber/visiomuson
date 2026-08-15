@@ -12,7 +12,7 @@ import { GIFEncoder, quantize, applyPalette } from 'gifenc';
 import { getPalette } from '../visualizer/palettes.js';
 import type { BaseEffect } from '@shared/effects/BaseEffect.js';
 import { getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
-import { pruneStatefulEffectCache, resolveEffectInstanceForDraw } from '@shared/effects/perLayerStatefulEffects.js';
+import { pruneStatefulEffectCache, resolveEffectInstanceForDraw, warmUpStatefulEffects } from '@shared/effects/perLayerStatefulEffects.js';
 import type { BaseSpectrumRenderer } from '@shared/spectrum/BaseSpectrumRenderer.js';
 import {
   DEFAULT_SPECTRUM_STYLE,
@@ -959,7 +959,12 @@ async function runPrerollFrames(msg: InitMsg, analyzer: StreamingAnalyzer): Prom
 const GIF_ALPHA_THRESHOLD = 128;
 
 async function runGifRender(msg: InitMsg): Promise<void> {
-  await Promise.all([syncImageBitmaps(layers), syncFonts(layers), ensureTest3dReady(layers)]);
+  await Promise.all([
+    syncImageBitmaps(layers),
+    syncFonts(layers),
+    ensureTest3dReady(layers),
+    warmUpStatefulEffects(statefulEffectCache, layers),
+  ]);
   if (cancelled) {
     self.postMessage({ type: 'cancelled' });
     return;
@@ -1167,7 +1172,12 @@ async function runRender(msg: InitMsg): Promise<void> {
   }
 
   // Load images and fonts before signalling ready so frames render correctly
-  await Promise.all([syncImageBitmaps(layers), syncFonts(layers), ensureTest3dReady(layers)]);
+  await Promise.all([
+    syncImageBitmaps(layers),
+    syncFonts(layers),
+    ensureTest3dReady(layers),
+    warmUpStatefulEffects(statefulEffectCache, layers),
+  ]);
   if (cancelled) {
     await teardown(videoEncoder, audioEncoder, setup, /*aborted*/ true);
     self.postMessage({ type: 'cancelled' });

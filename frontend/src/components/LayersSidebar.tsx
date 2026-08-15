@@ -71,6 +71,7 @@ interface Props {
   crossingDetectors: import('@shared/audioDefaults.js').CrossingConfig[];
   projectLocked?: boolean;
   userRole?: 'user' | 'admin';
+  aiEffectsEnabled?: boolean;
   activeLayerId?: string | null;
   onLayerSelect?: (id: string) => void;
   timelineMode: boolean;
@@ -86,7 +87,7 @@ interface Props {
 }
 
 function LayersSidebar({
-  layers, globalSensitivity, globalSmoothing, crossingDetectors, projectLocked = false, userRole = 'user', activeLayerId, onLayerSelect,
+  layers, globalSensitivity, globalSmoothing, crossingDetectors, projectLocked = false, userRole = 'user', aiEffectsEnabled = false, activeLayerId, onLayerSelect,
   timelineMode, duration,
   onLayerAdd, onLayersRandomize, onLayerTemplateAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder,
   onImageUpload,
@@ -213,6 +214,7 @@ function LayersSidebar({
           lang={lang}
           t={t}
           userRole={userRole}
+          aiEffectsEnabled={aiEffectsEnabled}
           effectLayerPreviewData={effectLayerPreviewData}
           spectrumStylePreviewData={spectrumStylePreviewData}
           threeDEffectPreviewData={threeDEffectPreviewData}
@@ -252,12 +254,13 @@ function LayersSidebar({
                 onLayerChange={onLayerChange}
               />
             ),
-            effect: <EffectLayerPanel activeLayer={activeLayer} userRole={userRole} commonProps={commonProps!} effectLayerPreviewData={effectLayerPreviewData} onLayerChange={onLayerChange} />,
-            spectrum: <SpectrumLayerPanel activeLayer={activeLayer} userRole={userRole} commonProps={commonProps!} spectrumStylePreviewData={spectrumStylePreviewData} onLayerChange={onLayerChange} />,
+            effect: <EffectLayerPanel activeLayer={activeLayer} userRole={userRole} aiEffectsEnabled={aiEffectsEnabled} commonProps={commonProps!} effectLayerPreviewData={effectLayerPreviewData} onLayerChange={onLayerChange} />,
+            spectrum: <SpectrumLayerPanel activeLayer={activeLayer} userRole={userRole} aiEffectsEnabled={aiEffectsEnabled} commonProps={commonProps!} spectrumStylePreviewData={spectrumStylePreviewData} onLayerChange={onLayerChange} />,
             '3d': (
               <ThreeDLayerPanel
                 activeLayer={activeLayer}
                 userRole={userRole}
+                aiEffectsEnabled={aiEffectsEnabled}
                 commonProps={commonProps!}
                 threeDEffectPreviewData={threeDEffectPreviewData}
                 onLayerChange={onLayerChange}

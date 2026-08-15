@@ -65,4 +65,12 @@ export const config = {
   alertsEnabled: optionalBoolean('ALERTS_ENABLED') ?? !isDev,
   alertsPollMs: optionalNumber('ALERTS_POLL_MS') ?? 60_000,
   alertsCooldownMs: optionalNumber('ALERTS_COOLDOWN_MS') ?? 15 * 60_000,
+  /**
+   * Experimental AI-generated custom effects feature (allowlisted via ai_effects_enabled).
+   * Bootstrap fallback only — the admin panel's "AI Effects" settings tab (`ai_effects_settings`
+   * DB row, see `backend/src/aiEffects/settings.ts`) takes priority when set, so the key/model
+   * can be changed without a redeploy.
+   */
+  openaiApiKey: optionalString('OPENAI_API_KEY'),
+  aiEffectModel: optionalString('AI_EFFECT_MODEL') ?? 'gpt-4.1-mini',
 };

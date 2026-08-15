@@ -119,6 +119,7 @@ await app.register((await import('./demoProjects/routes.js')).default, { prefix:
 await app.register((await import('./storage/routes.js')).default, { prefix: '/api/storage' });
 await app.register((await import('./feedback/routes.js')).default, { prefix: '/api/feedback' });
 await app.register((await import('./clientErrors/routes.js')).default, { prefix: '/api/client-errors' });
+await app.register((await import('./aiEffects/routes.js')).default, { prefix: '/api/ai-effects' });
 
 startOperationalAlerts(app.log);
 

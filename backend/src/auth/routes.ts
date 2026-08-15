@@ -245,6 +245,7 @@ function serializeSessionUser(user: typeof users.$inferSelect) {
     role: user.role,
     bannedUntil: user.bannedUntil,
     batchPipelineEnabled: user.batchPipelineEnabled,
+    aiEffectsEnabled: user.aiEffectsEnabled,
   };
   if (user.role === 'admin') {
     return { ...base, adminOperationalEmails: user.adminOperationalEmails };

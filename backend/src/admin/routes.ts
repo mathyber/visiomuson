@@ -14,6 +14,7 @@ import { getUserStorageUsage, recalculateAllUsersStorageStats, recalculateUserSt
 import { createAdminBackupSnapshot, getAdminBackupRootDir } from './backup.js';
 import { cleanupUploadOrphans, scanUploadOrphans } from './uploadsOrphans.js';
 import { deleteClientError, listClientErrors, setClientErrorResolved } from '../clientErrors/store.js';
+import { getAiEffectsSettingsSummary, updateAiEffectsSettings } from '../aiEffects/settings.js';
 
 interface BanBody {
   durationMinutes?: number;
@@ -45,6 +46,16 @@ interface BatchPipelineAccessBody {
   enabled?: boolean;
 }
 
+interface AiEffectsAccessBody {
+  enabled?: boolean;
+}
+
+interface AiEffectsSettingsBody {
+  /** undefined = leave unchanged, null = clear (falls back to OPENAI_API_KEY env), string = set. */
+  apiKey?: string | null;
+  model?: string;
+}
+
 const ADMIN_BACKUP_CODE_TTL_MS = 10 * 60 * 1000;
 const ADMIN_BACKUP_REQUEST_COOLDOWN_MS = 60 * 1000;
 const ADMIN_BACKUP_MAX_ATTEMPTS = 5;
@@ -72,6 +83,7 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
         banPermanent: users.banPermanent,
         bannedUntil: users.bannedUntil,
         batchPipelineEnabled: users.batchPipelineEnabled,
+        aiEffectsEnabled: users.aiEffectsEnabled,
         storageUsedBytes: userStorageStats.totalBytes,
         projectMediaBytes: userStorageStats.projectMediaBytes,
       })
@@ -156,6 +168,48 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
 
       db.update(users).set({ batchPipelineEnabled: enabled }).where(eq(users.id, userId)).run();
       return reply.send({ ok: true });
+    },
+  );
+
+  app.patch<{ Params: { userId: string }; Body: AiEffectsAccessBody }>(
+    '/users/:userId/ai-effects-access',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const { userId } = request.params;
+      const { enabled } = request.body ?? {};
+      if (typeof enabled !== 'boolean') {
+        return reply.status(400).send({ error: 'enabled (boolean) is required' });
+      }
+
+      const target = db.select({ id: users.id }).from(users).where(eq(users.id, userId)).get();
+      if (!target) return reply.status(404).send({ error: 'User not found' });
+
+      db.update(users).set({ aiEffectsEnabled: enabled }).where(eq(users.id, userId)).run();
+      return reply.send({ ok: true });
+    },
+  );
+
+  app.get('/ai-effects-settings', { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] }, async (_request, reply) => {
+    return reply.send(getAiEffectsSettingsSummary());
+  });
+
+  app.put<{ Body: AiEffectsSettingsBody }>(
+    '/ai-effects-settings',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const { apiKey, model } = request.body ?? {};
+      if (apiKey !== undefined && apiKey !== null && typeof apiKey !== 'string') {
+        return reply.status(400).send({ error: 'apiKey must be a string or null' });
+      }
+      if (model !== undefined && (typeof model !== 'string' || !model.trim())) {
+        return reply.status(400).send({ error: 'model must be a non-empty string' });
+      }
+      const patch = {
+        ...(apiKey !== undefined ? { apiKey: apiKey === null ? null : apiKey.trim() || null } : {}),
+        ...(model !== undefined ? { model: model.trim() } : {}),
+      };
+      const summary = updateAiEffectsSettings(patch, request.userId!);
+      return reply.send(summary);
     },
   );
 

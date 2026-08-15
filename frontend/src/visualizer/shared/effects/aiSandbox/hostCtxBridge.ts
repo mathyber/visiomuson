@@ -1,0 +1,158 @@
+import type { QuickJSContext, QuickJSHandle } from 'quickjs-emscripten-core';
+import type { Ctx2D, Gradient } from '../../canvas.js';
+
+// Kept in sync BY HAND with backend/src/aiEffects/systemPrompt.ts — that's what tells the model
+// which of these it's allowed to use. drawImage is deliberately excluded: the only realistic
+// "image" a generated effect could reference is a URL/id, and wiring that up would reopen the
+// fetch/SSRF surface this sandbox exists to close, for no current product need.
+const STYLE_ACCESSORS = [
+  'lineWidth', 'lineCap', 'lineJoin', 'lineDashOffset', 'shadowColor', 'shadowBlur',
+  'globalAlpha', 'globalCompositeOperation', 'textAlign', 'textBaseline', 'font',
+] as const satisfies readonly (keyof Ctx2D)[];
+
+export interface HostCtxBridge {
+  /** Persistent VM-side `ctx` object, built once per compile and passed to every draw() call. */
+  ctxHandle: QuickJSHandle;
+  /** Call once per frame before invoking draw(): points the bridge at this frame's real Ctx2D and clears the gradient registry. */
+  setLiveCtx(ctx: Ctx2D): void;
+  dispose(): void;
+}
+
+export function buildHostCtxBridge(context: QuickJSContext): HostCtxBridge {
+  let liveCtx: Ctx2D | null = null;
+  let nextGradientId = 1;
+  const gradients = new Map<number, Gradient>();
+
+  const ctxHandle = context.newObject();
+
+  const method = (name: string, impl: (...args: QuickJSHandle[]) => QuickJSHandle | void) => {
+    const fnHandle = context.newFunction(name, impl);
+    context.setProp(ctxHandle, name, fnHandle);
+    fnHandle.dispose();
+  };
+
+  const num = (h: QuickJSHandle | undefined): number => (h ? context.getNumber(h) : 0);
+  const str = (h: QuickJSHandle | undefined): string => (h ? context.getString(h) : '');
+
+  const wrapGradient = (gradient: Gradient): QuickJSHandle => {
+    const id = nextGradientId++;
+    gradients.set(id, gradient);
+
+    const obj = context.newObject();
+    const idHandle = context.newNumber(id);
+    context.setProp(obj, '__gradientId', idHandle);
+    idHandle.dispose();
+
+    const addColorStopHandle = context.newFunction('addColorStop', (offsetH, colorH) => {
+      gradient.addColorStop(num(offsetH), str(colorH));
+    });
+    context.setProp(obj, 'addColorStop', addColorStopHandle);
+    addColorStopHandle.dispose();
+
+    return obj;
+  };
+
+  const resolveStyleValue = (valueHandle: QuickJSHandle): unknown => {
+    if (context.typeof(valueHandle) === 'string') return str(valueHandle);
+    const idHandle = context.getProp(valueHandle, '__gradientId');
+    const isGradient = context.typeof(idHandle) === 'number';
+    const id = isGradient ? context.getNumber(idHandle) : null;
+    idHandle.dispose();
+    if (id !== null) return gradients.get(id);
+    return undefined;
+  };
+
+  // Style accessor properties — real get/set so generated code can write `ctx.fillStyle = '#fff'`.
+  for (const key of STYLE_ACCESSORS) {
+    context.defineProp(ctxHandle, key, {
+      enumerable: true,
+      get: () => {
+        const value = liveCtx ? liveCtx[key] : '';
+        return typeof value === 'number' ? context.newNumber(value) : context.newString(String(value ?? ''));
+      },
+      set: (valueHandle) => {
+        if (!liveCtx) return;
+        const value = context.typeof(valueHandle) === 'number' ? num(valueHandle) : str(valueHandle);
+        (liveCtx as unknown as Record<string, unknown>)[key] = value;
+      },
+    });
+  }
+
+  context.defineProp(ctxHandle, 'fillStyle', {
+    enumerable: true,
+    get: () => context.newString(''),
+    set: (valueHandle) => {
+      const value = resolveStyleValue(valueHandle);
+      if (liveCtx && value !== undefined) liveCtx.fillStyle = value;
+    },
+  });
+  context.defineProp(ctxHandle, 'strokeStyle', {
+    enumerable: true,
+    get: () => context.newString(''),
+    set: (valueHandle) => {
+      const value = resolveStyleValue(valueHandle);
+      if (liveCtx && value !== undefined) liveCtx.strokeStyle = value;
+    },
+  });
+
+  method('save', () => liveCtx?.save());
+  method('restore', () => liveCtx?.restore());
+  method('translate', (x, y) => liveCtx?.translate(num(x), num(y)));
+  method('rotate', (angle) => liveCtx?.rotate(num(angle)));
+  method('scale', (x, y) => liveCtx?.scale(num(x), num(y)));
+  method('transform', (a, b, c, d, e, f) => liveCtx?.transform(num(a), num(b), num(c), num(d), num(e), num(f)));
+  method('beginPath', () => liveCtx?.beginPath());
+  method('moveTo', (x, y) => liveCtx?.moveTo(num(x), num(y)));
+  method('lineTo', (x, y) => liveCtx?.lineTo(num(x), num(y)));
+  method('arc', (x, y, r, start, end) => liveCtx?.arc(num(x), num(y), num(r), num(start), num(end)));
+  method('ellipse', (x, y, rx, ry, rot, start, end, acw) =>
+    liveCtx?.ellipse(num(x), num(y), num(rx), num(ry), num(rot), num(start), num(end), acw ? context.dump(acw) === true : undefined));
+  method('quadraticCurveTo', (cpx, cpy, x, y) => liveCtx?.quadraticCurveTo(num(cpx), num(cpy), num(x), num(y)));
+  method('bezierCurveTo', (cp1x, cp1y, cp2x, cp2y, x, y) =>
+    liveCtx?.bezierCurveTo(num(cp1x), num(cp1y), num(cp2x), num(cp2y), num(x), num(y)));
+  method('closePath', () => liveCtx?.closePath());
+  method('stroke', () => liveCtx?.stroke());
+  method('fill', () => liveCtx?.fill());
+  method('clip', () => liveCtx?.clip());
+  method('fillRect', (x, y, w, h) => liveCtx?.fillRect(num(x), num(y), num(w), num(h)));
+  method('strokeRect', (x, y, w, h) => void liveCtx?.strokeRect(num(x), num(y), num(w), num(h)));
+  method('rect', (x, y, w, h) => liveCtx?.rect(num(x), num(y), num(w), num(h)));
+  method('roundRect', (x, y, w, h, r) => void liveCtx?.roundRect(num(x), num(y), num(w), num(h), num(r)));
+  method('fillText', (text, x, y) => liveCtx?.fillText(str(text), num(x), num(y)));
+  method('strokeText', (text, x, y) => liveCtx?.strokeText(str(text), num(x), num(y)));
+  method('measureText', (text) => {
+    const result = liveCtx?.measureText(str(text)) ?? { width: 0 };
+    const obj = context.newObject();
+    const widthHandle = context.newNumber(result.width);
+    context.setProp(obj, 'width', widthHandle);
+    widthHandle.dispose();
+    return obj;
+  });
+  method('setLineDash', (segmentsHandle) => {
+    const dumped = segmentsHandle ? context.dump(segmentsHandle) : [];
+    if (Array.isArray(dumped) && dumped.every((v) => typeof v === 'number' && Number.isFinite(v))) {
+      liveCtx?.setLineDash(dumped);
+    }
+  });
+  method('createLinearGradient', (x0, y0, x1, y1) => {
+    if (!liveCtx) return context.undefined;
+    return wrapGradient(liveCtx.createLinearGradient(num(x0), num(y0), num(x1), num(y1)));
+  });
+  method('createRadialGradient', (x0, y0, r0, x1, y1, r1) => {
+    if (!liveCtx) return context.undefined;
+    return wrapGradient(liveCtx.createRadialGradient(num(x0), num(y0), num(r0), num(x1), num(y1), num(r1)));
+  });
+
+  return {
+    ctxHandle,
+    setLiveCtx(ctx: Ctx2D) {
+      liveCtx = ctx;
+      gradients.clear();
+      nextGradientId = 1;
+    },
+    dispose() {
+      gradients.clear();
+      ctxHandle.dispose();
+    },
+  };
+}

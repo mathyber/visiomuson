@@ -44,6 +44,7 @@ import { gridTunnelEffectDefinition } from './GridTunnelEffect.js';
 import { tunnelCityEffectDefinition } from './TunnelCityEffect.js';
 import { filmGrainEffectDefinition } from './FilmGrainEffect.js';
 import { dustScratchesEffectDefinition } from './DustScratchesEffect.js';
+import { aiCustomEffectDefinition } from './aiSandbox/AiCustomEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -107,6 +108,7 @@ export const EFFECT_REGISTRY = reg({
   tunnelcity: tunnelCityEffectDefinition,
   filmgrain: filmGrainEffectDefinition,
   dustscratches: dustScratchesEffectDefinition,
+  aicustom: aiCustomEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;

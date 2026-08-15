@@ -18,13 +18,14 @@ import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
 interface Props {
   activeLayer: Layer;
   userRole: 'user' | 'admin';
+  aiEffectsEnabled?: boolean;
   commonProps: LayerCommonProps;
   threeDEffectPreviewData: ThreeDEffectPreviewData;
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
 }
 
 // Still a diagnostic prototype (see CLAUDE.md) — load-testing whether 3D layers are worth building out.
-export default function ThreeDLayerPanel({ activeLayer, userRole, commonProps, threeDEffectPreviewData, onLayerChange }: Props) {
+export default function ThreeDLayerPanel({ activeLayer, userRole, aiEffectsEnabled = false, commonProps, threeDEffectPreviewData, onLayerChange }: Props) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const effectName = (activeLayer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName;
@@ -49,6 +50,7 @@ export default function ThreeDLayerPanel({ activeLayer, userRole, commonProps, t
       {open && (
         <AddVisualLayerModal
           userRole={userRole}
+          aiEffectsEnabled={aiEffectsEnabled}
           current={threeDVisualKey(effectName)}
           paletteName={activeLayer.palette ?? 'neon'}
           customPalette={activeLayer.customPalette}

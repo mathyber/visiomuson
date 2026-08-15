@@ -13,12 +13,13 @@ import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
 interface Props {
   activeLayer: Layer;
   userRole: 'user' | 'admin';
+  aiEffectsEnabled?: boolean;
   commonProps: LayerCommonProps;
   spectrumStylePreviewData: SpectrumStylePreviewData;
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
 }
 
-export default function SpectrumLayerPanel({ activeLayer, userRole, commonProps, spectrumStylePreviewData, onLayerChange }: Props) {
+export default function SpectrumLayerPanel({ activeLayer, userRole, aiEffectsEnabled = false, commonProps, spectrumStylePreviewData, onLayerChange }: Props) {
   const [open, setOpen] = useState(false);
   const sections: React.ReactNode[] = [
     userRole === 'admin' ? <SpectrumPresetExportSection key="spectrum-preset-export" activeLayer={activeLayer} /> : null,
@@ -36,6 +37,7 @@ export default function SpectrumLayerPanel({ activeLayer, userRole, commonProps,
       {open && (
         <AddVisualLayerModal
           userRole={userRole}
+          aiEffectsEnabled={aiEffectsEnabled}
           current={spectrumVisualKey((activeLayer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle)}
           paletteName={activeLayer.palette ?? 'neon'}
           customPalette={activeLayer.customPalette}

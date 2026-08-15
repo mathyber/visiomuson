@@ -22,6 +22,7 @@ export const users = sqliteTable('users', {
   adminBackupCodeAttempts: integer('admin_backup_code_attempts').notNull().default(0),
   adminOperationalEmails: integer('admin_operational_emails', { mode: 'boolean' }).notNull().default(true),
   batchPipelineEnabled: integer('batch_pipeline_enabled', { mode: 'boolean' }).notNull().default(false),
+  aiEffectsEnabled: integer('ai_effects_enabled', { mode: 'boolean' }).notNull().default(false),
 });
 
 export const userAudioAssets = sqliteTable('user_audio_assets', {
@@ -130,6 +131,20 @@ export const userFonts = sqliteTable('user_fonts', {
   fileName: text('file_name').notNull(),
   byteSize: integer('byte_size').notNull().default(0),
   createdAt: integer('created_at').notNull(),
+});
+
+/**
+ * Singleton admin-editable settings for the experimental AI-generated custom effects feature.
+ * `id` is always 'default' (one row). `OPENAI_API_KEY`/`AI_EFFECT_MODEL` env vars remain a
+ * bootstrap fallback (see `backend/src/aiEffects/settings.ts`) — this row, when populated,
+ * takes priority so the key/model can be changed from the admin panel without a redeploy.
+ */
+export const aiEffectsSettings = sqliteTable('ai_effects_settings', {
+  id: text('id').primaryKey(),
+  openaiApiKey: text('openai_api_key'),
+  model: text('model'),
+  updatedAt: integer('updated_at'),
+  updatedByUserId: text('updated_by_user_id').references(() => users.id),
 });
 
 /** Deduplicated client-side error reports (window.onerror / unhandledrejection / React boundary), admin-visible only. */

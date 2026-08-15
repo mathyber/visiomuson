@@ -36,6 +36,7 @@ function loadCachedUser(): User | null {
       bannedUntil: parsed.bannedUntil ?? null,
       banPermanent: parsed.banPermanent ?? false,
       batchPipelineEnabled: parsed.batchPipelineEnabled ?? false,
+      aiEffectsEnabled: parsed.aiEffectsEnabled ?? false,
       ...(parsed.role === 'admin' && typeof parsed.adminOperationalEmails === 'boolean'
         ? { adminOperationalEmails: parsed.adminOperationalEmails }
         : {}),

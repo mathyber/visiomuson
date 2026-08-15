@@ -4,6 +4,7 @@ import type { EffectLayerPreviewData } from '../Sidebar.js';
 import LayerEditorFrame, { type LayerCommonProps } from './LayerEditorFrame.js';
 import AddVisualLayerModal, { effectVisualKey } from '../AddVisualLayerModal.js';
 import { EffectParamsSection, EffectSpectrumCommonSection } from './LayerDynamicSections.js';
+import AiEffectPromptSection from './AiEffectPromptSection.js';
 import { effectUsesSpectrum, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { getSpectrumDefaults, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import { getThreeDEffectDefaults } from '../../visualizer/threeDEffects/registry.js';
@@ -12,13 +13,14 @@ import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
 interface Props {
   activeLayer: Layer;
   userRole: 'user' | 'admin';
+  aiEffectsEnabled?: boolean;
   commonProps: LayerCommonProps;
   effectLayerPreviewData: EffectLayerPreviewData;
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
 }
 
 export default function EffectLayerPanel({
-  activeLayer, userRole, commonProps, effectLayerPreviewData, onLayerChange,
+  activeLayer, userRole, aiEffectsEnabled = false, commonProps, effectLayerPreviewData, onLayerChange,
 }: Props) {
   const [open, setOpen] = useState(false);
   const sections: React.ReactNode[] = [
@@ -26,6 +28,9 @@ export default function EffectLayerPanel({
       <EffectSpectrumCommonSection key="effect-spectrum-common" layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectSpectrumCommon: params })} />
     ) : null,
     <EffectParamsSection key="effect-params" layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })} />,
+    activeLayer.effect === 'aicustom' ? (
+      <AiEffectPromptSection key="ai-effect-prompt" layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })} />
+    ) : null,
   ].filter(Boolean) as React.ReactNode[];
 
   return (
@@ -38,6 +43,7 @@ export default function EffectLayerPanel({
       {open && (
         <AddVisualLayerModal
           userRole={userRole}
+          aiEffectsEnabled={aiEffectsEnabled}
           current={effectVisualKey((activeLayer.effect ?? 'waveform') as EffectName)}
           paletteName={activeLayer.palette ?? 'neon'}
           customPalette={activeLayer.customPalette}

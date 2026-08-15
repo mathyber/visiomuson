@@ -28,4 +28,22 @@ export abstract class BaseEffect {
    * recording, and local export match for this layer.
    */
   reseedFromLayerKey(_layerKey: string): void {}
+
+  /**
+   * Release any resources not reclaimed by normal JS garbage collection (e.g. a WASM-heap-backed
+   * sandbox). Called when a per-layer instance is evicted from the stateful effect cache. Default:
+   * no-op — most effects own nothing beyond plain JS objects.
+   */
+  dispose?(): void;
+
+  /**
+   * Finish any async first-time setup (e.g. compiling a sandboxed effect) before this instance is
+   * asked to draw. Absent = nothing async to wait for (the vast majority of effects). Local export
+   * calls this for every layer before its frame loop starts — without it, an effect whose first
+   * `draw()` call has to kick off async work would silently render nothing for however many real
+   * output frames that work takes, baking a missing effect into the start of the exported video
+   * (live preview tolerates this the same way instead, since a transient gap there just resolves
+   * itself on-screen and isn't recorded anywhere).
+   */
+  warmUp?(params?: EffectParams): Promise<void>;
 }
