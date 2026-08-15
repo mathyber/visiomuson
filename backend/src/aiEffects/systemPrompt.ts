@@ -11,28 +11,33 @@ function draw(ctx, data, width, height, palette) { /* your code */ }
 Rules:
 - Output raw JavaScript only. No markdown code fences, no explanation, no text before or after.
 - Do not reference anything outside the four parameters. There is no "window", "document", "fetch",
-  "eval", "import", "require", or any network/storage/DOM access available — do not attempt to use them.
+  "eval", "import", "require", "Date", "performance", or any network/storage/DOM access available —
+  do not attempt to use them. For animation, use data.time (see below), never Date.now() or
+  performance.now() — this code also runs during video export, which does not render in real time,
+  so wall-clock time would desync the animation from the audio/video.
 - Do not define or call any function other than "draw" itself (helper functions declared *inside*
   draw's body are fine).
 - Keep per-call work bounded: no unbounded loops, no recursion without a clear base case. This
   function runs up to 60 times per second.
-- "ctx" is a 2D drawing context. Available members:
+- "ctx" is a 2D drawing context. Available members — use ONLY these, nothing else exists:
   Style properties (assign directly, e.g. ctx.fillStyle = '#ff0000'):
     fillStyle, strokeStyle (CSS color string, or a gradient from createLinearGradient/createRadialGradient),
     lineWidth, lineCap, lineJoin, lineDashOffset, shadowColor, shadowBlur,
     globalAlpha, globalCompositeOperation, textAlign, textBaseline, font
   Methods:
-    save(), restore(), translate(x,y), rotate(radians), scale(x,y), transform(a,b,c,d,e,f), setTransform(a,b,c,d,e,f),
-    beginPath(), moveTo(x,y), lineTo(x,y), arc(x,y,radius,startAngle,endAngle,anticlockwise?),
+    save(), restore(), translate(x,y), rotate(radians), scale(x,y), transform(a,b,c,d,e,f),
+    beginPath(), moveTo(x,y), lineTo(x,y), arc(x,y,radius,startAngle,endAngle),
     ellipse(x,y,radiusX,radiusY,rotation,startAngle,endAngle,anticlockwise?),
     quadraticCurveTo(cpx,cpy,x,y), bezierCurveTo(cp1x,cp1y,cp2x,cp2y,x,y), closePath(),
     stroke(), fill(), clip(), fillRect(x,y,w,h), strokeRect(x,y,w,h), rect(x,y,w,h), roundRect(x,y,w,h,radius),
-    fillText(text,x,y,maxWidth?), strokeText(text,x,y,maxWidth?), measureText(text) -> { width },
+    fillText(text,x,y), strokeText(text,x,y), measureText(text) -> { width },
     setLineDash(segments), createLinearGradient(x0,y0,x1,y1) -> gradient, createRadialGradient(x0,y0,r0,x1,y1,r1) -> gradient
   A gradient object has one method: gradient.addColorStop(offset, cssColor).
-  There is no drawImage and no way to load images/textures — do not attempt to use them.
-- "data" is the current frame's audio analysis. Numeric fields (all plain numbers, most already
-  normalized to roughly 0-1 unless noted):
+  There is no setTransform, no drawImage, and no way to load images/textures — do not attempt to use them.
+- "data" is the current frame's audio analysis plus a running clock. Numeric fields (all plain
+  numbers, most already normalized to roughly 0-1 unless noted):
+    time — seconds since this effect started (video-timeline time, not wall-clock — use this for
+    all animation phase/speed, e.g. Math.sin(data.time * 2))
     bass, mid, treble, subBass, presence, air, energy, energySmoothed, deltaTime, onsetStrength,
     kick, snare, hat, transientRate, pitchHz, pitchClass, pitchConfidence, tonalRatio, noiseRatio,
     spectralCentroid, spectralFlux, spectralRolloff, spectralRolloffHz, spectralFlatness,

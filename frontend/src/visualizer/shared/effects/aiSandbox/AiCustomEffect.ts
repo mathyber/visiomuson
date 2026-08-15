@@ -9,7 +9,7 @@ import { BaseEffect, type EffectParams } from '../BaseEffect.js';
 import type { EffectDefinition } from '../definitions.js';
 import type { Ctx2D } from '../../canvas.js';
 import type { AudioData } from '../../audioData.js';
-import { getQuickJSModule } from './quickjsModule.js';
+import { getQuickJSModule, resetQuickJSModule } from './quickjsModule.js';
 import { buildHostCtxBridge, type HostCtxBridge } from './hostCtxBridge.js';
 import { buildHostAudioBridge, type HostAudioBridge } from './hostAudioBridge.js';
 import { AI_SANDBOX_COMPILE_TIMEOUT_MS, AI_SANDBOX_FRAME_TIMEOUT_MS, AI_SANDBOX_MEMORY_LIMIT_BYTES } from './limits.js';
@@ -42,6 +42,11 @@ export class AiCustomEffect extends BaseEffect {
   private faultReason: string | null = null;
   private compileGeneration = 0;
   private consecutiveFrameFailures = 0;
+  /** Seconds since the current source became active — exposed to generated code as `data.time`.
+   * Accumulated from `AudioData.deltaTime` (video-timeline time), never wall-clock time, so it
+   * stays consistent between real-time preview and non-real-time offline export. Reset whenever
+   * a new source starts compiling. */
+  private elapsedSec = 0;
   /** The in-flight (or most recently settled) compile for `lastSeenSource` — always resolves,
    * never rejects (`beginCompile` catches its own failures into `fault()`), so `warmUp()` can
    * safely await it without needing its own try/catch. */
@@ -62,6 +67,7 @@ export class AiCustomEffect extends BaseEffect {
 
     if (this.state !== 'ready') return;
 
+    this.elapsedSec += data.deltaTime;
     try {
       this.runFrame(ctx, data, width, height, palette);
       this.consecutiveFrameFailures = 0;
@@ -103,16 +109,30 @@ export class AiCustomEffect extends BaseEffect {
   }
 
   dispose(): void {
-    this.drawFnHandle?.dispose();
-    this.audioBridge?.dispose();
-    this.ctxBridge?.dispose();
-    this.context?.dispose();
-    this.runtime?.dispose();
-    this.drawFnHandle = null;
-    this.audioBridge = null;
-    this.ctxBridge = null;
-    this.context = null;
-    this.runtime = null;
+    try {
+      // `.alive` guards everywhere: dispose() can legitimately run twice for the same generation
+      // (e.g. beginCompile's own teardown, then a later fault() on that same now-torn-down state)
+      // — re-disposing an already-dead Lifetime throws QuickJSUseAfterFree instead of no-op'ing.
+      if (this.drawFnHandle?.alive) this.drawFnHandle.dispose();
+      this.audioBridge?.dispose();
+      this.ctxBridge?.dispose();
+      if (this.context?.alive) this.context.dispose();
+      if (this.runtime?.alive) this.runtime.dispose();
+    } catch (err) {
+      // A native QuickJS assertion (an internal invariant inside JS_FreeRuntime) can abort
+      // mid-cleanup. This must never propagate — it would crash whatever is currently drawing —
+      // and since an aborted Emscripten module is typically left unusable afterward for every
+      // runtime built from it (not just this one), reset the shared module cache so every other
+      // AI-effect layer's *next* compile gets a fresh WASM instance instead of inheriting this one.
+      console.warn(`[AiCustomEffect] dispose() hit a native error, resetting the shared sandbox module: ${errorMessage(err)}`);
+      resetQuickJSModule();
+    } finally {
+      this.drawFnHandle = null;
+      this.audioBridge = null;
+      this.ctxBridge = null;
+      this.context = null;
+      this.runtime = null;
+    }
   }
 
   private runFrame(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[]): void {
@@ -122,7 +142,7 @@ export class AiCustomEffect extends BaseEffect {
     const audioBridge = this.audioBridge!;
 
     ctxBridge.setLiveCtx(ctx);
-    audioBridge.updateFrame(data);
+    audioBridge.updateFrame(data, this.elapsedSec);
     runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + AI_SANDBOX_FRAME_TIMEOUT_MS));
 
     Scope.withScope((scope) => {
@@ -178,6 +198,7 @@ export class AiCustomEffect extends BaseEffect {
       this.audioBridge = audioBridge;
       this.faultReason = null;
       this.consecutiveFrameFailures = 0;
+      this.elapsedSec = 0;
       this.state = 'ready';
     } catch (err) {
       if (generation !== this.compileGeneration) return;

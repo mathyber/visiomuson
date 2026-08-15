@@ -152,7 +152,8 @@ export function buildHostCtxBridge(context: QuickJSContext): HostCtxBridge {
     },
     dispose() {
       gradients.clear();
-      ctxHandle.dispose();
+      // See hostAudioBridge.ts's dispose() comment — same defensive `.alive` guard.
+      if (ctxHandle.alive) ctxHandle.dispose();
     },
   };
 }

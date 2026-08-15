@@ -29,7 +29,7 @@ export default function EffectLayerPanel({
     ) : null,
     <EffectParamsSection key="effect-params" layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })} />,
     activeLayer.effect === 'aicustom' ? (
-      <AiEffectPromptSection key="ai-effect-prompt" layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })} />
+      <AiEffectPromptSection key={`ai-effect-prompt-${activeLayer.id}`} layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })} />
     ) : null,
   ].filter(Boolean) as React.ReactNode[];
 

@@ -8,6 +8,12 @@ const FORBIDDEN_IDENTIFIERS = new Set([
   'fetch', 'XMLHttpRequest', 'WebSocket', 'eval', 'Function',
   'document', 'window', 'self', 'global', 'globalThis',
   'process', 'importScripts', 'Worker', 'postMessage', 'require',
+  // Not a sandbox-escape risk, but wrong either way: "performance" doesn't exist in the sandbox
+  // at all (throws), and "Date" would technically work but returns wall-clock time — which
+  // desyncs the animation from the video during offline export (doesn't render in real time).
+  // The system prompt tells the model to use data.time instead; reject these outright rather
+  // than shipping code that only fails once it actually runs.
+  'performance', 'Date',
 ]);
 
 export type ValidationResult = { ok: true } | { ok: false; reason: string };

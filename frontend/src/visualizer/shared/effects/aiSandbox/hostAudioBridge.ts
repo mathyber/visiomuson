@@ -14,7 +14,14 @@ const SCALAR_FIELDS = [
 export interface HostAudioBridge {
   /** Persistent VM-side `data` object, built once per compile and updated in place every frame. */
   dataHandle: QuickJSHandle;
-  updateFrame(data: AudioData): void;
+  /**
+   * `elapsedSec` is `data.time` inside the sandbox — seconds since this generated source became
+   * active, accumulated from `AudioData.deltaTime` by the caller (`AiCustomEffect`). This is the
+   * only animation clock generated effects should use: there's no `Date`/`performance` inside the
+   * sandbox (and even if there were, wall-clock time would desync from video time during offline
+   * export, which doesn't render in real time).
+   */
+  updateFrame(data: AudioData, elapsedSec: number): void;
   dispose(): void;
 }
 
@@ -65,8 +72,9 @@ export function buildHostAudioBridge(context: QuickJSContext, source: string): H
 
   return {
     dataHandle,
-    updateFrame(data: AudioData) {
+    updateFrame(data: AudioData, elapsedSec: number) {
       for (const key of SCALAR_FIELDS) setNumber(key, data[key]);
+      setNumber('time', elapsedSec);
       setFloat32Array('octaveBands', data.octaveBands);
       setFloat32Array('rawOctaveBands', data.rawOctaveBands);
       if (usesFrequencies) setFloat32Array('frequencies', data.frequencies);
@@ -74,8 +82,12 @@ export function buildHostAudioBridge(context: QuickJSContext, source: string): H
       setCrossings(data.crossings);
     },
     dispose() {
-      float32Wrapper.dispose();
-      dataHandle.dispose();
+      // Defensive: a handle may already be disposed if dispose() somehow gets invoked twice for
+      // the same compile generation — re-disposing an already-dead Lifetime throws
+      // QuickJSUseAfterFree, so check `.alive` first (the library's own code uses this exact
+      // guard, e.g. QuickJSDeferredPromise.disposeResolvers).
+      if (float32Wrapper.alive) float32Wrapper.dispose();
+      if (dataHandle.alive) dataHandle.dispose();
     },
   };
 }
