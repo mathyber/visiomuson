@@ -26,16 +26,6 @@ interface Props {
   onImageUpload: (layerId: string, file: File, originalName: string, isAnimatedGif: boolean) => Promise<void>;
 }
 
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(message)), timeoutMs);
-    promise.then(
-      (value) => { clearTimeout(timer); resolve(value); },
-      (error) => { clearTimeout(timer); reject(error); },
-    );
-  });
-}
-
 export function fitInside(width: number, height: number, maxSide: number): { width: number; height: number } {
   const largest = Math.max(width, height);
   if (largest <= maxSide) return { width, height };
@@ -99,7 +89,7 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
       // isGif is passed through so the upload handler can set it in the same `imageParams` write
       // as imageDataUrl/imageName — a separate follow-up `onLayerChange` here would merge onto a
       // stale `activeLayer.imageParams` snapshot and clobber the just-uploaded URL.
-      await withTimeout(onImageUpload(activeLayer.id, file, file.name, isGif), 20000, 'image_upload_timeout');
+      await onImageUpload(activeLayer.id, file, file.name, isGif);
     } catch (err) {
       if (err instanceof Error && err.message === 'image_too_large') showToast(t('imageTooLarge'));
       else if (err instanceof Error && err.message === 'auth_required') { /* Auth modal opened upstream */ }
@@ -179,7 +169,7 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
   const onBgEditorApply = useCallback(async (file: File, name: string) => {
     try {
       // Background-removal output is always a static raster image, never an animated GIF.
-      await withTimeout(onImageUpload(activeLayer.id, file, name, false), 30000, 'image_upload_timeout');
+      await onImageUpload(activeLayer.id, file, name, false);
     } catch (err) {
       if (err instanceof Error && err.message === 'auth_required') { /* Auth modal opened upstream */ }
       else showToast(t('removeBgFailed'));
