@@ -14,13 +14,14 @@ interface Props {
   activeLayer: Layer;
   userRole: 'user' | 'admin';
   aiEffectsEnabled?: boolean;
+  getAiEffectRuntimeIssue?: (layerId: string, effectName: string) => string | null;
   commonProps: LayerCommonProps;
   effectLayerPreviewData: EffectLayerPreviewData;
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
 }
 
 export default function EffectLayerPanel({
-  activeLayer, userRole, aiEffectsEnabled = false, commonProps, effectLayerPreviewData, onLayerChange,
+  activeLayer, userRole, aiEffectsEnabled = false, getAiEffectRuntimeIssue, commonProps, effectLayerPreviewData, onLayerChange,
 }: Props) {
   const [open, setOpen] = useState(false);
   const sections: React.ReactNode[] = [
@@ -29,7 +30,12 @@ export default function EffectLayerPanel({
     ) : null,
     <EffectParamsSection key="effect-params" layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })} />,
     activeLayer.effect === 'aicustom' ? (
-      <AiEffectPromptSection key={`ai-effect-prompt-${activeLayer.id}`} layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })} />
+      <AiEffectPromptSection
+        key={`ai-effect-prompt-${activeLayer.id}`}
+        layer={activeLayer}
+        getRuntimeIssue={getAiEffectRuntimeIssue ? () => getAiEffectRuntimeIssue(activeLayer.id, 'aicustom') : undefined}
+        onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })}
+      />
     ) : null,
   ].filter(Boolean) as React.ReactNode[];
 

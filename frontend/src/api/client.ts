@@ -305,6 +305,11 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ prompt }),
       }),
+    refine: (params: { originalPrompt: string; previousCode: string; instruction: string }) =>
+      request<{ code: string }>('/api/ai-effects/refine', {
+        method: 'POST',
+        body: JSON.stringify(params),
+      }),
   },
   projects: {
     list: () => request<ProjectListResponse>(withQuery('/api/projects', { limit: 500, hideLayerTemplateSources: 'true', hideDemoProjects: 'true' })).then(data => data.items),

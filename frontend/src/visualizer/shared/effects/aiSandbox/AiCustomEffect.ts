@@ -88,7 +88,7 @@ export class AiCustomEffect extends BaseEffect {
     }
   }
 
-  getFaultReason(): string | null {
+  getRuntimeIssue(): string | null {
     return this.faultReason;
   }
 

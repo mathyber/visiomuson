@@ -1855,6 +1855,7 @@ export default function App() {
             crossingDetectors={crossingDetectors}
             userRole={user?.role ?? 'user'}
             aiEffectsEnabled={user?.aiEffectsEnabled ?? false}
+            getAiEffectRuntimeIssue={(layerId, effectName) => visualizerRef.current?.getEffectRuntimeIssue(layerId, effectName) ?? null}
             activeLayerId={activeLayerId}
             onLayerSelect={setActiveLayerId}
             timelineMode={timelineMode}

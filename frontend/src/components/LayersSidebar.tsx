@@ -72,6 +72,10 @@ interface Props {
   projectLocked?: boolean;
   userRole?: 'user' | 'admin';
   aiEffectsEnabled?: boolean;
+  /** Reads a runtime problem (e.g. a sandboxed AI effect that failed) straight from the live
+   * preview engine — see VisualizerEngine.getEffectRuntimeIssue's doc comment for why this can't
+   * be pushed down as a normal prop. */
+  getAiEffectRuntimeIssue?: (layerId: string, effectName: string) => string | null;
   activeLayerId?: string | null;
   onLayerSelect?: (id: string) => void;
   timelineMode: boolean;
@@ -87,7 +91,7 @@ interface Props {
 }
 
 function LayersSidebar({
-  layers, globalSensitivity, globalSmoothing, crossingDetectors, projectLocked = false, userRole = 'user', aiEffectsEnabled = false, activeLayerId, onLayerSelect,
+  layers, globalSensitivity, globalSmoothing, crossingDetectors, projectLocked = false, userRole = 'user', aiEffectsEnabled = false, getAiEffectRuntimeIssue, activeLayerId, onLayerSelect,
   timelineMode, duration,
   onLayerAdd, onLayersRandomize, onLayerTemplateAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder,
   onImageUpload,
@@ -254,7 +258,7 @@ function LayersSidebar({
                 onLayerChange={onLayerChange}
               />
             ),
-            effect: <EffectLayerPanel activeLayer={activeLayer} userRole={userRole} aiEffectsEnabled={aiEffectsEnabled} commonProps={commonProps!} effectLayerPreviewData={effectLayerPreviewData} onLayerChange={onLayerChange} />,
+            effect: <EffectLayerPanel activeLayer={activeLayer} userRole={userRole} aiEffectsEnabled={aiEffectsEnabled} getAiEffectRuntimeIssue={getAiEffectRuntimeIssue} commonProps={commonProps!} effectLayerPreviewData={effectLayerPreviewData} onLayerChange={onLayerChange} />,
             spectrum: <SpectrumLayerPanel activeLayer={activeLayer} userRole={userRole} aiEffectsEnabled={aiEffectsEnabled} commonProps={commonProps!} spectrumStylePreviewData={spectrumStylePreviewData} onLayerChange={onLayerChange} />,
             '3d': (
               <ThreeDLayerPanel

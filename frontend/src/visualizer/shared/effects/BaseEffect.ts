@@ -46,4 +46,11 @@ export abstract class BaseEffect {
    * itself on-screen and isn't recorded anywhere).
    */
   warmUp?(params?: EffectParams): Promise<void>;
+
+  /**
+   * A human-readable description of why this instance currently isn't drawing correctly (or
+   * `null` if it's fine), for surfacing in the layer editor UI. Absent = nothing to report (the
+   * vast majority of effects can't fail at runtime the way a sandboxed one can).
+   */
+  getRuntimeIssue?(): string | null;
 }

@@ -104,6 +104,15 @@ export class VisualizerEngine {
     this.handleResize();
   }
 
+  /**
+   * Human-readable runtime problem for a layer's current effect (e.g. a sandboxed AI effect that
+   * failed to compile/run), or `null` if it's fine or doesn't report this. For the layer editor
+   * UI to poll — see `BaseEffect.getRuntimeIssue`'s doc comment for why this can't be pushed.
+   */
+  getEffectRuntimeIssue(layerId: string, effectName: string): string | null {
+    return this.statefulEffectCache.get(`${layerId}:${effectName}`)?.getRuntimeIssue?.() ?? null;
+  }
+
   setTimelineMode(enabled: boolean): void {
     this.timelineMode = enabled;
     this.requestRender();
