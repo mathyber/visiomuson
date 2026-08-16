@@ -16,6 +16,7 @@ export const BG_REMOVAL_MODELS = [
 export type BgRemovalModelId = typeof BG_REMOVAL_MODELS[number]['value'];
 
 const MAX_IMAGE_UPLOAD_BYTES = 100 * 1024 * 1024; // match backend limit
+const MAX_IMAGE_UPLOAD_PX = 3840; // matches the 4K export ceiling — nothing renders larger
 const MAX_INFERENCE_PX = 1024;
 const BG_MODEL: BgRemovalModelId = 'onnx-community/BEN2-ONNX';
 
@@ -54,6 +55,33 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
+// Pixel-only downscale (no quality/weight compression): render never exceeds MAX_IMAGE_UPLOAD_PX
+// on the long side (see CLAUDE.md discussion), so anything larger is wasted decode/memory cost
+// with zero visible benefit. Keeps the original mime type and filename. Skips GIFs — a canvas
+// draw only captures the first frame and would destroy the animation.
+async function downscaleImageIfNeeded(file: File): Promise<File> {
+  if (file.type === 'image/gif') return file;
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await loadImage(objectUrl);
+    if (img.naturalWidth <= MAX_IMAGE_UPLOAD_PX && img.naturalHeight <= MAX_IMAGE_UPLOAD_PX) return file;
+    const { width, height } = fitInside(img.naturalWidth, img.naturalHeight, MAX_IMAGE_UPLOAD_PX);
+    const cvs = document.createElement('canvas');
+    cvs.width = width;
+    cvs.height = height;
+    const ctx = cvs.getContext('2d')!;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, width, height);
+    const blob = await canvasToBlob(cvs, file.type, 0.95);
+    return new File([blob], file.name, { type: file.type });
+  } catch {
+    return file;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChange, onImageUpload }: Props) {
   const { t } = useT();
   const { showToast } = useToast();
@@ -86,10 +114,11 @@ export default function ImageLayerPanel({ activeLayer, commonProps, onLayerChang
     const isGif = file.type === 'image/gif';
     try {
       if (file.size > MAX_IMAGE_UPLOAD_BYTES) throw new Error('image_too_large');
+      const uploadFile = await downscaleImageIfNeeded(file);
       // isGif is passed through so the upload handler can set it in the same `imageParams` write
       // as imageDataUrl/imageName — a separate follow-up `onLayerChange` here would merge onto a
       // stale `activeLayer.imageParams` snapshot and clobber the just-uploaded URL.
-      await onImageUpload(activeLayer.id, file, file.name, isGif);
+      await onImageUpload(activeLayer.id, uploadFile, file.name, isGif);
     } catch (err) {
       if (err instanceof Error && err.message === 'image_too_large') showToast(t('imageTooLarge'));
       else if (err instanceof Error && err.message === 'auth_required') { /* Auth modal opened upstream */ }
