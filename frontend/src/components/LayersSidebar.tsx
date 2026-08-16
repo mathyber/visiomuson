@@ -30,6 +30,7 @@ import SubtitleLayerPanel from './layersSidebar/SubtitleLayerPanel.js';
 import ImageLayerPanel from './layersSidebar/ImageLayerPanel.js';
 import ShapeLayerPanel from './layersSidebar/ShapeLayerPanel.js';
 import EffectLayerPanel from './layersSidebar/EffectLayerPanel.js';
+import AiEffectLayerPanel from './layersSidebar/AiEffectLayerPanel.js';
 import SpectrumLayerPanel from './layersSidebar/SpectrumLayerPanel.js';
 import ThreeDLayerPanel from './layersSidebar/ThreeDLayerPanel.js';
 
@@ -259,7 +260,9 @@ function LayersSidebar({
                 onLayerChange={onLayerChange}
               />
             ),
-            effect: <EffectLayerPanel activeLayer={activeLayer} userRole={userRole} aiEffectsEnabled={aiEffectsEnabled} getAiEffectRuntimeIssue={getAiEffectRuntimeIssue} commonProps={commonProps!} effectLayerPreviewData={effectLayerPreviewData} onLayerChange={onLayerChange} />,
+            effect: activeLayer.effect === 'aicustom'
+              ? <AiEffectLayerPanel activeLayer={activeLayer} userRole={userRole} aiEffectsEnabled={aiEffectsEnabled} getAiEffectRuntimeIssue={getAiEffectRuntimeIssue} commonProps={commonProps!} effectLayerPreviewData={effectLayerPreviewData} onLayerChange={onLayerChange} />
+              : <EffectLayerPanel activeLayer={activeLayer} userRole={userRole} aiEffectsEnabled={aiEffectsEnabled} commonProps={commonProps!} effectLayerPreviewData={effectLayerPreviewData} onLayerChange={onLayerChange} />,
             spectrum: <SpectrumLayerPanel activeLayer={activeLayer} userRole={userRole} aiEffectsEnabled={aiEffectsEnabled} commonProps={commonProps!} spectrumStylePreviewData={spectrumStylePreviewData} onLayerChange={onLayerChange} />,
             '3d': (
               <ThreeDLayerPanel
