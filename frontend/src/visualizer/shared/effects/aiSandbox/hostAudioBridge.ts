@@ -31,6 +31,17 @@ export interface HostAudioBridge {
   dispose(): void;
 }
 
+/** Whether `source` references any field the "Spectrum processing" panel (floorCut/power/
+ * amplitude — see applySpectrumAmplitude/applySpectrumFloorCut/applySpectrumPower in
+ * shared/renderUtils.ts) actually reshapes: `octaveBands` and `frequencies`. `rawOctaveBands`
+ * deliberately does not count — it stays untouched by that panel by design (it's the raw feed for
+ * crossing-detector visualization). Used to decide whether to even show that panel for a given
+ * generated effect, since unlike hand-written effects (which either always or never read the
+ * spectrum), each AI effect's own source is the only way to know. */
+export function aiSourceUsesSpectrum(source: string): boolean {
+  return /\boctaveBands\b/.test(source) || /\bfrequencies\b/.test(source);
+}
+
 export function buildHostAudioBridge(context: QuickJSContext, source: string): HostAudioBridge {
   // `frequencies`/`waveform` are 4096-element Float32Arrays — real per-frame marshalling cost at
   // 60fps if done unconditionally. Scan once at compile time and only pay for the ones the

@@ -7,6 +7,7 @@ import { EffectParamsSection, EffectSpectrumCommonSection } from './LayerDynamic
 import AiEffectPromptSection from './AiEffectPromptSection.js';
 import { effectUsesSpectrum, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
+import { aiSourceUsesSpectrum } from '@shared/effects/aiSandbox/hostAudioBridge.js';
 import { getSpectrumDefaults, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import { getThreeDEffectDefaults } from '../../visualizer/threeDEffects/registry.js';
 import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
@@ -25,24 +26,35 @@ export default function EffectLayerPanel({
   activeLayer, userRole, aiEffectsEnabled = false, getAiEffectRuntimeIssue, commonProps, effectLayerPreviewData, onLayerChange,
 }: Props) {
   const [open, setOpen] = useState(false);
+  // AI effects don't have a fixed answer — unlike hand-written effects (always or never spectrum-
+  // reactive), each one's own generated source decides, so it's checked directly instead of going
+  // through the static per-effect-type registry flag.
+  const showSpectrumSection = activeLayer.effect === 'aicustom'
+    ? aiSourceUsesSpectrum(typeof activeLayer.effectParams?.aiSource === 'string' ? activeLayer.effectParams.aiSource : '')
+    : effectUsesSpectrum((activeLayer.effect ?? 'waveform') as EffectName);
   const sections: React.ReactNode[] = [
-    effectUsesSpectrum((activeLayer.effect ?? 'waveform') as EffectName) ? (
+    showSpectrumSection ? (
       <EffectSpectrumCommonSection key="effect-spectrum-common" layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectSpectrumCommon: params })} />
     ) : null,
     <EffectParamsSection key="effect-params" layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })} />,
-    activeLayer.effect === 'aicustom' ? (
-      <AiEffectPromptSection
-        key={`ai-effect-prompt-${activeLayer.id}`}
-        layer={activeLayer}
-        getRuntimeIssue={getAiEffectRuntimeIssue ? () => getAiEffectRuntimeIssue(activeLayer.id, 'aicustom') : undefined}
-        onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })}
-      />
-    ) : null,
   ].filter(Boolean) as React.ReactNode[];
+
+  // Same placement as TextLayerPanel/ImageLayerPanel's `specific`: what the layer's own content
+  // actually IS (text, an uploaded image, here the prompt/generated effect) sits right under the
+  // header, not folded into the generic collapsible sections below.
+  const specific = activeLayer.effect === 'aicustom' ? (
+    <AiEffectPromptSection
+      key={`ai-effect-prompt-${activeLayer.id}`}
+      layer={activeLayer}
+      getRuntimeIssue={getAiEffectRuntimeIssue ? () => getAiEffectRuntimeIssue(activeLayer.id, 'aicustom') : undefined}
+      onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })}
+    />
+  ) : undefined;
 
   return (
     <>
       <LayerEditorFrame
+        specific={specific}
         sections={sections}
         commonProps={commonProps}
         onHeaderClick={() => setOpen(true)}

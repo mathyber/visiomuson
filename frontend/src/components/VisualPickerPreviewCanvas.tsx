@@ -14,6 +14,15 @@ import {
 
 export type PreviewRenderer = {
   draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[], params?: Record<string, unknown>): void;
+  /** Optional — see BaseEffect.warmUp. Effects that compile asynchronously (AiCustomEffect) need
+   * this awaited before their first draw() can produce anything; effects without it are ready
+   * immediately, same as everywhere else this hook is optional. */
+  warmUp?(params?: Record<string, unknown>): Promise<void> | void;
+  /** Optional — see BaseEffect.dispose. Called when this renderer is about to be replaced or the
+   * component unmounts, so a WASM-backed effect (AiCustomEffect again) doesn't leak its runtime
+   * every time `item`/`createRenderer` changes — which, for a layer's live thumbnail, can happen
+   * on every unrelated edit to that layer since `createRenderer` is a fresh closure each render. */
+  dispose?(): void;
 };
 
 interface Props<T extends string> {
@@ -58,6 +67,7 @@ export default function VisualPickerPreviewCanvas<T extends string>({
   const isIntersectingRef = useRef(false);
   const hasDrawnOnceRef = useRef(false);
   const [isVisible, setIsVisible] = useState(false);
+  const [ready, setReady] = useState(false);
 
   // Defer renderer construction/drawing until the card actually scrolls into view (once),
   // and keep tracking intersection afterwards so an active hover animation can pause off-screen.
@@ -75,11 +85,25 @@ export default function VisualPickerPreviewCanvas<T extends string>({
 
   useEffect(() => {
     if (!isVisible) return;
-    rendererRef.current = createRenderer(item);
+    let cancelled = false;
+    const renderer = createRenderer(item);
+    rendererRef.current = renderer;
+    setReady(false);
+    if (renderer.warmUp) {
+      void Promise.resolve(renderer.warmUp(rendererParams))
+        .catch(() => {})
+        .finally(() => { if (!cancelled) setReady(true); });
+    } else {
+      setReady(true);
+    }
+    return () => {
+      cancelled = true;
+      renderer.dispose?.();
+    };
   }, [createRenderer, item, isVisible]);
 
   useEffect(() => {
-    if (!isVisible) return;
+    if (!isVisible || !ready) return;
     let cancelled = false;
     let delayTimeoutId: number | undefined;
 
@@ -157,7 +181,7 @@ export default function VisualPickerPreviewCanvas<T extends string>({
       if (delayTimeoutId !== undefined) window.clearTimeout(delayTimeoutId);
       cancelAnimationFrame(rafRef.current);
     };
-  }, [animated, bias, height, palette, rendererParams, sensitivity, staticFrameCount, staticFrameStepSec, transformAudioData, width, isVisible, initialDelayMs]);
+  }, [animated, bias, height, palette, rendererParams, sensitivity, staticFrameCount, staticFrameStepSec, transformAudioData, width, isVisible, ready, initialDelayMs]);
 
   return <canvas ref={canvasRef} width={width} height={height} className={className} />;
 }
