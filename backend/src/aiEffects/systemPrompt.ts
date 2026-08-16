@@ -14,6 +14,10 @@ function draw(ctx, data, width, height, palette, params) { /* your code */ }
 
 Rules for "code":
 - No markdown code fences, no explanation inside the string — just the function definition.
+- No comments anywhere in the code. Nobody reads this file — it only ever runs, and if it's ever
+  revised later that happens by giving you the code back and a plain-English instruction, not by a
+  human reading it. Comments only spend output tokens that would otherwise go toward the actual
+  drawing logic. Use clear variable/function names instead of explaining them in a comment.
 - Do not reference anything outside the six parameters. There is no "window", "document", "fetch",
   "eval", "import", "require", "Date", "performance", or any network/storage/DOM access available —
   do not attempt to use them. For animation, use data.time (see below), never Date.now() or
