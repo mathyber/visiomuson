@@ -3,6 +3,7 @@ import SidebarSection from '../SidebarSection.js';
 import { useT } from '../../i18n/index.js';
 import { api } from '../../api/client.js';
 import type { Layer } from '../../api/client.js';
+import type { ParamSchema } from '@shared/effects/definitions.js';
 
 const RUNTIME_ISSUE_POLL_MS = 700;
 
@@ -13,6 +14,16 @@ interface Props {
    * one) — the warning just never shows rather than erroring. */
   getRuntimeIssue?: () => string | null;
   onChange: (params: Record<string, unknown>) => void;
+}
+
+/** Resolves each schema param's current value: kept from `existing` if that key was already set
+ * (so a "fix" that keeps a param preserves the user's tuning), otherwise the schema's default. */
+function valuesFromSchema(schema: ParamSchema, existing?: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, def] of Object.entries(schema)) {
+    out[key] = existing && key in existing ? existing[key] : def.default;
+  }
+  return out;
 }
 
 /** Prompt + Generate/Regenerate/Fix UI for the 'aicustom' effect — doubles as the first-generation
@@ -47,8 +58,16 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
     setBusy('generate');
     setError('');
     try {
-      const { code } = await api.aiEffects.generate(prompt);
-      onChange({ ...layer.effectParams, aiSource: code, aiPrompt: prompt });
+      const { code, paramSchema } = await api.aiEffects.generate(prompt);
+      // A full (re)generate is a fresh start — param values reset to the new schema's defaults
+      // rather than carrying over old tuning, even for a coincidentally-reused key name.
+      onChange({
+        ...layer.effectParams,
+        aiSource: code,
+        aiPrompt: prompt,
+        aiParamSchema: paramSchema,
+        ...valuesFromSchema(paramSchema),
+      });
       setFixInstruction('');
     } catch (err) {
       setError(err instanceof Error ? err.message : t('aiEffectGenerateFailed'));
@@ -63,12 +82,18 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
     setBusy('fix');
     setError('');
     try {
-      const { code } = await api.aiEffects.refine({
+      const { code, paramSchema } = await api.aiEffects.refine({
         originalPrompt: currentPrompt || draft.trim(),
         previousCode: currentSource,
         instruction,
       });
-      onChange({ ...layer.effectParams, aiSource: code });
+      // A fix keeps whatever the user already tuned, for any param key that's still around.
+      onChange({
+        ...layer.effectParams,
+        aiSource: code,
+        aiParamSchema: paramSchema,
+        ...valuesFromSchema(paramSchema, layer.effectParams),
+      });
       setFixInstruction('');
     } catch (err) {
       setError(err instanceof Error ? err.message : t('aiEffectFixFailed'));

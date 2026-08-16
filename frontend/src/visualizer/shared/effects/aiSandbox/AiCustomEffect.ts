@@ -6,7 +6,7 @@ import {
   type QuickJSRuntime,
 } from 'quickjs-emscripten-core';
 import { BaseEffect, type EffectParams } from '../BaseEffect.js';
-import type { EffectDefinition } from '../definitions.js';
+import type { EffectDefinition, ParamSchema } from '../definitions.js';
 import type { Ctx2D } from '../../canvas.js';
 import type { AudioData } from '../../audioData.js';
 import { resolveCrossings } from '../../renderUtils.js';
@@ -23,7 +23,11 @@ type SandboxState = 'compiling' | 'ready' | 'faulted';
 // offline export, which runs many more draw() calls per real second than live preview) is not
 // proof the generated effect is broken. Only treat it as permanently dead after this many
 // *consecutive* frame failures — a real circuit breaker, not a hair-trigger on the first hiccup.
-const MAX_CONSECUTIVE_FRAME_FAILURES = 30;
+// 120 frames ≈ 2s at 60fps — generous on purpose: a single failed attempt costs at most
+// AI_SANDBOX_FRAME_TIMEOUT_MS, so waiting longer before giving up on a borderline effect is cheap
+// insurance against a transient rough patch (system load, a burst of other layers' work) getting
+// misread as a permanently broken effect.
+const MAX_CONSECUTIVE_FRAME_FAILURES = 120;
 
 /**
  * Runs an LLM-generated `draw()` function inside a QuickJS-WASM interpreter — no `fetch`/DOM/
@@ -157,30 +161,46 @@ export class AiCustomEffect extends BaseEffect {
 
     ctxBridge.setLiveCtx(ctx);
     audioBridge.updateFrame(data, this.elapsedSec, crossing);
-    runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + AI_SANDBOX_FRAME_TIMEOUT_MS));
+    const deadline = Date.now() + AI_SANDBOX_FRAME_TIMEOUT_MS;
+    runtime.setInterruptHandler(shouldInterruptAfterDeadline(deadline));
 
-    Scope.withScope((scope) => {
-      const widthHandle = scope.manage(context.newNumber(width));
-      const heightHandle = scope.manage(context.newNumber(height));
-      const paletteHandle = scope.manage(context.newArray());
-      palette.forEach((color, i) => {
-        const colorHandle = scope.manage(context.newString(color));
-        context.setProp(paletteHandle, i, colorHandle);
+    try {
+      Scope.withScope((scope) => {
+        const widthHandle = scope.manage(context.newNumber(width));
+        const heightHandle = scope.manage(context.newNumber(height));
+        const paletteHandle = scope.manage(context.newArray());
+        palette.forEach((color, i) => {
+          const colorHandle = scope.manage(context.newString(color));
+          context.setProp(paletteHandle, i, colorHandle);
+        });
+        const paramsHandle = scope.manage(buildParamsHandle(context, params));
+
+        const resultHandle = scope.manage(
+          context.unwrapResult(
+            context.callFunction(this.drawFnHandle!, context.undefined, [
+              ctxBridge.ctxHandle,
+              audioBridge.dataHandle,
+              widthHandle,
+              heightHandle,
+              paletteHandle,
+              paramsHandle,
+            ]),
+          ),
+        );
+        void resultHandle;
       });
-
-      const resultHandle = scope.manage(
-        context.unwrapResult(
-          context.callFunction(this.drawFnHandle!, context.undefined, [
-            ctxBridge.ctxHandle,
-            audioBridge.dataHandle,
-            widthHandle,
-            heightHandle,
-            paletteHandle,
-          ]),
-        ),
-      );
-      void resultHandle;
-    });
+    } catch (err) {
+      // Whatever QuickJS's own interrupt error looks like, this is a much more actionable message
+      // than whatever raw text it produced — and reliably distinguishes "ran out of time" (fixed
+      // by simplifying the effect) from a genuine bug in the generated code, without needing to
+      // manually count ctx calls in generated source to tell the two apart, as happened here.
+      if (Date.now() >= deadline) {
+        throw new Error(
+          `draw() exceeded its ${AI_SANDBOX_FRAME_TIMEOUT_MS}ms per-frame budget — too many drawing calls for one frame (each ctx method call has real overhead in this sandbox). Simplify: fewer items and/or fewer steps per item.`,
+        );
+      }
+      throw err;
+    }
   }
 
   private async beginCompile(source: string): Promise<void> {
@@ -231,6 +251,39 @@ export class AiCustomEffect extends BaseEffect {
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+/**
+ * Builds the 6th `params` argument for the generated `draw()` call: only the keys declared in
+ * `params.aiParamSchema` (the effect's own tunable knobs — see AiEffectPromptSection.tsx, which
+ * seeds/updates them on the same `layer.effectParams` bag `params` here already is), coerced per
+ * their declared type. Everything else on `params` (aiSource, crossingSources, ...) is internal
+ * bookkeeping the generated code has no business seeing — building a full unfiltered dump of
+ * `params` would also mean marshalling `aiSource` (the whole source string) into the VM every
+ * frame for nothing.
+ */
+function buildParamsHandle(context: QuickJSContext, params: EffectParams): QuickJSHandle {
+  const obj = context.newObject();
+  const schema = params.aiParamSchema;
+  if (typeof schema !== 'object' || schema === null) return obj;
+
+  for (const [key, def] of Object.entries(schema as ParamSchema)) {
+    const raw = params[key];
+    let handle: QuickJSHandle;
+    if (def.type === 'number') {
+      const n = typeof raw === 'number' && Number.isFinite(raw) ? raw : def.default;
+      handle = context.newNumber(n);
+    } else if (def.type === 'boolean') {
+      handle = (typeof raw === 'boolean' ? raw : def.default) ? context.true : context.false;
+    } else if (def.type === 'color') {
+      handle = context.newString(typeof raw === 'string' ? raw : def.default);
+    } else {
+      continue; // 'select' — not offered to the model for v1, ignore if present in stale data
+    }
+    context.setProp(obj, key, handle);
+    if (handle.alive) handle.dispose();
+  }
+  return obj;
 }
 
 export const aiCustomEffectDefinition = {

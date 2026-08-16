@@ -2,6 +2,7 @@ import { useT } from '../../i18n/index.js';
 import SchemaParamsPanel from '../SchemaParamsPanel.js';
 import SpectrumProcessingPanel from './SpectrumProcessingPanel.js';
 import type { Layer } from '../../api/client.js';
+import type { ParamSchema } from '@shared/effects/definitions.js';
 import {
   getEffectDefaults,
   getEffectSchema,
@@ -18,9 +19,37 @@ import {
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
 
+/** `layer.effectParams.aiParamSchema` is already validated server-side (sanitizeParamSchema.ts)
+ * at the moment it's stored — this is just a sanity guard against stale/corrupted layer data. */
+function readAiParamSchema(value: unknown): ParamSchema | null {
+  if (typeof value !== 'object' || value === null) return null;
+  return value as ParamSchema;
+}
+
 export function EffectParamsSection({ layer, onChange }: { layer: Layer; onChange: (params: Record<string, unknown>) => void }) {
   const { t } = useT();
   const effectName = (layer.effect ?? 'waveform') as EffectName;
+
+  if (effectName === 'aicustom') {
+    const schema = readAiParamSchema(layer.effectParams?.aiParamSchema);
+    if (!schema || Object.keys(schema).length === 0) return null;
+    const defaults = Object.fromEntries(Object.entries(schema).map(([key, def]) => [key, def.default]));
+    const current = { ...defaults, ...layer.effectParams };
+    return (
+      <SchemaParamsPanel
+        title={t('effectParameters')}
+        schema={schema}
+        current={current}
+        // SchemaParamsPanel prunes its onChange payload down to schema keys only (correct for
+        // every other effect, whose effectParams *is* just param values) — for aicustom,
+        // effectParams also carries aiSource/aiPrompt/aiParamSchema, which aren't in `schema`
+        // and would otherwise get silently dropped by that pruning on every single param edit.
+        onChange={(params) => onChange({ ...layer.effectParams, ...params })}
+        resetTitle={t('resetTransform')}
+      />
+    );
+  }
+
   const schema = getEffectSchema(effectName);
   if (!schema || Object.keys(schema).length === 0) return null;
   const current = { ...getEffectDefaults(effectName), ...layer.effectParams };

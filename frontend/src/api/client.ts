@@ -4,6 +4,7 @@ import type { SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { ThreeDEffectName } from '../visualizer/threeDEffects/registry.js';
 import type { SpectrumCommonSettings } from '@shared/spectrum/common.js';
 import type { LayerTimeSegment, LayerWarpData, ShapeKind, ShapeLayerData, SubtitleCue, SubtitleWord } from '@shared/renderUtils.js';
+import type { ParamSchema } from '@shared/effects/definitions.js';
 
 export type { SubtitleCue, SubtitleWord };
 
@@ -301,12 +302,12 @@ export const api = {
   },
   aiEffects: {
     generate: (prompt: string) =>
-      request<{ code: string }>('/api/ai-effects/generate', {
+      request<{ code: string; paramSchema: ParamSchema }>('/api/ai-effects/generate', {
         method: 'POST',
         body: JSON.stringify({ prompt }),
       }),
     refine: (params: { originalPrompt: string; previousCode: string; instruction: string }) =>
-      request<{ code: string }>('/api/ai-effects/refine', {
+      request<{ code: string; paramSchema: ParamSchema }>('/api/ai-effects/refine', {
         method: 'POST',
         body: JSON.stringify(params),
       }),

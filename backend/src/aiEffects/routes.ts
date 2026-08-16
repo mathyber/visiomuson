@@ -3,6 +3,7 @@ import { authenticate, requireVerifiedEmail, requireAiEffectsAccess } from '../a
 import { getAiEffectsSettings } from './settings.js';
 import { openAiProvider, moderateEffectPrompt } from './providers/openai.js';
 import { validateGeneratedCode } from './validateGeneratedCode.js';
+import { sanitizeParamSchema, type ParamSchemaOut } from './sanitizeParamSchema.js';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const RATE_LIMIT_MAX = 20;
@@ -44,13 +45,15 @@ function stripMarkdownFences(text: string): string {
   return fenced ? fenced[1].trim() : trimmed;
 }
 
-type GenerationOutcome = { ok: true; code: string } | { ok: false; status: number; error: string };
+type GenerationOutcome =
+  | { ok: true; code: string; paramSchema: ParamSchemaOut }
+  | { ok: false; status: number; error: string };
 
-/** Shared moderate → call provider → strip fences → validate pipeline for both /generate and /refine. */
+/** Shared moderate → call provider → strip fences → validate → sanitize-params pipeline for both /generate and /refine. */
 async function moderateGenerateValidate(
   userId: string,
   moderationText: string,
-  generate: () => Promise<string>,
+  generate: () => Promise<{ code: string; rawParams: unknown }>,
   log: FastifyBaseLogger,
 ): Promise<GenerationOutcome> {
   const moderation = await moderateEffectPrompt(moderationText);
@@ -59,23 +62,24 @@ async function moderateGenerateValidate(
     return { ok: false, status: 422, error: 'Prompt was rejected by content moderation' };
   }
 
-  let rawCode: string;
+  let generated: { code: string; rawParams: unknown };
   try {
-    rawCode = await generate();
+    generated = await generate();
   } catch (err) {
     log.error({ err, userId }, '[ai-effects] Generation request failed');
     return { ok: false, status: 502, error: 'Failed to generate effect. Try again later.' };
   }
 
-  const code = stripMarkdownFences(rawCode);
+  const code = stripMarkdownFences(generated.code);
   const validation = validateGeneratedCode(code);
   if (!validation.ok) {
     log.warn({ userId, reason: validation.reason }, '[ai-effects] Generated code rejected');
     return { ok: false, status: 422, error: 'Generated effect failed validation. Try rephrasing your prompt.' };
   }
 
-  log.info({ userId }, '[ai-effects] Generated effect accepted');
-  return { ok: true, code };
+  const paramSchema = sanitizeParamSchema(generated.rawParams);
+  log.info({ userId, paramCount: Object.keys(paramSchema).length }, '[ai-effects] Generated effect accepted');
+  return { ok: true, code, paramSchema };
 }
 
 interface GenerateBody {
@@ -118,7 +122,7 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         request.log,
       );
       if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error });
-      return reply.send({ code: outcome.code });
+      return reply.send({ code: outcome.code, paramSchema: outcome.paramSchema });
     },
   );
 
@@ -156,7 +160,7 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         request.log,
       );
       if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error });
-      return reply.send({ code: outcome.code });
+      return reply.send({ code: outcome.code, paramSchema: outcome.paramSchema });
     },
   );
 }

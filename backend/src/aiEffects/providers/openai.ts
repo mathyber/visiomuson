@@ -1,10 +1,10 @@
 import { getAiEffectsSettings } from '../settings.js';
 import { AI_EFFECT_SYSTEM_PROMPT } from '../systemPrompt.js';
-import type { LlmProvider } from './types.js';
+import type { GeneratedEffect, LlmProvider } from './types.js';
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
-async function callChatCompletions(messages: ChatMessage[]): Promise<string> {
+async function callChatCompletionsJson(messages: ChatMessage[]): Promise<GeneratedEffect> {
   const { openaiApiKey, model } = getAiEffectsSettings();
   if (!openaiApiKey) {
     throw new Error('AI effect generation is not configured (no API key set)');
@@ -19,7 +19,14 @@ async function callChatCompletions(messages: ChatMessage[]): Promise<string> {
     body: JSON.stringify({
       model,
       temperature: 0.7,
-      max_tokens: 1200,
+      // Room for a genuinely elaborate draw() body (many helper branches, precomputed tables,
+      // more params) plus the {code, params} JSON wrapper overhead — not just runtime complexity
+      // but source-length complexity too.
+      max_tokens: 4000,
+      // Forces a syntactically valid JSON response — the system prompt describes the {code,
+      // params} shape we actually want, this just prevents the model wrapping/prefacing it with
+      // prose or markdown fences, which free-text mode allowed and was a real source of failures.
+      response_format: { type: 'json_object' },
       messages,
     }),
   });
@@ -36,12 +43,23 @@ async function callChatCompletions(messages: ChatMessage[]): Promise<string> {
   if (!content || typeof content !== 'string') {
     throw new Error('OpenAI response did not contain generated code');
   }
-  return content;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    throw new Error('OpenAI response was not valid JSON');
+  }
+  if (typeof parsed !== 'object' || parsed === null || typeof (parsed as { code?: unknown }).code !== 'string') {
+    throw new Error('OpenAI response did not contain a "code" string');
+  }
+  const { code, params } = parsed as { code: string; params?: unknown };
+  return { code, rawParams: params };
 }
 
 class OpenAiProvider implements LlmProvider {
-  async generateEffectCode(prompt: string): Promise<string> {
-    return callChatCompletions([
+  async generateEffectCode(prompt: string): Promise<GeneratedEffect> {
+    return callChatCompletionsJson([
       { role: 'system', content: AI_EFFECT_SYSTEM_PROMPT },
       { role: 'user', content: prompt },
     ]);
@@ -51,18 +69,20 @@ class OpenAiProvider implements LlmProvider {
     originalPrompt: string;
     previousCode: string;
     instruction: string;
-  }): Promise<string> {
+  }): Promise<GeneratedEffect> {
     // Feed the previous result back as the model's own prior turn (not folded into a single user
     // message) so it reads as "here's what you made, now adjust it" rather than a fresh ask —
     // multi-turn framing keeps the model anchored to the existing structure instead of rewriting
-    // from scratch.
-    return callChatCompletions([
+    // from scratch. previousCode is just the "code" field's value, not the full {code,params} JSON
+    // — feeding raw JSON back as the assistant turn would encourage the model to echo/nest JSON
+    // inside JSON on the next turn.
+    return callChatCompletionsJson([
       { role: 'system', content: AI_EFFECT_SYSTEM_PROMPT },
       { role: 'user', content: originalPrompt },
       { role: 'assistant', content: previousCode },
       {
         role: 'user',
-        content: `Fix the effect above: ${instruction}\n\nRespond with the complete corrected function — same rules as before (ONLY the function definition, no markdown, same API surface). Keep everything that already works; change only what the feedback asks for.`,
+        content: `Fix the effect above: ${instruction}\n\nRespond with the same {code, params} JSON shape as before — the complete corrected function plus its (possibly updated) params array, following all the same rules. Keep everything that already works; change only what the feedback asks for.`,
       },
     ]);
   }

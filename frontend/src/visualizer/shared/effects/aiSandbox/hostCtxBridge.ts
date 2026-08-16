@@ -1,6 +1,16 @@
 import type { QuickJSContext, QuickJSHandle } from 'quickjs-emscripten-core';
 import type { Ctx2D, Gradient } from '../../canvas.js';
 
+// The real underlying context (real DOM CanvasRenderingContext2D / OffscreenCanvasRenderingContext2D
+// in both engines) supports these — the hand-rolled `Ctx2D` TS interface just never declared them
+// (an incidental typing gap, not a deliberate exclusion like drawImage). Cast, don't extend Ctx2D
+// itself: keeps this cast localized to the one place that needs it.
+interface RealCtx2DExtras {
+  clearRect(x: number, y: number, w: number, h: number): void;
+  setTransform(a: number, b: number, c: number, d: number, e: number, f: number): void;
+  resetTransform(): void;
+}
+
 // Kept in sync BY HAND with backend/src/aiEffects/systemPrompt.ts — that's what tells the model
 // which of these it's allowed to use. drawImage is deliberately excluded: the only realistic
 // "image" a generated effect could reference is a URL/id, and wiring that up would reopen the
@@ -23,16 +33,19 @@ export function buildHostCtxBridge(context: QuickJSContext): HostCtxBridge {
   let nextGradientId = 1;
   const gradients = new Map<number, Gradient>();
 
-  const ctxHandle = context.newObject();
+  // Built up with every explicitly-supported member, then wrapped in a passthrough Proxy (below)
+  // before being handed to generated code — the raw object itself is never exposed directly.
+  const rawCtxHandle = context.newObject();
 
   const method = (name: string, impl: (...args: QuickJSHandle[]) => QuickJSHandle | void) => {
     const fnHandle = context.newFunction(name, impl);
-    context.setProp(ctxHandle, name, fnHandle);
+    context.setProp(rawCtxHandle, name, fnHandle);
     fnHandle.dispose();
   };
 
   const num = (h: QuickJSHandle | undefined): number => (h ? context.getNumber(h) : 0);
   const str = (h: QuickJSHandle | undefined): string => (h ? context.getString(h) : '');
+  const extras = (): RealCtx2DExtras | null => liveCtx as unknown as RealCtx2DExtras | null;
 
   const wrapGradient = (gradient: Gradient): QuickJSHandle => {
     const id = nextGradientId++;
@@ -64,7 +77,7 @@ export function buildHostCtxBridge(context: QuickJSContext): HostCtxBridge {
 
   // Style accessor properties — real get/set so generated code can write `ctx.fillStyle = '#fff'`.
   for (const key of STYLE_ACCESSORS) {
-    context.defineProp(ctxHandle, key, {
+    context.defineProp(rawCtxHandle, key, {
       enumerable: true,
       get: () => {
         const value = liveCtx ? liveCtx[key] : '';
@@ -78,7 +91,7 @@ export function buildHostCtxBridge(context: QuickJSContext): HostCtxBridge {
     });
   }
 
-  context.defineProp(ctxHandle, 'fillStyle', {
+  context.defineProp(rawCtxHandle, 'fillStyle', {
     enumerable: true,
     get: () => context.newString(''),
     set: (valueHandle) => {
@@ -86,7 +99,7 @@ export function buildHostCtxBridge(context: QuickJSContext): HostCtxBridge {
       if (liveCtx && value !== undefined) liveCtx.fillStyle = value;
     },
   });
-  context.defineProp(ctxHandle, 'strokeStyle', {
+  context.defineProp(rawCtxHandle, 'strokeStyle', {
     enumerable: true,
     get: () => context.newString(''),
     set: (valueHandle) => {
@@ -101,6 +114,8 @@ export function buildHostCtxBridge(context: QuickJSContext): HostCtxBridge {
   method('rotate', (angle) => liveCtx?.rotate(num(angle)));
   method('scale', (x, y) => liveCtx?.scale(num(x), num(y)));
   method('transform', (a, b, c, d, e, f) => liveCtx?.transform(num(a), num(b), num(c), num(d), num(e), num(f)));
+  method('setTransform', (a, b, c, d, e, f) => extras()?.setTransform(num(a), num(b), num(c), num(d), num(e), num(f)));
+  method('resetTransform', () => extras()?.resetTransform());
   method('beginPath', () => liveCtx?.beginPath());
   method('moveTo', (x, y) => liveCtx?.moveTo(num(x), num(y)));
   method('lineTo', (x, y) => liveCtx?.lineTo(num(x), num(y)));
@@ -116,6 +131,7 @@ export function buildHostCtxBridge(context: QuickJSContext): HostCtxBridge {
   method('clip', () => liveCtx?.clip());
   method('fillRect', (x, y, w, h) => liveCtx?.fillRect(num(x), num(y), num(w), num(h)));
   method('strokeRect', (x, y, w, h) => void liveCtx?.strokeRect(num(x), num(y), num(w), num(h)));
+  method('clearRect', (x, y, w, h) => extras()?.clearRect(num(x), num(y), num(w), num(h)));
   method('rect', (x, y, w, h) => liveCtx?.rect(num(x), num(y), num(w), num(h)));
   method('roundRect', (x, y, w, h, r) => void liveCtx?.roundRect(num(x), num(y), num(w), num(h), num(r)));
   method('fillText', (text, x, y) => liveCtx?.fillText(str(text), num(x), num(y)));
@@ -143,6 +159,20 @@ export function buildHostCtxBridge(context: QuickJSContext): HostCtxBridge {
     return wrapGradient(liveCtx.createRadialGradient(num(x0), num(y0), num(r0), num(x1), num(y1), num(r1)));
   });
 
+  // Passthrough Proxy: any ctx.<method> the generated code calls that isn't one of the above
+  // becomes a harmless no-op instead of throwing "X is not a function" and faulting the whole
+  // effect. The system prompt lists exactly what's real, but LLMs reliably reach for common
+  // real-world Canvas2D methods anyway (setTransform was the first one this bit us on) — this is
+  // a safety net for the *next* one we haven't thought to add yet, not a substitute for adding
+  // genuinely useful methods when we notice them missing.
+  const noopHandle = context.newFunction('noop', () => context.undefined);
+  const makeProxyHandle = context.unwrapResult(context.evalCode(
+    '(target, fallback) => new Proxy(target, { get(t, prop) { const v = Reflect.get(t, prop); return v === undefined ? fallback : v; } })',
+  ));
+  const ctxHandle = context.unwrapResult(context.callFunction(makeProxyHandle, context.undefined, [rawCtxHandle, noopHandle]));
+  noopHandle.dispose();
+  makeProxyHandle.dispose();
+
   return {
     ctxHandle,
     setLiveCtx(ctx: Ctx2D) {
@@ -154,6 +184,7 @@ export function buildHostCtxBridge(context: QuickJSContext): HostCtxBridge {
       gradients.clear();
       // See hostAudioBridge.ts's dispose() comment — same defensive `.alive` guard.
       if (ctxHandle.alive) ctxHandle.dispose();
+      if (rawCtxHandle.alive) rawCtxHandle.dispose();
     },
   };
 }
