@@ -1,6 +1,5 @@
 import { getAiEffectsSettings } from '../settings.js';
 import { AI_EFFECT_SYSTEM_PROMPT } from '../systemPrompt.js';
-import { pickCompositionHint } from '../compositionHints.js';
 import type { GeneratedEffect, LlmProvider } from './types.js';
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
@@ -62,7 +61,6 @@ class OpenAiProvider implements LlmProvider {
   async generateEffectCode(prompt: string): Promise<GeneratedEffect> {
     return callChatCompletionsJson([
       { role: 'system', content: AI_EFFECT_SYSTEM_PROMPT },
-      { role: 'system', content: pickCompositionHint() },
       { role: 'user', content: prompt },
     ]);
   }

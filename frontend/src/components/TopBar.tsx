@@ -7,6 +7,7 @@ import { useAuth } from '../auth/AuthContext.js';
 import { THEMES, useTheme, type Theme } from '../theme.js';
 import { useTopBarSlot } from './TopBarSlotContext.js';
 import RenderStatusBadge from './RenderStatusBadge.js';
+import AiGenerationStatusBadge from './AiGenerationStatusBadge.js';
 
 interface TopBarProps {
   onAuthRequest: () => void;
@@ -61,6 +62,7 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
 
       <div className="topbar-sep" />
       <RenderStatusBadge />
+      <AiGenerationStatusBadge />
       {/* Page-specific slot (e.g. project controls from the editor) */}
       {slot}
 

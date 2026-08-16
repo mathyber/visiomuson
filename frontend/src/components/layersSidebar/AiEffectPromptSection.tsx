@@ -6,6 +6,7 @@ import type { Layer } from '../../api/client.js';
 import type { ParamSchema } from '@shared/effects/definitions.js';
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
 import { verifyAiEffectCandidate } from './aiEffectVerify.js';
+import { useAiGenerationStatus } from '../AiGenerationStatusContext.js';
 
 const RUNTIME_ISSUE_POLL_MS = 700;
 // Bounds real cost (each attempt is a real OpenAI call, on top of the existing per-user daily
@@ -43,6 +44,11 @@ function valuesFromSchema(schema: ParamSchema, existing?: Record<string, unknown
 
 function makeLogId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function shortLabel(text: string): string {
+  const trimmed = text.trim();
+  return trimmed.length > 60 ? `${trimmed.slice(0, 60)}…` : trimmed;
 }
 
 // The backend can reject a request before it ever produces a candidate to verify — e.g. the
@@ -88,18 +94,30 @@ function reportVerifyOutcome(id: string, result: Awaited<ReturnType<typeof verif
  * background LLM calls fire on their own. Automatic fixing only happens as part of an action the
  * user explicitly took (clicking Generate/Fix), never behind their back while they're looking at
  * something that's already there.
+ *
+ * Busy/error state for the in-flight loop lives in AiGenerationStatusContext, keyed by layer id,
+ * rather than as local component state: this component unmounts whenever the user switches to a
+ * different layer (or otherwise deselects this one), but the retry loop itself keeps running in
+ * the background regardless — local state would just vanish along with the component, leaving the
+ * user with zero indication anything is still happening. The shared context (and its topbar
+ * badge, AiGenerationStatusBadge) survives that unmount, and re-mounting this component for the
+ * same layer later picks its status back up instead of showing a stale "idle" state that would let
+ * the user fire a second, overlapping generation for the same layer.
  */
 export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange }: Props) {
   const { t } = useT();
+  const { statuses, setLayerStatus } = useAiGenerationStatus();
   const currentPrompt = typeof layer.effectParams?.aiPrompt === 'string' ? layer.effectParams.aiPrompt : '';
   const currentSource = typeof layer.effectParams?.aiSource === 'string' ? layer.effectParams.aiSource : '';
   const hasSource = currentSource.length > 0;
   const [draft, setDraft] = useState(currentPrompt);
   const [fixInstruction, setFixInstruction] = useState('');
-  const [busy, setBusy] = useState<'generate' | 'fix' | null>(null);
-  const [error, setError] = useState('');
   const [runtimeIssue, setRuntimeIssue] = useState<RuntimeIssue | null>(null);
   const [attemptLog, setAttemptLog] = useState<AttemptLogEntry[]>([]);
+
+  const sharedStatus = statuses.get(layer.id) ?? null;
+  const busy = sharedStatus?.phase === 'busy' ? sharedStatus.action : null;
+  const error = sharedStatus?.phase === 'error' ? sharedStatus.message : '';
 
   // Purely passive: reports a problem with whatever's already compiled/showing. Never triggers
   // anything on its own — see the component doc comment above.
@@ -139,8 +157,8 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
   const handleGenerate = async () => {
     const prompt = draft.trim();
     if (!prompt) return;
-    setBusy('generate');
-    setError('');
+    const label = shortLabel(prompt);
+    setLayerStatus(layer.id, { phase: 'busy', action: 'generate', attempt: 1, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
     setAttemptLog([]);
 
     const groupId = crypto.randomUUID();
@@ -150,6 +168,7 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
 
     try {
       for (let attempt = 1; attempt <= MAX_VERIFY_ATTEMPTS; attempt++) {
+        setLayerStatus(layer.id, { phase: 'busy', action, attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
         const entryId = makeLogId();
         setAttemptLog((log) => [...log, { id: entryId, time: Date.now(), attempt, action, status: 'generating' }]);
         const setStatus = (status: AttemptLogEntry['status'], resultSummary?: string) =>
@@ -172,12 +191,14 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
         const { id: logId, code, paramSchema } = response;
 
         setStatus('verifying');
+        setLayerStatus(layer.id, { phase: 'busy', action, attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'verifying', label });
         const verified = await verifyAiEffectCandidate(code, paramSchema, layer.id);
         reportVerifyOutcome(logId, verified);
         if (verified.ok) {
           setStatus('applied');
           applyGenerated(prompt, code, paramSchema);
           setFixInstruction('');
+          setLayerStatus(layer.id, null);
           return;
         }
 
@@ -189,19 +210,18 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
         action = verified.kind === 'compile' ? 'generate' : 'fix';
         instruction = `The generated effect didn't work: ${verified.reason}. Fix it so it runs reliably, keeping the overall visual idea intact.`;
       }
-      setError(t('aiEffectAllAttemptsFailed'));
+      setLayerStatus(layer.id, { phase: 'error', message: t('aiEffectAllAttemptsFailed'), label });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('aiEffectGenerateFailed'));
-    } finally {
-      setBusy(null);
+      const message = err instanceof Error ? err.message : t('aiEffectGenerateFailed');
+      setLayerStatus(layer.id, { phase: 'error', message, label });
     }
   };
 
   const handleFix = async () => {
     const userInstruction = fixInstruction.trim();
     if (!userInstruction || !hasSource) return;
-    setBusy('fix');
-    setError('');
+    const label = shortLabel(userInstruction);
+    setLayerStatus(layer.id, { phase: 'busy', action: 'fix', attempt: 1, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
     setAttemptLog([]);
 
     const groupId = crypto.randomUUID();
@@ -211,6 +231,7 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
 
     try {
       for (let attempt = 1; attempt <= MAX_VERIFY_ATTEMPTS; attempt++) {
+        setLayerStatus(layer.id, { phase: 'busy', action: 'fix', attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
         const entryId = makeLogId();
         setAttemptLog((log) => [...log, { id: entryId, time: Date.now(), attempt, action: 'fix', status: 'generating' }]);
         const setStatus = (status: AttemptLogEntry['status'], resultSummary?: string) =>
@@ -231,12 +252,14 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
         const { id: logId, code, paramSchema } = response;
 
         setStatus('verifying');
+        setLayerStatus(layer.id, { phase: 'busy', action: 'fix', attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'verifying', label });
         const verified = await verifyAiEffectCandidate(code, paramSchema, layer.id);
         reportVerifyOutcome(logId, verified);
         if (verified.ok) {
           setStatus('applied');
           applyFixed(code, paramSchema);
           setFixInstruction('');
+          setLayerStatus(layer.id, null);
           return;
         }
 
@@ -247,11 +270,10 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
       // Deliberately does not apply the last (still-broken) candidate: there's already a version
       // on the layer (whatever prompted this Fix in the first place) — better to leave it exactly
       // as it was than replace it with something confirmed to be just as broken.
-      setError(t('aiEffectAllAttemptsFailed'));
+      setLayerStatus(layer.id, { phase: 'error', message: t('aiEffectAllAttemptsFailed'), label });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('aiEffectFixFailed'));
-    } finally {
-      setBusy(null);
+      const message = err instanceof Error ? err.message : t('aiEffectFixFailed');
+      setLayerStatus(layer.id, { phase: 'error', message, label });
     }
   };
 
@@ -297,7 +319,9 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
       {/* Dev-only visibility while this feature is still being built — plain inline styles on
           purpose, so it's obviously a temporary debug widget, not a real designed UI surface to
           remember to clean up separately in a stylesheet. Shows the internal attempts behind the
-          Generate/Fix click that just completed (or is running) — not a standing log. */}
+          Generate/Fix click that just completed (or is running) — not a standing log. Resets on
+          remount (e.g. switching away and back to this layer) unlike the busy/error state above,
+          which lives in the shared context and survives that. */}
       {attemptLog.length > 0 && (
         <div style={{ marginTop: 8, padding: 6, border: '1px dashed #888', borderRadius: 4, fontSize: 11, fontFamily: 'monospace' }}>
           <div style={{ fontWeight: 'bold', marginBottom: 4 }}>

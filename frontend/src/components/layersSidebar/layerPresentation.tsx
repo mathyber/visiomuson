@@ -75,7 +75,12 @@ export function getLayerDisplayName(
   if (gt === '3d') {
     return threeDEffectPreviewData[layer.threeDEffect ?? DEFAULT_THREE_D_EFFECT]?.label[lang] || t('threeDLayer');
   }
-  return (!!layer.effect && effectLayerPreviewData[layer.effect]?.label[lang]) || t('effectLayer');
+  const effectLabel = (!!layer.effect && effectLayerPreviewData[layer.effect]?.label[lang]) || t('effectLayer');
+  if (layer.effect === 'aicustom') {
+    const prompt = typeof layer.effectParams?.aiPrompt === 'string' ? layer.effectParams.aiPrompt.trim() : '';
+    if (prompt) return `${prompt.slice(0, maxTextLength)} — ${effectLabel}`;
+  }
+  return effectLabel;
 }
 
 export function getLayerTypeLabel(layer: Layer, t: Translate): string {
