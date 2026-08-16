@@ -9,6 +9,7 @@ import { BaseEffect, type EffectParams } from '../BaseEffect.js';
 import type { EffectDefinition } from '../definitions.js';
 import type { Ctx2D } from '../../canvas.js';
 import type { AudioData } from '../../audioData.js';
+import { resolveCrossings } from '../../renderUtils.js';
 import { getQuickJSModule, resetQuickJSModule } from './quickjsModule.js';
 import { buildHostCtxBridge, type HostCtxBridge } from './hostCtxBridge.js';
 import { buildHostAudioBridge, type HostAudioBridge } from './hostAudioBridge.js';
@@ -69,7 +70,7 @@ export class AiCustomEffect extends BaseEffect {
 
     this.elapsedSec += data.deltaTime;
     try {
-      this.runFrame(ctx, data, width, height, palette);
+      this.runFrame(ctx, data, width, height, palette, params);
       this.consecutiveFrameFailures = 0;
     } catch (err) {
       this.consecutiveFrameFailures += 1;
@@ -135,14 +136,19 @@ export class AiCustomEffect extends BaseEffect {
     }
   }
 
-  private runFrame(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[]): void {
+  private runFrame(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[], params: EffectParams): void {
     const context = this.context!;
     const runtime = this.runtime!;
     const ctxBridge = this.ctxBridge!;
     const audioBridge = this.audioBridge!;
 
+    // Every other effect resolves this the same way (`resolveCrossings(data, params.crossingSources)`)
+    // — the layer's "Crossing Sources" picker (shared by all effect types, LayerCommonSections.tsx)
+    // is meaningless for this effect unless we honor it too, same as everything else does.
+    const crossing = resolveCrossings(data, (params.crossingSources as number[] | undefined) ?? []);
+
     ctxBridge.setLiveCtx(ctx);
-    audioBridge.updateFrame(data, this.elapsedSec);
+    audioBridge.updateFrame(data, this.elapsedSec, crossing);
     runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + AI_SANDBOX_FRAME_TIMEOUT_MS));
 
     Scope.withScope((scope) => {

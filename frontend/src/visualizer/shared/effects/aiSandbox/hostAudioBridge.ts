@@ -20,8 +20,14 @@ export interface HostAudioBridge {
    * only animation clock generated effects should use: there's no `Date`/`performance` inside the
    * sandbox (and even if there were, wall-clock time would desync from video time during offline
    * export, which doesn't render in real time).
+   *
+   * `crossing` is `data.crossing` inside the sandbox — `resolveCrossings(data, params.crossingSources)`
+   * already resolved by the caller, i.e. the same per-layer "which detector(s) does this layer
+   * listen to" the layer's Crossing Sources UI control sets for every other effect type
+   * (`shared/renderUtils.ts`'s `resolveCrossings`). Exposed alongside the raw `data.crossings`
+   * array (every detector, unfiltered) for effects that want to react to a specific one by index.
    */
-  updateFrame(data: AudioData, elapsedSec: number): void;
+  updateFrame(data: AudioData, elapsedSec: number, crossing: { active: boolean; level: number }): void;
   dispose(): void;
 }
 
@@ -53,16 +59,20 @@ export function buildHostAudioBridge(context: QuickJSContext, source: string): H
     value.dispose();
   }
 
+  function fillCrossingLike(target: QuickJSHandle, c: { active: boolean; level: number }): void {
+    const activeHandle = c.active ? context.true : context.false;
+    context.setProp(target, 'active', activeHandle);
+    activeHandle.dispose();
+    const levelHandle = context.newNumber(c.level);
+    context.setProp(target, 'level', levelHandle);
+    levelHandle.dispose();
+  }
+
   function setCrossings(crossings: AudioData['crossings']): void {
     const arrHandle = context.newArray();
     crossings.forEach((c, i) => {
       const item = context.newObject();
-      const activeHandle = c.active ? context.true : context.false;
-      context.setProp(item, 'active', activeHandle);
-      activeHandle.dispose();
-      const levelHandle = context.newNumber(c.level);
-      context.setProp(item, 'level', levelHandle);
-      levelHandle.dispose();
+      fillCrossingLike(item, c);
       context.setProp(arrHandle, i, item);
       item.dispose();
     });
@@ -70,9 +80,16 @@ export function buildHostAudioBridge(context: QuickJSContext, source: string): H
     arrHandle.dispose();
   }
 
+  function setCrossing(crossing: { active: boolean; level: number }): void {
+    const obj = context.newObject();
+    fillCrossingLike(obj, crossing);
+    context.setProp(dataHandle, 'crossing', obj);
+    obj.dispose();
+  }
+
   return {
     dataHandle,
-    updateFrame(data: AudioData, elapsedSec: number) {
+    updateFrame(data: AudioData, elapsedSec: number, crossing: { active: boolean; level: number }) {
       for (const key of SCALAR_FIELDS) setNumber(key, data[key]);
       setNumber('time', elapsedSec);
       setFloat32Array('octaveBands', data.octaveBands);
@@ -80,6 +97,7 @@ export function buildHostAudioBridge(context: QuickJSContext, source: string): H
       if (usesFrequencies) setFloat32Array('frequencies', data.frequencies);
       if (usesWaveform) setFloat32Array('waveform', data.waveform);
       setCrossings(data.crossings);
+      setCrossing(crossing);
     },
     dispose() {
       // Defensive: a handle may already be disposed if dispose() somehow gets invoked twice for

@@ -43,10 +43,17 @@ Rules:
     spectralCentroid, spectralFlux, spectralRolloff, spectralRolloffHz, spectralFlatness,
     spectralSpread, spectralSkewness, spectralKurtosis, crestFactor, loudnessDb, dynamicRangeDb,
     energySlope, novelty
+  Object field:
+    crossing — { active: boolean, level: number }. This is the "beat"/threshold-crossing detector
+    the user configured for THIS layer (level rises toward 1 approaching a crossing, active is
+    true at/past it) — prefer this over raw audio fields whenever the prompt mentions "beat",
+    "pulse on the beat", "flash", "trigger", or similar one-shot/threshold reactions.
   Array fields:
     octaveBands, rawOctaveBands — Float32Array, 30 elements, 1/3-octave bands 20Hz-20kHz
     frequencies, waveform — Float32Array, 4096 elements (full-resolution FFT magnitude / waveform samples)
-    crossings — array of { active: boolean, level: number }
+    crossings — array of { active: boolean, level: number }, one per detector the project defines
+    (advanced/rare: only use a specific index if the prompt explicitly asks to react to more than
+    one detector at once — otherwise use "crossing" above, which already resolves to the right one)
 - "width"/"height" are the layer's pixel dimensions (numbers). "palette" is an array of CSS color
   strings the user picked for this project — prefer drawing with colors from palette rather than
   hardcoding colors, unless the user's prompt clearly asks for specific colors.
