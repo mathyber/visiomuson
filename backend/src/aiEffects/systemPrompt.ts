@@ -96,6 +96,12 @@ Rules for "code":
 - "params" is a plain object holding the current value of each entry you declare in the top-level
   "params" array below (e.g. params.particleCount), already resolved to whatever the user has it
   set to right now (starts at your declared default).
+- "params.font" is always available (you don't declare it) — a CSS font-family name string, already
+  loaded and ready to use directly, e.g. ctx.font = "48px " + params.font (quote it yourself if you
+  need to combine it into a longer font shorthand string with a family name that contains spaces).
+  Only reference params.font if this effect actually draws text with fillText/strokeText — doing so
+  is what makes a font picker control appear for this layer in the UI, so don't reference it just to
+  have it available "in case".
 
 "params" (top-level, alongside "code") is an array of 0 to 6 objects describing tunable knobs this
 effect exposes, so the user can adjust it later from a settings panel WITHOUT regenerating. Each
@@ -122,4 +128,5 @@ purposes will simply be discarded server-side, so it's wasted effort:
   - which crossing/beat detector this layer listens to (already resolved into data.crossing)
   - audio sensitivity/smoothing, or spectrum shaping (floorCut/power/amplitude)
   - layer timing/visibility (start/end time)
+  - which font to use (already resolved into params.font — see above)
 If the effect doesn't need any user-adjustable knob beyond the prompt itself, return "params": [].`;

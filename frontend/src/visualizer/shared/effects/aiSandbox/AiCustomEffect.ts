@@ -280,17 +280,30 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+// Matches TextLayerEditor/TextStyleControls' own default — a Google font from the base catalog,
+// always loadable, so a fresh aicustom layer that references params.font before the user has
+// ever touched the (conditionally shown) font picker still gets something real instead of "".
+const DEFAULT_AI_FONT = 'Roboto';
+
 /**
- * Builds the 6th `params` argument for the generated `draw()` call: only the keys declared in
+ * Builds the 6th `params` argument for the generated `draw()` call: the keys declared in
  * `params.aiParamSchema` (the effect's own tunable knobs — see AiEffectPromptSection.tsx, which
  * seeds/updates them on the same `layer.effectParams` bag `params` here already is), coerced per
- * their declared type. Everything else on `params` (aiSource, crossingSources, ...) is internal
- * bookkeeping the generated code has no business seeing — building a full unfiltered dump of
- * `params` would also mean marshalling `aiSource` (the whole source string) into the VM every
- * frame for nothing.
+ * their declared type, plus the always-present `font` (see EffectLayerPanel.tsx's font picker,
+ * shown only when the source references it — resolved from `params.aiFont` on the outer,
+ * non-sandboxed params, same reserved-key convention as aiSource/aiPrompt). Everything else on
+ * `params` (aiSource, crossingSources, ...) is internal bookkeeping the generated code has no
+ * business seeing — building a full unfiltered dump of `params` would also mean marshalling
+ * `aiSource` (the whole source string) into the VM every frame for nothing.
  */
 function buildParamsHandle(context: QuickJSContext, params: EffectParams): QuickJSHandle {
   const obj = context.newObject();
+
+  const font = typeof params.aiFont === 'string' && params.aiFont ? params.aiFont : DEFAULT_AI_FONT;
+  const fontHandle = context.newString(font);
+  context.setProp(obj, 'font', fontHandle);
+  if (fontHandle.alive) fontHandle.dispose();
+
   const schema = params.aiParamSchema;
   if (typeof schema !== 'object' || schema === null) return obj;
 

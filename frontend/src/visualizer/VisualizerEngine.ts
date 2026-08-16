@@ -4,6 +4,7 @@ import type { Layer, LayerProcessorType, ProcessorChainFields } from '../api/cli
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
 import { collectLayerText, RENDER_FALLBACK_FONTS } from './fonts.js';
+import { aiSourceUsesFont } from '@shared/effects/aiSandbox/hostCtxBridge.js';
 import type { BaseEffect } from '@shared/effects/BaseEffect.js';
 import { getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { pruneStatefulEffectCache, resolveEffectInstanceForDraw } from '@shared/effects/perLayerStatefulEffects.js';
@@ -278,6 +279,10 @@ export class VisualizerEngine {
       const layerFontFamily = layer.textParams?.fontFamily;
       if ((gt === 'text' || gt === 'subtitles') && typeof layerFontFamily === 'string') {
         families.add(layerFontFamily);
+      }
+      if (gt === 'effect' && layer.effect === 'aicustom' && typeof layer.effectParams?.aiSource === 'string'
+        && aiSourceUsesFont(layer.effectParams.aiSource) && typeof layer.effectParams?.aiFont === 'string') {
+        families.add(layer.effectParams.aiFont);
       }
     }
 

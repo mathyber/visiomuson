@@ -3,11 +3,12 @@ import type { Layer } from '../../api/client.js';
 import type { EffectLayerPreviewData } from '../Sidebar.js';
 import LayerEditorFrame, { type LayerCommonProps } from './LayerEditorFrame.js';
 import AddVisualLayerModal, { effectVisualKey } from '../AddVisualLayerModal.js';
-import { EffectParamsSection, EffectSpectrumCommonSection } from './LayerDynamicSections.js';
+import { EffectFontSection, EffectParamsSection, EffectSpectrumCommonSection } from './LayerDynamicSections.js';
 import AiEffectPromptSection from './AiEffectPromptSection.js';
 import { effectUsesSpectrum, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
 import { aiSourceUsesSpectrum } from '@shared/effects/aiSandbox/hostAudioBridge.js';
+import { aiSourceUsesFont } from '@shared/effects/aiSandbox/hostCtxBridge.js';
 import { getSpectrumDefaults, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import { getThreeDEffectDefaults } from '../../visualizer/threeDEffects/registry.js';
 import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
@@ -29,12 +30,19 @@ export default function EffectLayerPanel({
   // AI effects don't have a fixed answer — unlike hand-written effects (always or never spectrum-
   // reactive), each one's own generated source decides, so it's checked directly instead of going
   // through the static per-effect-type registry flag.
+  const aiSource = activeLayer.effect === 'aicustom' && typeof activeLayer.effectParams?.aiSource === 'string'
+    ? activeLayer.effectParams.aiSource
+    : '';
   const showSpectrumSection = activeLayer.effect === 'aicustom'
-    ? aiSourceUsesSpectrum(typeof activeLayer.effectParams?.aiSource === 'string' ? activeLayer.effectParams.aiSource : '')
+    ? aiSourceUsesSpectrum(aiSource)
     : effectUsesSpectrum((activeLayer.effect ?? 'waveform') as EffectName);
+  const showFontSection = activeLayer.effect === 'aicustom' && aiSourceUsesFont(aiSource);
   const sections: React.ReactNode[] = [
     showSpectrumSection ? (
       <EffectSpectrumCommonSection key="effect-spectrum-common" layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectSpectrumCommon: params })} />
+    ) : null,
+    showFontSection ? (
+      <EffectFontSection key="effect-font" layer={activeLayer} onChange={(font) => onLayerChange(activeLayer.id, { effectParams: { ...activeLayer.effectParams, aiFont: font } })} />
     ) : null,
     <EffectParamsSection key="effect-params" layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })} />,
   ].filter(Boolean) as React.ReactNode[];

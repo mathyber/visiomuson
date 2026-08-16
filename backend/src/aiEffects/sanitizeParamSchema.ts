@@ -29,9 +29,9 @@ const RESERVED_KEYS = new Set([
   'mirrorx', 'mirrory', 'offsetx', 'offsety',
   'sensitivity', 'smoothing', 'layersensitivity', 'layersmoothing',
   'floorcut', 'power', 'amplitude',
-  'width', 'height', 'time', 'deltatime',
+  'width', 'height', 'time', 'deltatime', 'font',
   // Internal bookkeeping keys this feature itself uses on the layer.
-  'aisource', 'aiprompt', 'aiparamschema',
+  'aisource', 'aiprompt', 'aiparamschema', 'aifont',
 ]);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

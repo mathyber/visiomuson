@@ -20,6 +20,17 @@ const STYLE_ACCESSORS = [
   'globalAlpha', 'globalCompositeOperation', 'textAlign', 'textBaseline', 'font',
 ] as const satisfies readonly (keyof Ctx2D)[];
 
+/** Whether `source` reads `params.font` — the CSS font-family name resolved from whatever the
+ * user picked in the (conditionally shown, see EffectLayerPanel.tsx) font selector for this
+ * layer, same selector text/subtitle layers already use. Deliberately checked as a property
+ * access on `params`, not a bare `font` identifier: the generated function's own signature always
+ * contains the word "params" (harmless, not a usage signal), but `params.font` specifically only
+ * appears if the code actually reads it — unlike trying to detect a literal font-name string,
+ * which would miss any effect that builds its font string from a variable instead of a literal. */
+export function aiSourceUsesFont(source: string): boolean {
+  return /\bparams\.font\b/.test(source);
+}
+
 export interface HostCtxBridge {
   /** Persistent VM-side `ctx` object, built once per compile and passed to every draw() call. */
   ctxHandle: QuickJSHandle;

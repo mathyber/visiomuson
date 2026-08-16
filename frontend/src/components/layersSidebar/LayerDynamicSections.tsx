@@ -1,6 +1,8 @@
 import { useT } from '../../i18n/index.js';
 import SchemaParamsPanel from '../SchemaParamsPanel.js';
 import SpectrumProcessingPanel from './SpectrumProcessingPanel.js';
+import SidebarSection from '../SidebarSection.js';
+import { FontSelect } from './TextStyleControls.js';
 import type { Layer } from '../../api/client.js';
 import type { ParamSchema } from '@shared/effects/definitions.js';
 import {
@@ -86,6 +88,19 @@ export function EffectSpectrumCommonSection({
       current={current}
       onChangeParam={(key, value) => onChange({ ...current, [key]: value })}
     />
+  );
+}
+
+/** Shown only when the AI effect's own source actually reads params.font (EffectLayerPanel.tsx
+ * decides that via aiSourceUsesFont) — an effect that never draws text has no use for a font
+ * picker, same reasoning as EffectSpectrumCommonSection only appearing for spectrum-reading
+ * effects. Reuses the exact same font selector text layers already use. */
+export function EffectFontSection({ layer, onChange }: { layer: Layer; onChange: (font: string) => void }) {
+  const { t } = useT();
+  return (
+    <SidebarSection title={t('aiEffectFontSectionTitle')}>
+      <FontSelect value={typeof layer.effectParams?.aiFont === 'string' ? layer.effectParams.aiFont : 'Roboto'} onChange={onChange} />
+    </SidebarSection>
   );
 }
 

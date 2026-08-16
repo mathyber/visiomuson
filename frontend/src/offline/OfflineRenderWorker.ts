@@ -13,6 +13,7 @@ import { getPalette } from '../visualizer/palettes.js';
 import type { BaseEffect } from '@shared/effects/BaseEffect.js';
 import { getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { pruneStatefulEffectCache, resolveEffectInstanceForDraw, warmUpStatefulEffects } from '@shared/effects/perLayerStatefulEffects.js';
+import { aiSourceUsesFont } from '@shared/effects/aiSandbox/hostCtxBridge.js';
 import type { BaseSpectrumRenderer } from '@shared/spectrum/BaseSpectrumRenderer.js';
 import {
   DEFAULT_SPECTRUM_STYLE,
@@ -366,6 +367,10 @@ async function syncFonts(newLayers: Layer[]): Promise<void> {
     const layerFontFamily = layer.textParams?.fontFamily;
     const gt = resolveGeneratorType(layer);
     if ((gt === 'text' || gt === 'subtitles') && typeof layerFontFamily === 'string') families.add(layerFontFamily);
+    if (gt === 'effect' && layer.effect === 'aicustom' && typeof layer.effectParams?.aiSource === 'string'
+      && aiSourceUsesFont(layer.effectParams.aiSource) && typeof layer.effectParams?.aiFont === 'string') {
+      families.add(layer.effectParams.aiFont);
+    }
   }
 
   const hasAllChars = (family: string): boolean => {
