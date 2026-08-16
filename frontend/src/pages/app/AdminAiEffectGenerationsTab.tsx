@@ -47,11 +47,30 @@ export default function AdminAiEffectGenerationsTab() {
 
   // "Rejected" = anything that did not end in a confirmed verify acceptance — backend-side
   // rejections (moderation/generation/validation) and verify-rejected candidates alike, since both
-  // mean the attempt never became a working effect.
+  // mean the attempt never became a working effect. This overstates real user pain, though: most
+  // rejected attempts get silently retried within the same click and the user never sees them —
+  // see failedGroupsStat below for the metric that actually reflects what the user experienced.
   const rejectedPercent = useMemo(() => {
     if (items.length === 0) return null;
     const rejected = items.filter((i) => i.verifyStatus !== 'accepted').length;
     return Math.round((rejected / items.length) * 100);
+  }, [items]);
+
+  // Groups (groupId) = one Generate/Fix click, possibly spanning several retried attempts. A group
+  // "succeeded" if any attempt in it was verify-accepted; otherwise every attempt in that click
+  // failed and the user was left with nothing — this is the number that actually reflects user pain,
+  // unlike the raw per-attempt rejectedPercent above which counts silently self-healed retries too.
+  const failedGroupsStat = useMemo(() => {
+    if (items.length === 0) return null;
+    const groups = new Map<string, AdminAiEffectGeneration[]>();
+    for (const item of items) {
+      const arr = groups.get(item.groupId);
+      if (arr) arr.push(item);
+      else groups.set(item.groupId, [item]);
+    }
+    const total = groups.size;
+    const failed = [...groups.values()].filter((attempts) => !attempts.some((a) => a.verifyStatus === 'accepted')).length;
+    return { percent: Math.round((failed / total) * 100), total, failed };
   }, [items]);
 
   const handleDelete = async (item: AdminAiEffectGeneration) => {
@@ -80,6 +99,9 @@ export default function AdminAiEffectGenerationsTab() {
           <span>{t('adminAiEffectGenerationsSubtitle')}</span>
           {rejectedPercent !== null && (
             <span>— {t('adminAiEffectGenerationsRejectedPercent')}: {rejectedPercent}% ({items.length})</span>
+          )}
+          {failedGroupsStat !== null && (
+            <span>— {t('adminAiEffectGenerationsFailedGroupsPercent')}: {failedGroupsStat.percent}% ({failedGroupsStat.failed}/{failedGroupsStat.total})</span>
           )}
         </span>
       }
