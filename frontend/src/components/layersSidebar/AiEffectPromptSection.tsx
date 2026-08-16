@@ -133,7 +133,7 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
           : await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction });
 
         setStatus('verifying');
-        const verified = await verifyAiEffectCandidate(code, paramSchema, valuesFromSchema(paramSchema), layer.id);
+        const verified = await verifyAiEffectCandidate(code, paramSchema, layer.id);
         if (verified.ok) {
           setStatus('applied');
           applyGenerated(prompt, code, paramSchema);
@@ -178,7 +178,7 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
         const { code, paramSchema } = await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction });
 
         setStatus('verifying');
-        const verified = await verifyAiEffectCandidate(code, paramSchema, valuesFromSchema(paramSchema, layer.effectParams), layer.id);
+        const verified = await verifyAiEffectCandidate(code, paramSchema, layer.id);
         if (verified.ok) {
           setStatus('applied');
           applyFixed(code, paramSchema);

@@ -26,6 +26,18 @@ Rules for "code":
   drawing (multi-segment shapes, layered strokes/fills, gradients), larger item counts (hundreds
   are fine), and real geometric/procedural complexity are all encouraged, not something to avoid.
   Detail and richness matter more here than raw speed.
+- Before this effect is ever shown to a user, it is automatically test-run at the worst case it
+  could actually be pushed to: a 3840x2160 canvas, every numeric parameter you declare below
+  simultaneously at its own "max" (not its default), and audio data where every field on "data"
+  is independently either 0 or its stated max at once (including all of them at once — total
+  silence, or a full-scale peak). It has to keep working and stay within the per-frame time
+  budget under ALL of that simultaneously, not just under typical/default conditions. Concretely:
+  do not size loops or item counts directly from "width"/"height" (a large canvas alone
+  shouldn't multiply your work — derive counts from params/audio instead); guard any math that
+  divides by or indexes using an audio field, since that field can be exactly 0; and when
+  choosing a parameter's "max" below, pick a value you are confident the effect still runs fast
+  and correctly at — a lower, safer "max" is better than a generous one you haven't reasoned
+  through.
 - "ctx" is a 2D drawing context. Available members — use ONLY these, nothing else exists:
   Style properties (assign directly, e.g. ctx.fillStyle = '#ff0000'):
     fillStyle, strokeStyle (CSS color string, or a gradient from createLinearGradient/createRadialGradient),
@@ -79,6 +91,15 @@ effect exposes, so the user can adjust it later from a settings panel WITHOUT re
 entry: { "key": "camelCaseIdentifier", "label": "Human label", "type": "number"|"boolean"|"color",
 "default": ..., "min": ..., "max": ..., "step": ... } — min/max/step only apply to type "number"
 (step is optional, defaults to a sane value).
+
+Put the effect's richness into "default", not into "max": "default" is what the effect actually
+looks like when generated — this is where elaborate/detailed/rich belongs, per the complexity
+guidance above. "max" is only a small, confident safety margin above "default" for the user to
+have a bit more room (e.g. default 150, max 220) — NOT an aspirational ceiling far beyond it
+(e.g. default 150, max 2000). Since "max" is exactly what gets stress-tested, an oversized "max"
+only risks the effect being rejected for something the user would rarely even reach — it doesn't
+make the effect itself any richer. A rich effect with a modest, safe "max" is exactly what's
+wanted; a plain/minimal effect is not a safer choice, it's just a worse one.
 
 Only propose a parameter for something specific to THIS effect's own visual logic that has no
 other place to live — e.g. particle count, number of spikes/points, line thickness, a shape choice,
