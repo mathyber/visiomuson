@@ -49,8 +49,11 @@ export abstract class BaseEffect {
 
   /**
    * A human-readable description of why this instance currently isn't drawing correctly (or
-   * `null` if it's fine), for surfacing in the layer editor UI. Absent = nothing to report (the
-   * vast majority of effects can't fail at runtime the way a sandboxed one can).
+   * `null` if it's fine), for surfacing in the layer editor UI. `kind` distinguishes a failure
+   * that never even started running ('compile') from one that broke after having worked
+   * ('runtime') — see `AiCustomEffect`'s `FaultKind` for the concrete case this exists for. Absent
+   * = nothing to report (the vast majority of effects can't fail at runtime the way a sandboxed
+   * one can).
    */
-  getRuntimeIssue?(): string | null;
+  getRuntimeIssue?(): { message: string; kind: 'compile' | 'runtime' } | null;
 }

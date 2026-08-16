@@ -4,16 +4,31 @@ import { useT } from '../../i18n/index.js';
 import { api } from '../../api/client.js';
 import type { Layer } from '../../api/client.js';
 import type { ParamSchema } from '@shared/effects/definitions.js';
+import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
+import { verifyAiEffectCandidate } from './aiEffectVerify.js';
 
 const RUNTIME_ISSUE_POLL_MS = 700;
+// Bounds real cost (each attempt is a real OpenAI call, on top of the existing per-user daily
+// quota) and guarantees a single Generate/Fix click can't loop forever on something that just
+// won't hold together.
+const MAX_VERIFY_ATTEMPTS = 3;
 
 interface Props {
   layer: Layer;
   /** Polls the live preview engine for a reason this layer's compiled effect isn't drawing
-   * correctly right now. Absent = no engine to ask (e.g. this panel rendered somewhere without
-   * one) — the warning just never shows rather than erroring. */
-  getRuntimeIssue?: () => string | null;
+   * correctly right now. Purely informational — see the component doc comment for why nothing
+   * automatic happens in response to this once the user has already seen the effect running. */
+  getRuntimeIssue?: () => RuntimeIssue | null;
   onChange: (params: Record<string, unknown>) => void;
+}
+
+interface AttemptLogEntry {
+  id: string;
+  time: number;
+  attempt: number;
+  action: 'generate' | 'fix';
+  status: 'generating' | 'verifying' | 'applied' | 'rejected' | 'error';
+  resultSummary?: string;
 }
 
 /** Resolves each schema param's current value: kept from `existing` if that key was already set
@@ -26,8 +41,28 @@ function valuesFromSchema(schema: ParamSchema, existing?: Record<string, unknown
   return out;
 }
 
-/** Prompt + Generate/Regenerate/Fix UI for the 'aicustom' effect — doubles as the first-generation
- * flow (no effectParams.aiSource yet) and the regenerate/fix flow (source already present). */
+function makeLogId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/**
+ * Prompt + Generate/Regenerate/Fix UI for the 'aicustom' effect.
+ *
+ * All verification happens *before* the user ever sees a result: clicking Generate or Fix runs a
+ * loop (up to MAX_VERIFY_ATTEMPTS) that calls the backend, checks the candidate against an
+ * isolated sandbox instance (see aiEffectVerify.ts), and only calls `onChange` — i.e. only makes
+ * it onto the actual layer, visible on screen — once a candidate has been confirmed to actually
+ * run. A failing candidate triggers another attempt (a fresh regenerate if it never even
+ * compiled, a targeted fix describing the failure if it compiled but broke) internally, invisibly
+ * to the user, who just sees the button stay busy a little longer.
+ *
+ * Deliberately does NOT auto-retry once something is already showing on screen: if an effect the
+ * user has already seen work later breaks (e.g. they dragged a parameter to a value that blows
+ * the frame budget), the `getRuntimeIssue` poll below only ever surfaces a passive warning — no
+ * background LLM calls fire on their own. Automatic fixing only happens as part of an action the
+ * user explicitly took (clicking Generate/Fix), never behind their back while they're looking at
+ * something that's already there.
+ */
 export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange }: Props) {
   const { t } = useT();
   const currentPrompt = typeof layer.effectParams?.aiPrompt === 'string' ? layer.effectParams.aiPrompt : '';
@@ -37,38 +72,84 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
   const [fixInstruction, setFixInstruction] = useState('');
   const [busy, setBusy] = useState<'generate' | 'fix' | null>(null);
   const [error, setError] = useState('');
-  const [runtimeIssue, setRuntimeIssue] = useState<string | null>(null);
+  const [runtimeIssue, setRuntimeIssue] = useState<RuntimeIssue | null>(null);
+  const [attemptLog, setAttemptLog] = useState<AttemptLogEntry[]>([]);
 
-  // Runtime state (compiled/faulted) lives inside the live preview engine, not in React state —
-  // see VisualizerEngine.getEffectRuntimeIssue's doc comment for why this has to be polled rather
-  // than pushed. Only worth polling once there's something compiled to report on.
+  // Purely passive: reports a problem with whatever's already compiled/showing. Never triggers
+  // anything on its own — see the component doc comment above.
   useEffect(() => {
     if (!hasSource || !getRuntimeIssue) {
       setRuntimeIssue(null);
       return;
     }
-    setRuntimeIssue(getRuntimeIssue());
-    const id = window.setInterval(() => setRuntimeIssue(getRuntimeIssue()), RUNTIME_ISSUE_POLL_MS);
+    const poll = () => {
+      const next = getRuntimeIssue();
+      setRuntimeIssue((prev) => (prev?.message === next?.message && prev?.kind === next?.kind ? prev : next));
+    };
+    poll();
+    const id = window.setInterval(poll, RUNTIME_ISSUE_POLL_MS);
     return () => window.clearInterval(id);
   }, [hasSource, getRuntimeIssue]);
+
+  const applyGenerated = (prompt: string, code: string, paramSchema: ParamSchema) => {
+    onChange({
+      ...layer.effectParams,
+      aiSource: code,
+      aiPrompt: prompt,
+      aiParamSchema: paramSchema,
+      ...valuesFromSchema(paramSchema),
+    });
+  };
+
+  const applyFixed = (code: string, paramSchema: ParamSchema) => {
+    onChange({
+      ...layer.effectParams,
+      aiSource: code,
+      aiParamSchema: paramSchema,
+      ...valuesFromSchema(paramSchema, layer.effectParams),
+    });
+  };
 
   const handleGenerate = async () => {
     const prompt = draft.trim();
     if (!prompt) return;
     setBusy('generate');
     setError('');
+    setAttemptLog([]);
+
+    let action: 'generate' | 'fix' = 'generate';
+    let previousCode = '';
+    let instruction = '';
+
     try {
-      const { code, paramSchema } = await api.aiEffects.generate(prompt);
-      // A full (re)generate is a fresh start — param values reset to the new schema's defaults
-      // rather than carrying over old tuning, even for a coincidentally-reused key name.
-      onChange({
-        ...layer.effectParams,
-        aiSource: code,
-        aiPrompt: prompt,
-        aiParamSchema: paramSchema,
-        ...valuesFromSchema(paramSchema),
-      });
-      setFixInstruction('');
+      for (let attempt = 1; attempt <= MAX_VERIFY_ATTEMPTS; attempt++) {
+        const entryId = makeLogId();
+        setAttemptLog((log) => [...log, { id: entryId, time: Date.now(), attempt, action, status: 'generating' }]);
+        const setStatus = (status: AttemptLogEntry['status'], resultSummary?: string) =>
+          setAttemptLog((log) => log.map((e) => (e.id === entryId ? { ...e, status, resultSummary } : e)));
+
+        const { code, paramSchema } = action === 'generate'
+          ? await api.aiEffects.generate(prompt)
+          : await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction });
+
+        setStatus('verifying');
+        const verified = await verifyAiEffectCandidate(code, paramSchema, valuesFromSchema(paramSchema), layer.id);
+        if (verified.ok) {
+          setStatus('applied');
+          applyGenerated(prompt, code, paramSchema);
+          setFixInstruction('');
+          return;
+        }
+
+        setStatus('rejected', verified.reason);
+        previousCode = code;
+        // A compile failure means the code is fundamentally broken — worth a fresh attempt rather
+        // than iterating on something that never ran. A runtime failure means it basically worked,
+        // so a targeted fix has a better shot than starting over.
+        action = verified.kind === 'compile' ? 'generate' : 'fix';
+        instruction = `The generated effect didn't work: ${verified.reason}. Fix it so it runs reliably, keeping the overall visual idea intact.`;
+      }
+      setError(t('aiEffectAllAttemptsFailed'));
     } catch (err) {
       setError(err instanceof Error ? err.message : t('aiEffectGenerateFailed'));
     } finally {
@@ -77,24 +158,42 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
   };
 
   const handleFix = async () => {
-    const instruction = fixInstruction.trim();
-    if (!instruction || !hasSource) return;
+    const userInstruction = fixInstruction.trim();
+    if (!userInstruction || !hasSource) return;
     setBusy('fix');
     setError('');
+    setAttemptLog([]);
+
+    const prompt = currentPrompt || draft.trim();
+    let previousCode = currentSource;
+    let instruction = userInstruction;
+
     try {
-      const { code, paramSchema } = await api.aiEffects.refine({
-        originalPrompt: currentPrompt || draft.trim(),
-        previousCode: currentSource,
-        instruction,
-      });
-      // A fix keeps whatever the user already tuned, for any param key that's still around.
-      onChange({
-        ...layer.effectParams,
-        aiSource: code,
-        aiParamSchema: paramSchema,
-        ...valuesFromSchema(paramSchema, layer.effectParams),
-      });
-      setFixInstruction('');
+      for (let attempt = 1; attempt <= MAX_VERIFY_ATTEMPTS; attempt++) {
+        const entryId = makeLogId();
+        setAttemptLog((log) => [...log, { id: entryId, time: Date.now(), attempt, action: 'fix', status: 'generating' }]);
+        const setStatus = (status: AttemptLogEntry['status'], resultSummary?: string) =>
+          setAttemptLog((log) => log.map((e) => (e.id === entryId ? { ...e, status, resultSummary } : e)));
+
+        const { code, paramSchema } = await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction });
+
+        setStatus('verifying');
+        const verified = await verifyAiEffectCandidate(code, paramSchema, valuesFromSchema(paramSchema, layer.effectParams), layer.id);
+        if (verified.ok) {
+          setStatus('applied');
+          applyFixed(code, paramSchema);
+          setFixInstruction('');
+          return;
+        }
+
+        setStatus('rejected', verified.reason);
+        previousCode = code;
+        instruction = `Previous attempt still didn't work: ${verified.reason}. Try again — original request: ${userInstruction}`;
+      }
+      // Deliberately does not apply the last (still-broken) candidate: there's already a version
+      // on the layer (whatever prompted this Fix in the first place) — better to leave it exactly
+      // as it was than replace it with something confirmed to be just as broken.
+      setError(t('aiEffectAllAttemptsFailed'));
     } catch (err) {
       setError(err instanceof Error ? err.message : t('aiEffectFixFailed'));
     } finally {
@@ -138,7 +237,35 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
 
       {error && <div className="auth-error">{error}</div>}
       {!error && runtimeIssue && (
-        <div className="auth-error">{t('aiEffectRuntimeIssuePrefix')}: {runtimeIssue}</div>
+        <div className="auth-error">{t('aiEffectRuntimeIssuePrefix')}: {runtimeIssue.message}</div>
+      )}
+
+      {/* Dev-only visibility while this feature is still being built — plain inline styles on
+          purpose, so it's obviously a temporary debug widget, not a real designed UI surface to
+          remember to clean up separately in a stylesheet. Shows the internal attempts behind the
+          Generate/Fix click that just completed (or is running) — not a standing log. */}
+      {attemptLog.length > 0 && (
+        <div style={{ marginTop: 8, padding: 6, border: '1px dashed #888', borderRadius: 4, fontSize: 11, fontFamily: 'monospace' }}>
+          <div style={{ fontWeight: 'bold', marginBottom: 4 }}>
+            {t('aiEffectAutoRetryLogTitle')} ({attemptLog.length}/{MAX_VERIFY_ATTEMPTS})
+          </div>
+          {attemptLog.map((entry) => (
+            <div key={entry.id} style={{ marginBottom: 4, opacity: entry.status === 'generating' || entry.status === 'verifying' ? 0.7 : 1 }}>
+              <div>
+                #{entry.attempt} {new Date(entry.time).toLocaleTimeString()} — {entry.action === 'generate' ? t('aiEffectRegenerate') : t('aiEffectFix')} — {
+                  {
+                    generating: t('aiEffectAutoRetryGenerating'),
+                    verifying: t('aiEffectAutoRetryVerifying'),
+                    applied: t('aiEffectAutoRetryApplied'),
+                    rejected: t('aiEffectAutoRetryRejected'),
+                    error: t('aiEffectAutoRetryError'),
+                  }[entry.status]
+                }
+              </div>
+              {entry.resultSummary && <div style={{ opacity: 0.75, wordBreak: 'break-word' }}>→ {entry.resultSummary}</div>}
+            </div>
+          ))}
+        </div>
       )}
     </SidebarSection>
   );

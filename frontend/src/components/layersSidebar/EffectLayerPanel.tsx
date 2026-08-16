@@ -6,6 +6,7 @@ import AddVisualLayerModal, { effectVisualKey } from '../AddVisualLayerModal.js'
 import { EffectParamsSection, EffectSpectrumCommonSection } from './LayerDynamicSections.js';
 import AiEffectPromptSection from './AiEffectPromptSection.js';
 import { effectUsesSpectrum, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
+import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
 import { getSpectrumDefaults, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import { getThreeDEffectDefaults } from '../../visualizer/threeDEffects/registry.js';
 import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
@@ -14,7 +15,7 @@ interface Props {
   activeLayer: Layer;
   userRole: 'user' | 'admin';
   aiEffectsEnabled?: boolean;
-  getAiEffectRuntimeIssue?: (layerId: string, effectName: string) => string | null;
+  getAiEffectRuntimeIssue?: (layerId: string, effectName: string) => RuntimeIssue | null;
   commonProps: LayerCommonProps;
   effectLayerPreviewData: EffectLayerPreviewData;
   onLayerChange: (id: string, patch: Partial<Layer>) => void;

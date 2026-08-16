@@ -191,7 +191,7 @@ function reportLayerRuntimeIssues(): void {
     const issue = effect.getRuntimeIssue?.();
     if (!issue) continue;
     const layerId = key.slice(0, key.lastIndexOf(':'));
-    self.postMessage({ type: 'warning', message: `Layer ${layerId}: ${issue}` });
+    self.postMessage({ type: 'warning', message: `Layer ${layerId}: ${issue.message}` });
   }
 }
 

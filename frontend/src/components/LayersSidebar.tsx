@@ -20,6 +20,7 @@ import {
   threeDEffectNames,
   type ThreeDEffectName,
 } from '../visualizer/threeDEffects/registry.js';
+import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
 import type { Bias, EffectLayerPreviewData } from './Sidebar.js';
 import type { ThreeDEffectPreviewData } from './threeDPreviewData.js';
 import LayersListSection from './layersSidebar/LayersListSection.js';
@@ -75,7 +76,7 @@ interface Props {
   /** Reads a runtime problem (e.g. a sandboxed AI effect that failed) straight from the live
    * preview engine — see VisualizerEngine.getEffectRuntimeIssue's doc comment for why this can't
    * be pushed down as a normal prop. */
-  getAiEffectRuntimeIssue?: (layerId: string, effectName: string) => string | null;
+  getAiEffectRuntimeIssue?: (layerId: string, effectName: string) => RuntimeIssue | null;
   activeLayerId?: string | null;
   onLayerSelect?: (id: string) => void;
   timelineMode: boolean;

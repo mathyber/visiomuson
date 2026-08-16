@@ -109,7 +109,7 @@ export class VisualizerEngine {
    * failed to compile/run), or `null` if it's fine or doesn't report this. For the layer editor
    * UI to poll — see `BaseEffect.getRuntimeIssue`'s doc comment for why this can't be pushed.
    */
-  getEffectRuntimeIssue(layerId: string, effectName: string): string | null {
+  getEffectRuntimeIssue(layerId: string, effectName: string): { message: string; kind: 'compile' | 'runtime' } | null {
     return this.statefulEffectCache.get(`${layerId}:${effectName}`)?.getRuntimeIssue?.() ?? null;
   }
 

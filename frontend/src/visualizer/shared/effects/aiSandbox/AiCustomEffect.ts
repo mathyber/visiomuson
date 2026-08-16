@@ -18,6 +18,18 @@ import { AI_SANDBOX_COMPILE_TIMEOUT_MS, AI_SANDBOX_FRAME_TIMEOUT_MS, AI_SANDBOX_
 
 type SandboxState = 'compiling' | 'ready' | 'faulted';
 
+/** 'compile' = the source itself never ran (bad syntax, threw evaluating the top level, "draw()
+ * not defined") — the code is fundamentally broken, not worth iterating on. 'runtime' = it DID
+ * compile and presumably drew successfully before failing (a timeout from being too complex, an
+ * error thrown mid-draw) — the underlying idea works, it just needs adjusting. Read by
+ * AiEffectPromptSection.tsx to decide "regenerate from scratch" vs "ask for a targeted fix". */
+export type FaultKind = 'compile' | 'runtime';
+
+export interface RuntimeIssue {
+  message: string;
+  kind: FaultKind;
+}
+
 // A single interrupted/erroring draw() call (e.g. a QuickJS interrupt firing under CPU
 // contention from other layers drawing in the same synchronous turn — much more likely during
 // offline export, which runs many more draw() calls per real second than live preview) is not
@@ -36,16 +48,29 @@ const MAX_CONSECUTIVE_FRAME_FAILURES = 120;
  * CLAUDE.md and the AI-generated custom effects plan for the full design rationale.
  *
  * Source arrives via `params.aiSource` (not the constructor — `createEffectInstance` only calls
- * a zero-arg constructor) and is recompiled whenever it changes; an unchanged, *repeatedly*
- * failing source stops being retried (see `MAX_CONSECUTIVE_FRAME_FAILURES`), but a single bad
- * frame does not kill the effect for the rest of playback/export.
+ * a zero-arg constructor, so the optional `maxConsecutiveFrameFailures` below defaults for every
+ * *real* layer instance) and is recompiled whenever it changes; an unchanged, *repeatedly* failing
+ * source stops being retried (see `MAX_CONSECUTIVE_FRAME_FAILURES`), but a single bad frame does
+ * not kill the effect for the rest of playback/export.
  */
 export class AiCustomEffect extends BaseEffect {
   readonly name = 'AI Custom Effect';
 
+  /**
+   * Overridable for a throwaway verification instance (see aiEffectVerify.ts): a real, on-screen
+   * layer should tolerate a long run of transient failures (system load, other layers competing
+   * for the frame) before giving up — but a verification instance run in isolation, back-to-back,
+   * has none of those excuses, so a much lower threshold gets a confident verdict in far fewer
+   * frames instead of needing the full 120-frame margin meant for real playback.
+   */
+  constructor(private readonly maxConsecutiveFrameFailures: number = MAX_CONSECUTIVE_FRAME_FAILURES) {
+    super();
+  }
+
   private state: SandboxState = 'compiling';
   private lastSeenSource: string | null = null;
   private faultReason: string | null = null;
+  private faultKind: FaultKind | null = null;
   private compileGeneration = 0;
   private consecutiveFrameFailures = 0;
   /** Seconds since the current source became active — exposed to generated code as `data.time`.
@@ -82,11 +107,11 @@ export class AiCustomEffect extends BaseEffect {
       this.consecutiveFrameFailures = 0;
     } catch (err) {
       this.consecutiveFrameFailures += 1;
-      if (this.consecutiveFrameFailures >= MAX_CONSECUTIVE_FRAME_FAILURES) {
+      if (this.consecutiveFrameFailures >= this.maxConsecutiveFrameFailures) {
         console.warn(
-          `[AiCustomEffect] draw() failed ${MAX_CONSECUTIVE_FRAME_FAILURES} frames in a row — disabling until the effect is regenerated. Last error: ${errorMessage(err)}`,
+          `[AiCustomEffect] draw() failed ${this.maxConsecutiveFrameFailures} frames in a row — disabling until the effect is regenerated. Last error: ${errorMessage(err)}`,
         );
-        this.fault(err);
+        this.fault(err, 'runtime');
       } else if (this.consecutiveFrameFailures === 1) {
         // Only log the first failure of a streak — a genuinely broken effect would otherwise
         // spam this every frame until the circuit breaker above trips.
@@ -97,8 +122,8 @@ export class AiCustomEffect extends BaseEffect {
     }
   }
 
-  getRuntimeIssue(): string | null {
-    return this.faultReason;
+  getRuntimeIssue(): { message: string; kind: FaultKind } | null {
+    return this.faultReason && this.faultKind ? { message: this.faultReason, kind: this.faultKind } : null;
   }
 
   reseedFromLayerKey(layerKey: string): void {
@@ -232,18 +257,20 @@ export class AiCustomEffect extends BaseEffect {
       this.ctxBridge = ctxBridge;
       this.audioBridge = audioBridge;
       this.faultReason = null;
+      this.faultKind = null;
       this.consecutiveFrameFailures = 0;
       this.elapsedSec = 0;
       this.state = 'ready';
     } catch (err) {
       if (generation !== this.compileGeneration) return;
       console.warn(`[AiCustomEffect] compile failed: ${errorMessage(err)}`);
-      this.fault(err);
+      this.fault(err, 'compile');
     }
   }
 
-  private fault(err: unknown): void {
+  private fault(err: unknown, kind: FaultKind): void {
     this.faultReason = errorMessage(err);
+    this.faultKind = kind;
     this.dispose();
     this.state = 'faulted';
   }
