@@ -15,6 +15,7 @@ import { createAdminBackupSnapshot, getAdminBackupRootDir } from './backup.js';
 import { cleanupUploadOrphans, scanUploadOrphans } from './uploadsOrphans.js';
 import { deleteClientError, listClientErrors, setClientErrorResolved } from '../clientErrors/store.js';
 import { getAiEffectsSettingsSummary, updateAiEffectsSettings } from '../aiEffects/settings.js';
+import { deleteGeneration, listGenerations } from '../aiEffects/generationLog.js';
 
 interface BanBody {
   durationMinutes?: number;
@@ -521,6 +522,20 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
     async (request, reply) => {
       const deleted = deleteClientError(request.params.id);
       if (!deleted) return reply.status(404).send({ error: 'Error report not found' });
+      return reply.send({ ok: true });
+    },
+  );
+
+  app.get('/ai-effect-generations', { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] }, async (_request, reply) => {
+    return reply.send({ items: listGenerations() });
+  });
+
+  app.delete<{ Params: { id: string } }>(
+    '/ai-effect-generations/:id',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const deleted = deleteGeneration(request.params.id);
+      if (!deleted) return reply.status(404).send({ error: 'Generation record not found' });
       return reply.send({ ok: true });
     },
   );

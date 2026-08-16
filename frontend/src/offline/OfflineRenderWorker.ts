@@ -182,17 +182,24 @@ const YIELD_EVERY_FRAMES = 30;
 const statefulEffectCache = new Map<string, BaseEffect>();
 const statefulSpectrumCache = new Map<string, BaseSpectrumRenderer>();
 
-/** Checked once at the end of a render job (not per-frame — this is a diagnostic, not a hot
- * path) for any stateful effect instance reporting a problem (e.g. an AI-generated effect that
- * faulted partway through export) — surfaced to the UI via the existing worker 'warning' message
- * type, same channel already used for e.g. OPFS-unavailable warnings. */
-function reportLayerRuntimeIssues(): void {
+/**
+ * Checked after every rendered frame (cheap — reads two already-set fields per stateful effect
+ * instance, no real cost) for any instance reporting a permanent fault (e.g. an AI-generated
+ * effect whose circuit breaker tripped). A layer that's actually broken must never be allowed to
+ * render out the rest of the timeline blank/broken and still produce a file that looks like a
+ * successful export — silently degrading is worse than failing outright, since the user has no
+ * reason to suspect anything's wrong until they watch the result. Returns a message describing
+ * the first faulted layer found, or null if everything's still healthy — the caller aborts the
+ * render entirely on a non-null result rather than continuing.
+ */
+function findLayerFault(): string | null {
   for (const [key, effect] of statefulEffectCache) {
     const issue = effect.getRuntimeIssue?.();
     if (!issue) continue;
     const layerId = key.slice(0, key.lastIndexOf(':'));
-    self.postMessage({ type: 'warning', message: `Layer ${layerId}: ${issue.message}` });
+    return `Layer ${layerId}: ${issue.message}`;
   }
+  return null;
 }
 
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
@@ -1008,6 +1015,12 @@ async function runGifRender(msg: InitMsg): Promise<void> {
     const audioData = analyzer.forRenderFrame(absFrame);
     renderScene(audioData, absFrame / fps);
 
+    const fault = findLayerFault();
+    if (fault) {
+      self.postMessage({ type: 'error', message: `Render stopped — an effect failed and would have produced a broken result: ${fault}` });
+      return;
+    }
+
     const { data } = ctx!.getImageData(0, 0, width, height);
     // Quantize opaque colors only (format ignores the alpha byte); pixels
     // below the alpha threshold are remapped to a dedicated transparent
@@ -1033,7 +1046,6 @@ async function runGifRender(msg: InitMsg): Promise<void> {
     if (i % YIELD_EVERY_FRAMES === YIELD_EVERY_FRAMES - 1) await yieldMicro(0);
   }
   postProgress(framesEncoded, totalFrames, /*force*/ true);
-  reportLayerRuntimeIssues();
 
   self.postMessage({ type: 'phase', phase: 'finalizing' });
   gif.finish();
@@ -1236,6 +1248,13 @@ async function runRender(msg: InitMsg): Promise<void> {
         : analyzer!.forRenderFrame(absFrame);
       renderScene(audioData, absFrame / fps);
 
+      const fault = findLayerFault();
+      if (fault) {
+        await teardown(videoEncoder, audioEncoder, setup, true);
+        self.postMessage({ type: 'error', message: `Render stopped — an effect failed and would have produced a broken result: ${fault}` });
+        return;
+      }
+
       await waitEncoderDrain(videoEncoder, MAX_VIDEO_QUEUE);
       if (cancelled) {
         await teardown(videoEncoder, audioEncoder, setup, true);
@@ -1284,8 +1303,8 @@ async function runRender(msg: InitMsg): Promise<void> {
     return;
   }
 
-  // ── Phase 4: finalize ──
-  reportLayerRuntimeIssues();
+  // ── Phase 4: finalize ── (any layer fault would already have aborted the render above, before
+  // any frame reached this point, so there's nothing left to check here.)
   self.postMessage({ type: 'phase', phase: 'finalizing' });
   try {
     await videoEncoder.flush();

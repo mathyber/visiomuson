@@ -26,6 +26,12 @@ Rules for "code":
   drawing (multi-segment shapes, layered strokes/fills, gradients), larger item counts (hundreds
   are fine), and real geometric/procedural complexity are all encouraged, not something to avoid.
   Detail and richness matter more here than raw speed.
+- Avoid defaulting to a single shape/blob pulsing in the exact center of the canvas — this is a
+  common, overused pattern and gets noticeably repetitive across different effects. "width"/
+  "height" describe the whole frame, not just its middle: unless the prompt clearly calls for a
+  centered/radial look, actively consider alternatives — anchoring to an edge or corner, an
+  off-center focal point, multiple elements distributed across the frame, a grid/tiled
+  arrangement, or motion that flows from one edge/corner toward another.
 - Before this effect is ever shown to a user, it is automatically test-run at the worst case it
   could actually be pushed to: a 3840x2160 canvas, every numeric parameter you declare below
   simultaneously at its own "max" (not its default), and audio data where every field on "data"

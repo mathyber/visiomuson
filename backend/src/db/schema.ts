@@ -25,6 +25,23 @@ export const users = sqliteTable('users', {
   aiEffectsEnabled: integer('ai_effects_enabled', { mode: 'boolean' }).notNull().default(false),
 });
 
+export const aiEffectGenerations = sqliteTable('ai_effect_generations', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').references(() => users.id),
+  createdAt: integer('created_at').notNull(),
+  kind: text('kind', { enum: ['generate', 'refine'] }).notNull(),
+  groupId: text('group_id').notNull(),
+  attemptNumber: integer('attempt_number').notNull(),
+  prompt: text('prompt').notNull(),
+  instruction: text('instruction'),
+  code: text('code'),
+  paramSchema: text('param_schema'),
+  outcome: text('outcome', { enum: ['ok', 'moderation_rejected', 'generation_failed', 'validation_rejected'] }).notNull(),
+  verifyStatus: text('verify_status', { enum: ['accepted', 'rejected'] }),
+  verifyReason: text('verify_reason'),
+  verifyKind: text('verify_kind', { enum: ['compile', 'runtime'] }),
+});
+
 export const userAudioAssets = sqliteTable('user_audio_assets', {
   id: text('id').primaryKey(),
   userId: text('user_id')

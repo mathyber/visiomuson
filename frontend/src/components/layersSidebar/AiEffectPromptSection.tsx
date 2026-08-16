@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import SidebarSection from '../SidebarSection.js';
 import { useT } from '../../i18n/index.js';
-import { api } from '../../api/client.js';
+import { api, ApiError } from '../../api/client.js';
 import type { Layer } from '../../api/client.js';
 import type { ParamSchema } from '@shared/effects/definitions.js';
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
@@ -43,6 +43,32 @@ function valuesFromSchema(schema: ParamSchema, existing?: Record<string, unknown
 
 function makeLogId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+// The backend can reject a request before it ever produces a candidate to verify — e.g. the
+// generated code itself referenced a forbidden identifier (validation_rejected) or the OpenAI
+// call itself failed (generation_failed). Both are worth a silent retry, same as a verify
+// rejection, just one step earlier in the pipeline: retrying has a real chance of succeeding
+// since nothing about the user's own request was the problem. moderation_rejected is NOT in this
+// set on purpose — that's a judgment on the prompt/instruction text itself, which retrying
+// unchanged will not affect.
+const RETRYABLE_REASONS = new Set(['validation_rejected', 'generation_failed']);
+
+function isRetryableApiError(err: unknown): err is ApiError {
+  return err instanceof ApiError && !!err.reason && RETRYABLE_REASONS.has(err.reason);
+}
+
+/** Fire-and-forget: this only feeds the admin generations log (see generationLog.ts backend-side)
+ * — never blocks or affects the retry loop, and a failure to report is not worth surfacing to the
+ * user, who has nothing to do about it. */
+function reportVerifyOutcome(id: string, result: Awaited<ReturnType<typeof verifyAiEffectCandidate>>): void {
+  void api.aiEffects
+    .reportVerifyOutcome(
+      result.ok
+        ? { id, status: 'accepted' }
+        : { id, status: 'rejected', reason: result.reason, kind: result.kind },
+    )
+    .catch(() => {});
 }
 
 /**
@@ -117,6 +143,7 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
     setError('');
     setAttemptLog([]);
 
+    const groupId = crypto.randomUUID();
     let action: 'generate' | 'fix' = 'generate';
     let previousCode = '';
     let instruction = '';
@@ -128,12 +155,25 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
         const setStatus = (status: AttemptLogEntry['status'], resultSummary?: string) =>
           setAttemptLog((log) => log.map((e) => (e.id === entryId ? { ...e, status, resultSummary } : e)));
 
-        const { code, paramSchema } = action === 'generate'
-          ? await api.aiEffects.generate(prompt)
-          : await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction });
+        let response: { id: string; code: string; paramSchema: ParamSchema };
+        try {
+          response = action === 'generate'
+            ? await api.aiEffects.generate(prompt, groupId, attempt)
+            : await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction }, groupId, attempt);
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) {
+            setStatus('rejected', message);
+            continue;
+          }
+          setStatus('error', message);
+          throw err;
+        }
+        const { id: logId, code, paramSchema } = response;
 
         setStatus('verifying');
         const verified = await verifyAiEffectCandidate(code, paramSchema, layer.id);
+        reportVerifyOutcome(logId, verified);
         if (verified.ok) {
           setStatus('applied');
           applyGenerated(prompt, code, paramSchema);
@@ -164,6 +204,7 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
     setError('');
     setAttemptLog([]);
 
+    const groupId = crypto.randomUUID();
     const prompt = currentPrompt || draft.trim();
     let previousCode = currentSource;
     let instruction = userInstruction;
@@ -175,10 +216,23 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
         const setStatus = (status: AttemptLogEntry['status'], resultSummary?: string) =>
           setAttemptLog((log) => log.map((e) => (e.id === entryId ? { ...e, status, resultSummary } : e)));
 
-        const { code, paramSchema } = await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction });
+        let response: { id: string; code: string; paramSchema: ParamSchema };
+        try {
+          response = await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction }, groupId, attempt);
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) {
+            setStatus('rejected', message);
+            continue;
+          }
+          setStatus('error', message);
+          throw err;
+        }
+        const { id: logId, code, paramSchema } = response;
 
         setStatus('verifying');
         const verified = await verifyAiEffectCandidate(code, paramSchema, layer.id);
+        reportVerifyOutcome(logId, verified);
         if (verified.ok) {
           setStatus('applied');
           applyFixed(code, paramSchema);

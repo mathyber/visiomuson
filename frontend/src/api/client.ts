@@ -42,6 +42,22 @@ function errorMessageFromPayload(
   return payload.error ?? payload.message ?? `HTTP ${status}`;
 }
 
+/** Carries the HTTP status and, when the backend sent one, a machine-readable `reason` code
+ * (currently only the AI-effects generate/refine routes send one — see GenerationOutcome in
+ * backend/src/aiEffects/generationLog.ts) alongside the human-readable message a plain Error
+ * would have. Lets a caller distinguish e.g. "validation_rejected" (worth silently retrying) from
+ * "moderation_rejected" (retrying the same prompt won't help) without parsing message text. */
+export class ApiError extends Error {
+  status: number;
+  reason?: string;
+  constructor(message: string, status: number, reason?: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.reason = reason;
+  }
+}
+
 function fileNameFromContentDisposition(value: string | null): string | null {
   if (!value) return null;
 
@@ -85,8 +101,8 @@ async function request<T>(path: string, init?: RequestInit, _skipRefresh = false
   }
 
   if (!res.ok) {
-    const err = await res.json().catch(() => ({})) as { error?: string; message?: string; errorCode?: string };
-    throw new Error(errorMessageFromPayload(err, res.status));
+    const err = await res.json().catch(() => ({})) as { error?: string; message?: string; errorCode?: string; reason?: string };
+    throw new ApiError(errorMessageFromPayload(err, res.status), res.status, err.reason);
   }
   return res.json() as Promise<T>;
 }
@@ -266,6 +282,9 @@ export const api = {
       }),
     deleteClientError: (id: string) =>
       request<{ ok: boolean }>(`/api/admin/client-errors/${id}`, { method: 'DELETE' }),
+    listAiEffectGenerations: () => request<{ items: AdminAiEffectGeneration[] }>('/api/admin/ai-effect-generations'),
+    deleteAiEffectGeneration: (id: string) =>
+      request<{ ok: boolean }>(`/api/admin/ai-effect-generations/${id}`, { method: 'DELETE' }),
   },
   storage: {
     me: () => request<{ usage: StorageUsage }>('/api/storage/me').then(data => data.usage),
@@ -301,13 +320,18 @@ export const api = {
     },
   },
   aiEffects: {
-    generate: (prompt: string) =>
-      request<{ code: string; paramSchema: ParamSchema }>('/api/ai-effects/generate', {
+    generate: (prompt: string, groupId: string, attemptNumber: number) =>
+      request<{ id: string; code: string; paramSchema: ParamSchema }>('/api/ai-effects/generate', {
         method: 'POST',
-        body: JSON.stringify({ prompt }),
+        body: JSON.stringify({ prompt, groupId, attemptNumber }),
       }),
-    refine: (params: { originalPrompt: string; previousCode: string; instruction: string }) =>
-      request<{ code: string; paramSchema: ParamSchema }>('/api/ai-effects/refine', {
+    refine: (params: { originalPrompt: string; previousCode: string; instruction: string }, groupId: string, attemptNumber: number) =>
+      request<{ id: string; code: string; paramSchema: ParamSchema }>('/api/ai-effects/refine', {
+        method: 'POST',
+        body: JSON.stringify({ ...params, groupId, attemptNumber }),
+      }),
+    reportVerifyOutcome: (params: { id: string; status: 'accepted' | 'rejected'; reason?: string; kind?: 'compile' | 'runtime' }) =>
+      request<{ ok: boolean }>('/api/ai-effects/verify-outcome', {
         method: 'POST',
         body: JSON.stringify(params),
       }),
@@ -746,6 +770,24 @@ export interface AdminUploadOrphanCleanupResult extends AdminUploadOrphanScanRes
 }
 
 export type ClientErrorSource = 'window_error' | 'unhandled_rejection' | 'react_boundary';
+
+export interface AdminAiEffectGeneration {
+  id: string;
+  userId: string | null;
+  userEmail: string | null;
+  createdAt: number;
+  kind: 'generate' | 'refine';
+  groupId: string;
+  attemptNumber: number;
+  prompt: string;
+  instruction: string | null;
+  code: string | null;
+  paramSchema: string | null;
+  outcome: 'ok' | 'moderation_rejected' | 'generation_failed' | 'validation_rejected';
+  verifyStatus: 'accepted' | 'rejected' | null;
+  verifyReason: string | null;
+  verifyKind: 'compile' | 'runtime' | null;
+}
 
 export interface AdminClientError {
   id: string;

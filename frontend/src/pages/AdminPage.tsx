@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom';
-import { Users, HardDrive, Archive, Layers, RadioTower, Type, Clapperboard, Bug, Sparkles } from 'lucide-react';
+import { Users, HardDrive, Archive, Layers, RadioTower, Type, Clapperboard, Bug, Sparkles, ScrollText } from 'lucide-react';
 import AppTabNav from '../components/AppTabNav.js';
 import AdminUsersTab from './app/AdminUsersTab.js';
 import AdminStoragePolicyTab from './app/AdminStoragePolicyTab.js';
@@ -10,6 +10,7 @@ import AdminDemoProjectsTab from './app/AdminDemoProjectsTab.js';
 import AdminCrossingPresetsTab from './app/AdminCrossingPresetsTab.js';
 import AdminFontsTab from './app/AdminFontsTab.js';
 import AdminClientErrorsTab from './app/AdminClientErrorsTab.js';
+import AdminAiEffectGenerationsTab from './app/AdminAiEffectGenerationsTab.js';
 import type { TabDef } from './app/tabs.js';
 
 const TAB_PARAM = 'tab';
@@ -23,6 +24,7 @@ const ADMIN_PAGE_TABS: readonly TabDef[] = [
   { id: 'crossing-presets', labelKey: 'adminPageCrossingPresetsTab', icon: RadioTower, component: AdminCrossingPresetsTab },
   { id: 'storage-policy', labelKey: 'adminPageStoragePolicyTab', icon: HardDrive, component: AdminStoragePolicyTab },
   { id: 'ai-effects', labelKey: 'adminPageAiEffectsTab', icon: Sparkles, component: AdminAiEffectsTab },
+  { id: 'ai-effect-generations', labelKey: 'adminPageAiEffectGenerationsTab', icon: ScrollText, component: AdminAiEffectGenerationsTab },
   { id: 'client-errors', labelKey: 'adminPageClientErrorsTab', icon: Bug, component: AdminClientErrorsTab },
   { id: 'backup', labelKey: 'adminPageBackupTab', icon: Archive, component: AdminBackupTab },
 ];

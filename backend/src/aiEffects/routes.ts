@@ -1,9 +1,11 @@
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
+import { nanoid } from 'nanoid';
 import { authenticate, requireVerifiedEmail, requireAiEffectsAccess } from '../auth/middleware.js';
 import { getAiEffectsSettings } from './settings.js';
 import { openAiProvider, moderateEffectPrompt } from './providers/openai.js';
 import { validateGeneratedCode } from './validateGeneratedCode.js';
 import { sanitizeParamSchema, type ParamSchemaOut } from './sanitizeParamSchema.js';
+import { recordGeneration, recordVerifyOutcome, type GenerationKind, type GenerationOutcome } from './generationLog.js';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const RATE_LIMIT_MAX = 20;
@@ -45,21 +47,34 @@ function stripMarkdownFences(text: string): string {
   return fenced ? fenced[1].trim() : trimmed;
 }
 
-type GenerationOutcome =
-  | { ok: true; code: string; paramSchema: ParamSchemaOut }
-  | { ok: false; status: number; error: string };
+type GenerationResult =
+  | { ok: true; id: string; code: string; paramSchema: ParamSchemaOut }
+  | { ok: false; status: number; error: string; reason: Exclude<GenerationOutcome, 'ok'> };
 
-/** Shared moderate → call provider → strip fences → validate → sanitize-params pipeline for both /generate and /refine. */
+interface LogContext {
+  kind: GenerationKind;
+  groupId: string;
+  attemptNumber: number;
+  prompt: string;
+  instruction: string | null;
+}
+
+/** Shared moderate → call provider → strip fences → validate → sanitize-params pipeline for both
+ * /generate and /refine. Persists a row via recordGeneration() at every exit point (not just
+ * success) — the whole point of the admin generations log is to see rejections/failures too, not
+ * just what eventually worked. */
 async function moderateGenerateValidate(
   userId: string,
   moderationText: string,
   generate: () => Promise<{ code: string; rawParams: unknown }>,
   log: FastifyBaseLogger,
-): Promise<GenerationOutcome> {
+  ctx: LogContext,
+): Promise<GenerationResult> {
   const moderation = await moderateEffectPrompt(moderationText);
   if (moderation.flagged) {
     log.warn({ userId }, '[ai-effects] Prompt flagged by moderation');
-    return { ok: false, status: 422, error: 'Prompt was rejected by content moderation' };
+    recordGeneration({ userId, ...ctx, code: null, paramSchema: null, outcome: 'moderation_rejected' });
+    return { ok: false, status: 422, error: 'Prompt was rejected by content moderation', reason: 'moderation_rejected' };
   }
 
   let generated: { code: string; rawParams: unknown };
@@ -67,29 +82,43 @@ async function moderateGenerateValidate(
     generated = await generate();
   } catch (err) {
     log.error({ err, userId }, '[ai-effects] Generation request failed');
-    return { ok: false, status: 502, error: 'Failed to generate effect. Try again later.' };
+    recordGeneration({ userId, ...ctx, code: null, paramSchema: null, outcome: 'generation_failed' });
+    return { ok: false, status: 502, error: 'Failed to generate effect. Try again later.', reason: 'generation_failed' };
   }
 
   const code = stripMarkdownFences(generated.code);
   const validation = validateGeneratedCode(code);
   if (!validation.ok) {
     log.warn({ userId, reason: validation.reason }, '[ai-effects] Generated code rejected');
-    return { ok: false, status: 422, error: 'Generated effect failed validation. Try rephrasing your prompt.' };
+    recordGeneration({ userId, ...ctx, code, paramSchema: null, outcome: 'validation_rejected' });
+    return { ok: false, status: 422, error: 'Generated effect failed validation. Try rephrasing your prompt.', reason: 'validation_rejected' };
   }
 
   const paramSchema = sanitizeParamSchema(generated.rawParams);
   log.info({ userId, paramCount: Object.keys(paramSchema).length }, '[ai-effects] Generated effect accepted');
-  return { ok: true, code, paramSchema };
+  const id = recordGeneration({ userId, ...ctx, code, paramSchema, outcome: 'ok' });
+  return { ok: true, id, code, paramSchema };
 }
 
 interface GenerateBody {
   prompt?: string;
+  groupId?: string;
+  attemptNumber?: number;
 }
 
 interface RefineBody {
   originalPrompt?: string;
   previousCode?: string;
   instruction?: string;
+  groupId?: string;
+  attemptNumber?: number;
+}
+
+interface VerifyOutcomeBody {
+  id?: string;
+  status?: 'accepted' | 'rejected';
+  reason?: string;
+  kind?: 'compile' | 'runtime';
 }
 
 export default async function aiEffectsRoutes(app: FastifyInstance): Promise<void> {
@@ -115,14 +144,18 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         return reply.status(429).send({ error: 'Too many generation requests. Try again later.' });
       }
 
+      const groupId = request.body?.groupId || nanoid();
+      const attemptNumber = Number.isInteger(request.body?.attemptNumber) ? request.body!.attemptNumber! : 1;
+
       const outcome = await moderateGenerateValidate(
         userId,
         prompt,
         () => openAiProvider.generateEffectCode(prompt),
         request.log,
+        { kind: 'generate', groupId, attemptNumber, prompt, instruction: null },
       );
-      if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error });
-      return reply.send({ code: outcome.code, paramSchema: outcome.paramSchema });
+      if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error, reason: outcome.reason });
+      return reply.send({ id: outcome.id, code: outcome.code, paramSchema: outcome.paramSchema });
     },
   );
 
@@ -153,14 +186,36 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         return reply.status(429).send({ error: 'Too many generation requests. Try again later.' });
       }
 
+      const groupId = request.body?.groupId || nanoid();
+      const attemptNumber = Number.isInteger(request.body?.attemptNumber) ? request.body!.attemptNumber! : 1;
+
       const outcome = await moderateGenerateValidate(
         userId,
         instruction,
         () => openAiProvider.refineEffectCode({ originalPrompt, previousCode, instruction }),
         request.log,
+        { kind: 'refine', groupId, attemptNumber, prompt: originalPrompt, instruction },
       );
-      if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error });
-      return reply.send({ code: outcome.code, paramSchema: outcome.paramSchema });
+      if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error, reason: outcome.reason });
+      return reply.send({ id: outcome.id, code: outcome.code, paramSchema: outcome.paramSchema });
+    },
+  );
+
+  // Reported by the client once its isolated sandbox verification (aiEffectVerify.ts) finishes —
+  // that step only runs in the browser, so this is the only way the backend (and the admin log)
+  // ever learns *why* a candidate needed another attempt, not just that another /generate or
+  // /refine call happened.
+  app.post<{ Body: VerifyOutcomeBody }>(
+    '/verify-outcome',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
+    async (request, reply) => {
+      const { id, status, reason, kind } = request.body ?? {};
+      if (!id || (status !== 'accepted' && status !== 'rejected')) {
+        return reply.status(400).send({ error: 'id and a valid status are required' });
+      }
+      const updated = recordVerifyOutcome(id, request.userId!, status, reason ?? null, kind ?? null);
+      if (!updated) return reply.status(404).send({ error: 'Generation record not found' });
+      return reply.send({ ok: true });
     },
   );
 }
