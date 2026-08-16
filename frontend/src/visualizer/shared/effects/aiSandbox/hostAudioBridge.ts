@@ -38,6 +38,10 @@ export function buildHostAudioBridge(context: QuickJSContext, source: string): H
   // either way and always marshalled.
   const usesFrequencies = /\bfrequencies\b/.test(source);
   const usesWaveform = /\bwaveform\b/.test(source);
+  // The raw per-detector array is the advanced/rare case (system prompt steers effects toward
+  // the already-resolved `data.crossing` singular instead) — skip building N small objects a
+  // frame for effects that never look at it.
+  const usesCrossingsArray = /\bcrossings\b/.test(source);
 
   const dataHandle = context.newObject();
   const float32Wrapper = context.unwrapResult(context.evalCode('(buf) => new Float32Array(buf)'));
@@ -96,7 +100,7 @@ export function buildHostAudioBridge(context: QuickJSContext, source: string): H
       setFloat32Array('rawOctaveBands', data.rawOctaveBands);
       if (usesFrequencies) setFloat32Array('frequencies', data.frequencies);
       if (usesWaveform) setFloat32Array('waveform', data.waveform);
-      setCrossings(data.crossings);
+      if (usesCrossingsArray) setCrossings(data.crossings);
       setCrossing(crossing);
     },
     dispose() {

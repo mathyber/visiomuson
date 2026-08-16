@@ -182,6 +182,19 @@ const YIELD_EVERY_FRAMES = 30;
 const statefulEffectCache = new Map<string, BaseEffect>();
 const statefulSpectrumCache = new Map<string, BaseSpectrumRenderer>();
 
+/** Checked once at the end of a render job (not per-frame — this is a diagnostic, not a hot
+ * path) for any stateful effect instance reporting a problem (e.g. an AI-generated effect that
+ * faulted partway through export) — surfaced to the UI via the existing worker 'warning' message
+ * type, same channel already used for e.g. OPFS-unavailable warnings. */
+function reportLayerRuntimeIssues(): void {
+  for (const [key, effect] of statefulEffectCache) {
+    const issue = effect.getRuntimeIssue?.();
+    if (!issue) continue;
+    const layerId = key.slice(0, key.lastIndexOf(':'));
+    self.postMessage({ type: 'warning', message: `Layer ${layerId}: ${issue}` });
+  }
+}
+
 let ctx: OffscreenCanvasRenderingContext2D | null = null;
 let canvas: OffscreenCanvas | null = null;
 let width = 0, height = 0, fps = 30, totalFrames = 0;
@@ -1020,6 +1033,7 @@ async function runGifRender(msg: InitMsg): Promise<void> {
     if (i % YIELD_EVERY_FRAMES === YIELD_EVERY_FRAMES - 1) await yieldMicro(0);
   }
   postProgress(framesEncoded, totalFrames, /*force*/ true);
+  reportLayerRuntimeIssues();
 
   self.postMessage({ type: 'phase', phase: 'finalizing' });
   gif.finish();
@@ -1271,6 +1285,7 @@ async function runRender(msg: InitMsg): Promise<void> {
   }
 
   // ── Phase 4: finalize ──
+  reportLayerRuntimeIssues();
   self.postMessage({ type: 'phase', phase: 'finalizing' });
   try {
     await videoEncoder.flush();

@@ -701,10 +701,12 @@ async function runOfflineRender(
       return;
     }
     if (msg.type === 'warning') {
-      // Non-fatal — surface to console so issues like OPFS being unavailable
-      // are visible during testing without aborting the render.
+      // Non-fatal — surface to console (e.g. issues like OPFS being unavailable are visible
+      // during testing without aborting the render) and to the UI via the same onWarning path
+      // used for warnings raised directly in this file (disk quota, OPFS-in-worker fallback).
       // eslint-disable-next-line no-console
       console.warn('[OfflineRenderer]', msg.message);
+      cbs.onWarning?.(msg.message);
       return;
     }
     if (msg.type === 'progress') {

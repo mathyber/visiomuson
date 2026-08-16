@@ -13,6 +13,7 @@ import { resolveCrossings } from '../../renderUtils.js';
 import { getQuickJSModule, resetQuickJSModule } from './quickjsModule.js';
 import { buildHostCtxBridge, type HostCtxBridge } from './hostCtxBridge.js';
 import { buildHostAudioBridge, type HostAudioBridge } from './hostAudioBridge.js';
+import { installSeededRandom } from './randomSeed.js';
 import { AI_SANDBOX_COMPILE_TIMEOUT_MS, AI_SANDBOX_FRAME_TIMEOUT_MS, AI_SANDBOX_MEMORY_LIMIT_BYTES } from './limits.js';
 
 type SandboxState = 'compiling' | 'ready' | 'faulted';
@@ -48,6 +49,9 @@ export class AiCustomEffect extends BaseEffect {
    * stays consistent between real-time preview and non-real-time offline export. Reset whenever
    * a new source starts compiling. */
   private elapsedSec = 0;
+  /** Seeds the sandbox's `Math.random` (see randomSeed.ts) — set once via `reseedFromLayerKey`,
+   * before any compile happens (`createEffectInstance` calls it right after construction). */
+  private seedKey = '';
   /** The in-flight (or most recently settled) compile for `lastSeenSource` — always resolves,
    * never rejects (`beginCompile` catches its own failures into `fault()`), so `warmUp()` can
    * safely await it without needing its own try/catch. */
@@ -91,6 +95,10 @@ export class AiCustomEffect extends BaseEffect {
 
   getRuntimeIssue(): string | null {
     return this.faultReason;
+  }
+
+  reseedFromLayerKey(layerKey: string): void {
+    this.seedKey = layerKey;
   }
 
   /**
@@ -189,6 +197,7 @@ export class AiCustomEffect extends BaseEffect {
       runtime.setInterruptHandler(shouldInterruptAfterDeadline(Date.now() + AI_SANDBOX_COMPILE_TIMEOUT_MS));
 
       const context = runtime.newContext();
+      installSeededRandom(context, this.seedKey);
       const drawFnHandle = context.unwrapResult(
         context.evalCode(
           `${source}\n;(typeof draw === 'function' ? draw : (() => { throw new Error('draw() not defined'); })())`,
@@ -230,4 +239,10 @@ export const aiCustomEffectDefinition = {
   label: { en: 'AI Custom Effect', ru: 'ИИ-эффект' },
   audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 },
   stateful: true,
+  // The generic spectrum-common pipeline (floorCut/power/amplitude shaping of octaveBands, plus
+  // its settings panel — EffectSpectrumCommonSection) already runs unconditionally in both render
+  // engines; without usesSpectrum it's just never given real settings, so it silently no-ops.
+  // Every other spectrum-consuming effect assumes shaped bands, not raw ones — same here.
+  usesSpectrum: true,
+  spectrumCommonDefaults: { floorCut: 0.4, power: 1.8, amplitude: 1.0 },
 } satisfies EffectDefinition;
