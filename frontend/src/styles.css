@@ -3782,6 +3782,12 @@ select:focus {
   align-items: center;
 }
 
+.account-audio-delete-cell {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
 .account-audio-row-play {
   flex-shrink: 0;
 }

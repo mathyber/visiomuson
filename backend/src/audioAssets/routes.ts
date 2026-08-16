@@ -1,12 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { eq, and, isNotNull, inArray } from 'drizzle-orm';
-import { createReadStream, existsSync } from 'fs';
+import { createReadStream, existsSync, rmSync } from 'fs';
 import { extname } from 'path';
 import { db } from '../db/client.js';
 import { projects, userAudioAssets } from '../db/schema.js';
 import { authenticate, requireVerifiedEmail } from '../auth/middleware.js';
 import { audioContentTypeForExt } from '../uploads/audioValidation.js';
 import { countProjectsUsingAsset } from '../projects/projectAudio.js';
+import { recalculateUserStorageStats } from '../storage/stats.js';
 
 export default async function audioAssetRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('preHandler', authenticate);
@@ -116,6 +117,39 @@ export default async function audioAssetRoutes(app: FastifyInstance): Promise<vo
       .header('Content-Disposition', buildSafeInlineContentDisposition(asset.fileName))
       .header('Cache-Control', 'private, max-age=3600')
       .send(stream);
+  });
+
+  // DELETE /:id — remove an account audio asset. Any of the user's projects referencing it are
+  // just unlinked (audioAssetId/audioFileName/audioPath cleared) — the project itself is untouched.
+  app.delete<{ Params: { id: string } }>('/:id', async (request, reply) => {
+    const userId = request.userId!;
+    const asset = db
+      .select()
+      .from(userAudioAssets)
+      .where(and(eq(userAudioAssets.id, request.params.id), eq(userAudioAssets.userId, userId)))
+      .get();
+
+    if (!asset) {
+      return reply.status(404).send({ error: 'Audio not found' });
+    }
+
+    db.update(projects)
+      .set({ audioAssetId: null, audioFileName: null, audioPath: null, updatedAt: Date.now() })
+      .where(and(eq(projects.userId, userId), eq(projects.audioAssetId, asset.id)))
+      .run();
+
+    if (existsSync(asset.filePath)) {
+      try {
+        rmSync(asset.filePath, { force: true });
+      } catch {
+        /* ignore */
+      }
+    }
+    db.delete(userAudioAssets).where(eq(userAudioAssets.id, asset.id)).run();
+
+    recalculateUserStorageStats(userId);
+
+    return reply.send({ ok: true });
   });
 }
 

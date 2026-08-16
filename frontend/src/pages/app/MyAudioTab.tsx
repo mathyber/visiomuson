@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { api, type UserAudioListItem } from '../../api/client.js';
 import { AudioSourceManager } from '../../audio/AudioSourceManager.js';
 import { isSupersededAudioLoad } from '../../audio/audioLoadAbort.js';
@@ -8,6 +8,9 @@ import TabContentBlock from '../../components/TabContentBlock.js';
 import AccountAudioCard from '../../components/AccountAudioCard.js';
 import AccountAudioTabPlayer from '../../components/AccountAudioTabPlayer.js';
 import { readMlVolume, writeMlVolume } from '../../utils/mlVolumeStorage.js';
+
+const Modal = lazy(() => import('../../components/Modal.js'));
+const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
 
 function streamUrlForItem(item: UserAudioListItem): string {
   return `/api/audio-assets/${item.id}/stream`;
@@ -31,6 +34,8 @@ export default function MyAudioTab() {
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [volume, setVolume] = useState(() => Math.min(1, readMlVolume()));
   const [isMuted, setIsMuted] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<UserAudioListItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     const am = new AudioSourceManager();
@@ -177,6 +182,20 @@ export default function MyAudioTab() {
     audioManagerRef.current?.seek(timeSec);
   }, []);
 
+  const handleDeleteConfirm = useCallback(async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await api.audioAssets.delete(deleteTarget.id);
+      setItems((prev) => prev.filter((i) => i.id !== deleteTarget.id));
+    } catch {
+      showToast(t('myAudioDeleteFailed'), 'error');
+    } finally {
+      setDeleting(false);
+      setDeleteTarget(null);
+    }
+  }, [deleteTarget, showToast, t]);
+
   const hasTrack = Boolean(activeItemId);
 
   return (
@@ -213,10 +232,26 @@ export default function MyAudioTab() {
               isPlaying={isPlaying}
               isBuffering={isPreviewLoading && activeItemId === item.id}
               onPlayClick={() => void playTrack(item)}
+              onDeleteClick={() => setDeleteTarget(item)}
             />
           ))}
         </div>
       </>
+      {deleteTarget && (
+        <Suspense fallback={null}>
+          <Modal title={t('myAudioDeleteTitle')} onClose={() => setDeleteTarget(null)}>
+            <DangerConfirmContent
+              warning={t('myAudioDeleteWarning')}
+              context={deleteTarget.fileName}
+              confirmLabel={t('myAudioDeleteConfirm')}
+              cancelLabel={t('cancel')}
+              confirmDisabled={deleting}
+              onCancel={() => setDeleteTarget(null)}
+              onConfirm={() => void handleDeleteConfirm()}
+            />
+          </Modal>
+        </Suspense>
+      )}
     </TabContentBlock>
   );
 }

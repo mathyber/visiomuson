@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Pause, Play } from 'lucide-react';
+import { Pause, Play, Trash2 } from 'lucide-react';
 import type { UserAudioListItem } from '../api/client.js';
 import { useT } from '../i18n/index.js';
 import { formatDashboardDate, formatDashboardTime } from '../utils/dashboardLocaleDates.js';
@@ -12,6 +12,7 @@ export type AccountAudioCardProps = {
   /** Fetch + decode in progress for this row (Web Audio). */
   isBuffering?: boolean;
   onPlayClick: () => void;
+  onDeleteClick: () => void;
 };
 
 export default function AccountAudioCard({
@@ -21,6 +22,7 @@ export default function AccountAudioCard({
   isPlaying,
   isBuffering = false,
   onPlayClick,
+  onDeleteClick,
 }: AccountAudioCardProps) {
   const { t } = useT();
   const ids = item.linkedProjectIds;
@@ -91,6 +93,17 @@ export default function AccountAudioCard({
             )}
           </div>
         </div>
+      </div>
+      <div className="account-audio-delete-cell">
+        <button
+          type="button"
+          className="btn-icon project-card-delete"
+          title={t('myAudioDeleteTitle')}
+          aria-label={t('myAudioDeleteTitle')}
+          onClick={onDeleteClick}
+        >
+          <Trash2 size={14} />
+        </button>
       </div>
     </div>
   );

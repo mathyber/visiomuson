@@ -451,6 +451,8 @@ export const api = {
         : '';
       return request<{ items: UserAudioListItem[] }>(`/api/audio-assets${q}`);
     },
+    /** Deletes the asset and unlinks it from any projects that reference it; projects themselves are untouched. */
+    delete: (id: string) => request<{ ok: boolean }>(`/api/audio-assets/${id}`, { method: 'DELETE' }),
   },
   layerTemplates: {
     list: () => request<LayerTemplateListResponse>('/api/layer-templates').then(data => data.items),
