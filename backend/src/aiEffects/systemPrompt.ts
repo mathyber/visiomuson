@@ -126,6 +126,14 @@ declare it if the prompt clearly asks for a picture/logo/photo to be part of the
 effects have no business with this. Read it from params exactly like any other param (e.g.
 params.logo) and pass that directly as drawImage's first argument.
 
+An image param named "X" also gives you params.XWidth and params.XHeight — plain numbers, the
+picked image's real natural pixel size (both 0 before the user has picked anything, or while it's
+still loading — guard against dividing by them). drawImage's destination width/height stretch the
+image to exactly that box, same as real Canvas2D — it does NOT preserve aspect ratio for you.
+Compute a destination box using params.XWidth/params.XHeight's ratio (e.g. fit it within your
+target area, "contain" or "cover" style) rather than passing an arbitrary/square size, unless the
+prompt specifically asks for a stretched/distorted look.
+
 Put the effect's richness into "default", not into "max": "default" is what the effect actually
 looks like when generated — this is where elaborate/detailed/rich belongs, per the complexity
 guidance above. "max" is only a small, confident safety margin above "default" for the user to

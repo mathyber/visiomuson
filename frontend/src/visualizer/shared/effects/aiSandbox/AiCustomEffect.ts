@@ -246,7 +246,7 @@ export class AiCustomEffect extends BaseEffect {
           const colorHandle = scope.manage(context.newString(color));
           context.setProp(paletteHandle, i, colorHandle);
         });
-        const paramsHandle = scope.manage(buildParamsHandle(context, params));
+        const paramsHandle = scope.manage(buildParamsHandle(context, params, this.imageCache));
 
         const resultHandle = scope.manage(
           context.unwrapResult(
@@ -359,8 +359,14 @@ const DEFAULT_AI_FONT = 'Roboto';
  * `params` (aiSource, crossingSources, ...) is internal bookkeeping the generated code has no
  * business seeing — building a full unfiltered dump of `params` would also mean marshalling
  * `aiSource` (the whole source string) into the VM every frame for nothing.
+ *
+ * `imageCache` supplies each image param's natural pixel size (`<key>Width`/`<key>Height`) — the
+ * generated code has no other way to learn this, since the actual picked image doesn't exist yet
+ * at generation time. Without it, drawImage's destination width/height is pure guesswork, and the
+ * only "safe" guess a model can make is a fixed/square box — which stretches/distorts whatever
+ * aspect ratio the user's real image turns out to have.
  */
-function buildParamsHandle(context: QuickJSContext, params: EffectParams): QuickJSHandle {
+function buildParamsHandle(context: QuickJSContext, params: EffectParams, imageCache: ReadonlyMap<string, { url: string; bitmap: ImageBitmap }>): QuickJSHandle {
   const obj = context.newObject();
 
   const font = typeof params.aiFont === 'string' && params.aiFont ? params.aiFont : DEFAULT_AI_FONT;
@@ -388,6 +394,13 @@ function buildParamsHandle(context: QuickJSContext, params: EffectParams): Quick
       // registered itself (see AiCustomEffect.syncImages/hostCtxBridge.setImage) — there is no
       // value the generated code could construct here that would resolve to anything else.
       handle = context.newString(key);
+      const cachedImage = imageCache.get(key);
+      const widthHandle = context.newNumber(cachedImage?.bitmap.width ?? 0);
+      context.setProp(obj, `${key}Width`, widthHandle);
+      if (widthHandle.alive) widthHandle.dispose();
+      const heightHandle = context.newNumber(cachedImage?.bitmap.height ?? 0);
+      context.setProp(obj, `${key}Height`, heightHandle);
+      if (heightHandle.alive) heightHandle.dispose();
     } else {
       continue; // 'select' — not offered to the model for v1, ignore if present in stale data
     }
