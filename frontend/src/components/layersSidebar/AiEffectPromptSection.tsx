@@ -25,15 +25,6 @@ interface Props {
   onChange: (params: Record<string, unknown>) => void;
 }
 
-interface AttemptLogEntry {
-  id: string;
-  time: number;
-  attempt: number;
-  action: 'generate' | 'fix';
-  status: 'generating' | 'verifying' | 'applied' | 'rejected' | 'error';
-  resultSummary?: string;
-}
-
 /** Resolves each schema param's current value: kept from `existing` if that key was already set
  * (so a "fix" that keeps a param preserves the user's tuning), otherwise the schema's default. */
 function valuesFromSchema(schema: ParamSchema, existing?: Record<string, unknown>): Record<string, unknown> {
@@ -42,10 +33,6 @@ function valuesFromSchema(schema: ParamSchema, existing?: Record<string, unknown
     out[key] = existing && key in existing ? existing[key] : def.default;
   }
   return out;
-}
-
-function makeLogId(): string {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function shortLabel(text: string, max = 60): string {
@@ -127,7 +114,6 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
   // handleGenerate/handleFix already do.
   const [forceGenerate, setForceGenerate] = useState(false);
   const [runtimeIssue, setRuntimeIssue] = useState<RuntimeIssue | null>(null);
-  const [attemptLog, setAttemptLog] = useState<AttemptLogEntry[]>([]);
 
   const sharedStatus = statuses.get(layer.id) ?? null;
   const busy = sharedStatus?.phase === 'busy' ? sharedStatus.action : null;
@@ -177,7 +163,6 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
   const handleGenerate = async (prompt: string) => {
     const label = shortLabel(prompt);
     setLayerStatus(layer.id, { phase: 'busy', action: 'generate', attempt: 1, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
-    setAttemptLog([]);
 
     const groupId = crypto.randomUUID();
     let action: 'generate' | 'fix' = 'generate';
@@ -187,10 +172,6 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
     try {
       for (let attempt = 1; attempt <= MAX_VERIFY_ATTEMPTS; attempt++) {
         setLayerStatus(layer.id, { phase: 'busy', action, attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
-        const entryId = makeLogId();
-        setAttemptLog((log) => [...log, { id: entryId, time: Date.now(), attempt, action, status: 'generating' }]);
-        const setStatus = (status: AttemptLogEntry['status'], resultSummary?: string) =>
-          setAttemptLog((log) => log.map((e) => (e.id === entryId ? { ...e, status, resultSummary } : e)));
 
         let response: { id: string; code: string; paramSchema: ParamSchema };
         try {
@@ -198,22 +179,15 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
             ? await api.aiEffects.generate(prompt, groupId, attempt)
             : await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction }, groupId, attempt);
         } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) {
-            setStatus('rejected', message);
-            continue;
-          }
-          setStatus('error', message);
+          if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) continue;
           throw err;
         }
         const { id: logId, code, paramSchema } = response;
 
-        setStatus('verifying');
         setLayerStatus(layer.id, { phase: 'busy', action, attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'verifying', label });
         const verified = await verifyAiEffectCandidate(code, paramSchema, layer.id);
         reportVerifyOutcome(logId, verified);
         if (verified.ok) {
-          setStatus('applied');
           applyGenerated(prompt, code, paramSchema);
           setDraft('');
           setForceGenerate(false);
@@ -221,7 +195,6 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
           return;
         }
 
-        setStatus('rejected', verified.reason);
         previousCode = code;
         // A compile failure means the code is fundamentally broken — worth a fresh attempt rather
         // than iterating on something that never ran. A runtime failure means it basically worked,
@@ -239,7 +212,6 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
   const handleFix = async (userInstruction: string) => {
     const label = shortLabel(userInstruction);
     setLayerStatus(layer.id, { phase: 'busy', action: 'fix', attempt: 1, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
-    setAttemptLog([]);
 
     const groupId = crypto.randomUUID();
     const prompt = currentPrompt || userInstruction;
@@ -249,31 +221,20 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
     try {
       for (let attempt = 1; attempt <= MAX_VERIFY_ATTEMPTS; attempt++) {
         setLayerStatus(layer.id, { phase: 'busy', action: 'fix', attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
-        const entryId = makeLogId();
-        setAttemptLog((log) => [...log, { id: entryId, time: Date.now(), attempt, action: 'fix', status: 'generating' }]);
-        const setStatus = (status: AttemptLogEntry['status'], resultSummary?: string) =>
-          setAttemptLog((log) => log.map((e) => (e.id === entryId ? { ...e, status, resultSummary } : e)));
 
         let response: { id: string; code: string; paramSchema: ParamSchema };
         try {
           response = await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction, priorInstructions: fixHistory }, groupId, attempt);
         } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) {
-            setStatus('rejected', message);
-            continue;
-          }
-          setStatus('error', message);
+          if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) continue;
           throw err;
         }
         const { id: logId, code, paramSchema } = response;
 
-        setStatus('verifying');
         setLayerStatus(layer.id, { phase: 'busy', action: 'fix', attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'verifying', label });
         const verified = await verifyAiEffectCandidate(code, paramSchema, layer.id);
         reportVerifyOutcome(logId, verified);
         if (verified.ok) {
-          setStatus('applied');
           // Record the user's own original ask, not `instruction` — which may have been rewritten
           // into a retry-recovery message ("Previous attempt still didn't work...") by now if this
           // took more than one attempt. Future fixes should see what was actually requested.
@@ -283,7 +244,6 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
           return;
         }
 
-        setStatus('rejected', verified.reason);
         previousCode = code;
         instruction = `Previous attempt still didn't work: ${verified.reason}. Try again — original request: ${userInstruction}`;
       }
@@ -352,36 +312,6 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
       {error && <div className="auth-error">{error}</div>}
       {!error && runtimeIssue && (
         <div className="auth-error">{t('aiEffectRuntimeIssuePrefix')}: {runtimeIssue.message}</div>
-      )}
-
-      {/* Dev-only visibility while this feature is still being built — plain inline styles on
-          purpose, so it's obviously a temporary debug widget, not a real designed UI surface to
-          remember to clean up separately in a stylesheet. Shows the internal attempts behind the
-          message that was just sent (or is being sent) — not a standing log. Resets on remount
-          (e.g. switching away and back to this layer) unlike the busy/error state above, which
-          lives in the shared context and survives that. */}
-      {attemptLog.length > 0 && (
-        <div style={{ marginTop: 8, padding: 6, border: '1px dashed #888', borderRadius: 4, fontSize: 11, fontFamily: 'monospace' }}>
-          <div style={{ fontWeight: 'bold', marginBottom: 4 }}>
-            {t('aiEffectAutoRetryLogTitle')} ({attemptLog.length}/{MAX_VERIFY_ATTEMPTS})
-          </div>
-          {attemptLog.map((entry) => (
-            <div key={entry.id} style={{ marginBottom: 4, opacity: entry.status === 'generating' || entry.status === 'verifying' ? 0.7 : 1 }}>
-              <div>
-                #{entry.attempt} {new Date(entry.time).toLocaleTimeString()} — {entry.action === 'generate' ? t('aiEffectRegenerate') : t('aiEffectFix')} — {
-                  {
-                    generating: t('aiEffectAutoRetryGenerating'),
-                    verifying: t('aiEffectAutoRetryVerifying'),
-                    applied: t('aiEffectAutoRetryApplied'),
-                    rejected: t('aiEffectAutoRetryRejected'),
-                    error: t('aiEffectAutoRetryError'),
-                  }[entry.status]
-                }
-              </div>
-              {entry.resultSummary && <div style={{ opacity: 0.75, wordBreak: 'break-word' }}>→ {entry.resultSummary}</div>}
-            </div>
-          ))}
-        </div>
       )}
     </SidebarSection>
   );
