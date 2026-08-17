@@ -91,6 +91,10 @@ export class AiCustomEffect extends BaseEffect {
   private drawFnHandle: QuickJSHandle | null = null;
   private ctxBridge: HostCtxBridge | null = null;
   private audioBridge: HostAudioBridge | null = null;
+  /** Decoded `type: 'image'` param values, keyed by param key — survives recompiles (re-pushed
+   * into the fresh ctxBridge in beginCompile) so picking a new prompt/fix doesn't force
+   * re-decoding an image the user already picked and hasn't changed. */
+  private imageCache = new Map<string, { url: string; bitmap: ImageBitmap }>();
 
   draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[], params: EffectParams = {}): void {
     const source = typeof params.aiSource === 'string' ? params.aiSource : undefined;
@@ -98,6 +102,11 @@ export class AiCustomEffect extends BaseEffect {
       this.lastSeenSource = source;
       this.compilePromise = this.beginCompile(source);
     }
+
+    // Fire-and-forget: a newly-picked image (no source change, so beginCompile doesn't run) still
+    // needs to reach the sandbox. Cheap to call every frame — it only actually does anything once
+    // per distinct image value (see syncImages' own url-comparison guard).
+    if (this.ctxBridge) void this.syncImages(params);
 
     if (this.state !== 'ready') return;
 
@@ -144,6 +153,45 @@ export class AiCustomEffect extends BaseEffect {
       this.compilePromise = this.beginCompile(source);
     }
     await this.compilePromise;
+    // Unlike draw()'s fire-and-forget call, this one is awaited: offline export needs every
+    // declared image actually decoded and registered before the first frame renders, same
+    // reasoning as warmUp existing at all (see the class doc comment above).
+    await this.syncImages(params);
+  }
+
+  /**
+   * Decodes any `type: 'image'` param whose value (a data URL from the file picker — see
+   * SchemaParamsPanel.tsx) has changed since last checked, and registers the result with the live
+   * ctxBridge so generated code's `ctx.drawImage(params.<key>, ...)` has something to draw.
+   * Per-key url comparison means an unchanged image is never re-decoded — cheap to call every
+   * frame from draw() as well as once (awaited) from warmUp().
+   */
+  private async syncImages(params: EffectParams): Promise<void> {
+    const schema = params.aiParamSchema;
+    if (typeof schema !== 'object' || schema === null) return;
+
+    const tasks: Promise<void>[] = [];
+    for (const [key, def] of Object.entries(schema as ParamSchema)) {
+      if (def.type !== 'image') continue;
+      const url = typeof params[key] === 'string' ? (params[key] as string) : '';
+      const cached = this.imageCache.get(key);
+      if (cached?.url === url) continue;
+      if (!url) {
+        this.imageCache.delete(key);
+        continue;
+      }
+      tasks.push(
+        loadImageBitmap(url)
+          .then((bitmap) => {
+            this.imageCache.set(key, { url, bitmap });
+            this.ctxBridge?.setImage(key, bitmap);
+          })
+          .catch((err) => {
+            console.warn(`[AiCustomEffect] failed to decode image param "${key}": ${errorMessage(err)}`);
+          }),
+      );
+    }
+    if (tasks.length) await Promise.all(tasks);
   }
 
   dispose(): void {
@@ -250,6 +298,10 @@ export class AiCustomEffect extends BaseEffect {
       );
       const ctxBridge = buildHostCtxBridge(context);
       const audioBridge = buildHostAudioBridge(context, source);
+      // Already-decoded images survive a recompile (regenerate/fix doesn't change what image the
+      // user picked) — re-register them with the fresh bridge instead of waiting for the next
+      // syncImages() call to notice nothing changed and skip re-decoding.
+      for (const [key, { bitmap }] of this.imageCache) ctxBridge.setImage(key, bitmap);
 
       this.runtime = runtime;
       this.context = context;
@@ -278,6 +330,18 @@ export class AiCustomEffect extends BaseEffect {
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+/** `fetch` + `createImageBitmap` both exist in a Worker as well as the main thread (unlike
+ * `Image`/`document`), so this one path works for both VisualizerEngine's live preview and
+ * OfflineRenderWorker's export without needing the per-engine split real image-layer loading has
+ * (see CLAUDE.md's "image is the one generator whose asset loading/caching genuinely differs per
+ * engine" note — that split doesn't apply here since this never needed the main thread's `<img>`
+ * decode path in the first place). `url` is always a client-side data: URL for v1 (see
+ * SchemaParamsPanel.tsx) — fetch supports those directly, no network request involved. */
+async function loadImageBitmap(url: string): Promise<ImageBitmap> {
+  const blob = await (await fetch(url)).blob();
+  return createImageBitmap(blob);
 }
 
 // Matches TextLayerEditor/TextStyleControls' own default — a Google font from the base catalog,
@@ -315,8 +379,15 @@ function buildParamsHandle(context: QuickJSContext, params: EffectParams): Quick
       handle = context.newNumber(n);
     } else if (def.type === 'boolean') {
       handle = (typeof raw === 'boolean' ? raw : def.default) ? context.true : context.false;
-    } else if (def.type === 'color') {
+    } else if (def.type === 'color' || def.type === 'text') {
       handle = context.newString(typeof raw === 'string' ? raw : def.default);
+    } else if (def.type === 'image') {
+      // The sandbox never sees the actual image data (or a URL) — only its own param key back as
+      // a self-referential handle, e.g. params.logo === "logo". ctx.drawImage(params.logo, ...)
+      // passes that string to the host bridge, which resolves it against images it decoded and
+      // registered itself (see AiCustomEffect.syncImages/hostCtxBridge.setImage) — there is no
+      // value the generated code could construct here that would resolve to anything else.
+      handle = context.newString(key);
     } else {
       continue; // 'select' — not offered to the model for v1, ignore if present in stale data
     }

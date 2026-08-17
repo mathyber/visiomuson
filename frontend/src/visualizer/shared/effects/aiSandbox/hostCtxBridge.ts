@@ -12,9 +12,16 @@ interface RealCtx2DExtras {
 }
 
 // Kept in sync BY HAND with backend/src/aiEffects/systemPrompt.ts — that's what tells the model
-// which of these it's allowed to use. drawImage is deliberately excluded: the only realistic
-// "image" a generated effect could reference is a URL/id, and wiring that up would reopen the
-// fetch/SSRF surface this sandbox exists to close, for no current product need.
+// which of these it's allowed to use.
+//
+// drawImage IS supported, but not the way real Canvas2D's is: the generated code never gets to
+// name a URL. It only ever receives an opaque string handle (params.<key>, itself just the key
+// name — see AiCustomEffect.ts's buildParamsHandle) for an image the *user* picked through a file
+// picker (SchemaParamsPanel's `type: 'image'` param — see definitions.ts), which AiCustomEffect
+// decodes host-side and pushes in here via setImage(). There is no path from generated code to an
+// arbitrary URL/fetch — the images map below is only ever populated by the host, keyed by a name
+// the host already controls, which is exactly the property that keeps this from reopening the
+// fetch/SSRF surface the sandbox exists to close.
 const STYLE_ACCESSORS = [
   'lineWidth', 'lineCap', 'lineJoin', 'lineDashOffset', 'shadowColor', 'shadowBlur',
   'globalAlpha', 'globalCompositeOperation', 'textAlign', 'textBaseline', 'font',
@@ -36,6 +43,11 @@ export interface HostCtxBridge {
   ctxHandle: QuickJSHandle;
   /** Call once per frame before invoking draw(): points the bridge at this frame's real Ctx2D and clears the gradient registry. */
   setLiveCtx(ctx: Ctx2D): void;
+  /** Registers a decoded image under `key` (an image-type param's key — see the file-level doc
+   * comment above) so generated code calling ctx.drawImage(params.<key>, ...) can draw it.
+   * Persists across frames (unlike gradients, which are per-draw) until replaced or the bridge is
+   * disposed — AiCustomEffect calls this once a freshly-picked/decoded image is ready. */
+  setImage(key: string, img: CanvasImageSource): void;
   dispose(): void;
 }
 
@@ -43,6 +55,7 @@ export function buildHostCtxBridge(context: QuickJSContext): HostCtxBridge {
   let liveCtx: Ctx2D | null = null;
   let nextGradientId = 1;
   const gradients = new Map<number, Gradient>();
+  const images = new Map<string, CanvasImageSource>();
 
   // Built up with every explicitly-supported member, then wrapped in a passthrough Proxy (below)
   // before being handed to generated code — the raw object itself is never exposed directly.
@@ -169,6 +182,18 @@ export function buildHostCtxBridge(context: QuickJSContext): HostCtxBridge {
     if (!liveCtx) return context.undefined;
     return wrapGradient(liveCtx.createRadialGradient(num(x0), num(y0), num(r0), num(x1), num(y1), num(r1)));
   });
+  // (image, x, y) or (image, x, y, w, h) — the two most useful forms; the 9-arg source-cropping
+  // overload isn't offered, same "cover the common cases, not the whole real API" approach as the
+  // rest of this bridge. Silently no-ops (like every other guarded call here) if the handle isn't
+  // a recognized key or that image hasn't finished decoding yet, rather than throwing.
+  method('drawImage', (imgH, ...rest) => {
+    if (!liveCtx || !imgH) return;
+    const img = images.get(str(imgH));
+    if (!img) return;
+    const args = rest.map(num);
+    if (args.length >= 4) liveCtx.drawImage(img, args[0], args[1], args[2], args[3]);
+    else if (args.length >= 2) liveCtx.drawImage(img, args[0], args[1]);
+  });
 
   // Passthrough Proxy: any ctx.<method> the generated code calls that isn't one of the above
   // becomes a harmless no-op instead of throwing "X is not a function" and faulting the whole
@@ -191,8 +216,12 @@ export function buildHostCtxBridge(context: QuickJSContext): HostCtxBridge {
       gradients.clear();
       nextGradientId = 1;
     },
+    setImage(key: string, img: CanvasImageSource) {
+      images.set(key, img);
+    },
     dispose() {
       gradients.clear();
+      images.clear();
       // See hostAudioBridge.ts's dispose() comment — same defensive `.alive` guard.
       if (ctxHandle.alive) ctxHandle.dispose();
       if (rawCtxHandle.alive) rawCtxHandle.dispose();

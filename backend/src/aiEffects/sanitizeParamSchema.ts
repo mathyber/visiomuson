@@ -6,13 +6,16 @@
 type ParamDefOut =
   | { type: 'number'; label: { en: string; ru: string }; default: number; min: number; max: number; step?: number }
   | { type: 'boolean'; label: { en: string; ru: string }; default: boolean }
-  | { type: 'color'; label: { en: string; ru: string }; default: string };
+  | { type: 'color'; label: { en: string; ru: string }; default: string }
+  | { type: 'text'; label: { en: string; ru: string }; default: string }
+  | { type: 'image'; label: { en: string; ru: string }; default: null };
 
 export type ParamSchemaOut = Record<string, ParamDefOut>;
 
 const MAX_PARAMS = 6;
 const MAX_KEY_LENGTH = 32;
 const MAX_LABEL_LENGTH = 60;
+const MAX_TEXT_DEFAULT_LENGTH = 200;
 const KEY_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 const COLOR_RE = /^#[0-9a-fA-F]{3,8}$|^[a-zA-Z]{3,20}$|^rgba?\([^)]{1,40}\)$|^hsla?\([^)]{1,40}\)$/;
 
@@ -82,6 +85,18 @@ export function sanitizeParamSchema(raw: unknown): ParamSchemaOut {
       const def = typeof entry.default === 'string' ? entry.default.trim() : '';
       if (!def || !COLOR_RE.test(def) || def.length > 32) continue;
       out[key] = { type: 'color', label, default: def };
+      seenKeys.add(key.toLowerCase());
+    } else if (entry.type === 'text') {
+      // Empty default is fine here (unlike color, there's no "invalid" empty string) — an AI
+      // effect might reasonably want a text field the user is expected to fill in themselves.
+      const def = typeof entry.default === 'string' ? entry.default.slice(0, MAX_TEXT_DEFAULT_LENGTH) : '';
+      out[key] = { type: 'text', label, default: def };
+      seenKeys.add(key.toLowerCase());
+    } else if (entry.type === 'image') {
+      // No "default" concept — the model never supplies image data, only declares the slot; the
+      // user always picks the actual image afterward via the (client-side, no backend upload for
+      // v1) file picker this type renders.
+      out[key] = { type: 'image', label, default: null };
       seenKeys.add(key.toLowerCase());
     }
     // Unknown/unsupported type -> entry silently dropped.

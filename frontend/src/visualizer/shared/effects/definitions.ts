@@ -16,6 +16,8 @@ export type ParamDef =
   | { type: 'number'; label: L10n; default: number; min: number; max: number; step?: number; ui?: 'slider' | 'input'; visibleWhen?: ParamVisibilityRule; hidden?: boolean }
   | { type: 'boolean'; label: L10n; default: boolean; visibleWhen?: ParamVisibilityRule; hidden?: boolean }
   | { type: 'color'; label: L10n; default: string; visibleWhen?: ParamVisibilityRule; hidden?: boolean }
+  | { type: 'text'; label: L10n; default: string; maxLength?: number; visibleWhen?: ParamVisibilityRule; hidden?: boolean }
+  | { type: 'image'; label: L10n; default: null; visibleWhen?: ParamVisibilityRule; hidden?: boolean }
   | { type: 'select'; label: L10n; default: string; options: { value: string; label: L10n }[]; visibleWhen?: ParamVisibilityRule; hidden?: boolean };
 
 export type ParamSchema = Record<string, ParamDef>;

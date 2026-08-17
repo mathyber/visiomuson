@@ -1,11 +1,61 @@
+import { useRef, useState } from 'react';
+import { Upload, X } from 'lucide-react';
 import SidebarSection from './SidebarSection.js';
 import { SliderSelect } from './Sidebar.js';
-import { InlineLabeledNumberInput } from './InlineLabeledSelect.js';
+import { InlineLabeledNumberInput, InlineLabeledTextInput, InlineLabeledRow } from './InlineLabeledSelect.js';
 import { useT } from '../i18n/index.js';
 import type { ParamDef, ParamPrimitive, ParamSchema } from '@shared/effects/definitions.js';
 import LabeledToggle from './LabeledToggle.js';
 import { FieldSlider } from './FieldSlider.js';
 import ColorField from './ColorField.js';
+
+// Stored inline as a data: URL directly on the layer (no backend upload for v1 — see
+// AiCustomEffect.ts/hostCtxBridge.ts's drawImage support) — capped well below the 100MB real
+// image-layer upload limit so a careless large picture doesn't bloat the project's own JSON.
+const MAX_AI_EFFECT_IMAGE_BYTES = 2 * 1024 * 1024;
+
+function ImageParamField({ label, value, onChange }: { label: string; value: string | null; onChange: (dataUrl: string | null) => void }) {
+  const { t } = useT();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [error, setError] = useState('');
+
+  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > MAX_AI_EFFECT_IMAGE_BYTES) {
+      setError(t('aiEffectImageTooLarge'));
+      return;
+    }
+    setError('');
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') onChange(reader.result);
+    };
+    reader.onerror = () => setError(t('aiEffectImageReadFailed'));
+    reader.readAsDataURL(file);
+  };
+
+  return (
+    <div style={{ minWidth: 0 }}>
+      <InlineLabeledRow label={label}>
+        <div className="sb-inline-field-cluster" style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, justifyContent: 'flex-end' }}>
+          {value && <img src={value} alt="" style={{ width: 20, height: 20, objectFit: 'cover', borderRadius: 3, flexShrink: 0 }} />}
+          <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleFile} />
+          <button type="button" className="btn-icon" onClick={() => fileInputRef.current?.click()} title={t('uploadImage')}>
+            <Upload size={13} />
+          </button>
+          {value && (
+            <button type="button" className="btn-icon" onClick={() => onChange(null)} title={t('aiEffectImageClear')}>
+              <X size={13} />
+            </button>
+          )}
+        </div>
+      </InlineLabeledRow>
+      {error && <div className="auth-error">{error}</div>}
+    </div>
+  );
+}
 
 type Props = {
   title: string;
@@ -162,6 +212,27 @@ export default function SchemaParamsPanel({ title, schema, current, onChange, re
               key={key}
               label={def.label[lang]}
               value={typeof value === 'string' ? value : def.default}
+              onChange={(nextValue) => set(key, nextValue)}
+            />
+          );
+        }
+        if (def.type === 'text') {
+          return (
+            <InlineLabeledTextInput
+              key={key}
+              label={def.label[lang]}
+              value={typeof value === 'string' ? value : def.default}
+              maxLength={def.maxLength}
+              onChange={(nextValue) => set(key, nextValue)}
+            />
+          );
+        }
+        if (def.type === 'image') {
+          return (
+            <ImageParamField
+              key={key}
+              label={def.label[lang]}
+              value={typeof value === 'string' ? value : null}
               onChange={(nextValue) => set(key, nextValue)}
             />
           );

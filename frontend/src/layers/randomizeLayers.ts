@@ -136,7 +136,7 @@ function sampleBiasedNumber(min: number, max: number, defaultValue: number): num
   return min + triangularRandom01(mode) * range;
 }
 
-function randomParamValue(def: ParamDef): number | boolean | string {
+function randomParamValue(def: ParamDef): number | boolean | string | null {
   if (def.type === 'number') {
     let value = sampleBiasedNumber(def.min, def.max, def.default);
     if (def.step && def.step > 0) {
@@ -146,6 +146,10 @@ function randomParamValue(def: ParamDef): number | boolean | string {
   }
   if (def.type === 'boolean') return Math.random() < 0.5;
   if (def.type === 'color') return randomVividHexColor();
+  // Text content has no sensible "random" value (unlike color/number) — leave it as declared.
+  if (def.type === 'text') return def.default;
+  // No image the user hasn't picked can be conjured up either — leave it unset.
+  if (def.type === 'image') return def.default;
   return def.options[Math.floor(Math.random() * def.options.length)].value;
 }
 

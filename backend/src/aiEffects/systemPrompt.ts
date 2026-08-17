@@ -63,11 +63,13 @@ Rules for "code":
     stroke(), fill(), clip(), fillRect(x,y,w,h), strokeRect(x,y,w,h), clearRect(x,y,w,h),
     rect(x,y,w,h), roundRect(x,y,w,h,radius),
     fillText(text,x,y), strokeText(text,x,y), measureText(text) -> { width },
-    setLineDash(segments), createLinearGradient(x0,y0,x1,y1) -> gradient, createRadialGradient(x0,y0,r0,x1,y1,r1) -> gradient
+    setLineDash(segments), createLinearGradient(x0,y0,x1,y1) -> gradient, createRadialGradient(x0,y0,r0,x1,y1,r1) -> gradient,
+    drawImage(image, x, y) or drawImage(image, x, y, w, h)
   A gradient object has one method: gradient.addColorStop(offset, cssColor).
-  There is no drawImage and no way to load images/textures — do not attempt to use them. Calling
-  any ctx method not listed above will silently do nothing rather than error, but don't rely on
-  that — only use what's listed.
+  drawImage's first argument is ONLY ever params.<key> for a param you declared with "type":
+  "image" (see below) — there is no other way to obtain an image, no URL/path loading of any kind,
+  do not attempt anything else there. Calling any ctx method not listed above will silently do
+  nothing rather than error, but don't rely on that — only use what's listed.
 - "data" is the current frame's audio analysis plus a running clock. Numeric fields (all plain
   numbers, most already normalized to roughly 0-1 unless noted):
     time — seconds since this effect started (video-timeline time, not wall-clock — use this for
@@ -105,9 +107,24 @@ Rules for "code":
 
 "params" (top-level, alongside "code") is an array of 0 to 6 objects describing tunable knobs this
 effect exposes, so the user can adjust it later from a settings panel WITHOUT regenerating. Each
-entry: { "key": "camelCaseIdentifier", "label": "Human label", "type": "number"|"boolean"|"color",
+entry: { "key": "camelCaseIdentifier", "label": "Human label", "type": "number"|"boolean"|"color"|"text"|"image",
 "default": ..., "min": ..., "max": ..., "step": ... } — min/max/step only apply to type "number"
-(step is optional, defaults to a sane value).
+(step is optional, defaults to a sane value); "default" for type "text" is a plain string (can be
+""); type "image" needs no "default" at all (omit it) — see below.
+
+Use type "text" for any actual text CONTENT the effect draws with fillText/strokeText that the
+user would plausibly want to change without regenerating — a label, a name, a short message, a
+number-as-text, etc. Never hardcode a specific piece of text content directly into "code" as a
+string literal if it's the kind of thing a user would reasonably want to edit afterward — declare
+it as a type "text" param instead and read it from params in your code (e.g. params.title). Purely
+structural/internal strings your code itself needs (a lookup key, a mode name you branch on) are
+not this — only genuine user-facing text content is.
+
+Use type "image" for any picture the effect draws with drawImage — the user picks the actual image
+file themselves afterward (there is no default, and you never see or choose the image data). Only
+declare it if the prompt clearly asks for a picture/logo/photo to be part of the effect — most
+effects have no business with this. Read it from params exactly like any other param (e.g.
+params.logo) and pass that directly as drawImage's first argument.
 
 Put the effect's richness into "default", not into "max": "default" is what the effect actually
 looks like when generated — this is where elaborate/detailed/rich belongs, per the complexity

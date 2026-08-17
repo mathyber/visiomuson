@@ -127,3 +127,43 @@ export function InlineLabeledNumberInput({
     </InlineLabeledRow>
   );
 }
+
+type InlineLabeledTextInputProps = Omit<
+  InputHTMLAttributes<HTMLInputElement>,
+  'value' | 'onChange' | 'type'
+> & {
+  label: ReactNode;
+  value: string;
+  onChange: (value: string) => void;
+};
+
+/** Text `<input>` in an `InlineLabeledRow` — same rhythm as InlineLabeledNumberInput, for
+ * AI-effect-declared `type: 'text'` params (see SchemaParamsPanel.tsx). */
+export function InlineLabeledTextInput({
+  label,
+  value,
+  onChange,
+  disabled,
+  className,
+  ...rest
+}: InlineLabeledTextInputProps) {
+  // sb-param-number-input carries the actual themed appearance (dark background/border/color) —
+  // its name is a historical leftover from being written for the number input first, but the
+  // base rule (styles.css) applies regardless of `type`; only the spin-button/appearance rules
+  // are number-specific. sb-inline-field-input alone is layout-only (flex sizing), no visuals.
+  const inputClass = ['sb-param-number-input', 'sb-inline-field-input', className].filter(Boolean).join(' ');
+  return (
+    <InlineLabeledRow label={label}>
+      <div className="sb-inline-field-cluster">
+        <input
+          {...rest}
+          type="text"
+          className={inputClass}
+          value={value}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </div>
+    </InlineLabeledRow>
+  );
+}

@@ -6,7 +6,7 @@ interface NumericSchemaEntry {
   min?: number;
   max?: number;
   step?: number;
-  default: number | boolean | string;
+  default: number | boolean | string | null;
   label: { en: string; ru: string };
 }
 
