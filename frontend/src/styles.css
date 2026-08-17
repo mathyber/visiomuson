@@ -1571,6 +1571,13 @@ button {
   flex-shrink: 0;
 }
 
+.btn-icon-sm {
+  padding: 0;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
 button:hover:not(:disabled) {
   background: var(--accent-dim);
   border-color: var(--accent);
@@ -3637,12 +3644,12 @@ select:focus {
    * so the textarea's own box — and with it, its native scrollbar, which always hugs the
    * textarea's own right edge regardless of its padding — actually shrinks to sit clear of the
    * button instead of just having its text indented while the scrollbar still renders underneath. */
-  padding-right: 40px;
 }
 
 .ai-effect-chat-input {
   /* A resize handle would sit right under the overlaid send button. */
-  resize: none;
+  /* resize: none; */
+  width: calc(100% - 40px);
 }
 
 .ai-effect-send-btn {

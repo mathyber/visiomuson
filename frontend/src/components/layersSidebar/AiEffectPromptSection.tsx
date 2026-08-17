@@ -300,7 +300,7 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
           </span>
           <button
             type="button"
-            className="btn-icon"
+            className="btn-icon btn-icon-sm"
             disabled={anyBusy}
             title={mode === 'fix' ? t('aiEffectStartOver') : t('aiEffectStartOverCancel')}
             onClick={() => {
@@ -308,7 +308,7 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
               else { setForceGenerate(false); setDraft(''); }
             }}
           >
-            {mode === 'fix' ? <RotateCcw size={12} /> : <X size={12} />}
+            {mode === 'fix' ? <RotateCcw size={10} /> : <X size={10} />}
           </button>
         </div>
       )}
