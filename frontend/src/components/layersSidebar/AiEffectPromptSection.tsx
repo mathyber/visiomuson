@@ -115,6 +115,12 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
   const currentPrompt = typeof layer.effectParams?.aiPrompt === 'string' ? layer.effectParams.aiPrompt : '';
   const currentSource = typeof layer.effectParams?.aiSource === 'string' ? layer.effectParams.aiSource : '';
   const hasSource = currentSource.length > 0;
+  // Earlier fix requests already reflected in currentSource, oldest first — sent along with the
+  // next /refine call so the model can avoid quietly undoing an old ask while satisfying a new,
+  // unrelated one. previousCode alone shows *what* changed, not *why*.
+  const fixHistory = Array.isArray(layer.effectParams?.aiFixHistory)
+    ? (layer.effectParams.aiFixHistory as unknown[]).filter((v): v is string => typeof v === 'string')
+    : [];
   const [draft, setDraft] = useState('');
   // Once an effect exists, the input defaults to "fix" — this forces it back to a fresh generate.
   // Meaningless (and hidden) until hasSource, so no separate reset-on-apply is needed beyond what
@@ -151,15 +157,19 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
       aiSource: code,
       aiPrompt: prompt,
       aiParamSchema: paramSchema,
+      // A fresh generate discards the old effect entirely — any fix history belongs to that old
+      // code, not this new one, and would otherwise carry over via the ...layer.effectParams spread.
+      aiFixHistory: undefined,
       ...valuesFromSchema(paramSchema),
     });
   };
 
-  const applyFixed = (code: string, paramSchema: ParamSchema) => {
+  const applyFixed = (code: string, paramSchema: ParamSchema, appliedInstruction: string) => {
     onChange({
       ...layer.effectParams,
       aiSource: code,
       aiParamSchema: paramSchema,
+      aiFixHistory: [...fixHistory, appliedInstruction],
       ...valuesFromSchema(paramSchema, layer.effectParams),
     });
   };
@@ -246,7 +256,7 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
 
         let response: { id: string; code: string; paramSchema: ParamSchema };
         try {
-          response = await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction }, groupId, attempt);
+          response = await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction, priorInstructions: fixHistory }, groupId, attempt);
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
           if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) {
@@ -264,7 +274,10 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
         reportVerifyOutcome(logId, verified);
         if (verified.ok) {
           setStatus('applied');
-          applyFixed(code, paramSchema);
+          // Record the user's own original ask, not `instruction` — which may have been rewritten
+          // into a retry-recovery message ("Previous attempt still didn't work...") by now if this
+          // took more than one attempt. Future fixes should see what was actually requested.
+          applyFixed(code, paramSchema, userInstruction);
           setDraft('');
           setLayerStatus(layer.id, null);
           return;

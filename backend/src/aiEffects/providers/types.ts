@@ -8,6 +8,10 @@ export interface GeneratedEffect {
 export interface LlmProvider {
   generateEffectCode(prompt: string): Promise<GeneratedEffect>;
   /** Adjusts `previousCode` per `instruction`, with `originalPrompt` as conversational context
-   * for what the effect was supposed to be in the first place. */
-  refineEffectCode(params: { originalPrompt: string; previousCode: string; instruction: string }): Promise<GeneratedEffect>;
+   * for what the effect was supposed to be in the first place. `priorInstructions` (earlier fix
+   * requests already reflected in `previousCode`, oldest first) lets the model avoid quietly
+   * undoing an earlier ask when satisfying a new, unrelated one — `previousCode` alone shows
+   * *what* changed, not *why*, so a later fix has no way to know a prior constraint should still
+   * hold unless it's told. */
+  refineEffectCode(params: { originalPrompt: string; previousCode: string; instruction: string; priorInstructions?: string[] }): Promise<GeneratedEffect>;
 }

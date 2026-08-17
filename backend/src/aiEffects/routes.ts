@@ -12,6 +12,9 @@ const RATE_LIMIT_MAX = 20;
 const RATE_LIMIT_WINDOW_MS = ONE_DAY_MS;
 const MAX_PROMPT_LENGTH = 500;
 const MAX_PREVIOUS_CODE_LENGTH = 8000;
+// Bounds token/cost growth over a long editing session — only the most recent fixes are likely to
+// still matter, and a client sending an oversized array is trivially capped rather than rejected.
+const MAX_PRIOR_INSTRUCTIONS = 8;
 
 // Refine shares the same daily quota as generate — same OpenAI cost, same abuse concern.
 const buckets = new Map<string, { count: number; resetAt: number }>();
@@ -45,6 +48,14 @@ function stripMarkdownFences(text: string): string {
   const trimmed = text.trim();
   const fenced = trimmed.match(/^```[a-zA-Z]*\n([\s\S]*?)\n```$/);
   return fenced ? fenced[1].trim() : trimmed;
+}
+
+function sanitizePriorInstructions(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+    .map((v) => v.trim().slice(0, MAX_PROMPT_LENGTH))
+    .slice(-MAX_PRIOR_INSTRUCTIONS);
 }
 
 type GenerationResult =
@@ -112,6 +123,9 @@ interface RefineBody {
   instruction?: string;
   groupId?: string;
   attemptNumber?: number;
+  /** Earlier fix requests already reflected in `previousCode`, oldest first — see
+   * providers/types.ts's refineEffectCode doc comment for why this is sent at all. */
+  priorInstructions?: string[];
 }
 
 interface VerifyOutcomeBody {
@@ -188,11 +202,12 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
 
       const groupId = request.body?.groupId || nanoid();
       const attemptNumber = Number.isInteger(request.body?.attemptNumber) ? request.body!.attemptNumber! : 1;
+      const priorInstructions = sanitizePriorInstructions(request.body?.priorInstructions);
 
       const outcome = await moderateGenerateValidate(
         userId,
         instruction,
-        () => openAiProvider.refineEffectCode({ originalPrompt, previousCode, instruction }),
+        () => openAiProvider.refineEffectCode({ originalPrompt, previousCode, instruction, priorInstructions }),
         request.log,
         { kind: 'refine', groupId, attemptNumber, prompt: originalPrompt, instruction },
       );

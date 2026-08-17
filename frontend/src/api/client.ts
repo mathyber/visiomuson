@@ -325,7 +325,7 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ prompt, groupId, attemptNumber }),
       }),
-    refine: (params: { originalPrompt: string; previousCode: string; instruction: string }, groupId: string, attemptNumber: number) =>
+    refine: (params: { originalPrompt: string; previousCode: string; instruction: string; priorInstructions?: string[] }, groupId: string, attemptNumber: number) =>
       request<{ id: string; code: string; paramSchema: ParamSchema }>('/api/ai-effects/refine', {
         method: 'POST',
         body: JSON.stringify({ ...params, groupId, attemptNumber }),
