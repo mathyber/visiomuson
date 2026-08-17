@@ -32,12 +32,6 @@ export function threeDVisualKey(name: ThreeDEffectName): AddVisualKey {
 
 const SPECTRUM_CATEGORY_KEY = '__spectrumLayer';
 const THREE_D_CATEGORY_KEY = '__threeDLayer';
-// Sorted first in categoryOrder below — 'aicustom' has no EffectCategory of its own (it's not a
-// hand-written effect fitting one of those buckets), and now that it has its own dedicated panel
-// (AiEffectLayerPanel.tsx, split out of EffectLayerPanel), it deserves the same standalone
-// section treatment as Spectrum/3D above rather than being buried wherever an uncategorized
-// effect would otherwise land in the grid.
-const AI_EFFECT_CATEGORY_KEY = '__aiEffectLayer';
 
 function parseKey(item: AddVisualKey): ['effect', EffectName] | ['spectrum', SpectrumStyle] | ['3d', ThreeDEffectName] {
   const sep = item.indexOf(':');
@@ -50,8 +44,6 @@ function parseKey(item: AddVisualKey): ['effect', EffectName] | ['spectrum', Spe
 
 interface Props {
   userRole: 'user' | 'admin';
-  /** Allowlisted access to the experimental AI-generated custom effect card. */
-  aiEffectsEnabled?: boolean;
   /** Preselects a card, e.g. when reopening this modal from an existing effect/spectrum/3d layer's editor. */
   current?: AddVisualKey;
   paletteName: string;
@@ -67,7 +59,6 @@ interface Props {
 
 export default function AddVisualLayerModal({
   userRole,
-  aiEffectsEnabled = false,
   current,
   paletteName,
   customPalette,
@@ -81,9 +72,12 @@ export default function AddVisualLayerModal({
 }: Props) {
   const { t, lang } = useT();
 
+  // 'aicustom' has its own dedicated "Add AI effect" button (LayersListSection.tsx) instead of a
+  // card in this grid — it isn't a pick-a-preset flow like every other item here (its "content" is
+  // an AI-generated prompt, not a selection), so it's excluded unconditionally, not gated.
   const effectNames = useMemo(
-    () => getEffectNamesForRole(userRole).filter((name) => name !== 'aicustom' || aiEffectsEnabled),
-    [userRole, aiEffectsEnabled],
+    () => getEffectNamesForRole(userRole).filter((name) => name !== 'aicustom'),
+    [userRole],
   );
   const spectrumStyleList = useMemo(() => spectrumStylesForPicker(), []);
 
@@ -134,12 +128,10 @@ export default function AddVisualLayerModal({
         const [kind, name] = parseKey(item);
         if (kind === 'spectrum') return SPECTRUM_CATEGORY_KEY;
         if (kind === '3d') return THREE_D_CATEGORY_KEY;
-        if (kind === 'effect' && name === 'aicustom') return AI_EFFECT_CATEGORY_KEY;
         return getEffectCategory(name);
       }}
-      categoryOrder={[AI_EFFECT_CATEGORY_KEY, SPECTRUM_CATEGORY_KEY, ...EFFECT_CATEGORY_ORDER, THREE_D_CATEGORY_KEY]}
+      categoryOrder={[SPECTRUM_CATEGORY_KEY, ...EFFECT_CATEGORY_ORDER, THREE_D_CATEGORY_KEY]}
       categoryLabel={(key) => {
-        if (key === AI_EFFECT_CATEGORY_KEY) return t('pickerCategoryAiEffect');
         if (key === SPECTRUM_CATEGORY_KEY) return t('pickerCategorySpectrum');
         if (key === THREE_D_CATEGORY_KEY) return t('pickerCategory3d');
         return EFFECT_CATEGORY_LABELS[key as keyof typeof EFFECT_CATEGORY_LABELS]?.[lang] ?? key;

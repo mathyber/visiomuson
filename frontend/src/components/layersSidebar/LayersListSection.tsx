@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Captions, Copy, Dices, Eye, EyeOff, ImagePlus, Layers, Pentagon, Sparkle, Type, X } from 'lucide-react';
+import { Captions, Copy, Dices, Eye, EyeOff, ImagePlus, Layers, Pentagon, Sparkle, Type, Wand2, X } from 'lucide-react';
 import type { Layer } from '../../api/client.js';
 import type { TranslationKey } from '../../i18n/index.js';
 import type { EffectName } from '@shared/effects/registry.js';
@@ -109,6 +109,11 @@ export default function LayersListSection({
     <>
     <SidebarSection title={t('layers')} noCollapse actions={
       <div className="sb-section-actions">
+        {aiEffectsEnabled && (
+          <button className="sb-reset-btn btn-icon layers-add-ai-btn" title={t('addAiEffectLayer')} onClick={() => { markAddPending(); onLayerAdd('effect', 'aicustom'); }}>
+            <IconWithPlus icon={<Wand2 size={13} />} />
+          </button>
+        )}
         <button className="sb-reset-btn btn-icon" title={t('addVisualLayer')} onClick={() => setAddVisualOpen(true)}>
           <IconWithPlus icon={<Sparkle size={13} />} />
         </button>
@@ -189,7 +194,6 @@ export default function LayersListSection({
     {addVisualOpen && (
       <AddVisualLayerModal
         userRole={userRole}
-        aiEffectsEnabled={aiEffectsEnabled}
         paletteName="neon"
         effectLayerPreviewData={effectLayerPreviewData}
         spectrumStylePreviewData={spectrumStylePreviewData}

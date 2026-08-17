@@ -12,14 +12,13 @@ import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
 interface Props {
   activeLayer: Layer;
   userRole: 'user' | 'admin';
-  aiEffectsEnabled?: boolean;
   commonProps: LayerCommonProps;
   effectLayerPreviewData: EffectLayerPreviewData;
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
 }
 
 export default function EffectLayerPanel({
-  activeLayer, userRole, aiEffectsEnabled = false, commonProps, effectLayerPreviewData, onLayerChange,
+  activeLayer, userRole, commonProps, effectLayerPreviewData, onLayerChange,
 }: Props) {
   const [open, setOpen] = useState(false);
   const effectName = (activeLayer.effect ?? 'waveform') as EffectName;
@@ -40,7 +39,6 @@ export default function EffectLayerPanel({
       {open && (
         <AddVisualLayerModal
           userRole={userRole}
-          aiEffectsEnabled={aiEffectsEnabled}
           current={effectVisualKey(effectName)}
           paletteName={activeLayer.palette ?? 'neon'}
           customPalette={activeLayer.customPalette}

@@ -265,14 +265,13 @@ function LayersSidebar({
               />
             ),
             effect: activeLayer.effect === 'aicustom'
-              ? <AiEffectLayerPanel activeLayer={activeLayer} userRole={userRole} aiEffectsEnabled={aiEffectsEnabled} getAiEffectRuntimeIssue={getAiEffectRuntimeIssue} commonProps={commonProps!} effectLayerPreviewData={effectLayerPreviewData} onLayerChange={onLayerChange} onUploadImage={onUploadAiEffectImage} />
-              : <EffectLayerPanel activeLayer={activeLayer} userRole={userRole} aiEffectsEnabled={aiEffectsEnabled} commonProps={commonProps!} effectLayerPreviewData={effectLayerPreviewData} onLayerChange={onLayerChange} />,
-            spectrum: <SpectrumLayerPanel activeLayer={activeLayer} userRole={userRole} aiEffectsEnabled={aiEffectsEnabled} commonProps={commonProps!} spectrumStylePreviewData={spectrumStylePreviewData} onLayerChange={onLayerChange} />,
+              ? <AiEffectLayerPanel activeLayer={activeLayer} getAiEffectRuntimeIssue={getAiEffectRuntimeIssue} commonProps={commonProps!} onLayerChange={onLayerChange} onUploadImage={onUploadAiEffectImage} />
+              : <EffectLayerPanel activeLayer={activeLayer} userRole={userRole} commonProps={commonProps!} effectLayerPreviewData={effectLayerPreviewData} onLayerChange={onLayerChange} />,
+            spectrum: <SpectrumLayerPanel activeLayer={activeLayer} userRole={userRole} commonProps={commonProps!} spectrumStylePreviewData={spectrumStylePreviewData} onLayerChange={onLayerChange} />,
             '3d': (
               <ThreeDLayerPanel
                 activeLayer={activeLayer}
                 userRole={userRole}
-                aiEffectsEnabled={aiEffectsEnabled}
                 commonProps={commonProps!}
                 threeDEffectPreviewData={threeDEffectPreviewData}
                 onLayerChange={onLayerChange}
