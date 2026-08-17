@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { RotateCcw, Send, X } from 'lucide-react';
 import SidebarSection from '../SidebarSection.js';
+import Loader from '../Loader.js';
 import { useT } from '../../i18n/index.js';
 import { api, ApiError } from '../../api/client.js';
 import type { Layer } from '../../api/client.js';
@@ -46,9 +48,9 @@ function makeLogId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function shortLabel(text: string): string {
+function shortLabel(text: string, max = 60): string {
   const trimmed = text.trim();
-  return trimmed.length > 60 ? `${trimmed.slice(0, 60)}…` : trimmed;
+  return trimmed.length > max ? `${trimmed.slice(0, max)}…` : trimmed;
 }
 
 // The backend can reject a request before it ever produces a candidate to verify — e.g. the
@@ -78,21 +80,24 @@ function reportVerifyOutcome(id: string, result: Awaited<ReturnType<typeof verif
 }
 
 /**
- * Prompt + Generate/Regenerate/Fix UI for the 'aicustom' effect.
+ * Prompt/fix UI for the 'aicustom' effect — a single chat-style input rather than two stacked
+ * forms: once an effect exists, the one input defaults to "fix" (refine what's there); a small
+ * toggle switches it to "start over" (a fresh generate, discarding the old code) for when the
+ * user wants a genuinely different effect rather than an adjustment to this one.
  *
- * All verification happens *before* the user ever sees a result: clicking Generate or Fix runs a
- * loop (up to MAX_VERIFY_ATTEMPTS) that calls the backend, checks the candidate against an
- * isolated sandbox instance (see aiEffectVerify.ts), and only calls `onChange` — i.e. only makes
- * it onto the actual layer, visible on screen — once a candidate has been confirmed to actually
- * run. A failing candidate triggers another attempt (a fresh regenerate if it never even
- * compiled, a targeted fix describing the failure if it compiled but broke) internally, invisibly
- * to the user, who just sees the button stay busy a little longer.
+ * All verification happens *before* the user ever sees a result: sending runs a loop (up to
+ * MAX_VERIFY_ATTEMPTS) that calls the backend, checks the candidate against an isolated sandbox
+ * instance (see aiEffectVerify.ts), and only calls `onChange` — i.e. only makes it onto the actual
+ * layer, visible on screen — once a candidate has been confirmed to actually run. A failing
+ * candidate triggers another attempt (a fresh regenerate if it never even compiled, a targeted fix
+ * describing the failure if it compiled but broke) internally, invisibly to the user, who just
+ * sees the input stay busy a little longer.
  *
  * Deliberately does NOT auto-retry once something is already showing on screen: if an effect the
  * user has already seen work later breaks (e.g. they dragged a parameter to a value that blows
  * the frame budget), the `getRuntimeIssue` poll below only ever surfaces a passive warning — no
  * background LLM calls fire on their own. Automatic fixing only happens as part of an action the
- * user explicitly took (clicking Generate/Fix), never behind their back while they're looking at
+ * user explicitly took (sending a message), never behind their back while they're looking at
  * something that's already there.
  *
  * Busy/error state for the in-flight loop lives in AiGenerationStatusContext, keyed by layer id,
@@ -110,14 +115,19 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
   const currentPrompt = typeof layer.effectParams?.aiPrompt === 'string' ? layer.effectParams.aiPrompt : '';
   const currentSource = typeof layer.effectParams?.aiSource === 'string' ? layer.effectParams.aiSource : '';
   const hasSource = currentSource.length > 0;
-  const [draft, setDraft] = useState(currentPrompt);
-  const [fixInstruction, setFixInstruction] = useState('');
+  const [draft, setDraft] = useState('');
+  // Once an effect exists, the input defaults to "fix" — this forces it back to a fresh generate.
+  // Meaningless (and hidden) until hasSource, so no separate reset-on-apply is needed beyond what
+  // handleGenerate/handleFix already do.
+  const [forceGenerate, setForceGenerate] = useState(false);
   const [runtimeIssue, setRuntimeIssue] = useState<RuntimeIssue | null>(null);
   const [attemptLog, setAttemptLog] = useState<AttemptLogEntry[]>([]);
 
   const sharedStatus = statuses.get(layer.id) ?? null;
   const busy = sharedStatus?.phase === 'busy' ? sharedStatus.action : null;
   const error = sharedStatus?.phase === 'error' ? sharedStatus.message : '';
+  const anyBusy = busy !== null;
+  const mode: 'generate' | 'fix' = !hasSource || forceGenerate ? 'generate' : 'fix';
 
   // Purely passive: reports a problem with whatever's already compiled/showing. Never triggers
   // anything on its own — see the component doc comment above.
@@ -154,9 +164,7 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
     });
   };
 
-  const handleGenerate = async () => {
-    const prompt = draft.trim();
-    if (!prompt) return;
+  const handleGenerate = async (prompt: string) => {
     const label = shortLabel(prompt);
     setLayerStatus(layer.id, { phase: 'busy', action: 'generate', attempt: 1, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
     setAttemptLog([]);
@@ -197,7 +205,8 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
         if (verified.ok) {
           setStatus('applied');
           applyGenerated(prompt, code, paramSchema);
-          setFixInstruction('');
+          setDraft('');
+          setForceGenerate(false);
           setLayerStatus(layer.id, null);
           return;
         }
@@ -217,15 +226,13 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
     }
   };
 
-  const handleFix = async () => {
-    const userInstruction = fixInstruction.trim();
-    if (!userInstruction || !hasSource) return;
+  const handleFix = async (userInstruction: string) => {
     const label = shortLabel(userInstruction);
     setLayerStatus(layer.id, { phase: 'busy', action: 'fix', attempt: 1, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
     setAttemptLog([]);
 
     const groupId = crypto.randomUUID();
-    const prompt = currentPrompt || draft.trim();
+    const prompt = currentPrompt || userInstruction;
     let previousCode = currentSource;
     let instruction = userInstruction;
 
@@ -258,7 +265,7 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
         if (verified.ok) {
           setStatus('applied');
           applyFixed(code, paramSchema);
-          setFixInstruction('');
+          setDraft('');
           setLayerStatus(layer.id, null);
           return;
         }
@@ -277,39 +284,57 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
     }
   };
 
-  const busyGenerate = busy === 'generate';
-  const busyFix = busy === 'fix';
-  const anyBusy = busy !== null;
+  const handleSend = () => {
+    const text = draft.trim();
+    if (!text || anyBusy) return;
+    if (mode === 'generate') void handleGenerate(text);
+    else void handleFix(text);
+  };
 
   return (
     <SidebarSection title={t('aiEffectSectionTitle')}>
-      <textarea
-        rows={3}
-        placeholder={t('aiEffectPromptPlaceholder')}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        className="sb-textarea"
-        disabled={anyBusy}
-      />
-      <button className="btn" disabled={anyBusy || !draft.trim()} onClick={() => void handleGenerate()}>
-        {busyGenerate ? t('aiEffectGenerating') : hasSource ? t('aiEffectRegenerate') : t('aiEffectGenerate')}
-      </button>
-
       {hasSource && (
-        <>
-          <textarea
-            rows={2}
-            placeholder={t('aiEffectFixPlaceholder')}
-            value={fixInstruction}
-            onChange={(e) => setFixInstruction(e.target.value)}
-            className="sb-textarea"
+        <div className="ai-effect-current-prompt">
+          <span className="ai-effect-current-prompt-text" title={mode === 'fix' ? currentPrompt : undefined}>
+            {mode === 'fix' ? shortLabel(currentPrompt) : t('aiEffectStartOverActive')}
+          </span>
+          <button
+            type="button"
+            className="btn-icon"
             disabled={anyBusy}
-          />
-          <button className="btn" disabled={anyBusy || !fixInstruction.trim()} onClick={() => void handleFix()}>
-            {busyFix ? t('aiEffectFixing') : t('aiEffectFix')}
+            title={mode === 'fix' ? t('aiEffectStartOver') : t('aiEffectStartOverCancel')}
+            onClick={() => {
+              if (mode === 'fix') { setForceGenerate(true); setDraft(currentPrompt); }
+              else { setForceGenerate(false); setDraft(''); }
+            }}
+          >
+            {mode === 'fix' ? <RotateCcw size={12} /> : <X size={12} />}
           </button>
-        </>
+        </div>
       )}
+
+      <div className="ai-effect-chat-row">
+        <textarea
+          rows={2}
+          placeholder={mode === 'generate' ? t('aiEffectPromptPlaceholder') : t('aiEffectFixPlaceholder')}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+          }}
+          className="sb-textarea ai-effect-chat-input"
+          disabled={anyBusy}
+        />
+        <button
+          type="button"
+          className="btn-icon ai-effect-send-btn"
+          disabled={anyBusy || !draft.trim()}
+          onClick={handleSend}
+          title={mode === 'generate' ? t('aiEffectGenerate') : t('aiEffectFix')}
+        >
+          {anyBusy ? <Loader compact /> : <Send size={14} />}
+        </button>
+      </div>
 
       {error && <div className="auth-error">{error}</div>}
       {!error && runtimeIssue && (
@@ -319,9 +344,9 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
       {/* Dev-only visibility while this feature is still being built — plain inline styles on
           purpose, so it's obviously a temporary debug widget, not a real designed UI surface to
           remember to clean up separately in a stylesheet. Shows the internal attempts behind the
-          Generate/Fix click that just completed (or is running) — not a standing log. Resets on
-          remount (e.g. switching away and back to this layer) unlike the busy/error state above,
-          which lives in the shared context and survives that. */}
+          message that was just sent (or is being sent) — not a standing log. Resets on remount
+          (e.g. switching away and back to this layer) unlike the busy/error state above, which
+          lives in the shared context and survives that. */}
       {attemptLog.length > 0 && (
         <div style={{ marginTop: 8, padding: 6, border: '1px dashed #888', borderRadius: 4, fontSize: 11, fontFamily: 'monospace' }}>
           <div style={{ fontWeight: 'bold', marginBottom: 4 }}>

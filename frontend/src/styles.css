@@ -3613,6 +3613,45 @@ select:focus {
   box-sizing: border-box;
 }
 
+.ai-effect-current-prompt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ai-effect-current-prompt-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.ai-effect-chat-row {
+  position: relative;
+  width: 100%;
+  /* Reserved space for ai-effect-send-btn, applied here (not as padding on the textarea itself)
+   * so the textarea's own box — and with it, its native scrollbar, which always hugs the
+   * textarea's own right edge regardless of its padding — actually shrinks to sit clear of the
+   * button instead of just having its text indented while the scrollbar still renders underneath. */
+  padding-right: 40px;
+}
+
+.ai-effect-chat-input {
+  /* A resize handle would sit right under the overlaid send button. */
+  resize: none;
+}
+
+.ai-effect-send-btn {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
+}
+
 /* ── Source buttons ── */
 .sb-source-btn {
   flex: 1;
