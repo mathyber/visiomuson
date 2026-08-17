@@ -1,5 +1,8 @@
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { nanoid } from 'nanoid';
+import { and, desc, eq } from 'drizzle-orm';
+import { db } from '../db/client.js';
+import { savedAiEffects } from '../db/schema.js';
 import { authenticate, requireVerifiedEmail, requireAiEffectsAccess } from '../auth/middleware.js';
 import { getAiEffectsSettings } from './settings.js';
 import { openAiProvider, moderateEffectPrompt } from './providers/openai.js';
@@ -15,6 +18,11 @@ const MAX_PREVIOUS_CODE_LENGTH = 8000;
 // Bounds token/cost growth over a long editing session — only the most recent fixes are likely to
 // still matter, and a client sending an oversized array is trivially capped rather than rejected.
 const MAX_PRIOR_INSTRUCTIONS = 8;
+
+const MAX_SAVED_EFFECT_NAME_LENGTH = 80;
+const MAX_SAVED_EFFECT_PARAM_SCHEMA_JSON_LENGTH = 6000;
+// Sanity/abuse guard, not a UX-facing limit — a real personal library is nowhere near this size.
+const MAX_SAVED_EFFECTS_PER_USER = 60;
 
 // Refine shares the same daily quota as generate — same OpenAI cost, same abuse concern.
 const buckets = new Map<string, { count: number; resetAt: number }>();
@@ -135,6 +143,24 @@ interface VerifyOutcomeBody {
   kind?: 'compile' | 'runtime';
 }
 
+interface SaveEffectBody {
+  name?: string;
+  prompt?: string;
+  code?: string;
+  /** Already-sanitized ParamSchema (frontend/src/visualizer/shared/effects/definitions.ts) with
+   * `default` baked to whatever the layer's tuned values were at save time — see
+   * AiEffectPromptSection.tsx. Not re-run through sanitizeParamSchema.ts: that function validates
+   * the LLM's raw generation-time array shape, a different format from this already-keyed object,
+   * and this data is never executed (just redisplayed to its own owner as UI descriptors) — a
+   * plain-object + size check is enough. */
+  paramSchema?: unknown;
+}
+
+function normalizeSavedEffectName(raw: unknown): string {
+  const trimmed = typeof raw === 'string' ? raw.trim() : '';
+  return (trimmed || 'Untitled').slice(0, MAX_SAVED_EFFECT_NAME_LENGTH);
+}
+
 export default async function aiEffectsRoutes(app: FastifyInstance): Promise<void> {
   app.post<{ Body: GenerateBody }>(
     '/generate',
@@ -233,4 +259,108 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       return reply.send({ ok: true });
     },
   );
+
+  // Personal library of AI effects the user chose to keep — see CLAUDE.md. Gated by the same
+  // access flag as generation itself: no point saving/browsing effects for someone who can't
+  // generate any, and it avoids a second allowlist for what's really a downstream feature.
+  app.get(
+    '/saved',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
+    async (request, reply) => {
+      const rows = db
+        .select()
+        .from(savedAiEffects)
+        .where(eq(savedAiEffects.userId, request.userId!))
+        .orderBy(desc(savedAiEffects.createdAt))
+        .all();
+
+      return reply.send({ items: rows.map(toSavedEffectOut) });
+    },
+  );
+
+  app.post<{ Body: SaveEffectBody }>(
+    '/saved',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
+    async (request, reply) => {
+      const userId = request.userId!;
+      const prompt = request.body?.prompt?.trim();
+      const code = request.body?.code;
+      if (!prompt || !code) {
+        return reply.status(400).send({ error: 'prompt and code are required' });
+      }
+      if (code.length > MAX_PREVIOUS_CODE_LENGTH) {
+        return reply.status(400).send({ error: 'code is too large' });
+      }
+      const paramSchema = request.body?.paramSchema;
+      if (typeof paramSchema !== 'object' || paramSchema === null || Array.isArray(paramSchema)) {
+        return reply.status(400).send({ error: 'paramSchema must be an object' });
+      }
+      const paramSchemaJson = JSON.stringify(paramSchema);
+      if (paramSchemaJson.length > MAX_SAVED_EFFECT_PARAM_SCHEMA_JSON_LENGTH) {
+        return reply.status(400).send({ error: 'paramSchema is too large' });
+      }
+
+      const existingCount = db
+        .select({ id: savedAiEffects.id })
+        .from(savedAiEffects)
+        .where(eq(savedAiEffects.userId, userId))
+        .all().length;
+      if (existingCount >= MAX_SAVED_EFFECTS_PER_USER) {
+        return reply.status(400).send({ error: `You can save up to ${MAX_SAVED_EFFECTS_PER_USER} effects` });
+      }
+
+      const id = nanoid();
+      const now = Date.now();
+      db.insert(savedAiEffects)
+        .values({
+          id,
+          userId,
+          name: normalizeSavedEffectName(request.body?.name),
+          prompt: prompt.slice(0, MAX_PROMPT_LENGTH),
+          code,
+          paramSchema: paramSchemaJson,
+          createdAt: now,
+        })
+        .run();
+
+      const created = db.select().from(savedAiEffects).where(eq(savedAiEffects.id, id)).get()!;
+      return reply.status(201).send(toSavedEffectOut(created));
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>(
+    '/saved/:id',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
+    async (request, reply) => {
+      const userId = request.userId!;
+      const existing = db
+        .select({ id: savedAiEffects.id })
+        .from(savedAiEffects)
+        .where(and(eq(savedAiEffects.id, request.params.id), eq(savedAiEffects.userId, userId)))
+        .get();
+      if (!existing) return reply.status(404).send({ error: 'Saved effect not found' });
+
+      db.delete(savedAiEffects).where(eq(savedAiEffects.id, existing.id)).run();
+      return reply.send({ ok: true });
+    },
+  );
+}
+
+type SavedAiEffectRow = typeof savedAiEffects.$inferSelect;
+
+function toSavedEffectOut(row: SavedAiEffectRow) {
+  let paramSchema: unknown = {};
+  try {
+    paramSchema = JSON.parse(row.paramSchema);
+  } catch {
+    paramSchema = {};
+  }
+  return {
+    id: row.id,
+    name: row.name,
+    prompt: row.prompt,
+    code: row.code,
+    paramSchema,
+    createdAt: row.createdAt,
+  };
 }

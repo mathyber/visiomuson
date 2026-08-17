@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { Trash2, X } from 'lucide-react';
 import { getPalette } from '../visualizer/palettes.js';
 import type { Bias } from './Sidebar.js';
 import VisualPickerPreviewCanvas, { type PreviewRenderer } from './VisualPickerPreviewCanvas.js';
@@ -23,6 +23,8 @@ function PickerCard<T extends string>({
   createRenderer,
   sensitivity,
   initialDelayMs,
+  onDelete,
+  deleteTitle,
 }: {
   item: T;
   palette: string[];
@@ -33,6 +35,8 @@ function PickerCard<T extends string>({
   createRenderer: (item: T) => PreviewRenderer;
   sensitivity?: number;
   initialDelayMs: number;
+  onDelete?: () => void;
+  deleteTitle?: string;
 }) {
   const [hovered, setHovered] = useState(false);
   const hoverTimeoutRef = useRef<number>(0);
@@ -58,9 +62,12 @@ function PickerCard<T extends string>({
   };
 
   return (
-    <button
+    <div
       className={`effect-card${selected ? ' effect-card--selected' : ''}`}
+      role="button"
+      tabIndex={0}
       onClick={onClick}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); } }}
       title={label}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
@@ -80,7 +87,17 @@ function PickerCard<T extends string>({
         className="effect-card-canvas"
       />
       <span className="effect-card-label">{label}</span>
-    </button>
+      {onDelete && (
+        <button
+          type="button"
+          className="effect-card-delete"
+          title={deleteTitle}
+          onClick={(e) => { e.stopPropagation(); onDelete(); }}
+        >
+          <Trash2 size={12} />
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -103,6 +120,11 @@ interface Props<T extends string> {
   getCategory?: (item: T) => string | undefined;
   categoryOrder?: string[];
   categoryLabel?: (key: string) => string;
+  /** When both are provided, deletable items (e.g. a user's own saved effects) get a small trash
+   * icon overlaid on the card instead of every item being purely a selection target. */
+  isDeletableItem?: (item: T) => boolean;
+  onDeleteItem?: (item: T) => void;
+  deleteTitle?: string;
 }
 
 export default function VisualPickerModal<T extends string>({
@@ -122,6 +144,9 @@ export default function VisualPickerModal<T extends string>({
   getCategory,
   categoryOrder,
   categoryLabel,
+  isDeletableItem,
+  onDeleteItem,
+  deleteTitle,
 }: Props<T>) {
   const palette = useMemo(
     () => paletteName === 'custom' && customPalette?.length ? customPalette : getPalette(paletteName),
@@ -177,6 +202,8 @@ export default function VisualPickerModal<T extends string>({
         onClick={() => { onSelect(item); onClose(); }}
         sensitivity={typeof sensitivity === 'function' ? sensitivity(item) : sensitivity}
         initialDelayMs={Math.min(index * 12, 240)}
+        onDelete={isDeletableItem?.(item) ? () => onDeleteItem?.(item) : undefined}
+        deleteTitle={deleteTitle}
       />
     );
   });

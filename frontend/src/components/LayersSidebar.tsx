@@ -3,7 +3,7 @@ import { getPalette, DEFAULT_PALETTE } from '../visualizer/palettes.js';
 import { useT } from '../i18n/index.js';
 import type { EffectTransform } from '../visualizer/transform.js';
 import type { SpectrumStylePreviewData } from './SpectrumPickerModal.js';
-import type { Layer } from '../api/client.js';
+import type { Layer, SavedAiEffect } from '../api/client.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import {
   EFFECT_REGISTRY,
@@ -83,6 +83,10 @@ interface Props {
   timelineMode: boolean;
   duration: number;
   onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles' | '3d', variant?: EffectName | SpectrumStyle | ThreeDEffectName) => void;
+  /** Adds a new layer from the personal AI-effects library (CLAUDE.md) — a dedicated callback
+   * rather than folding into onLayerAdd's variant param, since a saved effect carries a full
+   * code+schema payload, not just a static registry name. */
+  onSavedAiEffectLayerAdd?: (effect: SavedAiEffect) => void;
   onLayersRandomize: () => void;
   onLayerTemplateAdd: () => void;
   onLayerRemove: (id: string) => void;
@@ -99,7 +103,7 @@ interface Props {
 function LayersSidebar({
   layers, globalSensitivity, globalSmoothing, crossingDetectors, projectLocked = false, userRole = 'user', aiEffectsEnabled = false, getAiEffectRuntimeIssue, activeLayerId, onLayerSelect,
   timelineMode, duration,
-  onLayerAdd, onLayersRandomize, onLayerTemplateAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder,
+  onLayerAdd, onSavedAiEffectLayerAdd, onLayersRandomize, onLayerTemplateAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder,
   onImageUpload, onUploadAiEffectImage,
 }: Props) {
   const { t, lang } = useT();
@@ -233,6 +237,7 @@ function LayersSidebar({
             : getPalette(layer.palette === 'custom' ? DEFAULT_PALETTE : (layer.palette ?? DEFAULT_PALETTE))}
           timelineMode={timelineMode}
           onLayerAdd={onLayerAdd}
+          onSavedAiEffectLayerAdd={onSavedAiEffectLayerAdd}
           onLayersRandomize={onLayersRandomize}
           onLayerTemplateAdd={onLayerTemplateAdd}
           onLayerSelect={onLayerSelect}
@@ -266,12 +271,13 @@ function LayersSidebar({
             ),
             effect: activeLayer.effect === 'aicustom'
               ? <AiEffectLayerPanel activeLayer={activeLayer} getAiEffectRuntimeIssue={getAiEffectRuntimeIssue} commonProps={commonProps!} onLayerChange={onLayerChange} onUploadImage={onUploadAiEffectImage} />
-              : <EffectLayerPanel activeLayer={activeLayer} userRole={userRole} commonProps={commonProps!} effectLayerPreviewData={effectLayerPreviewData} onLayerChange={onLayerChange} />,
-            spectrum: <SpectrumLayerPanel activeLayer={activeLayer} userRole={userRole} commonProps={commonProps!} spectrumStylePreviewData={spectrumStylePreviewData} onLayerChange={onLayerChange} />,
+              : <EffectLayerPanel activeLayer={activeLayer} userRole={userRole} aiEffectsEnabled={aiEffectsEnabled} commonProps={commonProps!} effectLayerPreviewData={effectLayerPreviewData} onLayerChange={onLayerChange} />,
+            spectrum: <SpectrumLayerPanel activeLayer={activeLayer} userRole={userRole} aiEffectsEnabled={aiEffectsEnabled} commonProps={commonProps!} spectrumStylePreviewData={spectrumStylePreviewData} onLayerChange={onLayerChange} />,
             '3d': (
               <ThreeDLayerPanel
                 activeLayer={activeLayer}
                 userRole={userRole}
+                aiEffectsEnabled={aiEffectsEnabled}
                 commonProps={commonProps!}
                 threeDEffectPreviewData={threeDEffectPreviewData}
                 onLayerChange={onLayerChange}

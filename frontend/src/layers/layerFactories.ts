@@ -1,11 +1,12 @@
-import type { Layer } from '../api/client.js';
+import type { Layer, SavedAiEffect } from '../api/client.js';
 import type { ShapeKind } from '@shared/renderUtils.js';
 import { DEFAULT_TEXT_FRAME } from '@shared/renderUtils.js';
 import { getShapeParamDefaults } from '@shared/shapeSchema.js';
 import { getTextParamDefaults } from '@shared/textSchema.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import { DEFAULT_SPECTRUM_STYLE, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
-import type { EffectName } from '@shared/effects/registry.js';
+import { getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
+import { aiSourceUsesSpectrum } from '@shared/effects/aiSandbox/hostAudioBridge.js';
 import { DEFAULT_THREE_D_EFFECT, getThreeDEffectDefaults, type ThreeDEffectName } from '../visualizer/threeDEffects/registry.js';
 import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
 
@@ -174,5 +175,47 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
     blendMode: 'source-over',
     effect: (variant as EffectName) ?? 'waveform',
     palette: 'neon',
+  };
+}
+
+/** effectParams (+ tuned param values, baked as the schema's defaults at save time — see
+ * AiEffectPromptSection.tsx's bakeParamSchema) for a layer instantiated from the personal AI
+ * effects library (CLAUDE.md). Shared between creating a brand new layer and converting an
+ * existing effect/spectrum/3d layer into one, via the two functions below. */
+function savedAiEffectParams(effect: SavedAiEffect): Record<string, unknown> {
+  const paramValues = Object.fromEntries(Object.entries(effect.paramSchema).map(([key, def]) => [key, def.default]));
+  return {
+    aiSource: effect.code,
+    aiPrompt: effect.prompt,
+    aiParamSchema: effect.paramSchema,
+    aiSavedEffectId: effect.id,
+    aiSavedEffectName: effect.name,
+    ...paramValues,
+  };
+}
+
+export function createSavedAiEffectLayer(effect: SavedAiEffect): Layer {
+  return {
+    id: crypto.randomUUID(),
+    opacity: 1,
+    transform: { ...DEFAULT_TRANSFORM },
+    visible: true,
+    modules: [makeGeneratorModule('effect')],
+    blendMode: 'source-over',
+    effect: 'aicustom',
+    palette: 'neon',
+    effectSpectrumCommon: aiSourceUsesSpectrum(effect.code) ? getEffectSpectrumCommonDefaults('aicustom') : undefined,
+    effectParams: savedAiEffectParams(effect),
+  };
+}
+
+/** Patch for converting an EXISTING effect/spectrum/3d layer in place into a saved AI effect —
+ * used by EffectLayerPanel/SpectrumLayerPanel/ThreeDLayerPanel's "change effect" modal. */
+export function savedAiEffectLayerPatch(effect: SavedAiEffect): Partial<Layer> {
+  return {
+    modules: [makeGeneratorModule('effect')],
+    effect: 'aicustom',
+    effectSpectrumCommon: aiSourceUsesSpectrum(effect.code) ? getEffectSpectrumCommonDefaults('aicustom') : undefined,
+    effectParams: savedAiEffectParams(effect),
   };
 }

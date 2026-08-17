@@ -1,10 +1,14 @@
+import { useEffect, useState } from 'react';
 import type { Layer } from '../../api/client.js';
+import { useT } from '../../i18n/index.js';
 import LayerEditorFrame, { type LayerCommonProps } from './LayerEditorFrame.js';
 import { EffectFontSection, EffectParamsSection, EffectSpectrumCommonSection } from './LayerDynamicSections.js';
 import AiEffectPromptSection from './AiEffectPromptSection.js';
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
 import { aiSourceUsesSpectrum } from '@shared/effects/aiSandbox/hostAudioBridge.js';
 import { aiSourceUsesFont } from '@shared/effects/aiSandbox/hostCtxBridge.js';
+
+const RUNTIME_ISSUE_POLL_MS = 700;
 
 interface Props {
   activeLayer: Layer;
@@ -27,11 +31,37 @@ interface Props {
  * AddVisualLayerModal to switch generator type — an AI-effect layer's "content" is the prompt,
  * not a picker selection, so that entry point was removed here specifically (regenerate via the
  * prompt section instead; delete+recreate to switch away from an AI effect entirely).
+ *
+ * A layer instantiated from the saved-effects library (`effectParams.aiSavedEffectId` set — see
+ * AddVisualLayerModal.tsx) skips AiEffectPromptSection entirely: it was saved because it already
+ * worked the way the user wanted, so there's no prompt/chat "fix" flow to show, only the same
+ * tunable-params sections any other effect gets. Re-authoring it via chat would need a fresh
+ * generation anyway (this class has no getState/setState continuity — see CLAUDE.md), so treating
+ * it as "done" here rather than half-editable avoids a confusing in-between state.
  */
 export default function AiEffectLayerPanel({
   activeLayer, getAiEffectRuntimeIssue, commonProps, onLayerChange, onUploadImage,
 }: Props) {
+  const { t } = useT();
   const aiSource = typeof activeLayer.effectParams?.aiSource === 'string' ? activeLayer.effectParams.aiSource : '';
+  const isSavedLibraryEffect = typeof activeLayer.effectParams?.aiSavedEffectId === 'string';
+
+  // A saved-library layer skips AiEffectPromptSection (see doc comment below), which is otherwise
+  // what surfaces this — poll it here too so a library effect that starts faulting at runtime
+  // (e.g. an extreme parameter drag) still gets an honest on-screen warning instead of silently
+  // going wrong with no indication anywhere in the editor.
+  const [libraryRuntimeIssue, setLibraryRuntimeIssue] = useState<RuntimeIssue | null>(null);
+  useEffect(() => {
+    if (!isSavedLibraryEffect || !getAiEffectRuntimeIssue) {
+      setLibraryRuntimeIssue(null);
+      return;
+    }
+    const poll = () => setLibraryRuntimeIssue(getAiEffectRuntimeIssue(activeLayer.id, 'aicustom'));
+    poll();
+    const id = window.setInterval(poll, RUNTIME_ISSUE_POLL_MS);
+    return () => window.clearInterval(id);
+  }, [isSavedLibraryEffect, getAiEffectRuntimeIssue, activeLayer.id]);
+
   const showSpectrumSection = aiSourceUsesSpectrum(aiSource);
   const showFontSection = aiSourceUsesFont(aiSource);
   const sections: React.ReactNode[] = [
@@ -47,7 +77,11 @@ export default function AiEffectLayerPanel({
   // Same placement as TextLayerPanel/ImageLayerPanel's `specific`: what the layer's own content
   // actually IS (here: the prompt/generated effect) sits right under the header, not folded into
   // the generic collapsible sections below.
-  const specific = (
+  const specific = isSavedLibraryEffect ? (
+    libraryRuntimeIssue ? (
+      <div className="auth-error">{t('aiEffectRuntimeIssuePrefix')}: {libraryRuntimeIssue.message}</div>
+    ) : null
+  ) : (
     <AiEffectPromptSection
       key={`ai-effect-prompt-${activeLayer.id}`}
       layer={activeLayer}

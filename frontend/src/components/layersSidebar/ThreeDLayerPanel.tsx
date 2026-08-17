@@ -14,16 +14,18 @@ import {
 import { effectUsesSpectrum, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { getSpectrumDefaults, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
+import { savedAiEffectLayerPatch } from '../../layers/layerFactories.js';
 
 interface Props {
   activeLayer: Layer;
   userRole: 'user' | 'admin';
+  aiEffectsEnabled?: boolean;
   commonProps: LayerCommonProps;
   threeDEffectPreviewData: ThreeDEffectPreviewData;
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
 }
 
-export default function ThreeDLayerPanel({ activeLayer, userRole, commonProps, threeDEffectPreviewData, onLayerChange }: Props) {
+export default function ThreeDLayerPanel({ activeLayer, userRole, aiEffectsEnabled, commonProps, threeDEffectPreviewData, onLayerChange }: Props) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
   const effectName = (activeLayer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName;
@@ -48,6 +50,7 @@ export default function ThreeDLayerPanel({ activeLayer, userRole, commonProps, t
       {open && (
         <AddVisualLayerModal
           userRole={userRole}
+          aiEffectsEnabled={aiEffectsEnabled}
           current={threeDVisualKey(effectName)}
           paletteName={activeLayer.palette ?? 'neon'}
           customPalette={activeLayer.customPalette}
@@ -71,6 +74,7 @@ export default function ThreeDLayerPanel({ activeLayer, userRole, commonProps, t
             threeDEffect: name,
             threeDParams: getThreeDEffectDefaults(name),
           })}
+          onSelectSavedEffect={(effect) => onLayerChange(activeLayer.id, savedAiEffectLayerPatch(effect))}
           onClose={() => setOpen(false)}
         />
       )}

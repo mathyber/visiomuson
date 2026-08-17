@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Captions, Copy, Dices, Eye, EyeOff, ImagePlus, Layers, Pentagon, Sparkle, Type, Wand2, X } from 'lucide-react';
-import type { Layer } from '../../api/client.js';
+import type { Layer, SavedAiEffect } from '../../api/client.js';
 import type { TranslationKey } from '../../i18n/index.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
@@ -30,6 +30,7 @@ interface Props {
   resolvePalette: (layer: Layer) => string[];
   timelineMode: boolean;
   onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles' | '3d', variant?: EffectName | SpectrumStyle | ThreeDEffectName) => void;
+  onSavedAiEffectLayerAdd?: (effect: SavedAiEffect) => void;
   onLayersRandomize: () => void;
   onLayerTemplateAdd: () => void;
   onLayerSelect?: (id: string) => void;
@@ -57,6 +58,7 @@ export default function LayersListSection({
   resolvePalette,
   timelineMode,
   onLayerAdd,
+  onSavedAiEffectLayerAdd,
   onLayersRandomize,
   onLayerTemplateAdd,
   onLayerSelect,
@@ -194,6 +196,7 @@ export default function LayersListSection({
     {addVisualOpen && (
       <AddVisualLayerModal
         userRole={userRole}
+        aiEffectsEnabled={aiEffectsEnabled}
         paletteName="neon"
         effectLayerPreviewData={effectLayerPreviewData}
         spectrumStylePreviewData={spectrumStylePreviewData}
@@ -201,6 +204,7 @@ export default function LayersListSection({
         onSelectEffect={(name) => { markAddPending(); onLayerAdd('effect', name); setAddVisualOpen(false); }}
         onSelectSpectrum={(style) => { markAddPending(); onLayerAdd('spectrum', style); setAddVisualOpen(false); }}
         onSelect3d={(name) => { markAddPending(); onLayerAdd('3d', name); setAddVisualOpen(false); }}
+        onSelectSavedEffect={(effect) => { markAddPending(); onSavedAiEffectLayerAdd?.(effect); setAddVisualOpen(false); }}
         onClose={() => setAddVisualOpen(false)}
       />
     )}

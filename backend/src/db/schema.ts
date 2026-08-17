@@ -42,6 +42,18 @@ export const aiEffectGenerations = sqliteTable('ai_effect_generations', {
   verifyKind: text('verify_kind', { enum: ['compile', 'runtime'] }),
 });
 
+export const savedAiEffects = sqliteTable('saved_ai_effects', {
+  id: text('id').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id),
+  name: text('name').notNull().default('Untitled'),
+  prompt: text('prompt').notNull(),
+  code: text('code').notNull(),
+  paramSchema: text('param_schema').notNull().default('{}'),
+  createdAt: integer('created_at').notNull(),
+});
+
 export const userAudioAssets = sqliteTable('user_audio_assets', {
   id: text('id').primaryKey(),
   userId: text('user_id')

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { RotateCcw, Send, X } from 'lucide-react';
+import { RotateCcw, Send, Star, X } from 'lucide-react';
 import SidebarSection from '../SidebarSection.js';
 import Loader from '../Loader.js';
+import Modal from '../Modal.js';
+import { useToast } from '../Toast.js';
 import { useT } from '../../i18n/index.js';
 import { api, ApiError } from '../../api/client.js';
 import type { Layer } from '../../api/client.js';
@@ -9,6 +11,36 @@ import type { ParamSchema } from '@shared/effects/definitions.js';
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
 import { verifyAiEffectCandidate } from './aiEffectVerify.js';
 import { useAiGenerationStatus } from '../AiGenerationStatusContext.js';
+
+const MAX_SAVED_EFFECT_NAME_LENGTH = 80;
+
+/**
+ * Bakes the layer's currently tuned param values into the schema as the new defaults, so reusing
+ * a saved effect elsewhere looks the way it did when the user liked it enough to save — instead of
+ * resetting to whatever the schema's original generation-time defaults were (see CLAUDE.md-style
+ * reasoning in the "save to library" brainstorm this implements: SpectrumPresetExportSection
+ * already bakes a tuned spectrum layer's values the same way). `image` params are the one
+ * exception — a data URL/asset reference is tied to the project it was uploaded into and can't
+ * safely travel to a different one, so those always reset to empty instead.
+ */
+function bakeParamSchema(schema: ParamSchema, values: Record<string, unknown> | undefined): ParamSchema {
+  const out: ParamSchema = {};
+  for (const [key, def] of Object.entries(schema)) {
+    const raw = values?.[key];
+    if (def.type === 'number') {
+      out[key] = { ...def, default: typeof raw === 'number' && Number.isFinite(raw) ? raw : def.default };
+    } else if (def.type === 'boolean') {
+      out[key] = { ...def, default: typeof raw === 'boolean' ? raw : def.default };
+    } else if (def.type === 'color' || def.type === 'text') {
+      out[key] = { ...def, default: typeof raw === 'string' ? raw : def.default };
+    } else if (def.type === 'image') {
+      out[key] = { ...def, default: null };
+    } else {
+      out[key] = def;
+    }
+  }
+  return out;
+}
 
 const RUNTIME_ISSUE_POLL_MS = 700;
 // Bounds real cost (each attempt is a real OpenAI call, on top of the existing per-user daily
@@ -98,6 +130,7 @@ function reportVerifyOutcome(id: string, result: Awaited<ReturnType<typeof verif
  */
 export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange }: Props) {
   const { t } = useT();
+  const { showToast } = useToast();
   const { statuses, setLayerStatus } = useAiGenerationStatus();
   const currentPrompt = typeof layer.effectParams?.aiPrompt === 'string' ? layer.effectParams.aiPrompt : '';
   const currentSource = typeof layer.effectParams?.aiSource === 'string' ? layer.effectParams.aiSource : '';
@@ -114,6 +147,9 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
   // handleGenerate/handleFix already do.
   const [forceGenerate, setForceGenerate] = useState(false);
   const [runtimeIssue, setRuntimeIssue] = useState<RuntimeIssue | null>(null);
+  const [saveModalOpen, setSaveModalOpen] = useState(false);
+  const [saveName, setSaveName] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const sharedStatus = statuses.get(layer.id) ?? null;
   const busy = sharedStatus?.phase === 'busy' ? sharedStatus.action : null;
@@ -264,6 +300,26 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
     else void handleFix(text);
   };
 
+  const confirmSave = async () => {
+    setSaving(true);
+    try {
+      const schema = (layer.effectParams?.aiParamSchema ?? {}) as ParamSchema;
+      const baked = bakeParamSchema(schema, layer.effectParams);
+      await api.aiEffects.savedCreate({
+        name: saveName.trim() || t('aiEffectSavedDefaultName'),
+        prompt: currentPrompt,
+        code: currentSource,
+        paramSchema: baked,
+      });
+      showToast(t('aiEffectSavedSuccess'), 'success');
+      setSaveModalOpen(false);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('aiEffectSaveFailed'), 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <SidebarSection title={t('aiEffectSectionTitle')}>
       {hasSource && (
@@ -271,6 +327,17 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
           <span className="ai-effect-current-prompt-text" title={mode === 'fix' ? currentPrompt : undefined}>
             {mode === 'fix' ? shortLabel(currentPrompt) : t('aiEffectStartOverActive')}
           </span>
+          {mode === 'fix' && (
+            <button
+              type="button"
+              className="btn-icon btn-icon-sm"
+              disabled={anyBusy}
+              title={t('aiEffectSaveToLibrary')}
+              onClick={() => { setSaveName(shortLabel(currentPrompt, MAX_SAVED_EFFECT_NAME_LENGTH)); setSaveModalOpen(true); }}
+            >
+              <Star size={10} />
+            </button>
+          )}
           <button
             type="button"
             className="btn-icon btn-icon-sm"
@@ -312,6 +379,22 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
       {error && <div className="auth-error">{error}</div>}
       {!error && runtimeIssue && (
         <div className="auth-error">{t('aiEffectRuntimeIssuePrefix')}: {runtimeIssue.message}</div>
+      )}
+
+      {saveModalOpen && (
+        <Modal title={t('aiEffectSaveModalTitle')} onClose={() => setSaveModalOpen(false)}>
+          <label className="auth-field-label">{t('aiEffectSaveNameLabel')}</label>
+          <input
+            className="auth-input"
+            value={saveName}
+            onChange={(e) => setSaveName(e.target.value)}
+            maxLength={MAX_SAVED_EFFECT_NAME_LENGTH}
+            autoFocus
+          />
+          <button className="btn-full" disabled={saving || !saveName.trim()} onClick={() => void confirmSave()}>
+            {saving ? <Loader compact /> : t('aiEffectSaveConfirm')}
+          </button>
+        </Modal>
       )}
     </SidebarSection>
   );

@@ -9,16 +9,18 @@ import { DEFAULT_SPECTRUM_STYLE, getSpectrumDefaults, getSpectrumStyleCommonDefa
 import { effectUsesSpectrum, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { getThreeDEffectDefaults } from '../../visualizer/threeDEffects/registry.js';
 import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
+import { savedAiEffectLayerPatch } from '../../layers/layerFactories.js';
 
 interface Props {
   activeLayer: Layer;
   userRole: 'user' | 'admin';
+  aiEffectsEnabled?: boolean;
   commonProps: LayerCommonProps;
   spectrumStylePreviewData: SpectrumStylePreviewData;
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
 }
 
-export default function SpectrumLayerPanel({ activeLayer, userRole, commonProps, spectrumStylePreviewData, onLayerChange }: Props) {
+export default function SpectrumLayerPanel({ activeLayer, userRole, aiEffectsEnabled, commonProps, spectrumStylePreviewData, onLayerChange }: Props) {
   const [open, setOpen] = useState(false);
   const sections: React.ReactNode[] = [
     userRole === 'admin' ? <SpectrumPresetExportSection key="spectrum-preset-export" activeLayer={activeLayer} /> : null,
@@ -36,6 +38,7 @@ export default function SpectrumLayerPanel({ activeLayer, userRole, commonProps,
       {open && (
         <AddVisualLayerModal
           userRole={userRole}
+          aiEffectsEnabled={aiEffectsEnabled}
           current={spectrumVisualKey((activeLayer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle)}
           paletteName={activeLayer.palette ?? 'neon'}
           customPalette={activeLayer.customPalette}
@@ -59,6 +62,7 @@ export default function SpectrumLayerPanel({ activeLayer, userRole, commonProps,
             threeDEffect: name,
             threeDParams: getThreeDEffectDefaults(name),
           })}
+          onSelectSavedEffect={(effect) => onLayerChange(activeLayer.id, savedAiEffectLayerPatch(effect))}
           onClose={() => setOpen(false)}
         />
       )}

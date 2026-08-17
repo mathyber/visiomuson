@@ -77,6 +77,10 @@ export function getLayerDisplayName(
   }
   const effectLabel = (!!layer.effect && effectLayerPreviewData[layer.effect]?.label[lang]) || t('effectLayer');
   if (layer.effect === 'aicustom') {
+    // A layer instantiated from the saved-effects library carries its own library name — prefer
+    // that over the (unshown, per AiEffectLayerPanel.tsx) generation prompt for these.
+    const savedName = typeof layer.effectParams?.aiSavedEffectName === 'string' ? layer.effectParams.aiSavedEffectName.trim() : '';
+    if (savedName) return `${savedName.slice(0, maxTextLength)} — ${effectLabel}`;
     const prompt = typeof layer.effectParams?.aiPrompt === 'string' ? layer.effectParams.aiPrompt.trim() : '';
     if (prompt) return `${prompt.slice(0, maxTextLength)} — ${effectLabel}`;
   }

@@ -8,6 +8,15 @@ import type { ParamSchema } from '@shared/effects/definitions.js';
 
 export type { SubtitleCue, SubtitleWord };
 
+export interface SavedAiEffect {
+  id: string;
+  name: string;
+  prompt: string;
+  code: string;
+  paramSchema: ParamSchema;
+  createdAt: number;
+}
+
 const BASE = '';
 
 // Cookie-based auth is primary; this token is a placeholder for future Bearer flows.
@@ -335,6 +344,11 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(params),
       }),
+    /** Personal library of AI effects the user chose to keep — see CLAUDE.md. */
+    savedList: () => request<{ items: SavedAiEffect[] }>('/api/ai-effects/saved').then(data => data.items),
+    savedCreate: (params: { name: string; prompt: string; code: string; paramSchema: ParamSchema }) =>
+      request<SavedAiEffect>('/api/ai-effects/saved', { method: 'POST', body: JSON.stringify(params) }),
+    savedDelete: (id: string) => request<{ ok: boolean }>(`/api/ai-effects/saved/${id}`, { method: 'DELETE' }),
   },
   projects: {
     list: () => request<ProjectListResponse>(withQuery('/api/projects', { limit: 500, hideLayerTemplateSources: 'true', hideDemoProjects: 'true' })).then(data => data.items),

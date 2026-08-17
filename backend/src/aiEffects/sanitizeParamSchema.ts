@@ -35,6 +35,7 @@ const RESERVED_KEYS = new Set([
   'width', 'height', 'time', 'deltatime', 'font',
   // Internal bookkeeping keys this feature itself uses on the layer.
   'aisource', 'aiprompt', 'aiparamschema', 'aifont', 'aifixhistory',
+  'aisavedeffectid', 'aisavedeffectname',
 ]);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

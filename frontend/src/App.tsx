@@ -16,6 +16,7 @@ import {
   api,
   type Project,
   type Layer,
+  type SavedAiEffect,
   type UserAudioListItem,
   type ProcessorChainFields,
   extractProcessorChainFields,
@@ -43,7 +44,7 @@ import {
   type RecordFps,
   type RecordQuality,
 } from './render/exportOptions.js';
-import { createDefaultSpectrumLayer, createLayerByType, isUntouchedDefaultLayerSet, type LayerKind } from './layers/layerFactories.js';
+import { createDefaultSpectrumLayer, createLayerByType, createSavedAiEffectLayer, isUntouchedDefaultLayerSet, type LayerKind } from './layers/layerFactories.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
@@ -635,6 +636,10 @@ export default function App() {
 
   const handleLayerAdd = useCallback((type: LayerKind = 'effect', variant?: EffectName | SpectrumStyle | ThreeDEffectName) => {
     setLayers(prev => [...prev, createLayerByType(type, variant)]);
+  }, []);
+
+  const handleSavedAiEffectLayerAdd = useCallback((effect: SavedAiEffect) => {
+    setLayers(prev => [...prev, createSavedAiEffectLayer(effect)]);
   }, []);
 
   const lastRandomizedLayersRef = useRef<Layer[] | null>(null);
@@ -1481,6 +1486,11 @@ export default function App() {
     handleLayerAdd(type, variant);
   }, [handleLayerAdd, projectLockedForRecording]);
 
+  const guardedSavedAiEffectLayerAdd = useCallback((effect: SavedAiEffect) => {
+    if (projectLockedForRecording) return;
+    handleSavedAiEffectLayerAdd(effect);
+  }, [handleSavedAiEffectLayerAdd, projectLockedForRecording]);
+
   const guardedLayersRandomize = useCallback(() => {
     if (projectLockedForRecording) return;
     requestLayersRandomize();
@@ -1880,6 +1890,7 @@ export default function App() {
             timelineMode={timelineMode}
             duration={duration}
             onLayerAdd={guardedLayerAdd}
+            onSavedAiEffectLayerAdd={guardedSavedAiEffectLayerAdd}
             onLayersRandomize={guardedLayersRandomize}
             onLayerTemplateAdd={guardedLayerTemplateAdd}
             onLayerRemove={guardedLayerRemove}
