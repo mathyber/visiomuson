@@ -835,26 +835,40 @@ export default function App() {
     });
   }, []);
 
+  // Shared core of "get a real, persisted URL for this file" — used by both real image layers
+  // (below) and AI-effect image params (guardedAiEffectImageUpload). Anonymous users have no
+  // account to own a server-side upload for, so they get an inline data: URL instead, same
+  // fallback both callers already relied on before this was split out.
+  const uploadOrEncodeImage = useCallback(async (file: File): Promise<{ url: string; name: string }> => {
+    if (!user) {
+      const dataUrl = await fileToDataUrl(file);
+      return { url: dataUrl, name: file.name };
+    }
+    const baseSettings = buildProjectSettings();
+    const project = await ensureProjectForSave(currentProject?.name ?? t('untitledProject'), baseSettings);
+    const uploaded = await api.projects.uploadImage(project.id, file);
+    return { url: uploaded.imageUrl, name: uploaded.imageName ?? file.name };
+  }, [user, fileToDataUrl, buildProjectSettings, ensureProjectForSave, currentProject, t]);
+
   const handleImageUpload = useCallback(async (layerId: string, file: File, originalName: string, isAnimatedGif: boolean) => {
     // Merge onto the layer's existing `imageParams` (e.g. a user-set `fit`) rather than replacing
     // it wholesale — `handleLayerChange` only shallow-merges top-level Layer fields. `isAnimatedGif`
     // is written in this SAME patch (not a separate follow-up `onLayerChange` call) so a stale
     // `imageParams` snapshot from before the upload can't clobber the freshly-set `imageDataUrl`.
     const existingParams = layers.find(l => l.id === layerId)?.imageParams;
-    if (!user) {
-      const dataUrl = await fileToDataUrl(file);
-      handleLayerChange(layerId, {
-        imageParams: { ...existingParams, imageDataUrl: dataUrl, imageName: originalName, isAnimatedGif },
-      });
-      return;
-    }
-    const baseSettings = buildProjectSettings();
-    const project = await ensureProjectForSave(currentProject?.name ?? t('untitledProject'), baseSettings);
-    const uploaded = await api.projects.uploadImage(project.id, file);
+    const { url, name } = await uploadOrEncodeImage(file);
     handleLayerChange(layerId, {
-      imageParams: { ...existingParams, imageDataUrl: uploaded.imageUrl, imageName: uploaded.imageName ?? originalName, isAnimatedGif },
+      imageParams: { ...existingParams, imageDataUrl: url, imageName: name || originalName, isAnimatedGif },
     });
-  }, [user, fileToDataUrl, buildProjectSettings, ensureProjectForSave, currentProject, t, handleLayerChange, layers]);
+  }, [uploadOrEncodeImage, handleLayerChange, layers]);
+
+  // AI-effect `type: "image"` params (SchemaParamsPanel.tsx) don't have a fixed `imageParams` slot
+  // to merge onto — the caller just wants a URL back to store under whatever param key the
+  // generated effect declared. Same upload/anon-fallback path as real image layers underneath.
+  const handleAiEffectImageUpload = useCallback(async (file: File): Promise<string> => {
+    const { url } = await uploadOrEncodeImage(file);
+    return url;
+  }, [uploadOrEncodeImage]);
 
   const resolveAudioFile = useCallback(async (): Promise<File | null> => {
     if (loadedFileRef.current) return loadedFileRef.current;
@@ -1502,6 +1516,11 @@ export default function App() {
     await handleImageUpload(layerId, file, originalName, isAnimatedGif);
   }, [handleImageUpload, projectLockedForRecording]);
 
+  const guardedAiEffectImageUpload = useCallback(async (file: File): Promise<string> => {
+    if (projectLockedForRecording) throw new Error('locked');
+    return handleAiEffectImageUpload(file);
+  }, [handleAiEffectImageUpload, projectLockedForRecording]);
+
   const guardedProjectLayerColorChange = useCallback((index: number, newHex: string) => {
     if (projectLockedForRecording) return;
     handleProjectLayerColorChangeByIndex(index, newHex);
@@ -1868,6 +1887,7 @@ export default function App() {
             onLayerChange={guardedLayerChange}
             onLayerReorder={guardedLayerReorder}
             onImageUpload={guardedImageUpload}
+            onUploadAiEffectImage={guardedAiEffectImageUpload}
           />
         </div>
         {isProjectLoading && (

@@ -8,18 +8,23 @@ import type { ParamDef, ParamPrimitive, ParamSchema } from '@shared/effects/defi
 import LabeledToggle from './LabeledToggle.js';
 import { FieldSlider } from './FieldSlider.js';
 import ColorField from './ColorField.js';
+import Loader from './Loader.js';
 
-// Stored inline as a data: URL directly on the layer (no backend upload for v1 — see
-// AiCustomEffect.ts/hostCtxBridge.ts's drawImage support) — capped well below the 100MB real
-// image-layer upload limit so a careless large picture doesn't bloat the project's own JSON.
-const MAX_AI_EFFECT_IMAGE_BYTES = 2 * 1024 * 1024;
+// Matches ImageLayerEditor.tsx's real image-layer upload cap — same backend endpoint, same limit.
+const MAX_AI_EFFECT_IMAGE_BYTES = 100 * 1024 * 1024;
 
-function ImageParamField({ label, value, onChange }: { label: string; value: string | null; onChange: (dataUrl: string | null) => void }) {
+function ImageParamField({ label, value, onChange, onUploadImage }: {
+  label: string;
+  value: string | null;
+  onChange: (url: string | null) => void;
+  onUploadImage?: (file: File) => Promise<string>;
+}) {
   const { t } = useT();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [error, setError] = useState('');
+  const [uploading, setUploading] = useState(false);
 
-  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -28,12 +33,27 @@ function ImageParamField({ label, value, onChange }: { label: string; value: str
       return;
     }
     setError('');
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') onChange(reader.result);
-    };
-    reader.onerror = () => setError(t('aiEffectImageReadFailed'));
-    reader.readAsDataURL(file);
+
+    if (!onUploadImage) {
+      // Defensive fallback only — every real caller (AiEffectLayerPanel) wires onUploadImage up.
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') onChange(reader.result);
+      };
+      reader.onerror = () => setError(t('aiEffectImageReadFailed'));
+      reader.readAsDataURL(file);
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const url = await onUploadImage(file);
+      onChange(url);
+    } catch {
+      setError(t('aiEffectImageReadFailed'));
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
@@ -41,11 +61,11 @@ function ImageParamField({ label, value, onChange }: { label: string; value: str
       <InlineLabeledRow label={label}>
         <div className="sb-inline-field-cluster" style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, justifyContent: 'flex-end' }}>
           {value && <img src={value} alt="" style={{ width: 20, height: 20, objectFit: 'cover', borderRadius: 3, flexShrink: 0 }} />}
-          <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handleFile} />
-          <button type="button" className="btn-icon" onClick={() => fileInputRef.current?.click()} title={t('uploadImage')}>
-            <Upload size={13} />
+          <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => void handleFile(e)} disabled={uploading} />
+          <button type="button" className="btn-icon" onClick={() => fileInputRef.current?.click()} title={t('uploadImage')} disabled={uploading}>
+            {uploading ? <Loader compact /> : <Upload size={13} />}
           </button>
-          {value && (
+          {value && !uploading && (
             <button type="button" className="btn-icon" onClick={() => onChange(null)} title={t('aiEffectImageClear')}>
               <X size={13} />
             </button>
@@ -63,6 +83,8 @@ type Props = {
   current: Record<string, unknown>;
   onChange: (params: Record<string, unknown>) => void;
   resetTitle: string;
+  /** For `type: "image"` params — see ImageParamField above. */
+  onUploadImage?: (file: File) => Promise<string>;
 };
 
 function matchesVisibilityValue(actual: unknown, expected: ParamPrimitive | ParamPrimitive[]): boolean {
@@ -154,7 +176,7 @@ function pruneHiddenParams(schema: ParamSchema, params: Record<string, unknown>)
   return next;
 }
 
-export default function SchemaParamsPanel({ title, schema, current, onChange, resetTitle }: Props) {
+export default function SchemaParamsPanel({ title, schema, current, onChange, resetTitle, onUploadImage }: Props) {
   const { lang } = useT();
   const set = (key: string, value: unknown) => onChange(pruneHiddenParams(schema, { ...current, [key]: value }));
 
@@ -234,6 +256,7 @@ export default function SchemaParamsPanel({ title, schema, current, onChange, re
               label={def.label[lang]}
               value={typeof value === 'string' ? value : null}
               onChange={(nextValue) => set(key, nextValue)}
+              onUploadImage={onUploadImage}
             />
           );
         }

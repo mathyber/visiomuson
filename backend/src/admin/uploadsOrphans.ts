@@ -169,20 +169,29 @@ function collectProjectImageNames(settingsRaw: string | null, imagePrefix: strin
   const layers = (parsed as { layers?: unknown }).layers;
   if (!Array.isArray(layers)) return out;
 
+  const addIfReferenced = (url: unknown) => {
+    if (typeof url !== 'string' || !url) return;
+    const idx = url.indexOf(imagePrefix);
+    if (idx < 0) return;
+    const tail = url.slice(idx + imagePrefix.length);
+    const file = path.basename(tail);
+    if (file) out.add(file);
+  };
+
   for (const layer of layers) {
     if (!layer || typeof layer !== 'object') continue;
     // `imageDataUrl` moved into `imageParams` on the frontend (module-chain migration) — read both
     // so projects saved by an older/newer client build are never mistaken for having no images.
-    const l = layer as { imageDataUrl?: unknown; imageParams?: { imageDataUrl?: unknown } };
-    const url = typeof l.imageParams?.imageDataUrl === 'string'
-      ? String(l.imageParams.imageDataUrl)
-      : typeof l.imageDataUrl === 'string' ? String(l.imageDataUrl) : '';
-    if (!url) continue;
-    const idx = url.indexOf(imagePrefix);
-    if (idx < 0) continue;
-    const tail = url.slice(idx + imagePrefix.length);
-    const file = path.basename(tail);
-    if (file) out.add(file);
+    const l = layer as { imageDataUrl?: unknown; imageParams?: { imageDataUrl?: unknown }; effectParams?: Record<string, unknown> };
+    addIfReferenced(l.imageParams?.imageDataUrl);
+    addIfReferenced(l.imageDataUrl);
+    // AI-effect `type: "image"` params (SchemaParamsPanel.tsx) — an aicustom layer's own generated
+    // schema decides how many of these exist and under what key names, so rather than trying to
+    // read that schema here too, just check every string value on effectParams: anything that
+    // isn't one of this project's own upload URLs is harmlessly ignored by addIfReferenced above.
+    if (l.effectParams && typeof l.effectParams === 'object') {
+      for (const value of Object.values(l.effectParams)) addIfReferenced(value);
+    }
   }
 
   return out;

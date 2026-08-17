@@ -90,13 +90,17 @@ interface Props {
   onLayerChange: (id: string, patch: LayerPatch) => void;
   onLayerReorder: (from: number, to: number) => void;
   onImageUpload: (layerId: string, file: File, originalName: string, isAnimatedGif: boolean) => Promise<void>;
+  /** For AI-effect `type: "image"` params (SchemaParamsPanel.tsx via AiEffectLayerPanel.tsx) —
+   * unlike onImageUpload above, there's no fixed `imageParams` slot to write into, so this just
+   * returns the resulting URL for the caller to store under whatever param key it declared. */
+  onUploadAiEffectImage?: (file: File) => Promise<string>;
 }
 
 function LayersSidebar({
   layers, globalSensitivity, globalSmoothing, crossingDetectors, projectLocked = false, userRole = 'user', aiEffectsEnabled = false, getAiEffectRuntimeIssue, activeLayerId, onLayerSelect,
   timelineMode, duration,
   onLayerAdd, onLayersRandomize, onLayerTemplateAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder,
-  onImageUpload,
+  onImageUpload, onUploadAiEffectImage,
 }: Props) {
   const { t, lang } = useT();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -261,7 +265,7 @@ function LayersSidebar({
               />
             ),
             effect: activeLayer.effect === 'aicustom'
-              ? <AiEffectLayerPanel activeLayer={activeLayer} userRole={userRole} aiEffectsEnabled={aiEffectsEnabled} getAiEffectRuntimeIssue={getAiEffectRuntimeIssue} commonProps={commonProps!} effectLayerPreviewData={effectLayerPreviewData} onLayerChange={onLayerChange} />
+              ? <AiEffectLayerPanel activeLayer={activeLayer} userRole={userRole} aiEffectsEnabled={aiEffectsEnabled} getAiEffectRuntimeIssue={getAiEffectRuntimeIssue} commonProps={commonProps!} effectLayerPreviewData={effectLayerPreviewData} onLayerChange={onLayerChange} onUploadImage={onUploadAiEffectImage} />
               : <EffectLayerPanel activeLayer={activeLayer} userRole={userRole} aiEffectsEnabled={aiEffectsEnabled} commonProps={commonProps!} effectLayerPreviewData={effectLayerPreviewData} onLayerChange={onLayerChange} />,
             spectrum: <SpectrumLayerPanel activeLayer={activeLayer} userRole={userRole} aiEffectsEnabled={aiEffectsEnabled} commonProps={commonProps!} spectrumStylePreviewData={spectrumStylePreviewData} onLayerChange={onLayerChange} />,
             '3d': (

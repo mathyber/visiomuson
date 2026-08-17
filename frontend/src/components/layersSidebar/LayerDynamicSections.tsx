@@ -28,7 +28,13 @@ function readAiParamSchema(value: unknown): ParamSchema | null {
   return value as ParamSchema;
 }
 
-export function EffectParamsSection({ layer, onChange }: { layer: Layer; onChange: (params: Record<string, unknown>) => void }) {
+export function EffectParamsSection({ layer, onChange, onUploadImage }: {
+  layer: Layer;
+  onChange: (params: Record<string, unknown>) => void;
+  /** For `type: "image"` params — only ever relevant/passed for aicustom, since that's the only
+   * effect whose schema can declare one. */
+  onUploadImage?: (file: File) => Promise<string>;
+}) {
   const { t } = useT();
   const effectName = (layer.effect ?? 'waveform') as EffectName;
 
@@ -48,6 +54,7 @@ export function EffectParamsSection({ layer, onChange }: { layer: Layer; onChang
         // and would otherwise get silently dropped by that pruning on every single param edit.
         onChange={(params) => onChange({ ...layer.effectParams, ...params })}
         resetTitle={t('resetTransform')}
+        onUploadImage={onUploadImage}
       />
     );
   }

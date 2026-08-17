@@ -21,6 +21,8 @@ interface Props {
   commonProps: LayerCommonProps;
   effectLayerPreviewData: EffectLayerPreviewData;
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
+  /** For `type: "image"` params — see SchemaParamsPanel.tsx/LayerDynamicSections.tsx. */
+  onUploadImage?: (file: File) => Promise<string>;
 }
 
 /**
@@ -32,7 +34,7 @@ interface Props {
  * "AI-effect as its own generator type?" discussion this was weighed against.
  */
 export default function AiEffectLayerPanel({
-  activeLayer, userRole, aiEffectsEnabled = false, getAiEffectRuntimeIssue, commonProps, effectLayerPreviewData, onLayerChange,
+  activeLayer, userRole, aiEffectsEnabled = false, getAiEffectRuntimeIssue, commonProps, effectLayerPreviewData, onLayerChange, onUploadImage,
 }: Props) {
   const [open, setOpen] = useState(false);
   const aiSource = typeof activeLayer.effectParams?.aiSource === 'string' ? activeLayer.effectParams.aiSource : '';
@@ -45,7 +47,7 @@ export default function AiEffectLayerPanel({
     showFontSection ? (
       <EffectFontSection key="effect-font" layer={activeLayer} onChange={(font) => onLayerChange(activeLayer.id, { effectParams: { ...activeLayer.effectParams, aiFont: font } })} />
     ) : null,
-    <EffectParamsSection key="effect-params" layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })} />,
+    <EffectParamsSection key="effect-params" layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })} onUploadImage={onUploadImage} />,
   ].filter(Boolean) as React.ReactNode[];
 
   // Same placement as TextLayerPanel/ImageLayerPanel's `specific`: what the layer's own content
