@@ -1,4 +1,4 @@
-import type { Layer, SavedAiEffect } from '../api/client.js';
+import type { GlobalAiEffect, Layer, SavedAiEffect } from '../api/client.js';
 import type { ShapeKind } from '@shared/renderUtils.js';
 import { DEFAULT_TEXT_FRAME } from '@shared/renderUtils.js';
 import { getShapeParamDefaults } from '@shared/shapeSchema.js';
@@ -217,5 +217,47 @@ export function savedAiEffectLayerPatch(effect: SavedAiEffect): Partial<Layer> {
     effect: 'aicustom',
     effectSpectrumCommon: aiSourceUsesSpectrum(effect.code) ? getEffectSpectrumCommonDefaults('aicustom') : undefined,
     effectParams: savedAiEffectParams(effect),
+  };
+}
+
+/** Same as savedAiEffectParams, but for an admin-curated GlobalAiEffect (CLAUDE.md) — no `prompt`
+ * to carry (end users never see one was involved) and marked via `aiGlobalEffectId` instead of
+ * `aiSavedEffectId`/`aiSavedEffectName`, so AiEffectLayerPanel/layerPresentation.tsx can tell the
+ * two apart (a global effect's display name is its own, with no "AI effect" branding at all). */
+function globalAiEffectParams(effect: GlobalAiEffect): Record<string, unknown> {
+  const paramValues = Object.fromEntries(Object.entries(effect.paramSchema).map(([key, def]) => [key, def.default]));
+  return {
+    aiSource: effect.code,
+    aiParamSchema: effect.paramSchema,
+    aiGlobalEffectId: effect.id,
+    aiGlobalEffectName: effect.name,
+    ...paramValues,
+  };
+}
+
+export function createGlobalAiEffectLayer(effect: GlobalAiEffect): Layer {
+  return {
+    id: crypto.randomUUID(),
+    opacity: 1,
+    transform: { ...DEFAULT_TRANSFORM },
+    visible: true,
+    modules: [makeGeneratorModule('effect')],
+    blendMode: 'source-over',
+    effect: 'aicustom',
+    palette: 'neon',
+    effectSpectrumCommon: aiSourceUsesSpectrum(effect.code) ? getEffectSpectrumCommonDefaults('aicustom') : undefined,
+    effectParams: globalAiEffectParams(effect),
+  };
+}
+
+/** Patch for converting an EXISTING effect/spectrum/3d layer in place into an admin-curated
+ * global AI effect — used by EffectLayerPanel/SpectrumLayerPanel/ThreeDLayerPanel's "change
+ * effect" modal. */
+export function globalAiEffectLayerPatch(effect: GlobalAiEffect): Partial<Layer> {
+  return {
+    modules: [makeGeneratorModule('effect')],
+    effect: 'aicustom',
+    effectSpectrumCommon: aiSourceUsesSpectrum(effect.code) ? getEffectSpectrumCommonDefaults('aicustom') : undefined,
+    effectParams: globalAiEffectParams(effect),
   };
 }

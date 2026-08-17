@@ -2,8 +2,8 @@ import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { nanoid } from 'nanoid';
 import { and, desc, eq } from 'drizzle-orm';
 import { db } from '../db/client.js';
-import { savedAiEffects } from '../db/schema.js';
-import { authenticate, requireVerifiedEmail, requireAiEffectsAccess } from '../auth/middleware.js';
+import { globalAiEffects, savedAiEffects } from '../db/schema.js';
+import { authenticate, optionalAuth, requireAdmin, requireVerifiedEmail, requireAiEffectsAccess } from '../auth/middleware.js';
 import { getAiEffectsSettings } from './settings.js';
 import { openAiProvider, moderateEffectPrompt } from './providers/openai.js';
 import { validateGeneratedCode } from './validateGeneratedCode.js';
@@ -23,6 +23,12 @@ const MAX_SAVED_EFFECT_NAME_LENGTH = 80;
 const MAX_SAVED_EFFECT_PARAM_SCHEMA_JSON_LENGTH = 6000;
 // Sanity/abuse guard, not a UX-facing limit — a real personal library is nowhere near this size.
 const MAX_SAVED_EFFECTS_PER_USER = 60;
+
+const MAX_GLOBAL_EFFECT_ICON_LENGTH = 8;
+// Backend never imports frontend `shared/` code (see CLAUDE.md) — kept in sync by hand with
+// frontend/src/visualizer/shared/effects/definitions.ts's EffectCategory union, same as
+// sanitizeParamSchema.ts already does for ParamDef.
+const EFFECT_CATEGORIES = new Set(['spectrum', 'geometry', 'particles', 'light', 'beat', 'perspective', 'overlay']);
 
 // Refine shares the same daily quota as generate — same OpenAI cost, same abuse concern.
 const buckets = new Map<string, { count: number; resetAt: number }>();
@@ -153,6 +159,14 @@ interface SaveEffectBody {
    * the LLM's raw generation-time array shape, a different format from this already-keyed object,
    * and this data is never executed (just redisplayed to its own owner as UI descriptors) — a
    * plain-object + size check is enough. */
+  paramSchema?: unknown;
+}
+
+interface SaveGlobalEffectBody {
+  name?: string;
+  category?: string;
+  icon?: string;
+  code?: string;
   paramSchema?: unknown;
 }
 
@@ -344,6 +358,79 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       return reply.send({ ok: true });
     },
   );
+
+  // Admin-curated AI effects visible to every user as if they were regular hand-written effects
+  // (see CLAUDE.md) — analogous to layer templates: public read (optionalAuth, no ai-effects
+  // allowlist gate), admin-only write.
+  app.get('/global', { preHandler: optionalAuth }, async (_request, reply) => {
+    const rows = db
+      .select()
+      .from(globalAiEffects)
+      .orderBy(desc(globalAiEffects.createdAt))
+      .all();
+    return reply.send({ items: rows.map(toGlobalEffectOut) });
+  });
+
+  app.post<{ Body: SaveGlobalEffectBody }>(
+    '/global',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const userId = request.userId!;
+      const code = request.body?.code;
+      if (!code || code.length > MAX_PREVIOUS_CODE_LENGTH) {
+        return reply.status(400).send({ error: 'code is required and must not exceed the size limit' });
+      }
+      const category = request.body?.category;
+      if (typeof category !== 'string' || !EFFECT_CATEGORIES.has(category)) {
+        return reply.status(400).send({ error: 'category must be a valid effect category' });
+      }
+      const icon = typeof request.body?.icon === 'string' && request.body.icon.trim()
+        ? request.body.icon.trim().slice(0, MAX_GLOBAL_EFFECT_ICON_LENGTH)
+        : '✨';
+      const paramSchema = request.body?.paramSchema;
+      if (typeof paramSchema !== 'object' || paramSchema === null || Array.isArray(paramSchema)) {
+        return reply.status(400).send({ error: 'paramSchema must be an object' });
+      }
+      const paramSchemaJson = JSON.stringify(paramSchema);
+      if (paramSchemaJson.length > MAX_SAVED_EFFECT_PARAM_SCHEMA_JSON_LENGTH) {
+        return reply.status(400).send({ error: 'paramSchema is too large' });
+      }
+
+      const id = nanoid();
+      const now = Date.now();
+      db.insert(globalAiEffects)
+        .values({
+          id,
+          name: normalizeSavedEffectName(request.body?.name),
+          category,
+          icon,
+          code,
+          paramSchema: paramSchemaJson,
+          createdByUserId: userId,
+          createdAt: now,
+        })
+        .run();
+
+      const created = db.select().from(globalAiEffects).where(eq(globalAiEffects.id, id)).get()!;
+      return reply.status(201).send(toGlobalEffectOut(created));
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>(
+    '/global/:id',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const existing = db
+        .select({ id: globalAiEffects.id })
+        .from(globalAiEffects)
+        .where(eq(globalAiEffects.id, request.params.id))
+        .get();
+      if (!existing) return reply.status(404).send({ error: 'Global effect not found' });
+
+      db.delete(globalAiEffects).where(eq(globalAiEffects.id, existing.id)).run();
+      return reply.send({ ok: true });
+    },
+  );
 }
 
 type SavedAiEffectRow = typeof savedAiEffects.$inferSelect;
@@ -359,6 +446,26 @@ function toSavedEffectOut(row: SavedAiEffectRow) {
     id: row.id,
     name: row.name,
     prompt: row.prompt,
+    code: row.code,
+    paramSchema,
+    createdAt: row.createdAt,
+  };
+}
+
+type GlobalAiEffectRow = typeof globalAiEffects.$inferSelect;
+
+function toGlobalEffectOut(row: GlobalAiEffectRow) {
+  let paramSchema: unknown = {};
+  try {
+    paramSchema = JSON.parse(row.paramSchema);
+  } catch {
+    paramSchema = {};
+  }
+  return {
+    id: row.id,
+    name: row.name,
+    category: row.category,
+    icon: row.icon,
     code: row.code,
     paramSchema,
     createdAt: row.createdAt,

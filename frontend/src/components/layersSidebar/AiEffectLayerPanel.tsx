@@ -12,6 +12,8 @@ const RUNTIME_ISSUE_POLL_MS = 700;
 
 interface Props {
   activeLayer: Layer;
+  /** Gates the "save as a global effect" option in AiEffectPromptSection.tsx (CLAUDE.md). */
+  userRole?: 'user' | 'admin';
   getAiEffectRuntimeIssue?: (layerId: string, effectName: string) => RuntimeIssue | null;
   commonProps: LayerCommonProps;
   onLayerChange: (id: string, patch: Partial<Layer>) => void;
@@ -32,35 +34,38 @@ interface Props {
  * not a picker selection, so that entry point was removed here specifically (regenerate via the
  * prompt section instead; delete+recreate to switch away from an AI effect entirely).
  *
- * A layer instantiated from the saved-effects library (`effectParams.aiSavedEffectId` set — see
- * AddVisualLayerModal.tsx) skips AiEffectPromptSection entirely: it was saved because it already
- * worked the way the user wanted, so there's no prompt/chat "fix" flow to show, only the same
- * tunable-params sections any other effect gets. Re-authoring it via chat would need a fresh
- * generation anyway (this class has no getState/setState continuity — see CLAUDE.md), so treating
- * it as "done" here rather than half-editable avoids a confusing in-between state.
+ * A layer instantiated from the saved-effects library (`effectParams.aiSavedEffectId`) or from an
+ * admin-curated global effect (`effectParams.aiGlobalEffectId` — see AddVisualLayerModal.tsx)
+ * skips AiEffectPromptSection entirely: it was saved because it already worked the way its author
+ * wanted, so there's no prompt/chat "fix" flow to show — a global effect's end user shouldn't even
+ * be able to tell it was AI-generated — only the same tunable-params sections any other effect
+ * gets. Re-authoring it via chat would need a fresh generation anyway (this class has no
+ * getState/setState continuity — see CLAUDE.md), so treating it as "done" here rather than
+ * half-editable avoids a confusing in-between state.
  */
 export default function AiEffectLayerPanel({
-  activeLayer, getAiEffectRuntimeIssue, commonProps, onLayerChange, onUploadImage,
+  activeLayer, userRole, getAiEffectRuntimeIssue, commonProps, onLayerChange, onUploadImage,
 }: Props) {
   const { t } = useT();
   const aiSource = typeof activeLayer.effectParams?.aiSource === 'string' ? activeLayer.effectParams.aiSource : '';
-  const isSavedLibraryEffect = typeof activeLayer.effectParams?.aiSavedEffectId === 'string';
+  const isFinishedAiEffect = typeof activeLayer.effectParams?.aiSavedEffectId === 'string'
+    || typeof activeLayer.effectParams?.aiGlobalEffectId === 'string';
 
-  // A saved-library layer skips AiEffectPromptSection (see doc comment below), which is otherwise
-  // what surfaces this — poll it here too so a library effect that starts faulting at runtime
-  // (e.g. an extreme parameter drag) still gets an honest on-screen warning instead of silently
-  // going wrong with no indication anywhere in the editor.
-  const [libraryRuntimeIssue, setLibraryRuntimeIssue] = useState<RuntimeIssue | null>(null);
+  // A saved-library/global layer skips AiEffectPromptSection (see doc comment below), which is
+  // otherwise what surfaces this — poll it here too so a "finished" effect that starts faulting at
+  // runtime (e.g. an extreme parameter drag) still gets an honest on-screen warning instead of
+  // silently going wrong with no indication anywhere in the editor.
+  const [finishedRuntimeIssue, setFinishedRuntimeIssue] = useState<RuntimeIssue | null>(null);
   useEffect(() => {
-    if (!isSavedLibraryEffect || !getAiEffectRuntimeIssue) {
-      setLibraryRuntimeIssue(null);
+    if (!isFinishedAiEffect || !getAiEffectRuntimeIssue) {
+      setFinishedRuntimeIssue(null);
       return;
     }
-    const poll = () => setLibraryRuntimeIssue(getAiEffectRuntimeIssue(activeLayer.id, 'aicustom'));
+    const poll = () => setFinishedRuntimeIssue(getAiEffectRuntimeIssue(activeLayer.id, 'aicustom'));
     poll();
     const id = window.setInterval(poll, RUNTIME_ISSUE_POLL_MS);
     return () => window.clearInterval(id);
-  }, [isSavedLibraryEffect, getAiEffectRuntimeIssue, activeLayer.id]);
+  }, [isFinishedAiEffect, getAiEffectRuntimeIssue, activeLayer.id]);
 
   const showSpectrumSection = aiSourceUsesSpectrum(aiSource);
   const showFontSection = aiSourceUsesFont(aiSource);
@@ -77,14 +82,15 @@ export default function AiEffectLayerPanel({
   // Same placement as TextLayerPanel/ImageLayerPanel's `specific`: what the layer's own content
   // actually IS (here: the prompt/generated effect) sits right under the header, not folded into
   // the generic collapsible sections below.
-  const specific = isSavedLibraryEffect ? (
-    libraryRuntimeIssue ? (
-      <div className="auth-error">{t('aiEffectRuntimeIssuePrefix')}: {libraryRuntimeIssue.message}</div>
+  const specific = isFinishedAiEffect ? (
+    finishedRuntimeIssue ? (
+      <div className="auth-error">{t('aiEffectRuntimeIssuePrefix')}: {finishedRuntimeIssue.message}</div>
     ) : null
   ) : (
     <AiEffectPromptSection
       key={`ai-effect-prompt-${activeLayer.id}`}
       layer={activeLayer}
+      userRole={userRole}
       getRuntimeIssue={getAiEffectRuntimeIssue ? () => getAiEffectRuntimeIssue(activeLayer.id, 'aicustom') : undefined}
       onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })}
     />

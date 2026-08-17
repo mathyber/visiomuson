@@ -124,7 +124,7 @@ interface Props<T extends string> {
    * icon overlaid on the card instead of every item being purely a selection target. */
   isDeletableItem?: (item: T) => boolean;
   onDeleteItem?: (item: T) => void;
-  deleteTitle?: string;
+  deleteTitle?: string | ((item: T) => string);
 }
 
 export default function VisualPickerModal<T extends string>({
@@ -203,7 +203,7 @@ export default function VisualPickerModal<T extends string>({
         sensitivity={typeof sensitivity === 'function' ? sensitivity(item) : sensitivity}
         initialDelayMs={Math.min(index * 12, 240)}
         onDelete={isDeletableItem?.(item) ? () => onDeleteItem?.(item) : undefined}
-        deleteTitle={deleteTitle}
+        deleteTitle={typeof deleteTitle === 'function' ? deleteTitle(item) : deleteTitle}
       />
     );
   });

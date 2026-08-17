@@ -54,6 +54,17 @@ export const savedAiEffects = sqliteTable('saved_ai_effects', {
   createdAt: integer('created_at').notNull(),
 });
 
+export const globalAiEffects = sqliteTable('global_ai_effects', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().default('Untitled'),
+  category: text('category').notNull(),
+  icon: text('icon').notNull().default('✨'),
+  code: text('code').notNull(),
+  paramSchema: text('param_schema').notNull().default('{}'),
+  createdByUserId: text('created_by_user_id').references(() => users.id),
+  createdAt: integer('created_at').notNull(),
+});
+
 export const userAudioAssets = sqliteTable('user_audio_assets', {
   id: text('id').primaryKey(),
   userId: text('user_id')

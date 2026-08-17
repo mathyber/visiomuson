@@ -16,6 +16,7 @@ import {
   api,
   type Project,
   type Layer,
+  type GlobalAiEffect,
   type SavedAiEffect,
   type UserAudioListItem,
   type ProcessorChainFields,
@@ -44,7 +45,7 @@ import {
   type RecordFps,
   type RecordQuality,
 } from './render/exportOptions.js';
-import { createDefaultSpectrumLayer, createLayerByType, createSavedAiEffectLayer, isUntouchedDefaultLayerSet, type LayerKind } from './layers/layerFactories.js';
+import { createDefaultSpectrumLayer, createGlobalAiEffectLayer, createLayerByType, createSavedAiEffectLayer, isUntouchedDefaultLayerSet, type LayerKind } from './layers/layerFactories.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
@@ -640,6 +641,10 @@ export default function App() {
 
   const handleSavedAiEffectLayerAdd = useCallback((effect: SavedAiEffect) => {
     setLayers(prev => [...prev, createSavedAiEffectLayer(effect)]);
+  }, []);
+
+  const handleGlobalAiEffectLayerAdd = useCallback((effect: GlobalAiEffect) => {
+    setLayers(prev => [...prev, createGlobalAiEffectLayer(effect)]);
   }, []);
 
   const lastRandomizedLayersRef = useRef<Layer[] | null>(null);
@@ -1491,6 +1496,11 @@ export default function App() {
     handleSavedAiEffectLayerAdd(effect);
   }, [handleSavedAiEffectLayerAdd, projectLockedForRecording]);
 
+  const guardedGlobalAiEffectLayerAdd = useCallback((effect: GlobalAiEffect) => {
+    if (projectLockedForRecording) return;
+    handleGlobalAiEffectLayerAdd(effect);
+  }, [handleGlobalAiEffectLayerAdd, projectLockedForRecording]);
+
   const guardedLayersRandomize = useCallback(() => {
     if (projectLockedForRecording) return;
     requestLayersRandomize();
@@ -1891,6 +1901,7 @@ export default function App() {
             duration={duration}
             onLayerAdd={guardedLayerAdd}
             onSavedAiEffectLayerAdd={guardedSavedAiEffectLayerAdd}
+            onGlobalAiEffectLayerAdd={guardedGlobalAiEffectLayerAdd}
             onLayersRandomize={guardedLayersRandomize}
             onLayerTemplateAdd={guardedLayerTemplateAdd}
             onLayerRemove={guardedLayerRemove}

@@ -14,7 +14,7 @@ import {
 import { effectUsesSpectrum, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { getSpectrumDefaults, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
-import { savedAiEffectLayerPatch } from '../../layers/layerFactories.js';
+import { globalAiEffectLayerPatch, savedAiEffectLayerPatch } from '../../layers/layerFactories.js';
 
 interface Props {
   activeLayer: Layer;
@@ -75,6 +75,7 @@ export default function ThreeDLayerPanel({ activeLayer, userRole, aiEffectsEnabl
             threeDParams: getThreeDEffectDefaults(name),
           })}
           onSelectSavedEffect={(effect) => onLayerChange(activeLayer.id, savedAiEffectLayerPatch(effect))}
+          onSelectGlobalEffect={(effect) => onLayerChange(activeLayer.id, globalAiEffectLayerPatch(effect))}
           onClose={() => setOpen(false)}
         />
       )}

@@ -77,6 +77,10 @@ export function getLayerDisplayName(
   }
   const effectLabel = (!!layer.effect && effectLayerPreviewData[layer.effect]?.label[lang]) || t('effectLayer');
   if (layer.effect === 'aicustom') {
+    // An admin-curated global effect (CLAUDE.md) shows just its own name — no "AI effect" branding
+    // at all, since end users aren't meant to be able to tell it was AI-generated.
+    const globalName = typeof layer.effectParams?.aiGlobalEffectName === 'string' ? layer.effectParams.aiGlobalEffectName.trim() : '';
+    if (globalName) return globalName.slice(0, maxTextLength);
     // A layer instantiated from the saved-effects library carries its own library name — prefer
     // that over the (unshown, per AiEffectLayerPanel.tsx) generation prompt for these.
     const savedName = typeof layer.effectParams?.aiSavedEffectName === 'string' ? layer.effectParams.aiSavedEffectName.trim() : '';

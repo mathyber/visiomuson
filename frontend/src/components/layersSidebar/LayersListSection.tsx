@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Captions, Copy, Dices, Eye, EyeOff, ImagePlus, Layers, Pentagon, Sparkle, Type, Wand2, X } from 'lucide-react';
-import type { Layer, SavedAiEffect } from '../../api/client.js';
+import type { GlobalAiEffect, Layer, SavedAiEffect } from '../../api/client.js';
 import type { TranslationKey } from '../../i18n/index.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
@@ -31,6 +31,7 @@ interface Props {
   timelineMode: boolean;
   onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles' | '3d', variant?: EffectName | SpectrumStyle | ThreeDEffectName) => void;
   onSavedAiEffectLayerAdd?: (effect: SavedAiEffect) => void;
+  onGlobalAiEffectLayerAdd?: (effect: GlobalAiEffect) => void;
   onLayersRandomize: () => void;
   onLayerTemplateAdd: () => void;
   onLayerSelect?: (id: string) => void;
@@ -59,6 +60,7 @@ export default function LayersListSection({
   timelineMode,
   onLayerAdd,
   onSavedAiEffectLayerAdd,
+  onGlobalAiEffectLayerAdd,
   onLayersRandomize,
   onLayerTemplateAdd,
   onLayerSelect,
@@ -205,6 +207,7 @@ export default function LayersListSection({
         onSelectSpectrum={(style) => { markAddPending(); onLayerAdd('spectrum', style); setAddVisualOpen(false); }}
         onSelect3d={(name) => { markAddPending(); onLayerAdd('3d', name); setAddVisualOpen(false); }}
         onSelectSavedEffect={(effect) => { markAddPending(); onSavedAiEffectLayerAdd?.(effect); setAddVisualOpen(false); }}
+        onSelectGlobalEffect={(effect) => { markAddPending(); onGlobalAiEffectLayerAdd?.(effect); setAddVisualOpen(false); }}
         onClose={() => setAddVisualOpen(false)}
       />
     )}

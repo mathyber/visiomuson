@@ -9,7 +9,7 @@ import { DEFAULT_SPECTRUM_STYLE, getSpectrumDefaults, getSpectrumStyleCommonDefa
 import { effectUsesSpectrum, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { getThreeDEffectDefaults } from '../../visualizer/threeDEffects/registry.js';
 import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
-import { savedAiEffectLayerPatch } from '../../layers/layerFactories.js';
+import { globalAiEffectLayerPatch, savedAiEffectLayerPatch } from '../../layers/layerFactories.js';
 
 interface Props {
   activeLayer: Layer;
@@ -63,6 +63,7 @@ export default function SpectrumLayerPanel({ activeLayer, userRole, aiEffectsEna
             threeDParams: getThreeDEffectDefaults(name),
           })}
           onSelectSavedEffect={(effect) => onLayerChange(activeLayer.id, savedAiEffectLayerPatch(effect))}
+          onSelectGlobalEffect={(effect) => onLayerChange(activeLayer.id, globalAiEffectLayerPatch(effect))}
           onClose={() => setOpen(false)}
         />
       )}

@@ -4,7 +4,7 @@ import type { SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { ThreeDEffectName } from '../visualizer/threeDEffects/registry.js';
 import type { SpectrumCommonSettings } from '@shared/spectrum/common.js';
 import type { LayerTimeSegment, LayerWarpData, ShapeKind, ShapeLayerData, SubtitleCue, SubtitleWord } from '@shared/renderUtils.js';
-import type { ParamSchema } from '@shared/effects/definitions.js';
+import type { EffectCategory, ParamSchema } from '@shared/effects/definitions.js';
 
 export type { SubtitleCue, SubtitleWord };
 
@@ -12,6 +12,20 @@ export interface SavedAiEffect {
   id: string;
   name: string;
   prompt: string;
+  code: string;
+  paramSchema: ParamSchema;
+  createdAt: number;
+}
+
+/** Admin-curated AI effect visible to every user, indistinguishable from a hand-written effect —
+ * see CLAUDE.md. Unlike SavedAiEffect (a private per-user library entry), this carries the display
+ * metadata (category/icon) a regular effect needs and has no `prompt` — end users never see it was
+ * AI-generated. */
+export interface GlobalAiEffect {
+  id: string;
+  name: string;
+  category: EffectCategory;
+  icon: string;
   code: string;
   paramSchema: ParamSchema;
   createdAt: number;
@@ -349,6 +363,12 @@ export const api = {
     savedCreate: (params: { name: string; prompt: string; code: string; paramSchema: ParamSchema }) =>
       request<SavedAiEffect>('/api/ai-effects/saved', { method: 'POST', body: JSON.stringify(params) }),
     savedDelete: (id: string) => request<{ ok: boolean }>(`/api/ai-effects/saved/${id}`, { method: 'DELETE' }),
+    /** Admin-curated, publicly-visible AI effects — see CLAUDE.md. globalList() needs no auth
+     * (every user sees them, allowlisted or not); create/delete are admin-only server-side. */
+    globalList: () => request<{ items: GlobalAiEffect[] }>('/api/ai-effects/global').then(data => data.items),
+    globalCreate: (params: { name: string; category: EffectCategory; icon: string; code: string; paramSchema: ParamSchema }) =>
+      request<GlobalAiEffect>('/api/ai-effects/global', { method: 'POST', body: JSON.stringify(params) }),
+    globalDelete: (id: string) => request<{ ok: boolean }>(`/api/ai-effects/global/${id}`, { method: 'DELETE' }),
   },
   projects: {
     list: () => request<ProjectListResponse>(withQuery('/api/projects', { limit: 500, hideLayerTemplateSources: 'true', hideDemoProjects: 'true' })).then(data => data.items),

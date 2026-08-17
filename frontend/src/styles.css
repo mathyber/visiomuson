@@ -3675,6 +3675,15 @@ select:focus {
   transform: translateY(-50%);
 }
 
+.ai-effect-save-global-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
 /* "Add AI effect" — same size/shape as the other .sb-section-actions icon buttons, but with a
    soft accent → accent-hover duotone (the same pairing every theme already defines for hover
    glows) so it reads as the standout "magic" option without being a single flat, glaring color. */

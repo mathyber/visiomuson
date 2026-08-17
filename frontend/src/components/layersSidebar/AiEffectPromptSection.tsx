@@ -3,16 +3,20 @@ import { RotateCcw, Send, Star, X } from 'lucide-react';
 import SidebarSection from '../SidebarSection.js';
 import Loader from '../Loader.js';
 import Modal from '../Modal.js';
+import ToggleSwitch from '../ToggleSwitch.js';
 import { useToast } from '../Toast.js';
 import { useT } from '../../i18n/index.js';
 import { api, ApiError } from '../../api/client.js';
 import type { Layer } from '../../api/client.js';
-import type { ParamSchema } from '@shared/effects/definitions.js';
+import type { EffectCategory, ParamSchema } from '@shared/effects/definitions.js';
+import { EFFECT_CATEGORY_LABELS, EFFECT_CATEGORY_ORDER } from '@shared/effects/registry.js';
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
 import { verifyAiEffectCandidate } from './aiEffectVerify.js';
 import { useAiGenerationStatus } from '../AiGenerationStatusContext.js';
 
 const MAX_SAVED_EFFECT_NAME_LENGTH = 80;
+const MAX_GLOBAL_EFFECT_ICON_LENGTH = 8;
+const DEFAULT_GLOBAL_EFFECT_ICON = '✨';
 
 /**
  * Bakes the layer's currently tuned param values into the schema as the new defaults, so reusing
@@ -50,6 +54,8 @@ const MAX_VERIFY_ATTEMPTS = 3;
 
 interface Props {
   layer: Layer;
+  /** Gates the "save as a global effect" option (CLAUDE.md) — admin-only. */
+  userRole?: 'user' | 'admin';
   /** Polls the live preview engine for a reason this layer's compiled effect isn't drawing
    * correctly right now. Purely informational — see the component doc comment for why nothing
    * automatic happens in response to this once the user has already seen the effect running. */
@@ -128,8 +134,8 @@ function reportVerifyOutcome(id: string, result: Awaited<ReturnType<typeof verif
  * same layer later picks its status back up instead of showing a stale "idle" state that would let
  * the user fire a second, overlapping generation for the same layer.
  */
-export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange }: Props) {
-  const { t } = useT();
+export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue, onChange }: Props) {
+  const { t, lang } = useT();
   const { showToast } = useToast();
   const { statuses, setLayerStatus } = useAiGenerationStatus();
   const currentPrompt = typeof layer.effectParams?.aiPrompt === 'string' ? layer.effectParams.aiPrompt : '';
@@ -150,6 +156,12 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
   const [saveModalOpen, setSaveModalOpen] = useState(false);
   const [saveName, setSaveName] = useState('');
   const [saving, setSaving] = useState(false);
+  // Admin-only: saves into global_ai_effects instead of the personal library — visible to every
+  // user, indistinguishable from a hand-written effect (see CLAUDE.md). Reset to false whenever
+  // the modal reopens so a stray previous choice never lingers unnoticed.
+  const [saveGlobal, setSaveGlobal] = useState(false);
+  const [saveCategory, setSaveCategory] = useState<EffectCategory>(EFFECT_CATEGORY_ORDER[0]);
+  const [saveIcon, setSaveIcon] = useState(DEFAULT_GLOBAL_EFFECT_ICON);
 
   const sharedStatus = statuses.get(layer.id) ?? null;
   const busy = sharedStatus?.phase === 'busy' ? sharedStatus.action : null;
@@ -305,12 +317,23 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
     try {
       const schema = (layer.effectParams?.aiParamSchema ?? {}) as ParamSchema;
       const baked = bakeParamSchema(schema, layer.effectParams);
-      await api.aiEffects.savedCreate({
-        name: saveName.trim() || t('aiEffectSavedDefaultName'),
-        prompt: currentPrompt,
-        code: currentSource,
-        paramSchema: baked,
-      });
+      const name = saveName.trim() || t('aiEffectSavedDefaultName');
+      if (saveGlobal) {
+        await api.aiEffects.globalCreate({
+          name,
+          category: saveCategory,
+          icon: saveIcon.trim() || DEFAULT_GLOBAL_EFFECT_ICON,
+          code: currentSource,
+          paramSchema: baked,
+        });
+      } else {
+        await api.aiEffects.savedCreate({
+          name,
+          prompt: currentPrompt,
+          code: currentSource,
+          paramSchema: baked,
+        });
+      }
       showToast(t('aiEffectSavedSuccess'), 'success');
       setSaveModalOpen(false);
     } catch (err) {
@@ -391,6 +414,35 @@ export default function AiEffectPromptSection({ layer, getRuntimeIssue, onChange
             maxLength={MAX_SAVED_EFFECT_NAME_LENGTH}
             autoFocus
           />
+          {userRole === 'admin' && (
+            <>
+              <div className="ai-effect-save-global-row">
+                <ToggleSwitch checked={saveGlobal} onChange={setSaveGlobal} />
+                <span>{t('aiEffectSaveGlobalToggle')}</span>
+              </div>
+              {saveGlobal && (
+                <>
+                  <label className="auth-field-label">{t('aiEffectSaveCategoryLabel')}</label>
+                  <select
+                    className="auth-input"
+                    value={saveCategory}
+                    onChange={(e) => setSaveCategory(e.target.value as EffectCategory)}
+                  >
+                    {EFFECT_CATEGORY_ORDER.map((category) => (
+                      <option key={category} value={category}>{EFFECT_CATEGORY_LABELS[category][lang]}</option>
+                    ))}
+                  </select>
+                  <label className="auth-field-label">{t('aiEffectSaveIconLabel')}</label>
+                  <input
+                    className="auth-input"
+                    value={saveIcon}
+                    onChange={(e) => setSaveIcon(e.target.value)}
+                    maxLength={MAX_GLOBAL_EFFECT_ICON_LENGTH}
+                  />
+                </>
+              )}
+            </>
+          )}
           <button className="btn-full" disabled={saving || !saveName.trim()} onClick={() => void confirmSave()}>
             {saving ? <Loader compact /> : t('aiEffectSaveConfirm')}
           </button>
