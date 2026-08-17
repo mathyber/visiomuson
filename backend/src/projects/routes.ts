@@ -909,27 +909,41 @@ function collectProjectImageFiles(settings: unknown, projectId: string): Set<str
   const layers = (settings as { layers?: unknown }).layers;
   if (!Array.isArray(layers)) return out;
   const prefix = `/api/projects/${projectId}/images/`;
+
+  const addIfReferenced = (url: unknown) => {
+    if (typeof url !== 'string' || !url) return;
+    const idx = url.indexOf(prefix);
+    if (idx < 0) return;
+    const file = basename(url.slice(idx + prefix.length));
+    if (file) out.add(file);
+  };
+
   for (const layer of layers) {
     if (!layer || typeof layer !== 'object') continue;
-    const l = layer as { layerType?: unknown; modules?: { type?: unknown }[]; imageDataUrl?: unknown; imageParams?: { imageDataUrl?: unknown } };
+    const l = layer as {
+      layerType?: unknown;
+      modules?: { type?: unknown }[];
+      imageDataUrl?: unknown;
+      imageParams?: { imageDataUrl?: unknown };
+      effectParams?: Record<string, unknown>;
+    };
     // `layerType` moved into `modules[0].type` (module-chain migration phase 7) — read both so
     // projects saved by an older/newer client build are never mistaken for having no images.
     const generatorType = l.modules?.[0]?.type ?? l.layerType;
-    if (generatorType !== 'image') continue;
-    // `imageDataUrl` moved into `imageParams` on the frontend (module-chain migration) — read both
-    // so projects saved by an older/newer client build are never mistaken for having no images.
-    const url = typeof l.imageParams?.imageDataUrl === 'string'
-      ? l.imageParams.imageDataUrl
-      : typeof l.imageDataUrl === 'string' ? l.imageDataUrl : '';
-    if (url.startsWith(prefix)) {
-      const file = basename(url.slice(prefix.length));
-      if (file) out.add(file);
-    } else {
-      const idx = url.indexOf(prefix);
-      if (idx >= 0) {
-        const file = basename(url.slice(idx + prefix.length));
-        if (file) out.add(file);
-      }
+    if (generatorType === 'image') {
+      // `imageDataUrl` moved into `imageParams` on the frontend (module-chain migration) — read
+      // both so projects saved by an older/newer client build are never mistaken for having none.
+      addIfReferenced(l.imageParams?.imageDataUrl);
+      addIfReferenced(l.imageDataUrl);
+    }
+    // AI-effect `type: "image"` params (SchemaParamsPanel.tsx on the frontend) live on
+    // effectParams under whatever key the generated effect's own schema declared — rather than
+    // reading that schema here too, just check every string value: anything that isn't one of
+    // this project's own upload URLs is harmlessly ignored by addIfReferenced. Without this, an
+    // aicustom layer's uploaded image was invisible to this scan and got deleted on the very next
+    // save — this function runs on every save, not just admin-triggered orphan cleanup.
+    if (l.effectParams && typeof l.effectParams === 'object') {
+      for (const value of Object.values(l.effectParams)) addIfReferenced(value);
     }
   }
   return out;
