@@ -362,13 +362,6 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(params),
       }),
-    /** Experimental AI-storyline pipeline (analysis/storylineGeneration.ts) — turns a whole-track
-     * segmentation into one scene prompt per segment. */
-    storylinePlan: (params: { segments: Array<{ startSec: number; endSec: number; energy: number }>; durationSec: number; mood?: string }) =>
-      request<{ scenes: Array<{ index: number; prompt: string }> }>('/api/ai-effects/storyline-plan', {
-        method: 'POST',
-        body: JSON.stringify(params),
-      }),
     /** Personal library of AI effects the user chose to keep — see CLAUDE.md. */
     savedList: () => request<{ items: SavedAiEffect[] }>('/api/ai-effects/saved').then(data => data.items),
     savedCreate: (params: { name: string; prompt: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec }) =>

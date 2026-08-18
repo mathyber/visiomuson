@@ -52,9 +52,9 @@ export interface GenerateLoopProgress {
 
 /**
  * The generate → verify (→ fix on failure) → retry loop behind AiEffectPromptSection's "Generate"
- * action, extracted so other callers (the AI-storyline pipeline in analysis/storylineGeneration.ts)
- * can run the same logic headlessly, without a live layer or React state. All verification happens
- * before returning — the caller only ever sees a candidate confirmed to actually run.
+ * action, extracted so it can run headlessly (no live layer or React state needed). All
+ * verification happens before returning — the caller only ever sees a candidate confirmed to
+ * actually run.
  */
 export async function generateVerifiedAiEffect(
   prompt: string,
