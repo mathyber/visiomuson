@@ -11,7 +11,7 @@ import {
   getThreeDEffectSchema,
   type ThreeDEffectName,
 } from '../../visualizer/threeDEffects/registry.js';
-import { effectUsesSpectrum, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
+import { effectUsesSpectrum, getEffectDefaults, getEffectSpectrumCommonDefaults, isOnDefaultPalette, type EffectName } from '@shared/effects/registry.js';
 import { getSpectrumDefaults, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
 import { globalAiEffectLayerPatch, savedAiEffectLayerPatch } from '../../layers/layerFactories.js';
@@ -30,6 +30,9 @@ export default function ThreeDLayerPanel({ activeLayer, userRole, aiEffectsEnabl
   const [open, setOpen] = useState(false);
   const effectName = (activeLayer.threeDEffect ?? DEFAULT_THREE_D_EFFECT) as ThreeDEffectName;
   const current = { ...getThreeDEffectDefaults(effectName), ...activeLayer.threeDParams };
+  // 3D effects have no per-effect palette default (Case A scope is effects only — see CLAUDE.md),
+  // so "still on default" here just means "never touched the palette picker at all".
+  const stillOnDefaultPalette = isOnDefaultPalette(undefined, activeLayer.palette, activeLayer.customPalette);
 
   return (
     <>
@@ -54,6 +57,7 @@ export default function ThreeDLayerPanel({ activeLayer, userRole, aiEffectsEnabl
           current={threeDVisualKey(effectName)}
           paletteName={activeLayer.palette ?? 'neon'}
           customPalette={activeLayer.customPalette}
+          layerPaletteIsDefault={stillOnDefaultPalette}
           effectLayerPreviewData={commonProps.effectLayerPreviewData}
           spectrumStylePreviewData={commonProps.spectrumStylePreviewData}
           threeDEffectPreviewData={threeDEffectPreviewData}
@@ -74,8 +78,14 @@ export default function ThreeDLayerPanel({ activeLayer, userRole, aiEffectsEnabl
             threeDEffect: name,
             threeDParams: getThreeDEffectDefaults(name),
           })}
-          onSelectSavedEffect={(effect) => onLayerChange(activeLayer.id, savedAiEffectLayerPatch(effect))}
-          onSelectGlobalEffect={(effect) => onLayerChange(activeLayer.id, globalAiEffectLayerPatch(effect))}
+          onSelectSavedEffect={(effect) => {
+            const { palette, customPalette, ...patch } = savedAiEffectLayerPatch(effect);
+            onLayerChange(activeLayer.id, { ...patch, ...(stillOnDefaultPalette ? { palette, customPalette } : {}) });
+          }}
+          onSelectGlobalEffect={(effect) => {
+            const { palette, customPalette, ...patch } = globalAiEffectLayerPatch(effect);
+            onLayerChange(activeLayer.id, { ...patch, ...(stillOnDefaultPalette ? { palette, customPalette } : {}) });
+          }}
           onClose={() => setOpen(false)}
         />
       )}

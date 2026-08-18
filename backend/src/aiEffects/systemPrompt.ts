@@ -5,7 +5,7 @@
 // If any of these change, update this prompt to match — there is no shared source of truth for v1.
 export const AI_EFFECT_SYSTEM_PROMPT = `You write JavaScript for a single audio-reactive visual effect.
 
-Respond with a single JSON object, no other text: { "code": "...", "params": [...] }
+Respond with a single JSON object, no other text: { "code": "...", "params": [...], "palette": ... }
 
 "code" is a JavaScript string (escape newlines/quotes as JSON requires) containing ONLY the
 definition of a function named "draw" with this exact signature:
@@ -111,6 +111,23 @@ entry: { "key": "camelCaseIdentifier", "label": "Human label", "type": "number"|
 "default": ..., "min": ..., "max": ..., "step": ... } — min/max/step only apply to type "number"
 (step is optional, defaults to a sane value); "default" for type "text" is a plain string (can be
 ""); type "image" needs no "default" at all (omit it) — see below.
+
+"palette" (top-level, alongside "code" and "params") is OPTIONAL: your suggested default color
+scheme for this specific effect. It is applied automatically the first time a layer takes on this
+effect (before the user has picked their own colors) and remembered alongside it for reuse later —
+it does NOT change how "code" itself must behave: draw() must still always draw using whatever
+colors arrive in its own "palette" ARGUMENT at runtime (the user's actual current choice, which can
+differ from what you suggest here) — never hardcode colors into "code" just because you suggested
+one here, and never treat this as a reason to add a color/palette param (still forbidden — see the
+"which colors/palette to use" rule further below, under "params" restrictions).
+
+Give "palette" as either:
+  - the name of whichever of these six built-in palettes best matches this effect's mood: "neon",
+    "ocean", "fire", "forest", "synthwave", "mono"
+  - or an array of 2 to 8 CSS hex color strings (e.g. ["#ff4500", "#ffcc00", "#331100"]) when none
+    of the six fit the effect well and it deserves a bespoke scheme
+Omit "palette" entirely (or use null) if the effect has no strong color identity of its own — it
+then behaves exactly like a hand-written effect with no opinion (defaults to "neon").
 
 Use type "text" for any actual text CONTENT the effect draws with fillText/strokeText that the
 user would plausibly want to change without regenerating — a label, a name, a short message, a

@@ -16,6 +16,7 @@ import { pulseHaloEffectDefinition } from './PulseHaloEffect.js';
 import type { EffectDefinition, EffectCategory, L10n, ParamSchema } from './definitions.js';
 import { crossingGradientMirrorEffectDefinition } from './CrossingGradientMirrorEffect.js';
 import { getSpectrumCommonDefaults, SPECTRUM_COMMON_SCHEMA, type SpectrumCommonSettings } from '../spectrum/common.js';
+import { getPalette, type PaletteName } from '../../palettes.js';
 import { paletteBlinkEffectDefinition } from './PaletteBlinkEffect.js';
 import { randomShapesEffectDefinition } from './RandomShapesEffect.js';
 import { snowEffectDefinition } from './SnowEffect.js';
@@ -199,4 +200,53 @@ export function getEffectSpectrumCommonDefaults(name: EffectName): Required<Spec
 export function getEffectSpectrumCommonSchema(name: EffectName): ParamSchema | undefined {
   if (!effectUsesSpectrum(name)) return undefined;
   return SPECTRUM_COMMON_SCHEMA;
+}
+
+/** What `EffectDefinition.defaultPalette` (and an AI-generated effect's own equivalent suggestion —
+ * see AiEffectPromptSection.tsx/layerFactories.ts) actually stores: either a built-in palette name,
+ * or a bespoke set of hex colors. Generic (not EffectName-keyed) so the same resolution logic
+ * covers both a hand-written effect's static definition and a saved/global AI effect's per-record
+ * suggestion. */
+export type PaletteSpec = PaletteName | string[];
+
+/** `palette`/`customPalette` fields a brand-new layer taking on this spec should start with. Falls
+ * back to the 'neon' named palette when there's no opinion (`undefined`). An array spec becomes
+ * `palette: 'custom'` + that array; `customPalette` is explicitly `undefined` in the named-palette
+ * branch so spreading this into a layer patch clears any leftover custom colors from before (see
+ * EffectLayerPanel.tsx's onSelectEffect/onSelectSavedEffect/onSelectGlobalEffect). */
+export function resolvePaletteSpec(spec: PaletteSpec | undefined): { palette: string; customPalette: string[] | undefined } {
+  if (Array.isArray(spec)) return { palette: 'custom', customPalette: [...spec] };
+  return { palette: spec ?? 'neon', customPalette: undefined };
+}
+
+/** True when `palette`/`customPalette` still exactly match this spec — i.e. the user hasn't
+ * touched the palette picker since the layer took on it. Used to decide whether switching
+ * effects should also swap the palette (see EffectLayerPanel.tsx). */
+export function isOnDefaultPalette(spec: PaletteSpec | undefined, palette: string | undefined, customPalette: string[] | undefined): boolean {
+  if (Array.isArray(spec)) {
+    return palette === 'custom' && !!customPalette
+      && customPalette.length === spec.length
+      && customPalette.every((c, i) => c === spec[i]);
+  }
+  return palette === (spec ?? 'neon') && !customPalette;
+}
+
+/** This spec resolved to actual hex colors — for previews (the picker modal) that need to show
+ * what the default looks like without touching a layer's own fields. */
+export function resolvePaletteColors(spec: PaletteSpec | undefined): string[] {
+  return Array.isArray(spec) ? spec : getPalette(spec ?? 'neon');
+}
+
+export function getEffectDefaultPalettePatch(name: EffectName): { palette: string; customPalette: string[] | undefined } {
+  return resolvePaletteSpec(EFFECT_REGISTRY[name].defaultPalette);
+}
+
+export function isOnEffectDefaultPalette(name: EffectName, palette: string | undefined, customPalette: string[] | undefined): boolean {
+  return isOnDefaultPalette(EFFECT_REGISTRY[name].defaultPalette, palette, customPalette);
+}
+
+/** This effect's default palette resolved to actual hex colors — for previews (the picker modal)
+ * that need to show what the default looks like without touching a layer's own fields. */
+export function getEffectDefaultPaletteColors(name: EffectName): string[] {
+  return resolvePaletteColors(EFFECT_REGISTRY[name].defaultPalette);
 }

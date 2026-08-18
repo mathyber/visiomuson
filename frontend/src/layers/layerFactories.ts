@@ -5,7 +5,7 @@ import { getShapeParamDefaults } from '@shared/shapeSchema.js';
 import { getTextParamDefaults } from '@shared/textSchema.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import { DEFAULT_SPECTRUM_STYLE, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
-import { getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
+import { getEffectDefaultPalettePatch, getEffectSpectrumCommonDefaults, resolvePaletteSpec, type EffectName } from '@shared/effects/registry.js';
 import { aiSourceUsesSpectrum } from '@shared/effects/aiSandbox/hostAudioBridge.js';
 import { DEFAULT_THREE_D_EFFECT, getThreeDEffectDefaults, type ThreeDEffectName } from '../visualizer/threeDEffects/registry.js';
 import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
@@ -169,12 +169,13 @@ export function createLayerByType(type: LayerKind, variant?: EffectName | Spectr
       pulseIntensity: 0.3,
     };
   }
+  const effect = (variant as EffectName) ?? 'waveform';
   return {
     ...base,
     modules: [makeGeneratorModule('effect')],
     blendMode: 'source-over',
-    effect: (variant as EffectName) ?? 'waveform',
-    palette: 'neon',
+    effect,
+    ...getEffectDefaultPalettePatch(effect),
   };
 }
 
@@ -203,18 +204,22 @@ export function createSavedAiEffectLayer(effect: SavedAiEffect): Layer {
     modules: [makeGeneratorModule('effect')],
     blendMode: 'source-over',
     effect: 'aicustom',
-    palette: 'neon',
+    ...resolvePaletteSpec(effect.defaultPalette),
     effectSpectrumCommon: aiSourceUsesSpectrum(effect.code) ? getEffectSpectrumCommonDefaults('aicustom') : undefined,
     effectParams: savedAiEffectParams(effect),
   };
 }
 
 /** Patch for converting an EXISTING effect/spectrum/3d layer in place into a saved AI effect —
- * used by EffectLayerPanel/SpectrumLayerPanel/ThreeDLayerPanel's "change effect" modal. */
+ * used by EffectLayerPanel/SpectrumLayerPanel/ThreeDLayerPanel's "change effect" modal. Always
+ * carries this effect's own palette fields (like getEffectDefaultPalettePatch) — the caller decides
+ * whether to actually apply them, based on whether the layer was still on its previous default (see
+ * EffectLayerPanel.tsx's onSelectSavedEffect). */
 export function savedAiEffectLayerPatch(effect: SavedAiEffect): Partial<Layer> {
   return {
     modules: [makeGeneratorModule('effect')],
     effect: 'aicustom',
+    ...resolvePaletteSpec(effect.defaultPalette),
     effectSpectrumCommon: aiSourceUsesSpectrum(effect.code) ? getEffectSpectrumCommonDefaults('aicustom') : undefined,
     effectParams: savedAiEffectParams(effect),
   };
@@ -244,7 +249,7 @@ export function createGlobalAiEffectLayer(effect: GlobalAiEffect): Layer {
     modules: [makeGeneratorModule('effect')],
     blendMode: 'source-over',
     effect: 'aicustom',
-    palette: 'neon',
+    ...resolvePaletteSpec(effect.defaultPalette),
     effectSpectrumCommon: aiSourceUsesSpectrum(effect.code) ? getEffectSpectrumCommonDefaults('aicustom') : undefined,
     effectParams: globalAiEffectParams(effect),
   };
@@ -252,11 +257,13 @@ export function createGlobalAiEffectLayer(effect: GlobalAiEffect): Layer {
 
 /** Patch for converting an EXISTING effect/spectrum/3d layer in place into an admin-curated
  * global AI effect — used by EffectLayerPanel/SpectrumLayerPanel/ThreeDLayerPanel's "change
- * effect" modal. */
+ * effect" modal. Always carries this effect's own palette fields — see savedAiEffectLayerPatch's
+ * doc comment. */
 export function globalAiEffectLayerPatch(effect: GlobalAiEffect): Partial<Layer> {
   return {
     modules: [makeGeneratorModule('effect')],
     effect: 'aicustom',
+    ...resolvePaletteSpec(effect.defaultPalette),
     effectSpectrumCommon: aiSourceUsesSpectrum(effect.code) ? getEffectSpectrumCommonDefaults('aicustom') : undefined,
     effectParams: globalAiEffectParams(effect),
   };

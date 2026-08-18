@@ -59,8 +59,8 @@ async function callChatCompletionsJson(messages: ChatMessage[]): Promise<Generat
   if (typeof parsed !== 'object' || parsed === null || typeof (parsed as { code?: unknown }).code !== 'string') {
     throw new Error('OpenAI response did not contain a "code" string');
   }
-  const { code, params } = parsed as { code: string; params?: unknown };
-  return { code, rawParams: params };
+  const { code, params, palette } = parsed as { code: string; params?: unknown; palette?: unknown };
+  return { code, rawParams: params, rawPalette: palette };
 }
 
 class OpenAiProvider implements LlmProvider {

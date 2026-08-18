@@ -292,6 +292,7 @@ export const rainEffectDefinition = {
   fullscreen: true,
   audioBias: { bassBoost: 0.9, trebleBoost: 1.2, speed: 1.05 },
   stateful: true,
+  defaultPalette: 'ocean',
   params: {
     dropCount: {
       type: 'number',

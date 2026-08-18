@@ -8,6 +8,7 @@ import { getAiEffectsSettings } from './settings.js';
 import { openAiProvider, moderateEffectPrompt } from './providers/openai.js';
 import { validateGeneratedCode } from './validateGeneratedCode.js';
 import { sanitizeParamSchema, type ParamSchemaOut } from './sanitizeParamSchema.js';
+import { sanitizePalette } from './sanitizePalette.js';
 import { recordGeneration, recordVerifyOutcome, type GenerationKind, type GenerationOutcome } from './generationLog.js';
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -73,7 +74,7 @@ function sanitizePriorInstructions(raw: unknown): string[] {
 }
 
 type GenerationResult =
-  | { ok: true; id: string; code: string; paramSchema: ParamSchemaOut }
+  | { ok: true; id: string; code: string; paramSchema: ParamSchemaOut; palette: string | string[] | undefined }
   | { ok: false; status: number; error: string; reason: Exclude<GenerationOutcome, 'ok'> };
 
 interface LogContext {
@@ -91,7 +92,7 @@ interface LogContext {
 async function moderateGenerateValidate(
   userId: string,
   moderationText: string,
-  generate: () => Promise<{ code: string; rawParams: unknown }>,
+  generate: () => Promise<{ code: string; rawParams: unknown; rawPalette: unknown }>,
   log: FastifyBaseLogger,
   ctx: LogContext,
 ): Promise<GenerationResult> {
@@ -102,7 +103,7 @@ async function moderateGenerateValidate(
     return { ok: false, status: 422, error: 'Prompt was rejected by content moderation', reason: 'moderation_rejected' };
   }
 
-  let generated: { code: string; rawParams: unknown };
+  let generated: { code: string; rawParams: unknown; rawPalette: unknown };
   try {
     generated = await generate();
   } catch (err) {
@@ -120,9 +121,10 @@ async function moderateGenerateValidate(
   }
 
   const paramSchema = sanitizeParamSchema(generated.rawParams);
+  const palette = sanitizePalette(generated.rawPalette);
   log.info({ userId, paramCount: Object.keys(paramSchema).length }, '[ai-effects] Generated effect accepted');
   const id = recordGeneration({ userId, ...ctx, code, paramSchema, outcome: 'ok' });
-  return { ok: true, id, code, paramSchema };
+  return { ok: true, id, code, paramSchema, palette };
 }
 
 interface GenerateBody {
@@ -184,6 +186,10 @@ interface SaveEffectBody {
    * and this data is never executed (just redisplayed to its own owner as UI descriptors) — a
    * plain-object + size check is enough. */
   paramSchema?: unknown;
+  /** The generation-time palette suggestion (AiEffectPromptSection.tsx carries it forward from
+   * /generate or /refine's response) — re-validated here via sanitizePalette.ts, same defensive
+   * posture as everything else in this body. */
+  palette?: unknown;
 }
 
 interface SaveGlobalEffectBody {
@@ -192,6 +198,7 @@ interface SaveGlobalEffectBody {
   icon?: string;
   code?: string;
   paramSchema?: unknown;
+  palette?: unknown;
 }
 
 function normalizeSavedEffectName(raw: unknown): string {
@@ -233,7 +240,7 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         { kind: 'generate', groupId, attemptNumber, prompt, instruction: null },
       );
       if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error, reason: outcome.reason });
-      return reply.send({ id: outcome.id, code: outcome.code, paramSchema: outcome.paramSchema });
+      return reply.send({ id: outcome.id, code: outcome.code, paramSchema: outcome.paramSchema, palette: outcome.palette });
     },
   );
 
@@ -276,7 +283,7 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         { kind: 'refine', groupId, attemptNumber, prompt: originalPrompt, instruction },
       );
       if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error, reason: outcome.reason });
-      return reply.send({ id: outcome.id, code: outcome.code, paramSchema: outcome.paramSchema });
+      return reply.send({ id: outcome.id, code: outcome.code, paramSchema: outcome.paramSchema, palette: outcome.palette });
     },
   );
 
@@ -396,6 +403,8 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         return reply.status(400).send({ error: `You can save up to ${MAX_SAVED_EFFECTS_PER_USER} effects` });
       }
 
+      const palette = sanitizePalette(request.body?.palette);
+
       const id = nanoid();
       const now = Date.now();
       db.insert(savedAiEffects)
@@ -406,6 +415,7 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
           prompt: prompt.slice(0, MAX_PROMPT_LENGTH),
           code,
           paramSchema: paramSchemaJson,
+          defaultPalette: palette !== undefined ? JSON.stringify(palette) : null,
           createdAt: now,
         })
         .run();
@@ -469,6 +479,8 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         return reply.status(400).send({ error: 'paramSchema is too large' });
       }
 
+      const palette = sanitizePalette(request.body?.palette);
+
       const id = nanoid();
       const now = Date.now();
       db.insert(globalAiEffects)
@@ -479,6 +491,7 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
           icon,
           code,
           paramSchema: paramSchemaJson,
+          defaultPalette: palette !== undefined ? JSON.stringify(palette) : null,
           createdByUserId: userId,
           createdAt: now,
         })
@@ -506,6 +519,17 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
   );
 }
 
+/** Re-validates the stored JSON the same way a fresh generation would — cheap, and guards against
+ * the stored shape ever going stale relative to sanitizePalette.ts's rules. */
+function parseStoredPalette(raw: string | null): string | string[] | undefined {
+  if (!raw) return undefined;
+  try {
+    return sanitizePalette(JSON.parse(raw));
+  } catch {
+    return undefined;
+  }
+}
+
 type SavedAiEffectRow = typeof savedAiEffects.$inferSelect;
 
 function toSavedEffectOut(row: SavedAiEffectRow) {
@@ -521,6 +545,7 @@ function toSavedEffectOut(row: SavedAiEffectRow) {
     prompt: row.prompt,
     code: row.code,
     paramSchema,
+    defaultPalette: parseStoredPalette(row.defaultPalette),
     createdAt: row.createdAt,
   };
 }
@@ -541,6 +566,7 @@ function toGlobalEffectOut(row: GlobalAiEffectRow) {
     icon: row.icon,
     code: row.code,
     paramSchema,
+    defaultPalette: parseStoredPalette(row.defaultPalette),
     createdAt: row.createdAt,
   };
 }

@@ -4,7 +4,9 @@ import {
   EFFECT_CATEGORY_LABELS,
   EFFECT_CATEGORY_ORDER,
   getEffectCategory,
+  getEffectDefaultPaletteColors,
   getEffectNamesForRole,
+  resolvePaletteColors,
   type EffectName,
 } from '@shared/effects/registry.js';
 import { createSpectrumRenderer, spectrumStylesForPicker, type SpectrumStyle } from '@shared/spectrum/registry.js';
@@ -89,6 +91,11 @@ interface Props {
   current?: AddVisualKey;
   paletteName: string;
   customPalette?: string[];
+  /** True when the layer being edited hasn't had a palette explicitly picked yet (still on
+   * whatever its current effect's own default is — or there's no layer yet, e.g. adding a brand
+   * new one). While true, effect cards preview in their own default palette instead of the shared
+   * paletteName/customPalette, so browsing effects shows each one at its best. */
+  layerPaletteIsDefault?: boolean;
   effectLayerPreviewData: EffectLayerPreviewData;
   spectrumStylePreviewData: SpectrumStylePreviewData;
   threeDEffectPreviewData: ThreeDEffectPreviewData;
@@ -106,6 +113,7 @@ export default function AddVisualLayerModal({
   current,
   paletteName,
   customPalette,
+  layerPaletteIsDefault = false,
   effectLayerPreviewData,
   spectrumStylePreviewData,
   threeDEffectPreviewData,
@@ -179,6 +187,13 @@ export default function AddVisualLayerModal({
       current={current}
       paletteName={paletteName}
       customPalette={customPalette}
+      getItemPalette={layerPaletteIsDefault ? (item) => {
+        const [kind, name] = parseKey(item);
+        if (kind === 'effect') return getEffectDefaultPaletteColors(name);
+        if (kind === 'saved') return resolvePaletteColors(savedEffects.find((e) => e.id === name)?.defaultPalette);
+        if (kind === 'global') return resolvePaletteColors(globalEffects.find((e) => e.id === name)?.defaultPalette);
+        return undefined;
+      } : undefined}
       items={items}
       onSelect={(item) => {
         const [kind, name] = parseKey(item);

@@ -9,7 +9,7 @@ import { useT } from '../../i18n/index.js';
 import { api } from '../../api/client.js';
 import type { Layer } from '../../api/client.js';
 import type { EffectCategory, ParamSchema } from '@shared/effects/definitions.js';
-import { EFFECT_CATEGORY_LABELS, EFFECT_CATEGORY_ORDER } from '@shared/effects/registry.js';
+import { EFFECT_CATEGORY_LABELS, EFFECT_CATEGORY_ORDER, type PaletteSpec } from '@shared/effects/registry.js';
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
 import { useAiGenerationStatus } from '../AiGenerationStatusContext.js';
 import { verifyAiEffectCandidate } from './aiEffectVerify.js';
@@ -64,6 +64,12 @@ interface Props {
    * automatic happens in response to this once the user has already seen the effect running. */
   getRuntimeIssue?: () => RuntimeIssue | null;
   onChange: (params: Record<string, unknown>) => void;
+  /** Fired once, right after a fresh generation (never a fix — see the doc comment above
+   * applyGenerated), with the AI's own suggested default palette for the effect it just produced.
+   * The caller decides whether to actually apply it (only if the layer's palette is still on
+   * whatever default it already had — see AiEffectLayerPanel.tsx), same gating EffectLayerPanel.tsx
+   * uses when switching between hand-written effects. */
+  onApplyDefaultPalette?: (spec: PaletteSpec) => void;
 }
 
 /** Resolves each schema param's current value: kept from `existing` if that key was already set
@@ -111,7 +117,7 @@ function shortLabel(text: string, max = 60): string {
  * same layer later picks its status back up instead of showing a stale "idle" state that would let
  * the user fire a second, overlapping generation for the same layer.
  */
-export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue, onChange }: Props) {
+export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue, onChange, onApplyDefaultPalette }: Props) {
   const { t, lang } = useT();
   const { showToast } = useToast();
   const { statuses, setLayerStatus } = useAiGenerationStatus();
@@ -162,7 +168,7 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
     return () => window.clearInterval(id);
   }, [hasSource, getRuntimeIssue]);
 
-  const applyGenerated = (prompt: string, code: string, paramSchema: ParamSchema) => {
+  const applyGenerated = (prompt: string, code: string, paramSchema: ParamSchema, palette?: PaletteSpec) => {
     onChange({
       ...layer.effectParams,
       aiSource: code,
@@ -171,16 +177,24 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
       // A fresh generate discards the old effect entirely — any fix history belongs to that old
       // code, not this new one, and would otherwise carry over via the ...layer.effectParams spread.
       aiFixHistory: undefined,
+      aiSuggestedPalette: palette,
       ...valuesFromSchema(paramSchema),
     });
+    // Only on a fresh generate, never a fix (see the prop's doc comment) — this is the moment the
+    // effect is "created", matching how switching to a different hand-written effect also gets to
+    // swap the palette (EffectLayerPanel.tsx's onSelectEffect).
+    if (palette) onApplyDefaultPalette?.(palette);
   };
 
-  const applyFixed = (code: string, paramSchema: ParamSchema, appliedInstruction: string) => {
+  const applyFixed = (code: string, paramSchema: ParamSchema, appliedInstruction: string, palette?: PaletteSpec) => {
     onChange({
       ...layer.effectParams,
       aiSource: code,
       aiParamSchema: paramSchema,
       aiFixHistory: [...fixHistory, appliedInstruction],
+      // A fix that didn't repeat a palette suggestion doesn't mean "no opinion anymore" — keep
+      // whatever was last suggested so "save to library" still carries it.
+      aiSuggestedPalette: palette ?? layer.effectParams?.aiSuggestedPalette,
       ...valuesFromSchema(paramSchema, layer.effectParams),
     });
   };
@@ -190,10 +204,10 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
     setLayerStatus(layer.id, { phase: 'busy', action: 'generate', attempt: 1, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
 
     try {
-      const { code, paramSchema } = await generateVerifiedAiEffect(prompt, layer.id, (p) =>
+      const { code, paramSchema, palette } = await generateVerifiedAiEffect(prompt, layer.id, (p) =>
         setLayerStatus(layer.id, { phase: 'busy', action: 'generate', attempt: p.attempt, maxAttempts: p.maxAttempts, step: p.step, label }),
       );
-      applyGenerated(prompt, code, paramSchema);
+      applyGenerated(prompt, code, paramSchema, palette);
       setDraft('');
       setForceGenerate(false);
       setLayerStatus(layer.id, null);
@@ -218,14 +232,14 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
       for (let attempt = 1; attempt <= MAX_VERIFY_ATTEMPTS; attempt++) {
         setLayerStatus(layer.id, { phase: 'busy', action: 'fix', attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
 
-        let response: { id: string; code: string; paramSchema: ParamSchema };
+        let response: { id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec };
         try {
           response = await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction, priorInstructions: fixHistory }, groupId, attempt);
         } catch (err) {
           if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) continue;
           throw err;
         }
-        const { id: logId, code, paramSchema } = response;
+        const { id: logId, code, paramSchema, palette } = response;
 
         setLayerStatus(layer.id, { phase: 'busy', action: 'fix', attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'verifying', label });
         const verified = await verifyAiEffectCandidate(code, paramSchema, layer.id);
@@ -234,7 +248,7 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
           // Record the user's own original ask, not `instruction` — which may have been rewritten
           // into a retry-recovery message ("Previous attempt still didn't work...") by now if this
           // took more than one attempt. Future fixes should see what was actually requested.
-          applyFixed(code, paramSchema, userInstruction);
+          applyFixed(code, paramSchema, userInstruction, palette);
           setDraft('');
           setLayerStatus(layer.id, null);
           return;
@@ -266,6 +280,10 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
       const schema = (layer.effectParams?.aiParamSchema ?? {}) as ParamSchema;
       const baked = bakeParamSchema(schema, layer.effectParams);
       const name = saveName.trim() || t('aiEffectSavedDefaultName');
+      const suggestedPaletteRaw = layer.effectParams?.aiSuggestedPalette;
+      const palette = typeof suggestedPaletteRaw === 'string' || Array.isArray(suggestedPaletteRaw)
+        ? suggestedPaletteRaw as PaletteSpec
+        : undefined;
       if (saveGlobal) {
         await api.aiEffects.globalCreate({
           name,
@@ -273,6 +291,7 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
           icon: saveIcon.trim() || DEFAULT_GLOBAL_EFFECT_ICON,
           code: currentSource,
           paramSchema: baked,
+          palette,
         });
       } else {
         await api.aiEffects.savedCreate({
@@ -280,6 +299,7 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
           prompt: currentPrompt,
           code: currentSource,
           paramSchema: baked,
+          palette,
         });
       }
       showToast(t('aiEffectSavedSuccess'), 'success');

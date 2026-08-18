@@ -143,6 +143,7 @@ export const filmGrainEffectDefinition = {
   fullscreen: true,
   audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 },
   stateful: true,
+  defaultPalette: 'mono',
   params: {
     intensity: {
       type: 'number',

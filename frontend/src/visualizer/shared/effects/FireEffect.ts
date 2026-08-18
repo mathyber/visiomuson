@@ -239,4 +239,5 @@ export const fireEffectDefinition = {
   category: 'particles',
   audioBias: { bassBoost: 1.4, trebleBoost: 0.3, speed: 1.0 },
   stateful: true,
+  defaultPalette: 'fire',
 } satisfies EffectDefinition;

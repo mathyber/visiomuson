@@ -1,5 +1,6 @@
 import { api, ApiError } from '../../api/client.js';
 import type { ParamSchema } from '@shared/effects/definitions.js';
+import type { PaletteSpec } from '@shared/effects/registry.js';
 import { verifyAiEffectCandidate } from './aiEffectVerify.js';
 
 // Bounds real cost (each attempt is a real OpenAI call, on top of the existing per-user daily
@@ -38,6 +39,8 @@ export class AiEffectGenerationExhaustedError extends Error {}
 export interface GeneratedAiEffect {
   code: string;
   paramSchema: ParamSchema;
+  /** The AI's own suggested default palette for this effect — see AiEffectPromptSection.tsx. */
+  palette?: PaletteSpec;
 }
 
 export type GenerateLoopStep = 'generating' | 'verifying';
@@ -66,7 +69,7 @@ export async function generateVerifiedAiEffect(
   for (let attempt = 1; attempt <= MAX_VERIFY_ATTEMPTS; attempt++) {
     onProgress?.({ attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating' });
 
-    let response: { id: string; code: string; paramSchema: ParamSchema };
+    let response: { id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec };
     try {
       response = action === 'generate'
         ? await api.aiEffects.generate(prompt, groupId, attempt)
@@ -75,12 +78,12 @@ export async function generateVerifiedAiEffect(
       if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) continue;
       throw err;
     }
-    const { id: logId, code, paramSchema } = response;
+    const { id: logId, code, paramSchema, palette } = response;
 
     onProgress?.({ attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'verifying' });
     const verified = await verifyAiEffectCandidate(code, paramSchema, seedKey);
     reportVerifyOutcome(logId, verified);
-    if (verified.ok) return { code, paramSchema };
+    if (verified.ok) return { code, paramSchema, palette };
 
     previousCode = code;
     // A compile failure means the code is fundamentally broken — worth a fresh attempt rather

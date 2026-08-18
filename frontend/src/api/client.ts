@@ -1,5 +1,5 @@
 import type { EffectTransform } from '../visualizer/transform.js';
-import type { EffectName } from '@shared/effects/registry.js';
+import type { EffectName, PaletteSpec } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { ThreeDEffectName } from '../visualizer/threeDEffects/registry.js';
 import type { SpectrumCommonSettings } from '@shared/spectrum/common.js';
@@ -14,6 +14,9 @@ export interface SavedAiEffect {
   prompt: string;
   code: string;
   paramSchema: ParamSchema;
+  /** The AI's own suggested default palette for this effect, if it gave one — see
+   * layerFactories.ts's createSavedAiEffectLayer/savedAiEffectLayerPatch. */
+  defaultPalette?: PaletteSpec;
   createdAt: number;
 }
 
@@ -28,6 +31,7 @@ export interface GlobalAiEffect {
   icon: string;
   code: string;
   paramSchema: ParamSchema;
+  defaultPalette?: PaletteSpec;
   createdAt: number;
 }
 
@@ -344,12 +348,12 @@ export const api = {
   },
   aiEffects: {
     generate: (prompt: string, groupId: string, attemptNumber: number) =>
-      request<{ id: string; code: string; paramSchema: ParamSchema }>('/api/ai-effects/generate', {
+      request<{ id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec }>('/api/ai-effects/generate', {
         method: 'POST',
         body: JSON.stringify({ prompt, groupId, attemptNumber }),
       }),
     refine: (params: { originalPrompt: string; previousCode: string; instruction: string; priorInstructions?: string[] }, groupId: string, attemptNumber: number) =>
-      request<{ id: string; code: string; paramSchema: ParamSchema }>('/api/ai-effects/refine', {
+      request<{ id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec }>('/api/ai-effects/refine', {
         method: 'POST',
         body: JSON.stringify({ ...params, groupId, attemptNumber }),
       }),
@@ -367,13 +371,13 @@ export const api = {
       }),
     /** Personal library of AI effects the user chose to keep — see CLAUDE.md. */
     savedList: () => request<{ items: SavedAiEffect[] }>('/api/ai-effects/saved').then(data => data.items),
-    savedCreate: (params: { name: string; prompt: string; code: string; paramSchema: ParamSchema }) =>
+    savedCreate: (params: { name: string; prompt: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec }) =>
       request<SavedAiEffect>('/api/ai-effects/saved', { method: 'POST', body: JSON.stringify(params) }),
     savedDelete: (id: string) => request<{ ok: boolean }>(`/api/ai-effects/saved/${id}`, { method: 'DELETE' }),
     /** Admin-curated, publicly-visible AI effects — see CLAUDE.md. globalList() needs no auth
      * (every user sees them, allowlisted or not); create/delete are admin-only server-side. */
     globalList: () => request<{ items: GlobalAiEffect[] }>('/api/ai-effects/global').then(data => data.items),
-    globalCreate: (params: { name: string; category: EffectCategory; icon: string; code: string; paramSchema: ParamSchema }) =>
+    globalCreate: (params: { name: string; category: EffectCategory; icon: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec }) =>
       request<GlobalAiEffect>('/api/ai-effects/global', { method: 'POST', body: JSON.stringify(params) }),
     globalDelete: (id: string) => request<{ ok: boolean }>(`/api/ai-effects/global/${id}`, { method: 'DELETE' }),
   },

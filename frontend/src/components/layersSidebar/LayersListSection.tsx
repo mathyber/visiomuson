@@ -200,6 +200,7 @@ export default function LayersListSection({
         userRole={userRole}
         aiEffectsEnabled={aiEffectsEnabled}
         paletteName="neon"
+        layerPaletteIsDefault
         effectLayerPreviewData={effectLayerPreviewData}
         spectrumStylePreviewData={spectrumStylePreviewData}
         threeDEffectPreviewData={threeDEffectPreviewData}

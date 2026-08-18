@@ -125,6 +125,10 @@ interface Props<T extends string> {
   isDeletableItem?: (item: T) => boolean;
   onDeleteItem?: (item: T) => void;
   deleteTitle?: string | ((item: T) => string);
+  /** Per-card palette override — e.g. each effect previewed in its own default colors instead of
+   * the shared one, while the layer hasn't had a palette explicitly picked yet. Falls back to the
+   * shared `palette` (from paletteName/customPalette) wherever it returns undefined. */
+  getItemPalette?: (item: T) => string[] | undefined;
 }
 
 export default function VisualPickerModal<T extends string>({
@@ -147,6 +151,7 @@ export default function VisualPickerModal<T extends string>({
   isDeletableItem,
   onDeleteItem,
   deleteTitle,
+  getItemPalette,
 }: Props<T>) {
   const palette = useMemo(
     () => paletteName === 'custom' && customPalette?.length ? customPalette : getPalette(paletteName),
@@ -194,7 +199,7 @@ export default function VisualPickerModal<T extends string>({
       <PickerCard
         key={item}
         item={item}
-        palette={palette}
+        palette={getItemPalette?.(item) ?? palette}
         selected={item === current}
         label={previewData[item].label[lang]}
         bias={previewData[item].audioBias}

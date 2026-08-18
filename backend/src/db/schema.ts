@@ -51,6 +51,10 @@ export const savedAiEffects = sqliteTable('saved_ai_effects', {
   prompt: text('prompt').notNull(),
   code: text('code').notNull(),
   paramSchema: text('param_schema').notNull().default('{}'),
+  /** JSON-encoded palette suggestion the AI gave this effect at generation time (a built-in
+   * palette name, or an array of hex colors) — see sanitizePalette.ts. Null when it had no
+   * opinion; falls back to 'neon' downstream, same as a hand-written effect without one. */
+  defaultPalette: text('default_palette'),
   createdAt: integer('created_at').notNull(),
 });
 
@@ -61,6 +65,7 @@ export const globalAiEffects = sqliteTable('global_ai_effects', {
   icon: text('icon').notNull().default('✨'),
   code: text('code').notNull(),
   paramSchema: text('param_schema').notNull().default('{}'),
+  defaultPalette: text('default_palette'),
   createdByUserId: text('created_by_user_id').references(() => users.id),
   createdAt: integer('created_at').notNull(),
 });

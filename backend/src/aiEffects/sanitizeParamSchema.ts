@@ -34,7 +34,7 @@ const RESERVED_KEYS = new Set([
   'floorcut', 'power', 'amplitude',
   'width', 'height', 'time', 'deltatime', 'font',
   // Internal bookkeeping keys this feature itself uses on the layer.
-  'aisource', 'aiprompt', 'aiparamschema', 'aifont', 'aifixhistory',
+  'aisource', 'aiprompt', 'aiparamschema', 'aifont', 'aifixhistory', 'aisuggestedpalette',
   'aisavedeffectid', 'aisavedeffectname', 'aiglobaleffectid', 'aiglobaleffectname',
 ]);
 

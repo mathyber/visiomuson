@@ -291,6 +291,7 @@ export const dustScratchesEffectDefinition = {
   fullscreen: true,
   audioBias: { bassBoost: 0.8, trebleBoost: 1.5, speed: 1.1 },
   stateful: true,
+  defaultPalette: 'mono',
   params: {
     density: {
       type: 'number',

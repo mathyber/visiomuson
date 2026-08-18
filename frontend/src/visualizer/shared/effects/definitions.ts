@@ -1,5 +1,6 @@
 import type { SpectrumCommonSettings } from '../spectrum/common.js';
 import type { BaseEffect } from './BaseEffect.js';
+import type { PaletteName } from '../../palettes.js';
 
 export type Bias = { bassBoost: number; trebleBoost: number; speed: number };
 
@@ -37,5 +38,13 @@ export type EffectDefinition = {
   /** Draws edge-to-edge across the whole canvas (vs. a centered/anchored graphic). Used to decide which random layer treatments (crop vs. transform/animation) make sense. */
   fullscreen?: true;
   spectrumCommonDefaults?: SpectrumCommonSettings;
+  /** Palette a newly-created layer of this effect starts with, instead of the global 'neon'
+   * fallback — e.g. fire looks better in the 'fire' palette out of the box. Either the name of one
+   * of the built-in palettes, or a bespoke set of hex colors for an effect that doesn't fit any of
+   * them (becomes `palette: 'custom'` + that array, same as a user-authored custom palette). Purely
+   * a creation-time default: once a layer exists, its `palette`/`customPalette` fields are the only
+   * source of truth (see layerFactories.ts / EffectLayerPanel.tsx's onSelectEffect, and
+   * registry.ts's getEffectDefaultPalettePatch/isOnEffectDefaultPalette). */
+  defaultPalette?: PaletteName | string[];
   params?: ParamSchema;
 };

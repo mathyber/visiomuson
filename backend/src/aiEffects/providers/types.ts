@@ -2,6 +2,10 @@ export interface GeneratedEffect {
   code: string;
   /** Unvalidated — the model's raw `params` array, sanitized by the caller (sanitizeParamSchema.ts). */
   rawParams: unknown;
+  /** Unvalidated — the model's raw top-level `palette` suggestion (a built-in palette name, or an
+   * array of hex colors), sanitized by the caller (sanitizePalette.ts). Optional in the model's
+   * response — undefined when it didn't suggest one. */
+  rawPalette: unknown;
 }
 
 export interface StorylineSegmentInput {

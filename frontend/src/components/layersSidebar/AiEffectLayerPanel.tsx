@@ -7,6 +7,7 @@ import AiEffectPromptSection from './AiEffectPromptSection.js';
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
 import { aiSourceUsesSpectrum } from '@shared/effects/aiSandbox/hostAudioBridge.js';
 import { aiSourceUsesFont } from '@shared/effects/aiSandbox/hostCtxBridge.js';
+import { isOnEffectDefaultPalette, resolvePaletteSpec } from '@shared/effects/registry.js';
 
 const RUNTIME_ISSUE_POLL_MS = 700;
 
@@ -93,6 +94,10 @@ export default function AiEffectLayerPanel({
       userRole={userRole}
       getRuntimeIssue={getAiEffectRuntimeIssue ? () => getAiEffectRuntimeIssue(activeLayer.id, 'aicustom') : undefined}
       onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })}
+      onApplyDefaultPalette={(spec) => {
+        if (!isOnEffectDefaultPalette('aicustom', activeLayer.palette, activeLayer.customPalette)) return;
+        onLayerChange(activeLayer.id, resolvePaletteSpec(spec));
+      }}
     />
   );
 
