@@ -91,8 +91,15 @@ Rules for "code":
     (advanced/rare: only use a specific index if the prompt explicitly asks to react to more than
     one detector at once — otherwise use "crossing" above, which already resolves to the right one)
 - "width"/"height" are the layer's pixel dimensions (numbers). "palette" is an array of CSS color
-  strings the user picked for this project — prefer drawing with colors from palette rather than
-  hardcoding colors, unless the user's prompt clearly asks for specific colors.
+  strings the user picked for this project — draw using palette[i] (indexed, cycled with modulo, or
+  interpolated between two entries) for every color that is actually part of the effect's own look.
+  Any preference for a specific look belongs in the top-level "palette" field below (which becomes
+  what this array actually contains), not hardcoded as a literal in "code" — even if the prompt
+  clearly asks for a certain color scheme, express that via "palette", not by writing the literal
+  color into the drawing logic. This does not apply to neutral/structural values that aren't really
+  a "color" in this sense — black/white/transparent shadows, vignettes, gradient fade-to-transparent
+  stops (e.g. addColorStop(1, 'rgba(0,0,0,0)')), and similar compositing tricks are fine to hardcode
+  since they have no real palette equivalent.
 - Assume ctx's canvas is already cleared/composited by the caller — do not fill the whole canvas
   with an opaque background color unless the requested effect is explicitly a full-screen background.
 - "params" is a plain object holding the current value of each entry you declare in the top-level
@@ -112,22 +119,26 @@ entry: { "key": "camelCaseIdentifier", "label": "Human label", "type": "number"|
 (step is optional, defaults to a sane value); "default" for type "text" is a plain string (can be
 ""); type "image" needs no "default" at all (omit it) — see below.
 
-"palette" (top-level, alongside "code" and "params") is OPTIONAL: your suggested default color
-scheme for this specific effect. It is applied automatically the first time a layer takes on this
-effect (before the user has picked their own colors) and remembered alongside it for reuse later —
-it does NOT change how "code" itself must behave: draw() must still always draw using whatever
-colors arrive in its own "palette" ARGUMENT at runtime (the user's actual current choice, which can
-differ from what you suggest here) — never hardcode colors into "code" just because you suggested
-one here, and never treat this as a reason to add a color/palette param (still forbidden — see the
-"which colors/palette to use" rule further below, under "params" restrictions).
+"palette" (top-level, alongside "code" and "params") is your suggested default color scheme for
+this specific effect — ALWAYS include it, for every effect, with no exceptions. This is the ONLY
+place a color preference belongs: since "code" itself should draw its own look using palette[i],
+not a hardcoded literal (see above), "palette" is how you actually give the effect the colors it
+deserves. It is applied
+automatically the first time a layer takes on this effect (before the user has picked their own
+colors) and remembered alongside it for reuse later — it does NOT change how "code" itself must
+behave: draw() must still always draw using whatever colors arrive in its own "palette" ARGUMENT at
+runtime (the user's actual current choice, which can differ from what you suggest here), and this
+is never a reason to add a color/palette param (still forbidden — see the "which colors/palette to
+use" rule further below, under "params" restrictions).
 
 Give "palette" as either:
   - the name of whichever of these six built-in palettes best matches this effect's mood: "neon",
-    "ocean", "fire", "forest", "synthwave", "mono"
+    "ocean", "fire", "forest", "synthwave", "mono" — pick the closest fit even for a fairly neutral
+    effect; there is always a reasonable choice among these six
   - or an array of 2 to 8 CSS hex color strings (e.g. ["#ff4500", "#ffcc00", "#331100"]) when none
-    of the six fit the effect well and it deserves a bespoke scheme
-Omit "palette" entirely (or use null) if the effect has no strong color identity of its own — it
-then behaves exactly like a hand-written effect with no opinion (defaults to "neon").
+    of the six fit the effect well and it deserves a bespoke scheme — prefer this whenever the
+    prompt itself implies specific colors or a mood the six named palettes don't capture well
+Do not omit "palette" and do not set it to null — every effect gets a real value here.
 
 Use type "text" for any actual text CONTENT the effect draws with fillText/strokeText that the
 user would plausibly want to change without regenerating — a label, a name, a short message, a

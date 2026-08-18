@@ -16,6 +16,14 @@ const FORBIDDEN_IDENTIFIERS = new Set([
   'performance', 'Date',
 ]);
 
+// A static "no hardcoded color literal" AST check (fillStyle/strokeStyle/addColorStop) was tried
+// here and reverted: real generation data showed it rejecting a constantly-expanding set of
+// legitimate neutral/structural values with no palette equivalent — 'rgba(0,0,0,0)' gradient
+// fades, then '#00000000', then 'rgba(0,0,0,1)' and 'rgba(0,0,0,0.1)' vignette/darken overlays —
+// each fix just surfaced the next pattern, never converging, and each false-positive rejection
+// burned a real generation attempt and could exhaust a scene's retry budget for nothing. The
+// "colors must come from palette[]" rule now lives in systemPrompt.ts as an instruction only.
+
 export type ValidationResult = { ok: true } | { ok: false; reason: string };
 
 export function validateGeneratedCode(code: string): ValidationResult {

@@ -2,7 +2,7 @@ import { sliceAudioBufferToWav } from '../audio/wavEncode.js';
 import { api, type Layer, type Project } from '../api/client.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_CROSSING_DETECTORS } from '@shared/audioDefaults.js';
-import { getEffectSpectrumCommonDefaults } from '@shared/effects/registry.js';
+import { getEffectSpectrumCommonDefaults, resolvePaletteSpec, type PaletteSpec } from '@shared/effects/registry.js';
 import { aiSourceUsesSpectrum } from '@shared/effects/aiSandbox/hostAudioBridge.js';
 import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
 import type { ParamSchema } from '@shared/effects/definitions.js';
@@ -50,8 +50,9 @@ export interface StorylineResult {
   failedSceneIndices: number[];
 }
 
-function aiEffectLayer(prompt: string, code: string, paramSchema: ParamSchema, startSec: number, endSec: number): Layer {
+function aiEffectLayer(prompt: string, code: string, paramSchema: ParamSchema, palette: PaletteSpec | undefined, startSec: number, endSec: number): Layer {
   const paramValues = Object.fromEntries(Object.entries(paramSchema).map(([key, def]) => [key, def.default]));
+  const { palette: paletteName, customPalette } = resolvePaletteSpec(palette);
   return {
     id: crypto.randomUUID(),
     opacity: 1,
@@ -60,9 +61,10 @@ function aiEffectLayer(prompt: string, code: string, paramSchema: ParamSchema, s
     visible: true,
     modules: [makeGeneratorModule('effect')],
     effect: 'aicustom',
-    palette: 'neon',
+    palette: paletteName,
+    customPalette,
     effectSpectrumCommon: aiSourceUsesSpectrum(code) ? getEffectSpectrumCommonDefaults('aicustom') : undefined,
-    effectParams: { aiSource: code, aiPrompt: prompt, aiParamSchema: paramSchema, ...paramValues },
+    effectParams: { aiSource: code, aiPrompt: prompt, aiParamSchema: paramSchema, aiSuggestedPalette: palette, ...paramValues },
     startTime: startSec,
     endTime: endSec,
   };
@@ -102,10 +104,13 @@ export async function generateStorylineProject(
     const prompt = scene.prompt || `Scene ${i + 1} of an audio-reactive visual story.`;
 
     try {
-      const { code, paramSchema } = await generateVerifiedAiEffect(prompt, crypto.randomUUID());
-      layers.push(aiEffectLayer(prompt, code, paramSchema, seg.startSec, seg.endSec));
-    } catch {
-      // Keep going — the rest of the track's scenes are independent of this one failing.
+      const { code, paramSchema, palette } = await generateVerifiedAiEffect(prompt, crypto.randomUUID());
+      layers.push(aiEffectLayer(prompt, code, paramSchema, palette, seg.startSec, seg.endSec));
+    } catch (err) {
+      // Keep going — the rest of the track's scenes are independent of this one failing. Logged
+      // (not swallowed) since a scene failing all MAX_VERIFY_ATTEMPTS attempts otherwise leaves no
+      // trace of *why* beyond "index N is missing" — see aiEffectGenerate.ts's retry loop.
+      console.warn(`[storyline] Scene ${i} failed to generate: ${err instanceof Error ? err.message : String(err)}`);
       failedSceneIndices.push(i);
     }
   }
@@ -122,6 +127,9 @@ export async function generateStorylineProject(
       sensitivity: DEFAULT_AUDIO_SENSITIVITY,
       smoothing: DEFAULT_AUDIO_SMOOTHING,
       crossingDetectors: DEFAULT_CROSSING_DETECTORS.map((d) => ({ ...d })),
+      // Each layer above carries its own startSec/endSec (one per scene/segment) — meaningless
+      // without timeline mode on, which is what actually renders/edits per-layer time ranges.
+      timelineMode: true,
     },
   });
   const wav = sliceAudioBufferToWav(buffer, 0, buffer.duration);
