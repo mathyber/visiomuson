@@ -16,6 +16,10 @@ const RATE_LIMIT_MAX = 20;
 const RATE_LIMIT_WINDOW_MS = ONE_DAY_MS;
 const MAX_PROMPT_LENGTH = 500;
 const MAX_PREVIOUS_CODE_LENGTH = 8000;
+// Defense-in-depth only — the frontend already downscales any attached image to a small JPEG
+// before sending, this just bounds what a hand-crafted request could push through as base64.
+const MAX_PROMPT_IMAGE_DATA_URL_LENGTH = 6_000_000;
+const PROMPT_IMAGE_DATA_URL_PATTERN = /^data:image\/(png|jpe?g|webp|gif);base64,/;
 // Bounds token/cost growth over a long editing session — only the most recent fixes are likely to
 // still matter, and a client sending an oversized array is trivially capped rather than rejected.
 const MAX_PRIOR_INSTRUCTIONS = 8;
@@ -65,6 +69,19 @@ function stripMarkdownFences(text: string): string {
   return fenced ? fenced[1].trim() : trimmed;
 }
 
+/** Validates an optional attached reference image, given as a `data:image/...;base64,...` URL.
+ * Returns undefined (no error) when `raw` is absent, since the image is optional on both routes. */
+function validatePromptImage(raw: unknown): { ok: true; value: string | undefined } | { ok: false; error: string } {
+  if (raw === undefined || raw === null) return { ok: true, value: undefined };
+  if (typeof raw !== 'string' || !PROMPT_IMAGE_DATA_URL_PATTERN.test(raw)) {
+    return { ok: false, error: 'imageDataUrl must be a data:image/... URL' };
+  }
+  if (raw.length > MAX_PROMPT_IMAGE_DATA_URL_LENGTH) {
+    return { ok: false, error: 'imageDataUrl is too large' };
+  }
+  return { ok: true, value: raw };
+}
+
 function sanitizePriorInstructions(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -92,11 +109,12 @@ interface LogContext {
 async function moderateGenerateValidate(
   userId: string,
   moderationText: string,
+  imageDataUrl: string | undefined,
   generate: () => Promise<{ code: string; rawParams: unknown; rawPalette: unknown }>,
   log: FastifyBaseLogger,
   ctx: LogContext,
 ): Promise<GenerationResult> {
-  const moderation = await moderateEffectPrompt(moderationText);
+  const moderation = await moderateEffectPrompt(moderationText, imageDataUrl);
   if (moderation.flagged) {
     log.warn({ userId }, '[ai-effects] Prompt flagged by moderation');
     recordGeneration({ userId, ...ctx, code: null, paramSchema: null, outcome: 'moderation_rejected' });
@@ -131,6 +149,8 @@ interface GenerateBody {
   prompt?: string;
   groupId?: string;
   attemptNumber?: number;
+  /** Optional reference image, as a `data:image/...;base64,...` URL — see providers/types.ts. */
+  imageDataUrl?: string;
 }
 
 interface RefineBody {
@@ -142,6 +162,8 @@ interface RefineBody {
   /** Earlier fix requests already reflected in `previousCode`, oldest first — see
    * providers/types.ts's refineEffectCode doc comment for why this is sent at all. */
   priorInstructions?: string[];
+  /** Optional reference image for this fix request — see providers/types.ts. */
+  imageDataUrl?: string;
 }
 
 interface VerifyOutcomeBody {
@@ -198,6 +220,8 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       if (prompt.length > MAX_PROMPT_LENGTH) {
         return reply.status(400).send({ error: `prompt exceeds ${MAX_PROMPT_LENGTH} characters` });
       }
+      const image = validatePromptImage(request.body?.imageDataUrl);
+      if (!image.ok) return reply.status(400).send({ error: image.error });
 
       const userId = request.userId!;
       if (request.userRole !== 'admin' && isRateLimited(userId)) {
@@ -211,7 +235,8 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       const outcome = await moderateGenerateValidate(
         userId,
         prompt,
-        () => openAiProvider.generateEffectCode(prompt),
+        image.value,
+        () => openAiProvider.generateEffectCode(prompt, image.value),
         request.log,
         { kind: 'generate', groupId, attemptNumber, prompt, instruction: null },
       );
@@ -240,6 +265,8 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       if (previousCode.length > MAX_PREVIOUS_CODE_LENGTH) {
         return reply.status(400).send({ error: 'previousCode is too large' });
       }
+      const image = validatePromptImage(request.body?.imageDataUrl);
+      if (!image.ok) return reply.status(400).send({ error: image.error });
 
       const userId = request.userId!;
       if (request.userRole !== 'admin' && isRateLimited(userId)) {
@@ -254,7 +281,8 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       const outcome = await moderateGenerateValidate(
         userId,
         instruction,
-        () => openAiProvider.refineEffectCode({ originalPrompt, previousCode, instruction, priorInstructions }),
+        image.value,
+        () => openAiProvider.refineEffectCode({ originalPrompt, previousCode, instruction, priorInstructions, imageDataUrl: image.value }),
         request.log,
         { kind: 'refine', groupId, attemptNumber, prompt: originalPrompt, instruction },
       );

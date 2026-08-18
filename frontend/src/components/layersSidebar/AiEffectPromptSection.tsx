@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { RotateCcw, Send, Star, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ImagePlus, RotateCcw, Send, Star, X } from 'lucide-react';
 import SidebarSection from '../SidebarSection.js';
 import Loader from '../Loader.js';
 import Modal from '../Modal.js';
@@ -54,6 +54,40 @@ function bakeParamSchema(schema: ParamSchema, values: Record<string, unknown> | 
 }
 
 const RUNTIME_ISSUE_POLL_MS = 700;
+
+// Sanity cap on the source file, before it's ever decoded — the real size control is the
+// downscale below, which bounds payload size/vision cost regardless of the source's resolution.
+const MAX_ATTACHED_IMAGE_SOURCE_BYTES = 20 * 1024 * 1024;
+const ATTACHED_IMAGE_MAX_DIMENSION = 1024;
+const ATTACHED_IMAGE_JPEG_QUALITY = 0.85;
+
+/** Reads `file`, downscales it to at most ATTACHED_IMAGE_MAX_DIMENSION on its longest edge, and
+ * re-encodes as JPEG — keeps the request payload and OpenAI vision token cost bounded regardless
+ * of how large the original picture was. */
+async function resizeImageForPrompt(file: File): Promise<string> {
+  const sourceDataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => (typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('read_failed')));
+    reader.onerror = () => reject(new Error('read_failed'));
+    reader.readAsDataURL(file);
+  });
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('decode_failed'));
+    el.src = sourceDataUrl;
+  });
+  const scale = Math.min(1, ATTACHED_IMAGE_MAX_DIMENSION / Math.max(img.width, img.height));
+  const width = Math.max(1, Math.round(img.width * scale));
+  const height = Math.max(1, Math.round(img.height * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('canvas_unsupported');
+  ctx.drawImage(img, 0, 0, width, height);
+  return canvas.toDataURL('image/jpeg', ATTACHED_IMAGE_JPEG_QUALITY);
+}
 
 interface Props {
   layer: Layer;
@@ -131,6 +165,12 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
     ? (layer.effectParams.aiFixHistory as unknown[]).filter((v): v is string => typeof v === 'string')
     : [];
   const [draft, setDraft] = useState('');
+  // One-off reference image for the next message only — not persisted onto the layer like
+  // aiPrompt/aiSource/aiFixHistory, and cleared once that message is sent.
+  const [attachedImage, setAttachedImage] = useState<{ dataUrl: string; name: string } | null>(null);
+  const [attaching, setAttaching] = useState(false);
+  const [attachError, setAttachError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   // Once an effect exists, the input defaults to "fix" — this forces it back to a fresh generate.
   // Meaningless (and hidden) until hasSource, so no separate reset-on-apply is needed beyond what
   // handleGenerate/handleFix already do.
@@ -199,16 +239,57 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
     });
   };
 
+  const attachImageFile = async (file: File) => {
+    if (!file.type.startsWith('image/') || file.size > MAX_ATTACHED_IMAGE_SOURCE_BYTES) {
+      setAttachError(t('aiEffectAttachImageFailed'));
+      return;
+    }
+    setAttachError('');
+    setAttaching(true);
+    try {
+      const dataUrl = await resizeImageForPrompt(file);
+      setAttachedImage({ dataUrl, name: file.name });
+    } catch {
+      setAttachError(t('aiEffectAttachImageFailed'));
+    } finally {
+      setAttaching(false);
+    }
+  };
+
+  const handleAttachFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await attachImageFile(file);
+  };
+
+  // Lets a picture copied from elsewhere (screenshot tool, browser, file manager) be pasted
+  // straight into the prompt textarea, same as most chat UIs — only intercepts the paste when it
+  // actually carries image data, so pasting text keeps behaving exactly as the browser default.
+  const handlePasteImage = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    if (anyBusy) return;
+    const imageItem = Array.from(e.clipboardData.items).find((item) => item.type.startsWith('image/'));
+    const file = imageItem?.getAsFile();
+    if (!file) return;
+    e.preventDefault();
+    void attachImageFile(file);
+  };
+
   const handleGenerate = async (prompt: string) => {
     const label = shortLabel(prompt);
+    const imageDataUrl = attachedImage?.dataUrl;
     setLayerStatus(layer.id, { phase: 'busy', action: 'generate', attempt: 1, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
 
     try {
-      const { code, paramSchema, palette } = await generateVerifiedAiEffect(prompt, layer.id, (p) =>
-        setLayerStatus(layer.id, { phase: 'busy', action: 'generate', attempt: p.attempt, maxAttempts: p.maxAttempts, step: p.step, label }),
+      const { code, paramSchema, palette } = await generateVerifiedAiEffect(
+        prompt,
+        layer.id,
+        (p) => setLayerStatus(layer.id, { phase: 'busy', action: 'generate', attempt: p.attempt, maxAttempts: p.maxAttempts, step: p.step, label }),
+        imageDataUrl,
       );
       applyGenerated(prompt, code, paramSchema, palette);
       setDraft('');
+      setAttachedImage(null);
       setForceGenerate(false);
       setLayerStatus(layer.id, null);
     } catch (err) {
@@ -221,6 +302,7 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
 
   const handleFix = async (userInstruction: string) => {
     const label = shortLabel(userInstruction);
+    const imageDataUrl = attachedImage?.dataUrl;
     setLayerStatus(layer.id, { phase: 'busy', action: 'fix', attempt: 1, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
 
     const groupId = crypto.randomUUID();
@@ -234,7 +316,7 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
 
         let response: { id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec };
         try {
-          response = await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction, priorInstructions: fixHistory }, groupId, attempt);
+          response = await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction, priorInstructions: fixHistory, imageDataUrl }, groupId, attempt);
         } catch (err) {
           if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) continue;
           throw err;
@@ -250,6 +332,7 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
           // took more than one attempt. Future fixes should see what was actually requested.
           applyFixed(code, paramSchema, userInstruction, palette);
           setDraft('');
+          setAttachedImage(null);
           setLayerStatus(layer.id, null);
           return;
         }
@@ -345,6 +428,14 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
       )}
 
       <div className="ai-effect-chat-row">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          style={{ display: 'none' }}
+          onChange={(e) => void handleAttachFile(e)}
+          disabled={anyBusy || attaching}
+        />
         <textarea
           rows={2}
           placeholder={mode === 'generate' ? t('aiEffectPromptPlaceholder') : t('aiEffectFixPlaceholder')}
@@ -353,9 +444,23 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
           }}
+          onPaste={handlePasteImage}
           className="sb-textarea ai-effect-chat-input"
           disabled={anyBusy}
         />
+        <button
+          type="button"
+          className="btn-icon ai-effect-attach-btn"
+          disabled={anyBusy || attaching}
+          title={attachedImage ? t('aiEffectAttachedImageRemove') : t('aiEffectAttachImage')}
+          onClick={() => (attachedImage ? setAttachedImage(null) : fileInputRef.current?.click())}
+        >
+          {attaching ? <Loader compact /> : attachedImage ? (
+            <img src={attachedImage.dataUrl} alt="" className="ai-effect-attach-thumb" />
+          ) : (
+            <ImagePlus size={12} />
+          )}
+        </button>
         <button
           type="button"
           className="btn-icon ai-effect-send-btn"
@@ -366,6 +471,7 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
           {anyBusy ? <Loader compact /> : <Send size={14} />}
         </button>
       </div>
+      {attachError && <div className="auth-error">{attachError}</div>}
 
       {error && <div className="auth-error">{error}</div>}
       {!error && runtimeIssue && (

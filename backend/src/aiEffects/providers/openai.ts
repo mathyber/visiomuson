@@ -2,7 +2,19 @@ import { getAiEffectsSettings } from '../settings.js';
 import { AI_EFFECT_SYSTEM_PROMPT } from '../systemPrompt.js';
 import type { GeneratedEffect, LlmProvider } from './types.js';
 
-type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
+type ChatContentPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
+type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string | ChatContentPart[] };
+
+/** Builds the content for a user turn that may carry a reference image — plain string when there's
+ * no image (unchanged behavior), a content-part array (OpenAI's multimodal message shape) when
+ * there is. */
+function userContent(text: string, imageDataUrl?: string): string | ChatContentPart[] {
+  if (!imageDataUrl) return text;
+  return [
+    { type: 'text', text },
+    { type: 'image_url', image_url: { url: imageDataUrl } },
+  ];
+}
 
 async function postChatCompletion(
   apiKey: string,
@@ -103,18 +115,19 @@ async function callChatCompletionsJson(messages: ChatMessage[]): Promise<Generat
 }
 
 class OpenAiProvider implements LlmProvider {
-  async generateEffectCode(prompt: string): Promise<GeneratedEffect> {
+  async generateEffectCode(prompt: string, imageDataUrl?: string): Promise<GeneratedEffect> {
     return callChatCompletionsJson([
       { role: 'system', content: AI_EFFECT_SYSTEM_PROMPT },
-      { role: 'user', content: prompt },
+      { role: 'user', content: userContent(prompt, imageDataUrl) },
     ]);
   }
 
-  async refineEffectCode({ originalPrompt, previousCode, instruction, priorInstructions }: {
+  async refineEffectCode({ originalPrompt, previousCode, instruction, priorInstructions, imageDataUrl }: {
     originalPrompt: string;
     previousCode: string;
     instruction: string;
     priorInstructions?: string[];
+    imageDataUrl?: string;
   }): Promise<GeneratedEffect> {
     // Feed the previous result back as the model's own prior turn (not folded into a single user
     // message) so it reads as "here's what you made, now adjust it" rather than a fresh ask —
@@ -137,14 +150,20 @@ class OpenAiProvider implements LlmProvider {
       { role: 'assistant', content: previousCode },
       {
         role: 'user',
-        content: `Fix the effect above: ${instruction}${priorNote}\n\nRespond with the same {code, params} JSON shape as before — the complete corrected function plus its (possibly updated) params array, following all the same rules. Keep everything that already works; change only what the feedback asks for.`,
+        content: userContent(
+          `Fix the effect above: ${instruction}${priorNote}\n\nRespond with the same {code, params} JSON shape as before — the complete corrected function plus its (possibly updated) params array, following all the same rules. Keep everything that already works; change only what the feedback asks for.`,
+          imageDataUrl,
+        ),
       },
     ]);
   }
 }
 
-/** Cheap pre-check on user-authored text, ahead of spending a generation call. OpenAI-specific — not part of LlmProvider. */
-export async function moderateEffectPrompt(prompt: string): Promise<{ flagged: boolean }> {
+/** Cheap pre-check on user-authored text (and, when attached, the reference image — the
+ * moderation endpoint accepts the same multimodal input shape as chat completions, so an attached
+ * image doesn't silently bypass moderation), ahead of spending a generation call. OpenAI-specific
+ * — not part of LlmProvider. */
+export async function moderateEffectPrompt(prompt: string, imageDataUrl?: string): Promise<{ flagged: boolean }> {
   const { openaiApiKey } = getAiEffectsSettings();
   if (!openaiApiKey) return { flagged: false };
 
@@ -154,7 +173,7 @@ export async function moderateEffectPrompt(prompt: string): Promise<{ flagged: b
       'Content-Type': 'application/json',
       Authorization: `Bearer ${openaiApiKey}`,
     },
-    body: JSON.stringify({ input: prompt }),
+    body: JSON.stringify({ input: imageDataUrl ? userContent(prompt, imageDataUrl) : prompt }),
   });
   if (!response.ok) {
     // Moderation is a defense-in-depth extra, not the gate itself — fail open rather than

@@ -48,7 +48,14 @@ Rules for "code":
   divides by or indexes using an audio field, since that field can be exactly 0; and when
   choosing a parameter's "max" below, pick a value you are confident the effect still runs fast
   and correctly at — a lower, safer "max" is better than a generous one you haven't reasoned
-  through.
+  through. This is a rule about COUNT, not SIZE: the visual size of anything you draw (font size,
+  a drawImage destination box, stroke widths, radii, positions) must still be computed as a
+  proportion of "width"/"height", never a fixed pixel number — a hardcoded "24px" font or a
+  hardcoded 80x80 image box looks correct on whatever canvas size you happened to picture while
+  writing it and comically tiny (or oddly placed) on any other, since real layers render at
+  everything from a small preview thumbnail up to a 3840x2160 export. Every size and every
+  position must be an expression involving width/height (e.g. height * 0.12 for a font size,
+  width * 0.4 for an image's destination width), not a literal number.
 - "ctx" is a 2D drawing context. Available members — use ONLY these, nothing else exists:
   Style properties (assign directly, e.g. ctx.fillStyle = '#ff0000'):
     fillStyle, strokeStyle (CSS color string, or a gradient from createLinearGradient/createRadialGradient),
@@ -70,6 +77,11 @@ Rules for "code":
   "image" (see below) — there is no other way to obtain an image, no URL/path loading of any kind,
   do not attempt anything else there. Calling any ctx method not listed above will silently do
   nothing rather than error, but don't rely on that — only use what's listed.
+- If a reference image is attached to this request, it is visual inspiration only — copy its
+  style, composition, colors, or mood into the shapes/gradients/motion you draw with ctx. It is
+  NOT an asset the generated code can load or draw at runtime: draw() has no access to it at all,
+  so never declare a "type": "image" param assuming it will be pre-filled with the reference —
+  that param would render blank until a user manually uploads something.
 - "data" is the current frame's audio analysis plus a running clock. Numeric fields (all plain
   numbers, most already normalized to roughly 0-1 unless noted):
     time — seconds since this effect started (video-timeline time, not wall-clock — use this for
@@ -146,13 +158,23 @@ number-as-text, etc. Never hardcode a specific piece of text content directly in
 string literal if it's the kind of thing a user would reasonably want to edit afterward — declare
 it as a type "text" param instead and read it from params in your code (e.g. params.title). Purely
 structural/internal strings your code itself needs (a lookup key, a mode name you branch on) are
-not this — only genuine user-facing text content is.
+not this — only genuine user-facing text content is. When the prompt describes this text as
+something meant to be a focal element (a track/song title, an artist name, a headline) rather than
+an incidental label, size and place it like one: a font size that's a clearly legible fraction of
+"height" (well above a small caption size — e.g. "height * 0.08" to "height * 0.15" territory for
+a title, not "height * 0.02"), positioned somewhere deliberate (centered, or a clear third of the
+frame) rather than tucked into a corner at a tiny fixed offset.
 
 Use type "image" for any picture the effect draws with drawImage — the user picks the actual image
 file themselves afterward (there is no default, and you never see or choose the image data). Only
 declare it if the prompt clearly asks for a picture/logo/photo to be part of the effect — most
 effects have no business with this. Read it from params exactly like any other param (e.g.
-params.logo) and pass that directly as drawImage's first argument.
+params.logo) and pass that directly as drawImage's first argument. When the prompt describes this
+image as a focal element (album/cover art, a logo meant to be the centerpiece) rather than a small
+decorative texture, its destination box should occupy a clearly substantial fraction of the frame
+(e.g. width/height * 0.3 to * 0.6 for something meant to read as "the cover", not a 60x60 corner
+icon) and sit somewhere deliberate — centered or otherwise clearly composed — never a small,
+arbitrarily-placed box that looks like a leftover thumbnail.
 
 An image param named "X" also gives you params.XWidth and params.XHeight — plain numbers, the
 picked image's real natural pixel size (both 0 before the user has picked anything, or while it's
