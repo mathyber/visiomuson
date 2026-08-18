@@ -4,46 +4,83 @@ import type { GeneratedEffect, LlmProvider } from './types.js';
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
+async function postChatCompletion(
+  apiKey: string,
+  body: Record<string, unknown>,
+): Promise<
+  | { ok: true; content: string }
+  | { ok: false; status: number; detail: string }
+  | { ok: false; status: 'empty'; finishReason: string | undefined }
+> {
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify(body),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    return { ok: false, status: response.status, detail };
+  }
+
+  const data = (await response.json()) as {
+    choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
+  };
+  const content = data.choices?.[0]?.message?.content;
+  if (!content || typeof content !== 'string') {
+    return { ok: false, status: 'empty', finishReason: data.choices?.[0]?.finish_reason };
+  }
+  return { ok: true, content };
+}
+
 async function fetchChatCompletionContent(messages: ChatMessage[], temperature: number): Promise<string> {
   const { openaiApiKey, model } = getAiEffectsSettings();
   if (!openaiApiKey) {
     throw new Error('AI effect generation is not configured (no API key set)');
   }
 
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${openaiApiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      temperature,
-      // Room for a genuinely elaborate draw() body (many helper branches, precomputed tables,
-      // more params) plus the {code, params} JSON wrapper overhead — not just runtime complexity
-      // but source-length complexity too.
-      max_tokens: 4000,
-      // Forces a syntactically valid JSON response — the system prompt describes the JSON shape
-      // we actually want, this just prevents the model wrapping/prefacing it with prose or
-      // markdown fences, which free-text mode allowed and was a real source of failures.
-      response_format: { type: 'json_object' },
-      messages,
-    }),
-  });
-
-  if (!response.ok) {
-    const detail = await response.text().catch(() => '');
-    throw new Error(`OpenAI request failed (${response.status}): ${detail.slice(0, 500)}`);
-  }
-
-  const data = (await response.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
+  const body: Record<string, unknown> = {
+    model,
+    temperature,
+    // Room for a genuinely elaborate draw() body (many helper branches, precomputed tables,
+    // more params) plus the {code, params} JSON wrapper overhead — not just runtime complexity
+    // but source-length complexity too. Newer models reject the older `max_tokens` name and
+    // require `max_completion_tokens` instead.
+    max_completion_tokens: 4000,
+    // Forces a syntactically valid JSON response — the system prompt describes the JSON shape
+    // we actually want, this just prevents the model wrapping/prefacing it with prose or
+    // markdown fences, which free-text mode allowed and was a real source of failures.
+    response_format: { type: 'json_object' },
+    messages,
   };
-  const content = data.choices?.[0]?.message?.content;
-  if (!content || typeof content !== 'string') {
-    throw new Error('OpenAI response did not contain content');
+
+  let result = await postChatCompletion(openaiApiKey, body);
+  if (!result.ok && result.status === 400 && /"param"\s*:\s*"temperature"/.test(result.detail)) {
+    // Some newer models only accept the default temperature (1) and 400 on any override — retry
+    // once without it rather than hardcoding a list of which models this applies to.
+    delete body.temperature;
+    result = await postChatCompletion(openaiApiKey, body);
   }
-  return content;
+
+  if (!result.ok && result.status === 'empty' && result.finishReason === 'length') {
+    // Reasoning models spend hidden "thinking" tokens out of the same max_completion_tokens
+    // budget before writing the visible answer — a long reasoning pass can exhaust the budget
+    // with nothing left for the actual JSON. Retry once with a much larger budget rather than
+    // permanently inflating the default for every model/request.
+    body.max_completion_tokens = 16000;
+    result = await postChatCompletion(openaiApiKey, body);
+  }
+
+  if (!result.ok) {
+    const detail = result.status === 'empty'
+      ? `no content (finish_reason: ${result.finishReason ?? 'unknown'})`
+      : `${result.status}: ${result.detail.slice(0, 500)}`;
+    throw new Error(`OpenAI request failed (${detail})`);
+  }
+  return result.content;
 }
 
 async function callChatCompletionsJson(messages: ChatMessage[]): Promise<GeneratedEffect> {
