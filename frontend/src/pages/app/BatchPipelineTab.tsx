@@ -31,11 +31,17 @@ const FPS_OPTIONS: readonly RecordFps[] = [30, 60];
 
 /** Mirrors `buildRenderSize` in useRenderAndRecording.ts — even width/height for the video encoder. */
 function buildRenderSize(aspectRatio: string, resolution: BatchResolution): { width: number; height: number } {
-  const resH = RESOLUTION_HEIGHTS[resolution] ?? 1080;
+  const resPx = RESOLUTION_HEIGHTS[resolution] ?? 1080;
   const [arW, arH] = parseRatio(aspectRatio) ?? [16, 9];
-  const resW = Math.round(resH * arW / arH);
-  const width = resW % 2 === 0 ? resW : resW - 1;
-  const height = resH % 2 === 0 ? resH : resH - 1;
+  // Anchor the resolution tier to the SHORT side (portrait: width, landscape/square: height) so
+  // the long side comes out an exact multiple — e.g. 9:16 @ "1080p" is 1080x1920, not 608x1080.
+  const portrait = arW < arH;
+  const shortSide = resPx;
+  const longSide = Math.round(shortSide * Math.max(arW, arH) / Math.min(arW, arH));
+  const rawWidth = portrait ? shortSide : longSide;
+  const rawHeight = portrait ? longSide : shortSide;
+  const width = rawWidth % 2 === 0 ? rawWidth : rawWidth - 1;
+  const height = rawHeight % 2 === 0 ? rawHeight : rawHeight - 1;
   return { width, height };
 }
 

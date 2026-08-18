@@ -48,11 +48,17 @@ interface Params {
 }
 
 function buildRenderSize(aspectRatio: string, exportResolution: ExportResolution) {
-  const renderResH = RESOLUTION_HEIGHTS[exportResolution] ?? 1080;
-  const renderAr = parseRatio(aspectRatio) ?? [16, 9];
-  const renderResW = Math.round(renderResH * renderAr[0] / renderAr[1]);
-  const width = renderResW % 2 === 0 ? renderResW : renderResW - 1;
-  const height = renderResH % 2 === 0 ? renderResH : renderResH - 1;
+  const resPx = RESOLUTION_HEIGHTS[exportResolution] ?? 1080;
+  const [arW, arH] = parseRatio(aspectRatio) ?? [16, 9];
+  // Anchor the resolution tier to the SHORT side (portrait: width, landscape/square: height) so
+  // the long side comes out an exact multiple — e.g. 9:16 @ "1080p" is 1080x1920, not 608x1080.
+  const portrait = arW < arH;
+  const shortSide = resPx;
+  const longSide = Math.round(shortSide * Math.max(arW, arH) / Math.min(arW, arH));
+  const rawWidth = portrait ? shortSide : longSide;
+  const rawHeight = portrait ? longSide : shortSide;
+  const width = rawWidth % 2 === 0 ? rawWidth : rawWidth - 1;
+  const height = rawHeight % 2 === 0 ? rawHeight : rawHeight - 1;
   return { width, height };
 }
 
