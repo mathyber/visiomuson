@@ -4,6 +4,20 @@ export interface GeneratedEffect {
   rawParams: unknown;
 }
 
+export interface StorylineSegmentInput {
+  startSec: number;
+  endSec: number;
+  /** 0..1, loudness/intensity relative to the rest of the track — lets the plan pace scenes by energy. */
+  energy: number;
+}
+
+export interface StorylineScene {
+  /** Matches the input segment's position (0-based). */
+  index: number;
+  /** Fed directly into generateEffectCode as that scene's prompt. */
+  prompt: string;
+}
+
 /** Swap point for the LLM backend used to generate effect code (OpenAI today, others later). */
 export interface LlmProvider {
   generateEffectCode(prompt: string): Promise<GeneratedEffect>;
@@ -14,4 +28,8 @@ export interface LlmProvider {
    * *what* changed, not *why*, so a later fix has no way to know a prior constraint should still
    * hold unless it's told. */
   refineEffectCode(params: { originalPrompt: string; previousCode: string; instruction: string; priorInstructions?: string[] }): Promise<GeneratedEffect>;
+  /** Experimental: turns a whole-track segmentation (see frontend analysis/highlightDetection.ts's
+   * segmentFullTrack) into one scene prompt per segment — the planning half of the AI-storyline
+   * pipeline, ahead of feeding each scene through generateEffectCode individually. */
+  planStoryline(params: { segments: StorylineSegmentInput[]; durationSec: number; mood?: string }): Promise<StorylineScene[]>;
 }

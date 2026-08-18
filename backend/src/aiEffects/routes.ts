@@ -142,6 +142,30 @@ interface RefineBody {
   priorInstructions?: string[];
 }
 
+const MAX_STORYLINE_SEGMENTS = 40;
+const MAX_STORYLINE_MOOD_LENGTH = 300;
+
+interface StorylinePlanBody {
+  segments?: Array<{ startSec?: number; endSec?: number; energy?: number }>;
+  durationSec?: number;
+  mood?: string;
+}
+
+function sanitizeStorylineSegments(raw: unknown): Array<{ startSec: number; endSec: number; energy: number }> | null {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_STORYLINE_SEGMENTS) return null;
+  const out: Array<{ startSec: number; endSec: number; energy: number }> = [];
+  for (const item of raw) {
+    const startSec = (item as { startSec?: unknown })?.startSec;
+    const endSec = (item as { endSec?: unknown })?.endSec;
+    const energy = (item as { energy?: unknown })?.energy;
+    if (typeof startSec !== 'number' || !Number.isFinite(startSec)) return null;
+    if (typeof endSec !== 'number' || !Number.isFinite(endSec) || endSec <= startSec) return null;
+    const e = typeof energy === 'number' && Number.isFinite(energy) ? Math.max(0, Math.min(1, energy)) : 0.5;
+    out.push({ startSec, endSec, energy: e });
+  }
+  return out;
+}
+
 interface VerifyOutcomeBody {
   id?: string;
   status?: 'accepted' | 'rejected';
@@ -193,7 +217,7 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       }
 
       const userId = request.userId!;
-      if (isRateLimited(userId)) {
+      if (request.userRole !== 'admin' && isRateLimited(userId)) {
         reply.header('Retry-After', Math.ceil(RATE_LIMIT_WINDOW_MS / 1000));
         return reply.status(429).send({ error: 'Too many generation requests. Try again later.' });
       }
@@ -235,7 +259,7 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       }
 
       const userId = request.userId!;
-      if (isRateLimited(userId)) {
+      if (request.userRole !== 'admin' && isRateLimited(userId)) {
         reply.header('Retry-After', Math.ceil(RATE_LIMIT_WINDOW_MS / 1000));
         return reply.status(429).send({ error: 'Too many generation requests. Try again later.' });
       }
@@ -253,6 +277,55 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       );
       if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error, reason: outcome.reason });
       return reply.send({ id: outcome.id, code: outcome.code, paramSchema: outcome.paramSchema });
+    },
+  );
+
+  // Experimental: the planning half of the AI-storyline pipeline (frontend
+  // analysis/storylineGeneration.ts) — turns a whole-track segmentation into one scene prompt per
+  // segment, which the client then feeds through /generate individually. Shares the same daily
+  // quota/access gate as /generate and /refine rather than a separate bucket: one plan call is
+  // cheap relative to the N effect generations that follow it in the same pipeline run.
+  app.post<{ Body: StorylinePlanBody }>(
+    '/storyline-plan',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
+    async (request, reply) => {
+      if (!getAiEffectsSettings().openaiApiKey) {
+        return reply.status(503).send({ error: 'AI effect generation is not configured' });
+      }
+
+      const segments = sanitizeStorylineSegments(request.body?.segments);
+      if (!segments) {
+        return reply.status(400).send({ error: `segments must be a non-empty array of {startSec, endSec} (max ${MAX_STORYLINE_SEGMENTS})` });
+      }
+      const durationSec = typeof request.body?.durationSec === 'number' && Number.isFinite(request.body.durationSec)
+        ? request.body.durationSec
+        : segments[segments.length - 1].endSec;
+      const moodRaw = typeof request.body?.mood === 'string' ? request.body.mood.trim() : '';
+      const mood = moodRaw.slice(0, MAX_STORYLINE_MOOD_LENGTH) || undefined;
+
+      const userId = request.userId!;
+      if (request.userRole !== 'admin' && isRateLimited(userId)) {
+        reply.header('Retry-After', Math.ceil(RATE_LIMIT_WINDOW_MS / 1000));
+        return reply.status(429).send({ error: 'Too many generation requests. Try again later.' });
+      }
+
+      if (mood) {
+        const moderation = await moderateEffectPrompt(mood);
+        if (moderation.flagged) {
+          return reply.status(422).send({ error: 'Mood text was rejected by content moderation' });
+        }
+      }
+
+      try {
+        const scenes = await openAiProvider.planStoryline({ segments, durationSec, mood });
+        if (scenes.length !== segments.length) {
+          return reply.status(502).send({ error: 'Storyline plan did not match the number of segments' });
+        }
+        return reply.send({ scenes });
+      } catch (err) {
+        request.log.error({ err, userId }, '[ai-effects] Storyline plan failed');
+        return reply.status(502).send({ error: 'Failed to plan storyline. Try again later.' });
+      }
     },
   );
 

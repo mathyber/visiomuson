@@ -238,3 +238,67 @@ export function findStructuralSegments(curve: TrackCurve, opts: FindStructuralSe
       score: Math.round((s.edgeNovelty / Math.max(1e-9, maxEdge)) * 100),
     }));
 }
+
+export interface SegmentFullTrackOptions {
+  minSegSec?: number;
+  maxBoundaries?: number;
+}
+
+/**
+ * Experimental: unlike findStructuralSegments (which keeps only the topN most prominent
+ * sections), this covers the whole track end-to-end — the input for an audio-driven timeline/
+ * "story" generator, which needs every second accounted for, not just the standout moments.
+ * Segments below minSegSec are merged into their neighbor rather than dropped, since dropping
+ * would leave gaps in track coverage.
+ */
+export function segmentFullTrack(curve: TrackCurve, opts: SegmentFullTrackOptions = {}): HighlightCandidate[] {
+  const { minSegSec = 8, maxBoundaries = 40 } = opts;
+  const { dt, novelty } = curve;
+  const totalFrames = novelty.length;
+  const trackDurationSec = totalFrames * dt;
+  if (totalFrames === 0) return [];
+
+  const minGapFrames = Math.max(1, Math.round(minSegSec / 2 / dt));
+  const boundaryFrames = findBoundaryFrames(novelty, minGapFrames, maxBoundaries);
+  const frames = [0, ...boundaryFrames, totalFrames].filter((f, i, arr) => arr.indexOf(f) === i).sort((a, b) => a - b);
+  if (frames.length < 2) {
+    return [{ startSec: 0, endSec: trackDurationSec, score: 100 }];
+  }
+
+  const { mean } = meanAndStd(novelty);
+  interface RawSeg { startFrame: number; endFrame: number; edgeNovelty: number; }
+  const rawSegs: RawSeg[] = [];
+  for (let i = 0; i < frames.length - 1; i++) {
+    const startFrame = frames[i];
+    const endFrame = frames[i + 1];
+    const startNovelty = startFrame === 0 ? mean : novelty[startFrame];
+    const endNovelty = endFrame >= totalFrames ? mean : novelty[endFrame];
+    rawSegs.push({ startFrame, endFrame, edgeNovelty: (startNovelty + endNovelty) / 2 });
+  }
+
+  const minSegFrames = Math.max(1, Math.round(minSegSec / dt));
+  const merged: RawSeg[] = [];
+  for (const seg of rawSegs) {
+    const prev = merged[merged.length - 1];
+    if (prev && prev.endFrame - prev.startFrame < minSegFrames) {
+      prev.endFrame = seg.endFrame;
+      prev.edgeNovelty = seg.edgeNovelty;
+    } else {
+      merged.push({ ...seg });
+    }
+  }
+  if (merged.length > 1) {
+    const last = merged[merged.length - 1];
+    if (last.endFrame - last.startFrame < minSegFrames) {
+      merged[merged.length - 2].endFrame = last.endFrame;
+      merged.pop();
+    }
+  }
+
+  const maxEdge = Math.max(1e-9, ...merged.map((s) => s.edgeNovelty));
+  return merged.map((s) => ({
+    startSec: Math.max(0, s.startFrame * dt),
+    endSec: Math.min(trackDurationSec, s.endFrame * dt),
+    score: Math.round((s.edgeNovelty / maxEdge) * 100),
+  }));
+}

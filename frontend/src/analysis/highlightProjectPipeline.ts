@@ -56,6 +56,48 @@ export function runHighlightDetection(
   });
 }
 
+export interface FullTrackSegmentationResult {
+  fullSegments: HighlightCandidate[];
+  curveDt: number;
+  curveEnergy: Float32Array;
+}
+
+/**
+ * Same off-thread Meyda-based analysis as runHighlightDetection, but for the AI-storyline tab:
+ * omits windowSec entirely so the worker skips computing the windowed candidates/
+ * structuralSegments, and only returns the whole-track segmentation (fullSegments), which is
+ * fixed-granularity and not tied to any highlight-length setting.
+ */
+export function runFullTrackSegmentation(
+  buffer: AudioBuffer,
+  onProgress?: (ratio: number) => void,
+): Promise<FullTrackSegmentationResult> {
+  return new Promise((resolve, reject) => {
+    const worker = new HighlightAnalysisWorkerCtor();
+
+    worker.onmessage = (e: MessageEvent<HighlightWorkerOutMsg>) => {
+      const msg = e.data;
+      if (msg.type === 'progress') {
+        onProgress?.(msg.ratio);
+      } else if (msg.type === 'result') {
+        worker.terminate();
+        resolve({ fullSegments: msg.fullSegments, curveDt: msg.curveDt, curveEnergy: msg.curveEnergy });
+      } else if (msg.type === 'error') {
+        worker.terminate();
+        reject(new Error(msg.message));
+      }
+    };
+    worker.onerror = () => {
+      worker.terminate();
+      reject(new Error('Track segmentation failed'));
+    };
+
+    const mono = downmixToMono(buffer);
+    const req: HighlightWorkerInMsg = { type: 'analyze', mono, sampleRate: buffer.sampleRate };
+    worker.postMessage(req, [mono.buffer]);
+  });
+}
+
 /**
  * Slices `buffer` down to `candidate`'s range, creates a project from it, and uploads the
  * slice as that project's audio. `buildLayers` decides the starting layer set — the default

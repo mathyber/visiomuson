@@ -6,13 +6,20 @@ import Modal from '../Modal.js';
 import ToggleSwitch from '../ToggleSwitch.js';
 import { useToast } from '../Toast.js';
 import { useT } from '../../i18n/index.js';
-import { api, ApiError } from '../../api/client.js';
+import { api } from '../../api/client.js';
 import type { Layer } from '../../api/client.js';
 import type { EffectCategory, ParamSchema } from '@shared/effects/definitions.js';
 import { EFFECT_CATEGORY_LABELS, EFFECT_CATEGORY_ORDER } from '@shared/effects/registry.js';
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
-import { verifyAiEffectCandidate } from './aiEffectVerify.js';
 import { useAiGenerationStatus } from '../AiGenerationStatusContext.js';
+import { verifyAiEffectCandidate } from './aiEffectVerify.js';
+import {
+  AiEffectGenerationExhaustedError,
+  MAX_VERIFY_ATTEMPTS,
+  generateVerifiedAiEffect,
+  isRetryableApiError,
+  reportVerifyOutcome,
+} from './aiEffectGenerate.js';
 
 const MAX_SAVED_EFFECT_NAME_LENGTH = 80;
 const MAX_GLOBAL_EFFECT_ICON_LENGTH = 8;
@@ -47,10 +54,6 @@ function bakeParamSchema(schema: ParamSchema, values: Record<string, unknown> | 
 }
 
 const RUNTIME_ISSUE_POLL_MS = 700;
-// Bounds real cost (each attempt is a real OpenAI call, on top of the existing per-user daily
-// quota) and guarantees a single Generate/Fix click can't loop forever on something that just
-// won't hold together.
-const MAX_VERIFY_ATTEMPTS = 3;
 
 interface Props {
   layer: Layer;
@@ -76,32 +79,6 @@ function valuesFromSchema(schema: ParamSchema, existing?: Record<string, unknown
 function shortLabel(text: string, max = 60): string {
   const trimmed = text.trim();
   return trimmed.length > max ? `${trimmed.slice(0, max)}…` : trimmed;
-}
-
-// The backend can reject a request before it ever produces a candidate to verify — e.g. the
-// generated code itself referenced a forbidden identifier (validation_rejected) or the OpenAI
-// call itself failed (generation_failed). Both are worth a silent retry, same as a verify
-// rejection, just one step earlier in the pipeline: retrying has a real chance of succeeding
-// since nothing about the user's own request was the problem. moderation_rejected is NOT in this
-// set on purpose — that's a judgment on the prompt/instruction text itself, which retrying
-// unchanged will not affect.
-const RETRYABLE_REASONS = new Set(['validation_rejected', 'generation_failed']);
-
-function isRetryableApiError(err: unknown): err is ApiError {
-  return err instanceof ApiError && !!err.reason && RETRYABLE_REASONS.has(err.reason);
-}
-
-/** Fire-and-forget: this only feeds the admin generations log (see generationLog.ts backend-side)
- * — never blocks or affects the retry loop, and a failure to report is not worth surfacing to the
- * user, who has nothing to do about it. */
-function reportVerifyOutcome(id: string, result: Awaited<ReturnType<typeof verifyAiEffectCandidate>>): void {
-  void api.aiEffects
-    .reportVerifyOutcome(
-      result.ok
-        ? { id, status: 'accepted' }
-        : { id, status: 'rejected', reason: result.reason, kind: result.kind },
-    )
-    .catch(() => {});
 }
 
 /**
@@ -212,47 +189,18 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
     const label = shortLabel(prompt);
     setLayerStatus(layer.id, { phase: 'busy', action: 'generate', attempt: 1, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
 
-    const groupId = crypto.randomUUID();
-    let action: 'generate' | 'fix' = 'generate';
-    let previousCode = '';
-    let instruction = '';
-
     try {
-      for (let attempt = 1; attempt <= MAX_VERIFY_ATTEMPTS; attempt++) {
-        setLayerStatus(layer.id, { phase: 'busy', action, attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
-
-        let response: { id: string; code: string; paramSchema: ParamSchema };
-        try {
-          response = action === 'generate'
-            ? await api.aiEffects.generate(prompt, groupId, attempt)
-            : await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction }, groupId, attempt);
-        } catch (err) {
-          if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) continue;
-          throw err;
-        }
-        const { id: logId, code, paramSchema } = response;
-
-        setLayerStatus(layer.id, { phase: 'busy', action, attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'verifying', label });
-        const verified = await verifyAiEffectCandidate(code, paramSchema, layer.id);
-        reportVerifyOutcome(logId, verified);
-        if (verified.ok) {
-          applyGenerated(prompt, code, paramSchema);
-          setDraft('');
-          setForceGenerate(false);
-          setLayerStatus(layer.id, null);
-          return;
-        }
-
-        previousCode = code;
-        // A compile failure means the code is fundamentally broken — worth a fresh attempt rather
-        // than iterating on something that never ran. A runtime failure means it basically worked,
-        // so a targeted fix has a better shot than starting over.
-        action = verified.kind === 'compile' ? 'generate' : 'fix';
-        instruction = `The generated effect didn't work: ${verified.reason}. Fix it so it runs reliably, keeping the overall visual idea intact.`;
-      }
-      setLayerStatus(layer.id, { phase: 'error', message: t('aiEffectAllAttemptsFailed'), label });
+      const { code, paramSchema } = await generateVerifiedAiEffect(prompt, layer.id, (p) =>
+        setLayerStatus(layer.id, { phase: 'busy', action: 'generate', attempt: p.attempt, maxAttempts: p.maxAttempts, step: p.step, label }),
+      );
+      applyGenerated(prompt, code, paramSchema);
+      setDraft('');
+      setForceGenerate(false);
+      setLayerStatus(layer.id, null);
     } catch (err) {
-      const message = err instanceof Error ? err.message : t('aiEffectGenerateFailed');
+      const message = err instanceof AiEffectGenerationExhaustedError
+        ? t('aiEffectAllAttemptsFailed')
+        : err instanceof Error ? err.message : t('aiEffectGenerateFailed');
       setLayerStatus(layer.id, { phase: 'error', message, label });
     }
   };

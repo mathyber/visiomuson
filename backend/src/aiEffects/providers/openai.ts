@@ -1,10 +1,11 @@
 import { getAiEffectsSettings } from '../settings.js';
 import { AI_EFFECT_SYSTEM_PROMPT } from '../systemPrompt.js';
-import type { GeneratedEffect, LlmProvider } from './types.js';
+import { AI_STORYLINE_SYSTEM_PROMPT } from '../systemPromptStoryline.js';
+import type { GeneratedEffect, LlmProvider, StorylineScene, StorylineSegmentInput } from './types.js';
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
-async function callChatCompletionsJson(messages: ChatMessage[]): Promise<GeneratedEffect> {
+async function fetchChatCompletionContent(messages: ChatMessage[], temperature: number): Promise<string> {
   const { openaiApiKey, model } = getAiEffectsSettings();
   if (!openaiApiKey) {
     throw new Error('AI effect generation is not configured (no API key set)');
@@ -18,14 +19,14 @@ async function callChatCompletionsJson(messages: ChatMessage[]): Promise<Generat
     },
     body: JSON.stringify({
       model,
-      temperature: 0.7,
+      temperature,
       // Room for a genuinely elaborate draw() body (many helper branches, precomputed tables,
       // more params) plus the {code, params} JSON wrapper overhead — not just runtime complexity
       // but source-length complexity too.
       max_tokens: 4000,
-      // Forces a syntactically valid JSON response — the system prompt describes the {code,
-      // params} shape we actually want, this just prevents the model wrapping/prefacing it with
-      // prose or markdown fences, which free-text mode allowed and was a real source of failures.
+      // Forces a syntactically valid JSON response — the system prompt describes the JSON shape
+      // we actually want, this just prevents the model wrapping/prefacing it with prose or
+      // markdown fences, which free-text mode allowed and was a real source of failures.
       response_format: { type: 'json_object' },
       messages,
     }),
@@ -41,8 +42,13 @@ async function callChatCompletionsJson(messages: ChatMessage[]): Promise<Generat
   };
   const content = data.choices?.[0]?.message?.content;
   if (!content || typeof content !== 'string') {
-    throw new Error('OpenAI response did not contain generated code');
+    throw new Error('OpenAI response did not contain content');
   }
+  return content;
+}
+
+async function callChatCompletionsJson(messages: ChatMessage[]): Promise<GeneratedEffect> {
+  const content = await fetchChatCompletionContent(messages, 0.7);
 
   let parsed: unknown;
   try {
@@ -95,6 +101,44 @@ class OpenAiProvider implements LlmProvider {
         content: `Fix the effect above: ${instruction}${priorNote}\n\nRespond with the same {code, params} JSON shape as before — the complete corrected function plus its (possibly updated) params array, following all the same rules. Keep everything that already works; change only what the feedback asks for.`,
       },
     ]);
+  }
+
+  async planStoryline({ segments, durationSec, mood }: {
+    segments: StorylineSegmentInput[];
+    durationSec: number;
+    mood?: string;
+  }): Promise<StorylineScene[]> {
+    const segmentLines = segments
+      .map((s, i) => `${i}: ${s.startSec.toFixed(1)}s–${s.endSec.toFixed(1)}s, energy ${s.energy.toFixed(2)}`)
+      .join('\n');
+    const moodLine = mood ? `\n\nUser-requested overall mood/theme: ${mood}` : '';
+    const userMessage = `Track duration: ${durationSec.toFixed(1)}s. Segments (index: start–end, normalized energy):\n${segmentLines}${moodLine}`;
+
+    // Higher temperature than effect-code generation (0.7) — this call is asked to invent a
+    // narrative, where more variation between runs is a feature, not a source of broken code.
+    const content = await fetchChatCompletionContent(
+      [
+        { role: 'system', content: AI_STORYLINE_SYSTEM_PROMPT },
+        { role: 'user', content: userMessage },
+      ],
+      0.85,
+    );
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(content);
+    } catch {
+      throw new Error('OpenAI response was not valid JSON');
+    }
+    const scenes = (parsed as { scenes?: unknown })?.scenes;
+    if (!Array.isArray(scenes)) {
+      throw new Error('OpenAI response did not contain a "scenes" array');
+    }
+    return scenes.map((raw, i) => {
+      const index = typeof (raw as { index?: unknown })?.index === 'number' ? (raw as { index: number }).index : i;
+      const prompt = typeof (raw as { prompt?: unknown })?.prompt === 'string' ? (raw as { prompt: string }).prompt.trim() : '';
+      return { index, prompt };
+    });
   }
 }
 
