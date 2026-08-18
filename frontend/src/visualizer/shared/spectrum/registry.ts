@@ -399,7 +399,7 @@ function getResolvedSpectrumCommon(
  * `spectrumInstances[style]` is one shared instance per registry key — multiple layers with the same
  * style must use per-layer renderers or they clobber each other's state.
  */
-function spectrumStyleUsesStatefulRenderer(style: SpectrumStyle): boolean {
+export function spectrumStyleUsesStatefulRenderer(style: SpectrumStyle): boolean {
   const ctor = getRenderDefinition(style).ctor;
   return (
     ctor === studioSpectrumDefinition.ctor ||

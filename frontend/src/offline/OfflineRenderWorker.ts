@@ -11,14 +11,15 @@ import {
 import { GIFEncoder, quantize, applyPalette } from 'gifenc';
 import { getPalette } from '../visualizer/palettes.js';
 import type { BaseEffect } from '@shared/effects/BaseEffect.js';
-import { getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
-import { pruneStatefulEffectCache, resolveEffectInstanceForDraw, warmUpStatefulEffects } from '@shared/effects/perLayerStatefulEffects.js';
+import { getEffectDefaults, getEffectSpectrumCommonDefaults, STATEFUL_EFFECT_NAMES, type EffectName } from '@shared/effects/registry.js';
+import { pruneStatefulEffectCache, resolveEffectInstanceForDraw, warmUpStatefulEffects, layerDrawsAudioEffect } from '@shared/effects/perLayerStatefulEffects.js';
 import { aiSourceUsesFont } from '@shared/effects/aiSandbox/hostCtxBridge.js';
 import type { BaseSpectrumRenderer } from '@shared/spectrum/BaseSpectrumRenderer.js';
 import {
   DEFAULT_SPECTRUM_STYLE,
   pruneStatefulSpectrumCache,
   renderSpectrum,
+  spectrumStyleUsesStatefulRenderer,
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
 import type { EffectTransform } from '../visualizer/transform.js';
@@ -175,8 +176,11 @@ const MAX_VIDEO_QUEUE = 8;
 const MAX_AUDIO_QUEUE = 32;
 /** Throttle progress messages to ≤10 Hz. */
 const PROGRESS_THROTTLE_MS = 100;
-/** Periodically yield to the event loop while in long synchronous-ish loops. */
-const YIELD_EVERY_FRAMES = 30;
+/** Minimum wall-clock gap between event-loop yields inside long synchronous-ish frame loops.
+ *  Time-based rather than a fixed frame count so heavy frames (3D scenes, dense processor
+ *  chains) still yield often enough to keep the tab responsive — a frame-count gate lets any
+ *  number of expensive frames run back-to-back before ever handing control back. */
+const YIELD_INTERVAL_MS = 16;
 
 // ── Render state (module-scoped — single render per worker) ──
 
@@ -948,20 +952,69 @@ async function buildMuxer(
 
 // ── Shared preroll ────────────────────────────────────────────
 
+/** True if this layer carries real per-render-frame state (particle sim, rotation, physics)
+ *  that can only be reached by actually stepping through every preceding frame — see
+ *  `STATEFUL_EFFECT_NAMES` / `spectrumStyleUsesStatefulRenderer`'s doc comments. */
+function layerNeedsFullVisualPreroll(layer: Layer): boolean {
+  const type = resolveGeneratorType(layer);
+  if (type === '3d') return true;
+  if (type === 'spectrum') {
+    return spectrumStyleUsesStatefulRenderer((layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle);
+  }
+  if (layerDrawsAudioEffect(layer)) {
+    return STATEFUL_EFFECT_NAMES.has((layer.effect ?? 'waveform') as EffectName);
+  }
+  return false;
+}
+
 /**
- * Warms up the analyzer state, canvas trail, and stateful effects by
- * rendering (but not encoding) `msg.startFrame` frames. Shared by both the
- * video (mp4/webm) and GIF pipelines. Returns false if cancelled mid-preroll.
+ * How many of the frames immediately before the seek point actually need a full `renderScene()`
+ * call during preroll, vs. just advancing the analyzer (cheap FFT bookkeeping, no canvas/WebGL
+ * work). Two kinds of cross-frame memory matter here, and both have bounded, computable horizons:
+ *  - the persistent background trail (`bgAlpha` = `trailAlpha(fps)`) decays below 8-bit color
+ *    quantization within ~2-3 frames, regardless of fps (it's a fixed decay ratio per tick);
+ *  - audio smoothing (`globalSmoothing`/`layer.layerSmoothing`, up to 0.99) is a linear EMA
+ *    (`smoothAudioData`), so a "cold" start's error decays geometrically as `smoothing^n` —
+ *    solved below for the n where that drops under the same quantization floor.
+ * Layers with actual iterative state (3D, stateful effects/spectrum — see
+ * `layerNeedsFullVisualPreroll`) opt out of the shortcut entirely and get every frame rendered,
+ * exactly as before.
+ */
+function prerollRealRenderFrameCount(startFrame: number): number {
+  if (layers.some(layerNeedsFullVisualPreroll)) return startFrame;
+  const QUANT_EPS = 1 / 4096; // well under 1/255 (8-bit), leaves margin for accumulated float error
+  const TRAIL_SETTLE_FRAMES = 4;
+  let maxSmoothing = Math.max(0, Math.min(0.99, globalSmoothing));
+  for (const layer of layers) {
+    if (layer.visible === false || layer.opacity === 0) continue;
+    if (typeof layer.layerSmoothing === 'number') {
+      maxSmoothing = Math.max(maxSmoothing, Math.min(0.99, layer.layerSmoothing));
+    }
+  }
+  const smoothingSettleFrames = maxSmoothing > 0 ? Math.ceil(Math.log(QUANT_EPS) / Math.log(maxSmoothing)) : 0;
+  return Math.min(startFrame, Math.max(TRAIL_SETTLE_FRAMES, smoothingSettleFrames));
+}
+
+/**
+ * Warms up the analyzer state, canvas trail, and stateful effects by rendering (but not
+ * encoding) `msg.startFrame` frames. Shared by both the video (mp4/webm) and GIF pipelines.
+ * Returns false if cancelled mid-preroll.
  */
 async function runPrerollFrames(msg: InitMsg, analyzer: StreamingAnalyzer): Promise<boolean> {
   if (msg.startFrame > 0) {
     self.postMessage({ type: 'phase', phase: 'preroll', total: msg.startFrame });
+    const realRenderFrames = prerollRealRenderFrameCount(msg.startFrame);
+    const firstRealRenderFrame = msg.startFrame - realRenderFrames;
+    let lastYieldMs = Date.now();
     for (let absFrame = 0; absFrame < msg.startFrame; absFrame++) {
       if (cancelled) return false;
       const audioData = analyzer.forRenderFrame(absFrame);
-      renderScene(audioData, absFrame / fps);
-      if (absFrame % YIELD_EVERY_FRAMES === YIELD_EVERY_FRAMES - 1) {
-        const now = Date.now();
+      if (absFrame >= firstRealRenderFrame) {
+        renderScene(audioData, absFrame / fps);
+      }
+      const now = Date.now();
+      if (now - lastYieldMs >= YIELD_INTERVAL_MS) {
+        lastYieldMs = now;
         if (now - lastProgressPostMs >= PROGRESS_THROTTLE_MS) {
           lastProgressPostMs = now;
           self.postMessage({ type: 'preroll', framesPrerolled: absFrame + 1, totalPreroll: msg.startFrame });
@@ -1010,6 +1063,7 @@ async function runGifRender(msg: InitMsg): Promise<void> {
   const gif = GIFEncoder();
   const delayMs = Math.max(1, Math.round(1000 / fps));
   let framesEncoded = 0;
+  let lastYieldMs = Date.now();
 
   for (let i = 0; i < totalFrames; i++) {
     if (cancelled) {
@@ -1048,7 +1102,11 @@ async function runGifRender(msg: InitMsg): Promise<void> {
 
     framesEncoded++;
     postProgress(framesEncoded, totalFrames);
-    if (i % YIELD_EVERY_FRAMES === YIELD_EVERY_FRAMES - 1) await yieldMicro(0);
+    const now = Date.now();
+    if (now - lastYieldMs >= YIELD_INTERVAL_MS) {
+      lastYieldMs = now;
+      await yieldMicro(0);
+    }
   }
   postProgress(framesEncoded, totalFrames, /*force*/ true);
 
@@ -1239,6 +1297,7 @@ async function runRender(msg: InitMsg): Promise<void> {
     // ── Phase 2: encode video frames ──
     self.postMessage({ type: 'phase', phase: 'rendering', total: totalFrames });
     let framesEncoded = 0;
+    let lastYieldMs = Date.now();
     const keyEvery = Math.max(1, fps * 2);
 
     for (let i = 0; i < totalFrames; i++) {
@@ -1277,7 +1336,9 @@ async function runRender(msg: InitMsg): Promise<void> {
       postProgress(framesEncoded, totalFrames);
 
       // Yield occasionally so other tasks (cancel message, encoder output callbacks) can run.
-      if (i % YIELD_EVERY_FRAMES === YIELD_EVERY_FRAMES - 1) {
+      const now = Date.now();
+      if (now - lastYieldMs >= YIELD_INTERVAL_MS) {
+        lastYieldMs = now;
         await yieldMicro(0);
       }
     }
