@@ -55,6 +55,8 @@ interface AiEffectsSettingsBody {
   /** undefined = leave unchanged, null = clear (falls back to OPENAI_API_KEY env), string = set. */
   apiKey?: string | null;
   model?: string;
+  /** undefined = leave unchanged, null = clear (param omitted from requests), string = set. */
+  reasoningEffort?: string | null;
 }
 
 const ADMIN_BACKUP_CODE_TTL_MS = 10 * 60 * 1000;
@@ -198,16 +200,20 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
     '/ai-effects-settings',
     { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
     async (request, reply) => {
-      const { apiKey, model } = request.body ?? {};
+      const { apiKey, model, reasoningEffort } = request.body ?? {};
       if (apiKey !== undefined && apiKey !== null && typeof apiKey !== 'string') {
         return reply.status(400).send({ error: 'apiKey must be a string or null' });
       }
       if (model !== undefined && (typeof model !== 'string' || !model.trim())) {
         return reply.status(400).send({ error: 'model must be a non-empty string' });
       }
+      if (reasoningEffort !== undefined && reasoningEffort !== null && typeof reasoningEffort !== 'string') {
+        return reply.status(400).send({ error: 'reasoningEffort must be a string or null' });
+      }
       const patch = {
         ...(apiKey !== undefined ? { apiKey: apiKey === null ? null : apiKey.trim() || null } : {}),
         ...(model !== undefined ? { model: model.trim() } : {}),
+        ...(reasoningEffort !== undefined ? { reasoningEffort: reasoningEffort === null ? null : reasoningEffort.trim() || null } : {}),
       };
       const summary = updateAiEffectsSettings(patch, request.userId!);
       return reply.send(summary);

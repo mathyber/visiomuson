@@ -188,6 +188,9 @@ export const aiEffectsSettings = sqliteTable('ai_effects_settings', {
   id: text('id').primaryKey(),
   openaiApiKey: text('openai_api_key'),
   model: text('model'),
+  /** `reasoning_effort` to send to models that support it (e.g. 'low', 'minimal') — null/unset
+   * omits the param entirely, which is required for models that don't support it at all. */
+  reasoningEffort: text('reasoning_effort'),
   updatedAt: integer('updated_at'),
   updatedByUserId: text('updated_by_user_id').references(() => users.id),
 });

@@ -10,6 +10,8 @@ export interface ResolvedAiEffectsSettings {
   model: string;
   /** True when the effective apiKey/model came from OPENAI_API_KEY/AI_EFFECT_MODEL rather than an admin override. */
   usingEnvFallback: boolean;
+  /** `reasoning_effort` to send, or null to omit the param — no env fallback, admin-only. */
+  reasoningEffort: string | null;
 }
 
 function getRow() {
@@ -25,6 +27,7 @@ export function getAiEffectsSettings(): ResolvedAiEffectsSettings {
     openaiApiKey,
     model: row?.model || config.aiEffectModel,
     usingEnvFallback,
+    reasoningEffort: row?.reasoningEffort || null,
   };
 }
 
@@ -33,6 +36,7 @@ export interface AiEffectsSettingsSummary {
   keyPreview: string | null;
   model: string;
   usingEnvFallback: boolean;
+  reasoningEffort: string | null;
 }
 
 function maskKey(key: string): string {
@@ -47,25 +51,30 @@ export function getAiEffectsSettingsSummary(): AiEffectsSettingsSummary {
     keyPreview: resolved.openaiApiKey ? maskKey(resolved.openaiApiKey) : null,
     model: resolved.model,
     usingEnvFallback: resolved.usingEnvFallback,
+    reasoningEffort: resolved.reasoningEffort,
   };
 }
 
 /**
  * `apiKey`: undefined = leave unchanged, null = clear the DB override (falls back to env),
  * non-empty string = set. `model`: undefined = leave unchanged, string = set.
+ * `reasoningEffort`: undefined = leave unchanged, null = clear (param omitted from requests),
+ * non-empty string = set.
  */
 export function updateAiEffectsSettings(
-  patch: { apiKey?: string | null; model?: string },
+  patch: { apiKey?: string | null; model?: string; reasoningEffort?: string | null },
   updatedByUserId: string,
 ): AiEffectsSettingsSummary {
   const existing = getRow();
   const nextApiKey = patch.apiKey === undefined ? existing?.openaiApiKey ?? null : patch.apiKey;
   const nextModel = patch.model === undefined ? existing?.model ?? null : patch.model;
+  const nextReasoningEffort = patch.reasoningEffort === undefined ? existing?.reasoningEffort ?? null : patch.reasoningEffort;
 
   const values = {
     id: SETTINGS_ID,
     openaiApiKey: nextApiKey,
     model: nextModel,
+    reasoningEffort: nextReasoningEffort,
     updatedAt: Date.now(),
     updatedByUserId,
   };

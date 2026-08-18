@@ -12,6 +12,7 @@ export default function AdminAiEffectsTab() {
   const [summary, setSummary] = useState<AiEffectsSettingsSummary | null>(null);
   const [apiKeyDraft, setApiKeyDraft] = useState('');
   const [modelDraft, setModelDraft] = useState('');
+  const [reasoningEffortDraft, setReasoningEffortDraft] = useState('');
 
   const load = async () => {
     setLoading(true);
@@ -20,6 +21,7 @@ export default function AdminAiEffectsTab() {
       const next = await api.admin.getAiEffectsSettings();
       setSummary(next);
       setModelDraft(next.model);
+      setReasoningEffortDraft(next.reasoningEffort ?? '');
       setApiKeyDraft('');
     } catch (err) {
       setError(err instanceof Error ? err.message : t('adminAiEffectsLoadFailed'));
@@ -36,12 +38,16 @@ export default function AdminAiEffectsTab() {
     setSaving(true);
     setError('');
     try {
-      const patch: { apiKey?: string; model?: string } = {};
+      const patch: { apiKey?: string; model?: string; reasoningEffort?: string | null } = {};
       if (apiKeyDraft.trim()) patch.apiKey = apiKeyDraft.trim();
       if (summary && modelDraft.trim() && modelDraft.trim() !== summary.model) patch.model = modelDraft.trim();
+      if (summary && reasoningEffortDraft.trim() !== (summary.reasoningEffort ?? '')) {
+        patch.reasoningEffort = reasoningEffortDraft.trim() || null;
+      }
       const next = await api.admin.updateAiEffectsSettings(patch);
       setSummary(next);
       setModelDraft(next.model);
+      setReasoningEffortDraft(next.reasoningEffort ?? '');
       setApiKeyDraft('');
     } catch (err) {
       setError(err instanceof Error ? err.message : t('adminAiEffectsSaveFailed'));
@@ -64,7 +70,9 @@ export default function AdminAiEffectsTab() {
     }
   };
 
-  const dirty = Boolean(apiKeyDraft.trim()) || (summary !== null && modelDraft.trim() !== '' && modelDraft.trim() !== summary.model);
+  const dirty = Boolean(apiKeyDraft.trim())
+    || (summary !== null && modelDraft.trim() !== '' && modelDraft.trim() !== summary.model)
+    || (summary !== null && reasoningEffortDraft.trim() !== (summary.reasoningEffort ?? ''));
 
   return (
     <TabContentBlock
@@ -110,6 +118,18 @@ export default function AdminAiEffectsTab() {
                   value={modelDraft}
                   onChange={(e) => setModelDraft(e.target.value)}
                 />
+              </label>
+
+              <label className="admin-policy-row">
+                <span>{t('adminAiEffectsReasoningEffort')}</span>
+                <input
+                  type="text"
+                  className="auth-input"
+                  placeholder={t('adminAiEffectsReasoningEffortPlaceholder')}
+                  value={reasoningEffortDraft}
+                  onChange={(e) => setReasoningEffortDraft(e.target.value)}
+                />
+                <small className="admin-policy-hint">{t('adminAiEffectsReasoningEffortHint')}</small>
               </label>
 
               <div className="admin-policy-actions">

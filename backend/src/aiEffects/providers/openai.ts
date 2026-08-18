@@ -37,7 +37,7 @@ async function postChatCompletion(
 }
 
 async function fetchChatCompletionContent(messages: ChatMessage[], temperature: number): Promise<string> {
-  const { openaiApiKey, model } = getAiEffectsSettings();
+  const { openaiApiKey, model, reasoningEffort } = getAiEffectsSettings();
   if (!openaiApiKey) {
     throw new Error('AI effect generation is not configured (no API key set)');
   }
@@ -45,6 +45,9 @@ async function fetchChatCompletionContent(messages: ChatMessage[], temperature: 
   const body: Record<string, unknown> = {
     model,
     temperature,
+    // Omitted entirely unless set — only reasoning-capable models accept this param at all, and
+    // an admin picks a value (e.g. 'low'/'minimal') per the model currently configured above.
+    ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
     // Room for a genuinely elaborate draw() body (many helper branches, precomputed tables,
     // more params) plus the {code, params} JSON wrapper overhead — not just runtime complexity
     // but source-length complexity too. Newer models reject the older `max_tokens` name and

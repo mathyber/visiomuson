@@ -263,7 +263,7 @@ export const api = {
       }),
     getAiEffectsSettings: () =>
       request<AiEffectsSettingsSummary>('/api/admin/ai-effects-settings'),
-    updateAiEffectsSettings: (patch: { apiKey?: string | null; model?: string }) =>
+    updateAiEffectsSettings: (patch: { apiKey?: string | null; model?: string; reasoningEffort?: string | null }) =>
       request<AiEffectsSettingsSummary>('/api/admin/ai-effects-settings', {
         method: 'PUT',
         body: JSON.stringify(patch),
@@ -761,6 +761,7 @@ export interface AiEffectsSettingsSummary {
   keyPreview: string | null;
   model: string;
   usingEnvFallback: boolean;
+  reasoningEffort: string | null;
 }
 
 export interface AdminUser {
