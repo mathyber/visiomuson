@@ -44,6 +44,13 @@ interface Props<R extends string, F extends number, Q extends string> {
   onExportAsGifChange?: (v: boolean) => void;
   gifHintText?: string;
 
+  // Optional accurate-preroll toggle — only meaningful (and shown) when the export range
+  // starts partway through the track.
+  showAccuratePrerollToggle?: boolean;
+  accuratePreroll?: boolean;
+  onAccuratePrerollChange?: (v: boolean) => void;
+  accuratePrerollHintText?: string;
+
   // Optional export range
   rangeFromValue: string;
   rangeToValue: string;
@@ -68,6 +75,7 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
   exportLabel, onExport,
   removeWatermark, onRemoveWatermarkChange,
   showGifToggle, exportAsGif, onExportAsGifChange, gifHintText,
+  showAccuratePrerollToggle, accuratePreroll, onAccuratePrerollChange, accuratePrerollHintText,
   rangeFromValue, rangeToValue, onRangeFromChange, onRangeToChange, onRangeFromBlur, onRangeToBlur, rangeErrorText, rangeHintText,
   rangeToPlaceholder,
   showRange = true,
@@ -125,6 +133,16 @@ export default function RenderModePanel<R extends string, F extends number, Q ex
 
       {showRange && rangeErrorText && (
         <p className="export-hint export-hint--danger">{rangeErrorText}</p>
+      )}
+
+      {showAccuratePrerollToggle && (
+        <LabeledToggle
+          label={t('accuratePreroll')}
+          checked={!!accuratePreroll}
+          onChange={onAccuratePrerollChange!}
+          disabled={settingsDisabled}
+          hint={accuratePrerollHintText}
+        />
       )}
 
       <LabeledToggle

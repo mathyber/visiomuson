@@ -94,6 +94,9 @@ type InitMsg = {
   startFrame: number;
   /** Number of frames to encode (length of the export range). */
   totalFrames: number;
+  /** See `OfflineRenderSettings.accuratePreroll` doc comment (OfflineRenderer.ts) — off by
+   *  default, always uses the cheap bounded preroll window in `prerollRealRenderFrameCount`. */
+  accuratePreroll?: boolean;
 
   /** Resampled-to-48 kHz audio (transferred). `right === left` for mono. */
   audioLeft: Float32Array;
@@ -978,10 +981,12 @@ function layerNeedsFullVisualPreroll(layer: Layer): boolean {
  *    solved below for the n where that drops under the same quantization floor.
  * Layers with actual iterative state (3D, stateful effects/spectrum — see
  * `layerNeedsFullVisualPreroll`) opt out of the shortcut entirely and get every frame rendered,
- * exactly as before.
+ * exactly as before — but only when `accuratePreroll` is on. It's off by default (see
+ * `OfflineRenderSettings.accuratePreroll`'s doc comment): the bounded window applies
+ * unconditionally, trading a "colder" start for such layers for a much faster export.
  */
-function prerollRealRenderFrameCount(startFrame: number): number {
-  if (layers.some(layerNeedsFullVisualPreroll)) return startFrame;
+function prerollRealRenderFrameCount(startFrame: number, accuratePreroll: boolean): number {
+  if (accuratePreroll && layers.some(layerNeedsFullVisualPreroll)) return startFrame;
   const QUANT_EPS = 1 / 4096; // well under 1/255 (8-bit), leaves margin for accumulated float error
   const TRAIL_SETTLE_FRAMES = 4;
   let maxSmoothing = Math.max(0, Math.min(0.99, globalSmoothing));
@@ -1003,7 +1008,7 @@ function prerollRealRenderFrameCount(startFrame: number): number {
 async function runPrerollFrames(msg: InitMsg, analyzer: StreamingAnalyzer): Promise<boolean> {
   if (msg.startFrame > 0) {
     self.postMessage({ type: 'phase', phase: 'preroll', total: msg.startFrame });
-    const realRenderFrames = prerollRealRenderFrameCount(msg.startFrame);
+    const realRenderFrames = prerollRealRenderFrameCount(msg.startFrame, !!msg.accuratePreroll);
     const firstRealRenderFrame = msg.startFrame - realRenderFrames;
     let lastYieldMs = Date.now();
     for (let absFrame = 0; absFrame < msg.startFrame; absFrame++) {

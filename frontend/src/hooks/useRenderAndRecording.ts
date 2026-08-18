@@ -103,6 +103,7 @@ export function useRenderAndRecording(params: Params) {
     fileKind: 'local' | 'recording' = 'local',
     cleanup?: () => Promise<void>,
     exportAsGif = false,
+    accuratePreroll = false,
   ) => {
     const bitrate = recordQuality === 'ultra'
       ? (QUALITY_BITRATES[exportResolution]?.ultra ?? 16_000_000)
@@ -158,7 +159,7 @@ export function useRenderAndRecording(params: Params) {
     // 'recording' source may no longer be valid to re-render from.
     registerLocalRetry(
       fileKind === 'local'
-        ? () => { void renderSource(source, fps, removeWatermark, range, fileKind, undefined, exportAsGif); }
+        ? () => { void renderSource(source, fps, removeWatermark, range, fileKind, undefined, exportAsGif, accuratePreroll); }
         : null,
     );
 
@@ -180,6 +181,7 @@ export function useRenderAndRecording(params: Params) {
         exportAsGif,
         removeWatermark,
         timelineMode,
+        accuratePreroll,
         renderStartSec: range?.renderStartSec ?? null,
         renderEndSec: range?.renderEndSec ?? null,
         userOutputHandle: userOutput?.handle ?? null,
@@ -275,6 +277,7 @@ export function useRenderAndRecording(params: Params) {
     removeWatermark: boolean,
     range?: { renderStartSec?: number | null; renderEndSec?: number | null },
     exportAsGif = false,
+    accuratePreroll = false,
   ) => {
     const am = audioManagerRef.current;
     let source: File | AudioBuffer | null = am?.getAudioBufferSnapshot() ?? null;
@@ -283,7 +286,7 @@ export function useRenderAndRecording(params: Params) {
       if (!file) return;
       source = file;
     }
-    await renderSource(source, fps, removeWatermark, range, 'local', undefined, exportAsGif);
+    await renderSource(source, fps, removeWatermark, range, 'local', undefined, exportAsGif, accuratePreroll);
   }, [audioManagerRef, renderSource, resolveAudioFile]);
 
   const disconnectRecordingTap = useCallback(() => {

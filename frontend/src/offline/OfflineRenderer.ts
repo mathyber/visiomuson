@@ -25,6 +25,15 @@ export interface OfflineRenderSettings {
   exportAsGif?: boolean;
   removeWatermark?: boolean;
   timelineMode?: boolean;
+  /**
+   * When the export range starts partway through the track, effects/spectrum styles/3D
+   * scenes with real per-frame state (particles, rotation, physics) normally still need
+   * every skipped frame simulated so they look exactly as in a full render — see
+   * `layerNeedsFullVisualPreroll` in OfflineRenderWorker.ts. That's the expensive case this
+   * flag controls: off (default) always uses the cheap bounded preroll window, even for such
+   * layers, trading a "colder" start for a much faster export; on restores full-accuracy preroll.
+   */
+  accuratePreroll?: boolean;
   renderStartSec?: number | null;
   renderEndSec?: number | null;
   /** Suggested filename for the output (used for OPFS scratch file). */
@@ -770,6 +779,7 @@ async function runOfflineRender(
     crossingDetectors: settings.crossingDetectors,
     removeWatermark: settings.removeWatermark ?? false,
     timelineMode: settings.timelineMode ?? false,
+    accuratePreroll: settings.accuratePreroll ?? false,
     videoBitrate: settings.videoBitrate,
     format: exportFormat,
     encoderCodec: mp4Codecs.useMp4 ? mp4Codecs.encoderCodec : undefined,

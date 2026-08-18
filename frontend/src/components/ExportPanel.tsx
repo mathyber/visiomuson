@@ -45,6 +45,7 @@ interface Props {
     removeWatermark: boolean,
     range?: { renderStartSec?: number | null; renderEndSec?: number | null },
     exportAsGif?: boolean,
+    accuratePreroll?: boolean,
   ) => void;
   sourceType: AudioSourceType;
   isRecording: boolean;
@@ -137,6 +138,7 @@ export default function ExportPanel({
   const [rangeFrom, setRangeFrom] = useState('');
   const [rangeTo, setRangeTo] = useState('');
   const [exportAsGif, setExportAsGif] = useState(false);
+  const [accuratePreroll, setAccuratePreroll] = useState(false);
   const isLiveSource = sourceType === 'microphone' || sourceType === 'display';
   const localExportDisabled = Boolean(disabled) || localRenderState.phase === 'rendering';
   const localQualityForBitrate: Exclude<ExportQuality, 'auto'> = quality === 'auto' ? 'high' : quality;
@@ -169,6 +171,7 @@ export default function ExportPanel({
         fps: localFps,
       })
     : null;
+  const hasNonZeroLocalStart = (normalizedLocalRange?.startSec ?? 0) > 0;
   const effectiveLocalDurationSec = normalizedLocalRange?.durationSec ?? durationSec;
   const localEstimatedBytes = effectiveLocalDurationSec > 0
     ? estimateOutputSizeBytes(localVideoBitrate, effectiveLocalDurationSec)
@@ -264,7 +267,7 @@ export default function ExportPanel({
             onLocalExport(localFps, removeWatermark, {
               renderStartSec: normalizedLocalRange?.startSec ?? null,
               renderEndSec: normalizedLocalRange?.endSec ?? null,
-            }, exportAsGif);
+            }, exportAsGif, accuratePreroll);
           }}
           removeWatermark={removeWatermark}
           onRemoveWatermarkChange={setRemoveWatermark}
@@ -272,6 +275,10 @@ export default function ExportPanel({
           exportAsGif={exportAsGif}
           onExportAsGifChange={setExportAsGif}
           gifHintText={t('exportAsGifHint')}
+          showAccuratePrerollToggle={!isLiveSource && hasNonZeroLocalStart}
+          accuratePreroll={accuratePreroll}
+          onAccuratePrerollChange={setAccuratePreroll}
+          accuratePrerollHintText={t('accuratePrerollHint')}
           phase={localPhase}
         />
       )}
