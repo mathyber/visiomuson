@@ -3,7 +3,7 @@ import { nanoid } from 'nanoid';
 import { db } from '../db/client.js';
 import { aiEffectGenerations, users } from '../db/schema.js';
 
-export type GenerationKind = 'generate' | 'refine';
+export type GenerationKind = 'generate' | 'refine' | 'story';
 export type GenerationOutcome = 'ok' | 'moderation_rejected' | 'generation_failed' | 'validation_rejected';
 export type VerifyStatus = 'accepted' | 'rejected';
 export type VerifyFaultKind = 'compile' | 'runtime';

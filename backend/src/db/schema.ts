@@ -29,7 +29,7 @@ export const aiEffectGenerations = sqliteTable('ai_effect_generations', {
   id: text('id').primaryKey(),
   userId: text('user_id').references(() => users.id),
   createdAt: integer('created_at').notNull(),
-  kind: text('kind', { enum: ['generate', 'refine'] }).notNull(),
+  kind: text('kind', { enum: ['generate', 'refine', 'story'] }).notNull(),
   groupId: text('group_id').notNull(),
   attemptNumber: integer('attempt_number').notNull(),
   prompt: text('prompt').notNull(),

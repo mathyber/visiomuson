@@ -10,6 +10,12 @@ const OUTCOME_LABEL_KEYS = {
   validation_rejected: 'adminAiEffectGenerationsOutcomeValidationRejected',
 } as const;
 
+const KIND_LABEL_KEYS = {
+  generate: 'adminAiEffectGenerationsKindGenerate',
+  refine: 'adminAiEffectGenerationsKindRefine',
+  story: 'adminAiEffectGenerationsKindStory',
+} as const;
+
 function formatParamSchema(raw: string | null): string | null {
   if (!raw) return null;
   try {
@@ -132,7 +138,7 @@ export default function AdminAiEffectGenerationsTab() {
                   <tr>
                     <td>{new Date(item.createdAt).toLocaleString()}</td>
                     <td title={item.userId ?? ''}>{item.userEmail ?? item.userId ?? '—'}</td>
-                    <td>{item.kind === 'generate' ? t('adminAiEffectGenerationsKindGenerate') : t('adminAiEffectGenerationsKindRefine')}</td>
+                    <td>{t(KIND_LABEL_KEYS[item.kind])}</td>
                     <td title={item.groupId}>{item.groupId.slice(0, 6)} #{item.attemptNumber}</td>
                     <td title={promptText} style={{ maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {item.prompt}

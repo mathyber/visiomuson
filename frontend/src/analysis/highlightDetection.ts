@@ -11,6 +11,18 @@ export interface HighlightCandidate {
   score: number;
 }
 
+export interface StorySegmentSummary {
+  index: number;
+  startSec: number;
+  endSec: number;
+  /** All four below are track-relative (normalized against this track's own max), not absolute
+   * loudness — the AI story generator (backend/src/aiStory/systemPrompt.ts) reads them that way. */
+  energyAvg: number;
+  energyPeak: number;
+  onsetDensity: number;
+  noveltyEdge: number;
+}
+
 export function downmixToMono(buffer: AudioBuffer): Float32Array {
   const ch0 = buffer.getChannelData(0);
   if (buffer.numberOfChannels === 1) return new Float32Array(ch0);
@@ -39,6 +51,23 @@ function localMinIndex(values: Float32Array, center: number, radius: number): nu
   let bestVal = center >= 0 && center < values.length ? values[center] : Infinity;
   for (let i = lo; i <= hi; i++) {
     if (values[i] < bestVal) {
+      bestVal = values[i];
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
+/** Mirror of localMinIndex, for snapping a boundary TO a nearby transient (segmentFullTrack) rather
+ * than away from one (localMinIndex's use in rankHighlightCandidates, snapping a highlight clip's
+ * edges into a quiet gap so the audio doesn't cut mid-beat — the opposite goal). */
+function localMaxIndex(values: Float32Array, center: number, radius: number): number {
+  const lo = Math.max(0, center - radius);
+  const hi = Math.min(values.length - 1, center + radius);
+  let bestIdx = center;
+  let bestVal = center >= 0 && center < values.length ? values[center] : -Infinity;
+  for (let i = lo; i <= hi; i++) {
+    if (values[i] > bestVal) {
       bestVal = values[i];
       bestIdx = i;
     }
@@ -253,13 +282,20 @@ export interface SegmentFullTrackOptions {
  */
 export function segmentFullTrack(curve: TrackCurve, opts: SegmentFullTrackOptions = {}): HighlightCandidate[] {
   const { minSegSec = 8, maxBoundaries = 40 } = opts;
-  const { dt, novelty } = curve;
+  const { dt, novelty, onset } = curve;
   const totalFrames = novelty.length;
   const trackDurationSec = totalFrames * dt;
   if (totalFrames === 0) return [];
 
   const minGapFrames = Math.max(1, Math.round(minSegSec / 2 / dt));
-  const boundaryFrames = findBoundaryFrames(novelty, minGapFrames, maxBoundaries);
+  const rawBoundaryFrames = findBoundaryFrames(novelty, minGapFrames, maxBoundaries);
+  // The novelty curve is smoothed over a multi-second kernel (see selfSimilarity.ts), so its peaks
+  // land near a real section change but rarely exactly on one — snap each boundary to the nearest
+  // local onset-strength peak (an actual transient/hit) within a short window, so a cut lands on a
+  // musical event instead of up to a kernel-radius away from it. Track start/end (added below,
+  // after this) are never snapped.
+  const onsetSnapRadiusFrames = Math.max(1, Math.round(Math.min(1.5, minSegSec * 0.4) / dt));
+  const boundaryFrames = rawBoundaryFrames.map((f) => localMaxIndex(onset, f, onsetSnapRadiusFrames));
   const frames = [0, ...boundaryFrames, totalFrames].filter((f, i, arr) => arr.indexOf(f) === i).sort((a, b) => a - b);
   if (frames.length < 2) {
     return [{ startSec: 0, endSec: trackDurationSec, score: 100 }];
@@ -301,4 +337,43 @@ export function segmentFullTrack(curve: TrackCurve, opts: SegmentFullTrackOption
     endSec: Math.min(trackDurationSec, s.endFrame * dt),
     score: Math.round((s.edgeNovelty / maxEdge) * 100),
   }));
+}
+
+function clamp01(v: number): number {
+  return Math.min(1, Math.max(0, v));
+}
+
+/**
+ * Per-segment numeric features for the AI story generator (backend/src/aiStory/systemPrompt.ts) —
+ * takes `segmentFullTrack`'s gapless segments and reduces the underlying curve to four
+ * track-relative (normalized against this track's own max, not absolute loudness) numbers per
+ * segment. `noveltyEdge` reuses each candidate's own `score` (already the same 0..1-normalized
+ * edge-novelty `segmentFullTrack` computed internally, just scaled 0-100 there) rather than
+ * recomputing it — one source of truth for that number.
+ */
+export function summarizeSegments(curve: TrackCurve, segments: HighlightCandidate[]): StorySegmentSummary[] {
+  const { dt, energy, onset } = curve;
+  const energyPrefix = prefixSum(energy);
+  const onsetPrefix = prefixSum(onset);
+
+  let maxEnergy = 1e-9;
+  for (let i = 0; i < energy.length; i++) if (energy[i] > maxEnergy) maxEnergy = energy[i];
+  let maxOnset = 1e-9;
+  for (let i = 0; i < onset.length; i++) if (onset[i] > maxOnset) maxOnset = onset[i];
+
+  return segments.map((seg, index) => {
+    const startFrame = Math.max(0, Math.min(energy.length, Math.round(seg.startSec / dt)));
+    const endFrame = Math.max(startFrame + 1, Math.min(energy.length, Math.round(seg.endSec / dt)));
+    let peak = 0;
+    for (let i = startFrame; i < endFrame; i++) if (energy[i] > peak) peak = energy[i];
+    return {
+      index,
+      startSec: seg.startSec,
+      endSec: seg.endSec,
+      energyAvg: clamp01(windowAvg(energyPrefix, startFrame, endFrame) / maxEnergy),
+      energyPeak: clamp01(peak / maxEnergy),
+      onsetDensity: clamp01(windowAvg(onsetPrefix, startFrame, endFrame) / maxOnset),
+      noveltyEdge: clamp01(seg.score / 100),
+    };
+  });
 }

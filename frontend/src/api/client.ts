@@ -35,6 +35,30 @@ export interface GlobalAiEffect {
   createdAt: number;
 }
 
+/** One scene of an AI-generated "story" for a track — see backend/src/aiStory/types.ts's
+ * StoryScene (same shape, mirrored on the client). */
+export interface StoryScene {
+  segmentIndices: number[];
+  mood: string;
+  sectionLabel: string;
+  narrative: string;
+  /** Short id for this scene's visual look — matched by exact string equality against earlier
+   * scenes, not a scene index. First scene with a given motifId is the one whose effectPrompt
+   * actually gets generated; later scenes reusing it just carry the same id. */
+  motifId: string;
+  effectPrompt: string;
+}
+
+export interface StorySegmentIn {
+  index: number;
+  startSec: number;
+  endSec: number;
+  energyAvg: number;
+  energyPeak: number;
+  onsetDensity: number;
+  noveltyEdge: number;
+}
+
 const BASE = '';
 
 // Cookie-based auth is primary; this token is a placeholder for future Bearer flows.
@@ -373,6 +397,13 @@ export const api = {
     globalCreate: (params: { name: string; category: EffectCategory; icon: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec }) =>
       request<GlobalAiEffect>('/api/ai-effects/global', { method: 'POST', body: JSON.stringify(params) }),
     globalDelete: (id: string) => request<{ ok: boolean }>(`/api/ai-effects/global/${id}`, { method: 'DELETE' }),
+  },
+  aiStory: {
+    generate: (params: { trackName?: string; durationSec: number; segments: StorySegmentIn[] }) =>
+      request<{ scenes: StoryScene[] }>('/api/ai-story/generate', {
+        method: 'POST',
+        body: JSON.stringify(params),
+      }).then((data) => data.scenes),
   },
   projects: {
     list: () => request<ProjectListResponse>(withQuery('/api/projects', { limit: 500, hideLayerTemplateSources: 'true', hideDemoProjects: 'true' })).then(data => data.items),
@@ -817,7 +848,7 @@ export interface AdminAiEffectGeneration {
   userId: string | null;
   userEmail: string | null;
   createdAt: number;
-  kind: 'generate' | 'refine';
+  kind: 'generate' | 'refine' | 'story';
   groupId: string;
   attemptNumber: number;
   prompt: string;

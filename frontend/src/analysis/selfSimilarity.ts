@@ -6,6 +6,14 @@
  */
 export const DEFAULT_NOVELTY_RADIUS_SEC = 8;
 
+/** Narrower kernel for the AI-story fast-cut pipeline (highlightDetection.ts's segmentFullTrack,
+ * via meydaAnalysis.ts's noveltyFromChroma) — that path wants boundaries accurate to a couple of
+ * seconds for short (3-10s) scenes. DEFAULT_NOVELTY_RADIUS_SEC's 8s kernel smooths over 16 seconds
+ * of context either side of a boundary, which is right for verse/chorus-scale structural detection
+ * (findStructuralSegments/rankHighlightCandidates) but far too coarse here — a boundary picked from
+ * that smoothed curve can land several seconds away from the actual musical event it's meant to mark. */
+export const STORY_NOVELTY_RADIUS_SEC = 2;
+
 function l2Normalize(v: Float32Array): Float32Array {
   let sum = 0;
   for (let i = 0; i < v.length; i++) sum += v[i] * v[i];
