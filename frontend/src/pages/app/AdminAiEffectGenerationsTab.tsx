@@ -25,6 +25,8 @@ function formatParamSchema(raw: string | null): string | null {
   }
 }
 
+const PAGE_SIZE = 20;
+
 export default function AdminAiEffectGenerationsTab() {
   const { t } = useT();
 
@@ -33,6 +35,7 @@ export default function AdminAiEffectGenerationsTab() {
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
 
   const load = async () => {
     setLoading(true);
@@ -40,6 +43,7 @@ export default function AdminAiEffectGenerationsTab() {
     try {
       const res = await api.admin.listAiEffectGenerations();
       setItems(res.items);
+      setPage(0);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('adminAiEffectGenerationsLoadFailed'));
     } finally {
@@ -79,6 +83,13 @@ export default function AdminAiEffectGenerationsTab() {
     return { percent: Math.round((failed / total) * 100), total, failed };
   }, [items]);
 
+  const pageCount = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageItems = useMemo(
+    () => items.slice(currentPage * PAGE_SIZE, currentPage * PAGE_SIZE + PAGE_SIZE),
+    [items, currentPage],
+  );
+
   const handleDelete = async (item: AdminAiEffectGeneration) => {
     setBusyId(item.id);
     setError('');
@@ -113,7 +124,7 @@ export default function AdminAiEffectGenerationsTab() {
       }
       error={error}
     >
-      <div className="admin-users-table-wrap">
+      <div className="admin-users-table-wrap admin-ai-effect-generations-table-wrap">
         <table className="admin-users-table">
           <thead>
             <tr>
@@ -128,7 +139,7 @@ export default function AdminAiEffectGenerationsTab() {
             </tr>
           </thead>
           <tbody>
-            {items.map((item) => {
+            {pageItems.map((item) => {
               const expanded = expandedId === item.id;
               const promptText = item.kind === 'refine'
                 ? `${item.prompt}\n\n${t('adminAiEffectGenerationsDetailInstruction')}: ${item.instruction ?? ''}`
@@ -206,6 +217,20 @@ export default function AdminAiEffectGenerationsTab() {
           </tbody>
         </table>
       </div>
+
+      {items.length > 0 && (
+        <div className="admin-ai-effect-generations-pagination">
+          <button className="btn" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>
+            {t('adminAiEffectGenerationsPagePrev')}
+          </button>
+          <span>
+            {t('adminAiEffectGenerationsPageOf').replace('{page}', String(currentPage + 1)).replace('{total}', String(pageCount))}
+          </span>
+          <button className="btn" disabled={currentPage >= pageCount - 1} onClick={() => setPage(currentPage + 1)}>
+            {t('adminAiEffectGenerationsPageNext')}
+          </button>
+        </div>
+      )}
     </TabContentBlock>
   );
 }
