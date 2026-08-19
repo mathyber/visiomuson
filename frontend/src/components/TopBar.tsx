@@ -8,12 +8,15 @@ import { THEMES, useTheme, type Theme } from '../theme.js';
 import { useTopBarSlot } from './TopBarSlotContext.js';
 import RenderStatusBadge from './RenderStatusBadge.js';
 import AiGenerationStatusBadge from './AiGenerationStatusBadge.js';
+import StorageWarningBadge from './StorageWarningBadge.js';
+import type { StorageUsage } from '../api/client.js';
 
 interface TopBarProps {
   onAuthRequest: () => void;
+  storageUsage: StorageUsage | null;
 }
 
-export default function TopBar({ onAuthRequest }: TopBarProps) {
+export default function TopBar({ onAuthRequest, storageUsage }: TopBarProps) {
   const { lang, setLang, t } = useT();
   const { user, logout } = useAuth();
   const [theme, setTheme] = useTheme();
@@ -63,6 +66,7 @@ export default function TopBar({ onAuthRequest }: TopBarProps) {
       <div className="topbar-sep" />
       <RenderStatusBadge />
       <AiGenerationStatusBadge />
+      <StorageWarningBadge storageUsage={storageUsage} />
       {/* Page-specific slot (e.g. project controls from the editor) */}
       {slot}
 

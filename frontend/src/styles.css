@@ -524,6 +524,12 @@ html.landing-scroll #root-layout {
   background: rgba(255, 68, 102, 0.15);
 }
 
+.topbar-render-badge--warning {
+  color: var(--warning);
+  border-color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 15%, transparent);
+}
+
 .topbar-render-indicator {
   width: 8px;
   height: 8px;
@@ -668,29 +674,6 @@ html.landing-scroll #root-layout {
   font-size: 11px;
   color: #ffb24d;
   line-height: 1.35;
-}
-
-.topbar-storage-warning {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 10px;
-  border-bottom: 1px solid color-mix(in srgb, var(--warning) 35%, var(--border));
-  background: color-mix(in srgb, var(--warning) 10%, var(--surface));
-  color: var(--warning);
-  font-size: 12px;
-}
-
-.topbar-storage-warning strong {
-  color: var(--text);
-  font-size: 12px;
-}
-
-.topbar-storage-warning--danger {
-  border-bottom-color: color-mix(in srgb, var(--danger) 40%, var(--border));
-  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
-  color: var(--danger);
 }
 
 .topbar-render-cancel {

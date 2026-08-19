@@ -10,7 +10,6 @@ import { TopBarSlotProvider } from './TopBarSlotContext.js';
 import { RenderStatusProvider } from './RenderStatusContext.js';
 import { AiGenerationStatusProvider } from './AiGenerationStatusContext.js';
 import { SITE_VERSION } from '../config/siteMeta.js';
-import { formatBytes } from '../utils/formatBytes.js';
 
 const SITE_ORIGIN = 'https://visiomuson.com';
 const SITE_TITLE = 'Visiomuson';
@@ -116,12 +115,6 @@ export default function RootLayout() {
     canonical.href = `${SITE_ORIGIN}${location.pathname}`;
   }, [location.pathname, t]);
 
-  const showStorageWarning = Boolean(
-    user &&
-    storageUsage &&
-    (storageUsage.nearLimit || storageUsage.exceeded),
-  );
-
   return (
     <RenderStatusProvider>
     <AiGenerationStatusProvider>
@@ -130,17 +123,8 @@ export default function RootLayout() {
         {!hideTopBar && (
           <TopBar
             onAuthRequest={() => openAuthModal('login')}
+            storageUsage={user ? storageUsage : null}
           />
-        )}
-        {!hideTopBar && showStorageWarning && storageUsage && (
-          <div className={`topbar-storage-warning ${storageUsage.exceeded ? 'topbar-storage-warning--danger' : ''}`}>
-            <span>
-              {storageUsage.exceeded ? t('storageTopbarExceeded') : t('storageTopbarNearLimit')}
-            </span>
-            <strong>
-              {storageUsage.usagePercent}% · {formatBytes(storageUsage.totalBytes)} / {formatBytes(storageUsage.maxStorageBytesPerUser)}
-            </strong>
-          </div>
         )}
         <Outlet />
         <span className="site-version-badge" aria-label={`Site version ${SITE_VERSION}`}>
