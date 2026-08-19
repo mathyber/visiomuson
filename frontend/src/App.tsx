@@ -103,6 +103,10 @@ export default function App() {
   const loadedUrlTrackNameRef = useRef<string>('');
   const pendingAudioUploadRef = useRef<File | null>(null);
   const isProjectAudioUploadingRef = useRef(false);
+  // Set when a pending audio upload fails (e.g. storage limit exceeded) so autosave stops
+  // hammering the endpoint every 3s with the same doomed request; cleared once a new file is
+  // loaded or the upload succeeds. Manual Save still retries regardless.
+  const audioUploadBlockedRef = useRef(false);
   const audioUploadInFlightRef = useRef<{
     projectId: string;
     file: File;
@@ -428,6 +432,7 @@ export default function App() {
       loadedUrlRef.current = null;
       loadedUrlTrackNameRef.current = '';
       pendingAudioUploadRef.current = file;
+      audioUploadBlockedRef.current = false;
       setPendingAccountAudioAssetId(null);
       markDirty();
       demoAudioUrl.current = null;
@@ -1225,10 +1230,12 @@ export default function App() {
     promise.then(
       () => {
         clearUpload();
+        audioUploadBlockedRef.current = false;
         showToast(t('audioUploadSaved'), 'success');
       },
       () => {
         clearUpload();
+        audioUploadBlockedRef.current = true;
         showToast(t('audioUploadFailed'), 'error');
       },
     );
@@ -1391,7 +1398,14 @@ export default function App() {
   const handleAutoSave = useCallback(async () => {
     if (!isDirtyRef.current || !currentProject || !user || isDemoModeRef.current) return;
     if (debounceTimerRef.current) return; // user is still actively changing
-    await handleProjectSave(projectName || currentProject.name);
+    // A pending audio upload already failed (e.g. storage limit exceeded) — retrying the same
+    // file every 3s would just repeat the same failure. Wait for a manual Save or a new file.
+    if (pendingAudioUploadRef.current && audioUploadBlockedRef.current) return;
+    try {
+      await handleProjectSave(projectName || currentProject.name);
+    } catch {
+      // Already surfaced via uploadPendingProjectAudio's toast (or will be on next manual save).
+    }
   }, [currentProject, user, projectName, handleProjectSave]);
 
   const handleUndo = useCallback(() => {

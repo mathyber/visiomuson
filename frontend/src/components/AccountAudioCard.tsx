@@ -13,6 +13,10 @@ export type AccountAudioCardProps = {
   isBuffering?: boolean;
   onPlayClick: () => void;
   onDeleteClick: () => void;
+  /** When true, the per-row delete button is replaced by a selection checkbox. */
+  selectionMode?: boolean;
+  selected?: boolean;
+  onSelectToggle?: () => void;
 };
 
 export default function AccountAudioCard({
@@ -23,6 +27,9 @@ export default function AccountAudioCard({
   isBuffering = false,
   onPlayClick,
   onDeleteClick,
+  selectionMode = false,
+  selected = false,
+  onSelectToggle,
 }: AccountAudioCardProps) {
   const { t } = useT();
   const ids = item.linkedProjectIds;
@@ -95,15 +102,25 @@ export default function AccountAudioCard({
         </div>
       </div>
       <div className="account-audio-delete-cell">
-        <button
-          type="button"
-          className="btn-icon project-card-delete"
-          title={t('myAudioDeleteTitle')}
-          aria-label={t('myAudioDeleteTitle')}
-          onClick={onDeleteClick}
-        >
-          <Trash2 size={14} />
-        </button>
+        {selectionMode ? (
+          <input
+            type="checkbox"
+            className="account-audio-select-checkbox"
+            checked={selected}
+            onChange={onSelectToggle}
+            aria-label={item.fileName}
+          />
+        ) : (
+          <button
+            type="button"
+            className="btn-icon project-card-delete"
+            title={t('myAudioDeleteTitle')}
+            aria-label={t('myAudioDeleteTitle')}
+            onClick={onDeleteClick}
+          >
+            <Trash2 size={14} />
+          </button>
+        )}
       </div>
     </div>
   );

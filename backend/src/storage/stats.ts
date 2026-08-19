@@ -208,7 +208,10 @@ export function getUserStorageUsage(userId: string): UserStorageUsage {
     usagePercent,
     availableBytes,
     nearLimit: usagePercent >= policy.warnAtPercent,
-    exceeded: row.totalBytes >= policy.maxStorageBytesPerUser,
+    // usagePercent is already rounded/clamped to 100 — treat that as "full" for messaging
+    // purposes rather than requiring totalBytes to literally reach/exceed the byte cap (a user
+    // sitting at 99.6% rounds to 100% and reads as full, even if a few KB are technically free).
+    exceeded: usagePercent >= 100,
   };
 }
 

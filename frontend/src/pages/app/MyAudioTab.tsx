@@ -36,6 +36,10 @@ export default function MyAudioTab() {
   const [isMuted, setIsMuted] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<UserAudioListItem | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   useEffect(() => {
     const am = new AudioSourceManager();
@@ -94,6 +98,14 @@ export default function MyAudioTab() {
       setIsPlaying(false);
     }
   }, [items, activeItemId]);
+
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      const next = new Set([...prev].filter((id) => items.some((i) => i.id === id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [items]);
 
   const playTrack = useCallback(
     async (item: UserAudioListItem) => {
@@ -196,6 +208,47 @@ export default function MyAudioTab() {
     }
   }, [deleteTarget, showToast, t]);
 
+  const toggleSelectionMode = useCallback(() => {
+    setSelectionMode((v) => !v);
+    setSelectedIds(new Set());
+  }, []);
+
+  const toggleItemSelected = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const toggleSelectAll = useCallback(() => {
+    setSelectedIds((prev) => (prev.size === items.length ? new Set() : new Set(items.map((i) => i.id))));
+  }, [items]);
+
+  const handleBulkDeleteConfirm = useCallback(async () => {
+    const ids = [...selectedIds];
+    if (ids.length === 0) return;
+    setBulkDeleting(true);
+    const failedIds: string[] = [];
+    for (const id of ids) {
+      try {
+        await api.audioAssets.delete(id);
+      } catch {
+        failedIds.push(id);
+      }
+    }
+    const failedSet = new Set(failedIds);
+    setItems((prev) => prev.filter((i) => !ids.includes(i.id) || failedSet.has(i.id)));
+    setSelectedIds(new Set(failedIds));
+    if (failedIds.length > 0) {
+      showToast(t('myAudioDeleteSelectedFailed'), 'error');
+    } else {
+      setSelectionMode(false);
+    }
+    setBulkDeleting(false);
+    setBulkDeleteOpen(false);
+  }, [selectedIds, showToast, t]);
+
   const hasTrack = Boolean(activeItemId);
 
   return (
@@ -204,6 +257,8 @@ export default function MyAudioTab() {
       loading={loading}
       noData={!loading && items.length === 0 ? t('myAudioEmpty') : false}
       description={t('myAudioTabHint')}
+      onClickButton={items.length > 0 && !selectionMode ? toggleSelectionMode : undefined}
+      buttonLabel={items.length > 0 && !selectionMode ? 'myAudioSelectMode' : undefined}
     >
       <>
         <AccountAudioTabPlayer
@@ -222,6 +277,34 @@ export default function MyAudioTab() {
           onMuteToggle={onMuteToggle}
           onSeek={onSeek}
         />
+        {selectionMode && (
+          <div className="account-audio-bulk-toolbar">
+            <label className="account-audio-select-all">
+              <input
+                type="checkbox"
+                checked={items.length > 0 && selectedIds.size === items.length}
+                onChange={toggleSelectAll}
+              />
+              {t('myAudioSelectAll')}
+            </label>
+            <span className="account-audio-selected-count">
+              {t('myAudioSelectedCount').replace('{count}', String(selectedIds.size))}
+            </span>
+            <div className="account-audio-bulk-actions">
+              <button type="button" className="btn" onClick={toggleSelectionMode}>
+                {t('cancel')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                disabled={selectedIds.size === 0}
+                onClick={() => setBulkDeleteOpen(true)}
+              >
+                {t('myAudioDeleteSelectedBtn').replace('{count}', String(selectedIds.size))}
+              </button>
+            </div>
+          </div>
+        )}
         <div className="account-audio-list">
           {items.map((item) => (
             <AccountAudioCard
@@ -233,6 +316,9 @@ export default function MyAudioTab() {
               isBuffering={isPreviewLoading && activeItemId === item.id}
               onPlayClick={() => void playTrack(item)}
               onDeleteClick={() => setDeleteTarget(item)}
+              selectionMode={selectionMode}
+              selected={selectedIds.has(item.id)}
+              onSelectToggle={() => toggleItemSelected(item.id)}
             />
           ))}
         </div>
@@ -248,6 +334,20 @@ export default function MyAudioTab() {
               confirmDisabled={deleting}
               onCancel={() => setDeleteTarget(null)}
               onConfirm={() => void handleDeleteConfirm()}
+            />
+          </Modal>
+        </Suspense>
+      )}
+      {bulkDeleteOpen && (
+        <Suspense fallback={null}>
+          <Modal title={t('myAudioDeleteSelectedTitle')} onClose={() => { if (!bulkDeleting) setBulkDeleteOpen(false); }}>
+            <DangerConfirmContent
+              warning={t('myAudioDeleteSelectedWarning').replace('{count}', String(selectedIds.size))}
+              confirmLabel={t('myAudioDeleteSelectedBtn').replace('{count}', String(selectedIds.size))}
+              cancelLabel={t('cancel')}
+              confirmDisabled={bulkDeleting}
+              onCancel={() => setBulkDeleteOpen(false)}
+              onConfirm={() => void handleBulkDeleteConfirm()}
             />
           </Modal>
         </Suspense>
