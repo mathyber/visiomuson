@@ -297,10 +297,50 @@ html.landing-scroll #root-layout {
   /* gap: 4px; */
 }
 
+/* Daily AI-credits balance row in the user dropdown — accent-colored count (same color family as
+   .layers-add-ai-btn) so it reads as the same "AI" concept wherever it shows up, but the "resets
+   daily" part stays a quiet caption rather than shouting in the same loud color. Value/caption are
+   stacked (not one long inline string) so this can never overflow its row like a single run-on
+   line could — height is auto, not fixed, as a second line of defense. Static — not a button. */
+.topbar-user-dropdown-credits {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 9px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 2px;
+}
+
+.topbar-user-dropdown-credits-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  margin-top: 2px;
+  padding: 3px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 55%, transparent), color-mix(in srgb, var(--accent-hover) 55%, transparent));
+}
+
+.topbar-user-dropdown-credits-value {
+  display: block;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.topbar-user-dropdown-credits-caption {
+  display: block;
+  color: var(--text-dim);
+  font-size: 10px;
+  font-weight: 400;
+}
+
 .topbar-user-dropdown {
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
+  min-width: 180px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
@@ -3646,16 +3686,6 @@ select:focus {
   white-space: nowrap;
   color: var(--text-dim);
   font-size: 11px;
-}
-
-.ai-effect-credits-hint {
-  color: var(--text-dim);
-  font-size: 11px;
-  margin-top: 4px;
-}
-
-.ai-effect-credits-hint--empty {
-  color: var(--danger);
 }
 
 .ai-effect-chat-row {

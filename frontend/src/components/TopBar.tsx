@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useClickOutside } from '../hooks/useClickOutside.js';
-import { LogIn, LogOut, Settings, HelpCircle, User, Shield } from 'lucide-react';
+import { LogIn, LogOut, Settings, HelpCircle, Sparkle, User, Shield } from 'lucide-react';
 import { isLang, langObjects, useT } from '../i18n/index.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { THEMES, useTheme, type Theme } from '../theme.js';
@@ -9,6 +9,7 @@ import { useTopBarSlot } from './TopBarSlotContext.js';
 import RenderStatusBadge from './RenderStatusBadge.js';
 import AiGenerationStatusBadge from './AiGenerationStatusBadge.js';
 import StorageWarningBadge from './StorageWarningBadge.js';
+import { useAiCredits } from './AiCreditsContext.js';
 import type { StorageUsage } from '../api/client.js';
 
 interface TopBarProps {
@@ -19,6 +20,7 @@ interface TopBarProps {
 export default function TopBar({ onAuthRequest, storageUsage }: TopBarProps) {
   const { lang, setLang, t } = useT();
   const { user, logout } = useAuth();
+  const { status: creditStatus } = useAiCredits();
   const [theme, setTheme] = useTheme();
   const { slot } = useTopBarSlot();
   const navigate = useNavigate();
@@ -147,6 +149,17 @@ export default function TopBar({ onAuthRequest, storageUsage }: TopBarProps) {
                 <div className="topbar-user-dropdown-email" title={user.email}>
                   <span className="topbar-user-email">{user.email}</span>
                 </div>
+                {creditStatus && !creditStatus.unlimited && (
+                  <div className="topbar-user-dropdown-credits">
+                    <Sparkle size={14} className="topbar-user-dropdown-credits-icon" />
+                    <div>
+                      <span className="topbar-user-dropdown-credits-value">
+                        {t('topbarAiCreditsValue').replace('{balance}', String(creditStatus.balance ?? 0))}
+                      </span>
+                      <span className="topbar-user-dropdown-credits-caption">{t('topbarAiCreditsCaption')}</span>
+                    </div>
+                  </div>
+                )}
                 <button
                   className="topbar-user-dropdown-item"
                   onClick={() => {

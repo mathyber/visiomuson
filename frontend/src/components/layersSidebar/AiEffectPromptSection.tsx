@@ -7,11 +7,12 @@ import ToggleSwitch from '../ToggleSwitch.js';
 import { useToast } from '../Toast.js';
 import { useT } from '../../i18n/index.js';
 import { api } from '../../api/client.js';
-import type { AiCreditStatus, Layer } from '../../api/client.js';
+import type { Layer } from '../../api/client.js';
 import type { EffectCategory, ParamSchema } from '@shared/effects/definitions.js';
 import { EFFECT_CATEGORY_LABELS, EFFECT_CATEGORY_ORDER, type PaletteSpec } from '@shared/effects/registry.js';
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
 import { useAiGenerationStatus } from '../AiGenerationStatusContext.js';
+import { useAiCredits } from '../AiCreditsContext.js';
 import { verifyAiEffectCandidate } from './aiEffectVerify.js';
 import {
   AiEffectGenerationExhaustedError,
@@ -185,19 +186,10 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
   const [saveGlobal, setSaveGlobal] = useState(false);
   const [saveCategory, setSaveCategory] = useState<EffectCategory>(EFFECT_CATEGORY_ORDER[0]);
   const [saveIcon, setSaveIcon] = useState(DEFAULT_GLOBAL_EFFECT_ICON);
-  // Daily balance for the credit-limited generate/fix quota (see backend aiEffects/credits.ts).
-  // null until the first fetch resolves — treated the same as "unlimited" (no gate) until then,
-  // since gating on a not-yet-loaded balance would just flash the send button disabled on open.
-  const [creditStatus, setCreditStatus] = useState<AiCreditStatus | null>(null);
-
-  const refreshCredits = () => {
-    api.aiEffects.credits().then(setCreditStatus).catch(() => {});
-  };
-
-  useEffect(() => {
-    refreshCredits();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Daily balance for the credit-limited generate/fix quota (see backend aiEffects/credits.ts) —
+  // shared globally (also drives the badge on the topbar user button, TopBar.tsx) rather than
+  // fetched locally here.
+  const { status: creditStatus, refresh: refreshCredits, applyBalance: applyCreditsBalance } = useAiCredits();
 
   const sharedStatus = statuses.get(layer.id) ?? null;
   const busy = sharedStatus?.phase === 'busy' ? sharedStatus.action : null;
@@ -306,7 +298,7 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
       setAttachedImage(null);
       setForceGenerate(false);
       setLayerStatus(layer.id, null);
-      if (creditsRemaining !== null) setCreditStatus((prev) => (prev ? { ...prev, balance: creditsRemaining } : prev));
+      if (creditsRemaining !== null) applyCreditsBalance(creditsRemaining);
     } catch (err) {
       const message = err instanceof AiEffectGenerationExhaustedError
         ? t('aiEffectAllAttemptsFailed')
@@ -340,7 +332,7 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
           throw err;
         }
         const { id: logId, code, paramSchema, palette, creditsRemaining } = response;
-        if (creditsRemaining !== null) setCreditStatus((prev) => (prev ? { ...prev, balance: creditsRemaining } : prev));
+        if (creditsRemaining !== null) applyCreditsBalance(creditsRemaining);
 
         setLayerStatus(layer.id, { phase: 'busy', action: 'fix', attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'verifying', label });
         const verified = await verifyAiEffectCandidate(code, paramSchema, layer.id);
@@ -493,13 +485,7 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
           {anyBusy ? <Loader compact /> : <Send size={14} />}
         </button>
       </div>
-      {creditStatus && !creditStatus.unlimited && (
-        <div className={outOfCredits ? 'ai-effect-credits-hint ai-effect-credits-hint--empty' : 'ai-effect-credits-hint'}>
-          {(outOfCredits ? t('aiEffectCreditsExhausted') : t('aiEffectCreditsRemaining'))
-            .replace('{balance}', String(creditStatus.balance ?? 0))
-            .replace('{grant}', String(creditStatus.dailyGrant))}
-        </div>
-      )}
+      {outOfCredits && <div className="auth-error">{t('aiEffectCreditsExhausted')}</div>}
       {attachError && <div className="auth-error">{attachError}</div>}
 
       {error && <div className="auth-error">{error}</div>}

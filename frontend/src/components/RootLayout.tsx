@@ -9,6 +9,7 @@ import AuthModal from './AuthModal.js';
 import { TopBarSlotProvider } from './TopBarSlotContext.js';
 import { RenderStatusProvider } from './RenderStatusContext.js';
 import { AiGenerationStatusProvider } from './AiGenerationStatusContext.js';
+import { AiCreditsProvider } from './AiCreditsContext.js';
 import { SITE_VERSION } from '../config/siteMeta.js';
 
 const SITE_ORIGIN = 'https://visiomuson.com';
@@ -118,6 +119,7 @@ export default function RootLayout() {
   return (
     <RenderStatusProvider>
     <AiGenerationStatusProvider>
+    <AiCreditsProvider>
     <TopBarSlotProvider openAuthModal={openAuthModal}>
       <div id="root-layout">
         {!hideTopBar && (
@@ -141,6 +143,7 @@ export default function RootLayout() {
         />
       )}
     </TopBarSlotProvider>
+    </AiCreditsProvider>
     </AiGenerationStatusProvider>
     </RenderStatusProvider>
   );
