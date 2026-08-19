@@ -1418,8 +1418,12 @@ export default function App() {
 
   const handleGlobalSave = useCallback(async () => {
     if (!user) return;
-    await handleProjectSave(projectName || t('untitledProject'));
-  }, [user, projectName, handleProjectSave, t]);
+    try {
+      await handleProjectSave(projectName || t('untitledProject'));
+    } catch (err: any) {
+      showToast(t(err?.message ?? 'saveError'), 'error');
+    }
+  }, [user, projectName, handleProjectSave, t, showToast]);
 
   // Same "anything to lose" condition as the beforeunload guard below, but for in-app SPA
   // navigation (e.g. clicking the logo), which beforeunload never sees. REPLACE actions are
