@@ -2,10 +2,13 @@
 import { api, type AdminUser } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
+import AdminPagination from '../../components/AdminPagination.js';
 import { formatBytes } from '../../utils/formatBytes.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
 const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
+
+const PAGE_SIZE = 20;
 
 function formatBan(user: AdminUser, labels: { forever: string; none: string }): string {
   if (user.banPermanent) return labels.forever;
@@ -25,6 +28,7 @@ export default function AdminUsersTab() {
   const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
   const [error, setError] = useState('');
   const [minutesByUser, setMinutesByUser] = useState<Record<string, string>>({});
+  const [page, setPage] = useState(0);
 
   const loadUsers = async () => {
     setLoading(true);
@@ -33,6 +37,7 @@ export default function AdminUsersTab() {
       const response = await api.admin.listUsers();
       setUsers(response.users);
       setTotalStorageUsedBytes(Math.max(0, response.totalStorageUsedBytes ?? 0));
+      setPage(0);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('adminUsersLoadFailed'));
     } finally {
@@ -47,6 +52,13 @@ export default function AdminUsersTab() {
   const regularUsersCount = useMemo(
     () => users.filter((user) => user.role !== 'admin').length,
     [users],
+  );
+
+  const pageCount = Math.max(1, Math.ceil(users.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageUsers = useMemo(
+    () => users.slice(currentPage * PAGE_SIZE, currentPage * PAGE_SIZE + PAGE_SIZE),
+    [users, currentPage],
   );
 
   const setDefaultMinutes = (userId: string) => {
@@ -149,7 +161,7 @@ export default function AdminUsersTab() {
             </tr>
           </thead>
           <tbody>
-            {users.map((user) => {
+            {pageUsers.map((user) => {
               const isAdmin = user.role === 'admin';
               return (
                 <tr key={user.id}>
@@ -207,6 +219,8 @@ export default function AdminUsersTab() {
           </tbody>
         </table>
       </div>
+
+      <AdminPagination page={currentPage} pageCount={pageCount} onChange={setPage} />
 
       {deleteTarget && (
         <Suspense fallback={null}>

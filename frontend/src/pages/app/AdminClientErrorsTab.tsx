@@ -2,12 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, type AdminClientError } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
+import AdminPagination from '../../components/AdminPagination.js';
 
 const SOURCE_LABEL_KEYS = {
   window_error: 'adminClientErrorsSourceWindow',
   unhandled_rejection: 'adminClientErrorsSourceRejection',
   react_boundary: 'adminClientErrorsSourceBoundary',
 } as const;
+
+const PAGE_SIZE = 20;
 
 export default function AdminClientErrorsTab() {
   const { t } = useT();
@@ -17,6 +20,7 @@ export default function AdminClientErrorsTab() {
   const [error, setError] = useState('');
   const [showResolved, setShowResolved] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
 
   const load = async () => {
     setLoading(true);
@@ -24,6 +28,7 @@ export default function AdminClientErrorsTab() {
     try {
       const res = await api.admin.listClientErrors();
       setErrors(res.errors);
+      setPage(0);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('adminClientErrorsLoadFailed'));
     } finally {
@@ -35,11 +40,22 @@ export default function AdminClientErrorsTab() {
     void load();
   }, []);
 
+  useEffect(() => {
+    setPage(0);
+  }, [showResolved]);
+
   const visibleErrors = useMemo(
     () => errors.filter((e) => showResolved || !e.resolved),
     [errors, showResolved],
   );
   const openCount = useMemo(() => errors.filter((e) => !e.resolved).length, [errors]);
+
+  const pageCount = Math.max(1, Math.ceil(visibleErrors.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount - 1);
+  const pageErrors = useMemo(
+    () => visibleErrors.slice(currentPage * PAGE_SIZE, currentPage * PAGE_SIZE + PAGE_SIZE),
+    [visibleErrors, currentPage],
+  );
 
   const handleToggleResolved = async (item: AdminClientError) => {
     setBusyId(item.id);
@@ -99,7 +115,7 @@ export default function AdminClientErrorsTab() {
             </tr>
           </thead>
           <tbody>
-            {visibleErrors.map((item) => (
+            {pageErrors.map((item) => (
               <tr key={item.id} style={item.resolved ? { opacity: 0.55 } : undefined}>
                 <td title={item.stack ?? item.message} style={{ maxWidth: 360, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {item.message}
@@ -126,6 +142,8 @@ export default function AdminClientErrorsTab() {
           </tbody>
         </table>
       </div>
+
+      <AdminPagination page={currentPage} pageCount={pageCount} onChange={setPage} />
     </TabContentBlock>
   );
 }

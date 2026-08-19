@@ -5518,21 +5518,18 @@ p.demo-projects-empty {
   font-size: 12px;
 }
 
+/* Bounded height so the horizontal scrollbar (and the row list) stays at the bottom of
+   the visible viewport instead of after scrolling all the way down a long/expanded list. */
 .admin-users-table-wrap {
   overflow-x: auto;
+  overflow-y: auto;
+  max-height: 62vh;
   border: 1px solid var(--border);
   background: var(--surface);
   max-width: 100%;
 }
 
-/* Bounded height so the horizontal scrollbar stays at the bottom of the visible
-   viewport instead of after scrolling all the way down a long/expanded list. */
-.admin-ai-effect-generations-table-wrap {
-  max-height: 62vh;
-  overflow-y: auto;
-}
-
-.admin-ai-effect-generations-pagination {
+.admin-pagination {
   display: flex;
   align-items: center;
   justify-content: center;

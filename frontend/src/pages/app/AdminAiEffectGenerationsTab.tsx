@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { api, type AdminAiEffectGeneration } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
+import AdminPagination from '../../components/AdminPagination.js';
 
 const OUTCOME_LABEL_KEYS = {
   ok: 'adminAiEffectGenerationsOutcomeOk',
@@ -124,7 +125,7 @@ export default function AdminAiEffectGenerationsTab() {
       }
       error={error}
     >
-      <div className="admin-users-table-wrap admin-ai-effect-generations-table-wrap">
+      <div className="admin-users-table-wrap">
         <table className="admin-users-table">
           <thead>
             <tr>
@@ -218,19 +219,7 @@ export default function AdminAiEffectGenerationsTab() {
         </table>
       </div>
 
-      {items.length > 0 && (
-        <div className="admin-ai-effect-generations-pagination">
-          <button className="btn" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>
-            {t('adminAiEffectGenerationsPagePrev')}
-          </button>
-          <span>
-            {t('adminAiEffectGenerationsPageOf').replace('{page}', String(currentPage + 1)).replace('{total}', String(pageCount))}
-          </span>
-          <button className="btn" disabled={currentPage >= pageCount - 1} onClick={() => setPage(currentPage + 1)}>
-            {t('adminAiEffectGenerationsPageNext')}
-          </button>
-        </div>
-      )}
+      <AdminPagination page={currentPage} pageCount={pageCount} onChange={setPage} />
     </TabContentBlock>
   );
 }
