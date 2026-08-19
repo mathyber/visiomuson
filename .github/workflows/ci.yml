@@ -59,3 +59,20 @@ jobs:
       - name: Print backend smoke log on failure
         if: failure()
         run: cat backend-smoke.log || true
+
+      - name: Package release artifact
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p release/frontend release/backend
+          cp -r frontend/dist release/frontend/dist
+          cp -r backend/dist release/backend/dist
+          cp -r backend/migrations release/backend/migrations
+          cp backend/package.json backend/package-lock.json release/backend/
+
+      - name: Upload release artifact
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release
+          retention-days: 7
