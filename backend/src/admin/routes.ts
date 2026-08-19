@@ -57,6 +57,9 @@ interface AiEffectsSettingsBody {
   model?: string;
   /** undefined = leave unchanged, null = clear (param omitted from requests), string = set. */
   reasoningEffort?: string | null;
+  /** undefined = leave unchanged, null = clear (falls back to the DEFAULT_* constant), number = set. */
+  dailyCreditGrant?: number | null;
+  creditValueUsd?: number | null;
 }
 
 const ADMIN_BACKUP_CODE_TTL_MS = 10 * 60 * 1000;
@@ -200,7 +203,7 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
     '/ai-effects-settings',
     { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
     async (request, reply) => {
-      const { apiKey, model, reasoningEffort } = request.body ?? {};
+      const { apiKey, model, reasoningEffort, dailyCreditGrant, creditValueUsd } = request.body ?? {};
       if (apiKey !== undefined && apiKey !== null && typeof apiKey !== 'string') {
         return reply.status(400).send({ error: 'apiKey must be a string or null' });
       }
@@ -210,10 +213,24 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
       if (reasoningEffort !== undefined && reasoningEffort !== null && typeof reasoningEffort !== 'string') {
         return reply.status(400).send({ error: 'reasoningEffort must be a string or null' });
       }
+      if (
+        dailyCreditGrant !== undefined && dailyCreditGrant !== null
+        && (!Number.isInteger(dailyCreditGrant) || dailyCreditGrant < 0)
+      ) {
+        return reply.status(400).send({ error: 'dailyCreditGrant must be a non-negative integer or null' });
+      }
+      if (
+        creditValueUsd !== undefined && creditValueUsd !== null
+        && (typeof creditValueUsd !== 'number' || !Number.isFinite(creditValueUsd) || creditValueUsd < 0)
+      ) {
+        return reply.status(400).send({ error: 'creditValueUsd must be a non-negative number or null' });
+      }
       const patch = {
         ...(apiKey !== undefined ? { apiKey: apiKey === null ? null : apiKey.trim() || null } : {}),
         ...(model !== undefined ? { model: model.trim() } : {}),
         ...(reasoningEffort !== undefined ? { reasoningEffort: reasoningEffort === null ? null : reasoningEffort.trim() || null } : {}),
+        ...(dailyCreditGrant !== undefined ? { dailyCreditGrant } : {}),
+        ...(creditValueUsd !== undefined ? { creditValueUsd } : {}),
       };
       const summary = updateAiEffectsSettings(patch, request.userId!);
       return reply.send(summary);

@@ -61,6 +61,8 @@ jobs:
 
       - name: Build release
         if: github.event_name == 'workflow_dispatch'
+        env:
+          VITE_TURNSTILE_SITE_KEY: 0x4AAAAAAD5G2LUy9jazS5NT
         run: |
           npm --prefix frontend ci
           npm --prefix backend ci --include=dev
@@ -119,6 +121,8 @@ jobs:
           cache: npm
 
       - name: Build release
+        env:
+          VITE_TURNSTILE_SITE_KEY: 0x4AAAAAAD5G2LUy9jazS5NT
         run: |
           npm --prefix frontend ci
           npm --prefix backend ci --include=dev

@@ -7,7 +7,7 @@ import ToggleSwitch from '../ToggleSwitch.js';
 import { useToast } from '../Toast.js';
 import { useT } from '../../i18n/index.js';
 import { api } from '../../api/client.js';
-import type { Layer } from '../../api/client.js';
+import type { AiCreditStatus, Layer } from '../../api/client.js';
 import type { EffectCategory, ParamSchema } from '@shared/effects/definitions.js';
 import { EFFECT_CATEGORY_LABELS, EFFECT_CATEGORY_ORDER, type PaletteSpec } from '@shared/effects/registry.js';
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
@@ -185,12 +185,26 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
   const [saveGlobal, setSaveGlobal] = useState(false);
   const [saveCategory, setSaveCategory] = useState<EffectCategory>(EFFECT_CATEGORY_ORDER[0]);
   const [saveIcon, setSaveIcon] = useState(DEFAULT_GLOBAL_EFFECT_ICON);
+  // Daily balance for the credit-limited generate/fix quota (see backend aiEffects/credits.ts).
+  // null until the first fetch resolves — treated the same as "unlimited" (no gate) until then,
+  // since gating on a not-yet-loaded balance would just flash the send button disabled on open.
+  const [creditStatus, setCreditStatus] = useState<AiCreditStatus | null>(null);
+
+  const refreshCredits = () => {
+    api.aiEffects.credits().then(setCreditStatus).catch(() => {});
+  };
+
+  useEffect(() => {
+    refreshCredits();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const sharedStatus = statuses.get(layer.id) ?? null;
   const busy = sharedStatus?.phase === 'busy' ? sharedStatus.action : null;
   const error = sharedStatus?.phase === 'error' ? sharedStatus.message : '';
   const anyBusy = busy !== null;
   const mode: 'generate' | 'fix' = !hasSource || forceGenerate ? 'generate' : 'fix';
+  const outOfCredits = creditStatus !== null && !creditStatus.unlimited && (creditStatus.balance ?? 0) <= 0;
 
   // Purely passive: reports a problem with whatever's already compiled/showing. Never triggers
   // anything on its own — see the component doc comment above.
@@ -281,7 +295,7 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
     setLayerStatus(layer.id, { phase: 'busy', action: 'generate', attempt: 1, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
 
     try {
-      const { code, paramSchema, palette } = await generateVerifiedAiEffect(
+      const { code, paramSchema, palette, creditsRemaining } = await generateVerifiedAiEffect(
         prompt,
         layer.id,
         (p) => setLayerStatus(layer.id, { phase: 'busy', action: 'generate', attempt: p.attempt, maxAttempts: p.maxAttempts, step: p.step, label }),
@@ -292,11 +306,15 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
       setAttachedImage(null);
       setForceGenerate(false);
       setLayerStatus(layer.id, null);
+      if (creditsRemaining !== null) setCreditStatus((prev) => (prev ? { ...prev, balance: creditsRemaining } : prev));
     } catch (err) {
       const message = err instanceof AiEffectGenerationExhaustedError
         ? t('aiEffectAllAttemptsFailed')
         : err instanceof Error ? err.message : t('aiEffectGenerateFailed');
       setLayerStatus(layer.id, { phase: 'error', message, label });
+      // A rejected/failed attempt still spends a credit (see backend routes.ts), but the error
+      // thrown here doesn't carry the resulting balance — re-fetch rather than guess at it.
+      refreshCredits();
     }
   };
 
@@ -314,14 +332,15 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
       for (let attempt = 1; attempt <= MAX_VERIFY_ATTEMPTS; attempt++) {
         setLayerStatus(layer.id, { phase: 'busy', action: 'fix', attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
 
-        let response: { id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec };
+        let response: { id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec; creditsRemaining: number | null };
         try {
           response = await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction, priorInstructions: fixHistory, imageDataUrl }, groupId, attempt);
         } catch (err) {
           if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) continue;
           throw err;
         }
-        const { id: logId, code, paramSchema, palette } = response;
+        const { id: logId, code, paramSchema, palette, creditsRemaining } = response;
+        if (creditsRemaining !== null) setCreditStatus((prev) => (prev ? { ...prev, balance: creditsRemaining } : prev));
 
         setLayerStatus(layer.id, { phase: 'busy', action: 'fix', attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'verifying', label });
         const verified = await verifyAiEffectCandidate(code, paramSchema, layer.id);
@@ -347,12 +366,15 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
     } catch (err) {
       const message = err instanceof Error ? err.message : t('aiEffectFixFailed');
       setLayerStatus(layer.id, { phase: 'error', message, label });
+      // Thrown before a response body was ever read (e.g. out of credits) — the loop above already
+      // keeps creditStatus current for every attempt that did get a response.
+      refreshCredits();
     }
   };
 
   const handleSend = () => {
     const text = draft.trim();
-    if (!text || anyBusy) return;
+    if (!text || anyBusy || outOfCredits) return;
     if (mode === 'generate') void handleGenerate(text);
     else void handleFix(text);
   };
@@ -464,13 +486,20 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
         <button
           type="button"
           className="btn-icon ai-effect-send-btn"
-          disabled={anyBusy || !draft.trim()}
+          disabled={anyBusy || !draft.trim() || outOfCredits}
           onClick={handleSend}
-          title={mode === 'generate' ? t('aiEffectGenerate') : t('aiEffectFix')}
+          title={outOfCredits ? t('aiEffectCreditsExhausted') : mode === 'generate' ? t('aiEffectGenerate') : t('aiEffectFix')}
         >
           {anyBusy ? <Loader compact /> : <Send size={14} />}
         </button>
       </div>
+      {creditStatus && !creditStatus.unlimited && (
+        <div className={outOfCredits ? 'ai-effect-credits-hint ai-effect-credits-hint--empty' : 'ai-effect-credits-hint'}>
+          {(outOfCredits ? t('aiEffectCreditsExhausted') : t('aiEffectCreditsRemaining'))
+            .replace('{balance}', String(creditStatus.balance ?? 0))
+            .replace('{grant}', String(creditStatus.dailyGrant))}
+        </div>
+      )}
       {attachError && <div className="auth-error">{attachError}</div>}
 
       {error && <div className="auth-error">{error}</div>}

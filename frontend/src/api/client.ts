@@ -287,7 +287,13 @@ export const api = {
       }),
     getAiEffectsSettings: () =>
       request<AiEffectsSettingsSummary>('/api/admin/ai-effects-settings'),
-    updateAiEffectsSettings: (patch: { apiKey?: string | null; model?: string; reasoningEffort?: string | null }) =>
+    updateAiEffectsSettings: (patch: {
+      apiKey?: string | null;
+      model?: string;
+      reasoningEffort?: string | null;
+      dailyCreditGrant?: number | null;
+      creditValueUsd?: number | null;
+    }) =>
       request<AiEffectsSettingsSummary>('/api/admin/ai-effects-settings', {
         method: 'PUT',
         body: JSON.stringify(patch),
@@ -372,15 +378,17 @@ export const api = {
   },
   aiEffects: {
     generate: (prompt: string, groupId: string, attemptNumber: number, imageDataUrl?: string) =>
-      request<{ id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec }>('/api/ai-effects/generate', {
+      request<{ id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec; creditsRemaining: number | null }>('/api/ai-effects/generate', {
         method: 'POST',
         body: JSON.stringify({ prompt, groupId, attemptNumber, imageDataUrl }),
       }),
     refine: (params: { originalPrompt: string; previousCode: string; instruction: string; priorInstructions?: string[]; imageDataUrl?: string }, groupId: string, attemptNumber: number) =>
-      request<{ id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec }>('/api/ai-effects/refine', {
+      request<{ id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec; creditsRemaining: number | null }>('/api/ai-effects/refine', {
         method: 'POST',
         body: JSON.stringify({ ...params, groupId, attemptNumber }),
       }),
+    /** Current daily credit balance — see AiCreditStatus's doc comment. */
+    credits: () => request<AiCreditStatus>('/api/ai-effects/credits'),
     reportVerifyOutcome: (params: { id: string; status: 'accepted' | 'rejected'; reason?: string; kind?: 'compile' | 'runtime' }) =>
       request<{ ok: boolean }>('/api/ai-effects/verify-outcome', {
         method: 'POST',
@@ -793,6 +801,16 @@ export interface AiEffectsSettingsSummary {
   model: string;
   usingEnvFallback: boolean;
   reasoningEffort: string | null;
+  dailyCreditGrant: number;
+  creditValueUsd: number;
+}
+
+/** GET /api/ai-effects/credits — a non-admin's current daily balance (see backend CLAUDE.md-style
+ * comment in aiEffects/credits.ts). Admins are unmetered: `unlimited` is true and `balance` is null. */
+export interface AiCreditStatus {
+  balance: number | null;
+  dailyGrant: number;
+  unlimited: boolean;
 }
 
 export interface AdminUser {

@@ -32,6 +32,11 @@ jobs:
         run: npm --prefix backend ci
 
       - name: Build frontend
+        # Vite bakes VITE_* vars into the bundle at build time. The Turnstile
+        # sitekey is public by design (unlike the backend's secret key), so it's
+        # set here directly rather than via a GitHub secret.
+        env:
+          VITE_TURNSTILE_SITE_KEY: 0x4AAAAAAD5G2LUy9jazS5NT
         run: npm --prefix frontend run build
 
       - name: Build backend

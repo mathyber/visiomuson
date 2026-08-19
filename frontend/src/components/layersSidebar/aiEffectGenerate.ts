@@ -41,6 +41,9 @@ export interface GeneratedAiEffect {
   paramSchema: ParamSchema;
   /** The AI's own suggested default palette for this effect — see AiEffectPromptSection.tsx. */
   palette?: PaletteSpec;
+  /** Balance right after this call spent a credit — null for admins (unmetered). Lets the caller
+   * update its displayed balance without a separate round-trip to GET /ai-effects/credits. */
+  creditsRemaining: number | null;
 }
 
 export type GenerateLoopStep = 'generating' | 'verifying';
@@ -70,7 +73,7 @@ export async function generateVerifiedAiEffect(
   for (let attempt = 1; attempt <= MAX_VERIFY_ATTEMPTS; attempt++) {
     onProgress?.({ attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating' });
 
-    let response: { id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec };
+    let response: { id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec; creditsRemaining: number | null };
     try {
       response = action === 'generate'
         ? await api.aiEffects.generate(prompt, groupId, attempt, imageDataUrl)
@@ -79,12 +82,12 @@ export async function generateVerifiedAiEffect(
       if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) continue;
       throw err;
     }
-    const { id: logId, code, paramSchema, palette } = response;
+    const { id: logId, code, paramSchema, palette, creditsRemaining } = response;
 
     onProgress?.({ attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'verifying' });
     const verified = await verifyAiEffectCandidate(code, paramSchema, seedKey);
     reportVerifyOutcome(logId, verified);
-    if (verified.ok) return { code, paramSchema, palette };
+    if (verified.ok) return { code, paramSchema, palette, creditsRemaining };
 
     previousCode = code;
     // A compile failure means the code is fundamentally broken — worth a fresh attempt rather

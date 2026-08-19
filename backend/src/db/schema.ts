@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, real } from 'drizzle-orm/sqlite-core';
 
 export const users = sqliteTable('users', {
   id: text('id').primaryKey(),
@@ -195,8 +195,27 @@ export const aiEffectsSettings = sqliteTable('ai_effects_settings', {
   /** `reasoning_effort` to send to models that support it (e.g. 'low', 'minimal') — null/unset
    * omits the param entirely, which is required for models that don't support it at all. */
   reasoningEffort: text('reasoning_effort'),
+  /** Credits granted to a non-admin user at the start of each UTC day — see aiEffects/credits.ts.
+   * Null = fall back to DEFAULT_DAILY_CREDIT_GRANT (admin hasn't overridden it). */
+  dailyCreditGrant: integer('daily_credit_grant'),
+  /** Informational $ backing per credit, shown in the admin panel only — nothing charges this yet,
+   * there is no purchase flow. Null = fall back to DEFAULT_CREDIT_VALUE_USD. */
+  creditValueUsd: real('credit_value_usd'),
   updatedAt: integer('updated_at'),
   updatedByUserId: text('updated_by_user_id').references(() => users.id),
+});
+
+/**
+ * Per-user daily balance for the AI-effects credit system (aiEffects/credits.ts) — a
+ * non-purchasable internal currency that caps how many /generate or /refine calls a user gets per
+ * day. Resets to the current dailyCreditGrant lazily, on first use each UTC day (see
+ * credits.ts's resolveRow()) — never accumulates across days.
+ */
+export const userAiCredits = sqliteTable('user_ai_credits', {
+  userId: text('user_id').primaryKey().references(() => users.id),
+  balance: integer('balance').notNull(),
+  lastGrantDate: text('last_grant_date').notNull(),
+  updatedAt: integer('updated_at').notNull(),
 });
 
 /** Deduplicated client-side error reports (window.onerror / unhandledrejection / React boundary), admin-visible only. */

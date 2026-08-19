@@ -3648,6 +3648,16 @@ select:focus {
   font-size: 11px;
 }
 
+.ai-effect-credits-hint {
+  color: var(--text-dim);
+  font-size: 11px;
+  margin-top: 4px;
+}
+
+.ai-effect-credits-hint--empty {
+  color: var(--danger);
+}
+
 .ai-effect-chat-row {
   position: relative;
   width: 100%;

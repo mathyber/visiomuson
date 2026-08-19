@@ -5,6 +5,7 @@ import { db } from '../db/client.js';
 import { globalAiEffects, savedAiEffects } from '../db/schema.js';
 import { authenticate, optionalAuth, requireAdmin, requireVerifiedEmail, requireAiEffectsAccess } from '../auth/middleware.js';
 import { getAiEffectsSettings } from './settings.js';
+import { consumeCredit, getCreditStatus } from './credits.js';
 import { openAiProvider, moderateEffectPrompt } from './providers/openai.js';
 import { validateGeneratedCode } from './validateGeneratedCode.js';
 import { sanitizeParamSchema, type ParamSchemaOut } from './sanitizeParamSchema.js';
@@ -229,6 +230,23 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         return reply.status(429).send({ error: 'Too many generation requests. Try again later.' });
       }
 
+      // Charged before the call is made, same placement/reasoning as the rate limiter above — an
+      // attempt that fails moderation or generation is still real cost. null for admins, who are
+      // unmetered (same exemption as the rate limiter).
+      let creditsRemaining: number | null = null;
+      if (request.userRole !== 'admin') {
+        const credit = consumeCredit(userId);
+        if (!credit.ok) {
+          return reply.status(402).send({
+            error: 'Out of AI credits for today. Resets at 00:00 UTC.',
+            errorCode: 'INSUFFICIENT_CREDITS',
+            creditsRemaining: 0,
+            dailyCreditGrant: credit.status.dailyGrant,
+          });
+        }
+        creditsRemaining = credit.status.balance;
+      }
+
       const groupId = request.body?.groupId || nanoid();
       const attemptNumber = Number.isInteger(request.body?.attemptNumber) ? request.body!.attemptNumber! : 1;
 
@@ -240,8 +258,8 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         request.log,
         { kind: 'generate', groupId, attemptNumber, prompt, instruction: null },
       );
-      if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error, reason: outcome.reason });
-      return reply.send({ id: outcome.id, code: outcome.code, paramSchema: outcome.paramSchema, palette: outcome.palette });
+      if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error, reason: outcome.reason, creditsRemaining });
+      return reply.send({ id: outcome.id, code: outcome.code, paramSchema: outcome.paramSchema, palette: outcome.palette, creditsRemaining });
     },
   );
 
@@ -274,6 +292,20 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         return reply.status(429).send({ error: 'Too many generation requests. Try again later.' });
       }
 
+      let creditsRemaining: number | null = null;
+      if (request.userRole !== 'admin') {
+        const credit = consumeCredit(userId);
+        if (!credit.ok) {
+          return reply.status(402).send({
+            error: 'Out of AI credits for today. Resets at 00:00 UTC.',
+            errorCode: 'INSUFFICIENT_CREDITS',
+            creditsRemaining: 0,
+            dailyCreditGrant: credit.status.dailyGrant,
+          });
+        }
+        creditsRemaining = credit.status.balance;
+      }
+
       const groupId = request.body?.groupId || nanoid();
       const attemptNumber = Number.isInteger(request.body?.attemptNumber) ? request.body!.attemptNumber! : 1;
       const priorInstructions = sanitizePriorInstructions(request.body?.priorInstructions);
@@ -286,8 +318,8 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         request.log,
         { kind: 'refine', groupId, attemptNumber, prompt: originalPrompt, instruction },
       );
-      if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error, reason: outcome.reason });
-      return reply.send({ id: outcome.id, code: outcome.code, paramSchema: outcome.paramSchema, palette: outcome.palette });
+      if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error, reason: outcome.reason, creditsRemaining });
+      return reply.send({ id: outcome.id, code: outcome.code, paramSchema: outcome.paramSchema, palette: outcome.palette, creditsRemaining });
     },
   );
 
@@ -306,6 +338,22 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       const updated = recordVerifyOutcome(id, request.userId!, status, reason ?? null, kind ?? null);
       if (!updated) return reply.status(404).send({ error: 'Generation record not found' });
       return reply.send({ ok: true });
+    },
+  );
+
+  // Read-only balance check, polled by the prompt UI to show "N left today" without waiting for a
+  // failed generate/refine call. Admins are unmetered (see consumeCredit's callers above) — report
+  // that explicitly rather than a real balance, so the UI can show "unlimited" instead of a number.
+  app.get(
+    '/credits',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
+    async (request, reply) => {
+      if (request.userRole === 'admin') {
+        const { dailyCreditGrant } = getAiEffectsSettings();
+        return reply.send({ balance: null, dailyGrant: dailyCreditGrant, unlimited: true });
+      }
+      const status = getCreditStatus(request.userId!);
+      return reply.send({ balance: status.balance, dailyGrant: status.dailyGrant, unlimited: false });
     },
   );
 

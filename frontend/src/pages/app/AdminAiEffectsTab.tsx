@@ -13,6 +13,8 @@ export default function AdminAiEffectsTab() {
   const [apiKeyDraft, setApiKeyDraft] = useState('');
   const [modelDraft, setModelDraft] = useState('');
   const [reasoningEffortDraft, setReasoningEffortDraft] = useState('');
+  const [dailyCreditGrantDraft, setDailyCreditGrantDraft] = useState('');
+  const [creditValueUsdDraft, setCreditValueUsdDraft] = useState('');
 
   const load = async () => {
     setLoading(true);
@@ -22,6 +24,8 @@ export default function AdminAiEffectsTab() {
       setSummary(next);
       setModelDraft(next.model);
       setReasoningEffortDraft(next.reasoningEffort ?? '');
+      setDailyCreditGrantDraft(String(next.dailyCreditGrant));
+      setCreditValueUsdDraft(String(next.creditValueUsd));
       setApiKeyDraft('');
     } catch (err) {
       setError(err instanceof Error ? err.message : t('adminAiEffectsLoadFailed'));
@@ -38,16 +42,32 @@ export default function AdminAiEffectsTab() {
     setSaving(true);
     setError('');
     try {
-      const patch: { apiKey?: string; model?: string; reasoningEffort?: string | null } = {};
+      const patch: {
+        apiKey?: string;
+        model?: string;
+        reasoningEffort?: string | null;
+        dailyCreditGrant?: number;
+        creditValueUsd?: number;
+      } = {};
       if (apiKeyDraft.trim()) patch.apiKey = apiKeyDraft.trim();
       if (summary && modelDraft.trim() && modelDraft.trim() !== summary.model) patch.model = modelDraft.trim();
       if (summary && reasoningEffortDraft.trim() !== (summary.reasoningEffort ?? '')) {
         patch.reasoningEffort = reasoningEffortDraft.trim() || null;
       }
+      const dailyCreditGrantNum = Number(dailyCreditGrantDraft);
+      if (summary && Number.isInteger(dailyCreditGrantNum) && dailyCreditGrantNum >= 0 && dailyCreditGrantNum !== summary.dailyCreditGrant) {
+        patch.dailyCreditGrant = dailyCreditGrantNum;
+      }
+      const creditValueUsdNum = Number(creditValueUsdDraft);
+      if (summary && Number.isFinite(creditValueUsdNum) && creditValueUsdNum >= 0 && creditValueUsdNum !== summary.creditValueUsd) {
+        patch.creditValueUsd = creditValueUsdNum;
+      }
       const next = await api.admin.updateAiEffectsSettings(patch);
       setSummary(next);
       setModelDraft(next.model);
       setReasoningEffortDraft(next.reasoningEffort ?? '');
+      setDailyCreditGrantDraft(String(next.dailyCreditGrant));
+      setCreditValueUsdDraft(String(next.creditValueUsd));
       setApiKeyDraft('');
     } catch (err) {
       setError(err instanceof Error ? err.message : t('adminAiEffectsSaveFailed'));
@@ -72,7 +92,9 @@ export default function AdminAiEffectsTab() {
 
   const dirty = Boolean(apiKeyDraft.trim())
     || (summary !== null && modelDraft.trim() !== '' && modelDraft.trim() !== summary.model)
-    || (summary !== null && reasoningEffortDraft.trim() !== (summary.reasoningEffort ?? ''));
+    || (summary !== null && reasoningEffortDraft.trim() !== (summary.reasoningEffort ?? ''))
+    || (summary !== null && dailyCreditGrantDraft !== String(summary.dailyCreditGrant))
+    || (summary !== null && creditValueUsdDraft !== String(summary.creditValueUsd));
 
   return (
     <TabContentBlock
@@ -138,6 +160,50 @@ export default function AdminAiEffectsTab() {
                 </button>
                 <button className="btn" disabled={saving || !summary.configured} onClick={() => void handleClearKey()}>
                   {t('adminAiEffectsClearKey')}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="profile-section admin-policy-section">
+        <div className="profile-section-header">
+          <span>{t('adminAiEffectsCreditsHeader')}</span>
+        </div>
+
+        <div className="admin-policy-body">
+          {summary && (
+            <>
+              <label className="admin-policy-row">
+                <span>{t('adminAiEffectsDailyCreditGrant')}</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  className="auth-input"
+                  value={dailyCreditGrantDraft}
+                  onChange={(e) => setDailyCreditGrantDraft(e.target.value)}
+                />
+                <small className="admin-policy-hint">{t('adminAiEffectsDailyCreditGrantHint')}</small>
+              </label>
+
+              <label className="admin-policy-row">
+                <span>{t('adminAiEffectsCreditValueUsd')}</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={0.01}
+                  className="auth-input"
+                  value={creditValueUsdDraft}
+                  onChange={(e) => setCreditValueUsdDraft(e.target.value)}
+                />
+                <small className="admin-policy-hint">{t('adminAiEffectsCreditValueUsdHint')}</small>
+              </label>
+
+              <div className="admin-policy-actions">
+                <button className="btn" disabled={saving || !dirty} onClick={() => void handleSave()}>
+                  {t('adminAiEffectsSave')}
                 </button>
               </div>
             </>
