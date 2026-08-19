@@ -21,6 +21,10 @@ export const users = sqliteTable('users', {
   adminBackupCodeRequestedAt: integer('admin_backup_code_requested_at'),
   adminBackupCodeAttempts: integer('admin_backup_code_attempts').notNull().default(0),
   adminOperationalEmails: integer('admin_operational_emails', { mode: 'boolean' }).notNull().default(true),
+  // Admin-labeled "Experimental features" (adminUsersBatchPipelineAccess in frontend i18n) — kept
+  // its original field/column name (predates that label) to avoid a migration for a pure rename.
+  // Gates the Auto-batch tab and, as of the AI Story experiment, that tab too (see
+  // frontend/src/pages/app/tabs.ts's AI_STORY_TAB_ID).
   batchPipelineEnabled: integer('batch_pipeline_enabled', { mode: 'boolean' }).notNull().default(false),
   aiEffectsEnabled: integer('ai_effects_enabled', { mode: 'boolean' }).notNull().default(false),
 });

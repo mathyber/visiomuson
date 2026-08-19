@@ -17,11 +17,17 @@ export interface TabDef {
   readonly component: ComponentType | LazyExoticComponent<ComponentType>;
 }
 
-/** Hidden from `getAppTabs()` unless the viewing user has `batchPipelineEnabled` — see AppPage.tsx. */
+/** Hidden from `getAppTabs()` unless the viewing user has `batchPipelineEnabled` — see AppPage.tsx.
+ * That flag is admin-labeled "Experimental features" (adminUsersBatchPipelineAccess in i18n) since
+ * it now gates more than just this one tab — the field name itself stayed as-is to avoid a DB
+ * migration for a rename. */
 export const BATCH_PIPELINE_TAB_ID = 'batch-pipeline';
-/** Hidden from `getAppTabs()` unless the viewing user has `aiEffectsEnabled` — reuses that same
- * flag rather than a dedicated one, since this feature's per-scene effect generation calls the
- * same gated /api/ai-effects/generate endpoint anyway. See AppPage.tsx. */
+/** Experimental, currently shelved — see the ai_story_experiment_shelved memory. Gated behind the
+ * same `batchPipelineEnabled` ("Experimental features") flag as BATCH_PIPELINE_TAB_ID rather than
+ * its own dedicated flag, deliberately: this is parked, not actively supported. Note this does NOT
+ * by itself grant the AI generation calls this tab makes — those still separately require
+ * `aiEffectsEnabled` server-side (POST /api/ai-story/generate and /api/ai-effects/generate), so a
+ * tester needs both flags granted to actually use it end-to-end, not just this one. See AppPage.tsx. */
 export const AI_STORY_TAB_ID = 'ai-story';
 
 const BASE_TABS: readonly TabDef[] = [

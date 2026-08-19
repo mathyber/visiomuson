@@ -18,7 +18,7 @@ export default function AppPage() {
     : getAppTabs()
   )
     .filter((tab) => tab.id !== BATCH_PIPELINE_TAB_ID || user?.batchPipelineEnabled === true)
-    .filter((tab) => tab.id !== AI_STORY_TAB_ID || user?.aiEffectsEnabled === true);
+    .filter((tab) => tab.id !== AI_STORY_TAB_ID || user?.batchPipelineEnabled === true);
 
   const rawTab = searchParams.get(TAB_PARAM) ?? DEFAULT_TAB_ID;
   const activeTab = tabs.find(t => t.id === rawTab) ?? tabs[0];
