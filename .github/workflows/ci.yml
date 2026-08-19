@@ -12,10 +12,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           # Pinned below 24.19.0: that patch broke native-addon cleanup hooks
           # (crashes better-sqlite3 on startup). See WiseLibs/better-sqlite3#1376.

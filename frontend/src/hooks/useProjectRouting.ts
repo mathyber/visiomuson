@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 import { api, type Project, type User } from '../api/client.js';
 
@@ -14,6 +14,10 @@ interface Params {
   onDemoModeChange: (isDemo: boolean) => void;
   onProjectNameChange: (name: string) => void;
   navigate: NavigateFunction;
+  // Set while a "save and leave" navigation is already in flight, so the id-assigned-on-save
+  // URL sync below doesn't fire its own REPLACE navigate in the middle of it - that REPLACE
+  // resets react-router's navigation blocker to 'unblocked' out from under the pending proceed().
+  suppressUrlSyncRef?: RefObject<boolean>;
 }
 
 export function useProjectRouting({
@@ -28,6 +32,7 @@ export function useProjectRouting({
   onDemoModeChange,
   onProjectNameChange,
   navigate,
+  suppressUrlSyncRef,
 }: Params) {
   const urlProjectAttemptedRef = useRef(false);
 
@@ -37,13 +42,14 @@ export function useProjectRouting({
 
   useEffect(() => {
     if (!currentProject) return;
+    if (suppressUrlSyncRef?.current) return;
     const path = demoProjectId && currentProject.id === demoProjectId
       ? `/demo-projects/${currentProject.id}`
       : `/projects/${currentProject.id}`;
     if (window.location.pathname !== path) {
       navigate(path, { replace: true });
     }
-  }, [currentProject, navigate, demoProjectId]);
+  }, [currentProject, navigate, demoProjectId, suppressUrlSyncRef]);
 
   useEffect(() => {
     if (urlProjectAttemptedRef.current) return;

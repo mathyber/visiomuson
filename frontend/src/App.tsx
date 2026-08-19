@@ -1192,6 +1192,32 @@ export default function App() {
     }
   }, [handleProjectLoad, navigate]);
 
+  // Same "anything to lose" condition as the beforeunload guard below, but for in-app SPA
+  // navigation (e.g. clicking the logo), which beforeunload never sees. REPLACE actions are
+  // excluded because useProjectRouting uses them to sync the URL to the current project id
+  // without actually leaving the editor.
+  const shouldBlockNavigation = useCallback<BlockerFunction>(({ currentLocation, nextLocation, historyAction }) => {
+    if (historyAction === 'REPLACE') return false;
+    if (currentLocation.pathname === nextLocation.pathname) return false;
+    return isDirtyRef.current || isProjectAudioUploadingRef.current;
+  }, [isDirtyRef, isProjectAudioUploadingRef]);
+  const navigationBlocker = useBlocker(shouldBlockNavigation);
+
+  // Kept in sync via effect so async code can read the router's *current* blocker
+  // state/object instead of one closed over earlier. blockerActiveRef also gates
+  // useProjectRouting's id-assigned-on-save URL sync below: that REPLACE navigate must not
+  // fire while a blocked navigation is mid-proceed(), or it races the in-flight navigate()
+  // and wins, silently cancelling the user's "leave" before it ever commits. React-router
+  // flips the blocker back to 'unblocked' at the exact moment the real navigation actually
+  // commits, so tying suppression to blocker state - not to our own guessed timing - is the
+  // only way to close that window correctly.
+  const navigationBlockerRef = useRef(navigationBlocker);
+  const blockerActiveRef = useRef(navigationBlocker.state !== 'unblocked');
+  useEffect(() => {
+    navigationBlockerRef.current = navigationBlocker;
+    blockerActiveRef.current = navigationBlocker.state !== 'unblocked';
+  }, [navigationBlocker]);
+
   useProjectRouting({
     projectId,
     demoProjectId,
@@ -1204,6 +1230,7 @@ export default function App() {
     onDemoModeChange: setIsDemoMode,
     onProjectNameChange: setProjectName,
     navigate,
+    suppressUrlSyncRef: blockerActiveRef,
   });
 
   const uploadInlineImages = useInlineImageUpload(api.projects.uploadImage);
@@ -1425,30 +1452,30 @@ export default function App() {
     }
   }, [user, projectName, handleProjectSave, t, showToast]);
 
-  // Same "anything to lose" condition as the beforeunload guard below, but for in-app SPA
-  // navigation (e.g. clicking the logo), which beforeunload never sees. REPLACE actions are
-  // excluded because useProjectRouting uses them to sync the URL to the current project id
-  // without actually leaving the editor.
-  const shouldBlockNavigation = useCallback<BlockerFunction>(({ currentLocation, nextLocation, historyAction }) => {
-    if (historyAction === 'REPLACE') return false;
-    if (currentLocation.pathname === nextLocation.pathname) return false;
-    return isDirtyRef.current || isProjectAudioUploadingRef.current;
-  }, [isDirtyRef, isProjectAudioUploadingRef]);
-  const navigationBlocker = useBlocker(shouldBlockNavigation);
   const [savingBeforeLeave, setSavingBeforeLeave] = useState(false);
 
   const handleSaveAndLeave = useCallback(async () => {
     if (navigationBlocker.state !== 'blocked') return;
+    const blockedLocation = navigationBlocker.location;
     setSavingBeforeLeave(true);
     try {
       await handleProjectSave(projectName || currentProject?.name || t('untitledProject'));
-      navigationBlocker.proceed();
+      const liveBlocker = navigationBlockerRef.current;
+      if (liveBlocker.state === 'blocked') {
+        liveBlocker.proceed();
+      } else {
+        // Shouldn't happen - blockerActiveRef (passed to useProjectRouting as
+        // suppressUrlSyncRef) keeps its competing URL-sync REPLACE suppressed for as long as
+        // this blocker is 'blocked'/'proceeding' - but fall back to an explicit navigate
+        // rather than calling a proceed() bound to a stale state.
+        navigate(blockedLocation);
+      }
     } catch (err: any) {
       showToast(t(err?.message ?? 'saveError'), 'error');
     } finally {
       setSavingBeforeLeave(false);
     }
-  }, [navigationBlocker, handleProjectSave, projectName, currentProject, t, showToast]);
+  }, [navigationBlocker, handleProjectSave, projectName, currentProject, t, showToast, navigate]);
 
   const handleInvalidDrop = useCallback(() => {
     showToast(t('pleaseDropAudio'));
@@ -1951,7 +1978,7 @@ export default function App() {
           </Modal>
         )}
         {navigationBlocker.state === 'blocked' && (
-          <Modal title={t('unsavedChangesTitle')} onClose={() => navigationBlocker.reset()}>
+          <Modal title={t('unsavedChangesTitle')} onClose={() => { if (!savingBeforeLeave) navigationBlocker.reset(); }}>
             <div className="auth-form auth-form--danger">
               <p className="auth-notice auth-notice--danger">{t('unsavedChangesWarning')}</p>
               <div className="auth-actions">
