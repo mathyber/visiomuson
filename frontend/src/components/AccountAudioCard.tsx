@@ -105,7 +105,7 @@ export default function AccountAudioCard({
         {selectionMode ? (
           <input
             type="checkbox"
-            className="account-audio-select-checkbox"
+            className="bulk-select-checkbox"
             checked={selected}
             onChange={onSelectToggle}
             aria-label={item.fileName}

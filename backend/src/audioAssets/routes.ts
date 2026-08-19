@@ -133,8 +133,11 @@ export default async function audioAssetRoutes(app: FastifyInstance): Promise<vo
       return reply.status(404).send({ error: 'Audio not found' });
     }
 
+    // Deliberately does NOT bump `updatedAt` — this is an automatic side effect of deleting the
+    // audio from the library, not a project edit, and the projects list is sorted by updatedAt
+    // desc: bumping it would jump untouched projects to the top just because they lost an asset.
     db.update(projects)
-      .set({ audioAssetId: null, audioFileName: null, audioPath: null, updatedAt: Date.now() })
+      .set({ audioAssetId: null, audioFileName: null, audioPath: null })
       .where(and(eq(projects.userId, userId), eq(projects.audioAssetId, asset.id)))
       .run();
 

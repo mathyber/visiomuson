@@ -490,6 +490,7 @@ export default function ProjectTopBarActions({
             confirmLabel={t('deleteProjectConfirm')}
             cancelLabel={t('cancel')}
             confirmDisabled={isRecording || deletingId === deleteConfirmProject.id}
+            loading={deletingId === deleteConfirmProject.id}
             onCancel={() => setDeleteConfirmProject(null)}
             onConfirm={handleDeleteConfirm}
           />

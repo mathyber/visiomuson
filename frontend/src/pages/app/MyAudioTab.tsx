@@ -241,7 +241,7 @@ export default function MyAudioTab() {
     setItems((prev) => prev.filter((i) => !ids.includes(i.id) || failedSet.has(i.id)));
     setSelectedIds(new Set(failedIds));
     if (failedIds.length > 0) {
-      showToast(t('myAudioDeleteSelectedFailed'), 'error');
+      showToast(t('bulkDeleteSelectedFailed'), 'error');
     } else {
       setSelectionMode(false);
     }
@@ -258,7 +258,7 @@ export default function MyAudioTab() {
       noData={!loading && items.length === 0 ? t('myAudioEmpty') : false}
       description={t('myAudioTabHint')}
       onClickButton={items.length > 0 && !selectionMode ? toggleSelectionMode : undefined}
-      buttonLabel={items.length > 0 && !selectionMode ? 'myAudioSelectMode' : undefined}
+      buttonLabel={items.length > 0 && !selectionMode ? 'bulkSelectMode' : undefined}
     >
       <>
         <AccountAudioTabPlayer
@@ -278,19 +278,19 @@ export default function MyAudioTab() {
           onSeek={onSeek}
         />
         {selectionMode && (
-          <div className="account-audio-bulk-toolbar">
-            <label className="account-audio-select-all">
+          <div className="bulk-toolbar">
+            <label className="bulk-select-all">
               <input
                 type="checkbox"
                 checked={items.length > 0 && selectedIds.size === items.length}
                 onChange={toggleSelectAll}
               />
-              {t('myAudioSelectAll')}
+              {t('bulkSelectAll')}
             </label>
-            <span className="account-audio-selected-count">
-              {t('myAudioSelectedCount').replace('{count}', String(selectedIds.size))}
+            <span className="bulk-selected-count">
+              {t('bulkSelectedCount').replace('{count}', String(selectedIds.size))}
             </span>
-            <div className="account-audio-bulk-actions">
+            <div className="bulk-actions">
               <button type="button" className="btn" onClick={toggleSelectionMode}>
                 {t('cancel')}
               </button>
@@ -300,7 +300,7 @@ export default function MyAudioTab() {
                 disabled={selectedIds.size === 0}
                 onClick={() => setBulkDeleteOpen(true)}
               >
-                {t('myAudioDeleteSelectedBtn').replace('{count}', String(selectedIds.size))}
+                {t('bulkDeleteSelectedBtn').replace('{count}', String(selectedIds.size))}
               </button>
             </div>
           </div>
@@ -343,7 +343,7 @@ export default function MyAudioTab() {
           <Modal title={t('myAudioDeleteSelectedTitle')} onClose={() => { if (!bulkDeleting) setBulkDeleteOpen(false); }}>
             <DangerConfirmContent
               warning={t('myAudioDeleteSelectedWarning').replace('{count}', String(selectedIds.size))}
-              confirmLabel={t('myAudioDeleteSelectedBtn').replace('{count}', String(selectedIds.size))}
+              confirmLabel={t('bulkDeleteSelectedBtn').replace('{count}', String(selectedIds.size))}
               cancelLabel={t('cancel')}
               confirmDisabled={bulkDeleting}
               onCancel={() => setBulkDeleteOpen(false)}

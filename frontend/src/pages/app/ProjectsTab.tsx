@@ -24,6 +24,10 @@ export default function ProjectsTab() {
   const [deleteTarget, setDeleteTarget] = useState<ProjectSummary | null>(null);
   const [copyingProjectId, setCopyingProjectId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const loadInFlightRef = useRef(false);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
@@ -62,6 +66,14 @@ export default function ProjectsTab() {
     return () => observer.disconnect();
   }, [loadProjects, loading, loadingMore, nextCursor]);
 
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      const next = new Set([...prev].filter((id) => projects.some((p) => p.id === id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [projects]);
+
   const handleOpen = (id: string) => navigate(`/projects/${id}`);
   const handleNewProject = () => navigate('/projects/new');
 
@@ -92,33 +104,117 @@ export default function ProjectsTab() {
     }
   };
 
+  const toggleSelectionMode = useCallback(() => {
+    setSelectionMode((v) => !v);
+    setSelectedIds(new Set());
+  }, []);
+
+  const toggleItemSelected = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const toggleSelectAll = useCallback(() => {
+    setSelectedIds((prev) => (prev.size === projects.length ? new Set() : new Set(projects.map((p) => p.id))));
+  }, [projects]);
+
+  const handleBulkDeleteConfirm = useCallback(async () => {
+    const ids = [...selectedIds];
+    if (ids.length === 0) return;
+    setBulkDeleting(true);
+    const failedIds: string[] = [];
+    for (const id of ids) {
+      try {
+        await api.projects.delete(id);
+      } catch {
+        failedIds.push(id);
+      }
+    }
+    const failedSet = new Set(failedIds);
+    setProjects((prev) => prev.filter((p) => !ids.includes(p.id) || failedSet.has(p.id)));
+    setSelectedIds(new Set(failedIds));
+    if (failedIds.length > 0) {
+      showToast(t('bulkDeleteSelectedFailed'), 'error');
+    } else {
+      setSelectionMode(false);
+    }
+    setBulkDeleting(false);
+    setBulkDeleteOpen(false);
+  }, [selectedIds, showToast, t]);
+
   return (
     <TabContentBlock
       label="myProjects"
       loading={loading}
+      onClickButton={projects.length > 0 && !selectionMode ? toggleSelectionMode : undefined}
+      buttonLabel={projects.length > 0 && !selectionMode ? 'bulkSelectMode' : undefined}
     >
       <>
-        <div className="dashboard-grid">
-          <div
-            className="project-card project-card--new"
-            onClick={handleNewProject}
-            role="button"
-            tabIndex={0}
-            onKeyDown={e => e.key === 'Enter' && handleNewProject()}
-          >
-            <FilePlus size={24} strokeWidth={1.4} />
-            <span>{t('newProject')}</span>
+        {selectionMode && (
+          <div className="bulk-toolbar">
+            <label className="bulk-select-all">
+              <input
+                type="checkbox"
+                checked={projects.length > 0 && selectedIds.size === projects.length}
+                onChange={toggleSelectAll}
+              />
+              {t('bulkSelectAll')}
+            </label>
+            <span className="bulk-selected-count">
+              {t('bulkSelectedCount').replace('{count}', String(selectedIds.size))}
+            </span>
+            <div className="bulk-actions">
+              <button type="button" className="btn" onClick={toggleSelectionMode}>
+                {t('cancel')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                disabled={selectedIds.size === 0}
+                onClick={() => setBulkDeleteOpen(true)}
+              >
+                {t('bulkDeleteSelectedBtn').replace('{count}', String(selectedIds.size))}
+              </button>
+            </div>
           </div>
+        )}
+        <div className="dashboard-grid">
+          {!selectionMode && (
+            <div
+              className="project-card project-card--new"
+              onClick={handleNewProject}
+              role="button"
+              tabIndex={0}
+              onKeyDown={e => e.key === 'Enter' && handleNewProject()}
+            >
+              <FilePlus size={24} strokeWidth={1.4} />
+              <span>{t('newProject')}</span>
+            </div>
+          )}
 
           {projects.map(p => (
             <div
               key={p.id}
-              className="project-card"
-              onClick={() => handleOpen(p.id)}
+              className={`project-card${selectionMode && selectedIds.has(p.id) ? ' project-card--selected' : ''}`}
+              onClick={() => selectionMode ? toggleItemSelected(p.id) : handleOpen(p.id)}
               role="button"
               tabIndex={0}
-              onKeyDown={e => e.key === 'Enter' && handleOpen(p.id)}
+              onKeyDown={e => e.key === 'Enter' && (selectionMode ? toggleItemSelected(p.id) : handleOpen(p.id))}
             >
+              {selectionMode && (
+                <div className="project-card-select-checkbox" onClick={e => e.stopPropagation()}>
+                  <input
+                    type="checkbox"
+                    className="bulk-select-checkbox"
+                    checked={selectedIds.has(p.id)}
+                    onChange={() => toggleItemSelected(p.id)}
+                    aria-label={p.name || t('untitledProject')}
+                  />
+                </div>
+              )}
               {p.thumbnailUrl && (
                 <img
                   className="project-card-thumb"
@@ -148,26 +244,28 @@ export default function ProjectsTab() {
                   <Clock size={12} />
                   <span>{formatDashboardDate(p.updatedAt)}, {formatDashboardTime(p.updatedAt)}</span>
                 </div>
-                <div className="project-card-actions">
-                  <button
-                    className="project-card-delete project-card-copy btn-icon"
-                    title={t('copyProjectTitle')}
-                    onClick={e => {
-                      e.stopPropagation();
-                      void handleCopyProject(p);
-                    }}
-                    disabled={Boolean(copyingProjectId)}
-                  >
-                    <Copy size={14} />
-                  </button>
-                  <button
-                    className="project-card-delete btn-icon"
-                    title={t('deleteProjectTitle')}
-                    onClick={e => { e.stopPropagation(); setDeleteTarget(p); }}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
+                {!selectionMode && (
+                  <div className="project-card-actions">
+                    <button
+                      className="project-card-delete project-card-copy btn-icon"
+                      title={t('copyProjectTitle')}
+                      onClick={e => {
+                        e.stopPropagation();
+                        void handleCopyProject(p);
+                      }}
+                      disabled={Boolean(copyingProjectId)}
+                    >
+                      <Copy size={14} />
+                    </button>
+                    <button
+                      className="project-card-delete btn-icon"
+                      title={t('deleteProjectTitle')}
+                      onClick={e => { e.stopPropagation(); setDeleteTarget(p); }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           ))}
@@ -191,6 +289,20 @@ export default function ProjectsTab() {
               confirmDisabled={deleting}
               onCancel={() => setDeleteTarget(null)}
               onConfirm={handleDeleteConfirm}
+            />
+          </Modal>
+        </Suspense>
+      )}
+      {bulkDeleteOpen && (
+        <Suspense fallback={null}>
+          <Modal title={t('deleteProjectSelectedTitle')} onClose={() => { if (!bulkDeleting) setBulkDeleteOpen(false); }}>
+            <DangerConfirmContent
+              warning={t('deleteProjectSelectedWarning').replace('{count}', String(selectedIds.size))}
+              confirmLabel={t('bulkDeleteSelectedBtn').replace('{count}', String(selectedIds.size))}
+              cancelLabel={t('cancel')}
+              confirmDisabled={bulkDeleting}
+              onCancel={() => setBulkDeleteOpen(false)}
+              onConfirm={() => void handleBulkDeleteConfirm()}
             />
           </Modal>
         </Suspense>

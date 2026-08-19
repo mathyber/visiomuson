@@ -4,6 +4,9 @@ interface DangerConfirmContentProps {
   confirmLabel: string;
   cancelLabel: string;
   confirmDisabled?: boolean;
+  /** Shows a spinner on the confirm button. Defaults to `confirmDisabled` — pass explicitly when
+   * the button is disabled for a reason other than the delete itself being in flight. */
+  loading?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -14,6 +17,7 @@ export default function DangerConfirmContent({
   confirmLabel,
   cancelLabel,
   confirmDisabled = false,
+  loading = confirmDisabled,
   onConfirm,
   onCancel,
 }: DangerConfirmContentProps) {
@@ -26,6 +30,7 @@ export default function DangerConfirmContent({
           {cancelLabel}
         </button>
         <button type="button" className="btn-full btn-danger" onClick={onConfirm} disabled={confirmDisabled}>
+          {loading && <span className="btn-spinner" aria-hidden="true" />}
           {confirmLabel}
         </button>
       </div>
