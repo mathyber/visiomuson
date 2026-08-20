@@ -74,6 +74,9 @@ interface Props {
   projectLocked?: boolean;
   userRole?: 'user' | 'admin';
   aiEffectsEnabled?: boolean;
+  /** Guests see the "+ AI effect" button too (not hidden), but locked with an explanatory tooltip
+   * instead of actually functional — see LayersListSection.tsx. */
+  isGuest?: boolean;
   /** Reads a runtime problem (e.g. a sandboxed AI effect that failed) straight from the live
    * preview engine — see VisualizerEngine.getEffectRuntimeIssue's doc comment for why this can't
    * be pushed down as a normal prop. */
@@ -103,7 +106,7 @@ interface Props {
 }
 
 function LayersSidebar({
-  layers, globalSensitivity, globalSmoothing, crossingDetectors, projectLocked = false, userRole = 'user', aiEffectsEnabled = false, getAiEffectRuntimeIssue, activeLayerId, onLayerSelect,
+  layers, globalSensitivity, globalSmoothing, crossingDetectors, projectLocked = false, userRole = 'user', aiEffectsEnabled = false, isGuest = false, getAiEffectRuntimeIssue, activeLayerId, onLayerSelect,
   timelineMode, duration,
   onLayerAdd, onSavedAiEffectLayerAdd, onGlobalAiEffectLayerAdd, onLayersRandomize, onLayerTemplateAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder,
   onImageUpload, onUploadAiEffectImage,
@@ -231,6 +234,7 @@ function LayersSidebar({
           t={t}
           userRole={userRole}
           aiEffectsEnabled={aiEffectsEnabled}
+          isGuest={isGuest}
           effectLayerPreviewData={effectLayerPreviewData}
           spectrumStylePreviewData={spectrumStylePreviewData}
           threeDEffectPreviewData={threeDEffectPreviewData}

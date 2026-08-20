@@ -36,7 +36,7 @@ export default function AiGenerationStatusBadge() {
           {entries.map(([layerId, status]) => (
             <div className="topbar-render-block" key={layerId}>
               <div className="topbar-render-row">
-                <strong>{status.phase === 'busy' ? (status.action === 'generate' ? t('aiEffectRegenerate') : t('aiEffectFix')) : t('aiGenerationBadgeFailed')}</strong>
+                <strong>{status.phase === 'busy' ? (status.action === 'generate' ? t('aiEffectGenerate') : t('aiEffectFix')) : t('aiGenerationBadgeFailed')}</strong>
                 <span className="topbar-render-detail" title={status.label}>{status.label}</span>
               </div>
               {status.phase === 'busy' && (

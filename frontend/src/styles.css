@@ -3858,6 +3858,19 @@ select:focus {
   box-shadow: 0 0 10px color-mix(in srgb, var(--accent-hover) 45%, transparent);
 }
 
+/* Guest state: visible (not hidden — see LayersListSection.tsx) but dimmed and inert, same
+   treatment as a disabled control, since it's not a native `disabled` button (title tooltips are
+   unreliable on disabled elements in some browsers, and this one needs its tooltip to work). */
+.layers-add-ai-btn--locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.layers-add-ai-btn.layers-add-ai-btn--locked:hover {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 55%, transparent), color-mix(in srgb, var(--accent-hover) 55%, transparent));
+  box-shadow: none;
+}
+
 /* ── Source buttons ── */
 .sb-source-btn {
   flex: 1;

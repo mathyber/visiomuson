@@ -24,6 +24,7 @@ interface Props {
   t: Translate;
   userRole?: 'user' | 'admin';
   aiEffectsEnabled?: boolean;
+  isGuest?: boolean;
   effectLayerPreviewData: EffectLayerPreviewData;
   spectrumStylePreviewData: SpectrumStylePreviewData;
   threeDEffectPreviewData: ThreeDEffectPreviewData;
@@ -53,6 +54,7 @@ export default function LayersListSection({
   t,
   userRole = 'user',
   aiEffectsEnabled = false,
+  isGuest = false,
   effectLayerPreviewData,
   spectrumStylePreviewData,
   threeDEffectPreviewData,
@@ -113,8 +115,16 @@ export default function LayersListSection({
     <>
     <SidebarSection title={t('layers')} noCollapse actions={
       <div className="sb-section-actions">
-        {aiEffectsEnabled && (
-          <button className="sb-reset-btn btn-icon layers-add-ai-btn" title={t('addAiEffectLayer')} onClick={() => { markAddPending(); onLayerAdd('effect', 'aicustom'); }}>
+        {(aiEffectsEnabled || isGuest) && (
+          <button
+            className={`sb-reset-btn btn-icon layers-add-ai-btn${isGuest ? ' layers-add-ai-btn--locked' : ''}`}
+            title={isGuest ? `${t('addAiEffectLayer')} — ${t('addAiEffectLayerGuestLocked')}` : t('addAiEffectLayer')}
+            onClick={() => {
+              if (isGuest) return;
+              markAddPending();
+              onLayerAdd('effect', 'aicustom');
+            }}
+          >
             <IconWithPlus icon={<Wand2 size={13} />} />
           </button>
         )}
