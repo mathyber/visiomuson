@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Sparkles } from 'lucide-react';
+import Loader from './Loader.js';
 import {
   createEffectInstance,
   EFFECT_CATEGORY_LABELS,
@@ -150,9 +151,16 @@ export default function AddVisualLayerModal({
   // Favorites apply to every item kind (2D/3D/spectrum/saved/global), not just AI effects — see
   // CLAUDE.md. Fetched for any signed-in user regardless of aiEffectsEnabled.
   const [favorites, setFavorites] = useState<FavoriteRef[]>([]);
+  // Distinguishes "no favorites yet" from "haven't heard back yet" — without this, the Favorites
+  // tab would render its recents/starter fallback immediately, then visibly swap to the user's
+  // real favorites a moment later once the fetch resolves. See favoriteItems below.
+  const [favoritesLoaded, setFavoritesLoaded] = useState(false);
   useEffect(() => {
     let cancelled = false;
-    api.favorites.list().then((items) => { if (!cancelled) setFavorites(items); }).catch(() => {});
+    api.favorites.list()
+      .then((items) => { if (!cancelled) setFavorites(items); })
+      .catch(() => {})
+      .finally(() => { if (!cancelled) setFavoritesLoaded(true); });
     return () => { cancelled = true; };
   }, []);
 
@@ -171,12 +179,15 @@ export default function AddVisualLayerModal({
   // has done neither yet. Recency/starter data never gates on aiEffectsEnabled since they can
   // include non-AI items.
   const favoriteItems = useMemo<AddVisualKey[]>(() => {
+    // Show nothing (→ a loading spinner, see the tabs list below) rather than guess at
+    // recents/starter content that would just get replaced once the real favorites arrive.
+    if (!favoritesLoaded) return [];
     const fromFavorites = favorites.map(favoriteRefToKey).filter(itemExists);
     if (fromFavorites.length > 0) return fromFavorites;
     const fromRecents = getRecentlyUsedEffects().filter(itemExists);
     if (fromRecents.length > 0) return fromRecents;
     return STARTER_VISUAL_KEYS.filter(itemExists);
-  }, [favorites, itemExists]);
+  }, [favorites, favoritesLoaded, itemExists]);
 
   const favoriteKeySet = useMemo(() => new Set(favorites.map(favoriteRefToKey)), [favorites]);
 
@@ -226,6 +237,7 @@ export default function AddVisualLayerModal({
         key: FAVORITES_TAB_KEY,
         label: t('pickerTabFavorites'),
         items: favoriteItems,
+        emptyState: favoritesLoaded ? undefined : <Loader label={t('loading')} />,
       },
     ];
     if (aiEffectsEnabled) {
@@ -268,7 +280,7 @@ export default function AddVisualLayerModal({
       items: threeDEffectNames.map((name) => threeDVisualKey(name)),
     });
     return list;
-  }, [favoriteItems, aiEffectsEnabled, savedEffects, spectrumStyleList, effectNames, effectLayerPreviewData, globalEffects, lang, t]);
+  }, [favoriteItems, favoritesLoaded, aiEffectsEnabled, savedEffects, spectrumStyleList, effectNames, effectLayerPreviewData, globalEffects, lang, t]);
 
   return (
     <VisualPickerModal
