@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { UserRound, KeyRound, TriangleAlert, ShieldCheck, Mail, HardDrive, Download, Bell } from 'lucide-react';
+import { UserRound, KeyRound, TriangleAlert, ShieldCheck, Mail, HardDrive, Download, Bell, Sparkle } from 'lucide-react';
 import { useT } from '../../i18n/index.js';
 import { useAuth } from '../../auth/AuthContext.js';
 import { api, type StorageUsage } from '../../api/client.js';
 import { useToast } from '../../components/Toast.js';
+import { useAiCredits } from '../../components/AiCreditsContext.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
 import { formatBytes } from '../../utils/formatBytes.js';
 import { triggerDownload } from '../../utils/download.js';
@@ -15,6 +16,7 @@ export default function ProfileTab() {
   const { t } = useT();
   const { user, logout, refreshUser } = useAuth();
   const { showToast } = useToast();
+  const { status: creditStatus } = useAiCredits();
   const navigate = useNavigate();
   const [resendingVerification, setResendingVerification] = useState(false);
 
@@ -255,6 +257,31 @@ export default function ProfileTab() {
             )}
           </div>
         </section>
+
+        {creditStatus && !creditStatus.unlimited && (
+          <section className="profile-section">
+            <div className="profile-section-header">
+              <Sparkle size={13} strokeWidth={2} />
+              <span>{t('profileAiCreditsSectionTitle')}</span>
+            </div>
+            <div className="profile-form">
+              <div className="profile-storage">
+                <div className="profile-storage-head profile-credits-count">
+                  <Sparkle size={14} className="topbar-user-dropdown-credits-icon" />
+                  <strong>{(creditStatus.balance ?? 0) + (creditStatus.bonusBalance ?? 0)}</strong>
+                </div>
+                {Boolean(creditStatus.bonusBalance) && (
+                  <div className="profile-storage-meta">
+                    <span>{t('profileAiCreditsBonusLabel')}: {creditStatus.bonusBalance}</span>
+                  </div>
+                )}
+                <div className="profile-storage-meta">
+                  <span>{t('profileAiCreditsResetCaption')}</span>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* Change password */}
         <section className="profile-section">

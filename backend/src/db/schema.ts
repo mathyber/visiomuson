@@ -208,13 +208,18 @@ export const aiEffectsSettings = sqliteTable('ai_effects_settings', {
 /**
  * Per-user daily balance for the AI-effects credit system (aiEffects/credits.ts) — a
  * non-purchasable internal currency that caps how many /generate or /refine calls a user gets per
- * day. Resets to the current dailyCreditGrant lazily, on first use each UTC day (see
+ * day. `balance` resets to the current dailyCreditGrant lazily, on first use each UTC day (see
  * credits.ts's resolveRow()) — never accumulates across days.
+ *
+ * `bonusBalance` is a separate, non-expiring balance an admin can grant/revoke directly (see
+ * adjustBonusCredits() in credits.ts) — a scaffold for a future paid top-up flow. It never resets
+ * with the daily balance and is only spent once `balance` hits 0 for the day (consumeCredit()).
  */
 export const userAiCredits = sqliteTable('user_ai_credits', {
   userId: text('user_id').primaryKey().references(() => users.id),
   balance: integer('balance').notNull(),
   lastGrantDate: text('last_grant_date').notNull(),
+  bonusBalance: integer('bonus_balance').notNull().default(0),
   updatedAt: integer('updated_at').notNull(),
 });
 

@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { stat } from 'node:fs/promises';
 import { db } from '../db/client.js';
-import { users, userStorageStats } from '../db/schema.js';
+import { users, userStorageStats, userAiCredits } from '../db/schema.js';
 import { authenticate, requireAdmin, requireVerifiedEmail } from '../auth/middleware.js';
 import { deleteUserAccountData } from '../auth/userDeletion.js';
 import { sendAdminBackupConfirmationEmail } from '../auth/email.js';
@@ -16,6 +16,7 @@ import { cleanupUploadOrphans, scanUploadOrphans } from './uploadsOrphans.js';
 import { deleteClientError, listClientErrors, setClientErrorResolved } from '../clientErrors/store.js';
 import { getAiEffectsSettingsSummary, updateAiEffectsSettings } from '../aiEffects/settings.js';
 import { deleteGeneration, listGenerations } from '../aiEffects/generationLog.js';
+import { adjustBonusCredits } from '../aiEffects/credits.js';
 
 interface BanBody {
   durationMinutes?: number;
@@ -49,6 +50,12 @@ interface BatchPipelineAccessBody {
 
 interface AiEffectsAccessBody {
   enabled?: boolean;
+}
+
+interface AiCreditsGrantBody {
+  /** Non-zero integer; positive grants, negative revokes. Result is clamped at 0 — see
+   * aiEffects/credits.ts's adjustBonusCredits(). */
+  amount?: number;
 }
 
 interface AiEffectsSettingsBody {
@@ -92,9 +99,11 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
         aiEffectsEnabled: users.aiEffectsEnabled,
         storageUsedBytes: userStorageStats.totalBytes,
         projectMediaBytes: userStorageStats.projectMediaBytes,
+        bonusAiCreditsBalance: userAiCredits.bonusBalance,
       })
       .from(users)
       .leftJoin(userStorageStats, eq(userStorageStats.userId, users.id))
+      .leftJoin(userAiCredits, eq(userAiCredits.userId, users.id))
       .orderBy(desc(users.createdAt))
       .all();
 
@@ -103,6 +112,7 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
       role: user.role === 'admin' ? 'admin' : 'user',
       storageUsedBytes: Math.max(0, user.storageUsedBytes ?? 0),
       projectMediaBytes: Math.max(0, user.projectMediaBytes ?? 0),
+      bonusAiCreditsBalance: user.bonusAiCreditsBalance ?? 0,
     }));
     const totalStorageUsedBytes = mappedUsers.reduce((sum, user) => sum + user.storageUsedBytes, 0);
 
@@ -192,6 +202,27 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
 
       db.update(users).set({ aiEffectsEnabled: enabled }).where(eq(users.id, userId)).run();
       return reply.send({ ok: true });
+    },
+  );
+
+  // Grants (positive amount) or revokes (negative amount) non-expiring AI-effect bonus credits for
+  // one user — the scaffold for a future paid top-up flow, see aiEffects/credits.ts. Separate from
+  // the daily allowance set globally via /ai-effects-settings below.
+  app.post<{ Params: { userId: string }; Body: AiCreditsGrantBody }>(
+    '/users/:userId/ai-credits/grant',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const { userId } = request.params;
+      const amount = request.body?.amount;
+      if (!Number.isInteger(amount) || amount === 0) {
+        return reply.status(400).send({ error: 'amount must be a non-zero integer' });
+      }
+
+      const target = db.select({ id: users.id }).from(users).where(eq(users.id, userId)).get();
+      if (!target) return reply.status(404).send({ error: 'User not found' });
+
+      const status = adjustBonusCredits(userId, amount!);
+      return reply.send({ ok: true, bonusBalance: status.bonusBalance });
     },
   );
 

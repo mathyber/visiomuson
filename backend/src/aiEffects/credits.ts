@@ -6,22 +6,33 @@ import { getAiEffectsSettings } from './settings.js';
 export interface CreditStatus {
   balance: number;
   dailyGrant: number;
+  /** Non-expiring, admin-granted balance — see schema.ts's doc comment on userAiCredits. Spent
+   * only once `balance` (today's daily allowance) is exhausted. */
+  bonusBalance: number;
+}
+
+interface CreditRow {
+  balance: number;
+  lastGrantDate: string;
+  bonusBalance: number;
 }
 
 function todayUtc(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-/** Reads the user's row, lazily resetting it to today's grant if it's stale (a new UTC day, or no
- * row yet) — this is the only place balances ever change day-to-day, there is no cron/reset job.
- * Never accumulates: a day the user didn't touch just gets overwritten to the fresh grant the next
- * time they show up, not added on top of whatever was left. */
-function resolveRow(userId: string, dailyGrant: number): { balance: number; lastGrantDate: string } {
+/** Reads the user's row, lazily resetting `balance` to today's grant if it's stale (a new UTC
+ * day, or no row yet) — this is the only place daily balances ever change day-to-day, there is no
+ * cron/reset job. Never accumulates: a day the user didn't touch just gets overwritten to the
+ * fresh grant the next time they show up, not added on top of whatever was left.
+ * `bonusBalance` is untouched by this reset — it only changes via adjustBonusCredits(). */
+function resolveRow(userId: string, dailyGrant: number): CreditRow {
   const today = todayUtc();
   const existing = db.select().from(userAiCredits).where(eq(userAiCredits.userId, userId)).get();
   if (existing && existing.lastGrantDate === today) return existing;
 
-  const next = { userId, balance: dailyGrant, lastGrantDate: today, updatedAt: Date.now() };
+  const bonusBalance = existing?.bonusBalance ?? 0;
+  const next = { userId, balance: dailyGrant, lastGrantDate: today, bonusBalance, updatedAt: Date.now() };
   if (existing) {
     db.update(userAiCredits).set(next).where(eq(userAiCredits.userId, userId)).run();
   } else {
@@ -34,20 +45,41 @@ function resolveRow(userId: string, dailyGrant: number): { balance: number; last
 export function getCreditStatus(userId: string): CreditStatus {
   const { dailyCreditGrant } = getAiEffectsSettings();
   const row = resolveRow(userId, dailyCreditGrant);
-  return { balance: row.balance, dailyGrant: dailyCreditGrant };
+  return { balance: row.balance, dailyGrant: dailyCreditGrant, bonusBalance: row.bonusBalance };
 }
 
-/** Spends one credit if the user has any left. Called once per /generate or /refine attempt,
+/** Spends one credit if the user has any left — today's daily allowance first, falling back to
+ * the non-expiring bonus balance once that's at 0. Called once per /generate or /refine attempt,
  * before the OpenAI call is made — same placement as the existing per-user rate limiter, and for
  * the same reason: an attempt that fails moderation or generation is still real cost, so it still
- * counts against the daily allowance regardless of outcome. */
+ * counts against the allowance regardless of outcome. */
 export function consumeCredit(userId: string): { ok: boolean; status: CreditStatus } {
   const { dailyCreditGrant } = getAiEffectsSettings();
   const row = resolveRow(userId, dailyCreditGrant);
-  if (row.balance <= 0) {
-    return { ok: false, status: { balance: 0, dailyGrant: dailyCreditGrant } };
+
+  if (row.balance > 0) {
+    const balance = row.balance - 1;
+    db.update(userAiCredits).set({ balance, updatedAt: Date.now() }).where(eq(userAiCredits.userId, userId)).run();
+    return { ok: true, status: { balance, dailyGrant: dailyCreditGrant, bonusBalance: row.bonusBalance } };
   }
-  const balance = row.balance - 1;
-  db.update(userAiCredits).set({ balance, updatedAt: Date.now() }).where(eq(userAiCredits.userId, userId)).run();
-  return { ok: true, status: { balance, dailyGrant: dailyCreditGrant } };
+
+  if (row.bonusBalance > 0) {
+    const bonusBalance = row.bonusBalance - 1;
+    db.update(userAiCredits).set({ bonusBalance, updatedAt: Date.now() }).where(eq(userAiCredits.userId, userId)).run();
+    return { ok: true, status: { balance: 0, dailyGrant: dailyCreditGrant, bonusBalance } };
+  }
+
+  return { ok: false, status: { balance: 0, dailyGrant: dailyCreditGrant, bonusBalance: 0 } };
+}
+
+/** Admin-only grant (positive delta) or revoke (negative delta) of the non-expiring bonus
+ * balance — the foundation for a future paid top-up flow, with no purchase path yet. Result is
+ * clamped at 0. Ensures the user's row exists first via resolveRow(), so this works even for a
+ * user who has never touched AI effects yet. */
+export function adjustBonusCredits(userId: string, delta: number): CreditStatus {
+  const { dailyCreditGrant } = getAiEffectsSettings();
+  const row = resolveRow(userId, dailyCreditGrant);
+  const bonusBalance = Math.max(0, row.bonusBalance + delta);
+  db.update(userAiCredits).set({ bonusBalance, updatedAt: Date.now() }).where(eq(userAiCredits.userId, userId)).run();
+  return { balance: row.balance, dailyGrant: dailyCreditGrant, bonusBalance };
 }

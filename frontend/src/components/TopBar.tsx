@@ -2,7 +2,7 @@ import { useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import { LogIn, LogOut, Settings, HelpCircle, Sparkle, User, Shield } from 'lucide-react';
-import { isLang, langObjects, useT } from '../i18n/index.js';
+import { isLang, langObjects, useT, type Lang } from '../i18n/index.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { THEMES, useTheme, type Theme } from '../theme.js';
 import { useTopBarSlot } from './TopBarSlotContext.js';
@@ -15,6 +15,36 @@ import type { StorageUsage } from '../api/client.js';
 interface TopBarProps {
   onAuthRequest: () => void;
   storageUsage: StorageUsage | null;
+}
+
+/** Russian noun agreement for a count: 1 -> forms[0] (кредит), 2-4 -> forms[1] (кредита),
+ * 0/5-20/etc -> forms[2] (кредитов), with the usual "teens are always many" exception (11-14). */
+function pluralizeRu(n: number, forms: readonly [string, string, string]): string {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return forms[0];
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return forms[1];
+  return forms[2];
+}
+
+const CREDIT_WORD_FORMS_RU = ['кредит', 'кредита', 'кредитов'] as const;
+
+/** "N credits" / "N кредитов" with correct singular/plural agreement — built directly rather than
+ * through the translation dict since it needs per-count agreement, same ad hoc approach as
+ * LayerEditorFrame.tsx's cue-count label. */
+function formatCreditsCount(count: number, lang: Lang): string {
+  if (lang === 'ru') return `${count} ${pluralizeRu(count, CREDIT_WORD_FORMS_RU)}`;
+  return `${count} credit${count === 1 ? '' : 's'}`;
+}
+
+/** Hover tooltip for the credits badge — explains the daily refill amount that used to be a
+ * permanently-visible caption under the number (see styles.css's .topbar-user-dropdown-credits
+ * comment). */
+function formatDailyCreditsTooltip(dailyGrant: number, lang: Lang): string {
+  if (lang === 'ru') {
+    return `Каждый день начисляется ${dailyGrant} ${pluralizeRu(dailyGrant, CREDIT_WORD_FORMS_RU)}`;
+  }
+  return `You get ${dailyGrant} credit${dailyGrant === 1 ? '' : 's'} every day`;
 }
 
 export default function TopBar({ onAuthRequest, storageUsage }: TopBarProps) {
@@ -152,12 +182,12 @@ export default function TopBar({ onAuthRequest, storageUsage }: TopBarProps) {
                 {creditStatus && !creditStatus.unlimited && (
                   <div className="topbar-user-dropdown-credits">
                     <Sparkle size={14} className="topbar-user-dropdown-credits-icon" />
-                    <div>
-                      <span className="topbar-user-dropdown-credits-value">
-                        {t('topbarAiCreditsValue').replace('{balance}', String(creditStatus.balance ?? 0))}
-                      </span>
-                      <span className="topbar-user-dropdown-credits-caption">{t('topbarAiCreditsCaption')}</span>
-                    </div>
+                    <span
+                      className="topbar-user-dropdown-credits-value"
+                      title={formatDailyCreditsTooltip(creditStatus.dailyGrant, lang)}
+                    >
+                      {formatCreditsCount((creditStatus.balance ?? 0) + (creditStatus.bonusBalance ?? 0), lang)}
+                    </span>
                   </div>
                 )}
                 <button

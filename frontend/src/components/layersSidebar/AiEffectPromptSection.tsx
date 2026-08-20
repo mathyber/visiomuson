@@ -196,7 +196,8 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
   const error = sharedStatus?.phase === 'error' ? sharedStatus.message : '';
   const anyBusy = busy !== null;
   const mode: 'generate' | 'fix' = !hasSource || forceGenerate ? 'generate' : 'fix';
-  const outOfCredits = creditStatus !== null && !creditStatus.unlimited && (creditStatus.balance ?? 0) <= 0;
+  const outOfCredits = creditStatus !== null && !creditStatus.unlimited
+    && (creditStatus.balance ?? 0) <= 0 && (creditStatus.bonusBalance ?? 0) <= 0;
 
   // Purely passive: reports a problem with whatever's already compiled/showing. Never triggers
   // anything on its own — see the component doc comment above.

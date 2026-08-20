@@ -1,4 +1,5 @@
 ﻿import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Plus, Minus } from 'lucide-react';
 import { api, type AdminUser } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
@@ -28,6 +29,7 @@ export default function AdminUsersTab() {
   const [deleteTarget, setDeleteTarget] = useState<AdminUser | null>(null);
   const [error, setError] = useState('');
   const [minutesByUser, setMinutesByUser] = useState<Record<string, string>>({});
+  const [creditsAmountByUser, setCreditsAmountByUser] = useState<Record<string, string>>({});
   const [page, setPage] = useState(0);
 
   const loadUsers = async () => {
@@ -120,6 +122,21 @@ export default function AdminUsersTab() {
     }
   };
 
+  const handleGrantBonusCredits = async (userId: string, sign: 1 | -1) => {
+    const raw = Number(creditsAmountByUser[userId] ?? '');
+    if (!Number.isFinite(raw) || !Number.isInteger(raw) || raw <= 0) {
+      setError(t('adminUsersBonusCreditsInvalidAmount'));
+      return;
+    }
+    setError('');
+    try {
+      await api.admin.grantAiCredits(userId, raw * sign);
+      await loadUsers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('adminUsersBonusCreditsFailed'));
+    }
+  };
+
   const handleDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
@@ -155,6 +172,7 @@ export default function AdminUsersTab() {
               <th>{t('adminUsersBan')}</th>
               <th>{t('adminUsersBatchPipelineAccess')}</th>
               <th>{t('adminUsersAiEffectsAccess')}</th>
+              <th>{t('adminUsersBonusCredits')}</th>
               <th>{t('adminUsersStorage')}</th>
               <th>{t('adminUsersCreated')}</th>
               <th>{t('adminUsersActions')}</th>
@@ -184,6 +202,36 @@ export default function AdminUsersTab() {
                     >
                       {user.aiEffectsEnabled ? t('adminUsersAiEffectsDisableBtn') : t('adminUsersAiEffectsEnableBtn')}
                     </button>
+                  </td>
+                  <td>
+                    <div className="admin-users-actions">
+                      <span>{user.bonusAiCreditsBalance}</span>
+                      <input
+                        type="number"
+                        min={1}
+                        className="auth-input admin-users-minutes"
+                        value={creditsAmountByUser[user.id] ?? ''}
+                        placeholder={t('adminUsersBonusCreditsAmount')}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          setCreditsAmountByUser((prev) => ({ ...prev, [user.id]: value }));
+                        }}
+                      />
+                      <button
+                        className="btn btn-icon"
+                        title={t('adminUsersBonusCreditsGrantBtn')}
+                        onClick={() => void handleGrantBonusCredits(user.id, 1)}
+                      >
+                        <Plus size={14} />
+                      </button>
+                      <button
+                        className="btn btn-icon"
+                        title={t('adminUsersBonusCreditsRevokeBtn')}
+                        onClick={() => void handleGrantBonusCredits(user.id, -1)}
+                      >
+                        <Minus size={14} />
+                      </button>
+                    </div>
                   </td>
                   <td title={`${t('storageProjectMedia')}: ${formatBytes(user.projectMediaBytes)}`}>
                     {formatBytes(user.storageUsedBytes)}

@@ -285,6 +285,12 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify({ enabled }),
       }),
+    /** Grants (positive amount) or revokes (negative amount) non-expiring AI-effect bonus credits. */
+    grantAiCredits: (userId: string, amount: number) =>
+      request<{ ok: boolean; bonusBalance: number }>(`/api/admin/users/${userId}/ai-credits/grant`, {
+        method: 'POST',
+        body: JSON.stringify({ amount }),
+      }),
     getAiEffectsSettings: () =>
       request<AiEffectsSettingsSummary>('/api/admin/ai-effects-settings'),
     updateAiEffectsSettings: (patch: {
@@ -810,6 +816,9 @@ export interface AiEffectsSettingsSummary {
 export interface AiCreditStatus {
   balance: number | null;
   dailyGrant: number;
+  /** Non-expiring, admin-granted balance — null for unlimited (admin) accounts, spent only once
+   * `balance` (today's daily allowance) is exhausted. */
+  bonusBalance: number | null;
   unlimited: boolean;
 }
 
@@ -825,6 +834,7 @@ export interface AdminUser {
   aiEffectsEnabled: boolean;
   storageUsedBytes: number;
   projectMediaBytes: number;
+  bonusAiCreditsBalance: number;
 }
 
 export interface AdminBackupResult {

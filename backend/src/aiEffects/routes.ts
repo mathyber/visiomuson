@@ -350,10 +350,10 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
     async (request, reply) => {
       if (request.userRole === 'admin') {
         const { dailyCreditGrant } = getAiEffectsSettings();
-        return reply.send({ balance: null, dailyGrant: dailyCreditGrant, unlimited: true });
+        return reply.send({ balance: null, dailyGrant: dailyCreditGrant, bonusBalance: null, unlimited: true });
       }
       const status = getCreditStatus(request.userId!);
-      return reply.send({ balance: status.balance, dailyGrant: status.dailyGrant, unlimited: false });
+      return reply.send({ balance: status.balance, dailyGrant: status.dailyGrant, bonusBalance: status.bonusBalance, unlimited: false });
     },
   );
 

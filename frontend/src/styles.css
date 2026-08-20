@@ -298,16 +298,15 @@ html.landing-scroll #root-layout {
 }
 
 /* Daily AI-credits balance row in the user dropdown — accent-colored count (same color family as
-   .layers-add-ai-btn) so it reads as the same "AI" concept wherever it shows up, but the "resets
-   daily" part stays a quiet caption rather than shouting in the same loud color. Value/caption are
-   stacked (not one long inline string) so this can never overflow its row like a single run-on
-   line could — height is auto, not fixed, as a second line of defense. Static — not a button. */
+   .layers-add-ai-btn) so it reads as the same "AI" concept wherever it shows up. The "resets
+   daily" explanation lives in the value's `title` tooltip (TopBar.tsx's formatDailyCreditsTooltip)
+   rather than a permanently-visible caption, so this is a single-line row. Static — not a button. */
 .topbar-user-dropdown-credits {
   width: 100%;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
-  padding: 6px 9px;
+  padding: 6px 9px 10px;
   border-bottom: 1px solid var(--border);
   margin-bottom: 2px;
 }
@@ -316,7 +315,6 @@ html.landing-scroll #root-layout {
   width: 20px;
   height: 20px;
   flex-shrink: 0;
-  margin-top: 2px;
   padding: 3px;
   border-radius: 50%;
   background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 55%, transparent), color-mix(in srgb, var(--accent-hover) 55%, transparent));
@@ -327,13 +325,6 @@ html.landing-scroll #root-layout {
   color: var(--accent);
   font-size: 12px;
   font-weight: 600;
-}
-
-.topbar-user-dropdown-credits-caption {
-  display: block;
-  color: var(--text-dim);
-  font-size: 10px;
-  font-weight: 400;
 }
 
 .topbar-user-dropdown {
@@ -2431,6 +2422,17 @@ select:focus {
   justify-content: space-between;
   gap: 8px;
   font-size: 12px;
+}
+
+/* Credits count row — reuses the same gradient icon "badge" as the topbar user-menu credits
+   entry (.topbar-user-dropdown-credits-icon) so the two read as the same visual concept. */
+.profile-credits-count {
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.profile-credits-count strong {
+  font-size: 16px;
 }
 
 .profile-storage-meta {
