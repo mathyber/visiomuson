@@ -2,8 +2,8 @@ import LegalDocument from '../components/LegalDocument.js';
 import { LEGAL_CONTACT_EMAIL } from '../config/siteMeta.js';
 import { useT } from '../i18n/index.js';
 
-const LAST_UPDATED = 'April 7, 2026';
-const LAST_UPDATED_RU = '7 апреля 2026';
+const LAST_UPDATED = 'August 20, 2026';
+const LAST_UPDATED_RU = '20 августа 2026';
 
 const copy = {
   en: {
@@ -61,6 +61,7 @@ const copy = {
       ['Доступ', 'Подтверждение обработки и копия персональных данных', `Email ${LEGAL_CONTACT_EMAIL}`],
       ['Исправление', 'Корректировка неточных персональных данных', 'Настройки профиля или запрос по email'],
       ['Удаление', 'Удаление аккаунта и связанных данных', 'Функция удаления аккаунта или запрос по email'],
+      ['Переносимость', 'Структурированный экспорт основных персональных данных', 'Экспорт профиля или запрос по email'],
       ['Возражение/ограничение', 'Ограничение отдельных сценариев обработки', `Email ${LEGAL_CONTACT_EMAIL}`],
     ],
     verifyTitle: '2. Подтверждение личности',
