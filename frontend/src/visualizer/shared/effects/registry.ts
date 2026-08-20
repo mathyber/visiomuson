@@ -47,6 +47,7 @@ import { filmGrainEffectDefinition } from './FilmGrainEffect.js';
 import { dustScratchesEffectDefinition } from './DustScratchesEffect.js';
 import { aiCustomEffectDefinition } from './aiSandbox/AiCustomEffect.js';
 import { rotatingCubeEffectDefinition } from './RotatingCubeEffect.js';
+import { particleCascadeEffectDefinition } from './ParticleCascadeEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -112,6 +113,7 @@ export const EFFECT_REGISTRY = reg({
   dustscratches: dustScratchesEffectDefinition,
   aicustom: aiCustomEffectDefinition,
   rotatingcube: rotatingCubeEffectDefinition,
+  particlecascade: particleCascadeEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
