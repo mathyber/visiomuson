@@ -1379,6 +1379,15 @@ const layersGuideCopy = {
         ],
       },
       {
+        title: 'AI effects',
+        body: [
+          'The {addAiEffectLayer} button, next to the other layer-adding buttons, creates an {effectLayer} generated from a text description using AI. Describe the visual you want and optionally attach a reference image. After generation, you can ask the AI to make edits. {aiEffectStartOver} switches back to describing a brand-new effect from scratch.',
+          'Each generation or fix spends one credit. Credits refill once a day. The current balance is shown in the account menu in the site header and on the {tabProfile} page.',
+          'Prompts, and any attached reference image, are sent to a third-party AI provider to generate the effect, and are checked by automatic content moderation before generation runs - see the Privacy Policy for details on this processing.',
+          '{aiEffectSaveToLibrary} keeps a generated effect in your personal library so it can be reused in other projects without regenerating or re-describing it.',
+        ],
+      },
+      {
         titleKey: 'spectrumLayer',
         body: [
           '{spectrumParameters} controls the visual form of the spectrum. {spectrumProcessing} controls how audio data is prepared before drawing, so it is the right place to tune frequency response and smoothing for this layer.',
@@ -1527,6 +1536,15 @@ const layersGuideCopy = {
         body: [
           '{effectParameters} содержат параметры выбранного эффекта: геометрию, использование цветов, движение, плотность, реакцию на аудио и другие настройки конкретного эффекта.',
           '{effectLayer} нужен, когда проекту требуется генерируемая графика, управляемая текущим аудиопотоком, а не фиксированным изображением или текстом.',
+        ],
+      },
+      {
+        title: 'ИИ-эффекты',
+        body: [
+          'Кнопка {addAiEffectLayer} рядом создает {effectLayer}, сгенерированный по текстовому описанию с помощью ИИ. Опишите нужную визуализацию и при желании прикрепите референс-изображение. После генерации можно попросить ИИ внести правки. Кнопка {aiEffectStartOver} возвращает к описанию нового эффекта с нуля.',
+          'Каждая генерация или исправление тратит один кредит. Кредиты пополняются раз в день. Текущий баланс отображается в меню аккаунта в шапке сайта и на странице {tabProfile}.',
+          'Текст запроса и прикрепленное референс-изображение (если есть) отправляются стороннему провайдеру ИИ для генерации эффекта и проходят автоматическую модерацию контента перед началом генерации - подробности об этой обработке данных см. в Политике конфиденциальности.',
+          'Кнопка {aiEffectSaveToLibrary} сохраняет сгенерированный эффект в личной библиотеке, чтобы использовать его в других проектах без повторной генерации или описания.',
         ],
       },
       {

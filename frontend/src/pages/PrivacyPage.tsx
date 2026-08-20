@@ -2,8 +2,8 @@ import { useT } from '../i18n/index.js';
 import LegalDocument from '../components/LegalDocument.js';
 import { LEGAL_CONTACT_EMAIL, LEGAL_OPERATOR_NAME } from '../config/siteMeta.js';
 
-const LAST_UPDATED = 'July 19, 2026';
-const LAST_UPDATED_RU = '19 июля 2026';
+const LAST_UPDATED = 'August 20, 2026';
+const LAST_UPDATED_RU = '20 августа 2026';
 
 const copy = {
   en: {
@@ -22,6 +22,7 @@ const copy = {
       'Account identifiers: email address and password hash.',
       'Project content: project names, visual settings, and layer configuration.',
       'User uploads: audio files, images, and font files attached to projects or accounts.',
+      'AI effect prompts: text descriptions, optional reference images, and the resulting generated code, when using the AI effect generation feature.',
       'Session data: authentication cookie `refreshToken`.',
     ],
     purposeTitle: '3. Purposes of processing',
@@ -29,6 +30,7 @@ const copy = {
       'Account registration, authentication, and access control.',
       'Storage and synchronization of user projects.',
       'Processing uploaded media for project editing.',
+      'Generating and moderating AI-created visual effects from user prompts.',
       'Service security, incident response, and abuse prevention.',
     ],
     basisTitle: '4. Legal basis',
@@ -41,11 +43,13 @@ const copy = {
       ['Projects and settings', 'Until user deletion'],
       ['Uploaded media', 'Until project or account deletion'],
       ['Private uploaded fonts', 'Until deleted by the user or until account deletion; never shared with other users'],
+      ['AI effect generation records (prompt, generated code, moderation outcome)', 'Until deleted by an administrator'],
+      ['Saved AI effects (personal library)', 'Until deleted by the user or until account deletion'],
       ['refreshToken cookie', 'Up to 30 days'],
     ],
     thirdTitle: '6. Third-party services',
     thirdBody:
-      'Google Fonts may be requested from fonts.googleapis.com only when a Google font is explicitly selected by the user. Cloudflare Turnstile is used on the registration and feedback forms to detect automated abuse; this sends the submitted token and your IP address to Cloudflare, Inc. (USA, certified under the EU-US Data Privacy Framework) for verification. Analytics and advertising trackers are not used.',
+      'Google Fonts may be requested from fonts.googleapis.com only when a Google font is explicitly selected by the user. Cloudflare Turnstile is used on the registration and feedback forms to detect automated abuse; this sends the submitted token and your IP address to Cloudflare, Inc. (USA, certified under the EU-US Data Privacy Framework) for verification. When using the AI effect generation feature, the submitted prompt and any attached reference image are sent to OpenAI, L.L.C. (USA) to generate and moderate the effect; this is only triggered by the user\'s own request to generate or fix an effect. Analytics and advertising trackers are not used.',
     cookiesTitle: '7. Cookies',
     cookiesHead: ['Cookie', 'Purpose', 'Duration', 'Type'],
     cookiesRows: [
@@ -86,6 +90,7 @@ const copy = {
       'Идентификаторы аккаунта: адрес электронной почты и хеш пароля.',
       'Данные проектов: наименования, визуальные настройки и конфигурация слоев.',
       'Пользовательские загрузки: аудиофайлы, изображения и файлы шрифтов в проектах или аккаунте.',
+      'Запросы к ИИ-эффектам: текстовые описания, опциональные референс-изображения и итоговый сгенерированный код при использовании функции генерации ИИ-эффектов.',
       'Сессионные данные: cookie `refreshToken` для аутентификации.',
     ],
     purposeTitle: '3. Цели обработки',
@@ -93,6 +98,7 @@ const copy = {
       'Регистрация аккаунта, аутентификация и контроль доступа.',
       'Хранение и синхронизация пользовательских проектов.',
       'Обработка загруженных материалов для редактирования проектов.',
+      'Генерация и модерация создаваемых ИИ визуальных эффектов по запросам пользователей.',
       'Обеспечение безопасности сервиса и предотвращение злоупотреблений.',
     ],
     basisTitle: '4. Правовые основания',
@@ -105,11 +111,13 @@ const copy = {
       ['Проекты и настройки', 'До удаления пользователем'],
       ['Загруженные материалы', 'До удаления проекта или аккаунта'],
       ['Приватные загруженные шрифты', 'До удаления пользователем или до удаления аккаунта; не передаются другим пользователям'],
+      ['Записи о генерации ИИ-эффектов (запрос, сгенерированный код, результат модерации)', 'До удаления администратором'],
+      ['Сохраненные ИИ-эффекты (личная библиотека)', 'До удаления пользователем или до удаления аккаунта'],
       ['cookie refreshToken', 'До 30 дней'],
     ],
     thirdTitle: '6. Сторонние сервисы',
     thirdBody:
-      'Google Fonts может запрашиваться через fonts.googleapis.com только при явном выборе Google-шрифта пользователем. Для защиты форм регистрации и обратной связи от автоматических запросов используется Cloudflare Turnstile: токен и IP-адрес передаются Cloudflare, Inc. (США, сертифицирована по EU-US Data Privacy Framework) для проверки. Аналитические и рекламные трекеры не применяются.',
+      'Google Fonts может запрашиваться через fonts.googleapis.com только при явном выборе Google-шрифта пользователем. Для защиты форм регистрации и обратной связи от автоматических запросов используется Cloudflare Turnstile: токен и IP-адрес передаются Cloudflare, Inc. (США, сертифицирована по EU-US Data Privacy Framework) для проверки. При использовании функции генерации ИИ-эффектов отправленный запрос и прикрепленное референс-изображение (если есть) передаются OpenAI, L.L.C. (США) для генерации и модерации эффекта; это происходит только по собственному запросу пользователя на генерацию или исправление эффекта. Аналитические и рекламные трекеры не применяются.',
     cookiesTitle: '7. Cookie',
     cookiesHead: ['Cookie', 'Назначение', 'Срок', 'Тип'],
     cookiesRows: [
