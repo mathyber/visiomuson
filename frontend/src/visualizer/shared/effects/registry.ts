@@ -48,6 +48,7 @@ import { dustScratchesEffectDefinition } from './DustScratchesEffect.js';
 import { aiCustomEffectDefinition } from './aiSandbox/AiCustomEffect.js';
 import { rotatingCubeEffectDefinition } from './RotatingCubeEffect.js';
 import { particleCascadeEffectDefinition } from './ParticleCascadeEffect.js';
+import { starburstRingEffectDefinition } from './StarburstRingEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -114,6 +115,7 @@ export const EFFECT_REGISTRY = reg({
   aicustom: aiCustomEffectDefinition,
   rotatingcube: rotatingCubeEffectDefinition,
   particlecascade: particleCascadeEffectDefinition,
+  starburstring: starburstRingEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
