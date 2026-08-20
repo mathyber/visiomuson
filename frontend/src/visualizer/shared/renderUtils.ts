@@ -716,14 +716,20 @@ export function computeDrawRect(
   }
 }
 
+/** Clamped blur radius (px) from a layer's postFx params — shared with `PostFxProcessor` so it
+ * can size its edge-extend padding using the same bound as the filter string itself. */
+export function getLayerPostFxBlurPx(layer: LayerPostFxData): number {
+  return typeof layer.postFx?.blurPx === 'number'
+    ? Math.max(0, Math.min(64, layer.postFx.blurPx))
+    : 0;
+}
+
 /**
  * Build a CSS-like canvas filter string for per-layer post-processing.
  * Returns null when filter is neutral and should be skipped.
  */
 export function buildLayerPostFxFilter(layer: LayerPostFxData): string | null {
-  const blurPx = typeof layer.postFx?.blurPx === 'number'
-    ? Math.max(0, Math.min(64, layer.postFx.blurPx))
-    : 0;
+  const blurPx = getLayerPostFxBlurPx(layer);
   const brightness = typeof layer.postFx?.brightness === 'number'
     ? Math.max(0, Math.min(3, layer.postFx.brightness))
     : 1;
