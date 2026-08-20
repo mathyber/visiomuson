@@ -198,13 +198,13 @@ export default function AdminAiEffectGenerationsTab() {
                           )}
                           <div>
                             <strong>{t('adminAiEffectGenerationsDetailCode')}:</strong>
-                            <pre style={{ maxHeight: 300, overflow: 'auto', background: 'var(--panel-bg, #1a1a1a)', padding: 8, borderRadius: 4 }}>
+                            <pre style={{ maxWidth: '70vw', maxHeight: 300, overflow: 'auto', background: 'var(--panel-bg, #1a1a1a)', padding: 8, borderRadius: 4 }}>
                               {item.code ?? t('adminAiEffectGenerationsDetailNone')}
                             </pre>
                           </div>
                           <div>
                             <strong>{t('adminAiEffectGenerationsDetailParams')}:</strong>
-                            <pre style={{ maxHeight: 200, overflow: 'auto', background: 'var(--panel-bg, #1a1a1a)', padding: 8, borderRadius: 4 }}>
+                            <pre style={{ maxWidth: 300, maxHeight: 300, overflow: 'auto', background: 'var(--panel-bg, #1a1a1a)', padding: 8, borderRadius: 4 }}>
                               {formatParamSchema(item.paramSchema) ?? t('adminAiEffectGenerationsDetailNone')}
                             </pre>
                           </div>
