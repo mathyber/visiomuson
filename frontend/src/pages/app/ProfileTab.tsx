@@ -7,6 +7,7 @@ import { api, type StorageUsage } from '../../api/client.js';
 import { useToast } from '../../components/Toast.js';
 import { useAiCredits } from '../../components/AiCreditsContext.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
+import { CREDITS_CONTACT_EMAIL } from '../../config/siteMeta.js';
 import { formatBytes } from '../../utils/formatBytes.js';
 import { triggerDownload } from '../../utils/download.js';
 
@@ -278,6 +279,9 @@ export default function ProfileTab() {
                 <div className="profile-storage-meta">
                   <span>{t('profileAiCreditsResetCaption')}</span>
                 </div>
+              </div>
+              <div className="auth-notice">
+                {t('profileAiCreditsWantMore').replace('{email}', CREDITS_CONTACT_EMAIL)}
               </div>
             </div>
           </section>

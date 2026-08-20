@@ -10,6 +10,7 @@ import RenderStatusBadge from './RenderStatusBadge.js';
 import AiGenerationStatusBadge from './AiGenerationStatusBadge.js';
 import StorageWarningBadge from './StorageWarningBadge.js';
 import { useAiCredits } from './AiCreditsContext.js';
+import { CREDITS_CONTACT_EMAIL } from '../config/siteMeta.js';
 import type { StorageUsage } from '../api/client.js';
 
 interface TopBarProps {
@@ -39,12 +40,13 @@ function formatCreditsCount(count: number, lang: Lang): string {
 
 /** Hover tooltip for the credits badge — explains the daily refill amount that used to be a
  * permanently-visible caption under the number (see styles.css's .topbar-user-dropdown-credits
- * comment). */
-function formatDailyCreditsTooltip(dailyGrant: number, lang: Lang): string {
-  if (lang === 'ru') {
-    return `Каждый день начисляется ${dailyGrant} ${pluralizeRu(dailyGrant, CREDIT_WORD_FORMS_RU)}`;
-  }
-  return `You get ${dailyGrant} credit${dailyGrant === 1 ? '' : 's'} every day`;
+ * comment), plus the same "want more?" contact line shown in the Profile tab's Credits section
+ * (ProfileTab.tsx), so the info is reachable from wherever the balance is visible. */
+function formatDailyCreditsTooltip(dailyGrant: number, lang: Lang, wantMoreLine: string): string {
+  const dailyLine = lang === 'ru'
+    ? `Каждый день начисляется ${dailyGrant} ${pluralizeRu(dailyGrant, CREDIT_WORD_FORMS_RU)}`
+    : `You get ${dailyGrant} credit${dailyGrant === 1 ? '' : 's'} every day`;
+  return `${dailyLine}\n${wantMoreLine}`;
 }
 
 export default function TopBar({ onAuthRequest, storageUsage }: TopBarProps) {
@@ -184,7 +186,11 @@ export default function TopBar({ onAuthRequest, storageUsage }: TopBarProps) {
                     <Sparkle size={14} className="topbar-user-dropdown-credits-icon" />
                     <span
                       className="topbar-user-dropdown-credits-value"
-                      title={formatDailyCreditsTooltip(creditStatus.dailyGrant, lang)}
+                      title={formatDailyCreditsTooltip(
+                        creditStatus.dailyGrant,
+                        lang,
+                        t('profileAiCreditsWantMore').replace('{email}', CREDITS_CONTACT_EMAIL),
+                      )}
                     >
                       {formatCreditsCount((creditStatus.balance ?? 0) + (creditStatus.bonusBalance ?? 0), lang)}
                     </span>
