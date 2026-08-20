@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { nanoid } from 'nanoid';
-import { authenticate, requireVerifiedEmail, requireAiEffectsAccess } from '../auth/middleware.js';
+import { authenticate, requireVerifiedEmail, requireAiEffectsAccess, requireBatchPipelineAccess } from '../auth/middleware.js';
 import { getAiEffectsSettings } from '../aiEffects/settings.js';
 import { openAiStoryProvider, moderateStoryInput } from './providers/openai.js';
 import { recordGeneration } from '../aiEffects/generationLog.js';
@@ -109,7 +109,7 @@ function validateSegments(raw: unknown, durationSec: number): { ok: true; segmen
 export default async function aiStoryRoutes(app: FastifyInstance): Promise<void> {
   app.post<{ Body: GenerateBody }>(
     '/generate',
-    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
+    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess, requireBatchPipelineAccess] },
     async (request, reply) => {
       if (!getAiEffectsSettings().openaiApiKey) {
         return reply.status(503).send({ error: 'AI story generation is not configured' });

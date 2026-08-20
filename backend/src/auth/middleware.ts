@@ -177,6 +177,36 @@ export async function requireAiEffectsAccess(
   }
 }
 
+/** Gates the AI Story endpoint (aiStory/routes.ts), which piggybacks on requireAiEffectsAccess
+ * for auth but has its own separate frontend visibility flag — the AI Story tab only shows when
+ * batchPipelineEnabled ("Experimental features") is set (AppPage.tsx), since the feature is
+ * shelved/unfinished independent of general AI-effects access. Without this check, opening
+ * aiEffectsEnabled up broadly would make this route callable by any verified user directly,
+ * bypassing the tab's UI-only gate. */
+export async function requireBatchPipelineAccess(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<void> {
+  if (!request.userId) {
+    await reply.status(401).send({ error: 'Unauthorized' });
+    return;
+  }
+  if (request.userRole === 'admin') {
+    return;
+  }
+  const user = db
+    .select({ batchPipelineEnabled: users.batchPipelineEnabled })
+    .from(users)
+    .where(eq(users.id, request.userId))
+    .get();
+  if (!user?.batchPipelineEnabled) {
+    await reply.status(403).send({
+      error: 'This feature is not enabled for this account.',
+      errorCode: 'BATCH_PIPELINE_NOT_ENABLED',
+    });
+  }
+}
+
 export async function requireVerifiedEmail(
   request: FastifyRequest,
   reply: FastifyReply,
