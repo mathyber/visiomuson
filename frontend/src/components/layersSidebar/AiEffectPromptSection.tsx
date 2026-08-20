@@ -481,9 +481,12 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
           className="btn-icon ai-effect-send-btn"
           disabled={anyBusy || !draft.trim() || outOfCredits}
           onClick={handleSend}
-          title={outOfCredits ? t('aiEffectCreditsExhausted') : mode === 'generate' ? t('aiEffectGenerate') : t('aiEffectFix')}
+          title={outOfCredits
+            ? t('aiEffectCreditsExhausted')
+            : `${mode === 'generate' ? t('aiEffectGenerate') : t('aiEffectFix')} — ${t('aiEffectSendCost')}`}
         >
           {anyBusy ? <Loader compact /> : <Send size={14} />}
+          {!anyBusy && <span className="ai-effect-send-cost">1</span>}
         </button>
       </div>
       {outOfCredits && <div className="auth-error">{t('aiEffectCreditsExhausted')}</div>}

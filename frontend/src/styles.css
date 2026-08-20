@@ -3708,11 +3708,42 @@ select:focus {
   padding-left: 40px;
 }
 
+/* Same accent gradient as .layers-add-ai-btn (the "+ AI effect" button) so both read as the same
+   "this spends AI credits" action wherever they show up. */
 .ai-effect-send-btn {
   position: absolute;
   top: 50%;
   right: 5px;
   transform: translateY(-50%);
+  color: #fff;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 55%, transparent), color-mix(in srgb, var(--accent-hover) 55%, transparent));
+  opacity: 1;
+}
+
+.ai-effect-send-btn:hover:not(:disabled) {
+  color: #fff;
+  border-color: var(--accent-hover);
+  background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent-hover) 45%, transparent);
+}
+
+/* Credit-cost badge overlaid on the send button's corner — one credit per attempt, always (see
+   aiEffects/credits.ts's consumeCredit()), so this is a static "1", not computed from anything. */
+.ai-effect-send-cost {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 13px;
+  height: 13px;
+  padding: 0 2px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--accent-hover);
+  color: var(--accent);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 11px;
+  text-align: center;
 }
 
 .ai-effect-attach-btn {
