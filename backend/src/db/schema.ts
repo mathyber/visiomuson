@@ -26,7 +26,13 @@ export const users = sqliteTable('users', {
   // Gates the Auto-batch tab and, as of the AI Story experiment, that tab too (see
   // frontend/src/pages/app/tabs.ts's AI_STORY_TAB_ID).
   batchPipelineEnabled: integer('batch_pipeline_enabled', { mode: 'boolean' }).notNull().default(false),
-  aiEffectsEnabled: integer('ai_effects_enabled', { mode: 'boolean' }).notNull().default(false),
+  // Was a per-user allowlist toggle (off by default, admin opted individual accounts in); now on
+  // by default for everyone (see 0033_ai_effects_default_enabled.sql) — the toggle in the admin
+  // panel is a revoke lever for individual accounts now, not a grant lever. The `.default(true)`
+  // here only affects drizzle's own TS typing of `.values()`, not the live column's DEFAULT clause
+  // (SQLite can't ALTER COLUMN that in place) — see auth/routes.ts's /register insert, the only
+  // users-insert path, which sets this explicitly instead of relying on either default.
+  aiEffectsEnabled: integer('ai_effects_enabled', { mode: 'boolean' }).notNull().default(true),
 });
 
 export const aiEffectGenerations = sqliteTable('ai_effect_generations', {

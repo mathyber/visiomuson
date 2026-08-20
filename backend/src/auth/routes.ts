@@ -286,7 +286,11 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
       .get()?.count ?? 0;
     const role = adminCount === 0 ? 'admin' : 'user';
 
-    db.insert(users).values({ id, email, passwordHash, role, createdAt: now }).run();
+    // aiEffectsEnabled is set explicitly rather than left to the column's own default: AI effects
+    // is on by default for everyone now, but SQLite can't ALTER COLUMN a default in place, so the
+    // literal DEFAULT clause on the column itself is still 0 from when this was an allowlist (see
+    // 0033_ai_effects_default_enabled.sql) — this is the only users insert path, so this is enough.
+    db.insert(users).values({ id, email, passwordHash, role, createdAt: now, aiEffectsEnabled: true }).run();
     const created = db.select().from(users).where(eq(users.id, id)).get();
     if (!created) {
       return reply.status(500).send({ error: 'Registration failed' });
