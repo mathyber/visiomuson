@@ -3,9 +3,9 @@ import type { SpectrumStyle } from '@shared/spectrum/registry.js';
 import type { ThreeDEffectName } from '../visualizer/threeDEffects/registry.js';
 
 /** Identifies any item the visual picker can show — split out from AddVisualLayerModal.tsx so
- * pure helpers here (no React) can be shared with addVisualStarterList.ts/recentEffects.ts
- * without those modules importing the component itself (would create an import cycle, since
- * AddVisualLayerModal.tsx also needs the starter list / recent-effects helpers). */
+ * pure helpers here (no React) can be shared with addVisualStarterList.ts without that module
+ * importing the component itself (would create an import cycle, since AddVisualLayerModal.tsx
+ * also needs the starter list). */
 export type AddVisualKey = `effect:${EffectName}` | `spectrum:${SpectrumStyle}` | `3d:${ThreeDEffectName}` | `saved:${string}` | `global:${string}`;
 
 export function effectVisualKey(name: EffectName): AddVisualKey {

@@ -22,7 +22,6 @@ import type { ThreeDEffectPreviewData } from './threeDPreviewData.js';
 import { ThreeDPreviewRenderer } from '../visualizer/threeDPreviewRenderer.js';
 import type { PreviewRenderer } from './VisualPickerPreviewCanvas.js';
 import VisualPickerModal, { type PickerPreviewData, type PickerTab } from './VisualPickerModal.js';
-import { getRecentlyUsedEffects, recordRecentlyUsedEffect } from '../visualizer/recentEffects.js';
 import { STARTER_VISUAL_KEYS } from './addVisualStarterList.js';
 import {
   effectVisualKey,
@@ -152,8 +151,8 @@ export default function AddVisualLayerModal({
   // CLAUDE.md. Fetched for any signed-in user regardless of aiEffectsEnabled.
   const [favorites, setFavorites] = useState<FavoriteRef[]>([]);
   // Distinguishes "no favorites yet" from "haven't heard back yet" — without this, the Favorites
-  // tab would render its recents/starter fallback immediately, then visibly swap to the user's
-  // real favorites a moment later once the fetch resolves. See favoriteItems below.
+  // tab would render its starter fallback immediately, then visibly swap to the user's real
+  // favorites a moment later once the fetch resolves. See favoriteItems below.
   const [favoritesLoaded, setFavoritesLoaded] = useState(false);
   useEffect(() => {
     let cancelled = false;
@@ -174,18 +173,16 @@ export default function AddVisualLayerModal({
 
   const itemExists = useCallback((item: AddVisualKey) => items.includes(item), [items]);
 
-  // Staged fallback for the Favorites tab's default content: explicit favorites first, then a
-  // client-only "recently used" signal, then a hand-picked starter list for a brand-new user who
-  // has done neither yet. Recency/starter data never gates on aiEffectsEnabled since they can
-  // include non-AI items.
+  // The Favorites tab shows the user's explicit picks; until they've starred anything, it falls
+  // back to a hand-picked starter list — deliberately NOT "recently used": a user who just now
+  // used an effect once didn't necessarily mean to endorse it as a favorite, so this tab should
+  // only ever reflect an explicit star, not a side-effect of normal browsing.
   const favoriteItems = useMemo<AddVisualKey[]>(() => {
-    // Show nothing (→ a loading spinner, see the tabs list below) rather than guess at
-    // recents/starter content that would just get replaced once the real favorites arrive.
+    // Show nothing (→ a loading spinner, see the tabs list below) rather than guess at starter
+    // content that would just get replaced once the real favorites arrive.
     if (!favoritesLoaded) return [];
     const fromFavorites = favorites.map(favoriteRefToKey).filter(itemExists);
     if (fromFavorites.length > 0) return fromFavorites;
-    const fromRecents = getRecentlyUsedEffects().filter(itemExists);
-    if (fromRecents.length > 0) return fromRecents;
     return STARTER_VISUAL_KEYS.filter(itemExists);
   }, [favorites, favoritesLoaded, itemExists]);
 
@@ -298,7 +295,6 @@ export default function AddVisualLayerModal({
       tabs={tabs}
       defaultTabKey={FAVORITES_TAB_KEY}
       onSelect={(item) => {
-        recordRecentlyUsedEffect(item);
         const [kind, name] = parseKey(item);
         if (kind === 'spectrum') onSelectSpectrum(name);
         else if (kind === '3d') onSelect3d(name);

@@ -1323,7 +1323,7 @@ const layersGuideCopy = {
             ],
           },
           {
-            text: 'The {addVisualLayer} button opens the {chooseVisualLayer} modal, which provides a unified picker for Effect, Spectrum, and 3D layers grouped by category. {addImageLayer}, {addTextLayer}, and {addShapeLayer} buttons each add that layer type directly. {addSubtitleLayer} button appears only while {timelineMode} is on, since subtitle cues are timed against the timeline.',
+            text: 'The {addVisualLayer} button opens the {chooseVisualLayer} modal, a unified picker for Effect, Spectrum, and 3D layers organized into category tabs, plus a {pickerTabFavorites} tab shown by default. Hover any card and click the star to pin it there; until something is pinned, that tab shows a small starter set instead. {addImageLayer}, {addTextLayer}, and {addShapeLayer} buttons each add that layer type directly. {addSubtitleLayer} button appears only while {timelineMode} is on, since subtitle cues are timed against the timeline.',
             screenshots: [
               guideScreenshot('layers/add-visual-picker.png', {
                 alt: 'Choose visual layer picker',
@@ -1384,7 +1384,7 @@ const layersGuideCopy = {
           'The {addAiEffectLayer} button, next to the other layer-adding buttons, creates an {effectLayer} generated from a text description using AI. Describe the visual you want and optionally attach a reference image. After generation, you can ask the AI to make edits. {aiEffectStartOver} switches back to describing a brand-new effect from scratch.',
           'Each generation or fix spends one credit. Credits refill once a day. The current balance is shown in the account menu in the site header and on the {tabProfile} page.',
           'Prompts, and any attached reference image, are sent to a third-party AI provider to generate the effect, and are checked by automatic content moderation before generation runs - see the Privacy Policy for details on this processing.',
-          '{aiEffectSaveToLibrary} keeps a generated effect in your personal library so it can be reused in other projects without regenerating or re-describing it.',
+          '{aiEffectSaveToLibrary} keeps a generated effect in your personal library so it can be reused in other projects without regenerating or re-describing it. Rename or delete saved effects later from the {tabMyAiEffects} tab.',
         ],
       },
       {
@@ -1483,7 +1483,7 @@ const layersGuideCopy = {
             ],
           },
           {
-            text: 'Кнопка {addVisualLayer} открывает модальное окно "{chooseVisualLayer}" - единый выбор для слоев Effect, Spectrum и 3D, сгруппированных по категориям. Кнопки {addImageLayer}, {addTextLayer} и {addShapeLayer} добавляют соответствующий слой напрямую. Кнопка {addSubtitleLayer} появляется только при включенном {timelineMode}, поскольку реплики субтитров привязаны по времени к таймлайну.',
+            text: 'Кнопка {addVisualLayer} открывает модальное окно "{chooseVisualLayer}" - единый выбор для слоев Effect, Spectrum и 3D, организованный по вкладкам-категориям, плюс вкладка {pickerTabFavorites}, открытая по умолчанию. Наведите на карточку и нажмите на звёздочку, чтобы закрепить её там; пока ничего не закреплено, эта вкладка показывает небольшой стартовый набор. Кнопки {addImageLayer}, {addTextLayer} и {addShapeLayer} добавляют соответствующий слой напрямую. Кнопка {addSubtitleLayer} появляется только при включенном {timelineMode}, поскольку реплики субтитров привязаны по времени к таймлайну.',
             screenshots: [
               guideScreenshot('layers/add-visual-picker.png', {
                 alt: 'Окно выбора визуального слоя',
@@ -1544,7 +1544,7 @@ const layersGuideCopy = {
           'Кнопка {addAiEffectLayer} рядом создает {effectLayer}, сгенерированный по текстовому описанию с помощью ИИ. Опишите нужную визуализацию и при желании прикрепите референс-изображение. После генерации можно попросить ИИ внести правки. Кнопка {aiEffectStartOver} возвращает к описанию нового эффекта с нуля.',
           'Каждая генерация или исправление тратит один кредит. Кредиты пополняются раз в день. Текущий баланс отображается в меню аккаунта в шапке сайта и на странице {tabProfile}.',
           'Текст запроса и прикрепленное референс-изображение (если есть) отправляются стороннему провайдеру ИИ для генерации эффекта и проходят автоматическую модерацию контента перед началом генерации - подробности об этой обработке данных см. в Политике конфиденциальности.',
-          'Кнопка {aiEffectSaveToLibrary} сохраняет сгенерированный эффект в личной библиотеке, чтобы использовать его в других проектах без повторной генерации или описания.',
+          'Кнопка {aiEffectSaveToLibrary} сохраняет сгенерированный эффект в личной библиотеке, чтобы использовать его в других проектах без повторной генерации или описания. Переименовать или удалить сохранённые эффекты позже можно на вкладке {tabMyAiEffects}.',
         ],
       },
       {

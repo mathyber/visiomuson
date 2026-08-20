@@ -1,9 +1,10 @@
 import { effectVisualKey, spectrumVisualKey, threeDVisualKey, type AddVisualKey } from './addVisualKey.js';
 
 /**
- * Cold-start content for the picker's "Favorites" tab — shown only until the user has either
- * favorited something or used the picker enough to build up a "recently used" list (see
- * recentEffects.ts). Hand-picked, not admin-editable through any UI.
+ * Cold-start content for the picker's "Favorites" tab — shown only until the user has explicitly
+ * starred something. Deliberately not based on recently-used effects: just having opened an
+ * effect once doesn't mean the user wants it treated as a favorite. Hand-picked, not
+ * admin-editable through any UI.
  */
 export const STARTER_VISUAL_KEYS: AddVisualKey[] = [
   spectrumVisualKey('BarsSpectrum'),
