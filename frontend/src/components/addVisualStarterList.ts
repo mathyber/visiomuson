@@ -3,16 +3,23 @@ import { effectVisualKey, spectrumVisualKey, threeDVisualKey, type AddVisualKey 
 /**
  * Cold-start content for the picker's "Favorites" tab — shown only until the user has either
  * favorited something or used the picker enough to build up a "recently used" list (see
- * recentEffects.ts). Hand-picked, not admin-editable through any UI: a small cross-section
- * across generator kinds/categories so a brand-new user sees variety, not one category's bias.
+ * recentEffects.ts). Hand-picked, not admin-editable through any UI.
  */
 export const STARTER_VISUAL_KEYS: AddVisualKey[] = [
+  spectrumVisualKey('BarsSpectrum'),
   effectVisualKey('neongrid'),
-  effectVisualKey('fireworks'),
-  effectVisualKey('laserfan'),
-  effectVisualKey('mandala'),
-  effectVisualKey('starfield'),
+  effectVisualKey('laserbeams'),
+  effectVisualKey('randomshapes'),
   effectVisualKey('colorsmoke'),
+  effectVisualKey('lightning'),
+  effectVisualKey('starfield'),
+  effectVisualKey('pulsehalo'),
+  effectVisualKey('heartpulse'),
+  effectVisualKey('paletteblink'),
+  effectVisualKey('gridtunnel'),
+  effectVisualKey('glitch'),
   threeDVisualKey('orbitgrid'),
   spectrumVisualKey('bars'),
+  spectrumVisualKey('circular'),
+  effectVisualKey('beatgradientmirror'),
 ];
