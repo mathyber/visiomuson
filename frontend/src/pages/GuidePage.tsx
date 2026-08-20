@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { Activity, Boxes, FolderOpen, Headphones, Info, Keyboard, Layers, Lightbulb, LogIn, PanelTop, Rocket, SlidersHorizontal } from 'lucide-react';
+import { Activity, Boxes, FolderOpen, Headphones, Info, Keyboard, Layers, Lightbulb, LogIn, PanelTop, Rocket, Sparkles, SlidersHorizontal } from 'lucide-react';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import AppTabNav from '../components/AppTabNav.js';
 import TabContentBlock from '../components/TabContentBlock.js';
@@ -1631,6 +1631,81 @@ const layersGuideCopy = {
   },
 } as const satisfies Record<string, { sections: readonly ProjectGuideSection[] }>;
 
+const aiEffectsGuideCopy = {
+  en: {
+    sections: [
+      {
+        body: [
+          '{addAiEffectLayer}, next to the other layer-adding buttons, creates an {effectLayer} generated from a text description instead of picked from the ready-made list. Describe the visual you want - shapes, movement, colors, mood - and send it. Attaching a reference picture is optional and only guides the style; the picture itself is not placed into the effect.',
+          'Once an effect exists, the same input switches to editing it: describe a change ("faster", "smaller particles", "more contrast") and it adjusts the existing effect instead of making a new one. {aiEffectStartOver} switches back to describing a different effect from scratch.',
+        ],
+      },
+      {
+        title: 'What it can add',
+        body: [
+          'A generated effect can come with its own adjustable settings in {effectParameters} - sliders, toggles, colors - same as any built-in effect.',
+          'If the description asks for it, it can also get a text field for on-screen text (a title, a name, a caption) or an image slot you fill in yourself afterward (a logo, cover art, a photo). Ask for these directly, e.g. "with the track title in the center" or "with room for a logo in the corner".',
+        ],
+      },
+      {
+        title: 'Recommendations',
+        body: [
+          'Describe what moves, what shape, and what reacts to the music and how ("bars pulse on the bass", "flash on the beat") for a closer result - a vague description produces a vaguer effect.',
+        ],
+      },
+      {
+        title: 'Credits and saving',
+        body: [
+          'Each generation or edit spends one credit; credits refill once a day. The current balance is shown in the account menu in the header and on the {tabProfile} page.',
+          '{aiEffectSaveToLibrary} keeps a finished effect in your personal library, so it can be reused in other projects without describing it again.',
+        ],
+      },
+      {
+        title: 'Privacy',
+        body: [
+          'Prompts, and any attached reference image, are sent to a third-party AI provider to generate the effect and are checked by automatic content moderation before generation runs - see the Privacy Policy for details.',
+        ],
+      },
+    ],
+  },
+  ru: {
+    sections: [
+      {
+        body: [
+          '{addAiEffectLayer} рядом с другими кнопками добавления слоёв создаёт {effectLayer}, сгенерированный из текстового описания, а не выбранный из готового списка. Опишите нужную картинку - формы, движение, цвета, настроение - и отправьте запрос. Прикреплять референс-изображение не обязательно, оно только задаёт стиль - сама картинка в эффект не встраивается.',
+          'После того как эффект создан, то же поле ввода переключается в режим правки: опишите, что изменить («быстрее», «частицы поменьше», «контрастнее») - и эффект будет доработан, а не создан заново. Кнопка {aiEffectStartOver} возвращает к описанию эффекта с нуля.',
+        ],
+      },
+      {
+        title: 'Что может добавить',
+        body: [
+          'Сгенерированный эффект может иметь собственные настраиваемые параметры в {effectParameters} - ползунки, переключатели, цвета - как у любого готового эффекта.',
+          'Если это указано в описании, эффект может также получить поле для текста на экране (заголовок, имя, подпись) или место под картинку, которую вы загрузите сами позже (лого, обложка, фото). Просите об этом прямо, например «с названием трека по центру» или «с местом под лого в углу».',
+        ],
+      },
+      {
+        title: 'Рекомендации',
+        body: [
+          'Для более точного результата опишите, что движется, какой формы и как реагирует на музыку («столбики пульсируют на бас», «вспышка на бит») - расплывчатое описание даёт более расплывчатый эффект.',
+        ],
+      },
+      {
+        title: 'Кредиты и сохранение',
+        body: [
+          'Каждая генерация или правка тратит один кредит; кредиты пополняются раз в день. Текущий баланс отображается в меню аккаунта в шапке сайта и на странице {tabProfile}.',
+          'Кнопка {aiEffectSaveToLibrary} сохраняет готовый эффект в личной библиотеке, чтобы использовать его в других проектах без повторного описания.',
+        ],
+      },
+      {
+        title: 'Конфиденциальность',
+        body: [
+          'Текст запроса и прикреплённое референс-изображение (если есть) отправляются стороннему провайдеру ИИ для генерации эффекта и проходят автоматическую модерацию контента перед началом генерации - подробности см. в Политике конфиденциальности.',
+        ],
+      },
+    ],
+  },
+} as const satisfies Record<string, { sections: readonly ProjectGuideSection[] }>;
+
 const processingGuideCopy = {
   en: {
     sections: [
@@ -2257,6 +2332,19 @@ function GuideLayersTab() {
   );
 }
 
+function GuideAiEffectsTab() {
+  const { lang, t } = useT();
+  const paletteNames = getPaletteNames().map((name) => name.charAt(0).toUpperCase() + name.slice(1)).join(', ');
+  const labels = buildGuideLabels(t);
+  const sections: readonly ProjectGuideSection[] = aiEffectsGuideCopy[lang].sections;
+
+  return (
+    <TabContentBlock label="guideAiEffectsTab">
+      <GuideDocContent sections={sections} labels={labels} lang={lang} paletteNames={paletteNames} t={t} />
+    </TabContentBlock>
+  );
+}
+
 function GuideProcessingTab() {
   const { lang, t } = useT();
   const paletteNames = getPaletteNames().map((name) => name.charAt(0).toUpperCase() + name.slice(1)).join(', ');
@@ -2390,6 +2478,7 @@ const GUIDE_TABS: readonly TabDef[] = [
   { id: DEFAULT_TAB_ID, labelKey: 'guideGettingStartedTab', icon: Rocket, component: GuideGettingStartedTab },
   { id: 'project', labelKey: 'sectionProject', icon: SlidersHorizontal, component: GuideProjectTab },
   { id: 'layers', labelKey: 'layers', icon: Layers, component: GuideLayersTab },
+  { id: 'ai-effects', labelKey: 'guideAiEffectsTab', icon: Sparkles, component: GuideAiEffectsTab },
   { id: 'processing', labelKey: 'layerProcessorChain', icon: Boxes, component: GuideProcessingTab },
   { id: 'header', labelKey: 'guideHeaderTab', icon: PanelTop, component: GuideHeaderTab },
   { id: 'auth', labelKey: 'guideAuthTab', icon: LogIn, component: GuideAuthTab },
