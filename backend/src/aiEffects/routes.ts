@@ -1,9 +1,15 @@
 import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
+import multipart from '@fastify/multipart';
 import { nanoid } from 'nanoid';
 import { and, desc, eq } from 'drizzle-orm';
+import { mkdirSync, existsSync, rmSync, createReadStream, renameSync } from 'fs';
+import { join } from 'path';
+import { pipeline } from 'stream/promises';
+import { createWriteStream } from 'fs';
 import { db } from '../db/client.js';
 import { globalAiEffects, savedAiEffects } from '../db/schema.js';
 import { authenticate, optionalAuth, requireAdmin, requireVerifiedEmail, requireAiEffectsAccess } from '../auth/middleware.js';
+import { config } from '../config.js';
 import { getAiEffectsSettings } from './settings.js';
 import { consumeCredit, getCreditStatus } from './credits.js';
 import { openAiProvider, moderateEffectPrompt } from './providers/openai.js';
@@ -41,6 +47,9 @@ const MAX_SAVED_EFFECTS_PER_USER = 60;
 const MAX_FREE_RETRIES_PER_GROUP = 3;
 
 const MAX_GLOBAL_EFFECT_ICON_LENGTH = 8;
+// Thumbnails are a single 854x480 JPEG captured client-side (captureAiEffectThumbnail.ts) at
+// quality 0.85 — well under 1MB in practice; the cap is an abuse guard, not a real ceiling.
+const MAX_THUMBNAIL_FILE_SIZE_BYTES = 1 * 1024 * 1024;
 // Backend never imports frontend `shared/` code (see CLAUDE.md) — kept in sync by hand with
 // frontend/src/visualizer/shared/effects/definitions.ts's EffectCategory union, same as
 // sanitizeParamSchema.ts already does for ParamDef.
@@ -209,7 +218,23 @@ function normalizeSavedEffectName(raw: unknown): string {
   return (trimmed || 'Untitled').slice(0, MAX_SAVED_EFFECT_NAME_LENGTH);
 }
 
+interface RenameSavedBody {
+  name?: string;
+}
+
+interface RenameGlobalBody {
+  name?: string;
+  category?: string;
+  icon?: string;
+}
+
+function aiEffectThumbnailDir(scope: 'saved' | 'global', id: string): string {
+  return join(config.uploadsDir, 'ai-effects', scope, id);
+}
+
 export default async function aiEffectsRoutes(app: FastifyInstance): Promise<void> {
+  await app.register(multipart, { limits: { fileSize: MAX_THUMBNAIL_FILE_SIZE_BYTES } });
+
   app.post<{ Body: GenerateBody }>(
     '/generate',
     { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
@@ -418,6 +443,26 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
     },
   );
 
+  app.patch<{ Params: { id: string }; Body: RenameSavedBody }>(
+    '/saved/:id',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
+    async (request, reply) => {
+      const userId = request.userId!;
+      const existing = db
+        .select()
+        .from(savedAiEffects)
+        .where(and(eq(savedAiEffects.id, request.params.id), eq(savedAiEffects.userId, userId)))
+        .get();
+      if (!existing) return reply.status(404).send({ error: 'Saved effect not found' });
+
+      const name = normalizeSavedEffectName(request.body?.name ?? existing.name);
+      db.update(savedAiEffects).set({ name }).where(eq(savedAiEffects.id, existing.id)).run();
+
+      const updated = db.select().from(savedAiEffects).where(eq(savedAiEffects.id, existing.id)).get()!;
+      return reply.send(toSavedEffectOut(updated));
+    },
+  );
+
   app.delete<{ Params: { id: string } }>(
     '/saved/:id',
     { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
@@ -431,7 +476,69 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       if (!existing) return reply.status(404).send({ error: 'Saved effect not found' });
 
       db.delete(savedAiEffects).where(eq(savedAiEffects.id, existing.id)).run();
+      try { rmSync(aiEffectThumbnailDir('saved', existing.id), { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
       return reply.send({ ok: true });
+    },
+  );
+
+  // Thumbnail upload/serve for a saved effect — captured client-side once at save time (see
+  // captureAiEffectThumbnail.ts), lets the picker show a static image instead of running a live
+  // renderer per card. Best-effort from the frontend's point of view: a failed upload here never
+  // undoes the effect save that already happened (see AiEffectPromptSection.tsx).
+  app.post<{ Params: { id: string } }>(
+    '/saved/:id/thumbnail',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
+    async (request, reply) => {
+      const userId = request.userId!;
+      const existing = db
+        .select({ id: savedAiEffects.id })
+        .from(savedAiEffects)
+        .where(and(eq(savedAiEffects.id, request.params.id), eq(savedAiEffects.userId, userId)))
+        .get();
+      if (!existing) return reply.status(404).send({ error: 'Saved effect not found' });
+
+      const data = await request.file();
+      if (!data) return reply.status(400).send({ error: 'No file uploaded' });
+
+      const dir = aiEffectThumbnailDir('saved', existing.id);
+      mkdirSync(dir, { recursive: true });
+      const thumbnailPath = join(dir, 'thumbnail.jpg');
+      const tempThumbnailPath = join(dir, `thumbnail-upload-${nanoid()}.jpg`);
+      try {
+        await pipeline(data.file, createWriteStream(tempThumbnailPath));
+      } catch {
+        try { rmSync(tempThumbnailPath, { force: true }); } catch { /* ignore */ }
+        return reply.status(400).send({ error: `Thumbnail exceeds ${Math.floor(MAX_THUMBNAIL_FILE_SIZE_BYTES / (1024 * 1024))}MB limit` });
+      }
+      try {
+        if (existsSync(thumbnailPath)) rmSync(thumbnailPath, { force: true });
+        renameSync(tempThumbnailPath, thumbnailPath);
+      } catch {
+        try { rmSync(tempThumbnailPath, { force: true }); } catch { /* ignore */ }
+        return reply.status(500).send({ error: 'Failed to store thumbnail file' });
+      }
+
+      db.update(savedAiEffects).set({ thumbnailPath }).where(eq(savedAiEffects.id, existing.id)).run();
+      return reply.send({ ok: true });
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/saved/:id/thumbnail',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
+    async (request, reply) => {
+      const userId = request.userId!;
+      const existing = db
+        .select()
+        .from(savedAiEffects)
+        .where(and(eq(savedAiEffects.id, request.params.id), eq(savedAiEffects.userId, userId)))
+        .get();
+      if (!existing?.thumbnailPath || !existsSync(existing.thumbnailPath)) {
+        return reply.status(404).send({ error: 'Thumbnail not found' });
+      }
+      const stream = createReadStream(existing.thumbnailPath);
+      stream.on('error', () => {});
+      return reply.header('Content-Type', 'image/jpeg').header('Cache-Control', 'private, max-age=86400').send(stream);
     },
   );
 
@@ -495,6 +602,32 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
     },
   );
 
+  app.patch<{ Params: { id: string }; Body: RenameGlobalBody }>(
+    '/global/:id',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const existing = db
+        .select()
+        .from(globalAiEffects)
+        .where(eq(globalAiEffects.id, request.params.id))
+        .get();
+      if (!existing) return reply.status(404).send({ error: 'Global effect not found' });
+
+      const name = normalizeSavedEffectName(request.body?.name ?? existing.name);
+      const category = typeof request.body?.category === 'string' && EFFECT_CATEGORIES.has(request.body.category)
+        ? request.body.category
+        : existing.category;
+      const icon = typeof request.body?.icon === 'string' && request.body.icon.trim()
+        ? request.body.icon.trim().slice(0, MAX_GLOBAL_EFFECT_ICON_LENGTH)
+        : existing.icon;
+
+      db.update(globalAiEffects).set({ name, category, icon }).where(eq(globalAiEffects.id, existing.id)).run();
+
+      const updated = db.select().from(globalAiEffects).where(eq(globalAiEffects.id, existing.id)).get()!;
+      return reply.send(toGlobalEffectOut(updated));
+    },
+  );
+
   app.delete<{ Params: { id: string } }>(
     '/global/:id',
     { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
@@ -507,9 +640,63 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       if (!existing) return reply.status(404).send({ error: 'Global effect not found' });
 
       db.delete(globalAiEffects).where(eq(globalAiEffects.id, existing.id)).run();
+      try { rmSync(aiEffectThumbnailDir('global', existing.id), { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
       return reply.send({ ok: true });
     },
   );
+
+  // Thumbnail upload/serve for a global effect — same rationale as the /saved variant above,
+  // but admin-only to write and public to read (matches GET /global's optionalAuth).
+  app.post<{ Params: { id: string } }>(
+    '/global/:id/thumbnail',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const existing = db
+        .select({ id: globalAiEffects.id })
+        .from(globalAiEffects)
+        .where(eq(globalAiEffects.id, request.params.id))
+        .get();
+      if (!existing) return reply.status(404).send({ error: 'Global effect not found' });
+
+      const data = await request.file();
+      if (!data) return reply.status(400).send({ error: 'No file uploaded' });
+
+      const dir = aiEffectThumbnailDir('global', existing.id);
+      mkdirSync(dir, { recursive: true });
+      const thumbnailPath = join(dir, 'thumbnail.jpg');
+      const tempThumbnailPath = join(dir, `thumbnail-upload-${nanoid()}.jpg`);
+      try {
+        await pipeline(data.file, createWriteStream(tempThumbnailPath));
+      } catch {
+        try { rmSync(tempThumbnailPath, { force: true }); } catch { /* ignore */ }
+        return reply.status(400).send({ error: `Thumbnail exceeds ${Math.floor(MAX_THUMBNAIL_FILE_SIZE_BYTES / (1024 * 1024))}MB limit` });
+      }
+      try {
+        if (existsSync(thumbnailPath)) rmSync(thumbnailPath, { force: true });
+        renameSync(tempThumbnailPath, thumbnailPath);
+      } catch {
+        try { rmSync(tempThumbnailPath, { force: true }); } catch { /* ignore */ }
+        return reply.status(500).send({ error: 'Failed to store thumbnail file' });
+      }
+
+      db.update(globalAiEffects).set({ thumbnailPath }).where(eq(globalAiEffects.id, existing.id)).run();
+      return reply.send({ ok: true });
+    },
+  );
+
+  app.get<{ Params: { id: string } }>('/global/:id/thumbnail', { preHandler: optionalAuth }, async (request, reply) => {
+    const existing = db
+      .select()
+      .from(globalAiEffects)
+      .where(eq(globalAiEffects.id, request.params.id))
+      .get();
+    if (!existing?.thumbnailPath || !existsSync(existing.thumbnailPath)) {
+      return reply.status(404).send({ error: 'Thumbnail not found' });
+    }
+    const stream = createReadStream(existing.thumbnailPath);
+    stream.on('error', () => {});
+    return reply.header('Content-Type', 'image/jpeg').header('Cache-Control', 'public, max-age=86400').send(stream);
+  });
 }
 
 /** Re-validates the stored JSON the same way a fresh generation would — cheap, and guards against
@@ -539,6 +726,7 @@ function toSavedEffectOut(row: SavedAiEffectRow) {
     code: row.code,
     paramSchema,
     defaultPalette: parseStoredPalette(row.defaultPalette),
+    thumbnailUrl: row.thumbnailPath ? `/api/ai-effects/saved/${row.id}/thumbnail` : undefined,
     createdAt: row.createdAt,
   };
 }
@@ -560,6 +748,7 @@ function toGlobalEffectOut(row: GlobalAiEffectRow) {
     code: row.code,
     paramSchema,
     defaultPalette: parseStoredPalette(row.defaultPalette),
+    thumbnailUrl: row.thumbnailPath ? `/api/ai-effects/global/${row.id}/thumbnail` : undefined,
     createdAt: row.createdAt,
   };
 }

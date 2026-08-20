@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import {
   createEffectInstance,
   EFFECT_CATEGORY_LABELS,
@@ -13,51 +14,43 @@ import { createSpectrumRenderer, spectrumStylesForPicker, type SpectrumStyle } f
 import { threeDEffectNames, type ThreeDEffectName } from '../visualizer/threeDEffects/registry.js';
 import type { ParamSchema } from '@shared/effects/definitions.js';
 import { useT } from '../i18n/index.js';
-import { api, type GlobalAiEffect, type SavedAiEffect } from '../api/client.js';
+import { api, type FavoriteKind, type FavoriteRef, type GlobalAiEffect, type SavedAiEffect } from '../api/client.js';
 import type { EffectLayerPreviewData } from './Sidebar.js';
 import type { SpectrumStylePreviewData } from './SpectrumPickerModal.js';
 import type { ThreeDEffectPreviewData } from './threeDPreviewData.js';
 import { ThreeDPreviewRenderer } from '../visualizer/threeDPreviewRenderer.js';
 import type { PreviewRenderer } from './VisualPickerPreviewCanvas.js';
-import VisualPickerModal, { type PickerPreviewData } from './VisualPickerModal.js';
+import VisualPickerModal, { type PickerPreviewData, type PickerTab } from './VisualPickerModal.js';
+import { getRecentlyUsedEffects, recordRecentlyUsedEffect } from '../visualizer/recentEffects.js';
+import { STARTER_VISUAL_KEYS } from './addVisualStarterList.js';
+import {
+  effectVisualKey,
+  globalEffectVisualKey,
+  parseKey,
+  savedEffectVisualKey,
+  spectrumVisualKey,
+  threeDVisualKey,
+  type AddVisualKey,
+} from './addVisualKey.js';
 
-export type AddVisualKey = `effect:${EffectName}` | `spectrum:${SpectrumStyle}` | `3d:${ThreeDEffectName}` | `saved:${string}` | `global:${string}`;
+export type { AddVisualKey } from './addVisualKey.js';
+export { effectVisualKey, globalEffectVisualKey, parseKey, savedEffectVisualKey, spectrumVisualKey, threeDVisualKey } from './addVisualKey.js';
 
-export function effectVisualKey(name: EffectName): AddVisualKey {
-  return `effect:${name}`;
-}
-
-export function spectrumVisualKey(style: SpectrumStyle): AddVisualKey {
-  return `spectrum:${style}`;
-}
-
-export function threeDVisualKey(name: ThreeDEffectName): AddVisualKey {
-  return `3d:${name}`;
-}
-
-export function savedEffectVisualKey(id: string): AddVisualKey {
-  return `saved:${id}`;
-}
-
-export function globalEffectVisualKey(id: string): AddVisualKey {
-  return `global:${id}`;
-}
-
+const FAVORITES_TAB_KEY = '__favorites';
 const SPECTRUM_CATEGORY_KEY = '__spectrumLayer';
 const THREE_D_CATEGORY_KEY = '__threeDLayer';
-// Sorted first in categoryOrder below — a user's own saved AI effects (see CLAUDE.md) are
+// Sorted first in the tab order below — a user's own saved AI effects (see CLAUDE.md) are
 // personal/dynamic data, not part of any static EffectCategory.
 const SAVED_CATEGORY_KEY = '__savedAiEffects';
 
-function parseKey(item: AddVisualKey): ['effect', EffectName] | ['spectrum', SpectrumStyle] | ['3d', ThreeDEffectName] | ['saved', string] | ['global', string] {
-  const sep = item.indexOf(':');
-  const kind = item.slice(0, sep) as 'effect' | 'spectrum' | '3d' | 'saved' | 'global';
-  const name = item.slice(sep + 1);
-  if (kind === 'spectrum') return ['spectrum', name as SpectrumStyle];
-  if (kind === '3d') return ['3d', name as ThreeDEffectName];
-  if (kind === 'saved') return ['saved', name];
-  if (kind === 'global') return ['global', name];
-  return ['effect', name as EffectName];
+// FavoriteKind and AddVisualKey's prefix use the exact same 5 strings by design (see
+// backend/src/db/schema.ts's favoriteEffects.kind enum) — no translation table needed.
+function favoriteRefToKey(ref: FavoriteRef): AddVisualKey {
+  return `${ref.kind}:${ref.refId}` as AddVisualKey;
+}
+
+function keyToFavoriteKind(item: AddVisualKey): FavoriteKind {
+  return parseKey(item)[0];
 }
 
 /** A saved/global effect's code+schema, wrapped as a PreviewRenderer via a plain AiCustomEffect
@@ -66,7 +59,9 @@ function parseKey(item: AddVisualKey): ['effect', EffectName] | ['spectrum', Spe
  * layer's own thumbnail) since the schema's `default`s already ARE the values to preview (see
  * AiEffectPromptSection.tsx's bakeParamSchema — that's the whole point of baking them in at save
  * time). Falls back to a no-op renderer if the record went missing between list and render (e.g.
- * deleted from another tab) rather than crashing the picker. */
+ * deleted from another tab) rather than crashing the picker. Unused for cards that render a
+ * static thumbnail instead (see isStaticThumbnailItem below) — kept for completeness/fallback.
+ */
 function createAiEffectRenderer(record: { code: string; paramSchema: ParamSchema } | undefined): PreviewRenderer {
   if (!record) return { draw: () => {} };
   const inner = createEffectInstance('aicustom');
@@ -152,6 +147,15 @@ export default function AddVisualLayerModal({
     return () => { cancelled = true; };
   }, []);
 
+  // Favorites apply to every item kind (2D/3D/spectrum/saved/global), not just AI effects — see
+  // CLAUDE.md. Fetched for any signed-in user regardless of aiEffectsEnabled.
+  const [favorites, setFavorites] = useState<FavoriteRef[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    api.favorites.list().then((items) => { if (!cancelled) setFavorites(items); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
   const items = useMemo<AddVisualKey[]>(() => [
     ...savedEffects.map((e) => `saved:${e.id}` as const),
     ...globalEffects.map((e) => `global:${e.id}` as const),
@@ -160,6 +164,35 @@ export default function AddVisualLayerModal({
     ...threeDEffectNames.map((name) => `3d:${name}` as const),
   ], [savedEffects, globalEffects, spectrumStyleList, effectNames]);
 
+  const itemExists = useCallback((item: AddVisualKey) => items.includes(item), [items]);
+
+  // Staged fallback for the Favorites tab's default content: explicit favorites first, then a
+  // client-only "recently used" signal, then a hand-picked starter list for a brand-new user who
+  // has done neither yet. Recency/starter data never gates on aiEffectsEnabled since they can
+  // include non-AI items.
+  const favoriteItems = useMemo<AddVisualKey[]>(() => {
+    const fromFavorites = favorites.map(favoriteRefToKey).filter(itemExists);
+    if (fromFavorites.length > 0) return fromFavorites;
+    const fromRecents = getRecentlyUsedEffects().filter(itemExists);
+    if (fromRecents.length > 0) return fromRecents;
+    return STARTER_VISUAL_KEYS.filter(itemExists);
+  }, [favorites, itemExists]);
+
+  const favoriteKeySet = useMemo(() => new Set(favorites.map(favoriteRefToKey)), [favorites]);
+
+  const toggleFavorite = useCallback((item: AddVisualKey) => {
+    const kind = keyToFavoriteKind(item);
+    const [, refId] = parseKey(item);
+    const isFav = favoriteKeySet.has(item);
+    // Optimistic — the star should react immediately, not after a round-trip.
+    setFavorites((prev) => (isFav ? prev.filter((f) => f.refId !== refId || f.kind !== kind) : [...prev, { kind, refId, createdAt: Date.now() }]));
+    const request = isFav ? api.favorites.remove(kind, refId) : api.favorites.add(kind, refId);
+    void request.catch(() => {
+      // Roll back on failure.
+      setFavorites((prev) => (isFav ? [...prev, { kind, refId, createdAt: Date.now() }] : prev.filter((f) => f.refId !== refId || f.kind !== kind)));
+    });
+  }, [favoriteKeySet]);
+
   const previewData = useMemo<PickerPreviewData<AddVisualKey>>(() => {
     const entries = [
       ...savedEffects.map((e) => [`saved:${e.id}` as const, {
@@ -167,8 +200,9 @@ export default function AddVisualLayerModal({
         icon: '✨',
         audioBias: { bassBoost: 1, trebleBoost: 1, speed: 1 },
       }] as const),
-      // No "AI effect" branding on purpose — these are meant to be indistinguishable from a
-      // hand-written effect (see CLAUDE.md), unlike the personal savedEffects section above.
+      // No "AI effect" branding in the label itself — the small badge (badgeForItem below) marks
+      // it instead, now that AI effect volume makes the old "fully indistinguishable" approach
+      // (see git history) unworkable for browsing (see CLAUDE.md).
       ...globalEffects.map((e) => [`global:${e.id}` as const, {
         label: { en: e.name, ru: e.name },
         icon: e.icon,
@@ -180,6 +214,61 @@ export default function AddVisualLayerModal({
     ];
     return Object.fromEntries(entries) as PickerPreviewData<AddVisualKey>;
   }, [savedEffects, globalEffects, spectrumStyleList, effectNames, spectrumStylePreviewData, effectLayerPreviewData, threeDEffectPreviewData]);
+
+  const isAiSourced = useCallback((item: AddVisualKey) => {
+    const [kind] = parseKey(item);
+    return kind === 'saved' || kind === 'global';
+  }, []);
+
+  const tabs = useMemo<PickerTab<AddVisualKey>[]>(() => {
+    const list: PickerTab<AddVisualKey>[] = [
+      {
+        key: FAVORITES_TAB_KEY,
+        label: t('pickerTabFavorites'),
+        items: favoriteItems,
+      },
+    ];
+    if (aiEffectsEnabled) {
+      list.push({
+        key: SAVED_CATEGORY_KEY,
+        label: t('pickerCategorySavedEffects'),
+        items: savedEffects.map((e) => savedEffectVisualKey(e.id)),
+      });
+    }
+    list.push({
+      key: SPECTRUM_CATEGORY_KEY,
+      label: t('pickerCategorySpectrum'),
+      items: spectrumStyleList.map((style) => spectrumVisualKey(style)),
+    });
+    for (const category of EFFECT_CATEGORY_ORDER) {
+      const primary: AddVisualKey[] = [];
+      const secondary: AddVisualKey[] = [];
+      for (const name of effectNames) {
+        if (getEffectCategory(name) !== category) continue;
+        (effectLayerPreviewData[name]?.adminOnly ? secondary : primary).push(effectVisualKey(name));
+      }
+      // Global (admin-authored) AI effects stay blended into their declared category, same as a
+      // hand-written effect of that category — only the card rendering (badge/static thumbnail)
+      // marks them as AI now, not their placement (see CLAUDE.md).
+      for (const e of globalEffects) {
+        if (e.category === category) primary.push(globalEffectVisualKey(e.id));
+      }
+      if (primary.length === 0 && secondary.length === 0) continue;
+      list.push({
+        key: category,
+        label: EFFECT_CATEGORY_LABELS[category][lang],
+        items: primary,
+        secondaryItems: secondary,
+        secondaryLabel: t('pickerAdminEffectsSection'),
+      });
+    }
+    list.push({
+      key: THREE_D_CATEGORY_KEY,
+      label: t('pickerCategory3d'),
+      items: threeDEffectNames.map((name) => threeDVisualKey(name)),
+    });
+    return list;
+  }, [favoriteItems, aiEffectsEnabled, savedEffects, spectrumStyleList, effectNames, effectLayerPreviewData, globalEffects, lang, t]);
 
   return (
     <VisualPickerModal
@@ -194,8 +283,10 @@ export default function AddVisualLayerModal({
         if (kind === 'global') return resolvePaletteColors(globalEffects.find((e) => e.id === name)?.defaultPalette);
         return undefined;
       } : undefined}
-      items={items}
+      tabs={tabs}
+      defaultTabKey={FAVORITES_TAB_KEY}
       onSelect={(item) => {
+        recordRecentlyUsedEffect(item);
         const [kind, name] = parseKey(item);
         if (kind === 'spectrum') onSelectSpectrum(name);
         else if (kind === '3d') onSelect3d(name);
@@ -218,46 +309,19 @@ export default function AddVisualLayerModal({
         if (kind === 'global') return createAiEffectRenderer(globalEffects.find((e) => e.id === name));
         return createEffectInstance(name, `add-visual-picker:${item}`);
       }}
-      isSecondaryItem={(item) => {
-        const [kind, name] = parseKey(item);
-        return kind === 'effect' && effectLayerPreviewData[name]?.adminOnly === true;
-      }}
-      secondarySectionTitle={t('pickerAdminEffectsSection')}
       sensitivity={(item) => (parseKey(item)[0] === 'spectrum' ? 6 : undefined)}
-      getCategory={(item) => {
+      isFavorite={(item) => favoriteKeySet.has(item)}
+      onToggleFavorite={toggleFavorite}
+      favoriteTitle={(item) => (favoriteKeySet.has(item) ? t('pickerFavoriteRemove') : t('pickerFavoriteAdd'))}
+      isStaticThumbnailItem={isAiSourced}
+      getThumbnailUrl={(item) => {
         const [kind, name] = parseKey(item);
-        if (kind === 'spectrum') return SPECTRUM_CATEGORY_KEY;
-        if (kind === '3d') return THREE_D_CATEGORY_KEY;
-        if (kind === 'saved') return SAVED_CATEGORY_KEY;
-        // Blended into the same real EffectCategory buckets as hand-written effects — no
-        // dedicated "AI" section, per CLAUDE.md (indistinguishable from a regular effect).
-        if (kind === 'global') return globalEffects.find((e) => e.id === name)?.category;
-        return getEffectCategory(name);
+        if (kind === 'saved') return savedEffects.find((e) => e.id === name)?.thumbnailUrl;
+        if (kind === 'global') return globalEffects.find((e) => e.id === name)?.thumbnailUrl;
+        return undefined;
       }}
-      categoryOrder={[SAVED_CATEGORY_KEY, SPECTRUM_CATEGORY_KEY, ...EFFECT_CATEGORY_ORDER, THREE_D_CATEGORY_KEY]}
-      categoryLabel={(key) => {
-        if (key === SAVED_CATEGORY_KEY) return t('pickerCategorySavedEffects');
-        if (key === SPECTRUM_CATEGORY_KEY) return t('pickerCategorySpectrum');
-        if (key === THREE_D_CATEGORY_KEY) return t('pickerCategory3d');
-        return EFFECT_CATEGORY_LABELS[key as keyof typeof EFFECT_CATEGORY_LABELS]?.[lang] ?? key;
-      }}
-      isDeletableItem={(item) => {
-        const [kind] = parseKey(item);
-        return kind === 'saved' || (kind === 'global' && userRole === 'admin');
-      }}
-      onDeleteItem={(item) => {
-        const [kind, id] = parseKey(item);
-        if (kind === 'global') {
-          void api.aiEffects.globalDelete(id)
-            .then(() => setGlobalEffects((prev) => prev.filter((e) => e.id !== id)))
-            .catch(() => {});
-          return;
-        }
-        void api.aiEffects.savedDelete(id)
-          .then(() => setSavedEffects((prev) => prev.filter((e) => e.id !== id)))
-          .catch(() => {});
-      }}
-      deleteTitle={(item) => (parseKey(item)[0] === 'global' ? t('aiEffectDeleteGlobalTitle') : t('aiEffectSavedDeleteTitle'))}
+      badgeForItem={(item) => (isAiSourced(item) ? <Sparkles size={10} /> : undefined)}
+      badgeTitle={t('pickerAiBadgeTooltip')}
     />
   );
 }

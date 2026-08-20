@@ -1,6 +1,6 @@
 import { Suspense, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AI_STORY_TAB_ID, BATCH_PIPELINE_TAB_ID, DEFAULT_TAB_ID, getAppTabs } from './app/tabs.js';
+import { AI_STORY_TAB_ID, BATCH_PIPELINE_TAB_ID, DEFAULT_TAB_ID, MY_AI_EFFECTS_TAB_ID, getAppTabs } from './app/tabs.js';
 import AppTabNav from '../components/AppTabNav.js';
 import Loader from '../components/Loader.js';
 import { useT } from '../i18n/index.js';
@@ -18,7 +18,8 @@ export default function AppPage() {
     : getAppTabs()
   )
     .filter((tab) => tab.id !== BATCH_PIPELINE_TAB_ID || user?.batchPipelineEnabled === true)
-    .filter((tab) => tab.id !== AI_STORY_TAB_ID || user?.batchPipelineEnabled === true);
+    .filter((tab) => tab.id !== AI_STORY_TAB_ID || user?.batchPipelineEnabled === true)
+    .filter((tab) => tab.id !== MY_AI_EFFECTS_TAB_ID || user?.aiEffectsEnabled === true);
 
   const rawTab = searchParams.get(TAB_PARAM) ?? DEFAULT_TAB_ID;
   const activeTab = tabs.find(t => t.id === rawTab) ?? tabs[0];

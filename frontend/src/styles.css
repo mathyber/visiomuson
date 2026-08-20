@@ -3357,8 +3357,14 @@ select:focus {
   display: flex;
   flex-direction: column;
   gap: 0;
-  max-width: 860px;
+  max-width: 880px;
   width: calc(100vw - 40px);
+  /* Unlike the old non-virtualized layout (which shrank to fit content, up to a max-height cap),
+     the virtualized grid (VisualPickerModal.tsx) needs a concrete pixel height from its container
+     to know how many rows to render — so this is a real height, not just a cap. A sparsely
+     populated tab leaves blank space below its grid rather than shrinking the modal; that's the
+     standard tradeoff for a virtualized list/grid. */
+  height: min(640px, calc(100vh - 80px));
   max-height: calc(100vh - 80px);
   overflow: hidden;
 }
@@ -3392,24 +3398,64 @@ select:focus {
   overflow-y: auto;
 }
 
-.effect-picker-content {
+.effect-picker-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.effect-picker-tab {
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.effect-picker-tab:hover {
+  color: var(--text);
+  background: var(--bg-hover, rgba(255, 255, 255, 0.04));
+  border-color: color-mix(in srgb, var(--border-strong) 62%, transparent);
+}
+
+.effect-picker-tab--active {
+  color: var(--accent);
+  background: var(--accent-dim);
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--border));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.effect-picker-tab-panel {
   display: flex;
   flex-direction: column;
+  flex: 1;
   min-height: 0;
-  overflow-y: auto;
 }
 
-.effect-picker-content>.effect-picker-grid {
-  overflow-y: visible;
+.effect-picker-grid-wrapper {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
-.effect-picker-category>.effect-picker-grid {
-  overflow-y: visible;
+.effect-picker-cell {
+  box-sizing: border-box;
 }
 
 .effect-picker-secondary {
-  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
   padding-bottom: 6px;
+  flex-shrink: 0;
 }
 
 .effect-picker-section-title {
@@ -3440,23 +3486,62 @@ select:focus {
   text-align: left;
   height: 140px !important;
   width: 200px !important;
+  margin-top: 10px;
   margin-left: auto;
   margin-right: auto;
 }
 
-.effect-card-delete {
+.effect-card-favorite {
   position: absolute;
   top: 6px;
   right: 6px;
   z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
   background: rgba(0, 0, 0, 0.72);
-  color: var(--text);
-  border-color: rgba(255, 255, 255, 0.16);
+  color: var(--text-dim);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  cursor: pointer;
 }
 
-.effect-card-delete:hover:not(:disabled) {
-  color: var(--danger);
-  border-color: var(--danger);
+.effect-card-favorite:hover {
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.32);
+}
+
+.effect-card-favorite--active {
+  color: #ffc94d;
+}
+
+.effect-card-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  background: rgba(0, 0, 0, 0.6);
+  color: var(--text-dim);
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.effect-card-thumb-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 180 / 100;
+  color: var(--text-dim);
+  background: var(--surface);
 }
 
 .effect-card:hover {

@@ -65,6 +65,11 @@ export const savedAiEffects = sqliteTable('saved_ai_effects', {
    * palette name, or an array of hex colors) — see sanitizePalette.ts. Null when it had no
    * opinion; falls back to 'neon' downstream, same as a hand-written effect without one. */
   defaultPalette: text('default_palette'),
+  /** Path to a static JPEG snapshot captured client-side at save time (see
+   * captureAiEffectThumbnail.ts), used by the picker instead of running a live renderer per
+   * card. Null for effects saved before this column existed — falls back to a placeholder icon,
+   * never to a live render (see CLAUDE.md's picker-scaling notes). */
+  thumbnailPath: text('thumbnail_path'),
   createdAt: integer('created_at').notNull(),
 });
 
@@ -76,7 +81,22 @@ export const globalAiEffects = sqliteTable('global_ai_effects', {
   code: text('code').notNull(),
   paramSchema: text('param_schema').notNull().default('{}'),
   defaultPalette: text('default_palette'),
+  thumbnailPath: text('thumbnail_path'),
   createdByUserId: text('created_by_user_id').references(() => users.id),
+  createdAt: integer('created_at').notNull(),
+});
+
+/** One row per (user, item) starred in the visual picker — spans every pickable kind (built-in
+ * 2D effect, 3D scene, spectrum style, saved/global AI effect), see kind/refId comments below. */
+export const favoriteEffects = sqliteTable('favorite_effects', {
+  id: text('id').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id),
+  /** Which item universe `refId` is looked up in. */
+  kind: text('kind', { enum: ['effect', '3d', 'spectrum', 'saved', 'global'] }).notNull(),
+  /** Registry key (e.g. an EffectName) for 'effect'/'3d'/'spectrum'; row id for 'saved'/'global'. */
+  refId: text('ref_id').notNull(),
   createdAt: integer('created_at').notNull(),
 });
 

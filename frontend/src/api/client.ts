@@ -17,6 +17,10 @@ export interface SavedAiEffect {
   /** The AI's own suggested default palette for this effect, if it gave one — see
    * layerFactories.ts's createSavedAiEffectLayer/savedAiEffectLayerPatch. */
   defaultPalette?: PaletteSpec;
+  /** Static JPEG snapshot captured at save time (captureAiEffectThumbnail.ts), used by the
+   * picker instead of running a live renderer per card. Undefined for effects saved before
+   * this existed — the picker falls back to a placeholder icon, never to a live render. */
+  thumbnailUrl?: string;
   createdAt: number;
 }
 
@@ -32,6 +36,16 @@ export interface GlobalAiEffect {
   code: string;
   paramSchema: ParamSchema;
   defaultPalette?: PaletteSpec;
+  thumbnailUrl?: string;
+  createdAt: number;
+}
+
+/** Which item universe a favorite's `refId` is looked up in — mirrors the picker's item kinds. */
+export type FavoriteKind = 'effect' | '3d' | 'spectrum' | 'saved' | 'global';
+
+export interface FavoriteRef {
+  kind: FavoriteKind;
+  refId: string;
   createdAt: number;
 }
 
@@ -107,6 +121,25 @@ export class ApiError extends Error {
     this.status = status;
     this.reason = reason;
   }
+}
+
+/** Shared by aiEffects.savedUploadThumbnail/globalUploadThumbnail — same FormData/fetch shape as
+ * projects.uploadThumbnail, just parameterized on the target path. */
+function uploadAiEffectThumbnail(path: string, blob: Blob): Promise<{ ok: boolean }> {
+  const form = new FormData();
+  form.append('thumbnail', blob, 'thumbnail.jpg');
+  const headers: Record<string, string> = {};
+  if (_authToken) headers['Authorization'] = `Bearer ${_authToken}`;
+  return fetch(BASE + path, {
+    method: 'POST',
+    body: form,
+    credentials: 'include',
+    headers,
+  }).then(async r => {
+    const body = await r.json().catch(() => ({})) as { ok?: boolean; error?: string; message?: string; errorCode?: string };
+    if (!r.ok) throw new Error(errorMessageFromPayload(body, r.status));
+    return body as { ok: boolean };
+  });
 }
 
 function fileNameFromContentDisposition(value: string | null): string | null {
@@ -405,12 +438,25 @@ export const api = {
     savedCreate: (params: { name: string; prompt: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec }) =>
       request<SavedAiEffect>('/api/ai-effects/saved', { method: 'POST', body: JSON.stringify(params) }),
     savedDelete: (id: string) => request<{ ok: boolean }>(`/api/ai-effects/saved/${id}`, { method: 'DELETE' }),
+    savedRename: (id: string, name: string) =>
+      request<SavedAiEffect>(`/api/ai-effects/saved/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) }),
+    savedUploadThumbnail: (id: string, blob: Blob) => uploadAiEffectThumbnail(`/api/ai-effects/saved/${id}/thumbnail`, blob),
     /** Admin-curated, publicly-visible AI effects — see CLAUDE.md. globalList() needs no auth
      * (every user sees them, allowlisted or not); create/delete are admin-only server-side. */
     globalList: () => request<{ items: GlobalAiEffect[] }>('/api/ai-effects/global').then(data => data.items),
     globalCreate: (params: { name: string; category: EffectCategory; icon: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec }) =>
       request<GlobalAiEffect>('/api/ai-effects/global', { method: 'POST', body: JSON.stringify(params) }),
     globalDelete: (id: string) => request<{ ok: boolean }>(`/api/ai-effects/global/${id}`, { method: 'DELETE' }),
+    globalRename: (id: string, params: { name?: string; category?: EffectCategory; icon?: string }) =>
+      request<GlobalAiEffect>(`/api/ai-effects/global/${id}`, { method: 'PATCH', body: JSON.stringify(params) }),
+    globalUploadThumbnail: (id: string, blob: Blob) => uploadAiEffectThumbnail(`/api/ai-effects/global/${id}/thumbnail`, blob),
+  },
+  favorites: {
+    list: () => request<{ items: FavoriteRef[] }>('/api/favorites').then(data => data.items),
+    add: (kind: FavoriteKind, refId: string) =>
+      request<{ ok: boolean }>('/api/favorites', { method: 'POST', body: JSON.stringify({ kind, refId }) }),
+    remove: (kind: FavoriteKind, refId: string) =>
+      request<{ ok: boolean }>(`/api/favorites/${kind}/${encodeURIComponent(refId)}`, { method: 'DELETE' }),
   },
   aiStory: {
     generate: (params: { trackName?: string; durationSec: number; segments: StorySegmentIn[] }) =>

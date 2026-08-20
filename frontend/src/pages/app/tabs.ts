@@ -8,6 +8,7 @@ const MyAudioTab = lazy(() => import('./MyAudioTab.js'));
 const HighlightsTab = lazy(() => import('./HighlightsTab.js'));
 const BatchPipelineTab = lazy(() => import('./BatchPipelineTab.js'));
 const AiStoryTab = lazy(() => import('./AiStoryTab.js'));
+const MyAiEffectsTab = lazy(() => import('./MyAiEffectsTab.js'));
 const ProfileTab = lazy(() => import('./ProfileTab.js'));
 
 export interface TabDef {
@@ -29,6 +30,9 @@ export const BATCH_PIPELINE_TAB_ID = 'batch-pipeline';
  * `aiEffectsEnabled` server-side (POST /api/ai-story/generate and /api/ai-effects/generate), so a
  * tester needs both flags granted to actually use it end-to-end, not just this one. See AppPage.tsx. */
 export const AI_STORY_TAB_ID = 'ai-story';
+/** Personal AI-effects library management — gated on `aiEffectsEnabled` (same flag that gates
+ * generating them in the first place), not `batchPipelineEnabled` — see AppPage.tsx. */
+export const MY_AI_EFFECTS_TAB_ID = 'my-ai-effects';
 
 const BASE_TABS: readonly TabDef[] = [
   { id: 'projects', labelKey: 'myProjects', icon: FolderOpen, component: ProjectsTab },
@@ -36,6 +40,7 @@ const BASE_TABS: readonly TabDef[] = [
   { id: 'highlights', labelKey: 'tabHighlights', icon: Wand2, component: HighlightsTab },
   { id: BATCH_PIPELINE_TAB_ID, labelKey: 'tabBatchPipeline', icon: Sparkles, component: BatchPipelineTab },
   { id: AI_STORY_TAB_ID, labelKey: 'tabAiStory', icon: Clapperboard, component: AiStoryTab },
+  { id: MY_AI_EFFECTS_TAB_ID, labelKey: 'tabMyAiEffects', icon: Sparkles, component: MyAiEffectsTab },
   { id: 'profile', labelKey: 'tabProfile', icon: User, component: ProfileTab },
 ];
 

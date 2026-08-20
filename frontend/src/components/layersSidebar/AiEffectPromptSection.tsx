@@ -9,8 +9,10 @@ import { useT } from '../../i18n/index.js';
 import { api } from '../../api/client.js';
 import type { Layer } from '../../api/client.js';
 import type { EffectCategory, ParamSchema } from '@shared/effects/definitions.js';
-import { EFFECT_CATEGORY_LABELS, EFFECT_CATEGORY_ORDER, type PaletteSpec } from '@shared/effects/registry.js';
+import { EFFECT_CATEGORY_LABELS, EFFECT_CATEGORY_ORDER, resolvePaletteColors, type PaletteSpec } from '@shared/effects/registry.js';
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
+import { getPalette } from '../../visualizer/palettes.js';
+import { captureAiEffectThumbnail } from './captureAiEffectThumbnail.js';
 import { useAiGenerationStatus } from '../AiGenerationStatusContext.js';
 import { useAiCredits } from '../AiCreditsContext.js';
 import { verifyAiEffectCandidate } from './aiEffectVerify.js';
@@ -382,26 +384,34 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
       const palette = typeof suggestedPaletteRaw === 'string' || Array.isArray(suggestedPaletteRaw)
         ? suggestedPaletteRaw as PaletteSpec
         : undefined;
-      if (saveGlobal) {
-        await api.aiEffects.globalCreate({
+      const created = saveGlobal
+        ? await api.aiEffects.globalCreate({
           name,
           category: saveCategory,
           icon: saveIcon.trim() || DEFAULT_GLOBAL_EFFECT_ICON,
           code: currentSource,
           paramSchema: baked,
           palette,
-        });
-      } else {
-        await api.aiEffects.savedCreate({
+        })
+        : await api.aiEffects.savedCreate({
           name,
           prompt: currentPrompt,
           code: currentSource,
           paramSchema: baked,
           palette,
         });
-      }
       showToast(t('aiEffectSavedSuccess'), 'success');
       setSaveModalOpen(false);
+
+      // Best-effort: a failed capture/upload never undoes the save above (the toast already
+      // fired) — the picker just shows a placeholder icon for this effect until it's re-saved
+      // (see CLAUDE.md's picker-scaling notes on why AI-sourced cards use a static thumbnail).
+      try {
+        const resolvedPalette = resolvePaletteColors(palette) ?? getPalette('neon');
+        const blob = await captureAiEffectThumbnail(currentSource, baked, resolvedPalette);
+        if (saveGlobal) await api.aiEffects.globalUploadThumbnail(created.id, blob);
+        else await api.aiEffects.savedUploadThumbnail(created.id, blob);
+      } catch { /* thumbnail is best-effort, see comment above */ }
     } catch (err) {
       showToast(err instanceof Error ? err.message : t('aiEffectSaveFailed'), 'error');
     } finally {
