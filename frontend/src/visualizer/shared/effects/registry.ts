@@ -49,6 +49,7 @@ import { aiCustomEffectDefinition } from './aiSandbox/AiCustomEffect.js';
 import { rotatingCubeEffectDefinition } from './RotatingCubeEffect.js';
 import { particleCascadeEffectDefinition } from './ParticleCascadeEffect.js';
 import { starburstRingEffectDefinition } from './StarburstRingEffect.js';
+import { coronaPulseEffectDefinition } from './CoronaPulseEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -116,6 +117,7 @@ export const EFFECT_REGISTRY = reg({
   rotatingcube: rotatingCubeEffectDefinition,
   particlecascade: particleCascadeEffectDefinition,
   starburstring: starburstRingEffectDefinition,
+  coronapulse: coronaPulseEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
