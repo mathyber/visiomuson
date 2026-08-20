@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { nanoid } from 'nanoid';
 import { db } from '../db/client.js';
 import { aiEffectGenerations, users } from '../db/schema.js';
@@ -60,6 +60,19 @@ export function recordVerifyOutcome(
     .where(eq(aiEffectGenerations.id, id))
     .run();
   return true;
+}
+
+/** Count of already-recorded /generate or /refine calls for this exact (userId, groupId) pair —
+ * used by the credit-charging logic in aiEffects/routes.ts to tell a genuinely new generation
+ * session (a fresh, client-random groupId) apart from an automatic retry within the SAME session
+ * (aiEffectGenerate.ts's verify/fix loop reuses one groupId across up to MAX_VERIFY_ATTEMPTS
+ * backend calls when the model's output fails validation or the sandbox verify step). */
+export function countGenerationsInGroup(userId: string, groupId: string): number {
+  return db
+    .select({ count: sql<number>`count(*)` })
+    .from(aiEffectGenerations)
+    .where(and(eq(aiEffectGenerations.userId, userId), eq(aiEffectGenerations.groupId, groupId)))
+    .get()?.count ?? 0;
 }
 
 export function listGenerations() {

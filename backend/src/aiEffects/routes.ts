@@ -10,7 +10,13 @@ import { openAiProvider, moderateEffectPrompt } from './providers/openai.js';
 import { validateGeneratedCode } from './validateGeneratedCode.js';
 import { sanitizeParamSchema, type ParamSchemaOut } from './sanitizeParamSchema.js';
 import { sanitizePalette } from './sanitizePalette.js';
-import { recordGeneration, recordVerifyOutcome, type GenerationKind, type GenerationOutcome } from './generationLog.js';
+import {
+  countGenerationsInGroup,
+  recordGeneration,
+  recordVerifyOutcome,
+  type GenerationKind,
+  type GenerationOutcome,
+} from './generationLog.js';
 
 const MAX_PROMPT_LENGTH = 500;
 const MAX_PREVIOUS_CODE_LENGTH = 8000;
@@ -26,6 +32,13 @@ const MAX_SAVED_EFFECT_NAME_LENGTH = 80;
 const MAX_SAVED_EFFECT_PARAM_SCHEMA_JSON_LENGTH = 6000;
 // Sanity/abuse guard, not a UX-facing limit — a real personal library is nowhere near this size.
 const MAX_SAVED_EFFECTS_PER_USER = 60;
+
+// Mirrors aiEffectGenerate.ts's MAX_VERIFY_ATTEMPTS on the frontend — a single "Generate"/"Fix"
+// click can silently retry up to that many backend calls (same groupId) when the model's output
+// fails validation or the client's sandbox verify step, without the user asking again. Only the
+// first call for a groupId is billed; calls beyond this cap are billed again instead of forever
+// staying free, closing the loophole of a client reusing one groupId to dodge charges indefinitely.
+const MAX_FREE_RETRIES_PER_GROUP = 3;
 
 const MAX_GLOBAL_EFFECT_ICON_LENGTH = 8;
 // Backend never imports frontend `shared/` code (see CLAUDE.md) — kept in sync by hand with
@@ -115,6 +128,28 @@ async function moderateGenerateValidate(
   return { ok: true, id, code, paramSchema, palette };
 }
 
+/** Decides whether this /generate or /refine call should spend a credit, and spends one if so.
+ * Charges only the first call seen for a given (userId, groupId) — later calls under the same
+ * groupId are automatic retries from the SAME user action (aiEffectGenerate.ts's verify/fix loop),
+ * not a fresh request, so they shouldn't bill the user again for something they only asked for
+ * once. Admins are unmetered, same as consumeCredit()'s other callers. */
+function chargeForAttempt(
+  userId: string,
+  userRole: string | null,
+  groupId: string,
+): { ok: true; creditsRemaining: number | null } | { ok: false; dailyGrant: number } {
+  if (userRole === 'admin') return { ok: true, creditsRemaining: null };
+
+  const priorAttempts = countGenerationsInGroup(userId, groupId);
+  if (priorAttempts > 0 && priorAttempts < MAX_FREE_RETRIES_PER_GROUP) {
+    return { ok: true, creditsRemaining: getCreditStatus(userId).balance };
+  }
+
+  const credit = consumeCredit(userId);
+  if (!credit.ok) return { ok: false, dailyGrant: credit.status.dailyGrant };
+  return { ok: true, creditsRemaining: credit.status.balance };
+}
+
 interface GenerateBody {
   prompt?: string;
   groupId?: string;
@@ -194,27 +229,24 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       if (!image.ok) return reply.status(400).send({ error: image.error });
 
       const userId = request.userId!;
-
-      // Charged before the call is made — an attempt that fails moderation or generation is still
-      // real cost. null for admins, who are unmetered. The credit balance is the only usage gate
-      // on this route: it already blocks a user with none, and shouldn't also cap a user who has
-      // plenty (e.g. an admin-granted bonus balance) below what they're entitled to.
-      let creditsRemaining: number | null = null;
-      if (request.userRole !== 'admin') {
-        const credit = consumeCredit(userId);
-        if (!credit.ok) {
-          return reply.status(402).send({
-            error: 'Out of AI credits for today. Resets at 00:00 UTC.',
-            errorCode: 'INSUFFICIENT_CREDITS',
-            creditsRemaining: 0,
-            dailyCreditGrant: credit.status.dailyGrant,
-          });
-        }
-        creditsRemaining = credit.status.balance;
-      }
-
       const groupId = request.body?.groupId || nanoid();
       const attemptNumber = Number.isInteger(request.body?.attemptNumber) ? request.body!.attemptNumber! : 1;
+
+      // Charged before the call is made — an attempt that fails moderation or generation is still
+      // real cost. The credit balance is the only usage gate on this route: it already blocks a
+      // user with none, and shouldn't also cap a user who has plenty (e.g. an admin-granted bonus
+      // balance) below what they're entitled to. See chargeForAttempt() for why this isn't simply
+      // "one credit per call" — a single click can retry silently under the same groupId.
+      const charge = chargeForAttempt(userId, request.userRole, groupId);
+      if (!charge.ok) {
+        return reply.status(402).send({
+          error: 'Out of AI credits for today. Resets at 00:00 UTC.',
+          errorCode: 'INSUFFICIENT_CREDITS',
+          creditsRemaining: 0,
+          dailyCreditGrant: charge.dailyGrant,
+        });
+      }
+      const creditsRemaining = charge.creditsRemaining;
 
       const outcome = await moderateGenerateValidate(
         userId,
@@ -253,24 +285,20 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       if (!image.ok) return reply.status(400).send({ error: image.error });
 
       const userId = request.userId!;
-
-      let creditsRemaining: number | null = null;
-      if (request.userRole !== 'admin') {
-        const credit = consumeCredit(userId);
-        if (!credit.ok) {
-          return reply.status(402).send({
-            error: 'Out of AI credits for today. Resets at 00:00 UTC.',
-            errorCode: 'INSUFFICIENT_CREDITS',
-            creditsRemaining: 0,
-            dailyCreditGrant: credit.status.dailyGrant,
-          });
-        }
-        creditsRemaining = credit.status.balance;
-      }
-
       const groupId = request.body?.groupId || nanoid();
       const attemptNumber = Number.isInteger(request.body?.attemptNumber) ? request.body!.attemptNumber! : 1;
       const priorInstructions = sanitizePriorInstructions(request.body?.priorInstructions);
+
+      const charge = chargeForAttempt(userId, request.userRole, groupId);
+      if (!charge.ok) {
+        return reply.status(402).send({
+          error: 'Out of AI credits for today. Resets at 00:00 UTC.',
+          errorCode: 'INSUFFICIENT_CREDITS',
+          creditsRemaining: 0,
+          dailyCreditGrant: charge.dailyGrant,
+        });
+      }
+      const creditsRemaining = charge.creditsRemaining;
 
       const outcome = await moderateGenerateValidate(
         userId,
