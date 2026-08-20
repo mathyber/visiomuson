@@ -330,6 +330,8 @@ export default function AddVisualLayerModal({
       }}
       badgeForItem={(item) => (isAiSourced(item) ? <Sparkles size={10} /> : undefined)}
       badgeTitle={t('pickerAiBadgeTooltip')}
+      searchPlaceholder={t('pickerSearchPlaceholder')}
+      searchNoResultsLabel={t('pickerSearchNoResults')}
     />
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ImageOff, Star, X } from 'lucide-react';
+import { ImageOff, Search, Star, X } from 'lucide-react';
 import { Grid, getScrollbarSize, type CellComponentProps } from 'react-window';
 import { getPalette } from '../visualizer/palettes.js';
 import type { Bias } from './Sidebar.js';
@@ -238,6 +238,10 @@ interface Props<T extends string> {
   getThumbnailUrl?: (item: T) => string | undefined;
   badgeForItem?: (item: T) => ReactNode | undefined;
   badgeTitle?: string;
+  /** Searches by label across every item in every tab (favorites included), not just the active
+   * tab — omit to hide the search box entirely. */
+  searchPlaceholder?: string;
+  searchNoResultsLabel?: string;
 }
 
 export default function VisualPickerModal<T extends string>({
@@ -261,6 +265,8 @@ export default function VisualPickerModal<T extends string>({
   getThumbnailUrl,
   badgeForItem,
   badgeTitle,
+  searchPlaceholder,
+  searchNoResultsLabel,
 }: Props<T>) {
   const palette = useMemo(
     () => paletteName === 'custom' && customPalette?.length ? customPalette : getPalette(paletteName),
@@ -275,6 +281,27 @@ export default function VisualPickerModal<T extends string>({
 
   const [activeTabKey, setActiveTabKey] = useState(defaultTabKey ?? tabs[0]?.key);
   const activeTab = tabs.find((tab) => tab.key === activeTabKey) ?? tabs[0];
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const trimmedQuery = searchQuery.trim().toLowerCase();
+  const isSearching = trimmedQuery.length > 0;
+
+  // Every item across every tab (favorites included), deduped — a card can legitimately appear in
+  // both its category tab and Favorites, but search should only ever match it once.
+  const allItems = useMemo(() => {
+    const seen = new Set<T>();
+    const out: T[] = [];
+    for (const tab of tabs) {
+      for (const item of tab.items) if (!seen.has(item)) { seen.add(item); out.push(item); }
+      for (const item of tab.secondaryItems ?? []) if (!seen.has(item)) { seen.add(item); out.push(item); }
+    }
+    return out;
+  }, [tabs]);
+
+  const searchResults = useMemo(() => {
+    if (!isSearching) return [];
+    return allItems.filter((item) => previewData[item]?.label[lang]?.toLowerCase().includes(trimmedQuery));
+  }, [isSearching, allItems, previewData, lang, trimmedQuery]);
 
   const renderCard = useCallback((item: T, index: number): ReactNode => (
     <PickerCard
@@ -307,38 +334,71 @@ export default function VisualPickerModal<T extends string>({
       <div className="effect-picker-modal">
         <div className="effect-picker-header">
           <span className="effect-picker-title">{title}</span>
+          {searchPlaceholder !== undefined && (
+            <div className="effect-picker-search">
+              <Search size={13} className="effect-picker-search-icon" />
+              <input
+                type="text"
+                className="effect-picker-search-input"
+                placeholder={searchPlaceholder}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="effect-picker-search-clear"
+                  onClick={() => setSearchQuery('')}
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+          )}
           <button className="effect-picker-close" onClick={onClose}><X size={16} /></button>
         </div>
-        <div className="effect-picker-tabs" role="tablist">
-          {tabs.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={tab.key === activeTab?.key}
-              className={`effect-picker-tab${tab.key === activeTab?.key ? ' effect-picker-tab--active' : ''}`}
-              onClick={() => setActiveTabKey(tab.key)}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-        {activeTab && (
-          <div className="effect-picker-tab-panel" role="tabpanel">
-            {activeTab.secondaryItems && activeTab.secondaryItems.length > 0 && (
-              <div className="effect-picker-secondary">
-                <div className="effect-picker-section-title">{activeTab.secondaryLabel ?? 'Admin'}</div>
-                <div className="effect-picker-grid effect-picker-grid--secondary">
-                  {activeTab.secondaryItems.map((item, i) => renderCard(item, i))}
-                </div>
-              </div>
-            )}
-            {activeTab.items.length === 0 ? (
-              <div className="effect-picker-empty">{activeTab.emptyState}</div>
+        {isSearching ? (
+          <div className="effect-picker-tab-panel">
+            {searchResults.length === 0 ? (
+              <div className="effect-picker-empty">{searchNoResultsLabel}</div>
             ) : (
-              <VirtualizedCardGrid items={activeTab.items} renderCard={renderCard} />
+              <VirtualizedCardGrid items={searchResults} renderCard={renderCard} />
             )}
           </div>
+        ) : (
+          <>
+            <div className="effect-picker-tabs" role="tablist">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab.key === activeTab?.key}
+                  className={`effect-picker-tab${tab.key === activeTab?.key ? ' effect-picker-tab--active' : ''}`}
+                  onClick={() => setActiveTabKey(tab.key)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+            {activeTab && (
+              <div className="effect-picker-tab-panel" role="tabpanel">
+                {activeTab.secondaryItems && activeTab.secondaryItems.length > 0 && (
+                  <div className="effect-picker-secondary">
+                    <div className="effect-picker-section-title">{activeTab.secondaryLabel ?? 'Admin'}</div>
+                    <div className="effect-picker-grid effect-picker-grid--secondary">
+                      {activeTab.secondaryItems.map((item, i) => renderCard(item, i))}
+                    </div>
+                  </div>
+                )}
+                {activeTab.items.length === 0 ? (
+                  <div className="effect-picker-empty">{activeTab.emptyState}</div>
+                ) : (
+                  <VirtualizedCardGrid items={activeTab.items} renderCard={renderCard} />
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>
