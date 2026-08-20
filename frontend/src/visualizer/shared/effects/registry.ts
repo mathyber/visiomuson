@@ -50,6 +50,7 @@ import { rotatingCubeEffectDefinition } from './RotatingCubeEffect.js';
 import { particleCascadeEffectDefinition } from './ParticleCascadeEffect.js';
 import { starburstRingEffectDefinition } from './StarburstRingEffect.js';
 import { coronaPulseEffectDefinition } from './CoronaPulseEffect.js';
+import { edgePulseEffectDefinition } from './EdgePulseEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -118,6 +119,7 @@ export const EFFECT_REGISTRY = reg({
   particlecascade: particleCascadeEffectDefinition,
   starburstring: starburstRingEffectDefinition,
   coronapulse: coronaPulseEffectDefinition,
+  edgepulse: edgePulseEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
