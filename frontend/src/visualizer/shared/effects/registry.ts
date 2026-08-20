@@ -52,6 +52,7 @@ import { starburstRingEffectDefinition } from './StarburstRingEffect.js';
 import { coronaPulseEffectDefinition } from './CoronaPulseEffect.js';
 import { edgePulseEffectDefinition } from './EdgePulseEffect.js';
 import { flyingCubesEffectDefinition } from './FlyingCubesEffect.js';
+import { hexSpectrumEffectDefinition } from './HexSpectrumEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -122,6 +123,7 @@ export const EFFECT_REGISTRY = reg({
   coronapulse: coronaPulseEffectDefinition,
   edgepulse: edgePulseEffectDefinition,
   flyingcubes: flyingCubesEffectDefinition,
+  hexspectrum: hexSpectrumEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
