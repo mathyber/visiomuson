@@ -2974,7 +2974,7 @@ select:focus {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px 10px 16px;
+  padding: 10px 40px 15px 16px;
   border-bottom: 1px solid var(--border-strong);
   flex-shrink: 0;
 }

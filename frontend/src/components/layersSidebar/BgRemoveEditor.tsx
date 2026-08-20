@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n/index.js';
-import { Eraser, Paintbrush, Wand2, ZoomIn, ZoomOut, Undo2, Hand } from 'lucide-react';
+import { Eraser, Paintbrush, Wand2, ZoomIn, ZoomOut, Undo2, Hand, X } from 'lucide-react';
 
 const EDITOR_MAX_PX = 1024;
 const ZOOM_MIN = 0.25;
@@ -339,8 +339,10 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
 
         <div className="bg-editor-header">
           <span className="bg-editor-title">{t('bgEditorTitle')}</span>
-          <button className="btn-icon" onClick={onClose} disabled={busy}>✕</button>
         </div>
+        <button className="auth-modal-close" onClick={onClose} disabled={busy} title="Close" aria-label="Close">
+          <X size={16} />
+        </button>
 
         <div className="bg-editor-canvas-wrap" ref={wrapRef}>
           <div className="bg-editor-canvas-inner">
