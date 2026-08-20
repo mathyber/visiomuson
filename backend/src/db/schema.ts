@@ -229,6 +229,34 @@ export const userAiCredits = sqliteTable('user_ai_credits', {
   updatedAt: integer('updated_at').notNull(),
 });
 
+/** Admin-authored informational notices shown to every visitor (see CLAUDE.md-adjacent
+ * `frontend/src/components/SiteNotices.tsx`) until each user individually dismisses them —
+ * tracked per-user in `announcementDismissals`, not a single global "seen" flag. */
+export const announcements = sqliteTable('announcements', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull().default(''),
+  message: text('message').notNull(),
+  severity: text('severity', { enum: ['info', 'warning', 'critical'] }).notNull().default('info'),
+  active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  createdByUserId: text('created_by_user_id').references(() => users.id),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+/** One row per (user, announcement) the user has closed — presence of a row means "never show
+ * this one to this user again". Anonymous/logged-out dismissals are tracked client-side only
+ * (localStorage), since there is no user id to key a server-side row on. */
+export const announcementDismissals = sqliteTable('announcement_dismissals', {
+  id: text('id').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id),
+  announcementId: text('announcement_id')
+    .notNull()
+    .references(() => announcements.id),
+  dismissedAt: integer('dismissed_at').notNull(),
+});
+
 /** Deduplicated client-side error reports (window.onerror / unhandledrejection / React boundary), admin-visible only. */
 export const clientErrors = sqliteTable('client_errors', {
   id: text('id').primaryKey(),

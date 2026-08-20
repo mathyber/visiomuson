@@ -568,6 +568,22 @@ export const api = {
     list: () => request<ProjectListResponse>('/api/demo-projects').then(data => data.items),
     get: (id: string) => request<Project>(`/api/demo-projects/${id}`),
   },
+  announcements: {
+    list: () => request<{ items: SiteNotice[] }>('/api/announcements').then(data => data.items),
+    dismiss: (id: string) => request<{ ok: boolean }>(`/api/announcements/${id}/dismiss`, { method: 'POST' }),
+    adminList: () => request<{ items: SiteNotice[] }>('/api/announcements/admin').then(data => data.items),
+    create: (payload: { title: string; message: string; severity: SiteNoticeSeverity; active: boolean }) =>
+      request<SiteNotice>('/api/announcements', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    update: (id: string, payload: Partial<{ title: string; message: string; severity: SiteNoticeSeverity; active: boolean }>) =>
+      request<SiteNotice>(`/api/announcements/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
+    delete: (id: string) => request<{ ok: boolean }>(`/api/announcements/${id}`, { method: 'DELETE' }),
+  },
   crossingPresets: {
     list: () => request<{ items: CrossingPreset[] }>('/api/crossing-presets').then(data => data.items),
     create: (name: string, config: import('@shared/audioDefaults.js').CrossingConfig) =>
@@ -1001,6 +1017,20 @@ export function projectAudioSelectionKey(project: Project | ProjectSummary | nul
 
 export interface LayerTemplate extends LayerTemplateSummary {
   layers: Layer[];
+}
+
+export type SiteNoticeSeverity = 'info' | 'warning' | 'critical';
+
+/** Admin-authored notice shown to every visitor until they individually close it — see
+ * frontend/src/components/SiteNotices.tsx and backend/src/announcements/routes.ts. */
+export interface SiteNotice {
+  id: string;
+  title: string;
+  message: string;
+  severity: SiteNoticeSeverity;
+  active: boolean;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export interface CrossingPreset {

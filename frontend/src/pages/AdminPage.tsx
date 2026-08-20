@@ -1,7 +1,8 @@
 import { useSearchParams } from 'react-router-dom';
-import { Users, HardDrive, Archive, Layers, RadioTower, Type, Clapperboard, Bug, Sparkles, ScrollText } from 'lucide-react';
+import { Users, HardDrive, Archive, Layers, RadioTower, Type, Clapperboard, Bug, Sparkles, ScrollText, Megaphone } from 'lucide-react';
 import AppTabNav from '../components/AppTabNav.js';
 import AdminUsersTab from './app/AdminUsersTab.js';
+import AdminAnnouncementsTab from './app/AdminAnnouncementsTab.js';
 import AdminStoragePolicyTab from './app/AdminStoragePolicyTab.js';
 import AdminAiEffectsTab from './app/AdminAiEffectsTab.js';
 import AdminBackupTab from './app/AdminBackupTab.js';
@@ -18,6 +19,7 @@ const DEFAULT_TAB_ID = 'users';
 
 const ADMIN_PAGE_TABS: readonly TabDef[] = [
   { id: 'users', labelKey: 'adminPageUsersTab', icon: Users, component: AdminUsersTab },
+  { id: 'announcements', labelKey: 'adminPageAnnouncementsTab', icon: Megaphone, component: AdminAnnouncementsTab },
   { id: 'layer-templates', labelKey: 'adminPageLayerTemplatesTab', icon: Layers, component: AdminLayerTemplatesTab },
   { id: 'demo-projects', labelKey: 'adminPageDemoProjectsTab', icon: Clapperboard, component: AdminDemoProjectsTab },
   { id: 'fonts', labelKey: 'adminPageFontsTab', icon: Type, component: AdminFontsTab },

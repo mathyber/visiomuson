@@ -6,6 +6,8 @@ import {
   adminFonts,
   aiEffectGenerations,
   aiEffectsSettings,
+  announcementDismissals,
+  announcements,
   clientErrors,
   crossingPresets,
   globalAiEffects,
@@ -43,11 +45,13 @@ export function deleteUserAccountData(userId: string): void {
     tx.delete(savedAiEffects).where(eq(savedAiEffects.userId, userId)).run();
     tx.delete(userAiCredits).where(eq(userAiCredits.userId, userId)).run();
     tx.delete(aiEffectGenerations).where(eq(aiEffectGenerations.userId, userId)).run();
+    tx.delete(announcementDismissals).where(eq(announcementDismissals.userId, userId)).run();
 
     tx.update(clientErrors).set({ userId: null }).where(eq(clientErrors.userId, userId)).run();
     tx.update(globalAiEffects).set({ createdByUserId: null }).where(eq(globalAiEffects.createdByUserId, userId)).run();
     tx.update(layerTemplates).set({ createdByUserId: null }).where(eq(layerTemplates.createdByUserId, userId)).run();
     tx.update(crossingPresets).set({ createdByUserId: null }).where(eq(crossingPresets.createdByUserId, userId)).run();
+    tx.update(announcements).set({ createdByUserId: null }).where(eq(announcements.createdByUserId, userId)).run();
     tx.update(adminFonts).set({ uploadedByUserId: null }).where(eq(adminFonts.uploadedByUserId, userId)).run();
     tx.update(aiEffectsSettings).set({ updatedByUserId: null }).where(eq(aiEffectsSettings.updatedByUserId, userId)).run();
 

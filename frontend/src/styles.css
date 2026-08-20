@@ -162,6 +162,76 @@ html.landing-scroll #root-layout {
   z-index: 20;
 }
 
+/* ============================================================
+   SITE NOTICES
+   ============================================================ */
+
+.site-notices {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.site-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  animation: toast-in 0.2s ease;
+}
+
+.site-notice--warning {
+  background: color-mix(in srgb, var(--warning) 14%, var(--surface2));
+  border-color: color-mix(in srgb, var(--warning) 45%, var(--border));
+}
+
+.site-notice--critical {
+  background: color-mix(in srgb, var(--danger) 14%, var(--surface2));
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+}
+
+.site-notice-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.site-notice-title {
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.site-notice-message {
+  opacity: 0.85;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.site-notice-close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.site-notice-close:hover:not(:disabled) {
+  background: transparent;
+  color: var(--text);
+}
+
 #app {
   display: flex;
   flex-direction: column;

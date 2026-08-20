@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext.js';
 import { useT, type TranslationKey } from '../i18n/index.js';
 import { useToast } from './Toast.js';
 import TopBar from './TopBar.js';
+import SiteNotices from './SiteNotices.js';
 import AuthModal from './AuthModal.js';
 import { TopBarSlotProvider } from './TopBarSlotContext.js';
 import { RenderStatusProvider } from './RenderStatusContext.js';
@@ -128,6 +129,7 @@ export default function RootLayout() {
             storageUsage={user ? storageUsage : null}
           />
         )}
+        {!hideTopBar && <SiteNotices />}
         <Outlet />
         <span className="site-version-badge" aria-label={`Site version ${SITE_VERSION}`}>
           {SITE_VERSION}

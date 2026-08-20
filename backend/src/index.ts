@@ -121,6 +121,7 @@ await app.register((await import('./feedback/routes.js')).default, { prefix: '/a
 await app.register((await import('./clientErrors/routes.js')).default, { prefix: '/api/client-errors' });
 await app.register((await import('./aiEffects/routes.js')).default, { prefix: '/api/ai-effects' });
 await app.register((await import('./aiStory/routes.js')).default, { prefix: '/api/ai-story' });
+await app.register((await import('./announcements/routes.js')).default, { prefix: '/api/announcements' });
 
 startOperationalAlerts(app.log);
 
