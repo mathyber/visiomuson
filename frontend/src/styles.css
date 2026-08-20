@@ -917,7 +917,7 @@ html.landing-scroll #root-layout {
   height: 100%;
 }
 
-@media (max-width: 500px) {
+html.mobile-view {
   #topbar {
     height: auto !important;
     flex-wrap: wrap;

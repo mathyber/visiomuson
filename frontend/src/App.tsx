@@ -64,6 +64,7 @@ import {
   removeColorFromAllLayers,
 } from './layerColorRemap.js';
 import { readMlVolume, writeMlVolume } from './utils/mlVolumeStorage.js';
+import { isMobileDevice } from './utils/deviceDetect.js';
 
 const HISTORY_MAX = 50;
 const DEFAULT_LIVE_RECORD_FPS: RecordFps = 60;
@@ -128,7 +129,7 @@ export default function App() {
   const [trackName, setTrackName] = useState('');
   const [sourceType, setSourceType] = useState<AudioSourceType>('none');
   const [activeLayerId, setActiveLayerId] = useState<string | null>(null);
-  const isMobileSidebarViewport = typeof window !== 'undefined' && window.matchMedia(MOBILE_SIDEBAR_QUERY).matches;
+  const isMobileSidebarViewport = typeof window !== 'undefined' && (window.matchMedia(MOBILE_SIDEBAR_QUERY).matches || isMobileDevice());
   const sidebarStorageSuffix = isMobileSidebarViewport ? '-mobile' : '';
   const defaultSidebarOpen = !isMobileSidebarViewport;
   const { isOpen: leftSidebarOpen, toggle: toggleLeftSidebar } = usePersistentSidebarState(`sidebar-left${sidebarStorageSuffix}`, defaultSidebarOpen);

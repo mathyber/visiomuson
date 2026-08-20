@@ -12,6 +12,7 @@ import { RenderStatusProvider } from './RenderStatusContext.js';
 import { AiGenerationStatusProvider } from './AiGenerationStatusContext.js';
 import { AiCreditsProvider } from './AiCreditsContext.js';
 import { SITE_VERSION } from '../config/siteMeta.js';
+import { useMobileViewClass } from '../hooks/useMobileViewClass.js';
 
 const SITE_ORIGIN = 'https://visiomuson.com';
 const SITE_TITLE = 'Visiomuson';
@@ -28,6 +29,7 @@ const ROUTE_TITLE_KEYS: Record<string, TranslationKey> = {
 
 export default function RootLayout() {
   const { t } = useT();
+  useMobileViewClass();
   const { showToast } = useToast();
   const { refreshUser, user } = useAuth();
   const location = useLocation();
