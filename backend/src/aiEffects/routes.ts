@@ -12,9 +12,6 @@ import { sanitizeParamSchema, type ParamSchemaOut } from './sanitizeParamSchema.
 import { sanitizePalette } from './sanitizePalette.js';
 import { recordGeneration, recordVerifyOutcome, type GenerationKind, type GenerationOutcome } from './generationLog.js';
 
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-const RATE_LIMIT_MAX = 20;
-const RATE_LIMIT_WINDOW_MS = ONE_DAY_MS;
 const MAX_PROMPT_LENGTH = 500;
 const MAX_PREVIOUS_CODE_LENGTH = 8000;
 // Defense-in-depth only — the frontend already downscales any attached image to a small JPEG
@@ -35,34 +32,6 @@ const MAX_GLOBAL_EFFECT_ICON_LENGTH = 8;
 // frontend/src/visualizer/shared/effects/definitions.ts's EffectCategory union, same as
 // sanitizeParamSchema.ts already does for ParamDef.
 const EFFECT_CATEGORIES = new Set(['spectrum', 'geometry', 'particles', 'light', 'beat', 'perspective', 'overlay']);
-
-// Refine shares the same daily quota as generate — same OpenAI cost, same abuse concern.
-const buckets = new Map<string, { count: number; resetAt: number }>();
-
-function isRateLimited(userId: string): boolean {
-  const now = Date.now();
-  const key = `ai-effects:${userId}`;
-  const existing = buckets.get(key);
-  const bucket = !existing || existing.resetAt <= now
-    ? { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS }
-    : existing;
-
-  if (bucket.count >= RATE_LIMIT_MAX) {
-    buckets.set(key, bucket);
-    return true;
-  }
-
-  bucket.count += 1;
-  buckets.set(key, bucket);
-
-  if (buckets.size > 10_000) {
-    for (const [k, b] of buckets) {
-      if (b.resetAt <= now) buckets.delete(k);
-    }
-  }
-
-  return false;
-}
 
 function stripMarkdownFences(text: string): string {
   const trimmed = text.trim();
@@ -225,14 +194,11 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       if (!image.ok) return reply.status(400).send({ error: image.error });
 
       const userId = request.userId!;
-      if (request.userRole !== 'admin' && isRateLimited(userId)) {
-        reply.header('Retry-After', Math.ceil(RATE_LIMIT_WINDOW_MS / 1000));
-        return reply.status(429).send({ error: 'Too many generation requests. Try again later.' });
-      }
 
-      // Charged before the call is made, same placement/reasoning as the rate limiter above — an
-      // attempt that fails moderation or generation is still real cost. null for admins, who are
-      // unmetered (same exemption as the rate limiter).
+      // Charged before the call is made — an attempt that fails moderation or generation is still
+      // real cost. null for admins, who are unmetered. The credit balance is the only usage gate
+      // on this route: it already blocks a user with none, and shouldn't also cap a user who has
+      // plenty (e.g. an admin-granted bonus balance) below what they're entitled to.
       let creditsRemaining: number | null = null;
       if (request.userRole !== 'admin') {
         const credit = consumeCredit(userId);
@@ -287,10 +253,6 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       if (!image.ok) return reply.status(400).send({ error: image.error });
 
       const userId = request.userId!;
-      if (request.userRole !== 'admin' && isRateLimited(userId)) {
-        reply.header('Retry-After', Math.ceil(RATE_LIMIT_WINDOW_MS / 1000));
-        return reply.status(429).send({ error: 'Too many generation requests. Try again later.' });
-      }
 
       let creditsRemaining: number | null = null;
       if (request.userRole !== 'admin') {
