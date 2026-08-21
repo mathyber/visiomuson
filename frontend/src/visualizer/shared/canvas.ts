@@ -46,5 +46,6 @@ export interface Ctx2D {
   rect(x: number, y: number, w: number, h: number): void;
   clip(): void;
   transform(a: number, b: number, c: number, d: number, e: number, f: number): void;
+  setTransform(a: number, b: number, c: number, d: number, e: number, f: number): void;
   drawImage: any;
 }
