@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Clock, Pencil, Sparkles, Trash2 } from 'lucide-react';
+import { Clock, Copy, Pencil, Sparkles, Trash2 } from 'lucide-react';
 import { api, type SavedAiEffect } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
+import { useAuth } from '../../auth/AuthContext.js';
+import { useToast } from '../../components/Toast.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
@@ -75,6 +77,9 @@ function RenameModal({
  * the visual picker modal, which now only lets you pick/favorite an effect, not manage it. */
 export default function MyAiEffectsTab() {
   const { t } = useT();
+  const { user } = useAuth();
+  const { showToast } = useToast();
+  const isAdmin = user?.role === 'admin';
   const [effects, setEffects] = useState<SavedAiEffect[]>([]);
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
@@ -121,6 +126,15 @@ export default function MyAiEffectsTab() {
     setRenameTarget(null);
   };
 
+  const handleCopyInfo = async (effect: SavedAiEffect) => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(effect, null, 2));
+      showToast(t('myAiEffectCopied'), 'success');
+    } catch {
+      showToast(t('myAiEffectCopyFailed'), 'error');
+    }
+  };
+
   return (
     <TabContentBlock
       label="myAiEffectsTitle"
@@ -159,6 +173,15 @@ export default function MyAiEffectsTab() {
                 <span>{formatDateTime(effect.createdAt)}</span>
               </div>
               <div className="project-card-actions">
+                {isAdmin && (
+                  <button
+                    className="project-card-delete project-card-copy btn-icon"
+                    title={t('myAiEffectCopyTitle')}
+                    onClick={() => void handleCopyInfo(effect)}
+                  >
+                    <Copy size={14} />
+                  </button>
+                )}
                 <button
                   className="project-card-delete project-card-copy btn-icon"
                   title={t('myAiEffectRenameTitle')}
