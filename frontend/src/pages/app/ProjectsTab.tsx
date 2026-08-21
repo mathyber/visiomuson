@@ -76,6 +76,15 @@ export default function ProjectsTab() {
 
   const handleOpen = (id: string) => navigate(`/projects/${id}`);
   const handleNewProject = () => navigate('/projects/new');
+  const handleMiddleMouseDown = (e: React.MouseEvent) => {
+    if (e.button === 1) e.preventDefault();
+  };
+  const handleMiddleClickOpen = (id: string) => (e: React.MouseEvent) => {
+    if (e.button === 1) {
+      e.preventDefault();
+      window.open(`/projects/${id}`, '_blank', 'noopener');
+    }
+  };
 
   const handleDeleteConfirm = async () => {
     if (!deleteTarget) return;
@@ -200,6 +209,8 @@ export default function ProjectsTab() {
               key={p.id}
               className={`project-card${selectionMode && selectedIds.has(p.id) ? ' project-card--selected' : ''}`}
               onClick={() => selectionMode ? toggleItemSelected(p.id) : handleOpen(p.id)}
+              onMouseDown={selectionMode ? undefined : handleMiddleMouseDown}
+              onAuxClick={selectionMode ? undefined : handleMiddleClickOpen(p.id)}
               role="button"
               tabIndex={0}
               onKeyDown={e => e.key === 'Enter' && (selectionMode ? toggleItemSelected(p.id) : handleOpen(p.id))}
