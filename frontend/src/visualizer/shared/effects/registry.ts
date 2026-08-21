@@ -55,6 +55,7 @@ import { flyingCubesEffectDefinition } from './FlyingCubesEffect.js';
 import { hexSpectrumEffectDefinition } from './HexSpectrumEffect.js';
 import { matrixBarsEffectDefinition } from './MatrixBarsEffect.js';
 import { spikeFieldEffectDefinition } from './SpikeFieldEffect.js';
+import { hypnoBurstEffectDefinition } from './HypnoBurstEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -128,6 +129,7 @@ export const EFFECT_REGISTRY = reg({
   hexspectrum: hexSpectrumEffectDefinition,
   matrixbars: matrixBarsEffectDefinition,
   spikefield: spikeFieldEffectDefinition,
+  hypnoburst: hypnoBurstEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
