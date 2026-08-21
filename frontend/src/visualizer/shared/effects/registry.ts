@@ -53,6 +53,7 @@ import { coronaPulseEffectDefinition } from './CoronaPulseEffect.js';
 import { edgePulseEffectDefinition } from './EdgePulseEffect.js';
 import { flyingCubesEffectDefinition } from './FlyingCubesEffect.js';
 import { hexSpectrumEffectDefinition } from './HexSpectrumEffect.js';
+import { matrixBarsEffectDefinition } from './MatrixBarsEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -124,6 +125,7 @@ export const EFFECT_REGISTRY = reg({
   edgepulse: edgePulseEffectDefinition,
   flyingcubes: flyingCubesEffectDefinition,
   hexspectrum: hexSpectrumEffectDefinition,
+  matrixbars: matrixBarsEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
