@@ -143,11 +143,6 @@ export interface PickerTab<T extends string> {
   key: string;
   label: string;
   items: T[];
-  /** Admin-only items within this tab — rendered as a small non-virtualized strip above the main
-   * grid (these lists are always small/curated, so virtualizing them isn't worth losing the
-   * "Admin" section-title separator a uniform virtualized grid can't express inline). */
-  secondaryItems?: T[];
-  secondaryLabel?: string;
   /** Shown instead of the grid when `items` is empty. */
   emptyState?: ReactNode;
 }
@@ -293,7 +288,6 @@ export default function VisualPickerModal<T extends string>({
     const out: T[] = [];
     for (const tab of tabs) {
       for (const item of tab.items) if (!seen.has(item)) { seen.add(item); out.push(item); }
-      for (const item of tab.secondaryItems ?? []) if (!seen.has(item)) { seen.add(item); out.push(item); }
     }
     return out;
   }, [tabs]);
@@ -383,14 +377,6 @@ export default function VisualPickerModal<T extends string>({
             </div>
             {activeTab && (
               <div className="effect-picker-tab-panel" role="tabpanel">
-                {activeTab.secondaryItems && activeTab.secondaryItems.length > 0 && (
-                  <div className="effect-picker-secondary">
-                    <div className="effect-picker-section-title">{activeTab.secondaryLabel ?? 'Admin'}</div>
-                    <div className="effect-picker-grid effect-picker-grid--secondary">
-                      {activeTab.secondaryItems.map((item, i) => renderCard(item, i))}
-                    </div>
-                  </div>
-                )}
                 {activeTab.items.length === 0 ? (
                   <div className="effect-picker-empty">{activeTab.emptyState}</div>
                 ) : (

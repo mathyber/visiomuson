@@ -42,6 +42,10 @@ const THREE_D_CATEGORY_KEY = '__threeDLayer';
 // Sorted first in the tab order below — a user's own saved AI effects (see CLAUDE.md) are
 // personal/dynamic data, not part of any static EffectCategory.
 const SAVED_CATEGORY_KEY = '__savedAiEffects';
+// Admin-only effects (debug/parked, see EffectDefinition.adminOnly) get their own tab instead of
+// being scattered across every category tab they'd otherwise belong to — only admins ever see
+// this tab (getEffectNamesForRole already strips adminOnly names for everyone else).
+const ADMIN_EFFECTS_CATEGORY_KEY = '__adminEffects';
 
 // FavoriteKind and AddVisualKey's prefix use the exact same 5 strings by design (see
 // backend/src/db/schema.ts's favoriteEffects.kind enum) — no translation table needed.
@@ -249,12 +253,18 @@ export default function AddVisualLayerModal({
       label: t('pickerCategorySpectrum'),
       items: spectrumStyleList.map((style) => spectrumVisualKey(style)),
     });
+    // Independent of category — an adminOnly effect with no category at all (e.g. testeffect,
+    // audiofields, renderdiagnostics) must still land in the admin tab, not silently vanish from
+    // the per-category loop below.
+    const adminEffects = effectNames
+      .filter((name) => effectLayerPreviewData[name]?.adminOnly)
+      .map((name) => effectVisualKey(name));
     for (const category of EFFECT_CATEGORY_ORDER) {
       const primary: AddVisualKey[] = [];
-      const secondary: AddVisualKey[] = [];
       for (const name of effectNames) {
+        if (effectLayerPreviewData[name]?.adminOnly) continue;
         if (getEffectCategory(name) !== category) continue;
-        (effectLayerPreviewData[name]?.adminOnly ? secondary : primary).push(effectVisualKey(name));
+        primary.push(effectVisualKey(name));
       }
       // Global (admin-authored) AI effects stay blended into their declared category, same as a
       // hand-written effect of that category — only the card rendering (badge/static thumbnail)
@@ -262,13 +272,11 @@ export default function AddVisualLayerModal({
       for (const e of globalEffects) {
         if (e.category === category) primary.push(globalEffectVisualKey(e.id));
       }
-      if (primary.length === 0 && secondary.length === 0) continue;
+      if (primary.length === 0) continue;
       list.push({
         key: category,
         label: EFFECT_CATEGORY_LABELS[category][lang],
         items: primary,
-        secondaryItems: secondary,
-        secondaryLabel: t('pickerAdminEffectsSection'),
       });
     }
     list.push({
@@ -276,6 +284,15 @@ export default function AddVisualLayerModal({
       label: t('pickerCategory3d'),
       items: threeDEffectNames.map((name) => threeDVisualKey(name)),
     });
+    // Own tab regardless of each effect's category — only non-empty (and thus only present at
+    // all) for admins, since effectNames already excludes adminOnly names for everyone else.
+    if (adminEffects.length > 0) {
+      list.push({
+        key: ADMIN_EFFECTS_CATEGORY_KEY,
+        label: t('pickerAdminEffectsSection'),
+        items: adminEffects,
+      });
+    }
     return list;
   }, [favoriteItems, favoritesLoaded, aiEffectsEnabled, savedEffects, spectrumStyleList, effectNames, effectLayerPreviewData, globalEffects, lang, t]);
 
