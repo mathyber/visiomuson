@@ -104,9 +104,16 @@ export class SnowEffect extends BaseEffect {
       if (this.lastW > 0 && this.lastH > 0 && this.flakes.length > 0) {
         const sx = width / this.lastW;
         const sy = height / this.lastH;
+        // Radius is authored relative to minDim/1080 (see advanceState) — rescale existing
+        // flakes by the same ratio the reference scale moved by, same as x/y above. Without this,
+        // resizing only re-clamps `r` into the new [rMin, rMax] window (see advanceState's per-
+        // frame clamp), which snaps big flakes to the new ceiling and leaves mid-size ones at
+        // their old absolute px size instead of shrinking/growing them proportionally.
+        const rScale = Math.min(width, height) / Math.min(this.lastW, this.lastH);
         for (const f of this.flakes) {
           f.x *= sx;
           f.y *= sy;
+          f.r *= rScale;
         }
       }
       this.lastW = width;

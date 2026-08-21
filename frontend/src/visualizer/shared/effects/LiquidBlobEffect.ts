@@ -265,12 +265,16 @@ export class LiquidBlobEffect extends BaseEffect {
     const sizeMul = 1 + energy * p.audioSizeBoost + this.pulse * p.pulseStrength;
     const extentMult = FIELD_EXTENT_MULT * p.mergeSoftness;
     const fallback = '#7fd6c8';
+    // BASE_BLOB_R is documented as "1080p units" but step()'s heightScale (used for motion) never
+    // reached here — resolve it again and apply it to the radius so blob size actually matches
+    // that documented reference instead of staying a flat 26px at any resolution.
+    const resScale = Math.min(width, height) / 1080;
 
     fctx.clearRect(0, 0, fw, fh);
     fctx.globalCompositeOperation = 'lighter';
 
     for (const b of this.blobs) {
-      const displayR = BASE_BLOB_R * p.blobSize * b.sizeT * (1 + Math.sin(b.breathePhase) * BREATHE_AMOUNT) * sizeMul;
+      const displayR = BASE_BLOB_R * resScale * p.blobSize * b.sizeT * (1 + Math.sin(b.breathePhase) * BREATHE_AMOUNT) * sizeMul;
       const gx = b.x * scaleX, gy = b.y * scaleY;
       const gr = Math.max(0.6, displayR * ((scaleX + scaleY) / 2) * extentMult);
       if (gr < 0.6) continue;

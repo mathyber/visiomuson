@@ -43,6 +43,10 @@ export class Spectrum3DBars extends BaseSpectrumRenderer {
     const lightenAmt = 0.22 * brightness;
 
     const slotWidth = width / columnCount;
+    // depth is authored as "px @1080p" while colWidth/slotWidth scale with the canvas — without
+    // this, the isometric bevel stays a fixed pixel size while the columns it's drawn on shrink
+    // at low resolution, so the bevel reads as proportionally much deeper at 360p than at 1080p.
+    const depthScaled = depth * (Math.min(width, height) / 1080);
 
     for (let i = 0; i < columnCount; i++) {
       const rWidth = pseudoRandom(i * 12.9898 + 1);
@@ -85,8 +89,8 @@ export class Spectrum3DBars extends BaseSpectrumRenderer {
         ctx.fillStyle = topColor;
         ctx.beginPath();
         ctx.moveTo(x, y);
-        ctx.lineTo(x + depth, y - depth);
-        ctx.lineTo(x + colWidth + depth, y - depth);
+        ctx.lineTo(x + depthScaled, y - depthScaled);
+        ctx.lineTo(x + colWidth + depthScaled, y - depthScaled);
         ctx.lineTo(x + colWidth, y);
         ctx.closePath();
         ctx.fill();
@@ -95,8 +99,8 @@ export class Spectrum3DBars extends BaseSpectrumRenderer {
         ctx.fillStyle = sideColor;
         ctx.beginPath();
         ctx.moveTo(x + colWidth, y);
-        ctx.lineTo(x + colWidth + depth, y - depth);
-        ctx.lineTo(x + colWidth + depth, y - depth + colHeight);
+        ctx.lineTo(x + colWidth + depthScaled, y - depthScaled);
+        ctx.lineTo(x + colWidth + depthScaled, y - depthScaled + colHeight);
         ctx.lineTo(x + colWidth, y + colHeight);
         ctx.closePath();
         ctx.fill();
@@ -173,7 +177,7 @@ export const spectrum3DBarsDefinition = {
     },
     depth: {
       type: 'number',
-      label: { en: 'Depth', ru: 'Глубина' },
+      label: { en: 'Depth (px @1080h)', ru: 'Глубина (px @1080h)' },
       default: DEFAULT_DEPTH,
       min: 0,
       max: 30,

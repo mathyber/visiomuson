@@ -26,11 +26,17 @@ export class SpectrumBars extends BaseSpectrumRenderer {
     const sourceData = data.octaveBands;
 
     const { active: crossingActive } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
-    const barCount = Math.max(10, Math.min(512, Math.round(width / barDensity)));
+    // barDensity/cornerRadius are authored as "px @1080p" — without resScale, barCount adapts to
+    // keep each bar's ABSOLUTE pixel width near barDensity regardless of resolution, which means
+    // its width RELATIVE to the frame (and thus how many bars visibly fit) shrinks at 4K and
+    // grows at 360p for the same density setting.
+    const resScale = Math.min(width, height) / 1080;
+    const barCount = Math.max(10, Math.min(512, Math.round(width / (barDensity * resScale))));
     const brightness = crossingActive ? 1.4 : 1.0;
     const totalWidth = width / barCount;
     const barWidth = totalWidth * (1 - BAR_GAP_RATIO);
     const gap = totalWidth * BAR_GAP_RATIO;
+    const cornerRadiusScaled = cornerRadius * resScale;
 
     for (let i = 0; i < barCount; i++) {
       const freqPos = (i / barCount) * sourceData.length;
@@ -56,14 +62,14 @@ export class SpectrumBars extends BaseSpectrumRenderer {
         gradientUp.addColorStop(0.5, this.interpolateColor(palette, 0.5));
         gradientUp.addColorStop(1, this.interpolateColor(palette, 1));
         ctx.fillStyle = gradientUp;
-        this.roundedRect(ctx, x, centerY - barHeight, barWidth, barHeight, cornerRadius);
+        this.roundedRect(ctx, x, centerY - barHeight, barWidth, barHeight, cornerRadiusScaled);
         ctx.fill();
         const gradientDown = ctx.createLinearGradient(x, centerY, x, centerY + barHeight);
         gradientDown.addColorStop(0, this.interpolateColor(palette, 0));
         gradientDown.addColorStop(0.5, this.interpolateColor(palette, 0.5));
         gradientDown.addColorStop(1, this.interpolateColor(palette, 1));
         ctx.fillStyle = gradientDown;
-        this.roundedRectBottom(ctx, x, centerY, barWidth, barHeight, cornerRadius);
+        this.roundedRectBottom(ctx, x, centerY, barWidth, barHeight, cornerRadiusScaled);
         ctx.fill();
       } else {
         const barHeight = value * height * 0.9 * amplitudeScale;
@@ -73,7 +79,7 @@ export class SpectrumBars extends BaseSpectrumRenderer {
         gradient.addColorStop(0.5, this.interpolateColor(palette, 0.5));
         gradient.addColorStop(1, this.interpolateColor(palette, 1));
         ctx.fillStyle = gradient;
-        this.roundedRect(ctx, x, y, barWidth, barHeight, cornerRadius);
+        this.roundedRect(ctx, x, y, barWidth, barHeight, cornerRadiusScaled);
         ctx.fill();
       }
     }
@@ -158,7 +164,7 @@ export const spectrumBarsDefinition = {
     },
     cornerRadius: {
       type: 'number',
-      label: { en: 'Corner radius', ru: 'Скругление' },
+      label: { en: 'Corner radius (px @1080h)', ru: 'Скругление (px @1080h)' },
       default: 3,
       min: 0,
       max: 20,

@@ -35,6 +35,8 @@ export class AuroraBloom extends BaseEffect {
   private ribbonsReady = false;
   private texturesReady = false;
   private lastPaletteKey = '';
+  private lastW = 0;
+  private lastH = 0;
   /** LCG state; seeded in `reseedFromLayerKey` (per-layer) or left default for unused singletons. */
   private rng = 0x9e3779b9;
 
@@ -94,7 +96,29 @@ export class AuroraBloom extends BaseEffect {
   }
 
   private ensureRibbons(width: number, height: number, palette: string[]): void {
-    if (!this.ribbonsReady) this.initRibbons(width, height, palette);
+    if (!this.ribbonsReady) {
+      this.initRibbons(width, height, palette);
+      this.lastW = width;
+      this.lastH = height;
+      return;
+    }
+    // baseRadius/thickness/wobble are sized once, in px, against minDim at whatever resolution
+    // the ribbons happened to first spawn at — never revisited since. Without this, switching the
+    // canvas to a different resolution left the ribbons' geometry stuck at their original px
+    // size while everything else in draw() (bloom, sparks, vignette) recomputes fresh from the
+    // CURRENT minDim every frame, so the ribbons alone drift out of proportion with the frame.
+    // Rescale by the minDim ratio instead of re-rolling from scratch, so angle/phase/speed
+    // (ongoing audio-driven animation state) aren't perturbed by a resolution change.
+    if (this.lastW > 0 && this.lastH > 0 && (this.lastW !== width || this.lastH !== height)) {
+      const rScale = Math.min(width, height) / Math.min(this.lastW, this.lastH);
+      for (const r of this.ribbons) {
+        r.baseRadius *= rScale;
+        r.thickness *= rScale;
+        r.wobble *= rScale;
+      }
+    }
+    this.lastW = width;
+    this.lastH = height;
   }
 
   private ensureTextures(palette: string[]): void {
@@ -174,6 +198,8 @@ export class AuroraBloom extends BaseEffect {
       ribbons: this.ribbons.map(r => ({ ...r })),
       sparks: this.sparks.map(s => ({ ...s })),
       rng: this.rng,
+      lastW: this.lastW,
+      lastH: this.lastH,
     };
   }
 
@@ -184,6 +210,8 @@ export class AuroraBloom extends BaseEffect {
       this.ribbons = incomingRibbons.map(r => ({ ...r }));
       this.ribbonsReady = true;
     }
+    if (typeof state.lastW === 'number') this.lastW = state.lastW;
+    if (typeof state.lastH === 'number') this.lastH = state.lastH;
     if (incomingSparks && incomingSparks.length > 0) {
       this.sparks = incomingSparks.map(s => ({ ...s }));
     }

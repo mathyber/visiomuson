@@ -63,6 +63,17 @@ export class CustomizableSpectrum extends BaseSpectrumRenderer {
     const dotSize      = typeof params.dotSize     === 'number'  ? params.dotSize     : 6;
     const beatReact    = typeof params.beatReact   === 'number'  ? params.beatReact   : 0.15;
 
+    // barGap/cornerRadius/lineWidth/dotSize are authored as "px @1080p". barCount (N) is a fixed
+    // count the user sets directly (unlike SpectrumBars, it doesn't adapt to width), so an
+    // unscaled fixed-px gap eats a wildly different fraction of the frame at 360p vs 1080p — and
+    // the corner radius, sized against a bar width that itself shrank because of that same gap
+    // issue, compounds the effect.
+    const resScale = Math.min(width, height) / 1080;
+    const barGapScaled = barGap * resScale;
+    const cornerRadiusScaled = cornerRadius * resScale;
+    const lineWidthScaled = lineWidth * resScale;
+    const dotSizeScaled = dotSize * resScale;
+
     const spectrum = data.octaveBands;
     // sampleSpectrum интерполирует по t ∈ [0,1], поэтому N = barCount для всех режимов
     const N = barCount;
@@ -136,7 +147,7 @@ export class CustomizableSpectrum extends BaseSpectrumRenderer {
 
     // glow
     if (glowStrength > 0) {
-      ctx.shadowBlur = glowStrength * 24;
+      ctx.shadowBlur = glowStrength * 24 * resScale;
       ctx.shadowColor = color1;
     } else {
       ctx.shadowBlur = 0;
@@ -144,11 +155,11 @@ export class CustomizableSpectrum extends BaseSpectrumRenderer {
 
     // ── draw modes ───────────────────────────────────────────────────────────
     switch (renderMode) {
-      case 'bars':  this._drawBars(ctx, width, height, N, barGap, cornerRadius, mirror, getColor, peakHold, color2); break;
-      case 'line':  this._drawLine(ctx, width, height, N, lineWidth, mirror, color1, color2, gradientAngle, colorMode); break;
+      case 'bars':  this._drawBars(ctx, width, height, N, barGapScaled, cornerRadiusScaled, mirror, getColor, peakHold, color2); break;
+      case 'line':  this._drawLine(ctx, width, height, N, lineWidthScaled, mirror, color1, color2, gradientAngle, colorMode); break;
       case 'fill':  this._drawFill(ctx, width, height, N, fillOpacity, mirror, color1, color2, gradientAngle, colorMode); break;
-      case 'dots':  this._drawDots(ctx, width, height, N, dotSize, mirror, getColor); break;
-      default:      this._drawBars(ctx, width, height, N, barGap, cornerRadius, mirror, getColor, peakHold, color2);
+      case 'dots':  this._drawDots(ctx, width, height, N, dotSizeScaled, mirror, getColor); break;
+      default:      this._drawBars(ctx, width, height, N, barGapScaled, cornerRadiusScaled, mirror, getColor, peakHold, color2);
     }
 
     ctx.shadowBlur = 0;
@@ -414,7 +425,7 @@ export const customizableSpectrumDefinition = {
     },
     barGap: {
       type: 'number',
-      label: { en: 'Gap', ru: 'Отступ' },
+      label: { en: 'Gap (px @1080h)', ru: 'Отступ (px @1080h)' },
       default: 3,
       min: 0,
       max: 24,
@@ -423,7 +434,7 @@ export const customizableSpectrumDefinition = {
     },
     cornerRadius: {
       type: 'number',
-      label: { en: 'Corner Radius', ru: 'Скругление углов' },
+      label: { en: 'Corner Radius (px @1080h)', ru: 'Скругление углов (px @1080h)' },
       default: 4,
       min: 0,
       max: 32,
@@ -449,7 +460,7 @@ export const customizableSpectrumDefinition = {
     // ── line ──────────────────────────────────────────────────────────────
     lineWidth: {
       type: 'number',
-      label: { en: 'Line Width', ru: 'Толщина линии' },
+      label: { en: 'Line Width (px @1080h)', ru: 'Толщина линии (px @1080h)' },
       default: 3,
       min: 1,
       max: 20,
@@ -469,7 +480,7 @@ export const customizableSpectrumDefinition = {
     // ── dots ──────────────────────────────────────────────────────────────
     dotSize: {
       type: 'number',
-      label: { en: 'Dot Size', ru: 'Размер точек' },
+      label: { en: 'Dot Size (px @1080h)', ru: 'Размер точек (px @1080h)' },
       default: 6,
       min: 1,
       max: 32,

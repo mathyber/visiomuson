@@ -67,6 +67,15 @@ export class ColorSmokeEffect extends BaseEffect {
   }
 
   private initParticles(width: number, height: number, palette: string[]): void {
+    // Reset to the seed on every call, not just on an explicit seed change — this is also
+    // re-triggered by ensureParticleLayout() on any ≥5% canvas resize (e.g. the live-preview
+    // buffer settling across a few ResizeObserver callbacks while the container layout
+    // converges). Without the reset, that resize-triggered call reused whatever `rng` state was
+    // left over from prior rand() draws (init + turbulence), so the resulting particle layout
+    // depended on real-time resize/frame timing instead of purely on the seed — same seed, but a
+    // different glint pattern on every run at any resolution that actually goes through such a
+    // mid-layout resize.
+    this.rng = this.seed;
     const colorCount = Math.max(1, palette.length);
     const scale = Math.min(width, height) / 1080;
     this.particles = Array.from({ length: 18 }).map(() => ({
