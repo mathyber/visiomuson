@@ -164,7 +164,7 @@ export const tunnelRibbonsEffectDefinition = {
   ctor: TunnelRibbons,
   icon: '⊞',
   label: { en: 'Spline Flow', ru: 'Сплайн-поток' },
-  category: 'geometry',
+  category: 'perspective',
   fullscreen: true,
   audioBias: { bassBoost: 0.8, trebleBoost: 0.9, speed: 0.8 },
   stateful: true,

@@ -312,7 +312,7 @@ export const lightningEffectDefinition = {
   ctor: LightningEffect,
   icon: '⚡',
   label: { en: 'Lightning', ru: 'Молния' },
-  category: 'particles',
+  category: 'weather',
   fullscreen: true,
   audioBias: { bassBoost: 0.5, trebleBoost: 1.5, speed: 1.0 },
   stateful: true,

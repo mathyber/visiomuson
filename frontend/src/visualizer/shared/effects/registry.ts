@@ -139,16 +139,16 @@ export function getEffectNamesForRole(role: 'user' | 'admin' | null | undefined)
 
 /** Display order for category sections in the effect picker. */
 export const EFFECT_CATEGORY_ORDER: EffectCategory[] = [
-  'spectrum', 'geometry', 'particles', 'light', 'beat', 'perspective', 'overlay',
+  'particles', 'weather', 'geometry', 'perspective', 'light', 'beat', 'overlay',
 ];
 
 export const EFFECT_CATEGORY_LABELS: Record<EffectCategory, L10n> = {
-  spectrum: { en: 'Spectrum & Waveform', ru: 'Спектр и форма волны' },
-  geometry: { en: 'Geometry & Patterns', ru: 'Геометрия и паттерны' },
-  particles: { en: 'Particles & Weather', ru: 'Частицы и погода' },
+  particles: { en: 'Particles', ru: 'Частицы' },
+  weather: { en: 'Weather & Elements', ru: 'Погода и стихии' },
+  geometry: { en: 'Abstract Geometry', ru: 'Абстрактная геометрия' },
+  perspective: { en: 'Tunnels & Perspective', ru: 'Туннели и перспектива' },
   light: { en: 'Light & Lasers', ru: 'Свет и лазеры' },
   beat: { en: 'Beat Flashes', ru: 'Бит-вспышки' },
-  perspective: { en: 'Perspective', ru: 'Перспектива' },
   overlay: { en: 'Overlays', ru: 'Оверлеи' },
 };
 

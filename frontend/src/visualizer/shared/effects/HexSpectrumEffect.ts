@@ -111,7 +111,7 @@ export const hexSpectrumEffectDefinition = {
   ctor: HexSpectrumEffect,
   icon: '⬡',
   label: { en: 'Hex Spectrum', ru: 'Гекс-спектр' },
-  category: 'spectrum',
+  category: 'geometry',
   fullscreen: true,
   usesSpectrum: true,
   audioBias: { bassBoost: 1.1, trebleBoost: 1.1, speed: 1.0 },

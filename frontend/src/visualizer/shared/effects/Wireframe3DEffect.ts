@@ -294,7 +294,7 @@ export const wireframe3DEffectDefinition = {
   ctor: Wireframe3DEffect,
   icon: '⏣',
   label: { en: 'Wireframe 3D', ru: 'Каркас 3D' },
-  category: 'geometry',
+  category: 'perspective',
   audioBias: { bassBoost: 1.0, trebleBoost: 0.8, speed: 1.0 },
   stateful: true,
   params: {

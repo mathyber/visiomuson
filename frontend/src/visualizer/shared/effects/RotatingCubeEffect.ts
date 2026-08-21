@@ -240,7 +240,7 @@ export const rotatingCubeEffectDefinition = {
   ctor: RotatingCubeEffect,
   icon: '⬡',
   label: { en: 'Rotating Cube', ru: 'Вращающийся куб' },
-  category: 'geometry',
+  category: 'perspective',
   audioBias: { bassBoost: 1.2, trebleBoost: 0.4, speed: 1.0 },
   params: {
     rotationSpeed: {

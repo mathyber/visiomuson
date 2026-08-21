@@ -287,7 +287,7 @@ export const snowEffectDefinition = {
   ctor: SnowEffect,
   icon: '❄',
   label: { en: 'Snow', ru: 'Снег' },
-  category: 'particles',
+  category: 'weather',
   fullscreen: true,
   audioBias: { bassBoost: 0.85, trebleBoost: 1.15, speed: 0.95 },
   stateful: true,

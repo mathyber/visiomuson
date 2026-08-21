@@ -288,7 +288,7 @@ export const rainEffectDefinition = {
   ctor: RainEffect,
   icon: '🌧',
   label: { en: 'Rain', ru: 'Дождь' },
-  category: 'particles',
+  category: 'weather',
   fullscreen: true,
   audioBias: { bassBoost: 0.9, trebleBoost: 1.2, speed: 1.05 },
   stateful: true,
