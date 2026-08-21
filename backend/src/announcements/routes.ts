@@ -11,6 +11,8 @@ const SEVERITIES: Severity[] = ['info', 'warning', 'critical'];
 interface CreateBody {
   title?: string;
   message?: string;
+  titleRu?: string;
+  messageRu?: string;
   severity?: string;
   active?: boolean;
 }
@@ -18,6 +20,8 @@ interface CreateBody {
 interface UpdateBody {
   title?: string;
   message?: string;
+  titleRu?: string;
+  messageRu?: string;
   severity?: string;
   active?: boolean;
 }
@@ -29,6 +33,8 @@ function toDto(row: AnnouncementRow) {
     id: row.id,
     title: row.title,
     message: row.message,
+    titleRu: row.titleRu ?? '',
+    messageRu: row.messageRu ?? '',
     severity: row.severity,
     active: row.active,
     createdAt: row.createdAt,
@@ -114,6 +120,8 @@ export default async function announcementsRoutes(app: FastifyInstance): Promise
           id,
           title: normalizeTitle(request.body?.title),
           message,
+          titleRu: normalizeTitle(request.body?.titleRu),
+          messageRu: (request.body?.messageRu ?? '').trim(),
           severity: normalizeSeverity(request.body?.severity),
           active: request.body?.active !== false,
           createdByUserId: request.userId ?? null,
@@ -134,7 +142,7 @@ export default async function announcementsRoutes(app: FastifyInstance): Promise
       const existing = db.select().from(announcements).where(eq(announcements.id, request.params.id)).get();
       if (!existing) return reply.status(404).send({ error: 'Notice not found' });
 
-      const { title, message, severity, active } = request.body ?? {};
+      const { title, message, titleRu, messageRu, severity, active } = request.body ?? {};
       if (message !== undefined && !message.trim()) {
         return reply.status(400).send({ error: 'message cannot be empty' });
       }
@@ -143,6 +151,8 @@ export default async function announcementsRoutes(app: FastifyInstance): Promise
         .set({
           ...(title !== undefined ? { title: normalizeTitle(title) } : {}),
           ...(message !== undefined ? { message: message.trim() } : {}),
+          ...(titleRu !== undefined ? { titleRu: normalizeTitle(titleRu) } : {}),
+          ...(messageRu !== undefined ? { messageRu: messageRu.trim() } : {}),
           ...(severity !== undefined ? { severity: normalizeSeverity(severity, existing.severity as Severity) } : {}),
           ...(active !== undefined ? { active } : {}),
           updatedAt: Date.now(),

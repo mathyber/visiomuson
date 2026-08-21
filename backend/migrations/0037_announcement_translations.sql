@@ -1,0 +1,2 @@
+ALTER TABLE announcements ADD COLUMN IF NOT EXISTS title_ru TEXT;
+ALTER TABLE announcements ADD COLUMN IF NOT EXISTS message_ru TEXT;

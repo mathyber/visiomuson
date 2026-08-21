@@ -2,6 +2,15 @@ import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { api, type SiteNotice } from '../api/client.js';
 import { useAuth } from '../auth/AuthContext.js';
+import { useT } from '../i18n/index.js';
+
+function localizedTitle(notice: SiteNotice, lang: string): string {
+  return lang === 'ru' && notice.titleRu.trim() ? notice.titleRu : notice.title;
+}
+
+function localizedMessage(notice: SiteNotice, lang: string): string {
+  return lang === 'ru' && notice.messageRu.trim() ? notice.messageRu : notice.message;
+}
 
 const DISMISSED_STORAGE_KEY = 'ml_dismissed_notices';
 
@@ -27,6 +36,7 @@ function rememberLocallyDismissed(id: string): void {
 
 export default function SiteNotices() {
   const { user } = useAuth();
+  const { lang } = useT();
   const [items, setItems] = useState<SiteNotice[]>([]);
 
   useEffect(() => {
@@ -56,8 +66,8 @@ export default function SiteNotices() {
       {items.map((notice) => (
         <div key={notice.id} className={`site-notice site-notice--${notice.severity}`} role="status">
           <div className="site-notice-body">
-            {notice.title && <div className="site-notice-title">{notice.title}</div>}
-            <div className="site-notice-message">{notice.message}</div>
+            {localizedTitle(notice, lang) && <div className="site-notice-title">{localizedTitle(notice, lang)}</div>}
+            <div className="site-notice-message">{localizedMessage(notice, lang)}</div>
           </div>
           <button
             type="button"

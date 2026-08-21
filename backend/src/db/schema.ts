@@ -256,6 +256,10 @@ export const announcements = sqliteTable('announcements', {
   id: text('id').primaryKey(),
   title: text('title').notNull().default(''),
   message: text('message').notNull(),
+  // Optional RU translation; falls back to title/message when absent or when the viewer's UI
+  // language isn't RU. See frontend/src/components/SiteNotices.tsx for the resolution logic.
+  titleRu: text('title_ru'),
+  messageRu: text('message_ru'),
   severity: text('severity', { enum: ['info', 'warning', 'critical'] }).notNull().default('info'),
   active: integer('active', { mode: 'boolean' }).notNull().default(true),
   createdByUserId: text('created_by_user_id').references(() => users.id),

@@ -16,6 +16,8 @@ function formatDateTime(ts: number): string {
 interface NoticeFormState {
   title: string;
   message: string;
+  titleRu: string;
+  messageRu: string;
   severity: SiteNoticeSeverity;
   active: boolean;
 }
@@ -33,6 +35,8 @@ function EditorModal({
   const [state, setState] = useState<NoticeFormState>({
     title: notice?.title ?? '',
     message: notice?.message ?? '',
+    titleRu: notice?.titleRu ?? '',
+    messageRu: notice?.messageRu ?? '',
     severity: notice?.severity ?? 'info',
     active: notice?.active ?? true,
   });
@@ -71,6 +75,21 @@ function EditorModal({
           placeholder={t('adminAnnouncementsMessageField')}
           value={state.message}
           onChange={(e) => setState((s) => ({ ...s, message: e.target.value }))}
+        />
+        <input
+          type="text"
+          className="topbar-project-name-input"
+          style={{ width: '100%', marginBottom: 8 }}
+          placeholder={t('adminAnnouncementsTitleFieldRu')}
+          value={state.titleRu}
+          onChange={(e) => setState((s) => ({ ...s, titleRu: e.target.value }))}
+        />
+        <textarea
+          className="topbar-project-name-input"
+          style={{ width: '100%', minHeight: 90, marginBottom: 8, resize: 'vertical' }}
+          placeholder={t('adminAnnouncementsMessageFieldRu')}
+          value={state.messageRu}
+          onChange={(e) => setState((s) => ({ ...s, messageRu: e.target.value }))}
         />
         <div className="sb-row" style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
           <select

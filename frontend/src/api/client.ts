@@ -618,12 +618,12 @@ export const api = {
     list: () => request<{ items: SiteNotice[] }>('/api/announcements').then(data => data.items),
     dismiss: (id: string) => request<{ ok: boolean }>(`/api/announcements/${id}/dismiss`, { method: 'POST' }),
     adminList: () => request<{ items: SiteNotice[] }>('/api/announcements/admin').then(data => data.items),
-    create: (payload: { title: string; message: string; severity: SiteNoticeSeverity; active: boolean }) =>
+    create: (payload: { title: string; message: string; titleRu: string; messageRu: string; severity: SiteNoticeSeverity; active: boolean }) =>
       request<SiteNotice>('/api/announcements', {
         method: 'POST',
         body: JSON.stringify(payload),
       }),
-    update: (id: string, payload: Partial<{ title: string; message: string; severity: SiteNoticeSeverity; active: boolean }>) =>
+    update: (id: string, payload: Partial<{ title: string; message: string; titleRu: string; messageRu: string; severity: SiteNoticeSeverity; active: boolean }>) =>
       request<SiteNotice>(`/api/announcements/${id}`, {
         method: 'PATCH',
         body: JSON.stringify(payload),
@@ -1073,6 +1073,8 @@ export interface SiteNotice {
   id: string;
   title: string;
   message: string;
+  titleRu: string;
+  messageRu: string;
   severity: SiteNoticeSeverity;
   active: boolean;
   createdAt: number;
