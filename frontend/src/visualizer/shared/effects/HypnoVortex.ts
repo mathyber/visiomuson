@@ -34,6 +34,7 @@ export class HypnoVortex extends BaseEffect {
     ctx.translate(width / 2, height / 2);
 
     const maxRadius = Math.min(width, height) * 0.45;
+    const resScale = Math.min(width, height) / 1080;
     const numRings = 12;
 
     for (let i = 0; i < numRings; i++) {
@@ -46,8 +47,8 @@ export class HypnoVortex extends BaseEffect {
       const color = palette[i % palette.length] ?? '#ffffff';
 
       ctx.strokeStyle = color;
-      ctx.lineWidth = 3 + data.bass * 9;
-      ctx.shadowBlur = 25;
+      ctx.lineWidth = (3 + data.bass * 9) * resScale;
+      ctx.shadowBlur = 25 * resScale;
       ctx.shadowColor = color;
 
       ctx.beginPath();
@@ -59,7 +60,7 @@ export class HypnoVortex extends BaseEffect {
 
         // деформация волной
         const waveIndex = Math.floor((angle / (Math.PI * 2)) * waveformLen) % waveformLen;
-        const wave = (data.waveform[waveIndex] || 0) * 28 * (1 + data.treble * 1.5);
+        const wave = (data.waveform[waveIndex] || 0) * 28 * resScale * (1 + data.treble * 1.5);
 
         const dist = radius + wave * Math.sin(angle * 7 + this.rotation * 2.5);
 
@@ -77,7 +78,7 @@ export class HypnoVortex extends BaseEffect {
     const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, maxRadius * 0.25);
     grad.addColorStop(0, palette[0] ?? '#ffffff');
     grad.addColorStop(1, 'transparent');
-    ctx.shadowBlur = 60;
+    ctx.shadowBlur = 60 * resScale;
     ctx.shadowColor = palette[0] ?? '#ffffff';
     ctx.fillStyle = grad;
     ctx.beginPath();

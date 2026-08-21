@@ -57,6 +57,7 @@ export class NeonOrbitalEffect extends BaseEffect {
     const cx = width / 2;
     const cy = height / 2;
     const baseSize = Math.min(width, height);
+    const resScale = baseSize / 1080;
 
     // How "flat" the ellipses are — 0.3 ≈ viewing the disc at ~17° from edge-on
     const perspective = 0.30 + Math.sin(this.phase * 0.07) * 0.03;
@@ -94,8 +95,8 @@ export class NeonOrbitalEffect extends BaseEffect {
       const color = palette[i % palette.length] ?? '#00ff88';
 
       // Line weight: inner rings bolder
-      const baseWeight = 1.5 + (1 - t) * 2.5;
-      const lineWeight = baseWeight + this.beatFlash * 2.5 + data.bass * 2.5;
+      const baseWeight = (1.5 + (1 - t) * 2.5) * resScale;
+      const lineWeight = baseWeight + (this.beatFlash * 2.5 + data.bass * 2.5) * resScale;
 
       // Alpha: inner rings more opaque
       const alpha = 0.5 + (1 - t) * 0.5;
@@ -114,7 +115,7 @@ export class NeonOrbitalEffect extends BaseEffect {
       // ── Glow pass (medium halo) ──────────────────────────────────────
       ctx.globalAlpha = alpha * 0.55;
       ctx.lineWidth = lineWeight * 1.8;
-      ctx.shadowBlur = 22 + this.beatFlash * 28 + data.bass * 18;
+      ctx.shadowBlur = (22 + this.beatFlash * 28 + data.bass * 18) * resScale;
       ctx.shadowColor = color;
       ctx.beginPath();
       ctx.ellipse(xDrift, yStagger, rxf, ryf, 0, 0, Math.PI * 2);
@@ -124,7 +125,7 @@ export class NeonOrbitalEffect extends BaseEffect {
       ctx.globalAlpha = alpha * 0.9 + this.beatFlash * 0.1;
       ctx.lineWidth = Math.max(0.8, lineWeight * 0.45);
       ctx.strokeStyle = blendToWhite(color, 0.55 + this.beatFlash * 0.3);
-      ctx.shadowBlur = 8;
+      ctx.shadowBlur = 8 * resScale;
       ctx.beginPath();
       ctx.ellipse(xDrift, yStagger, rxf, ryf, 0, 0, Math.PI * 2);
       ctx.stroke();
@@ -144,7 +145,7 @@ export class NeonOrbitalEffect extends BaseEffect {
       ctx.globalAlpha = alpha * 0.35;
       ctx.strokeStyle = color;
       ctx.lineWidth = lineWeight * 5;
-      ctx.shadowBlur = 35 + data.energy * 30;
+      ctx.shadowBlur = (35 + data.energy * 30) * resScale;
       ctx.shadowColor = color;
       ctx.beginPath();
       ctx.ellipse(xDrift, yStagger, rxf, ryf, 0, spotAngle - halfSpan, spotAngle + halfSpan);
@@ -154,7 +155,7 @@ export class NeonOrbitalEffect extends BaseEffect {
       ctx.globalAlpha = alpha * 0.95 + this.beatFlash * 0.05;
       ctx.strokeStyle = spotWhite;
       ctx.lineWidth = Math.max(1.5, lineWeight * 0.9);
-      ctx.shadowBlur = 18 + data.energy * 20;
+      ctx.shadowBlur = (18 + data.energy * 20) * resScale;
       ctx.shadowColor = spotWhite;
       ctx.beginPath();
       ctx.ellipse(xDrift, yStagger, rxf, ryf, 0, spotAngle - halfSpan * 0.5, spotAngle + halfSpan * 0.5);

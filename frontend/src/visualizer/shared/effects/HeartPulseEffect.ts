@@ -217,7 +217,11 @@ export class HeartPulseEffect extends BaseEffect {
       typeof params.beatStrength === 'number' ? params.beatStrength : 1;
 
     const minDim = Math.min(width, height);
-    const baseSize = Math.max(minSize, minDim * 0.16);
+    const resScale = minDim / 1080;
+    // minSize is authored as "px @1080p" (like the lineWidth/glow terms below) — without scaling
+    // it, the floor stays fixed in absolute pixels while minDim*0.16 shrinks at low resolutions,
+    // so the floor takes over and the heart reads proportionally larger at 360p than at 1080p.
+    const baseSize = Math.max(minSize * resScale, minDim * 0.16);
 
     const dt = Math.max(1 / 240, Math.min(0.1, data.deltaTime || 1 / 30));
     this.clockSec += dt;
@@ -269,14 +273,14 @@ export class HeartPulseEffect extends BaseEffect {
     this.drawHeartSpectrumRays(ctx, data, cx, cy, size, palette, heartDrive, spectrumMass);
 
     const mainColor = palette[0] ?? '#ff3b5c';
-    const coreLineWidth = lineWidth * (1 + heartDrive * 0.25);
+    const coreLineWidth = lineWidth * resScale * (1 + heartDrive * 0.25);
 
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
     if (glowIntensity > 0) {
-      const glow = (10 + size * 0.15 + heartDrive * 28 + smoothEnergy * 10) * glowIntensity;
+      const glow = (10 * resScale + size * 0.15 + heartDrive * 28 * resScale + smoothEnergy * 10 * resScale) * glowIntensity;
 
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -422,7 +426,7 @@ export const heartPulseDefinition = {
     },
     minSize: {
       type: 'number',
-      label: { en: 'Minimum Size', ru: 'Минимальный размер' },
+      label: { en: 'Minimum Size (px @1080h)', ru: 'Минимальный размер (px @1080h)' },
       default: 100,
       min: 0,
       max: 1000,

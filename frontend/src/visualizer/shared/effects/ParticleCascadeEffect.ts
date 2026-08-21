@@ -80,8 +80,11 @@ export class ParticleCascadeEffect extends BaseEffect {
 
     // Speed/radius scale with audio; hue slowly cycles over elapsed time, walking the palette's
     // own hues around the wheel instead of a made-up rainbow.
-    const maxSpeed = 200 + energy * 400;
-    const maxRadius = 3 + 15 * bass;
+    // resScale keeps px-sized quantities (radius, wobble, speed, line widths) visually consistent
+    // across resolutions — without it the effect looks distant at 4K and oversized at 360p.
+    const resScale = Math.min(width, height) / 1080;
+    const maxSpeed = (200 + energy * 400) * resScale;
+    const maxRadius = (3 + 15 * bass) * resScale;
     const baseHue = (time * 40) % 360;
     const paletteLength = Math.max(1, palette.length);
     const paletteHues = palette.map(hexToHue);
@@ -93,8 +96,8 @@ export class ParticleCascadeEffect extends BaseEffect {
       // organic sin/cos wobble layered on top driven by treble/mid.
       const xBase = t * width;
       const yBase = t * height;
-      const noiseX = Math.sin(time * 2 + i * 12.345) * 30 * treble;
-      const noiseY = Math.cos(time * 2.5 + i * 7.89) * 30 * mid;
+      const noiseX = Math.sin(time * 2 + i * 12.345) * 30 * resScale * treble;
+      const noiseY = Math.cos(time * 2.5 + i * 7.89) * 30 * resScale * mid;
       const x = xBase + noiseX;
       const y = yBase + noiseY;
 
@@ -141,7 +144,7 @@ export class ParticleCascadeEffect extends BaseEffect {
       }
       ctx.closePath();
       ctx.strokeStyle = baseColor;
-      ctx.lineWidth = 1 + bass * 2;
+      ctx.lineWidth = (1 + bass * 2) * resScale;
       ctx.stroke();
     }
 
@@ -160,11 +163,11 @@ export class ParticleCascadeEffect extends BaseEffect {
       arcGlow.addColorStop(1, `hsla(${hue}, 100%, 40%, 0)`);
 
       ctx.strokeStyle = arcGlow;
-      ctx.lineWidth = 3 + 3 * bass;
+      ctx.lineWidth = (3 + 3 * bass) * resScale;
       ctx.beginPath();
       ctx.arc(centerX, centerY, arcRadius, Math.PI * 0.5, Math.PI * 1.5);
       ctx.shadowColor = palette[i % paletteLength] ?? '#ffffff';
-      ctx.shadowBlur = 10 * bass;
+      ctx.shadowBlur = 10 * bass * resScale;
       ctx.stroke();
     }
 

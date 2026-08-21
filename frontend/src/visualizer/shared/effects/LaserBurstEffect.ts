@@ -19,6 +19,7 @@ export class LaserBurstEffect extends BaseEffect {
     const cx = width / 2;
     const cy = height / 2;
     const maxLen = (Math.min(width, height) * 0.9) / 2;
+    const resScale = Math.min(width, height) / 1080;
     const bass = data.bass || 0;
     const paletteLength = Math.max(1, palette.length);
 
@@ -28,7 +29,7 @@ export class LaserBurstEffect extends BaseEffect {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = 2 + lineThickness;
+    ctx.lineWidth = (2 + lineThickness) * resScale;
 
     for (let i = 0; i < laserCount; i++) {
       const angle = (i / laserCount) * Math.PI * 2 + t * 1.5;
@@ -48,7 +49,7 @@ export class LaserBurstEffect extends BaseEffect {
       ctx.lineTo(cx + Math.cos(angle) * length, cy + Math.sin(angle) * length);
       ctx.stroke();
 
-      const glowRadius = 8 + 12 * bass;
+      const glowRadius = (8 + 12 * bass) * resScale;
       const glowAlpha = 0.2 + 0.4 * pulse * Math.abs(Math.sin(t * 20 + i));
       ctx.fillStyle = baseColor;
       ctx.globalAlpha = glowAlpha;
@@ -59,7 +60,7 @@ export class LaserBurstEffect extends BaseEffect {
     }
 
     if (crossingActive) {
-      const flashRadius = 30 + 40 * bass;
+      const flashRadius = (30 + 40 * bass) * resScale;
       const flashAlpha = 0.7 + 0.3 * Math.sin(t * 40);
       const centerGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, flashRadius);
       centerGrad.addColorStop(0, `rgba(255,255,255,${flashAlpha})`);

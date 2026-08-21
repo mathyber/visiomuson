@@ -61,6 +61,10 @@ export class FlyingCubesEffect extends BaseEffect {
   draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[], params: EffectParams = {}): void {
     const lineWidth = typeof params.lineWidth === 'number' ? params.lineWidth : 1;
     const reactivity = typeof params.reactivity === 'number' ? params.reactivity : 1;
+    // The projection maps world-space x/y/size directly to screen pixels (project()'s `scale`
+    // factor is dimensionless), so a fixed world-space radius/size collapses to a tiny cluster
+    // near center at 4K and overflows at 360p unless scaled by resolution here.
+    const resScale = Math.min(width, height) / 1080;
 
     this.elapsedSec += Math.max(1 / 240, Math.min(0.1, data.deltaTime || 1 / 30));
     const time = this.elapsedSec;
@@ -73,7 +77,7 @@ export class FlyingCubesEffect extends BaseEffect {
 
       // Spiral x/y position, modulated by a slow sine wobble.
       const angle = (i / CUBE_COUNT) * Math.PI * 2 + time;
-      const radius = 100 + 50 * Math.sin(time * 2 + i);
+      const radius = (100 + 50 * Math.sin(time * 2 + i)) * resScale;
       const x = Math.cos(angle) * radius;
       const y = Math.sin(angle) * radius * 0.6;
 
@@ -82,7 +86,7 @@ export class FlyingCubesEffect extends BaseEffect {
       // most of a typical track — so cubes swelled once early on and then stopped reacting).
       // `reactivity` scales only the audio-driven swing, same idea as CoronaPulseEffect's param.
       const bassFactor = 0.5 + clamp(data.bass || 0, 0, 1) * 1.5 * reactivity;
-      const size = 30 * bassFactor;
+      const size = 30 * bassFactor * resScale;
 
       // Fade out cubes near the far and near clipping planes.
       let alpha = 1;
@@ -94,7 +98,7 @@ export class FlyingCubesEffect extends BaseEffect {
 
       ctx.save();
       ctx.globalAlpha = alpha;
-      drawCube(ctx, width, height, x, y, z, size, color, lineWidth);
+      drawCube(ctx, width, height, x, y, z, size, color, lineWidth * resScale);
       ctx.restore();
     }
   }

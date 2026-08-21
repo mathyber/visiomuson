@@ -119,6 +119,10 @@ function renderStrike(
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
+  const resScale = Math.min(w, h) / 1080;
+  lineWidth *= resScale;
+  glow *= resScale;
+
   for (const line of lines) {
     if (line.pts.length < 2) continue;
     const wt = line.w;

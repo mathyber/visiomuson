@@ -62,6 +62,7 @@ export class HypnoBurstEffect extends BaseEffect {
     const centerX = width / 2;
     const centerY = height / 2;
     const maxRadius = Math.min(centerX, centerY);
+    const resScale = Math.min(width, height) / 1080;
     const baseHue = (time * 40) % 360;
     const paletteHues = palette.map(hexToHue);
 
@@ -71,7 +72,7 @@ export class HypnoBurstEffect extends BaseEffect {
     const midFactor = data.mid || 0;
     const trebleFactor = data.treble || 0;
 
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.5 * resScale;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
@@ -111,7 +112,7 @@ export class HypnoBurstEffect extends BaseEffect {
 
         for (let p = 0; p < SWIRL_PETALS; p++) {
           const angle = (p / SWIRL_PETALS) * 2 * Math.PI + swirlAngle * 3;
-          const pulse = 4 + 2 * Math.sin(time * 12 + p * 1.5 + s);
+          const pulse = (4 + 2 * Math.sin(time * 12 + p * 1.5 + s)) * resScale;
 
           const x = swirlX + Math.cos(angle) * pulse * (1 + midFactor * 0.8);
           const y = swirlY + Math.sin(angle) * pulse * (1 + midFactor * 0.8);
@@ -120,19 +121,19 @@ export class HypnoBurstEffect extends BaseEffect {
           ctx.fillStyle = `hsl(${hue}, 80%, ${60 + 30 * (data.presence || 0)}%)`;
 
           ctx.beginPath();
-          ctx.ellipse(x, y, 2, 6, angle + time, 0, 2 * Math.PI);
+          ctx.ellipse(x, y, 2 * resScale, 6 * resScale, angle + time, 0, 2 * Math.PI);
           ctx.fill();
         }
       }
 
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3 * resScale;
       for (let i = 0; i < BLOB_COUNT; i++) {
         const angle = (i / BLOB_COUNT) * 2 * Math.PI + time * 0.3;
         const radius = maxRadius * 0.4 * (1 + 0.3 * (data.energySmoothed || 0));
         const x = centerX + Math.cos(angle) * radius;
         const y = centerY + Math.sin(angle) * radius;
 
-        const pathRadius = 20 + 10 * trebleFactor;
+        const pathRadius = (20 + 10 * trebleFactor) * resScale;
         const hue = paletteHueAt(paletteHues, (baseHue + i * 60) / 360);
 
         const gradient = ctx.createRadialGradient(x, y, 0, x, y, pathRadius);

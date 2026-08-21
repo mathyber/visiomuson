@@ -23,6 +23,7 @@ export class RenderDiagnostics extends BaseEffect {
   ): void {
     const pad = Math.round(Math.min(width, height) * 0.02);
     const fontSize = Math.max(9, Math.round(Math.min(width, height) * 0.016));
+    const resScale = Math.min(width, height) / 1080;
     const lineH = Math.round(fontSize * 1.4);
     const left = pad;
     const top = pad;
@@ -36,7 +37,7 @@ export class RenderDiagnostics extends BaseEffect {
 
     // Border
     ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2 * resScale;
     ctx.strokeRect(left, top, boxW, boxH);
 
     // Header
@@ -190,7 +191,7 @@ export class RenderDiagnostics extends BaseEffect {
     ctx.strokeStyle = 'rgba(255,255,255,0.35)';
     ctx.strokeRect(panelX, waveY, panelW, panelH);
     ctx.strokeStyle = palette[1] ?? palette[0] ?? '#ffffff';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2 * resScale;
     ctx.beginPath();
     for (let i = 0; i < wave.length; i++) {
       const x = panelX + (i / (wave.length - 1)) * panelW;

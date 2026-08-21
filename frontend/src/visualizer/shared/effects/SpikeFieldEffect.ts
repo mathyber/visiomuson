@@ -26,6 +26,7 @@ export class SpikeFieldEffect extends BaseEffect {
     const air = data.air || 0;
 
     const baseRadius = Math.min(cellW, cellH) * 0.35;
+    const resScale = Math.min(width, height) / 1080;
     const paletteLength = Math.max(1, palette.length);
 
     ctx.lineCap = 'round';
@@ -52,9 +53,9 @@ export class SpikeFieldEffect extends BaseEffect {
         gradient.addColorStop(0.5, palette[(index + 3) % paletteLength] ?? '#ffffff');
         gradient.addColorStop(1, palette[(index + 6) % paletteLength] ?? '#ffffff');
         ctx.strokeStyle = gradient;
-        ctx.lineWidth = 1.5 + presence * 3;
+        ctx.lineWidth = (1.5 + presence * 3) * resScale;
         ctx.shadowColor = palette[(index + 1) % paletteLength] ?? '#ffffff';
-        ctx.shadowBlur = 5 + air * 15;
+        ctx.shadowBlur = (5 + air * 15) * resScale;
 
         ctx.beginPath();
         const spikes = 8 + Math.floor(energy * 6);

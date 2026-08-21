@@ -261,10 +261,13 @@ export class VisualizerEngine {
   }
 
   private async runPreload(layers: Layer[]): Promise<void> {
-    const lw = 1920;
-    const lh = this.canvas.width > 0
-      ? Math.round(this.canvas.height / (this.canvas.width / lw))
-      : 1080;
+    // Must match drawFrame()'s LW/lh exactly (see its comment) — getOrRenderTextLayer() caches
+    // by layer id with a key that doesn't include width, so a mismatched lw here would make the
+    // first real frame reuse a wrong-sized cached canvas instead of re-rendering it.
+    const qualityPx = this.canvas.width > 0 ? Math.min(this.canvas.width, this.canvas.height) : 1080;
+    const lw = this.cropToDefaultRatio ? Math.round(qualityPx * 16 / 9) : (this.canvas.width || 1920);
+    const lh = this.cropToDefaultRatio ? qualityPx
+      : (this.canvas.width > 0 ? this.canvas.height : 1080);
 
     const tasks: Promise<void>[] = [];
     const textHint = collectLayerText(layers);
@@ -448,14 +451,20 @@ export class VisualizerEngine {
     if (this.realtime && timestamp - this.lastFrameTime < 1000 / 30) return;
     this.lastFrameTime = timestamp;
 
-    // Always render at 1920px logical width — effects keep correct proportions.
-    // Buffer resolution is controlled by previewWidth in handleResize().
-    const LW = 1920;
+    // Authoring resolution tracks the actual preview buffer (`previewWidth` in handleResize()
+    // already caps this.canvas for perf) instead of a fixed 1920px logical width — otherwise
+    // every preview frame composes at 1080p-equivalent and gets stretched up or down to whatever
+    // previewWidth/DPR actually calls for, and any Transform zoom compounds that with a second
+    // stretch. Mirrors OfflineRenderWorker.ts's matching comment. When cropToDefaultRatio is off,
+    // layers compose directly at the preview canvas's own size. When it's on, layers still compose
+    // onto a fixed 16:9 frame (the actual output aspect only crops/zooms into it at the final blit
+    // below), but that frame's resolution now follows the preview canvas's short side instead of
+    // always being 1920x1080.
+    const qualityPx = Math.min(this.canvas.width, this.canvas.height);
+    const LW = this.cropToDefaultRatio ? Math.round(qualityPx * 16 / 9) : this.canvas.width;
     const scale = this.canvas.width / LW;
     const outLh = Math.round(this.canvas.height / scale);
-    // When cropToDefaultRatio is on, layers always compose onto a fixed 16:9 frame —
-    // the actual output aspect only crops/zooms into it at the final blit below.
-    const lh = this.cropToDefaultRatio ? 1080 : outLh;
+    const lh = this.cropToDefaultRatio ? qualityPx : outLh;
 
     // Ensure working canvas exists and matches current logical dimensions.
     // The working canvas accumulates the trail; layers are drawn here WITHOUT
@@ -806,9 +815,10 @@ export class VisualizerEngine {
       }
     }
 
-    // Fallback: render a synthetic static frame. Rendered at the same 1920-wide "authoring"
-    // resolution drawFrame() always uses (see its LW comment) — not the small thumbnail's own
-    // pixel size — so effects with absolute-pixel params (e.g. HeartPulseEffect's `minSize`)
+    // Fallback: render a synthetic static frame. Rendered at a fixed 1920-wide "authoring"
+    // resolution (independent of drawFrame()'s own, now preview-canvas-tracking LW — see its
+    // comment) — not the small thumbnail's own pixel size — so effects with absolute-pixel
+    // params (e.g. HeartPulseEffect's `minSize`)
     // keep the same on-screen proportions as the live preview, then get downscaled at the very
     // end; rendering generators straight at thumbnail size made such params comically oversized.
     // Also runs each layer's real processor chain (resolveProcessorChain + the same

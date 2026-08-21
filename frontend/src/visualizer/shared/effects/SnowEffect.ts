@@ -137,9 +137,13 @@ export class SnowEffect extends BaseEffect {
       typeof params.flakeMaxSize === 'number' && Number.isFinite(params.flakeMaxSize)
         ? clamp(params.flakeMaxSize, rMin + 0.15, FLAKE_R_ABS_MAX)
         : 1.9;
-    const rMax = flakeMaxSize;
+    // flakeMaxSize/rMin are authored as "px radius @1080p" — scale by resolution so flake size
+    // reads the same relative to the frame at 360p and 4K instead of shrinking to dust at 4K.
+    const resScale = Math.min(width, height) / 1080;
+    const rMax = flakeMaxSize * resScale;
+    const rMinScaled = rMin * resScale;
 
-    this.ensureFlakeCount(width, height, flakeCount, rMin, rMax);
+    this.ensureFlakeCount(width, height, flakeCount, rMinScaled, rMax);
     const { active: crossingActive, level: crossingLevel } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
 
     const dt = clamp(typeof data.deltaTime === 'number' ? data.deltaTime : 1 / 60, 0.0005, 0.12);
@@ -167,14 +171,14 @@ export class SnowEffect extends BaseEffect {
     const rng = this.rng.bind(this);
 
     for (const f of this.flakes) {
-      f.r = clamp(f.r, rMin, rMax);
+      f.r = clamp(f.r, rMinScaled, rMax);
       f.wobblePhase += f.wobbleSpeed * frameScale * 0.045;
       const sway = Math.sin(f.wobblePhase) * f.r * 4.2 * wobbleAmt;
       f.x += (windBase * frameScale * 0.018 + sway * frameScale * 0.11) * fallSpeed;
       f.y += f.vy * frameScale * 0.016 * fallSpeed * (height / 540);
 
       if (f.y > height + f.r * 6) {
-        Object.assign(f, spawnFlake(width, height, rng, rMin, rMax));
+        Object.assign(f, spawnFlake(width, height, rng, rMinScaled, rMax));
         f.y = -10 - rng() * 120;
       }
       if (f.x < -f.r * 8) f.x = width + f.r * 4;
@@ -303,7 +307,7 @@ export const snowEffectDefinition = {
     },
     flakeMaxSize: {
       type: 'number',
-      label: { en: 'Max flake size (px radius)', ru: 'Макс. размер хлопьев (радиус, px)' },
+      label: { en: 'Max flake size (px radius @1080h)', ru: 'Макс. размер хлопьев (радиус, px @1080h)' },
       default: 1.9,
       min: 0.55,
       max: 30,

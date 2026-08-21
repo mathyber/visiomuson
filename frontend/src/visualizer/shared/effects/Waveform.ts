@@ -17,7 +17,8 @@ export class Waveform extends BaseEffect {
   ): void {
     const { active: crossingActive } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
     const base = typeof params.lineWidth === 'number' ? params.lineWidth : 3;
-    const lineWidth = crossingActive ? base * (5 / 3) : base;
+    const resScale = Math.min(width, height) / 1080;
+    const lineWidth = (crossingActive ? base * (5 / 3) : base) * resScale;
     const midY = height / 2;
     const amp = height * 0.45;
     const sliceWidth = width / data.waveform.length;

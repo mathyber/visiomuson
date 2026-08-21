@@ -17,6 +17,7 @@ export class NeonGridEffect extends BaseEffect {
   ): void {
     const { active: crossingActive } = resolveCrossings(data, params.crossingSources as number[] | undefined ?? []);
     const cellSize = Math.min(width, height) / 16;
+    const resScale = Math.min(width, height) / 1080;
     const cols = Math.max(1, Math.round(width / cellSize));
     const rows = Math.max(1, Math.round(height / cellSize));
 
@@ -41,7 +42,7 @@ export class NeonGridEffect extends BaseEffect {
         ctx.fillStyle = color;
 
         if (crossingActive) {
-          ctx.shadowBlur = 20 + intensity * 30;
+          ctx.shadowBlur = (20 + intensity * 30) * resScale;
           ctx.shadowColor = color;
         } else {
           ctx.shadowBlur = 0;

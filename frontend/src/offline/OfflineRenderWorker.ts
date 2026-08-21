@@ -470,12 +470,20 @@ function drawWatermark(): void {
 
 function renderScene(data: AudioData, currentTimeSec: number): void {
   if (!ctx) return;
-  const LW = 1920;
+  // Authoring resolution tracks the selected export quality instead of a fixed 1920x1080 —
+  // otherwise every export (720p through 4k alike) composes at 1080p and gets stretched up or
+  // down to the requested size, and any Transform zoom compounds that with a second stretch.
+  // When cropToDefaultRatio is off, layers compose directly at the real output size. When it's
+  // on, layers still compose onto a fixed 16:9 frame (the actual output aspect only crops/zooms
+  // into it at the final blit below), but that frame's resolution now follows the chosen quality
+  // tier's pixel count instead of always being 1920x1080 — `Math.min(width, height)` recovers it
+  // regardless of aspect ratio/orientation, since `buildRenderSize` (useRenderAndRecording.ts)
+  // anchors the tier to whichever of width/height is the short side.
+  const qualityPx = Math.min(width, height);
+  const LW = cropToDefaultRatio ? Math.round(qualityPx * 16 / 9) : width;
   const scale = width / LW;
   const outLh = Math.round(height / scale);
-  // When cropToDefaultRatio is on, layers always compose onto a fixed 16:9 frame —
-  // the actual output aspect only crops/zooms into it at the final blit below.
-  const lh = cropToDefaultRatio ? 1080 : outLh;
+  const lh = cropToDefaultRatio ? qualityPx : outLh;
 
   if (!workingCanvas || workingCanvas.width !== LW || workingCanvas.height !== lh) {
     workingCanvas = new OffscreenCanvas(LW, lh);
@@ -681,9 +689,9 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
   // composited working canvas — mirrors `VisualizerEngine.ts`'s matching comment (migration:
   // project-level processing) for why `transform` is consumed *inside* this chain now instead of
   // combined with the cropToDefaultRatio cover-scale in one blit, and the one disclosed edge-case
-  // difference that causes (offsetY reads relative to the fixed 1080 authoring height instead of
-  // the true export height, only when cropToDefaultRatio is on AND offsetY is nonzero AND the
-  // output aspect differs from 16:9). `bufferA`/`bufferB` are free at this point.
+  // difference that causes (offsetY reads relative to the fixed 16:9 authoring frame's height
+  // instead of the true export height, only when cropToDefaultRatio is on AND offsetY is nonzero
+  // AND the output aspect differs from 16:9). `bufferA`/`bufferB` are free at this point.
   const gcl = globalProcessing.cropLeft ?? 0, gcr = globalProcessing.cropRight ?? 0;
   const gct = globalProcessing.cropTop ?? 0, gcb = globalProcessing.cropBottom ?? 0;
   const globalChain = resolveProcessorChain(globalProcessing.processors);

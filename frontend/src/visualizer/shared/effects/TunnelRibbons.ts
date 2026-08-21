@@ -72,6 +72,7 @@ export class TunnelRibbons extends BaseEffect {
     const origins = buildOrigins(ribbonCount, width, height);
 
     const numPoints = 70; // samples along the bezier path
+    const resScale = Math.min(width, height) / 1080;
 
     for (let i = 0; i < origins.length; i++) {
       const { x: sx, y: sy } = origins[i];
@@ -94,11 +95,11 @@ export class TunnelRibbons extends BaseEffect {
       const [r, g, b] = hexToRgb(colorHex);
 
       const beatBoost = crossingActive ? 1.45 : 1.0;
-      const baseRadius = (30 + avg * 55) * beatBoost;
+      const baseRadius = (30 + avg * 55) * beatBoost * resScale;
 
       if (crossingActive) {
         ctx.shadowColor = colorHex;
-        ctx.shadowBlur  = 18 + avg * 25;
+        ctx.shadowBlur  = (18 + avg * 25) * resScale;
       } else {
         ctx.shadowBlur = 0;
       }

@@ -94,6 +94,7 @@ export class BeatExplosionEffect extends BaseEffect {
     ctx.lineJoin = 'round';
 
     const explosionRadius = lerp(0, Math.min(width, height) * 0.8, progress);
+    const resScale = Math.min(width, height) / 1080;
     const paletteHues = palette.map(hexToHue);
 
     for (let i = 0; i < MAX_PARTICLES; i++) {
@@ -103,7 +104,7 @@ export class BeatExplosionEffect extends BaseEffect {
       const dist = explosionRadius * speed * randSeed(seed + 1);
       const x = baseX + dist * Math.cos(angle);
       const y = baseY + dist * Math.sin(angle);
-      const size = lerp(2, 8, randSeed(seed + 2)) * (1 - progress);
+      const size = lerp(2, 8, randSeed(seed + 2)) * (1 - progress) * resScale;
       const hueBase = (time * 100 + i * 2) % 360;
       const hue = paletteHueAt(paletteHues, hueBase / 360);
       const color = hsvToRgb(hue, 0.85, 1);
@@ -111,15 +112,15 @@ export class BeatExplosionEffect extends BaseEffect {
       ctx.beginPath();
       ctx.fillStyle = color;
       ctx.shadowColor = color;
-      ctx.shadowBlur = 12 * progress;
+      ctx.shadowBlur = 12 * progress * resScale;
       ctx.ellipse(x, y, size, size * 0.6, angle, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.beginPath();
       ctx.strokeStyle = color;
-      ctx.lineWidth = 1 + 2 * progress;
+      ctx.lineWidth = (1 + 2 * progress) * resScale;
       ctx.shadowColor = color;
-      ctx.shadowBlur = 8 * progress;
+      ctx.shadowBlur = 8 * progress * resScale;
       ctx.moveTo(x, y);
       ctx.lineTo(x + Math.cos(angle) * size * 4, y + Math.sin(angle) * size * 4);
       ctx.stroke();

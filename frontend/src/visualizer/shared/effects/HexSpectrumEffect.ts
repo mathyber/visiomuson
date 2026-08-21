@@ -26,6 +26,7 @@ export class HexSpectrumEffect extends BaseEffect {
   draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[], _params: EffectParams = {}): void {
     const cellWidth = width / GRID_COLS;
     const cellHeight = height / GRID_ROWS;
+    const resScale = Math.min(width, height) / 1080;
 
     this.elapsedSec += Math.max(1 / 240, Math.min(0.1, data.deltaTime || 1 / 30));
     const time = this.elapsedSec;
@@ -47,7 +48,7 @@ export class HexSpectrumEffect extends BaseEffect {
       const bandVal = octaveBands ? (octaveBands[bandIndex] || 0) : 0;
 
       const size = cellHeight * 0.8 * (0.5 + bandVal);
-      const lineWidth = 1 + bandVal * 2;
+      const lineWidth = (1 + bandVal * 2) * resScale;
       const fillAlpha = 0.3 + 0.7 * bandVal;
 
       for (let col = 0; col < GRID_COLS; col++) {

@@ -56,6 +56,7 @@ export class LaserSunburstEffect extends BaseEffect {
     const centerX = width / 2;
     const centerY = height / 2;
     const maxLength = Math.min(width, height) * 0.45;
+    const resScale = Math.min(width, height) / 1080;
     const baseHue = (time * 60) % 360;
     const paletteHues = palette.map(hexToHue);
 
@@ -76,9 +77,9 @@ export class LaserSunburstEffect extends BaseEffect {
       gradient.addColorStop(1, `hsla(${hue}, 100%, 40%, 0)`);
 
       ctx.strokeStyle = gradient;
-      ctx.lineWidth = 2 + 2 * bassIntensity;
+      ctx.lineWidth = (2 + 2 * bassIntensity) * resScale;
       ctx.shadowColor = `hsla(${hue}, 100%, 70%, 0.6)`;
-      ctx.shadowBlur = 12 * bassIntensity;
+      ctx.shadowBlur = 12 * bassIntensity * resScale;
 
       ctx.beginPath();
       ctx.moveTo(centerX, centerY);
@@ -87,7 +88,7 @@ export class LaserSunburstEffect extends BaseEffect {
     }
 
     // Glowing center circle.
-    const glowRadius = 20 + 20 * (data.energySmoothed || 0);
+    const glowRadius = (20 + 20 * (data.energySmoothed || 0)) * resScale;
     const glowGradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, glowRadius);
     glowGradient.addColorStop(0, 'rgba(255,255,255,0.8)');
     glowGradient.addColorStop(1, 'rgba(255,255,255,0)');

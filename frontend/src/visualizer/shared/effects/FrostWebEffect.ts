@@ -49,7 +49,7 @@ export class FrostWebEffect extends BaseEffect {
 
   draw(ctx: Ctx2D, data: AudioData, width: number, height: number, palette: string[], params: EffectParams = {}): void {
     const snowflakeCount = typeof params.snowflakeCount === 'number' ? params.snowflakeCount : 500;
-    const maxSize = typeof params.maxSize === 'number' ? params.maxSize : 20;
+    const maxSize = (typeof params.maxSize === 'number' ? params.maxSize : 20) * (Math.min(width, height) / 1080);
     const rotationSpeed = typeof params.rotationSpeed === 'number' ? params.rotationSpeed : 1;
 
     const { r, g, b } = hexToRgb(palette[0] ?? '#ffffff');

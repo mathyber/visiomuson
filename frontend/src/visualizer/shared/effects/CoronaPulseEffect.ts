@@ -20,6 +20,7 @@ export class CoronaPulseEffect extends BaseEffect {
     const centerX = width / 2;
     const centerY = height / 2;
     const maxRadius = Math.min(centerX, centerY) * 0.9;
+    const resScale = Math.min(width, height) / 1080;
 
     this.elapsedSec += Math.max(1 / 240, Math.min(0.1, data.deltaTime || 1 / 30));
     const time = this.elapsedSec;
@@ -63,7 +64,7 @@ export class CoronaPulseEffect extends BaseEffect {
       const strokeColor = palette[i % paletteLength] ?? '#ffffff';
 
       ctx.strokeStyle = strokeColor;
-      ctx.lineWidth = 2 + trebleIntensity * 4 * reactivity;
+      ctx.lineWidth = (2 + trebleIntensity * 4 * reactivity) * resScale;
       ctx.beginPath();
       ctx.moveTo(xInner, yInner);
       ctx.lineTo(xOuter, yOuter);
@@ -71,7 +72,7 @@ export class CoronaPulseEffect extends BaseEffect {
 
       ctx.beginPath();
       ctx.fillStyle = strokeColor;
-      ctx.ellipse(xOuter, yOuter, 4 + bassIntensity * 10 * reactivity, 2 + midIntensity * 7 * reactivity, angle, 0, Math.PI * 2);
+      ctx.ellipse(xOuter, yOuter, (4 + bassIntensity * 10 * reactivity) * resScale, (2 + midIntensity * 7 * reactivity) * resScale, angle, 0, Math.PI * 2);
       ctx.fill();
     }
 

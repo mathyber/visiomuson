@@ -25,6 +25,7 @@ export class MatrixBarsEffect extends BaseEffect {
     const bandCount = bands.length;
     const cellW = width / GRID_COLS;
     const cellH = height / GRID_ROWS;
+    const resScale = Math.min(width, height) / 1080;
 
     this.elapsedSec += Math.max(1 / 240, Math.min(0.1, data.deltaTime || 1 / 30));
     const time = this.elapsedSec;
@@ -43,9 +44,9 @@ export class MatrixBarsEffect extends BaseEffect {
     ctx.save();
     ctx.strokeStyle = outlineColor;
     ctx.fillStyle = fillColor;
-    ctx.lineWidth = 0.5;
+    ctx.lineWidth = 0.5 * resScale;
     ctx.shadowColor = toRgba(glowColor, 0.6);
-    ctx.shadowBlur = 8;
+    ctx.shadowBlur = 8 * resScale;
 
     for (let r = 0; r < GRID_ROWS; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
@@ -75,7 +76,7 @@ export class MatrixBarsEffect extends BaseEffect {
         if (pulse > 0.7 && level > 0.1) {
           ctx.beginPath();
           ctx.strokeStyle = toRgba(glowColor, pulse);
-          ctx.lineWidth = 1 + pulse * 2;
+          ctx.lineWidth = (1 + pulse * 2) * resScale;
           ctx.moveTo(x + cellW * 0.1, baseY - barHeight);
           ctx.lineTo(x + cellW * 0.9, baseY - barHeight);
           ctx.stroke();

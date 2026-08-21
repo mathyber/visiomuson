@@ -53,6 +53,7 @@ export class AudioFieldsDemoEffect extends BaseEffect {
     const cx = width / 2;
     const cy = height / 2;
     const minDim = Math.min(width, height);
+    const resScale = minDim / 1080;
 
     // ── 1. BACKGROUND ────────────────────────────────────────────
     // Hue: 240 (blue, bass-heavy) → 60 (yellow, bright/treble-heavy)
@@ -66,7 +67,7 @@ export class AudioFieldsDemoEffect extends BaseEffect {
     if (spectralFlux > 0.06) {
       const a = Math.min(1, (spectralFlux - 0.06) / 0.3);
       ctx.strokeStyle = `rgba(255,255,255,${a * 0.85})`;
-      ctx.lineWidth = 4 + spectralFlux * 24;
+      ctx.lineWidth = (4 + spectralFlux * 24) * resScale;
       ctx.beginPath();
       ctx.rect(0, 0, width, height);
       ctx.stroke();
@@ -93,7 +94,7 @@ export class AudioFieldsDemoEffect extends BaseEffect {
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.strokeStyle = `hsla(${hue + 50}, 100%, 72%, ${alpha})`;
-      ctx.lineWidth = Math.max(1, 4 * (1 - ring.phase) * ring.strength);
+      ctx.lineWidth = Math.max(1, 4 * (1 - ring.phase) * ring.strength * resScale);
       ctx.stroke();
     }
 
@@ -125,7 +126,7 @@ export class AudioFieldsDemoEffect extends BaseEffect {
       const x = ((s * 137.508 + this.frame * 1.7) % width + width) % width;
       const y = ((s * 97.3   + this.frame * 0.9) % (height * 0.14)) + height * 0.01;
       ctx.beginPath();
-      ctx.arc(x, y, 1 + air * 2.5, 0, Math.PI * 2);
+      ctx.arc(x, y, (1 + air * 2.5) * resScale, 0, Math.PI * 2);
       ctx.fillStyle = `rgba(255,255,255,${air * 0.85})`;
       ctx.fill();
     }

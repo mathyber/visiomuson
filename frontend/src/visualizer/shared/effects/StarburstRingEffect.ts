@@ -37,6 +37,7 @@ export class StarburstRingEffect extends BaseEffect {
     this.spinAccum += (0.2 + 0.3 * energy) * dt;
 
     const maxRadius = Math.min(width, height) * 0.5;
+    const resScale = Math.min(width, height) / 1080;
     const paletteLength = Math.max(1, palette.length);
 
     ctx.save();
@@ -53,8 +54,8 @@ export class StarburstRingEffect extends BaseEffect {
       const y = Math.sin(angleBase) * radius;
 
       const spikeCount = 3 + Math.floor(5 * trebleLevel);
-      const spikeLength = 20 + 30 * midLevel;
-      const baseRadius = 10 + 15 * bassLevel;
+      const spikeLength = (20 + 30 * midLevel) * resScale;
+      const baseRadius = (10 + 15 * bassLevel) * resScale;
       const rotation = angleBase + this.spinAccum;
 
       const color = palette[i % paletteLength] ?? '#ffffff';
@@ -75,7 +76,7 @@ export class StarburstRingEffect extends BaseEffect {
       grad.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = grad;
       ctx.shadowColor = color;
-      ctx.shadowBlur = 12 * energy;
+      ctx.shadowBlur = 12 * energy * resScale;
       ctx.fill();
       ctx.restore();
     }
