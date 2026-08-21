@@ -58,6 +58,7 @@ import { spikeFieldEffectDefinition } from './SpikeFieldEffect.js';
 import { hypnoBurstEffectDefinition } from './HypnoBurstEffect.js';
 import { frostWebEffectDefinition } from './FrostWebEffect.js';
 import { laserBurstEffectDefinition } from './LaserBurstEffect.js';
+import { laserSunburstEffectDefinition } from './LaserSunburstEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -134,6 +135,7 @@ export const EFFECT_REGISTRY = reg({
   hypnoburst: hypnoBurstEffectDefinition,
   frostweb: frostWebEffectDefinition,
   laserburst: laserBurstEffectDefinition,
+  lasersunburst: laserSunburstEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
