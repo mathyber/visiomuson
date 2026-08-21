@@ -59,6 +59,7 @@ import { hypnoBurstEffectDefinition } from './HypnoBurstEffect.js';
 import { frostWebEffectDefinition } from './FrostWebEffect.js';
 import { laserBurstEffectDefinition } from './LaserBurstEffect.js';
 import { laserSunburstEffectDefinition } from './LaserSunburstEffect.js';
+import { beatExplosionEffectDefinition } from './BeatExplosionEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -136,6 +137,7 @@ export const EFFECT_REGISTRY = reg({
   frostweb: frostWebEffectDefinition,
   laserburst: laserBurstEffectDefinition,
   lasersunburst: laserSunburstEffectDefinition,
+  beatexplosion: beatExplosionEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
