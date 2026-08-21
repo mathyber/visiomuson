@@ -106,6 +106,7 @@ export class LiquidBlobEffect extends BaseEffect {
   private pulse = 0; // decaying crossing-triggered size kick, 0..1
   private baseSeed = 0x5E1D8A2C;
   private spawnCount = 0;
+  private lastEffectiveSeed: number | null = null;
 
   private field: CanvasLike | null = null;
   private fw = 0;
@@ -131,6 +132,17 @@ export class LiquidBlobEffect extends BaseEffect {
   }
 
   private ensureBlobCount(width: number, height: number, target: number, effectiveSeed: number): void {
+    // ensureBlobCount only ever ADDS/REMOVES blobs to match `target` — it never re-examines
+    // already-spawned blobs. Without this check, changing the "Seed" param while blobCount stays
+    // the same left every existing blob untouched (only a fresh blob added by a blobCount bump
+    // would ever pick up the new seed), so the visible layout never changed until something else
+    // (like a full page reload, which recreates the effect instance from scratch) forced a respawn.
+    if (this.lastEffectiveSeed !== null && this.lastEffectiveSeed !== effectiveSeed) {
+      this.blobs = [];
+      this.spawnCount = 0;
+    }
+    this.lastEffectiveSeed = effectiveSeed;
+
     if (this.lastW !== width || this.lastH !== height) {
       if (this.lastW > 0 && this.lastH > 0 && this.blobs.length > 0) {
         const sx = width / this.lastW;
@@ -202,6 +214,7 @@ export class LiquidBlobEffect extends BaseEffect {
       pulse: this.pulse,
       baseSeed: this.baseSeed,
       spawnCount: this.spawnCount,
+      lastEffectiveSeed: this.lastEffectiveSeed,
     };
   }
 
@@ -232,6 +245,7 @@ export class LiquidBlobEffect extends BaseEffect {
     if (typeof state.pulse === 'number') this.pulse = clamp01(state.pulse);
     if (typeof state.baseSeed === 'number') this.baseSeed = state.baseSeed;
     if (typeof state.spawnCount === 'number') this.spawnCount = state.spawnCount;
+    if (typeof state.lastEffectiveSeed === 'number') this.lastEffectiveSeed = state.lastEffectiveSeed;
   }
 
   private ensureField(width: number, height: number): { fw: number; fh: number; ctx: any } {
@@ -335,7 +349,7 @@ export const liquidBlobEffectDefinition = {
     blobCount: {
       type: 'number',
       label: { en: 'Blobs', ru: 'Клякс' },
-      default: 6,
+      default: 9,
       min: 2,
       max: 14,
       step: 1,
@@ -343,7 +357,7 @@ export const liquidBlobEffectDefinition = {
     blobSize: {
       type: 'number',
       label: { en: 'Blob size', ru: 'Размер клякс' },
-      default: 1,
+      default: 1.3,
       min: 0.4,
       max: 2.5,
       step: 0.05,
@@ -351,7 +365,7 @@ export const liquidBlobEffectDefinition = {
     driftSpeed: {
       type: 'number',
       label: { en: 'Drift speed', ru: 'Скорость дрейфа' },
-      default: 1,
+      default: 3,
       min: 0.2,
       max: 3,
       step: 0.05,
@@ -359,7 +373,7 @@ export const liquidBlobEffectDefinition = {
     audioSizeBoost: {
       type: 'number',
       label: { en: 'Size (audio)', ru: 'Размер (аудио)' },
-      default: 0.5,
+      default: 1.6,
       min: 0,
       max: 2,
       step: 0.05,
@@ -367,7 +381,7 @@ export const liquidBlobEffectDefinition = {
     mergeSoftness: {
       type: 'number',
       label: { en: 'Merge softness', ru: 'Мягкость слияния' },
-      default: 1,
+      default: 2,
       min: 0.3,
       max: 2,
       step: 0.05,
