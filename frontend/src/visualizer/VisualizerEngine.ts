@@ -15,7 +15,7 @@ import {
   renderSpectrum,
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, transformPoint, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, resolveTextFrame, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerActiveAtTime, resolveActiveSubtitleCueText, resolveKaraokeWordStates } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, transformPoint, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, resolveTextFrame, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerActiveAtTime, resolveActiveSubtitleCueText, resolveKaraokeWordStates, generatorResScale } from '@shared/renderUtils.js';
 import { warpProcessor, postFxProcessor, layerMotionProcessor, transformProcessor, pulseProcessor, cropProcessor, opacityProcessor } from '@shared/modules/processors/index.js';
 import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
@@ -536,22 +536,31 @@ export class VisualizerEngine {
       let dstCtx = this.bufferBCtx!;
       srcCtx.clearRect(0, 0, LW, lh);
       srcCtx.save();
+      // Normalizes pixel-constant generators (spectrum/effect) against a logical 1080p-equivalent
+      // frame — see generatorResScale()'s doc comment. Shape/text/image/3d aren't wrapped: shape
+      // already does its own internal Math.min(w,h)/1080 normalization, text/image are
+      // fit/fraction-based (no hardcoded px constants), and 3d is a separate Three.js world-space
+      // problem this 2D ctx transform can't reach.
+      const resScale = generatorResScale(LW, lh);
       if (generatorType === 'spectrum' && layerData) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
           : getPalette(layer.palette ?? 'neon');
+        srcCtx.save();
+        srcCtx.scale(resScale, resScale);
         renderSpectrum(
           srcCtx as unknown as Ctx2D,
           layerData,
-          LW,
-          lh,
+          LW / resScale,
+          lh / resScale,
           palette,
           (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle,
           layer.spectrumCommon,
-          { ...(layer.spectrumParams ?? {}), crossingSources: layer.crossingSources ?? [] },
+          { ...(layer.spectrumParams ?? {}), crossingSources: layer.crossingSources ?? [], __resScale: resScale },
           { cache: this.statefulSpectrumCache, layerId: layer.id },
           this.crossingDetectors,
         );
+        srcCtx.restore();
       } else if (generatorType === 'shape') {
         drawShape(srcCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
       } else if (generatorType === '3d') {
@@ -575,19 +584,22 @@ export class VisualizerEngine {
           ? layer.customPalette
           : getPalette(layer.palette ?? 'neon');
         const effectName = (layer.effect ?? 'waveform') as EffectName;
-        const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams, crossingSources: layer.crossingSources ?? [] };
+        const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams, crossingSources: layer.crossingSources ?? [], __resScale: resScale };
         const tunedData = applySpectrumCommonSettings(
           layerData,
           { ...getEffectSpectrumCommonDefaults(effectName), ...layer.effectSpectrumCommon },
         );
+        srcCtx.save();
+        srcCtx.scale(resScale, resScale);
         resolveEffectInstanceForDraw(this.statefulEffectCache, layer.id, effectName).draw(
           srcCtx as unknown as Ctx2D,
           tunedData,
-          LW,
-          lh,
+          LW / resScale,
+          lh / resScale,
           palette,
           effectParams,
         );
+        srcCtx.restore();
       }
       srcCtx.restore();
 

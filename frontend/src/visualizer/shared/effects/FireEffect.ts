@@ -1,4 +1,4 @@
-import { BaseEffect, type EffectState } from './BaseEffect.js';
+import { BaseEffect, type EffectParams, type EffectState } from './BaseEffect.js';
 import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
@@ -173,8 +173,17 @@ export class FireEffect extends BaseEffect {
     width: number,
     height: number,
     palette: string[],
+    params: EffectParams = {},
   ): void {
-    if (!this.offscreen) this.init(width, height, palette);
+    // init() sizes the CA simulation grid off the REAL device buffer (not the logical 1080p-
+    // equivalent width/height draw() otherwise receives) so grid detail keeps scaling up on
+    // higher real export resolutions — __resScale (injected by the engines' generator dispatch)
+    // recovers the real dimensions; falls back to 1 (treat width/height as real) for any caller
+    // that doesn't go through that dispatch.
+    if (!this.offscreen) {
+      const resScaleForGrid = typeof params.__resScale === 'number' ? params.__resScale : 1;
+      this.init(width * resScaleForGrid, height * resScaleForGrid, palette);
+    }
     if (palette.join(',') !== this.lastPaletteKey) this.buildPalette(palette);
 
     this.step(data.bass, data.energy, data.crossings[0]?.active ?? false, data.waveform);

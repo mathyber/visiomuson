@@ -273,7 +273,13 @@ export class LiquidBlobEffect extends BaseEffect {
     this.step(dt, data, width, height, p);
     if (this.blobs.length === 0) return;
 
-    const { fw, fh, ctx: fctx } = this.ensureField(width, height);
+    // ensureField sizes its internal metaball working canvas as a fraction of the REAL device
+    // buffer (not the logical 1080p-equivalent width/height draw() otherwise receives) so field
+    // detail keeps scaling up on higher real export resolutions — __resScale (injected by the
+    // engines' generator dispatch) recovers the real dimensions; falls back to 1 (treat width/
+    // height as real) for any caller that doesn't go through that dispatch.
+    const resScaleForField = typeof params.__resScale === 'number' ? params.__resScale : 1;
+    const { fw, fh, ctx: fctx } = this.ensureField(width * resScaleForField, height * resScaleForField);
     const scaleX = fw / width, scaleY = fh / height;
     const energy = clamp01(data.energySmoothed ?? 0);
     const sizeMul = 1 + energy * p.audioSizeBoost + this.pulse * p.pulseStrength;

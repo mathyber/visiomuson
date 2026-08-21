@@ -29,6 +29,31 @@ touch `VisualizerEngine.ts` or `OfflineRenderWorker.ts` for this.
 [ ] frontend/src/i18n/index.tsx - EN + RU labels, if user-facing
 ```
 
+### Pixel constants in effect/spectrum draw() code — write them as if always at 1080p
+
+Both engines' per-layer draw loop apply `ctx.scale(resScale, resScale)` (`resScale` from
+`generatorResScale()` in `shared/renderUtils.ts`) before calling a spectrum/effect generator's
+`draw()`, and pass it *logical* (1080p-equivalent) `width`/`height` instead of the real buffer
+pixel dimensions. Canvas2D's `lineWidth`/`shadowBlur`/arc radii/text are all specified in that
+transformed user-space, so a hardcoded pixel constant (`const radius = 26`) is automatically
+correct at any resolution — **do not** multiply it by a manual `resScale`/`heightScale` yourself;
+that was the pre-this-fix workaround and is redundant now (harmless if left in old code — it
+resolves to an inert ~1× once given logical dimensions — but don't add new ones).
+
+The one case that still needs real device pixels: an effect that sizes its *own* internal
+offscreen working canvas (a downscaled simulation grid, a full-frame bake buffer) off
+width/height, where you want that buffer's detail to keep scaling up on higher real export
+resolutions instead of capping at 1080p-equivalent. Recover the real dimensions via
+`params.__resScale` (injected at the same call sites): `realWidth = width * params.__resScale`.
+Build/cache that internal buffer at the real size, but when compositing it back onto the effect's
+own `ctx`, pass the *logical* width/height as the explicit destination size to `drawImage` (not
+the image's natural size) — the active transform then correctly stretches the real-resolution
+source back to fill the real canvas. See `LiquidBlobEffect.ensureField`, `FireEffect.init`, and
+`LightningEffect`'s strike bake for the pattern. Shape (`drawShape`) already does its own internal
+`Math.min(w,h)/1080` normalization and isn't wrapped by the chokepoint; text/image are
+fit/fraction-based (no hardcoded px constants) and also aren't wrapped; 3D effects (`threeDEffects/`)
+are a separate Three.js world-space problem this 2D ctx transform can't reach.
+
 ### Case B — a new processor step (crop/pulse/warp/transform/layerMotion/postFx/opacity are the fixed v1 set)
 
 Processors are dispatched via a fixed switch (`LAYER_PROCESSOR_TYPES`), not a generic registry

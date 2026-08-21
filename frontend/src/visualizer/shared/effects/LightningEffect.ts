@@ -283,6 +283,16 @@ export class LightningEffect extends BaseEffect {
 
     ctx.save();
 
+    // The strike bake is a full-frame offscreen canvas — sizing it off the logical
+    // (1080p-equivalent) width/height like the rest of this method would cap the bolt's raster
+    // detail at 1080p-equivalent regardless of real output resolution, going soft on 4K exports
+    // where it used to bake at native resolution. __resScale (injected by the engines' generator
+    // dispatch) recovers the real dimensions for the bake; falls back to 1 (treat width/height as
+    // real) for any caller that doesn't go through that dispatch.
+    const resScaleForBake = typeof params.__resScale === 'number' ? params.__resScale : 1;
+    const realW = width * resScaleForBake;
+    const realH = height * resScaleForBake;
+
     for (const strike of this.strikes) {
       const t = strike.ageSec / strike.lifeSec;
       const flashEnd = 0.08;
@@ -293,19 +303,22 @@ export class LightningEffect extends BaseEffect {
       const env = raw * raw * raw;
       if (env < 0.008) continue;
 
-      // Get or rebuild the offscreen bitmap for this strike.
+      // Get or rebuild the offscreen bitmap for this strike, keyed on the REAL bake resolution.
       let cached = this.canvases.get(strike.id);
-      if (!cached || cached.w !== width || cached.h !== height) {
+      if (!cached || cached.w !== realW || cached.h !== realH) {
         const cidx = Math.min(Math.floor(strike.hue * colors.length), colors.length - 1);
-        const c = renderStrike(strike.lines, colors[cidx], p.lineWidth, p.glow, width, height);
-        cached = { c, w: width, h: height };
+        const c = renderStrike(strike.lines, colors[cidx], p.lineWidth, p.glow, realW, realH);
+        cached = { c, w: realW, h: realH };
         this.canvases.set(strike.id, cached);
       }
 
-      // The entire bolt — trunk, branches, and glow — fades as one unified image.
+      // The entire bolt — trunk, branches, and glow — fades as one unified image. Destination
+      // size is explicit (logical width/height) rather than the image's own natural size, so the
+      // active ctx.scale() transform maps the real-resolution bake back to fill the real canvas
+      // instead of reinterpreting its real pixel dimensions as already-scaled user-space units.
       ctx.globalAlpha = env;
       ctx.globalCompositeOperation = 'lighter';
-      (ctx as unknown as CanvasRenderingContext2D).drawImage(cached.c as unknown as HTMLCanvasElement, 0, 0);
+      (ctx as unknown as CanvasRenderingContext2D).drawImage(cached.c as unknown as HTMLCanvasElement, 0, 0, width, height);
     }
 
     ctx.restore();

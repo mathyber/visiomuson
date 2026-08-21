@@ -1,6 +1,26 @@
 import type { Ctx2D } from './canvas.js';
 import type { AudioData } from './audioData.js';
 
+// ── Generator resolution normalization ─────────────────────────────────────
+
+/**
+ * Both engines' per-layer draw loop apply `ctx.scale(resScale, resScale)` before calling into a
+ * spectrum/effect generator's `draw()`, and pass it "logical" (1080p-equivalent) width/height
+ * instead of the real buffer pixel dimensions — see this function's call sites in
+ * `VisualizerEngine.ts`/`OfflineRenderWorker.ts`. Canvas2D's lineWidth/shadowBlur/arc-radii/text
+ * are all specified in the transformed user-space, so a generator author can write pixel
+ * constants "as if always at 1080p" (e.g. `const radius = 26`) and get correct proportions at any
+ * resolution for free, without sprinkling a manual resScale through the generator's own code.
+ *
+ * A generator that specifically needs the REAL device-pixel dimensions (e.g. to size its own
+ * internal offscreen working canvas for quality/performance, like a downscaled simulation grid)
+ * can recover them via `params.__resScale` (injected alongside this at the same call sites):
+ * `realWidth = width * __resScale`.
+ */
+export function generatorResScale(width: number, height: number): number {
+  return Math.min(width, height) / 1080;
+}
+
 // ── Crossing detector helpers ──────────────────────────────────────────────
 
 /**

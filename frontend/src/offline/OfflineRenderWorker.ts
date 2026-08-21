@@ -56,6 +56,7 @@ import {
   resolveActiveSubtitleCueText,
   resolveKaraokeWordStates,
   scaleAudioData,
+  generatorResScale,
 } from '@shared/renderUtils.js';
 import { warpProcessor, postFxProcessor, layerMotionProcessor, transformProcessor, pulseProcessor, cropProcessor, opacityProcessor } from '@shared/modules/processors/index.js';
 import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
@@ -561,22 +562,28 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
     let dstCtx = bufferBCtx!;
     srcCtx.clearRect(0, 0, LW, lh);
     srcCtx.save();
+    // Normalizes pixel-constant generators (spectrum/effect) against a logical 1080p-equivalent
+    // frame — see generatorResScale()'s doc comment (VisualizerEngine.ts has the matching wrap).
+    const resScale = generatorResScale(LW, lh);
     if (generatorType === 'spectrum') {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
         : getPalette(layer.palette ?? 'neon');
+      srcCtx.save();
+      srcCtx.scale(resScale, resScale);
       renderSpectrum(
         srcCtx as unknown as Ctx2D,
         layerData,
-        LW,
-        lh,
+        LW / resScale,
+        lh / resScale,
         palette,
         (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle,
         layer.spectrumCommon,
-        { ...(layer.spectrumParams ?? {}), crossingSources: layer.crossingSources ?? [] },
+        { ...(layer.spectrumParams ?? {}), crossingSources: layer.crossingSources ?? [], __resScale: resScale },
         { cache: statefulSpectrumCache, layerId: layer.id },
         globalCrossingDetectors,
       );
+      srcCtx.restore();
     } else if (generatorType === 'shape') {
       drawShape(srcCtx as unknown as Ctx2D, layer, LW, lh, layerData);
     } else if (generatorType === '3d') {
@@ -602,19 +609,22 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         ? layer.customPalette
         : getPalette(layer.palette ?? 'neon');
       const effectName = (layer.effect ?? 'waveform') as EffectName;
-      const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams, crossingSources: layer.crossingSources ?? [] };
+      const effectParams = { ...getEffectDefaults(effectName), ...layer.effectParams, crossingSources: layer.crossingSources ?? [], __resScale: resScale };
       const tunedData = applySpectrumCommonSettings(
         layerData,
         { ...getEffectSpectrumCommonDefaults(effectName), ...layer.effectSpectrumCommon },
       );
+      srcCtx.save();
+      srcCtx.scale(resScale, resScale);
       resolveEffectInstanceForDraw(statefulEffectCache, layer.id, effectName).draw(
         srcCtx as unknown as Ctx2D,
         tunedData,
-        LW,
-        lh,
+        LW / resScale,
+        lh / resScale,
         palette,
         effectParams,
       );
+      srcCtx.restore();
     }
     srcCtx.restore();
 
