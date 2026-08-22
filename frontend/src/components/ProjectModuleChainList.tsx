@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import {
-  ChevronDown, ChevronRight, GripVertical, Plus, RotateCcw, X,
-  Crop as CropIcon, Zap, Box, Move, RotateCw, Sparkles, Droplet, Wand2,
+  ChevronDown, ChevronRight, GripVertical, Plus, RotateCcw, X, Eye, EyeOff, LayoutGrid,
+  Crop as CropIcon, Zap, Box, Move, RotateCw, Sparkles, Droplet, Wand2, Waves, Tv2, Aperture,
 } from 'lucide-react';
 import SidebarSection from './SidebarSection.js';
 import { Crop as CropForm, Transform as TransformForm, Warp as WarpForm } from './Transform.js';
@@ -10,7 +10,7 @@ import { useT, type TranslationKey } from '../i18n/index.js';
 import type { LayerProcessorInstance, LayerProcessorType, ProcessorChainFields } from '../api/client.js';
 import { LAYER_PROCESSOR_TYPES } from '../api/client.js';
 import { DEFAULT_LAYER_WARP_DATA } from '../visualizer/shared/renderUtils.js';
-import { getBuiltinProcessorDefaults, isBuiltinProcessorKind, BUILTIN_PROCESSOR_REGISTRY } from '../visualizer/shared/modules/processors/builtinRegistry.js';
+import { getBuiltinProcessorDefaults, isBuiltinProcessorKind, BUILTIN_PROCESSOR_REGISTRY, type BuiltinProcessorKind } from '../visualizer/shared/modules/processors/builtinRegistry.js';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import LabeledToggle from './LabeledToggle.js';
 import { FieldSlider } from './FieldSlider.js';
@@ -59,22 +59,32 @@ const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'projectCrop' | 'imagePul
 /** Same breathing-room rule as the per-layer chain's add menu — see ModuleChainList.tsx. */
 const MENU_EDGE_MARGIN = 12;
 
+/** Real Lucide icons for the built-in kinds — see ModuleChainList.tsx's matching constant for why
+ * this frontend-only map exists instead of an icon field on `builtinRegistry.ts` itself. */
+const BUILTIN_PROCESSOR_ICONS: Record<BuiltinProcessorKind, ComponentType<{ size?: number }>> = {
+  glitch: Waves,
+  vhs: Tv2,
+  vignette: Aperture,
+};
+
 /** Icon/label for one chain slot — see ModuleChainList.tsx's matching function for the full
- * rationale (built-in kinds from `builtinRegistry.ts`, a fixed AI icon/label for `kind: 'aiCustom'`). */
+ * rationale (built-in kinds from `builtinRegistry.ts`, a fixed AI icon/label for `kind: 'aiCustom'`,
+ * preferring a library-picked item's own saved `params.__name` once set). */
 function resolveInstanceDisplay(
   inst: LayerProcessorInstance,
   t: (key: TranslationKey) => string,
   lang: 'en' | 'ru',
-): { icon: ComponentType<{ size?: number }> | string; label: string } {
+): { icon: ComponentType<{ size?: number }>; label: string } {
   if (inst.type !== 'plugin') {
     return { icon: PROCESSOR_ICONS[inst.type], label: t(PROCESSOR_LABEL_KEYS[inst.type]) };
   }
   if (inst.kind === 'aiCustom') {
-    return { icon: Wand2, label: t('layerAiProcessor') };
+    const savedName = typeof inst.params.__name === 'string' ? inst.params.__name : '';
+    return { icon: Wand2, label: savedName || t('layerAiProcessor') };
   }
   if (isBuiltinProcessorKind(inst.kind)) {
     const def = BUILTIN_PROCESSOR_REGISTRY[inst.kind];
-    return { icon: def.icon, label: def.label[lang] };
+    return { icon: BUILTIN_PROCESSOR_ICONS[inst.kind], label: def.label[lang] };
   }
   return { icon: Wand2, label: inst.kind };
 }
@@ -146,10 +156,12 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
     onProcessingChange({ processors: next });
   };
 
-  const activeInstances = allInstances.filter(inst => inst.enabled);
+  // Plugin instances always stay in the visible list regardless of `enabled` — see
+  // ModuleChainList.tsx's matching comment.
+  const visibleInstances = allInstances.filter(inst => inst.type === 'plugin' || inst.enabled);
   const availableTypes = (LAYER_PROCESSOR_TYPES as readonly LayerProcessorType[])
     .filter(type => type !== 'opacity')
-    .filter(type => !activeInstances.some(inst => inst.type === type));
+    .filter(type => !visibleInstances.some(inst => inst.type === type));
 
   const setStepEnabled = (type: LayerProcessorType, enabled: boolean, moveToEnd: boolean) => {
     const existing = allInstances.find(inst => inst.type === type);
@@ -167,8 +179,19 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
     setAddOpen(false);
   };
 
+  /** The add-menu's dedicated "ИИ-обработка" entry — see ModuleChainList.tsx's matching
+   * `addBlankAiInstance` for the full rationale (the only way left to start a genuinely new AI
+   * processing from scratch, now that `aiCustom` isn't a fixed add-menu type of its own). */
+  const addBlankAiInstance = () => {
+    const id = crypto.randomUUID();
+    persist([...allInstances, { id, type: 'plugin', kind: 'aiCustom', enabled: true, params: {} }]);
+    setExpandedId(id);
+    setAddOpen(false);
+  };
+
   /** "Прочее…" picker's onSelect — see ModuleChainList.tsx's matching `applyLibraryPick` for the
-   * full rationale (always appends a brand-new plugin instance, never overwrites). */
+   * full rationale (always appends a brand-new plugin instance, never overwrites; `__name`/
+   * `__savedProcessorId`/`__globalProcessorId` mark it "finished" and give it a real display name). */
   const applyLibraryPick = (pick: ProcessorLibraryPick) => {
     const id = crypto.randomUUID();
     const inst: LayerProcessorInstance = pick.source === 'builtin'
@@ -179,7 +202,10 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
           source: pick.processor.code,
           paramSchema: pick.processor.paramSchema,
           font: pick.processor.font,
+          __name: pick.processor.name,
           __prompt: 'prompt' in pick.processor ? pick.processor.prompt : '',
+          __savedProcessorId: 'prompt' in pick.processor ? pick.processor.id : undefined,
+          __globalProcessorId: 'prompt' in pick.processor ? undefined : pick.processor.id,
           ...Object.fromEntries(Object.entries(pick.processor.paramSchema).map(([key, def]) => [key, def.default])),
         },
       };
@@ -198,6 +224,12 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
     ));
   };
 
+  /** Eye toggle for a plugin instance — see ModuleChainList.tsx's matching `toggleInstanceEnabled`
+   * for the full rationale (bypasses in place instead of removing). */
+  const toggleInstanceEnabled = (id: string) => {
+    persist(allInstances.map(inst => inst.id === id ? { ...inst, enabled: !inst.enabled } : inst));
+  };
+
   const removeInstance = (inst: LayerProcessorInstance) => {
     if (inst.type === 'plugin') {
       persist(allInstances.filter(i => i.id !== inst.id));
@@ -210,16 +242,16 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
 
   const reorder = (fromId: string, toId: string) => {
     if (fromId === toId) return;
-    const activeIds = activeInstances.map(inst => inst.id);
-    const fromIdx = activeIds.indexOf(fromId);
-    const toIdx = activeIds.indexOf(toId);
+    const visibleIds = visibleInstances.map(inst => inst.id);
+    const fromIdx = visibleIds.indexOf(fromId);
+    const toIdx = visibleIds.indexOf(toId);
     if (fromIdx === -1 || toIdx === -1) return;
-    const nextActiveIds = [...activeIds];
-    const [moved] = nextActiveIds.splice(fromIdx, 1);
-    nextActiveIds.splice(toIdx, 0, moved);
-    const reordered = nextActiveIds.map(id => allInstances.find(inst => inst.id === id)!);
-    const disabled = allInstances.filter(inst => !inst.enabled);
-    persist([...reordered, ...disabled]);
+    const nextVisibleIds = [...visibleIds];
+    const [moved] = nextVisibleIds.splice(fromIdx, 1);
+    nextVisibleIds.splice(toIdx, 0, moved);
+    const reordered = nextVisibleIds.map(id => allInstances.find(inst => inst.id === id)!);
+    const hiddenFixed = allInstances.filter(inst => inst.type !== 'plugin' && !inst.enabled);
+    persist([...reordered, ...hiddenFixed]);
   };
 
   const startPointerDrag = (e: React.PointerEvent<HTMLDivElement>, id: string) => {
@@ -284,9 +316,18 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
               {pluginAllowed && (
                 <button
                   className="topbar-dropdown-item-load"
-                  onClick={() => { setLibraryOpen(true); setAddOpen(false); }}
+                  onClick={addBlankAiInstance}
                 >
                   <Wand2 size={14} />
+                  <span className="topbar-dropdown-item-name">{t('moduleChainAddAiProcessor')}</span>
+                </button>
+              )}
+              {pluginAllowed && (
+                <button
+                  className="topbar-dropdown-item-load"
+                  onClick={() => { setLibraryOpen(true); setAddOpen(false); }}
+                >
+                  <LayoutGrid size={14} />
                   <span className="topbar-dropdown-item-name">{t('moduleChainOther')}</span>
                 </button>
               )}
@@ -294,16 +335,17 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
           </div>
         )}
       >
-        {activeInstances.length === 0 && (
+        {visibleInstances.length === 0 && (
           <div className="module-chain-empty">{t('moduleChainEmpty')}</div>
         )}
-        {activeInstances.map((inst) => {
+        {visibleInstances.map((inst) => {
           const { icon, label } = resolveInstanceDisplay(inst, t, lang);
+          const disabled = inst.type === 'plugin' && !inst.enabled;
           return (
             <div
               key={inst.id}
               data-processor-id={inst.id}
-              className={`module-chain-slot${dragOverId === inst.id ? ' module-chain-drag-over' : ''}`}
+              className={`module-chain-slot${dragOverId === inst.id ? ' module-chain-drag-over' : ''}${disabled ? ' module-chain-slot--disabled' : ''}`}
               onDragOver={(e) => { e.preventDefault(); setDragOverId(inst.id); }}
               onDrop={(e) => {
                 e.preventDefault();
@@ -320,6 +362,8 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
                 onToggleExpand={() => setExpandedId(cur => cur === inst.id ? null : inst.id)}
                 onRemove={() => removeInstance(inst)}
                 onReset={inst.type === 'plugin' ? undefined : getResetHandler(inst.type, onTransformChange, onProcessingChange)}
+                enabled={inst.enabled}
+                onToggleEnabled={inst.type === 'plugin' ? () => toggleInstanceEnabled(inst.id) : undefined}
                 onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; dragIdRef.current = inst.id; }}
                 onPointerDown={(e) => startPointerDrag(e, inst.id)}
               />
@@ -386,21 +430,22 @@ function getResetHandler(
 }
 
 function ProjectModuleChainSlotHeader({
-  icon, label, expanded, onToggleExpand, onRemove, onReset, onDragStart, onPointerDown,
+  icon: Icon, label, expanded, onToggleExpand, onRemove, onReset, enabled, onToggleEnabled, onDragStart, onPointerDown,
 }: {
-  icon: ComponentType<{ size?: number }> | string;
+  icon: ComponentType<{ size?: number }>;
   label: string;
   expanded: boolean;
   onToggleExpand: () => void;
   onRemove: () => void;
   /** Undefined hides the reset button — plugin instances have no shared default state to reset to. */
   onReset?: () => void;
+  enabled: boolean;
+  /** Undefined hides the eye toggle — only plugin instances can be bypassed in place. */
+  onToggleEnabled?: () => void;
   onDragStart: (e: React.DragEvent<HTMLDivElement>) => void;
   onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
 }) {
   const { t } = useT();
-  const Icon = typeof icon === 'string' ? null : icon;
-  const emoji = typeof icon === 'string' ? icon : null;
   return (
     <div
       className="module-chain-slot-row"
@@ -415,8 +460,17 @@ function ProjectModuleChainSlotHeader({
       >
         <GripVertical size={14} />
       </div>
-      {Icon ? <Icon size={14} /> : <span className="module-chain-slot-emoji">{emoji}</span>}
+      <Icon size={14} />
       <span className="module-chain-slot-name">{label}</span>
+      {onToggleEnabled && (
+        <button
+          className="module-chain-slot-reset"
+          title={enabled ? t('moduleChainStepHide') : t('moduleChainStepShow')}
+          onClick={(e) => { e.stopPropagation(); onToggleEnabled(); }}
+        >
+          {enabled ? <Eye size={12} /> : <EyeOff size={12} />}
+        </button>
+      )}
       {onReset && (
         <button className="module-chain-slot-reset" title={t('resetTransform')} onClick={(e) => { e.stopPropagation(); onReset(); }}>
           <RotateCcw size={12} />
@@ -440,7 +494,7 @@ function StepBody({ inst, transform, onTransformChange, processing, onProcessing
   userRole?: 'user' | 'admin';
   onPatchInstance: (instanceId: string, paramsPatch: Record<string, unknown>) => void;
 }) {
-  const { t, lang } = useT();
+  const { t } = useT();
   switch (inst.type) {
     case 'crop':
       return (
@@ -474,9 +528,13 @@ function StepBody({ inst, transform, onTransformChange, processing, onProcessing
     case 'plugin': {
       const onChange = (patch: Record<string, unknown>) => onPatchInstance(inst.id, patch);
       if (inst.kind === 'aiCustom') {
+        // A library-sourced instance is "finished" — see ModuleChainList.tsx's matching comment.
+        const isFinished = typeof inst.params.__savedProcessorId === 'string' || typeof inst.params.__globalProcessorId === 'string';
         return (
           <>
-            <AiProcessorPromptSection instanceId={inst.id} params={inst.params} userRole={userRole} onChange={onChange} />
+            {!isFinished && (
+              <AiProcessorPromptSection instanceId={inst.id} params={inst.params} userRole={userRole} onChange={onChange} />
+            )}
             {aiSourceUsesFont(typeof inst.params.source === 'string' ? inst.params.source : '') && (
               <AiProcessorFontSection instanceId={inst.id} params={inst.params} onChange={onChange} />
             )}
@@ -488,7 +546,6 @@ function StepBody({ inst, transform, onTransformChange, processing, onProcessing
         const def = BUILTIN_PROCESSOR_REGISTRY[inst.kind];
         return (
           <SchemaParamsPanel
-            title={def.label[lang]}
             schema={def.params}
             current={{ ...getBuiltinProcessorDefaults(inst.kind), ...inst.params }}
             onChange={onChange}

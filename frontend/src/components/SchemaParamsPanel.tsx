@@ -78,7 +78,10 @@ function ImageParamField({ label, value, onChange, onUploadImage }: {
 }
 
 type Props = {
-  title: string;
+  /** Omit to render the fields directly with no section heading/collapse chrome — for a caller
+   * that already provides its own heading (e.g. a chain slot whose header already shows the same
+   * name a nested section would otherwise repeat). */
+  title?: string;
   schema: ParamSchema;
   current: Record<string, unknown>;
   onChange: (params: Record<string, unknown>) => void;
@@ -180,8 +183,8 @@ export default function SchemaParamsPanel({ title, schema, current, onChange, re
   const { lang } = useT();
   const set = (key: string, value: unknown) => onChange(pruneHiddenParams(schema, { ...current, [key]: value }));
 
-  return (
-    <SidebarSection title={title}>
+  const fields = (
+    <>
       {getVisibleParamEntries(schema, current).map(([key, def]) => {
         const value = current[key];
         if (def.type === 'number') {
@@ -273,6 +276,8 @@ export default function SchemaParamsPanel({ title, schema, current, onChange, re
         }
         return null;
       })}
-    </SidebarSection>
+    </>
   );
+
+  return title ? <SidebarSection title={title}>{fields}</SidebarSection> : fields;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import { api, type GlobalAiProcessor, type SavedAiProcessor } from '../api/client.js';
 import { useT } from '../i18n/index.js';
 import VisualPickerModal, { type PickerPreviewData, type PickerTab } from './VisualPickerModal.js';
@@ -9,10 +10,9 @@ import type { ProcessorModule } from '@shared/modules/types.js';
 import { BUILTIN_PROCESSOR_REGISTRY, builtinProcessorKinds, type BuiltinProcessorKind } from '@shared/modules/processors/builtinRegistry.js';
 import { buildSampleInputCanvas } from './layersSidebar/captureAiProcessorThumbnail.js';
 
-/** Picker item key for the AI-processor library — `builtin:` (hardcoded, from
- * `builtinRegistry.ts`, no network fetch) alongside `saved:`/`global:` (AI-generated, via
- * `api.aiProcessors`). Much simpler than AddVisualLayerModal.tsx's `AddVisualKey`: no spectrum/3d
- * branches. */
+/** Picker item key for the processor library — `builtin:` (hardcoded, from `builtinRegistry.ts`,
+ * no network fetch) alongside `saved:`/`global:` (AI-generated, via `api.aiProcessors`). Much
+ * simpler than AddVisualLayerModal.tsx's `AddVisualKey`: no spectrum/3d branches. */
 export type ProcessorLibraryKey = `builtin:${string}` | `saved:${string}` | `global:${string}`;
 
 function parseProcessorKey(item: ProcessorLibraryKey): ['builtin' | 'saved' | 'global', string] {
@@ -27,12 +27,17 @@ export type ProcessorLibraryPick =
   | { source: 'builtin'; kind: BuiltinProcessorKind }
   | { source: 'ai'; processor: SavedAiProcessor | GlobalAiProcessor };
 
+// Global (admin-curated) AI processors blend into the same tab as built-ins — same treatment
+// AddVisualLayerModal.tsx gives global AI *effects* (folded into their category tab, marked only
+// by a small badge) — rather than a near-always-empty tab of their own.
 const BUILTIN_TAB_KEY = '__builtinProcessors';
 const SAVED_TAB_KEY = '__savedAiProcessors';
-const GLOBAL_TAB_KEY = '__globalAiProcessors';
 // Unused (every item supplies palette-agnostic previews — built-ins ignore palette entirely,
 // AI ones use a static thumbnail) but VisualPickerModal's Props still require a paletteName.
 const UNUSED_PREVIEW_PALETTE = 'neon';
+// PickerPreviewData.icon is declared but never actually rendered anywhere in VisualPickerModal.tsx
+// — every item here just supplies '' to satisfy the required field.
+const UNUSED_ICON = '';
 
 /** Live preview for a built-in kind — unlike AI-generated items (static thumbnail, captured once
  * at save time via captureAiProcessorThumbnail.ts), a built-in is real fast Canvas2D code, so it
@@ -70,11 +75,11 @@ interface Props {
 /**
  * Library picker for the repeatable "plugin" processor slot's "Прочее…" add-menu entry — the
  * processor-step counterpart of AddVisualLayerModal.tsx, reusing the same generic, unmodified
- * VisualPickerModal.tsx. Three tabs ("Встроенные"/"Мои"/no category sub-tabs, no Favorites — see
- * CLAUDE.md's AI-processor-library notes for why): built-ins render live (see
- * `BuiltinPreviewRenderer` above), saved/global AI items render a static thumbnail (captured once
- * at save time) since there's no live `process()` preview mechanism for LLM-generated code outside
- * a real project.
+ * VisualPickerModal.tsx. Two tabs: a combined built-in+global-AI tab (badge marks the AI-sourced
+ * ones, same as effects) and "Мои" (personal saved AI) — no category sub-tabs, no Favorites (see
+ * CLAUDE.md's AI-processor-library notes for why). Built-ins render live (see
+ * `BuiltinPreviewRenderer` above); AI items render a static thumbnail (captured once at save time)
+ * since there's no live `process()` preview mechanism for LLM-generated code outside a real project.
  */
 export default function AddProcessorLibraryModal({ aiEffectsEnabled = false, onSelect, onClose }: Props) {
   const { t, lang } = useT();
@@ -97,22 +102,25 @@ export default function AddProcessorLibraryModal({ aiEffectsEnabled = false, onS
   }, []);
 
   const isAiSourced = (item: ProcessorLibraryKey) => parseProcessorKey(item)[0] !== 'builtin';
+  // Only 'global' counts as AI-sourced for the badge here — 'saved' items live in their own "Мои"
+  // tab, where a badge marking them as AI would be redundant (everything there already is).
+  const isGlobalAi = (item: ProcessorLibraryKey) => parseProcessorKey(item)[0] === 'global';
 
   const previewData = useMemo<PickerPreviewData<ProcessorLibraryKey>>(() => {
     const entries = [
       ...builtinProcessorKinds.map((kind) => [`builtin:${kind}` as const, {
         label: BUILTIN_PROCESSOR_REGISTRY[kind].label,
-        icon: BUILTIN_PROCESSOR_REGISTRY[kind].icon,
+        icon: UNUSED_ICON,
         audioBias: { bassBoost: 1, trebleBoost: 1, speed: 1 },
       }] as const),
       ...savedProcessors.map((p) => [`saved:${p.id}` as const, {
         label: { en: p.name, ru: p.name },
-        icon: '✨',
+        icon: UNUSED_ICON,
         audioBias: { bassBoost: 1, trebleBoost: 1, speed: 1 },
       }] as const),
       ...globalProcessors.map((p) => [`global:${p.id}` as const, {
         label: { en: p.name, ru: p.name },
-        icon: '✨',
+        icon: UNUSED_ICON,
         audioBias: { bassBoost: 1, trebleBoost: 1, speed: 1 },
       }] as const),
     ];
@@ -124,7 +132,10 @@ export default function AddProcessorLibraryModal({ aiEffectsEnabled = false, onS
       {
         key: BUILTIN_TAB_KEY,
         label: t('pickerCategoryGlobalProcessors'),
-        items: builtinProcessorKinds.map((kind) => `builtin:${kind}` as const),
+        items: [
+          ...builtinProcessorKinds.map((kind) => `builtin:${kind}` as const),
+          ...globalProcessors.map((p) => `global:${p.id}` as const),
+        ],
       },
     ];
     if (aiEffectsEnabled) {
@@ -135,12 +146,6 @@ export default function AddProcessorLibraryModal({ aiEffectsEnabled = false, onS
         emptyState: savedProcessors.length === 0 ? t('addProcessorLibrarySavedEmpty') : undefined,
       });
     }
-    list.push({
-      key: GLOBAL_TAB_KEY,
-      label: t('pickerCategoryGlobalAiProcessors'),
-      items: globalProcessors.map((p) => `global:${p.id}` as const),
-      emptyState: globalProcessors.length === 0 ? t('addProcessorLibraryGlobalEmpty') : undefined,
-    });
     return list;
   }, [aiEffectsEnabled, savedProcessors, globalProcessors, t]);
 
@@ -175,6 +180,8 @@ export default function AddProcessorLibraryModal({ aiEffectsEnabled = false, onS
         if (source === 'global') return globalProcessors.find((p) => p.id === id)?.thumbnailUrl;
         return undefined;
       }}
+      badgeForItem={(item) => (isGlobalAi(item) ? <Sparkles size={10} /> : undefined)}
+      badgeTitle={t('pickerAiBadgeTooltip')}
       searchPlaceholder={t('pickerSearchPlaceholder')}
       searchNoResultsLabel={t('pickerSearchNoResults')}
     />

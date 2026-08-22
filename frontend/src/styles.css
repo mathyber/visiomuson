@@ -4841,17 +4841,10 @@ a.account-audio-pill--link:hover {
   cursor: grabbing;
 }
 
-/* Built-in plugin processor kinds (builtinRegistry.ts) use an emoji icon instead of a Lucide
-   component — sized/aligned to sit flush with the 14px Lucide icons the fixed steps use. */
-.module-chain-slot-emoji {
-  flex-shrink: 0;
-  width: 14px;
-  height: 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12px;
-  line-height: 1;
+/* A plugin instance bypassed via its eye toggle (still in the chain, just not running) — dims the
+   whole slot the same way a hidden layer dims in the layer list (see .layer-item.layer-hidden). */
+.module-chain-slot--disabled .module-chain-slot-row {
+  opacity: 0.45;
 }
 
 .module-chain-slot-name {

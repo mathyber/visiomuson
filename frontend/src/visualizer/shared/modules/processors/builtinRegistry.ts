@@ -4,13 +4,16 @@ import { GlitchProcessor } from './GlitchProcessor.js';
 import { VhsProcessor } from './VhsProcessor.js';
 import { VignetteProcessor } from './VignetteProcessor.js';
 
-/** One entry in the built-in ("Встроенные") plugin-processor library — hand-written, compiled-in
- * implementations, as opposed to the LLM-generated `kind: 'aiCustom'` plugin instances (see
+/** One entry in the built-in plugin-processor library — hand-written, compiled-in implementations,
+ * as opposed to the LLM-generated `kind: 'aiCustom'` plugin instances (see
  * `PluginProcessorInstance`'s doc comment in `../types.js`). Mirrors `ModuleDefinition`'s
- * `kind: 'processor'` shape (icon/label/params/ctor) without importing that wider discriminated
- * union — this registry only ever holds processors, no draw/scene entries. */
+ * `kind: 'processor'` shape (label/params/ctor) without importing that wider discriminated union —
+ * this registry only ever holds processors, no draw/scene entries. No `icon` field: unlike
+ * `EffectDefinition`/`ThreeDEffectDefinition`, this stays a plain string-or-nothing concern for the
+ * *frontend* UI layer to map (`ModuleChainList.tsx`'s own `BUILTIN_PROCESSOR_ICONS`, real Lucide
+ * components) — `shared/` itself stays framework-agnostic, same reasoning as `icon: string` on the
+ * other definitions rather than a component reference baked in here. */
 export interface BuiltinProcessorDefinition {
-  icon: string;
   label: L10n;
   params: ParamSchema;
   ctor: new () => ProcessorModule;
@@ -42,19 +45,16 @@ function intensityParam(defaultValue: number): ParamSchema {
  */
 export const BUILTIN_PROCESSOR_REGISTRY = reg({
   glitch: {
-    icon: '📼',
     label: { en: 'Glitch', ru: 'Глитч' },
     params: intensityParam(0.5),
     ctor: GlitchProcessor,
   },
   vhs: {
-    icon: '📺',
     label: { en: 'VHS', ru: 'VHS' },
     params: intensityParam(0.5),
     ctor: VhsProcessor,
   },
   vignette: {
-    icon: '🌑',
     label: { en: 'Vignette', ru: 'Виньетка' },
     params: intensityParam(0.6),
     ctor: VignetteProcessor,
