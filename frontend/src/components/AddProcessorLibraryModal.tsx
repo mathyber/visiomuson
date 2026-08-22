@@ -8,7 +8,7 @@ import type { Ctx2D } from '@shared/canvas.js';
 import type { AudioData } from '@shared/audioData.js';
 import type { ProcessorModule } from '@shared/modules/types.js';
 import { BUILTIN_PROCESSOR_REGISTRY, builtinProcessorKinds, type BuiltinProcessorKind } from '@shared/modules/processors/builtinRegistry.js';
-import { buildSampleInputCanvas } from './layersSidebar/captureAiProcessorThumbnail.js';
+import { loadSampleInputImage } from './layersSidebar/captureAiProcessorThumbnail.js';
 
 /** Picker item key for the processor library — `builtin:` (hardcoded, from `builtinRegistry.ts`,
  * no network fetch) alongside `saved:`/`global:` (AI-generated, via `api.aiProcessors`). Much
@@ -42,21 +42,28 @@ const UNUSED_ICON = '';
 /** Live preview for a built-in kind — unlike AI-generated items (static thumbnail, captured once
  * at save time via captureAiProcessorThumbnail.ts), a built-in is real fast Canvas2D code, so it
  * can render live in the picker grid the same way a hand-written effect card does. Feeds the same
- * synthesized sample "before" image `captureAiProcessorThumbnail.ts` uses as `process()`'s input,
- * advancing its own elapsed-time counter from `data.deltaTime` the same way a stateful effect would
- * (this component's `draw()` signature has no explicit timeSec, only `data`). */
+ * sample "before" photo `captureAiProcessorThumbnail.ts` uses as `process()`'s input, loaded once
+ * in `warmUp()` (image loading is inherently async — VisualPickerPreviewCanvas.tsx awaits this
+ * before its first `draw()` call), advancing its own elapsed-time counter from `data.deltaTime`
+ * the same way a stateful effect would (this component's `draw()` signature has no explicit
+ * timeSec, only `data`). */
 class BuiltinPreviewRenderer implements PreviewRenderer {
   private readonly instance: ProcessorModule;
-  private readonly inputCanvas = buildSampleInputCanvas();
+  private inputImage: HTMLImageElement | null = null;
   private elapsedSec = 0;
 
   constructor(kind: BuiltinProcessorKind) {
     this.instance = new BUILTIN_PROCESSOR_REGISTRY[kind].ctor();
   }
 
+  async warmUp(): Promise<void> {
+    this.inputImage = await loadSampleInputImage();
+  }
+
   draw(ctx: Ctx2D, data: AudioData, width: number, height: number, _palette: string[], params?: Record<string, unknown>): void {
+    if (!this.inputImage) return;
     this.elapsedSec += data.deltaTime;
-    this.instance.process(this.inputCanvas, ctx, width, height, data, this.elapsedSec, params ?? {});
+    this.instance.process(this.inputImage, ctx, width, height, data, this.elapsedSec, params ?? {});
   }
 
   dispose(): void {

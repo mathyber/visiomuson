@@ -17,31 +17,28 @@ const THUMBNAIL_JPEG_QUALITY = 0.85;
 // two AI-library pickers' thumbnails.
 const AI_PROCESSOR_PREVIEW_BIAS = { bassBoost: 1, trebleBoost: 1, speed: 1 };
 
+const SAMPLE_INPUT_IMAGE_URL = '/demo.png';
+let sampleInputImagePromise: Promise<HTMLImageElement> | null = null;
+
 /**
  * A processor's `process()` transforms an existing `input` image (unlike an effect's `draw()`,
  * which draws from nothing) — there's no real "before" frame to reuse outside a live project, so
- * this synthesizes one fixed sample scene once per capture (a gradient + a couple of shapes)
- * instead of shipping a bundled image asset. Exported for reuse as
- * `AddProcessorLibraryModal.tsx`'s `BuiltinPreviewRenderer` input — a built-in kind's picker card
- * renders live rather than from a captured thumbnail, and needs the same sample "before" image.
+ * this loads one fixed sample photo (`public/demo.png`) once and shares it across every caller.
+ * Exported for reuse as `AddProcessorLibraryModal.tsx`'s `BuiltinPreviewRenderer` input — a
+ * built-in kind's picker card renders live rather than from a captured thumbnail, and needs the
+ * same sample "before" image. `drawImage(input, 0, 0, width, height)` auto-scales any source, so
+ * the loaded image needs no pre-resizing.
  */
-export function buildSampleInputCanvas(): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = VISUAL_PREVIEW_W;
-  canvas.height = VISUAL_PREVIEW_H;
-  const ctx = canvas.getContext('2d')!;
-  const gradient = ctx.createLinearGradient(0, 0, VISUAL_PREVIEW_W, VISUAL_PREVIEW_H);
-  gradient.addColorStop(0, '#1e293b');
-  gradient.addColorStop(1, '#7c3aed');
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, VISUAL_PREVIEW_W, VISUAL_PREVIEW_H);
-  ctx.fillStyle = '#f8fafc';
-  ctx.beginPath();
-  ctx.arc(VISUAL_PREVIEW_W * 0.35, VISUAL_PREVIEW_H * 0.5, Math.min(VISUAL_PREVIEW_W, VISUAL_PREVIEW_H) * 0.22, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#fbbf24';
-  ctx.fillRect(VISUAL_PREVIEW_W * 0.55, VISUAL_PREVIEW_H * 0.25, VISUAL_PREVIEW_W * 0.3, VISUAL_PREVIEW_H * 0.5);
-  return canvas;
+export function loadSampleInputImage(): Promise<HTMLImageElement> {
+  if (!sampleInputImagePromise) {
+    sampleInputImagePromise = new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error('sample_input_image_load_failed'));
+      img.src = SAMPLE_INPUT_IMAGE_URL;
+    });
+  }
+  return sampleInputImagePromise;
 }
 
 /**
@@ -67,7 +64,7 @@ export async function captureAiProcessorThumbnail(
   };
   await instance.warmUp(params);
 
-  const inputCanvas = buildSampleInputCanvas();
+  const inputImage = await loadSampleInputImage();
   const canvas = document.createElement('canvas');
   canvas.width = VISUAL_PREVIEW_W;
   canvas.height = VISUAL_PREVIEW_H;
@@ -79,7 +76,7 @@ export async function captureAiProcessorThumbnail(
     const rawData = makeVisualPreviewAudioData(t, AI_PROCESSOR_PREVIEW_BIAS);
     const data = scaleAudioData(rawData, VISUAL_PREVIEW_SENSITIVITY);
     ctx.clearRect(0, 0, VISUAL_PREVIEW_W, VISUAL_PREVIEW_H);
-    instance.process(inputCanvas, ctx as unknown as Ctx2D, VISUAL_PREVIEW_W, VISUAL_PREVIEW_H, data, t, params);
+    instance.process(inputImage, ctx as unknown as Ctx2D, VISUAL_PREVIEW_W, VISUAL_PREVIEW_H, data, t, params);
   }
   instance.dispose();
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { ImageOff, Search, Star, X } from 'lucide-react';
 import { Grid, getScrollbarSize, type CellComponentProps } from 'react-window';
 import { getPalette } from '../visualizer/palettes.js';
@@ -323,7 +324,7 @@ export default function VisualPickerModal<T extends string>({
     isStaticThumbnailItem, getThumbnailUrl, badgeForItem, badgeTitle,
   ]);
 
-  return (
+  return createPortal(
     <div className="effect-picker-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="effect-picker-modal">
         <div className="effect-picker-header">
@@ -387,6 +388,7 @@ export default function VisualPickerModal<T extends string>({
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
