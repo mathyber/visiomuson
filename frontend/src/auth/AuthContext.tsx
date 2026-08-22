@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useMemo, type ReactNode } from 'react';
 import { api, setAuthToken, type User } from '../api/client.js';
 
 interface AuthCtx {
@@ -8,6 +8,8 @@ interface AuthCtx {
   register: (email: string, password: string, captchaToken: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  /** True while an admin has toggled the non-admin view preview (see AuthContext.tsx). */
+  viewingAsNonAdmin: boolean;
 }
 
 const Ctx = createContext<AuthCtx>({
@@ -17,6 +19,7 @@ const Ctx = createContext<AuthCtx>({
   register: async () => {},
   logout: async () => {},
   refreshUser: async () => {},
+  viewingAsNonAdmin: false,
 });
 
 const STORAGE_KEY = 'ml_user';
@@ -47,14 +50,38 @@ function loadCachedUser(): User | null {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(loadCachedUser);
+  const [realUser, setUser] = useState<User | null>(loadCachedUser);
   const [loading, setLoading] = useState(true);
+  // In-memory only — never persisted (localStorage/DB), reset on reload. See docs/ADMIN_ROLES_AND_BANS.md.
+  const [viewAsNonAdmin, setViewAsNonAdmin] = useState(false);
 
   const persistUser = (u: User | null) => {
     setUser(u);
     if (u) localStorage.setItem(STORAGE_KEY, JSON.stringify(u));
     else localStorage.removeItem(STORAGE_KEY);
   };
+
+  useEffect(() => {
+    if (realUser?.role !== 'admin') {
+      setViewAsNonAdmin(false);
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.altKey && e.shiftKey && e.code === 'Digit0') {
+        e.preventDefault();
+        setViewAsNonAdmin((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [realUser?.role]);
+
+  const user = useMemo<User | null>(() => {
+    if (realUser && viewAsNonAdmin && realUser.role === 'admin') {
+      return { ...realUser, role: 'user' };
+    }
+    return realUser;
+  }, [realUser, viewAsNonAdmin]);
 
   const refreshUser = async () => {
     const r = await api.auth.me();
@@ -91,7 +118,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <Ctx.Provider value={{ user, loading, login, register, logout, refreshUser }}>
+    <Ctx.Provider
+      value={{ user, loading, login, register, logout, refreshUser, viewingAsNonAdmin: viewAsNonAdmin }}
+    >
       {children}
     </Ctx.Provider>
   );

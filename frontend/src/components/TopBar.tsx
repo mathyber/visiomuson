@@ -51,7 +51,7 @@ function formatDailyCreditsTooltip(dailyGrant: number, lang: Lang, wantMoreLine:
 
 export default function TopBar({ onAuthRequest, storageUsage }: TopBarProps) {
   const { lang, setLang, t } = useT();
-  const { user, logout } = useAuth();
+  const { user, logout, viewingAsNonAdmin } = useAuth();
   const { status: creditStatus } = useAiCredits();
   const [theme, setTheme] = useTheme();
   const { slot } = useTopBarSlot();
@@ -96,6 +96,12 @@ export default function TopBar({ onAuthRequest, storageUsage }: TopBarProps) {
           <path fill="url(#topbar-logo-grad)" d="M4137 455L3876 190L3915 200V440.906H3805V4L4033 213.5V18.0938H4137V455Z" />
         </svg>
       </Link>
+
+      {viewingAsNonAdmin && (
+        <span className="topbar-nonadmin-badge" title="Ctrl+Alt+Shift+0">
+          non-admin view
+        </span>
+      )}
 
       <div className="topbar-sep" />
       <RenderStatusBadge />

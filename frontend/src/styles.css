@@ -1517,6 +1517,13 @@ html.mobile-view {
   right: 0;
 }
 
+.topbar-nonadmin-badge {
+  font-size: 11px;
+  opacity: 0.55;
+  white-space: nowrap;
+  padding: 0 6px;
+}
+
 .admin-compare-mini-head {
   align-items: center;
   gap: 8px;
