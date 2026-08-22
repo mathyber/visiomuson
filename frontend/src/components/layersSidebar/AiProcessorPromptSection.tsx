@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { RotateCcw, Send, X } from 'lucide-react';
 import SidebarSection from '../SidebarSection.js';
 import Loader from '../Loader.js';
+import SchemaParamsPanel from '../SchemaParamsPanel.js';
 import { useT } from '../../i18n/index.js';
 import { api } from '../../api/client.js';
 import type { Layer } from '../../api/client.js';
@@ -219,5 +220,34 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
       {outOfCredits && <div className="auth-error">{t('aiEffectCreditsExhausted')}</div>}
       {error && <div className="auth-error">{error}</div>}
     </SidebarSection>
+  );
+}
+
+/**
+ * Tunable knobs the generated `process()` declared (`layer.aiProcessorParamSchema`, e.g. a
+ * "color" param for an explicitly-requested color, or an intensity slider) — the processor-step
+ * equivalent of `LayerDynamicSections.tsx`'s `EffectParamsSection`. Rendered as a sibling section
+ * to `AiProcessorPromptSection` (not nested inside it) so it gets its own `SidebarSection` heading
+ * rather than double-nesting one inside the prompt panel's. `current`/`onChange` work directly
+ * against `layer.aiProcessorParams` — unlike `EffectParamsSection`'s special-cased spread (that
+ * component's target, `effectParams`, also carries aiSource/aiPrompt/etc., so a naive prune would
+ * drop them), `aiProcessorParams` holds ONLY these schema values, nothing else, so
+ * `SchemaParamsPanel`'s own schema-key pruning is already exactly the right `onChange` payload.
+ */
+export function AiProcessorParamsSection({ layer, onChange }: Props) {
+  const { t } = useT();
+  const schema = layer.aiProcessorParamSchema as ParamSchema | undefined;
+  if (!schema || Object.keys(schema).length === 0) return null;
+
+  const defaults = Object.fromEntries(Object.entries(schema).map(([key, def]) => [key, def.default]));
+  const current = { ...defaults, ...(layer.aiProcessorParams ?? {}) };
+  return (
+    <SchemaParamsPanel
+      title={t('aiProcessorParametersTitle')}
+      schema={schema}
+      current={current}
+      onChange={(params) => onChange({ aiProcessorParams: params })}
+      resetTitle={t('resetTransform')}
+    />
   );
 }

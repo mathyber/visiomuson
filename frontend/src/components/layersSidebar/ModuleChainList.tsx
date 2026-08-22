@@ -14,7 +14,7 @@ import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import { useClickOutside } from '../../hooks/useClickOutside.js';
 import LabeledToggle from '../LabeledToggle.js';
 import { FieldSlider } from '../FieldSlider.js';
-import AiProcessorPromptSection from './AiProcessorPromptSection.js';
+import AiProcessorPromptSection, { AiProcessorParamsSection } from './AiProcessorPromptSection.js';
 import { useAuth } from '../../auth/AuthContext.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
@@ -394,10 +394,16 @@ function StepBody({ type, activeLayer, onLayerChange }: {
       );
     case 'aiCustom':
       return (
-        <AiProcessorPromptSection
-          layer={activeLayer}
-          onChange={(patch) => onLayerChange(activeLayer.id, patch)}
-        />
+        <>
+          <AiProcessorPromptSection
+            layer={activeLayer}
+            onChange={(patch) => onLayerChange(activeLayer.id, patch)}
+          />
+          <AiProcessorParamsSection
+            layer={activeLayer}
+            onChange={(patch) => onLayerChange(activeLayer.id, patch)}
+          />
+        </>
       );
   }
 }

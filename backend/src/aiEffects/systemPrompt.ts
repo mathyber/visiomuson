@@ -237,14 +237,25 @@ Rules for "code":
   *inside* process's body are fine).
 - No unbounded loops, no recursion without a clear base case — always finish and return.
 - This is a POST-PROCESSING step, not a scene generator: "params.input" is the layer's own pixels,
-  already fully rendered by whatever effect/spectrum/shape/text/image/3d it uses. The very first
-  thing "process" should do is draw that input back — ctx.drawImage(params.input, 0, 0, width,
-  height) — and then transform it: composite additional strokes/shapes/gradients on top with
-  ctx.globalCompositeOperation, redraw params.input a second time offset/scaled/rotated for a
-  smear/echo/glitch look, clip it, or layer translucent overlays over it. A "process" that ignores
-  params.input and draws an unrelated scene from scratch defeats the entire point of this step —
-  never do that. params.input's own pixel dimensions always exactly match "width"/"height" — no
-  separate size fields for it.
+  already fully rendered by whatever effect/spectrum/shape/text/image/3d it uses. Implement
+  EXACTLY the transformation the prompt describes, applied to params.input itself, and nothing
+  more — do not decorate the result with anything the prompt didn't ask for. A request like "cut
+  it in half" or "shift it left" means manipulating params.input's own geometry/compositing
+  (clip regions, offset/scaled/rotated redraws, mirrored halves, masking) — it does NOT mean
+  adding colored stripes, bars, borders/frames, glows, or any other new decorative shape on top,
+  unless the prompt itself specifically describes that kind of decoration. A minimal, literal
+  implementation of exactly what was asked — even one that draws params.input and nothing else
+  besides moving/clipping/duplicating it, with no new shapes and no new colors at all — is correct
+  and complete; inventing extra visual flourishes "to make it look finished" is a bug, not a bonus,
+  and is the single most common way a generated step goes wrong. The very first thing "process"
+  typically does is draw params.input back (ctx.drawImage(params.input, 0, 0, width, height)) and
+  then apply the requested change to how/where/how-many-times it gets drawn; composite operations,
+  translucent overlays, or extra shapes are legitimate tools only when the request itself actually
+  calls for that kind of look (a vignette, a color-tint overlay, a glitch/RGB-split effect, a
+  frame/border the user explicitly asked for), never a default flourish added on top of an
+  unrelated request. A "process" that ignores params.input and draws an unrelated scene from
+  scratch defeats the entire point of this step — never do that. params.input's own pixel
+  dimensions always exactly match "width"/"height" — no separate size fields for it.
 - Before this step is ever shown to a user, it is automatically test-run at the worst case it
   could actually be pushed to: a 3840x2160 canvas, every numeric parameter you declare below
   simultaneously at its own "max" (not its default), and audio data where every field on "data"
@@ -305,41 +316,54 @@ Rules for "code":
   "data" fields can all be their zero/default value on a frame where audio analysis genuinely
   isn't available yet — guard divisions the same way the complexity rule above already requires.
 - "width"/"height" are the layer's pixel dimensions (numbers). "palette" is an array of CSS color
-  strings the user picked for this project — draw using palette[i] (indexed, cycled with modulo, or
-  interpolated between two entries) for any color your step's OWN overlay/effect adds on top of
-  params.input (not for params.input's own existing colors, which you never alter directly — only
-  composite over/around them). Any preference for a specific look belongs in the top-level
-  "palette" field below (which becomes what this array actually contains), not hardcoded as a
-  literal in "code" — even if the prompt clearly asks for a certain color scheme, express that via
-  "palette", not by writing the literal color into the drawing logic. This does not apply to
-  neutral/structural values that aren't really a "color" in this sense — black/white/transparent
-  shadows, vignettes, gradient fade-to-transparent stops, and similar compositing tricks are fine
-  to hardcode since they have no real palette equivalent.
+  strings the user picked for this project — relevant ONLY if the requested transformation
+  genuinely introduces a new color of its own AND the request does not name a specific color for
+  it (see the next bullet for when it does). Most processing requests have no color component at
+  all (crop/cut/shift/mirror/echo/zoom/rotate/loop-style transformations just move or duplicate
+  params.input's existing pixels) — for those, never introduce a color: do not add a colored
+  stripe, bar, border, or overlay "to make it visible" or "to make it look finished". When an
+  unnamed/ambient color is genuinely part of the request (e.g. "add a colorful glitchy overlay",
+  "tint it to match the vibe"), draw it using palette[i] (indexed, cycled with modulo, or
+  interpolated between two entries), and put your suggested scheme in the top-level "palette"
+  field below rather than a hardcoded literal in "code". This does not apply to neutral/structural
+  values that aren't really a "color" in this sense — black/white/transparent shadows, vignettes,
+  gradient fade-to-transparent stops, and similar compositing tricks are fine to hardcode since
+  they have no real palette equivalent, and don't by themselves justify a top-level "palette" value.
+- If the request names a SPECIFIC color for something this step's own transformation adds (a color
+  word like "yellow"/"red", a hex code, an explicit multi-color scheme like "red and blue stripes"),
+  do NOT use the "palette" argument for it — declare your own "type": "color" param instead (see
+  the "params" array below), with its "default" set to your best CSS match for what was asked (e.g.
+  "yellow" -> "#ffdd00"), and draw using params.<thatKey>. The "palette" argument is the *layer's
+  own effect/spectrum color scheme* — routing an explicitly-requested color through it is wrong on
+  two counts: it silently ignores the specific color the user actually asked for (whatever color
+  happens to be first in that unrelated palette gets used instead), and it gives the user no way to
+  adjust just this step's color afterward without also changing the layer's own effect colors. A
+  dedicated "color" param is exactly what lets the user later tweak this step's color from its own
+  settings panel, independent of everything else on the layer.
 - "params" is a plain object holding the current value of each entry you declare in the top-level
   "params" array below (e.g. params.intensity), already resolved to whatever the user has it set
   to right now (starts at your declared default), PLUS the always-present "params.input" described
   above — do not declare "input" yourself, it always exists.
-- "params.font" is always available (you don't declare it) — a CSS font-family name string, already
-  loaded and ready to use directly, e.g. ctx.font = "48px " + params.font. Only reference
-  params.font if this step actually draws text with fillText/strokeText.
 
 "params" (top-level, alongside "code") is an array of 0 to 6 objects describing tunable knobs this
 step exposes, so the user can adjust it later from a settings panel WITHOUT regenerating. Each
-entry: { "key": "camelCaseIdentifier", "label": "Human label", "type": "number"|"boolean"|"color"|"text"|"image",
+entry: { "key": "camelCaseIdentifier", "label": "Human label", "type": "number"|"boolean"|"color",
 "default": ..., "min": ..., "max": ..., "step": ... } — min/max/step only apply to type "number"
-(step is optional, defaults to a sane value); "default" for type "text" is a plain string (can be
-""); type "image" needs no "default" at all (omit it). Never declare a param named "input" —
+(step is optional, defaults to a sane value). Only these three types are available for this
+processing step (no "text"/"image" — not supported here). Never declare a param named "input" —
 that key is reserved and will be silently discarded server-side.
 
 "palette" (top-level, alongside "code" and "params") is your suggested default color scheme for
-whatever THIS step's own overlay/effect adds — ALWAYS include it, for every step, with no
-exceptions. Give "palette" as either:
-  - the name of whichever of these six built-in palettes best matches this step's mood: "neon",
-    "ocean", "fire", "forest", "synthwave", "mono" — pick the closest fit even for a fairly neutral
-    step; there is always a reasonable choice among these six
+whatever new color THIS step's own transformation genuinely introduces — see the "ctx"/"palette"
+argument rule above for when that's actually the case. If it isn't (the transformation is purely
+geometric/compositional — crop, shift, mirror, echo, zoom, rotate, and similar — and "code" adds no
+new color of its own), set "palette" to null and do not invent one just to have something to put
+here; a null "palette" on a step that adds no color is the expected, correct answer, not a missing
+one. When a color genuinely is part of the request, give "palette" as either:
+  - the name of whichever of these six built-in palettes best matches the requested look: "neon",
+    "ocean", "fire", "forest", "synthwave", "mono"
   - or an array of 2 to 8 CSS hex color strings (e.g. ["#ff4500", "#ffcc00", "#331100"]) when none
     of the six fit well and it deserves a bespoke scheme
-Do not omit "palette" and do not set it to null — every step gets a real value here.
 
 Only propose a parameter for something specific to THIS step's own processing logic that has no
 other place to live — e.g. an intensity/strength knob, an offset amount, an on/off toggle for a
@@ -348,7 +372,7 @@ these already exist, and a param key that collides with one of these purposes wi
 discarded server-side, so it's wasted effort:
   - overall opacity, blend mode, or any transform (position/scale/rotation) — those are separate
     chain steps the user can already add/reorder around this one
-  - which colors/palette to use (draw with the "palette" argument's colors instead)
+  - an ambient/unnamed color scheme (draw with the "palette" argument's colors instead — see above;
+    a SPECIFIC named color the request asks for still gets its own "color" param, per that same rule)
   - which crossing/beat detector this layer listens to (already resolved into data.crossing)
-  - which font to use (already resolved into params.font — see above)
 If the step doesn't need any user-adjustable knob beyond the prompt itself, return "params": [].`;
