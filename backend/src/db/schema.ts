@@ -50,6 +50,11 @@ export const aiEffectGenerations = sqliteTable('ai_effect_generations', {
   verifyStatus: text('verify_status', { enum: ['accepted', 'rejected'] }),
   verifyReason: text('verify_reason'),
   verifyKind: text('verify_kind', { enum: ['compile', 'runtime'] }),
+  // Whether a reference image was attached to this specific /generate or /refine call — the image
+  // data itself is never persisted (only forwarded to the LLM provider for that one request, see
+  // routes.ts/providers/openai.ts), just this fact, for admin visibility into how often the
+  // feature gets used.
+  hadImage: integer('had_image', { mode: 'boolean' }).notNull().default(false),
 });
 
 export const savedAiEffects = sqliteTable('saved_ai_effects', {

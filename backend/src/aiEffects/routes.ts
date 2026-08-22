@@ -105,6 +105,7 @@ interface LogContext {
   attemptNumber: number;
   prompt: string;
   instruction: string | null;
+  hadImage: boolean;
 }
 
 /** Shared moderate → call provider → strip fences → validate → sanitize-params pipeline for both
@@ -299,7 +300,7 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         fnName,
         () => openAiProvider.generateEffectCode(prompt, systemPrompt, image.value),
         request.log,
-        { kind: 'generate', groupId, attemptNumber, prompt, instruction: null },
+        { kind: 'generate', groupId, attemptNumber, prompt, instruction: null, hadImage: Boolean(image.value) },
       );
       if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error, reason: outcome.reason, creditsRemaining });
       return reply.send({ id: outcome.id, code: outcome.code, paramSchema: outcome.paramSchema, palette: outcome.palette, creditsRemaining });
@@ -353,7 +354,7 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         fnName,
         () => openAiProvider.refineEffectCode({ originalPrompt, previousCode, instruction, systemPrompt, priorInstructions, imageDataUrl: image.value }),
         request.log,
-        { kind: 'refine', groupId, attemptNumber, prompt: originalPrompt, instruction },
+        { kind: 'refine', groupId, attemptNumber, prompt: originalPrompt, instruction, hadImage: Boolean(image.value) },
       );
       if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error, reason: outcome.reason, creditsRemaining });
       return reply.send({ id: outcome.id, code: outcome.code, paramSchema: outcome.paramSchema, palette: outcome.palette, creditsRemaining });

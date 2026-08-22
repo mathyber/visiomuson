@@ -153,6 +153,7 @@ export default function AdminAiEffectGenerationsTab() {
                     <td>{t(KIND_LABEL_KEYS[item.kind])}</td>
                     <td title={item.groupId}>{item.groupId.slice(0, 6)} #{item.attemptNumber}</td>
                     <td title={promptText} style={{ maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {item.hadImage && <span title={t('adminAiEffectGenerationsHadImage')}>📎 </span>}
                       {item.prompt}
                     </td>
                     <td>{t(OUTCOME_LABEL_KEYS[item.outcome])}</td>

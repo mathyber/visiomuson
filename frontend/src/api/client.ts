@@ -966,6 +966,9 @@ export interface AdminAiEffectGeneration {
   verifyStatus: 'accepted' | 'rejected' | null;
   verifyReason: string | null;
   verifyKind: 'compile' | 'runtime' | null;
+  /** Whether a reference image was attached to this call — the image itself is never stored, only
+   * this fact (see backend/src/db/schema.ts's doc comment on the column). */
+  hadImage: boolean;
 }
 
 export interface AdminClientError {

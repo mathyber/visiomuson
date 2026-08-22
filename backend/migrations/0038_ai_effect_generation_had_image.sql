@@ -1,0 +1,1 @@
+ALTER TABLE ai_effect_generations ADD COLUMN IF NOT EXISTS had_image INTEGER NOT NULL DEFAULT 0;

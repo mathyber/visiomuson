@@ -18,6 +18,10 @@ export interface RecordGenerationInput {
   code: string | null;
   paramSchema: unknown;
   outcome: GenerationOutcome;
+  /** Whether a reference image was attached to this call — undefined/omitted (e.g. aiStory/routes.ts,
+   * which has no image-attach at all) is treated as false. The image itself is never stored here,
+   * only this fact — see schema.ts's doc comment on the column. */
+  hadImage?: boolean;
 }
 
 /** Called once per backend /generate or /refine call, regardless of outcome — this is the honest
@@ -39,6 +43,7 @@ export function recordGeneration(input: RecordGenerationInput): string {
       code: input.code,
       paramSchema: input.paramSchema === undefined ? null : JSON.stringify(input.paramSchema),
       outcome: input.outcome,
+      hadImage: input.hadImage ?? false,
     })
     .run();
   return id;
@@ -93,6 +98,7 @@ export function listGenerations() {
       verifyStatus: aiEffectGenerations.verifyStatus,
       verifyReason: aiEffectGenerations.verifyReason,
       verifyKind: aiEffectGenerations.verifyKind,
+      hadImage: aiEffectGenerations.hadImage,
     })
     .from(aiEffectGenerations)
     .leftJoin(users, eq(users.id, aiEffectGenerations.userId))
