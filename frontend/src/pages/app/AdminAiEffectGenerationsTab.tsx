@@ -17,6 +17,11 @@ const KIND_LABEL_KEYS = {
   story: 'adminAiEffectGenerationsKindStory',
 } as const;
 
+const TARGET_LABEL_KEYS = {
+  effect: 'adminAiEffectGenerationsTargetEffect',
+  processor: 'adminAiEffectGenerationsTargetProcessor',
+} as const;
+
 function formatParamSchema(raw: string | null): string | null {
   if (!raw) return null;
   try {
@@ -132,6 +137,7 @@ export default function AdminAiEffectGenerationsTab() {
               <th>{t('adminAiEffectGenerationsTime')}</th>
               <th>{t('adminAiEffectGenerationsUser')}</th>
               <th>{t('adminAiEffectGenerationsKind')}</th>
+              <th>{t('adminAiEffectGenerationsTarget')}</th>
               <th>{t('adminAiEffectGenerationsGroup')}</th>
               <th>{t('adminAiEffectGenerationsPrompt')}</th>
               <th>{t('adminAiEffectGenerationsOutcome')}</th>
@@ -151,6 +157,7 @@ export default function AdminAiEffectGenerationsTab() {
                     <td>{new Date(item.createdAt).toLocaleString()}</td>
                     <td title={item.userId ?? ''}>{item.userEmail ?? item.userId ?? '—'}</td>
                     <td>{t(KIND_LABEL_KEYS[item.kind])}</td>
+                    <td>{t(TARGET_LABEL_KEYS[item.target])}</td>
                     <td title={item.groupId}>{item.groupId.slice(0, 6)} #{item.attemptNumber}</td>
                     <td title={promptText} style={{ maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {item.hadImage && <span title={t('adminAiEffectGenerationsHadImage')}>📎 </span>}
@@ -177,7 +184,7 @@ export default function AdminAiEffectGenerationsTab() {
                   </tr>
                   {expanded && (
                     <tr>
-                      <td colSpan={8}>
+                      <td colSpan={9}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12 }}>
                           <div>
                             <strong>{t('adminAiEffectGenerationsDetailPrompt')}:</strong>

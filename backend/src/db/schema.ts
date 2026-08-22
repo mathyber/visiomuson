@@ -40,6 +40,9 @@ export const aiEffectGenerations = sqliteTable('ai_effect_generations', {
   userId: text('user_id').references(() => users.id),
   createdAt: integer('created_at').notNull(),
   kind: text('kind', { enum: ['generate', 'refine', 'story'] }).notNull(),
+  // 'effect' (default, backward compatible with rows recorded before this column existed) or
+  // 'processor' — see aiEffects/routes.ts's resolveGenerationTarget().
+  target: text('target', { enum: ['effect', 'processor'] }).notNull().default('effect'),
   groupId: text('group_id').notNull(),
   attemptNumber: integer('attempt_number').notNull(),
   prompt: text('prompt').notNull(),

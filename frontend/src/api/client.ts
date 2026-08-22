@@ -989,6 +989,9 @@ export interface AdminAiEffectGeneration {
   userEmail: string | null;
   createdAt: number;
   kind: 'generate' | 'refine' | 'story';
+  /** 'effect' or 'processor' (see backend's resolveGenerationTarget()) — which generation surface
+   * this call came from. */
+  target: 'effect' | 'processor';
   groupId: string;
   attemptNumber: number;
   prompt: string;

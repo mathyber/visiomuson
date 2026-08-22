@@ -23,6 +23,7 @@ import {
   recordVerifyOutcome,
   type GenerationKind,
   type GenerationOutcome,
+  type GenerationTarget,
 } from './generationLog.js';
 
 const MAX_PROMPT_LENGTH = 500;
@@ -63,8 +64,6 @@ const MAX_THUMBNAIL_FILE_SIZE_BYTES = 1 * 1024 * 1024;
 // frontend/src/visualizer/shared/effects/definitions.ts's EffectCategory union, same as
 // sanitizeParamSchema.ts already does for ParamDef.
 const EFFECT_CATEGORIES = new Set(['spectrum', 'geometry', 'particles', 'light', 'beat', 'perspective', 'overlay']);
-
-type GenerationTarget = 'effect' | 'processor';
 
 /** 'effect' (default, backward compatible with clients that don't send `target`) generates a
  * scene-drawing AI effect (`draw()`); 'processor' generates an AI post-processing chain step
@@ -109,6 +108,7 @@ type GenerationResult =
 
 interface LogContext {
   kind: GenerationKind;
+  target: GenerationTarget;
   groupId: string;
   attemptNumber: number;
   prompt: string;
@@ -341,7 +341,7 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         });
       }
       const creditsRemaining = charge.creditsRemaining;
-      const { systemPrompt, fnName } = resolveGenerationTarget(request.body?.target);
+      const { target, systemPrompt, fnName } = resolveGenerationTarget(request.body?.target);
 
       const outcome = await moderateGenerateValidate(
         userId,
@@ -350,7 +350,7 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         fnName,
         () => openAiProvider.generateEffectCode(prompt, systemPrompt, image.value),
         request.log,
-        { kind: 'generate', groupId, attemptNumber, prompt, instruction: null, hadImage: Boolean(image.value) },
+        { kind: 'generate', target, groupId, attemptNumber, prompt, instruction: null, hadImage: Boolean(image.value) },
       );
       if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error, reason: outcome.reason, creditsRemaining });
       return reply.send({ id: outcome.id, code: outcome.code, paramSchema: outcome.paramSchema, palette: outcome.palette, creditsRemaining });
@@ -395,7 +395,7 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         });
       }
       const creditsRemaining = charge.creditsRemaining;
-      const { systemPrompt, fnName } = resolveGenerationTarget(request.body?.target);
+      const { target, systemPrompt, fnName } = resolveGenerationTarget(request.body?.target);
 
       const outcome = await moderateGenerateValidate(
         userId,
@@ -404,7 +404,7 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         fnName,
         () => openAiProvider.refineEffectCode({ originalPrompt, previousCode, instruction, systemPrompt, priorInstructions, imageDataUrl: image.value }),
         request.log,
-        { kind: 'refine', groupId, attemptNumber, prompt: originalPrompt, instruction, hadImage: Boolean(image.value) },
+        { kind: 'refine', target, groupId, attemptNumber, prompt: originalPrompt, instruction, hadImage: Boolean(image.value) },
       );
       if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error, reason: outcome.reason, creditsRemaining });
       return reply.send({ id: outcome.id, code: outcome.code, paramSchema: outcome.paramSchema, palette: outcome.palette, creditsRemaining });

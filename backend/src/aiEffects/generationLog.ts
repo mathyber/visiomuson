@@ -4,6 +4,7 @@ import { db } from '../db/client.js';
 import { aiEffectGenerations, users } from '../db/schema.js';
 
 export type GenerationKind = 'generate' | 'refine' | 'story';
+export type GenerationTarget = 'effect' | 'processor';
 export type GenerationOutcome = 'ok' | 'moderation_rejected' | 'generation_failed' | 'validation_rejected';
 export type VerifyStatus = 'accepted' | 'rejected';
 export type VerifyFaultKind = 'compile' | 'runtime';
@@ -11,6 +12,9 @@ export type VerifyFaultKind = 'compile' | 'runtime';
 export interface RecordGenerationInput {
   userId: string;
   kind: GenerationKind;
+  /** 'effect' or 'processor' — see aiEffects/routes.ts's resolveGenerationTarget(). aiStory/routes.ts's
+   * `kind: 'story'` calls always generate an effect, so they pass 'effect' too. */
+  target: GenerationTarget;
   groupId: string;
   attemptNumber: number;
   prompt: string;
@@ -36,6 +40,7 @@ export function recordGeneration(input: RecordGenerationInput): string {
       userId: input.userId,
       createdAt: Date.now(),
       kind: input.kind,
+      target: input.target,
       groupId: input.groupId,
       attemptNumber: input.attemptNumber,
       prompt: input.prompt,
@@ -88,6 +93,7 @@ export function listGenerations() {
       userEmail: users.email,
       createdAt: aiEffectGenerations.createdAt,
       kind: aiEffectGenerations.kind,
+      target: aiEffectGenerations.target,
       groupId: aiEffectGenerations.groupId,
       attemptNumber: aiEffectGenerations.attemptNumber,
       prompt: aiEffectGenerations.prompt,

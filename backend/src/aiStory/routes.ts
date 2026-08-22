@@ -140,7 +140,7 @@ export default async function aiStoryRoutes(app: FastifyInstance): Promise<void>
 
       const moderation = await moderateStoryInput(trackName);
       if (moderation.flagged) {
-        recordGeneration({ userId, kind: 'story', groupId, attemptNumber: 1, prompt: promptSummary, instruction: null, code: null, paramSchema: null, outcome: 'moderation_rejected' });
+        recordGeneration({ userId, kind: 'story', target: 'effect', groupId, attemptNumber: 1, prompt: promptSummary, instruction: null, code: null, paramSchema: null, outcome: 'moderation_rejected' });
         return reply.status(422).send({ error: 'Track name was rejected by content moderation' });
       }
 
@@ -149,7 +149,7 @@ export default async function aiStoryRoutes(app: FastifyInstance): Promise<void>
         ({ scenes } = await openAiStoryProvider.generateStory({ trackName, durationSec, segments: segmentsResult.segments }));
       } catch (err) {
         request.log.error({ err, userId }, '[ai-story] Story generation failed');
-        recordGeneration({ userId, kind: 'story', groupId, attemptNumber: 1, prompt: promptSummary, instruction: null, code: null, paramSchema: null, outcome: 'generation_failed' });
+        recordGeneration({ userId, kind: 'story', target: 'effect', groupId, attemptNumber: 1, prompt: promptSummary, instruction: null, code: null, paramSchema: null, outcome: 'generation_failed' });
         return reply.status(502).send({ error: 'Failed to generate story. Try again later.' });
       }
 
@@ -157,6 +157,7 @@ export default async function aiStoryRoutes(app: FastifyInstance): Promise<void>
       recordGeneration({
         userId,
         kind: 'story',
+        target: 'effect',
         groupId,
         attemptNumber: 1,
         prompt: promptSummary,
