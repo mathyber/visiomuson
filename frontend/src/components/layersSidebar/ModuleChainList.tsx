@@ -15,6 +15,7 @@ import { useClickOutside } from '../../hooks/useClickOutside.js';
 import LabeledToggle from '../LabeledToggle.js';
 import { FieldSlider } from '../FieldSlider.js';
 import AiProcessorPromptSection from './AiProcessorPromptSection.js';
+import { useAuth } from '../../auth/AuthContext.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 type OnLayerChange = (id: string, patch: LayerPatch) => void;
@@ -68,6 +69,12 @@ const MENU_EDGE_MARGIN = 12;
  */
 export default function ModuleChainList({ activeLayer, onLayerChange }: Props) {
   const { t } = useT();
+  const { user } = useAuth();
+  // 'aiCustom' is new/unreviewed — gated behind the same "Experimental features" flag as the
+  // batch-pipeline/AI-story tabs (AppPage.tsx) rather than a dedicated flag, since it's the same
+  // "not ready for every user yet" bucket. Only hides it from the add menu below — an
+  // already-added step (e.g. from testing before the flag existed) keeps rendering normally.
+  const aiCustomAllowed = user?.batchPipelineEnabled === true;
   const isShape = resolveGeneratorType(activeLayer) === 'shape';
   const [expandedType, setExpandedType] = useState<LayerProcessorType | null>(null);
   const dragTypeRef = useRef<LayerProcessorType | null>(null);
@@ -124,6 +131,7 @@ export default function ModuleChainList({ activeLayer, onLayerChange }: Props) {
   const activeInstances = allInstances.filter(inst => inst.enabled);
   const availableTypes = (LAYER_PROCESSOR_TYPES as readonly LayerProcessorType[])
     .filter(type => !isShape || type !== 'pulse')
+    .filter(type => aiCustomAllowed || type !== 'aiCustom')
     .filter(type => !activeInstances.some(inst => inst.type === type));
 
   const setStepEnabled = (type: LayerProcessorType, enabled: boolean, moveToEnd: boolean) => {
