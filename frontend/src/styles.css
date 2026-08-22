@@ -4841,6 +4841,19 @@ a.account-audio-pill--link:hover {
   cursor: grabbing;
 }
 
+/* Built-in plugin processor kinds (builtinRegistry.ts) use an emoji icon instead of a Lucide
+   component — sized/aligned to sit flush with the 14px Lucide icons the fixed steps use. */
+.module-chain-slot-emoji {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+}
+
 .module-chain-slot-name {
   flex: 1;
   min-width: 0;

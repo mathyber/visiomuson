@@ -1,6 +1,6 @@
 import type { AudioData } from '../audio/types.js';
 import { getPalette } from './palettes.js';
-import type { Layer, LayerProcessorType, ProcessorChainFields } from '../api/client.js';
+import type { Layer, LayerProcessorInstance, ProcessorChainFields } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from './transform.js';
 import { ensureFont } from './fontLoader.js';
 import { collectLayerText, RENDER_FALLBACK_FONTS } from './fonts.js';
@@ -8,8 +8,8 @@ import { aiSourceUsesFont } from '@shared/effects/aiSandbox/hostCtxBridge.js';
 import type { BaseEffect } from '@shared/effects/BaseEffect.js';
 import { getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { pruneStatefulEffectCache, resolveEffectInstanceForDraw } from '@shared/effects/perLayerStatefulEffects.js';
-import type { AiCustomProcessor } from '@shared/modules/processors/AiCustomProcessor.js';
-import { resolveAiCustomProcessor, pruneAiCustomProcessorCache, pruneGlobalAiCustomProcessor, GLOBAL_AI_PROCESSOR_KEY } from '@shared/modules/processors/perLayerAiProcessor.js';
+import type { ProcessorModule } from '@shared/modules/types.js';
+import { resolvePluginProcessorInstance, prunePluginProcessorCache, PROJECT_PLUGIN_SCOPE, type PluginProcessorCache } from '@shared/modules/processors/resolvePluginProcessor.js';
 import { collectOrderedUniqueLayerColors, resolveLayerPaletteColors } from '../layerColorRemap.js';
 import type { BaseSpectrumRenderer } from '@shared/spectrum/BaseSpectrumRenderer.js';
 import {
@@ -97,11 +97,10 @@ export class VisualizerEngine {
   private realtime = true;
   private readonly statefulEffectCache = new Map<string, BaseEffect>();
   private readonly statefulSpectrumCache = new Map<string, BaseSpectrumRenderer>();
-  private readonly statefulProcessorCache = new Map<string, AiCustomProcessor>();
-  /** The project-level 'aiCustom' step's single scene-wide instance — a separate cache from
-   * `statefulProcessorCache` above so the per-layer prune sweep never evicts it, see
-   * `GLOBAL_AI_PROCESSOR_KEY`'s doc comment. */
-  private readonly globalAiProcessorCache = new Map<string, AiCustomProcessor>();
+  /** Every repeatable 'plugin' processor instance (built-in kinds + 'aiCustom'), across both the
+   * per-layer chains and the project-level chain — one shared cache keyed by
+   * `${scopeId}:${instance.id}`, see `resolvePluginProcessor.ts`. */
+  private readonly pluginProcessorCache: PluginProcessorCache = new Map<string, ProcessorModule>();
   /** Diagnostic prototype ("3d" test layer): loaded lazily, only when a project actually uses one. */
   private threeModule: typeof import('three') | null = null;
   private threeLoadStarted = false;
@@ -130,10 +129,11 @@ export class VisualizerEngine {
     return this.statefulEffectCache.get(`${layerId}:${effectName}`)?.getRuntimeIssue?.() ?? null;
   }
 
-  /** Same as `getEffectRuntimeIssue`, for the 'aiCustom' processor chain step instead of the
-   * generator — see `AiProcessorPromptSection.tsx`'s poll. */
-  getProcessorRuntimeIssue(layerId: string): { message: string; kind: 'compile' | 'runtime' } | null {
-    return this.statefulProcessorCache.get(layerId)?.getRuntimeIssue() ?? null;
+  /** Same as `getEffectRuntimeIssue`, for one 'plugin' processor instance instead of the generator
+   * — see `AiProcessorPromptSection.tsx`'s poll. `scopeId` is the owning layer's id, or
+   * `PROJECT_PLUGIN_SCOPE` for the project-level chain. */
+  getProcessorRuntimeIssue(scopeId: string, instanceId: string): { message: string; kind: 'compile' | 'runtime' } | null {
+    return this.pluginProcessorCache.get(`${scopeId}:${instanceId}`)?.getRuntimeIssue?.() ?? null;
   }
 
   setTimelineMode(enabled: boolean): void {
@@ -149,7 +149,7 @@ export class VisualizerEngine {
     this.layers = layers;
     pruneStatefulEffectCache(this.statefulEffectCache, layers);
     pruneStatefulSpectrumCache(this.statefulSpectrumCache, layers);
-    pruneAiCustomProcessorCache(this.statefulProcessorCache, layers);
+    prunePluginProcessorCache(this.pluginProcessorCache, layers, this.globalProcessing.processors);
 
     const activeIds = new Set(layers.map(l => l.id));
     // Evict stale image/gif caches (union of both maps to catch gif-only entries)
@@ -310,16 +310,21 @@ export class VisualizerEngine {
         && aiSourceUsesFont(layer.effectParams.aiSource) && typeof layer.effectParams?.aiFont === 'string') {
         families.add(layer.effectParams.aiFont);
       }
-      // 'aiCustom' processor step's own font — separate from the generator's `effectParams.aiFont`
-      // above, see `client.ts`'s `aiProcessorFont` doc comment. Missing here left it always
-      // rendering in the fallback font: nothing else in the preload pass ever looks at this field.
-      if (typeof layer.aiProcessorSource === 'string' && aiSourceUsesFont(layer.aiProcessorSource)
-        && typeof layer.aiProcessorFont === 'string') {
-        families.add(layer.aiProcessorFont);
+      // Every 'aiCustom' plugin processor instance's own font — separate from the generator's
+      // `effectParams.aiFont` above. Missing here left it always rendering in the fallback font:
+      // nothing else in the preload pass ever looks at this field.
+      for (const inst of layer.processors ?? []) {
+        if (inst.type !== 'plugin' || inst.kind !== 'aiCustom') continue;
+        const source = typeof inst.params.source === 'string' ? inst.params.source : '';
+        const font = inst.params.font;
+        if (aiSourceUsesFont(source) && typeof font === 'string') families.add(font);
       }
     }
-    if (aiSourceUsesFont(this.globalProcessing.aiProcessorSource ?? '') && typeof this.globalProcessing.aiProcessorFont === 'string') {
-      families.add(this.globalProcessing.aiProcessorFont);
+    for (const inst of this.globalProcessing.processors ?? []) {
+      if (inst.type !== 'plugin' || inst.kind !== 'aiCustom') continue;
+      const source = typeof inst.params.source === 'string' ? inst.params.source : '';
+      const font = inst.params.font;
+      if (aiSourceUsesFont(source) && typeof font === 'string') families.add(font);
     }
 
     for (const family of families) {
@@ -366,13 +371,18 @@ export class VisualizerEngine {
 
   setProcessing(p: ProcessorChainFields): void {
     this.globalProcessing = p;
-    pruneGlobalAiCustomProcessor(this.globalAiProcessorCache, resolveProcessorChain(p.processors).includes('aiCustom'));
-    // Project-level 'aiCustom' font changes don't go through setLayers()/runPreload() (that only
-    // re-runs when the `layers` array itself changes) — ensure it here too, otherwise picking a
-    // font for the project-level step keeps rendering in the fallback font until an unrelated
-    // layer edit happens to trigger a preload.
-    if (aiSourceUsesFont(p.aiProcessorSource ?? '') && typeof p.aiProcessorFont === 'string') {
-      void ensureFont(p.aiProcessorFont).then(() => this.requestRender());
+    prunePluginProcessorCache(this.pluginProcessorCache, this.layers, p.processors);
+    // Project-level 'aiCustom' plugin instances' font changes don't go through
+    // setLayers()/runPreload() (that only re-runs when the `layers` array itself changes) —
+    // ensure them here too, otherwise picking a font keeps rendering in the fallback font until
+    // an unrelated layer edit happens to trigger a preload.
+    for (const inst of p.processors ?? []) {
+      if (inst.type !== 'plugin' || inst.kind !== 'aiCustom') continue;
+      const source = typeof inst.params.source === 'string' ? inst.params.source : '';
+      const font = inst.params.font;
+      if (aiSourceUsesFont(source) && typeof font === 'string') {
+        void ensureFont(font).then(() => this.requestRender());
+      }
     }
     this.requestRender();
   }
@@ -587,7 +597,7 @@ export class VisualizerEngine {
       // between and how much extra work a zoomed layer costs. Static `transform.scale` only —
       // panZoom/spin (`layerMotion`) is time-varying and not accounted for here.
       let layerScaleUp = 1;
-      if (chain.includes('transform')) {
+      if (chain.some(inst => inst.type === 'transform')) {
         const t0 = { ...DEFAULT_TRANSFORM, ...(layer.transform ?? {}) };
         const rawScale = Math.max(t0.scale * t0.scaleX, t0.scale * t0.scaleY);
         if (rawScale > 1.1) layerScaleUp = Math.min(2, Math.ceil(rawScale * 2) / 2);
@@ -709,8 +719,8 @@ export class VisualizerEngine {
         dstCanvas = nc; dstCtx = ncx;
       };
 
-      const runProcessorStep = (type: LayerProcessorType) => {
-        switch (type) {
+      const runProcessorStep = (inst: LayerProcessorInstance) => {
+        switch (inst.type) {
           case 'crop':
             pulsePivotX = ((cl + (1 - cr)) / 2) * layerLW;
             pulsePivotY = ((ct + (1 - cb)) / 2) * layerLh;
@@ -737,30 +747,28 @@ export class VisualizerEngine {
           case 'opacity':
             runStep((input, output) => opacityProcessor.process(input, output, layerLW, layerLh, layerData ?? null, this.currentTimeSec, { opacity: layer.opacity }));
             break;
-          case 'aiCustom': {
+          case 'plugin': {
             // Image/text/shape/subtitles layers have no palette concept of their own
             // (resolveLayerPaletteColors returns [] for them) — fall back to the project-wide color
-            // list instead of a hardcoded default, same as the project-level step below.
+            // list instead of a hardcoded default, same as the project-level step below. Palette/
+            // crossingSources are only meaningful for the 'aiCustom' kind (built-ins ignore them).
             const ownColors = resolveLayerPaletteColors(layer);
             const aiPalette = ownColors.length > 0 ? ownColors
               : projectColorsFallback.length > 0 ? projectColorsFallback
               : getPalette('neon');
-            const instance = resolveAiCustomProcessor(this.statefulProcessorCache, layer.id);
+            const instance = resolvePluginProcessorInstance(this.pluginProcessorCache, layer.id, inst.kind, inst.id);
             runStep((input, output) => instance.process(input, output, layerLW, layerLh, layerData ?? null, this.currentTimeSec, {
-              source: layer.aiProcessorSource,
-              paramSchema: layer.aiProcessorParamSchema,
-              font: layer.aiProcessorFont,
               palette: aiPalette,
               crossingSources: layer.crossingSources ?? [],
-              ...(layer.aiProcessorParams ?? {}),
+              ...inst.params,
             }));
             break;
           }
         }
       };
 
-      for (const type of chain) {
-        runProcessorStep(type);
+      for (const inst of chain) {
+        runProcessorStep(inst);
       }
 
       // 3. Composite the finished chain onto the working canvas — blendMode still applies here,
@@ -812,8 +820,8 @@ export class VisualizerEngine {
         gSrcCanvas = gDstCanvas; gSrcCtx = gDstCtx;
         gDstCanvas = nc; gDstCtx = ncx;
       };
-      for (const type of globalChain) {
-        switch (type) {
+      for (const inst of globalChain) {
+        switch (inst.type) {
           case 'crop':
             globalPulsePivotX = ((gcl + (1 - gcr)) / 2) * LW;
             globalPulsePivotY = ((gct + (1 - gcb)) / 2) * lh;
@@ -835,16 +843,13 @@ export class VisualizerEngine {
           case 'postFx':
             runGlobalStep((input, output) => postFxProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { postFx: this.globalProcessing.postFx }));
             break;
-          case 'aiCustom': {
-            const instance = resolveAiCustomProcessor(this.globalAiProcessorCache, GLOBAL_AI_PROCESSOR_KEY);
+          case 'plugin': {
+            const instance = resolvePluginProcessorInstance(this.pluginProcessorCache, PROJECT_PLUGIN_SCOPE, inst.kind, inst.id);
             const aiPalette = projectColorsFallback.length > 0 ? projectColorsFallback : getPalette('neon');
             runGlobalStep((input, output) => instance.process(input, output, LW, lh, data, this.currentTimeSec, {
-              source: this.globalProcessing.aiProcessorSource,
-              paramSchema: this.globalProcessing.aiProcessorParamSchema,
-              font: this.globalProcessing.aiProcessorFont,
               palette: aiPalette,
               crossingSources: [],
-              ...(this.globalProcessing.aiProcessorParams ?? {}),
+              ...inst.params,
             }));
             break;
           }
@@ -1048,8 +1053,8 @@ export class VisualizerEngine {
         dstCanvas = nc; dstCtx = ncx;
       };
 
-      for (const type of chain) {
-        switch (type) {
+      for (const inst of chain) {
+        switch (inst.type) {
           case 'crop':
             pulsePivotX = ((cl + (1 - cr)) / 2) * RENDER_W;
             pulsePivotY = ((ct + (1 - cb)) / 2) * RENDER_H;
@@ -1073,18 +1078,15 @@ export class VisualizerEngine {
           case 'opacity':
             runStep((input, output) => opacityProcessor.process(input, output, RENDER_W, RENDER_H, data, this.currentTimeSec, { opacity: layer.opacity }));
             break;
-          case 'aiCustom': {
+          case 'plugin': {
             const aiPalette = layer.palette === 'custom' && layer.customPalette?.length
               ? layer.customPalette
               : getPalette(layer.palette ?? 'neon');
-            const instance = resolveAiCustomProcessor(this.statefulProcessorCache, layer.id);
+            const instance = resolvePluginProcessorInstance(this.pluginProcessorCache, layer.id, inst.kind, inst.id);
             runStep((input, output) => instance.process(input, output, RENDER_W, RENDER_H, data, this.currentTimeSec, {
-              source: layer.aiProcessorSource,
-              paramSchema: layer.aiProcessorParamSchema,
-              font: layer.aiProcessorFont,
               palette: aiPalette,
               crossingSources: layer.crossingSources ?? [],
-              ...(layer.aiProcessorParams ?? {}),
+              ...inst.params,
             }));
             break;
           }

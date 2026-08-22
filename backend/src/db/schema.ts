@@ -91,6 +91,39 @@ export const globalAiEffects = sqliteTable('global_ai_effects', {
   createdAt: integer('created_at').notNull(),
 });
 
+/** Personal library of AI-generated post-processing ('aiCustom' chain step, `process()`) a user
+ * has explicitly chosen to keep for reuse — the processor-step counterpart of `savedAiEffects`
+ * above. No `defaultPalette` (a processor step has no palette field of its own to seed — see
+ * `client.ts`'s `ProcessorChainFields` doc comment), but has `font` (`aiProcessorFont`'s saved
+ * value, which effects don't have). */
+export const savedAiProcessors = sqliteTable('saved_ai_processors', {
+  id: text('id').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id),
+  name: text('name').notNull().default('Untitled'),
+  prompt: text('prompt').notNull(),
+  code: text('code').notNull(),
+  paramSchema: text('param_schema').notNull().default('{}'),
+  font: text('font'),
+  thumbnailPath: text('thumbnail_path'),
+  createdAt: integer('created_at').notNull(),
+});
+
+/** Admin-curated AI processors visible to every user — the processor-step counterpart of
+ * `globalAiEffects`. No `category`/`icon`: unlike effects, processors aren't grouped into
+ * category tabs in their picker (just "Мои"/"Встроенные" — see AddProcessorLibraryModal.tsx). */
+export const globalAiProcessors = sqliteTable('global_ai_processors', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull().default('Untitled'),
+  code: text('code').notNull(),
+  paramSchema: text('param_schema').notNull().default('{}'),
+  font: text('font'),
+  thumbnailPath: text('thumbnail_path'),
+  createdByUserId: text('created_by_user_id').references(() => users.id),
+  createdAt: integer('created_at').notNull(),
+});
+
 /** One row per (user, item) starred in the visual picker — spans every pickable kind (built-in
  * 2D effect, 3D scene, spectrum style, saved/global AI effect), see kind/refId comments below. */
 export const favoriteEffects = sqliteTable('favorite_effects', {

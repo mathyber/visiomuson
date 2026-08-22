@@ -1,0 +1,74 @@
+import { ProcessorModule } from '../types.js';
+import type { ParamSchema, L10n } from '../../effects/definitions.js';
+import { GlitchProcessor } from './GlitchProcessor.js';
+import { VhsProcessor } from './VhsProcessor.js';
+import { VignetteProcessor } from './VignetteProcessor.js';
+
+/** One entry in the built-in ("Встроенные") plugin-processor library — hand-written, compiled-in
+ * implementations, as opposed to the LLM-generated `kind: 'aiCustom'` plugin instances (see
+ * `PluginProcessorInstance`'s doc comment in `../types.js`). Mirrors `ModuleDefinition`'s
+ * `kind: 'processor'` shape (icon/label/params/ctor) without importing that wider discriminated
+ * union — this registry only ever holds processors, no draw/scene entries. */
+export interface BuiltinProcessorDefinition {
+  icon: string;
+  label: L10n;
+  params: ParamSchema;
+  ctor: new () => ProcessorModule;
+}
+
+/** Identity function whose only job is inferring literal key types (`const T extends
+ * Record<string, ...>`) — same `reg()` idiom as `threeDEffects/registry.ts`'s `THREE_D_REGISTRY`. */
+function reg<T extends Record<string, BuiltinProcessorDefinition>>(map: T): T {
+  return map;
+}
+
+function intensityParam(defaultValue: number): ParamSchema {
+  return {
+    intensity: {
+      type: 'number',
+      label: { en: 'Intensity', ru: 'Интенсивность' },
+      default: defaultValue,
+      min: 0,
+      max: 1,
+      step: 0.05,
+    },
+  };
+}
+
+/**
+ * The actual built-in library — adding a new one is one new `ProcessorModule` file (mirror
+ * `GlitchProcessor.ts`'s shape) plus one entry here. Both engines' dispatch and the "Прочее…"
+ * picker read from this registry generically; neither needs touching for a new addition.
+ */
+export const BUILTIN_PROCESSOR_REGISTRY = reg({
+  glitch: {
+    icon: '📼',
+    label: { en: 'Glitch', ru: 'Глитч' },
+    params: intensityParam(0.5),
+    ctor: GlitchProcessor,
+  },
+  vhs: {
+    icon: '📺',
+    label: { en: 'VHS', ru: 'VHS' },
+    params: intensityParam(0.5),
+    ctor: VhsProcessor,
+  },
+  vignette: {
+    icon: '🌑',
+    label: { en: 'Vignette', ru: 'Виньетка' },
+    params: intensityParam(0.6),
+    ctor: VignetteProcessor,
+  },
+});
+
+export type BuiltinProcessorKind = keyof typeof BUILTIN_PROCESSOR_REGISTRY;
+export const builtinProcessorKinds = Object.keys(BUILTIN_PROCESSOR_REGISTRY) as BuiltinProcessorKind[];
+
+export function isBuiltinProcessorKind(kind: string): kind is BuiltinProcessorKind {
+  return kind in BUILTIN_PROCESSOR_REGISTRY;
+}
+
+export function getBuiltinProcessorDefaults(kind: BuiltinProcessorKind): Record<string, unknown> {
+  const schema = BUILTIN_PROCESSOR_REGISTRY[kind].params;
+  return Object.fromEntries(Object.entries(schema).map(([key, def]) => [key, def.default]));
+}

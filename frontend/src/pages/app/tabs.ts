@@ -9,6 +9,7 @@ const HighlightsTab = lazy(() => import('./HighlightsTab.js'));
 const BatchPipelineTab = lazy(() => import('./BatchPipelineTab.js'));
 const AiStoryTab = lazy(() => import('./AiStoryTab.js'));
 const MyAiEffectsTab = lazy(() => import('./MyAiEffectsTab.js'));
+const MyAiProcessorsTab = lazy(() => import('./MyAiProcessorsTab.js'));
 const ProfileTab = lazy(() => import('./ProfileTab.js'));
 
 export interface TabDef {
@@ -33,6 +34,11 @@ export const AI_STORY_TAB_ID = 'ai-story';
 /** Personal AI-effects library management — gated on `aiEffectsEnabled` (same flag that gates
  * generating them in the first place), not `batchPipelineEnabled` — see AppPage.tsx. */
 export const MY_AI_EFFECTS_TAB_ID = 'my-ai-effects';
+/** Personal AI-processor ('aiCustom' chain step) library management — same `aiEffectsEnabled`
+ * gate as MY_AI_EFFECTS_TAB_ID: this is the same "AI effects account capability" extended to the
+ * processor step's library, not the separate `batchPipelineEnabled` gate that hides the 'aiCustom'
+ * chain step itself in the editor UI. */
+export const MY_AI_PROCESSORS_TAB_ID = 'my-ai-processors';
 
 const BASE_TABS: readonly TabDef[] = [
   { id: 'projects', labelKey: 'myProjects', icon: FolderOpen, component: ProjectsTab },
@@ -41,6 +47,7 @@ const BASE_TABS: readonly TabDef[] = [
   { id: BATCH_PIPELINE_TAB_ID, labelKey: 'tabBatchPipeline', icon: Sparkles, component: BatchPipelineTab },
   { id: AI_STORY_TAB_ID, labelKey: 'tabAiStory', icon: Clapperboard, component: AiStoryTab },
   { id: MY_AI_EFFECTS_TAB_ID, labelKey: 'tabMyAiEffects', icon: Sparkles, component: MyAiEffectsTab },
+  { id: MY_AI_PROCESSORS_TAB_ID, labelKey: 'tabMyAiProcessors', icon: Wand2, component: MyAiProcessorsTab },
   { id: 'profile', labelKey: 'tabProfile', icon: User, component: ProfileTab },
 ];
 

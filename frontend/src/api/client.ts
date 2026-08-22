@@ -40,6 +40,33 @@ export interface GlobalAiEffect {
   createdAt: number;
 }
 
+/** Personal library entry for the `kind: 'aiCustom'` plugin processor — same shape as
+ * `SavedAiEffect` minus `defaultPalette` (a processor step has no palette field of its own to
+ * seed), plus `font` (the saved font selection, which effects don't have — becomes
+ * `PluginProcessorInstance.params.font` when applied). */
+export interface SavedAiProcessor {
+  id: string;
+  name: string;
+  prompt: string;
+  code: string;
+  paramSchema: ParamSchema;
+  font?: string;
+  thumbnailUrl?: string;
+  createdAt: number;
+}
+
+/** Admin-curated AI processor visible to every user — processor-step counterpart of
+ * `GlobalAiEffect`. No category/icon: the processor library picker has no category tabs. */
+export interface GlobalAiProcessor {
+  id: string;
+  name: string;
+  code: string;
+  paramSchema: ParamSchema;
+  font?: string;
+  thumbnailUrl?: string;
+  createdAt: number;
+}
+
 /** Which item universe a favorite's `refId` is looked up in — mirrors the picker's item kinds. */
 export type FavoriteKind = 'effect' | '3d' | 'spectrum' | 'saved' | 'global';
 
@@ -453,6 +480,25 @@ export const api = {
       request<GlobalAiEffect>(`/api/ai-effects/global/${id}`, { method: 'PATCH', body: JSON.stringify(params) }),
     globalUploadThumbnail: (id: string, blob: Blob) => uploadAiEffectThumbnail(`/api/ai-effects/global/${id}/thumbnail`, blob),
   },
+  /** Processor-step ('aiCustom' chain step) counterpart of `aiEffects`'s saved/global library —
+   * own namespace since it's a fully separate item type, even though the backend routes live in
+   * the same Fastify plugin (`backend/src/aiEffects/routes.ts`) as the effect ones. */
+  aiProcessors: {
+    savedList: () => request<{ items: SavedAiProcessor[] }>('/api/ai-effects/saved-processors').then(data => data.items),
+    savedCreate: (params: { name: string; prompt: string; code: string; paramSchema: ParamSchema; font?: string }) =>
+      request<SavedAiProcessor>('/api/ai-effects/saved-processors', { method: 'POST', body: JSON.stringify(params) }),
+    savedDelete: (id: string) => request<{ ok: boolean }>(`/api/ai-effects/saved-processors/${id}`, { method: 'DELETE' }),
+    savedRename: (id: string, name: string) =>
+      request<SavedAiProcessor>(`/api/ai-effects/saved-processors/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) }),
+    savedUploadThumbnail: (id: string, blob: Blob) => uploadAiEffectThumbnail(`/api/ai-effects/saved-processors/${id}/thumbnail`, blob),
+    globalList: () => request<{ items: GlobalAiProcessor[] }>('/api/ai-effects/global-processors').then(data => data.items),
+    globalCreate: (params: { name: string; code: string; paramSchema: ParamSchema; font?: string }) =>
+      request<GlobalAiProcessor>('/api/ai-effects/global-processors', { method: 'POST', body: JSON.stringify(params) }),
+    globalDelete: (id: string) => request<{ ok: boolean }>(`/api/ai-effects/global-processors/${id}`, { method: 'DELETE' }),
+    globalRename: (id: string, name: string) =>
+      request<GlobalAiProcessor>(`/api/ai-effects/global-processors/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) }),
+    globalUploadThumbnail: (id: string, blob: Blob) => uploadAiEffectThumbnail(`/api/ai-effects/global-processors/${id}/thumbnail`, blob),
+  },
   favorites: {
     list: () => request<{ items: FavoriteRef[] }>('/api/favorites').then(data => data.items),
     add: (kind: FavoriteKind, refId: string) =>
@@ -748,33 +794,14 @@ export interface Layer {
    * a step whose underlying values are unconfigured just runs as a harmless no-op (e.g. `crop`
    * enabled with no crop edges set draws through unchanged).
    *
-   * The step's own parameters (`cropLeft`/`warp`/`pulseIntensity`/`postFx`/`transform`/
-   * spin+swing+sway+panZoom) still live on their existing `Layer` fields, not here — this array
-   * is purely order + bypass, not a full per-instance params bag. Deliberately kept as its own
-   * field rather than folded into `Layer.modules[]` — see `modules`'s own doc comment below.
+   * The 7 fixed steps' own parameters (`cropLeft`/`warp`/`pulseIntensity`/`postFx`/`transform`/
+   * spin+swing+sway+panZoom) still live on their existing `Layer` fields, not here — for those,
+   * this array is purely order + bypass, not a per-instance params bag. A `type: 'plugin'` entry
+   * is the one exception: it's fully self-contained (`kind` + its own embedded `params`, see
+   * `PluginProcessorInstance` in `visualizer/shared/modules/types.ts`) since it's repeatable and
+   * has no shared flat-field home to read from the way the 7 fixed steps do.
    */
   processors?: LayerProcessorInstance[];
-  /**
-   * The 'aiCustom' processor step's own state — mirrors the generator-side `aiSource`/`aiPrompt`/
-   * `aiParamSchema`/`aiFont`/`aiFixHistory` convention on `effectParams` (see below), but kept as
-   * its own top-level field rather than folded into `effectParams`: a processor step isn't the
-   * layer's generator, and `effectParams` is specifically the resolved-params bag for whatever
-   * `effect` the layer is currently drawing with. `aiProcessorParams` holds the LLM-declared
-   * tunable knobs (`aiProcessorParamSchema`'s keys) — the processor equivalent of `effectParams`
-   * itself, since processors have no generic per-instance params bag (see `processors` above).
-   */
-  aiProcessorSource?: string;
-  aiProcessorPrompt?: string;
-  aiProcessorParamSchema?: Record<string, unknown>;
-  aiProcessorParams?: Record<string, unknown>;
-  aiProcessorFont?: string;
-  aiProcessorFixHistory?: string[];
-  /** Whether a reference image was attached to the original generate / each fix in
-   * `aiProcessorFixHistory` (index-aligned, never reordered/spliced independently of it) — the
-   * image itself is never stored (see PromptHistoryModal.tsx), only this fact, so the history
-   * modal can say "an image was attached here" without keeping the image around. */
-  aiProcessorPromptHadImage?: boolean;
-  aiProcessorFixHadImage?: boolean[];
   visible?: boolean;
   // Effect fields
   crossingSources?: number[];
@@ -1159,21 +1186,6 @@ export interface ProcessorChainFields {
   panZoomX?: number;
   panZoomY?: number;
   panZoomSpeed?: number;
-  /** The 'aiCustom' step's own state at whichever scope it's running — same fields as `Layer`'s
-   * own `aiProcessor*` (see that doc comment), duplicated here rather than shared because `Layer`
-   * deliberately doesn't `extend` this interface. No project-level `customPalette`/`crossingSources`
-   * equivalent — the project-scope instance's `palette` param is instead `layerColorRemap.ts`'s
-   * `collectOrderedUniqueLayerColors(layers)` (the same derived color list the "Палитра цветов"
-   * project sidebar section shows), falling back to the default palette when that's empty; there's
-   * no project-level crossing-detector binding. */
-  aiProcessorSource?: string;
-  aiProcessorPrompt?: string;
-  aiProcessorParamSchema?: Record<string, unknown>;
-  aiProcessorParams?: Record<string, unknown>;
-  aiProcessorFont?: string;
-  aiProcessorFixHistory?: string[];
-  aiProcessorPromptHadImage?: boolean;
-  aiProcessorFixHadImage?: boolean[];
 }
 
 /** Picks just `ProcessorChainFields`'s keys out of a `ProjectSettings`-shaped object (e.g. after
@@ -1205,14 +1217,6 @@ export function extractProcessorChainFields(s: Partial<ProcessorChainFields>): P
     panZoomX: s.panZoomX,
     panZoomY: s.panZoomY,
     panZoomSpeed: s.panZoomSpeed,
-    aiProcessorSource: s.aiProcessorSource,
-    aiProcessorPrompt: s.aiProcessorPrompt,
-    aiProcessorParamSchema: s.aiProcessorParamSchema,
-    aiProcessorParams: s.aiProcessorParams,
-    aiProcessorFont: s.aiProcessorFont,
-    aiProcessorFixHistory: s.aiProcessorFixHistory,
-    aiProcessorPromptHadImage: s.aiProcessorPromptHadImage,
-    aiProcessorFixHadImage: s.aiProcessorFixHadImage,
   };
 }
 

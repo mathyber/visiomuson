@@ -6,17 +6,19 @@ import {
 import SidebarSection from './SidebarSection.js';
 import { Crop as CropForm, Transform as TransformForm, Warp as WarpForm } from './Transform.js';
 import { CROP_DEFAULTS, DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
-import { useT } from '../i18n/index.js';
+import { useT, type TranslationKey } from '../i18n/index.js';
 import type { LayerProcessorInstance, LayerProcessorType, ProcessorChainFields } from '../api/client.js';
 import { LAYER_PROCESSOR_TYPES } from '../api/client.js';
 import { DEFAULT_LAYER_WARP_DATA } from '../visualizer/shared/renderUtils.js';
+import { getBuiltinProcessorDefaults, isBuiltinProcessorKind, BUILTIN_PROCESSOR_REGISTRY } from '../visualizer/shared/modules/processors/builtinRegistry.js';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import LabeledToggle from './LabeledToggle.js';
 import { FieldSlider } from './FieldSlider.js';
 import AiProcessorPromptSection, { AiProcessorFontSection, AiProcessorParamsSection } from './layersSidebar/AiProcessorPromptSection.js';
 import { aiSourceUsesFont } from '../visualizer/shared/effects/aiSandbox/hostCtxBridge.js';
-import { GLOBAL_AI_PROCESSOR_KEY } from '../visualizer/shared/modules/processors/perLayerAiProcessor.js';
 import { useAuth } from '../auth/AuthContext.js';
+import AddProcessorLibraryModal, { type ProcessorLibraryPick } from './AddProcessorLibraryModal.js';
+import SchemaParamsPanel from './SchemaParamsPanel.js';
 
 type OnProcessingChange = (patch: Partial<ProcessorChainFields>) => void;
 
@@ -25,7 +27,7 @@ interface Props {
   onTransformChange: (patch: Partial<EffectTransform>) => void;
   processing: ProcessorChainFields;
   onProcessingChange: OnProcessingChange;
-  /** For the 'aiCustom' processor step's `type: "image"` params — see ModuleChainList.tsx's
+  /** For the 'aiCustom' plugin instance's `type: "image"` params — see ModuleChainList.tsx's
    * matching prop doc comment. */
   onUploadImage?: (file: File) => Promise<string>;
 }
@@ -33,10 +35,7 @@ interface Props {
 // `opacity` is deliberately absent from `availableTypes` below (no per-layer buffer to fade at
 // project scope) and so never actually reachable through this component, but still needs an entry
 // here/in getResetHandler/StepBody to satisfy `Record<LayerProcessorType, ...>`/switch
-// exhaustiveness against the shared, wider union type. `aiCustom` runs a single scene-wide
-// instance (see the engines' global-chain 'aiCustom' case and `GLOBAL_AI_PROCESSOR_KEY`) and is
-// gated behind the same "Experimental features" flag as the per-layer chain's own aiCustom step
-// (see `aiCustomAllowed` below) rather than excluded outright.
+// exhaustiveness against the shared, wider union type.
 const PROCESSOR_ICONS: Record<LayerProcessorType, ComponentType<{ size?: number }>> = {
   crop: CropIcon,
   pulse: Zap,
@@ -45,10 +44,9 @@ const PROCESSOR_ICONS: Record<LayerProcessorType, ComponentType<{ size?: number 
   layerMotion: RotateCw,
   postFx: Sparkles,
   opacity: Droplet,
-  aiCustom: Wand2,
 };
 
-const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'projectCrop' | 'imagePulse' | 'layerWarp' | 'projectTransform' | 'layerMotion' | 'layerPostFx' | 'opacity' | 'layerAiProcessor'> = {
+const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'projectCrop' | 'imagePulse' | 'layerWarp' | 'projectTransform' | 'layerMotion' | 'layerPostFx' | 'opacity'> = {
   crop: 'projectCrop',
   pulse: 'imagePulse',
   warp: 'layerWarp',
@@ -56,31 +54,59 @@ const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'projectCrop' | 'imagePul
   layerMotion: 'layerMotion',
   postFx: 'layerPostFx',
   opacity: 'opacity',
-  aiCustom: 'layerAiProcessor',
 };
 
 /** Same breathing-room rule as the per-layer chain's add menu — see ModuleChainList.tsx. */
 const MENU_EDGE_MARGIN = 12;
 
+/** Icon/label for one chain slot — see ModuleChainList.tsx's matching function for the full
+ * rationale (built-in kinds from `builtinRegistry.ts`, a fixed AI icon/label for `kind: 'aiCustom'`). */
+function resolveInstanceDisplay(
+  inst: LayerProcessorInstance,
+  t: (key: TranslationKey) => string,
+  lang: 'en' | 'ru',
+): { icon: ComponentType<{ size?: number }> | string; label: string } {
+  if (inst.type !== 'plugin') {
+    return { icon: PROCESSOR_ICONS[inst.type], label: t(PROCESSOR_LABEL_KEYS[inst.type]) };
+  }
+  if (inst.kind === 'aiCustom') {
+    return { icon: Wand2, label: t('layerAiProcessor') };
+  }
+  if (isBuiltinProcessorKind(inst.kind)) {
+    const def = BUILTIN_PROCESSOR_REGISTRY[inst.kind];
+    return { icon: def.icon, label: def.label[lang] };
+  }
+  return { icon: Wand2, label: inst.kind };
+}
+
 /**
  * Project-level twin of `layersSidebar/ModuleChainList.tsx` — the exact same add/remove +
- * drag-reorder FX-chain mechanic, applied to the whole composited scene instead of a single
- * layer. Reuses the same `Crop`/`Warp`/`Transform` raw form components and the same
- * `.module-chain-*` CSS classes; only the data source differs: `processing: ProcessorChainFields`
- * / `onProcessingChange` instead of a `Layer`/`onLayerChange(id, patch)`. The "Transform" step is
- * the one exception — it reads/writes the pre-existing `transform`/`onTransformChange` props
- * rather than `processing`, since `ProcessorChainFields` deliberately excludes `transform`
- * (both `Layer` and `ProjectSettings` already have their own pre-existing field for it).
+ * drag-reorder FX-chain mechanic (fixed steps + repeatable plugin instances alike), applied to the
+ * whole composited scene instead of a single layer. Reuses the same `Crop`/`Warp`/`Transform` raw
+ * form components and the same `.module-chain-*` CSS classes; only the data source differs:
+ * `processing: ProcessorChainFields` / `onProcessingChange` instead of a `Layer`/
+ * `onLayerChange(id, patch)`. The "Transform" step is the one exception — it reads/writes the
+ * pre-existing `transform`/`onTransformChange` props rather than `processing`, since
+ * `ProcessorChainFields` deliberately excludes `transform` (both `Layer` and `ProjectSettings`
+ * already have their own pre-existing field for it). A `type: 'plugin'` instance's own `params` is
+ * fully self-contained either way (see `PluginProcessorInstance`), so this component and the
+ * per-layer one drive `AiProcessorPromptSection`/built-in `SchemaParamsPanel` identically — no more
+ * project-vs-layer bridging (yesterday's `AiProcessorHost`/`GLOBAL_AI_PROCESSOR_KEY`) needed.
  */
 export default function ProjectModuleChainList({ transform, onTransformChange, processing, onProcessingChange, onUploadImage }: Props) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const { user } = useAuth();
-  // Same "Experimental features" gate as the per-layer chain's own aiCustom step (ModuleChainList.tsx)
-  // — only hides it from the add menu below; an already-added step keeps rendering normally.
-  const aiCustomAllowed = user?.batchPipelineEnabled === true;
-  const [expandedType, setExpandedType] = useState<LayerProcessorType | null>(null);
-  const dragTypeRef = useRef<LayerProcessorType | null>(null);
-  const [dragOverType, setDragOverType] = useState<LayerProcessorType | null>(null);
+  const userRole = user?.role;
+  // Same "Experimental features" gate as the per-layer chain's own "Прочее…" entry
+  // (ModuleChainList.tsx) — only hides it from the add menu below; an already-added plugin
+  // instance keeps rendering normally.
+  const pluginAllowed = user?.batchPipelineEnabled === true;
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const dragIdRef = useRef<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+  // "Прочее…" add-menu entry — opens the built-in/saved/global processor library instead of
+  // directly enabling a step, see AddProcessorLibraryModal.tsx / ModuleChainList.tsx's matching state.
+  const [libraryOpen, setLibraryOpen] = useState(false);
 
   const [addOpen, setAddOpen] = useState(false);
   const [addDirection, setAddDirection] = useState<'down' | 'up'>('down');
@@ -123,7 +149,6 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
   const activeInstances = allInstances.filter(inst => inst.enabled);
   const availableTypes = (LAYER_PROCESSOR_TYPES as readonly LayerProcessorType[])
     .filter(type => type !== 'opacity')
-    .filter(type => aiCustomAllowed || type !== 'aiCustom')
     .filter(type => !activeInstances.some(inst => inst.type === type));
 
   const setStepEnabled = (type: LayerProcessorType, enabled: boolean, moveToEnd: boolean) => {
@@ -138,54 +163,88 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
 
   const addStep = (type: LayerProcessorType) => {
     setStepEnabled(type, true, true);
-    setExpandedType(type);
+    setExpandedId(type);
     setAddOpen(false);
   };
 
-  const removeStep = (type: LayerProcessorType) => {
-    setStepEnabled(type, false, false);
-    getResetHandler(type, onTransformChange, onProcessingChange)();
-    if (expandedType === type) setExpandedType(null);
+  /** "Прочее…" picker's onSelect — see ModuleChainList.tsx's matching `applyLibraryPick` for the
+   * full rationale (always appends a brand-new plugin instance, never overwrites). */
+  const applyLibraryPick = (pick: ProcessorLibraryPick) => {
+    const id = crypto.randomUUID();
+    const inst: LayerProcessorInstance = pick.source === 'builtin'
+      ? { id, type: 'plugin', kind: pick.kind, enabled: true, params: getBuiltinProcessorDefaults(pick.kind) }
+      : {
+        id, type: 'plugin', kind: 'aiCustom', enabled: true,
+        params: {
+          source: pick.processor.code,
+          paramSchema: pick.processor.paramSchema,
+          font: pick.processor.font,
+          __prompt: 'prompt' in pick.processor ? pick.processor.prompt : '',
+          ...Object.fromEntries(Object.entries(pick.processor.paramSchema).map(([key, def]) => [key, def.default])),
+        },
+      };
+    persist([...allInstances, inst]);
+    setExpandedId(id);
+    setLibraryOpen(false);
   };
 
-  const reorder = (fromType: LayerProcessorType, toType: LayerProcessorType) => {
-    if (fromType === toType) return;
-    const activeTypes = activeInstances.map(inst => inst.type);
-    const fromIdx = activeTypes.indexOf(fromType);
-    const toIdx = activeTypes.indexOf(toType);
+  /** Merges a params patch into one plugin instance (by id) — see ModuleChainList.tsx's matching
+   * `patchInstanceParams` for the full rationale. */
+  const patchInstanceParams = (instanceId: string, paramsPatch: Record<string, unknown>) => {
+    persist(allInstances.map(inst =>
+      inst.type === 'plugin' && inst.id === instanceId
+        ? { ...inst, params: { ...inst.params, ...paramsPatch } }
+        : inst,
+    ));
+  };
+
+  const removeInstance = (inst: LayerProcessorInstance) => {
+    if (inst.type === 'plugin') {
+      persist(allInstances.filter(i => i.id !== inst.id));
+    } else {
+      setStepEnabled(inst.type, false, false);
+      getResetHandler(inst.type, onTransformChange, onProcessingChange)();
+    }
+    if (expandedId === inst.id) setExpandedId(null);
+  };
+
+  const reorder = (fromId: string, toId: string) => {
+    if (fromId === toId) return;
+    const activeIds = activeInstances.map(inst => inst.id);
+    const fromIdx = activeIds.indexOf(fromId);
+    const toIdx = activeIds.indexOf(toId);
     if (fromIdx === -1 || toIdx === -1) return;
-    const nextActiveTypes = [...activeTypes];
-    const [moved] = nextActiveTypes.splice(fromIdx, 1);
-    nextActiveTypes.splice(toIdx, 0, moved);
-    const reordered = nextActiveTypes.map(type => allInstances.find(inst => inst.type === type)!);
+    const nextActiveIds = [...activeIds];
+    const [moved] = nextActiveIds.splice(fromIdx, 1);
+    nextActiveIds.splice(toIdx, 0, moved);
+    const reordered = nextActiveIds.map(id => allInstances.find(inst => inst.id === id)!);
     const disabled = allInstances.filter(inst => !inst.enabled);
     persist([...reordered, ...disabled]);
   };
 
-  const startPointerDrag = (e: React.PointerEvent<HTMLDivElement>, type: LayerProcessorType) => {
+  const startPointerDrag = (e: React.PointerEvent<HTMLDivElement>, id: string) => {
     if (e.pointerType === 'mouse') return;
     e.preventDefault();
     e.stopPropagation();
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    dragTypeRef.current = type;
-    let currentOverType = type;
-    setDragOverType(type);
+    dragIdRef.current = id;
+    let currentOverId = id;
+    setDragOverId(id);
 
     const onPointerMove = (ev: PointerEvent) => {
       ev.preventDefault();
       const target = document.elementFromPoint(ev.clientX, ev.clientY);
-      const el = target?.closest<HTMLElement>('[data-processor-type]');
-      if (!el) return;
-      const nextType = el.dataset.processorType as LayerProcessorType;
-      currentOverType = nextType;
-      setDragOverType(nextType);
+      const el = target?.closest<HTMLElement>('[data-processor-id]');
+      if (!el?.dataset.processorId) return;
+      currentOverId = el.dataset.processorId;
+      setDragOverId(currentOverId);
     };
     const onPointerUp = () => {
-      if (dragTypeRef.current !== null && currentOverType !== dragTypeRef.current) {
-        reorder(dragTypeRef.current, currentOverType);
+      if (dragIdRef.current !== null && currentOverId !== dragIdRef.current) {
+        reorder(dragIdRef.current, currentOverId);
       }
-      dragTypeRef.current = null;
-      setDragOverType(null);
+      dragIdRef.current = null;
+      setDragOverId(null);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
@@ -196,69 +255,101 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
   };
 
   return (
-    <SidebarSection
-      title={t('layerProcessorChain')}
-      actions={availableTypes.length > 0 && (
-        <div
-          className="module-chain-add-wrap"
-          ref={addWrapRef}
-          onMouseEnter={onAddAreaEnter}
-          onMouseLeave={onAddAreaLeave}
-        >
-          <button type="button" className="sb-reset-btn btn-icon" title={t('moduleChainAdd')} onClick={() => addOpen ? setAddOpen(false) : openAddMenu()}>
-            <Plus size={13} />
-          </button>
+    <>
+      <SidebarSection
+        title={t('layerProcessorChain')}
+        actions={(availableTypes.length > 0 || pluginAllowed) && (
           <div
-            ref={addMenuRef}
-            className={`topbar-dropdown module-chain-add-menu module-chain-add-menu--${addDirection}${addOpen ? ' is-open' : ''}`}
+            className="module-chain-add-wrap"
+            ref={addWrapRef}
+            onMouseEnter={onAddAreaEnter}
+            onMouseLeave={onAddAreaLeave}
           >
-            {availableTypes.map((type) => {
-              const Icon = PROCESSOR_ICONS[type];
-              return (
-                <button key={type} className="topbar-dropdown-item-load" onClick={() => addStep(type)}>
-                  <Icon size={14} />
-                  <span className="topbar-dropdown-item-name">{t(PROCESSOR_LABEL_KEYS[type])}</span>
+            <button type="button" className="sb-reset-btn btn-icon" title={t('moduleChainAdd')} onClick={() => addOpen ? setAddOpen(false) : openAddMenu()}>
+              <Plus size={13} />
+            </button>
+            <div
+              ref={addMenuRef}
+              className={`topbar-dropdown module-chain-add-menu module-chain-add-menu--${addDirection}${addOpen ? ' is-open' : ''}`}
+            >
+              {availableTypes.map((type) => {
+                const Icon = PROCESSOR_ICONS[type];
+                return (
+                  <button key={type} className="topbar-dropdown-item-load" onClick={() => addStep(type)}>
+                    <Icon size={14} />
+                    <span className="topbar-dropdown-item-name">{t(PROCESSOR_LABEL_KEYS[type])}</span>
+                  </button>
+                );
+              })}
+              {pluginAllowed && (
+                <button
+                  className="topbar-dropdown-item-load"
+                  onClick={() => { setLibraryOpen(true); setAddOpen(false); }}
+                >
+                  <Wand2 size={14} />
+                  <span className="topbar-dropdown-item-name">{t('moduleChainOther')}</span>
                 </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    >
-      {activeInstances.length === 0 && (
-        <div className="module-chain-empty">{t('moduleChainEmpty')}</div>
-      )}
-      {activeInstances.map((inst) => (
-        <div
-          key={inst.type}
-          data-processor-type={inst.type}
-          className={`module-chain-slot${dragOverType === inst.type ? ' module-chain-drag-over' : ''}`}
-          onDragOver={(e) => { e.preventDefault(); setDragOverType(inst.type); }}
-          onDrop={(e) => {
-            e.preventDefault();
-            if (dragTypeRef.current) reorder(dragTypeRef.current, inst.type);
-            dragTypeRef.current = null;
-            setDragOverType(null);
-          }}
-          onDragEnd={() => { dragTypeRef.current = null; setDragOverType(null); }}
-        >
-          <ProjectModuleChainSlotHeader
-            type={inst.type}
-            expanded={expandedType === inst.type}
-            onToggleExpand={() => setExpandedType(cur => cur === inst.type ? null : inst.type)}
-            onRemove={() => removeStep(inst.type)}
-            onReset={getResetHandler(inst.type, onTransformChange, onProcessingChange)}
-            onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; dragTypeRef.current = inst.type; }}
-            onPointerDown={(e) => startPointerDrag(e, inst.type)}
-          />
-          {expandedType === inst.type && (
-            <div className="module-chain-slot-body">
-              <StepBody type={inst.type} transform={transform} onTransformChange={onTransformChange} processing={processing} onProcessingChange={onProcessingChange} onUploadImage={onUploadImage} />
+              )}
             </div>
-          )}
-        </div>
-      ))}
-    </SidebarSection>
+          </div>
+        )}
+      >
+        {activeInstances.length === 0 && (
+          <div className="module-chain-empty">{t('moduleChainEmpty')}</div>
+        )}
+        {activeInstances.map((inst) => {
+          const { icon, label } = resolveInstanceDisplay(inst, t, lang);
+          return (
+            <div
+              key={inst.id}
+              data-processor-id={inst.id}
+              className={`module-chain-slot${dragOverId === inst.id ? ' module-chain-drag-over' : ''}`}
+              onDragOver={(e) => { e.preventDefault(); setDragOverId(inst.id); }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (dragIdRef.current) reorder(dragIdRef.current, inst.id);
+                dragIdRef.current = null;
+                setDragOverId(null);
+              }}
+              onDragEnd={() => { dragIdRef.current = null; setDragOverId(null); }}
+            >
+              <ProjectModuleChainSlotHeader
+                icon={icon}
+                label={label}
+                expanded={expandedId === inst.id}
+                onToggleExpand={() => setExpandedId(cur => cur === inst.id ? null : inst.id)}
+                onRemove={() => removeInstance(inst)}
+                onReset={inst.type === 'plugin' ? undefined : getResetHandler(inst.type, onTransformChange, onProcessingChange)}
+                onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; dragIdRef.current = inst.id; }}
+                onPointerDown={(e) => startPointerDrag(e, inst.id)}
+              />
+              {expandedId === inst.id && (
+                <div className="module-chain-slot-body">
+                  <StepBody
+                    inst={inst}
+                    transform={transform}
+                    onTransformChange={onTransformChange}
+                    processing={processing}
+                    onProcessingChange={onProcessingChange}
+                    onUploadImage={onUploadImage}
+                    userRole={userRole}
+                    onPatchInstance={patchInstanceParams}
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </SidebarSection>
+
+      {libraryOpen && (
+        <AddProcessorLibraryModal
+          aiEffectsEnabled={user?.aiEffectsEnabled === true}
+          onSelect={applyLibraryPick}
+          onClose={() => setLibraryOpen(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -289,32 +380,27 @@ function getResetHandler(
       return () => onProcessingChange({ ...MOTION_DEFAULTS });
     case 'postFx':
       return () => onProcessingChange({ postFx: { blurPx: 0, brightness: 1, contrast: 1, saturation: 1, hueRotateDeg: 0, grayscale: 0, sepia: 0, invert: 0 } });
-    case 'aiCustom':
-      return () => onProcessingChange({
-        aiProcessorSource: undefined,
-        aiProcessorPrompt: undefined,
-        aiProcessorParamSchema: {},
-        aiProcessorParams: {},
-        aiProcessorFixHistory: undefined,
-      });
     case 'opacity':
       return () => {}; // unreachable — excluded from availableTypes, see PROCESSOR_ICONS comment
   }
 }
 
 function ProjectModuleChainSlotHeader({
-  type, expanded, onToggleExpand, onRemove, onReset, onDragStart, onPointerDown,
+  icon, label, expanded, onToggleExpand, onRemove, onReset, onDragStart, onPointerDown,
 }: {
-  type: LayerProcessorType;
+  icon: ComponentType<{ size?: number }> | string;
+  label: string;
   expanded: boolean;
   onToggleExpand: () => void;
   onRemove: () => void;
-  onReset: () => void;
+  /** Undefined hides the reset button — plugin instances have no shared default state to reset to. */
+  onReset?: () => void;
   onDragStart: (e: React.DragEvent<HTMLDivElement>) => void;
   onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
 }) {
   const { t } = useT();
-  const Icon = PROCESSOR_ICONS[type];
+  const Icon = typeof icon === 'string' ? null : icon;
+  const emoji = typeof icon === 'string' ? icon : null;
   return (
     <div
       className="module-chain-slot-row"
@@ -329,11 +415,13 @@ function ProjectModuleChainSlotHeader({
       >
         <GripVertical size={14} />
       </div>
-      <Icon size={14} />
-      <span className="module-chain-slot-name">{t(PROCESSOR_LABEL_KEYS[type])}</span>
-      <button className="module-chain-slot-reset" title={t('resetTransform')} onClick={(e) => { e.stopPropagation(); onReset(); }}>
-        <RotateCcw size={12} />
-      </button>
+      {Icon ? <Icon size={14} /> : <span className="module-chain-slot-emoji">{emoji}</span>}
+      <span className="module-chain-slot-name">{label}</span>
+      {onReset && (
+        <button className="module-chain-slot-reset" title={t('resetTransform')} onClick={(e) => { e.stopPropagation(); onReset(); }}>
+          <RotateCcw size={12} />
+        </button>
+      )}
       {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
       <button className="module-chain-slot-remove" title={t('moduleChainRemove')} onClick={(e) => { e.stopPropagation(); onRemove(); }}>
         <X size={14} />
@@ -342,15 +430,18 @@ function ProjectModuleChainSlotHeader({
   );
 }
 
-function StepBody({ type, transform, onTransformChange, processing, onProcessingChange, onUploadImage }: {
-  type: LayerProcessorType;
+function StepBody({ inst, transform, onTransformChange, processing, onProcessingChange, onUploadImage, userRole, onPatchInstance }: {
+  inst: LayerProcessorInstance;
   transform: EffectTransform;
   onTransformChange: (patch: Partial<EffectTransform>) => void;
   processing: ProcessorChainFields;
   onProcessingChange: OnProcessingChange;
   onUploadImage?: (file: File) => Promise<string>;
+  userRole?: 'user' | 'admin';
+  onPatchInstance: (instanceId: string, paramsPatch: Record<string, unknown>) => void;
 }) {
-  switch (type) {
+  const { t, lang } = useT();
+  switch (inst.type) {
     case 'crop':
       return (
         <CropForm
@@ -378,44 +469,36 @@ function StepBody({ type, transform, onTransformChange, processing, onProcessing
       return <MotionStepBody processing={processing} onProcessingChange={onProcessingChange} />;
     case 'postFx':
       return <PostFxStepBody processing={processing} onProcessingChange={onProcessingChange} />;
-    case 'aiCustom':
-      return <AiCustomStepBody processing={processing} onProcessingChange={onProcessingChange} onUploadImage={onUploadImage} />;
     case 'opacity':
       return null; // unreachable — excluded from availableTypes, see PROCESSOR_ICONS comment
+    case 'plugin': {
+      const onChange = (patch: Record<string, unknown>) => onPatchInstance(inst.id, patch);
+      if (inst.kind === 'aiCustom') {
+        return (
+          <>
+            <AiProcessorPromptSection instanceId={inst.id} params={inst.params} userRole={userRole} onChange={onChange} />
+            {aiSourceUsesFont(typeof inst.params.source === 'string' ? inst.params.source : '') && (
+              <AiProcessorFontSection instanceId={inst.id} params={inst.params} onChange={onChange} />
+            )}
+            <AiProcessorParamsSection instanceId={inst.id} params={inst.params} onChange={onChange} onUploadImage={onUploadImage} />
+          </>
+        );
+      }
+      if (isBuiltinProcessorKind(inst.kind)) {
+        const def = BUILTIN_PROCESSOR_REGISTRY[inst.kind];
+        return (
+          <SchemaParamsPanel
+            title={def.label[lang]}
+            schema={def.params}
+            current={{ ...getBuiltinProcessorDefaults(inst.kind), ...inst.params }}
+            onChange={onChange}
+            resetTitle={t('resetTransform')}
+          />
+        );
+      }
+      return null;
+    }
   }
-}
-
-/**
- * Project-scope twin of `ModuleChainList.tsx`'s own `case 'aiCustom'` body — same three sections
- * (prompt/fix chat, optional font picker, generated param schema), just driven by a
- * `ProcessorChainFields` host tagged with the reserved `GLOBAL_AI_PROCESSOR_KEY` pseudo-id instead
- * of a real `Layer` (see `AiProcessorPromptSection.tsx`'s `AiProcessorHost` doc comment).
- */
-function AiCustomStepBody({ processing, onProcessingChange, onUploadImage }: {
-  processing: ProcessorChainFields;
-  onProcessingChange: OnProcessingChange;
-  onUploadImage?: (file: File) => Promise<string>;
-}) {
-  const host = {
-    id: GLOBAL_AI_PROCESSOR_KEY,
-    aiProcessorSource: processing.aiProcessorSource,
-    aiProcessorPrompt: processing.aiProcessorPrompt,
-    aiProcessorParamSchema: processing.aiProcessorParamSchema,
-    aiProcessorParams: processing.aiProcessorParams,
-    aiProcessorFont: processing.aiProcessorFont,
-    aiProcessorFixHistory: processing.aiProcessorFixHistory,
-    aiProcessorFixHadImage: processing.aiProcessorFixHadImage,
-    aiProcessorPromptHadImage: processing.aiProcessorPromptHadImage,
-  };
-  return (
-    <>
-      <AiProcessorPromptSection layer={host} onChange={onProcessingChange} />
-      {aiSourceUsesFont(processing.aiProcessorSource ?? '') && (
-        <AiProcessorFontSection layer={host} onChange={onProcessingChange} />
-      )}
-      <AiProcessorParamsSection layer={host} onChange={onProcessingChange} onUploadImage={onUploadImage} />
-    </>
-  );
 }
 
 function PulseStepBody({ processing, onProcessingChange }: {

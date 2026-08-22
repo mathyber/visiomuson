@@ -6,16 +6,17 @@ import { AiSandboxRunner, buildPaletteHandle } from '../../effects/aiSandbox/AiS
 
 /**
  * Runs an LLM-generated `process()` function inside the same QuickJS sandbox as `AiCustomEffect`
- * (see `AiSandboxRunner` for the shared compile/dispose/fault-tracking lifecycle) — the
- * 'aiCustom' entry in `LAYER_PROCESSOR_TYPES` (CLAUDE.md's Case B). Unlike a generator, this
- * always receives the layer's own already-rendered buffer as `input`; the generated code is
- * expected to composite on top of/distort it (see `AI_PROCESSOR_SYSTEM_PROMPT`), not draw an
- * unrelated scene.
+ * (see `AiSandboxRunner` for the shared compile/dispose/fault-tracking lifecycle) — the reserved
+ * `kind: 'aiCustom'` under the repeatable `'plugin'` processor slot (see `PluginProcessorInstance`
+ * in `../types.js`), alongside real hand-written kinds from `builtinRegistry.ts`. Unlike a
+ * generator, this always receives the layer's own already-rendered buffer as `input`; the
+ * generated code is expected to composite on top of/distort it (see `AI_PROCESSOR_SYSTEM_PROMPT`),
+ * not draw an unrelated scene.
  *
- * Stateful (unlike the other 7 processor types in `processors/index.ts`, which are stateless
- * singletons) — one compiled sandbox instance per layer, resolved via
- * `perLayerAiProcessor.ts`'s `resolveAiCustomProcessor`, exactly the same per-layer-instance
- * caching `AiCustomEffect` gets from `perLayerStatefulEffects.ts`.
+ * Stateful (unlike the 7 fixed processor types in `processors/index.ts`, which are stateless
+ * singletons) — one compiled sandbox instance per plugin instance, resolved via
+ * `resolvePluginProcessor.ts`'s `resolvePluginProcessorInstance`, built on the same generic
+ * `stateCache.ts` mechanism `AiCustomEffect` gets from `perLayerStatefulEffects.ts`.
  */
 export class AiCustomProcessor extends AiSandboxRunner implements ProcessorModule {
   readonly name = 'aiCustom';

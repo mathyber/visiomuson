@@ -13,6 +13,7 @@ import AdminFontsTab from './app/AdminFontsTab.js';
 import AdminClientErrorsTab from './app/AdminClientErrorsTab.js';
 import AdminAiEffectGenerationsTab from './app/AdminAiEffectGenerationsTab.js';
 import AdminGlobalAiEffectsTab from './app/AdminGlobalAiEffectsTab.js';
+import AdminGlobalAiProcessorsTab from './app/AdminGlobalAiProcessorsTab.js';
 import type { TabDef } from './app/tabs.js';
 
 const TAB_PARAM = 'tab';
@@ -28,6 +29,7 @@ const ADMIN_PAGE_TABS: readonly TabDef[] = [
   { id: 'storage-policy', labelKey: 'adminPageStoragePolicyTab', icon: HardDrive, component: AdminStoragePolicyTab },
   { id: 'ai-effects', labelKey: 'adminPageAiEffectsTab', icon: Sparkles, component: AdminAiEffectsTab },
   { id: 'global-ai-effects', labelKey: 'adminPageGlobalAiEffectsTab', icon: Wand2, component: AdminGlobalAiEffectsTab },
+  { id: 'global-ai-processors', labelKey: 'adminPageGlobalAiProcessorsTab', icon: Wand2, component: AdminGlobalAiProcessorsTab },
   { id: 'ai-effect-generations', labelKey: 'adminPageAiEffectGenerationsTab', icon: ScrollText, component: AdminAiEffectGenerationsTab },
   { id: 'client-errors', labelKey: 'adminPageClientErrorsTab', icon: Bug, component: AdminClientErrorsTab },
   { id: 'backup', labelKey: 'adminPageBackupTab', icon: Archive, component: AdminBackupTab },

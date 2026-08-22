@@ -92,6 +92,21 @@ export abstract class ProcessorModule {
     timeSec: number,
     params?: ResolvedModuleParams,
   ): void;
+
+  /** Async resource/compile setup before the caller starts producing real output frames (local
+   * export needs this; live preview doesn't call it). Optional — most processors have nothing to
+   * warm up; `AiCustomProcessor` overrides it to compile its sandbox. Same optionality pattern as
+   * `DrawModule`'s hooks above, generalized here for `resolvePluginProcessorInstance.ts`'s callers. */
+  warmUp?(params?: ResolvedModuleParams): Promise<void>;
+
+  /** Releases any owned resources (WASM heap, cached offscreen canvases) — called when a plugin
+   * instance is pruned from the cache. Optional; most processors own nothing beyond plain JS
+   * objects. */
+  dispose?(): void;
+
+  /** Human-readable runtime problem with whatever this instance is currently running, or `null` —
+   * only `AiCustomProcessor` reports anything here. */
+  getRuntimeIssue?(): { message: string; kind: 'compile' | 'runtime' } | null;
 }
 
 export type ModuleKind = 'draw' | 'scene' | 'processor';
@@ -136,21 +151,42 @@ export type ModuleDefinition =
  * outside this chain — see `PostFxProcessor.ts`'s doc comment for why), opacity only scales this
  * layer's own buffer, so it can be a normal reorderable/bypassable step like the rest.
  *
- * `aiCustom` (LLM-generated post-processing, see `processors/AiCustomProcessor.ts`) also runs at
- * the project level now (`ProjectModuleChainList.tsx`), as a single scene-wide instance instead of
- * one per layer — same generated-code/param-schema state, just cached under a reserved project-
- * scope key (see `perLayerAiProcessor.ts`'s `GLOBAL_AI_PROCESSOR_KEY`) instead of a layer id, and
- * with no project-level `palette`/`crossingSources` equivalent (always the default palette, no
- * crossing bindings).
+ * `'plugin'` is a genuinely different 8th case, not a fixed named step — see
+ * `PluginProcessorInstance` below.
  */
-export const LAYER_PROCESSOR_TYPES = ['crop', 'pulse', 'warp', 'transform', 'layerMotion', 'postFx', 'opacity', 'aiCustom'] as const;
+export const LAYER_PROCESSOR_TYPES = ['crop', 'pulse', 'warp', 'transform', 'layerMotion', 'postFx', 'opacity'] as const;
 export type LayerProcessorType = typeof LAYER_PROCESSOR_TYPES[number];
 
-export interface LayerProcessorInstance {
+/** One of the 7 fixed structural steps — singleton (`id` is always just `type` again), configured
+ * via flat scalar fields on `Layer`/`ProcessorChainFields` (cropLeft, warp, pulseIntensity, ...),
+ * unchanged since the module-chain migration. */
+export interface FixedProcessorInstance {
   id: string;
   type: LayerProcessorType;
   enabled: boolean;
 }
+
+/**
+ * A repeatable "plugin" processor slot — the post-processing counterpart of `LAYER_GENERATOR_TYPES`
+ * being fixed while individual generator *implementations* (effect names, 3D scene names) are an
+ * open-ended registry. A layer/project can hold any number of these, each a fully independent
+ * instance with its own `id` and self-contained `params` (unlike the 7 fixed steps above, which
+ * read shared flat `Layer` fields). `kind` is either a real hand-written processor from
+ * `processors/builtinRegistry.ts` (e.g. 'glitch', 'vhs', 'vignette') or the reserved value
+ * `'aiCustom'` (an LLM-generated `process()` — see `processors/AiCustomProcessor.ts` — whose
+ * "implementation" is `params.source` itself, not a registry `ctor`). Both the per-layer
+ * (`Layer.processors[]`) and project-level (`ProjectSettings.processors[]`) chains use the exact
+ * same shape now — no more per-scope special-casing (see the removed `GLOBAL_AI_PROCESSOR_KEY`).
+ */
+export interface PluginProcessorInstance {
+  id: string;
+  type: 'plugin';
+  kind: string;
+  enabled: boolean;
+  params: Record<string, unknown>;
+}
+
+export type LayerProcessorInstance = FixedProcessorInstance | PluginProcessorInstance;
 
 /**
  * Generator type identifiers — mirrors today's `Layer.layerType` enum (including its 'effect'

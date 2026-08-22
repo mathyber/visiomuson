@@ -7,7 +7,7 @@ import { join } from 'path';
 import { pipeline } from 'stream/promises';
 import { createWriteStream } from 'fs';
 import { db } from '../db/client.js';
-import { globalAiEffects, savedAiEffects } from '../db/schema.js';
+import { globalAiEffects, savedAiEffects, globalAiProcessors, savedAiProcessors } from '../db/schema.js';
 import { authenticate, optionalAuth, requireAdmin, requireVerifiedEmail, requireAiEffectsAccess } from '../auth/middleware.js';
 import { config } from '../config.js';
 import { getAiEffectsSettings } from './settings.js';
@@ -46,6 +46,14 @@ const MAX_SAVED_EFFECTS_PER_USER = 60;
 // first call for a groupId is billed; calls beyond this cap are billed again instead of forever
 // staying free, closing the loophole of a client reusing one groupId to dodge charges indefinitely.
 const MAX_FREE_RETRIES_PER_GROUP = 3;
+
+// Saved/global AI *processor* ('aiCustom' chain step) caps — same values as the effect caps
+// above, kept as separate named constants since the two libraries are independent features that
+// happen to share the same limits today, not because they're coupled.
+const MAX_SAVED_PROCESSOR_NAME_LENGTH = 80;
+const MAX_SAVED_PROCESSOR_PARAM_SCHEMA_JSON_LENGTH = 6000;
+const MAX_SAVED_PROCESSORS_PER_USER = 60;
+const MAX_SAVED_PROCESSOR_FONT_LENGTH = 60;
 
 const MAX_GLOBAL_EFFECT_ICON_LENGTH = 8;
 // Thumbnails are a single 854x480 JPEG captured client-side (captureAiEffectThumbnail.ts) at
@@ -249,6 +257,48 @@ interface RenameGlobalBody {
 
 function aiEffectThumbnailDir(scope: 'saved' | 'global', id: string): string {
   return join(config.uploadsDir, 'ai-effects', scope, id);
+}
+
+interface SaveProcessorBody {
+  name?: string;
+  prompt?: string;
+  code?: string;
+  /** See SaveEffectBody.paramSchema's doc comment — same already-sanitized/keyed shape, just for
+   * the 'aiCustom' processor step's own schema instead of the generator's. */
+  paramSchema?: unknown;
+  /** The 'aiCustom' step's own font selection (`aiProcessorFont`) — effects have no equivalent
+   * field here, they carry a palette suggestion instead (see SaveEffectBody.palette). */
+  font?: string;
+}
+
+interface SaveGlobalProcessorBody {
+  name?: string;
+  code?: string;
+  paramSchema?: unknown;
+  font?: string;
+}
+
+interface RenameSavedProcessorBody {
+  name?: string;
+}
+
+interface RenameGlobalProcessorBody {
+  name?: string;
+}
+
+function normalizeSavedProcessorName(raw: unknown): string {
+  const trimmed = typeof raw === 'string' ? raw.trim() : '';
+  return (trimmed || 'Untitled').slice(0, MAX_SAVED_PROCESSOR_NAME_LENGTH);
+}
+
+/** Null when absent/blank — `aiProcessorFont` itself is optional (no font used yet), same as on `Layer`. */
+function normalizeSavedProcessorFont(raw: unknown): string | null {
+  const trimmed = typeof raw === 'string' ? raw.trim() : '';
+  return trimmed ? trimmed.slice(0, MAX_SAVED_PROCESSOR_FONT_LENGTH) : null;
+}
+
+function aiProcessorThumbnailDir(scope: 'saved' | 'global', id: string): string {
+  return join(config.uploadsDir, 'ai-processors', scope, id);
 }
 
 export default async function aiEffectsRoutes(app: FastifyInstance): Promise<void> {
@@ -720,6 +770,307 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
     stream.on('error', () => {});
     return reply.header('Content-Type', 'image/jpeg').header('Cache-Control', 'public, max-age=86400').send(stream);
   });
+
+  // Personal library of AI processors ('aiCustom' chain step) — processor-step counterpart of
+  // /saved above. Same access gate: no point saving/browsing processors for someone who can't
+  // generate any.
+  app.get(
+    '/saved-processors',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
+    async (request, reply) => {
+      const rows = db
+        .select()
+        .from(savedAiProcessors)
+        .where(eq(savedAiProcessors.userId, request.userId!))
+        .orderBy(desc(savedAiProcessors.createdAt))
+        .all();
+
+      return reply.send({ items: rows.map(toSavedProcessorOut) });
+    },
+  );
+
+  app.post<{ Body: SaveProcessorBody }>(
+    '/saved-processors',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
+    async (request, reply) => {
+      const userId = request.userId!;
+      const prompt = request.body?.prompt?.trim();
+      const code = request.body?.code;
+      if (!prompt || !code) {
+        return reply.status(400).send({ error: 'prompt and code are required' });
+      }
+      if (code.length > MAX_PREVIOUS_CODE_LENGTH) {
+        return reply.status(400).send({ error: 'code is too large' });
+      }
+      const paramSchema = request.body?.paramSchema;
+      if (typeof paramSchema !== 'object' || paramSchema === null || Array.isArray(paramSchema)) {
+        return reply.status(400).send({ error: 'paramSchema must be an object' });
+      }
+      const paramSchemaJson = JSON.stringify(paramSchema);
+      if (paramSchemaJson.length > MAX_SAVED_PROCESSOR_PARAM_SCHEMA_JSON_LENGTH) {
+        return reply.status(400).send({ error: 'paramSchema is too large' });
+      }
+
+      const existingCount = db
+        .select({ id: savedAiProcessors.id })
+        .from(savedAiProcessors)
+        .where(eq(savedAiProcessors.userId, userId))
+        .all().length;
+      if (existingCount >= MAX_SAVED_PROCESSORS_PER_USER) {
+        return reply.status(400).send({ error: `You can save up to ${MAX_SAVED_PROCESSORS_PER_USER} processors` });
+      }
+
+      const id = nanoid();
+      const now = Date.now();
+      db.insert(savedAiProcessors)
+        .values({
+          id,
+          userId,
+          name: normalizeSavedProcessorName(request.body?.name),
+          prompt: prompt.slice(0, MAX_PROMPT_LENGTH),
+          code,
+          paramSchema: paramSchemaJson,
+          font: normalizeSavedProcessorFont(request.body?.font),
+          createdAt: now,
+        })
+        .run();
+
+      const created = db.select().from(savedAiProcessors).where(eq(savedAiProcessors.id, id)).get()!;
+      return reply.status(201).send(toSavedProcessorOut(created));
+    },
+  );
+
+  app.patch<{ Params: { id: string }; Body: RenameSavedProcessorBody }>(
+    '/saved-processors/:id',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
+    async (request, reply) => {
+      const userId = request.userId!;
+      const existing = db
+        .select()
+        .from(savedAiProcessors)
+        .where(and(eq(savedAiProcessors.id, request.params.id), eq(savedAiProcessors.userId, userId)))
+        .get();
+      if (!existing) return reply.status(404).send({ error: 'Saved processor not found' });
+
+      const name = normalizeSavedProcessorName(request.body?.name ?? existing.name);
+      db.update(savedAiProcessors).set({ name }).where(eq(savedAiProcessors.id, existing.id)).run();
+
+      const updated = db.select().from(savedAiProcessors).where(eq(savedAiProcessors.id, existing.id)).get()!;
+      return reply.send(toSavedProcessorOut(updated));
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>(
+    '/saved-processors/:id',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
+    async (request, reply) => {
+      const userId = request.userId!;
+      const existing = db
+        .select({ id: savedAiProcessors.id })
+        .from(savedAiProcessors)
+        .where(and(eq(savedAiProcessors.id, request.params.id), eq(savedAiProcessors.userId, userId)))
+        .get();
+      if (!existing) return reply.status(404).send({ error: 'Saved processor not found' });
+
+      db.delete(savedAiProcessors).where(eq(savedAiProcessors.id, existing.id)).run();
+      try { rmSync(aiProcessorThumbnailDir('saved', existing.id), { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
+      return reply.send({ ok: true });
+    },
+  );
+
+  // Thumbnail upload/serve for a saved processor — same rationale as the effect variant (see
+  // /saved/:id/thumbnail above), captured client-side via captureAiProcessorThumbnail.ts instead.
+  app.post<{ Params: { id: string } }>(
+    '/saved-processors/:id/thumbnail',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
+    async (request, reply) => {
+      const userId = request.userId!;
+      const existing = db
+        .select({ id: savedAiProcessors.id })
+        .from(savedAiProcessors)
+        .where(and(eq(savedAiProcessors.id, request.params.id), eq(savedAiProcessors.userId, userId)))
+        .get();
+      if (!existing) return reply.status(404).send({ error: 'Saved processor not found' });
+
+      const data = await request.file();
+      if (!data) return reply.status(400).send({ error: 'No file uploaded' });
+
+      const dir = aiProcessorThumbnailDir('saved', existing.id);
+      mkdirSync(dir, { recursive: true });
+      const thumbnailPath = join(dir, 'thumbnail.jpg');
+      const tempThumbnailPath = join(dir, `thumbnail-upload-${nanoid()}.jpg`);
+      try {
+        await pipeline(data.file, createWriteStream(tempThumbnailPath));
+      } catch {
+        try { rmSync(tempThumbnailPath, { force: true }); } catch { /* ignore */ }
+        return reply.status(400).send({ error: `Thumbnail exceeds ${Math.floor(MAX_THUMBNAIL_FILE_SIZE_BYTES / (1024 * 1024))}MB limit` });
+      }
+      try {
+        if (existsSync(thumbnailPath)) rmSync(thumbnailPath, { force: true });
+        renameSync(tempThumbnailPath, thumbnailPath);
+      } catch {
+        try { rmSync(tempThumbnailPath, { force: true }); } catch { /* ignore */ }
+        return reply.status(500).send({ error: 'Failed to store thumbnail file' });
+      }
+
+      db.update(savedAiProcessors).set({ thumbnailPath }).where(eq(savedAiProcessors.id, existing.id)).run();
+      return reply.send({ ok: true });
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/saved-processors/:id/thumbnail',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
+    async (request, reply) => {
+      const userId = request.userId!;
+      const existing = db
+        .select()
+        .from(savedAiProcessors)
+        .where(and(eq(savedAiProcessors.id, request.params.id), eq(savedAiProcessors.userId, userId)))
+        .get();
+      if (!existing?.thumbnailPath || !existsSync(existing.thumbnailPath)) {
+        return reply.status(404).send({ error: 'Thumbnail not found' });
+      }
+      const stream = createReadStream(existing.thumbnailPath);
+      stream.on('error', () => {});
+      return reply.header('Content-Type', 'image/jpeg').header('Cache-Control', 'private, max-age=86400').send(stream);
+    },
+  );
+
+  // Admin-curated AI processors visible to every user — processor-step counterpart of /global
+  // above. Public read (optionalAuth), admin-only write.
+  app.get('/global-processors', { preHandler: optionalAuth }, async (_request, reply) => {
+    const rows = db
+      .select()
+      .from(globalAiProcessors)
+      .orderBy(desc(globalAiProcessors.createdAt))
+      .all();
+    return reply.send({ items: rows.map(toGlobalProcessorOut) });
+  });
+
+  app.post<{ Body: SaveGlobalProcessorBody }>(
+    '/global-processors',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const userId = request.userId!;
+      const code = request.body?.code;
+      if (!code || code.length > MAX_PREVIOUS_CODE_LENGTH) {
+        return reply.status(400).send({ error: 'code is required and must not exceed the size limit' });
+      }
+      const paramSchema = request.body?.paramSchema;
+      if (typeof paramSchema !== 'object' || paramSchema === null || Array.isArray(paramSchema)) {
+        return reply.status(400).send({ error: 'paramSchema must be an object' });
+      }
+      const paramSchemaJson = JSON.stringify(paramSchema);
+      if (paramSchemaJson.length > MAX_SAVED_PROCESSOR_PARAM_SCHEMA_JSON_LENGTH) {
+        return reply.status(400).send({ error: 'paramSchema is too large' });
+      }
+
+      const id = nanoid();
+      const now = Date.now();
+      db.insert(globalAiProcessors)
+        .values({
+          id,
+          name: normalizeSavedProcessorName(request.body?.name),
+          code,
+          paramSchema: paramSchemaJson,
+          font: normalizeSavedProcessorFont(request.body?.font),
+          createdByUserId: userId,
+          createdAt: now,
+        })
+        .run();
+
+      const created = db.select().from(globalAiProcessors).where(eq(globalAiProcessors.id, id)).get()!;
+      return reply.status(201).send(toGlobalProcessorOut(created));
+    },
+  );
+
+  app.patch<{ Params: { id: string }; Body: RenameGlobalProcessorBody }>(
+    '/global-processors/:id',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const existing = db
+        .select()
+        .from(globalAiProcessors)
+        .where(eq(globalAiProcessors.id, request.params.id))
+        .get();
+      if (!existing) return reply.status(404).send({ error: 'Global processor not found' });
+
+      const name = normalizeSavedProcessorName(request.body?.name ?? existing.name);
+      db.update(globalAiProcessors).set({ name }).where(eq(globalAiProcessors.id, existing.id)).run();
+
+      const updated = db.select().from(globalAiProcessors).where(eq(globalAiProcessors.id, existing.id)).get()!;
+      return reply.send(toGlobalProcessorOut(updated));
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>(
+    '/global-processors/:id',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const existing = db
+        .select({ id: globalAiProcessors.id })
+        .from(globalAiProcessors)
+        .where(eq(globalAiProcessors.id, request.params.id))
+        .get();
+      if (!existing) return reply.status(404).send({ error: 'Global processor not found' });
+
+      db.delete(globalAiProcessors).where(eq(globalAiProcessors.id, existing.id)).run();
+      try { rmSync(aiProcessorThumbnailDir('global', existing.id), { recursive: true, force: true }); } catch { /* best-effort cleanup */ }
+      return reply.send({ ok: true });
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    '/global-processors/:id/thumbnail',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const existing = db
+        .select({ id: globalAiProcessors.id })
+        .from(globalAiProcessors)
+        .where(eq(globalAiProcessors.id, request.params.id))
+        .get();
+      if (!existing) return reply.status(404).send({ error: 'Global processor not found' });
+
+      const data = await request.file();
+      if (!data) return reply.status(400).send({ error: 'No file uploaded' });
+
+      const dir = aiProcessorThumbnailDir('global', existing.id);
+      mkdirSync(dir, { recursive: true });
+      const thumbnailPath = join(dir, 'thumbnail.jpg');
+      const tempThumbnailPath = join(dir, `thumbnail-upload-${nanoid()}.jpg`);
+      try {
+        await pipeline(data.file, createWriteStream(tempThumbnailPath));
+      } catch {
+        try { rmSync(tempThumbnailPath, { force: true }); } catch { /* ignore */ }
+        return reply.status(400).send({ error: `Thumbnail exceeds ${Math.floor(MAX_THUMBNAIL_FILE_SIZE_BYTES / (1024 * 1024))}MB limit` });
+      }
+      try {
+        if (existsSync(thumbnailPath)) rmSync(thumbnailPath, { force: true });
+        renameSync(tempThumbnailPath, thumbnailPath);
+      } catch {
+        try { rmSync(tempThumbnailPath, { force: true }); } catch { /* ignore */ }
+        return reply.status(500).send({ error: 'Failed to store thumbnail file' });
+      }
+
+      db.update(globalAiProcessors).set({ thumbnailPath }).where(eq(globalAiProcessors.id, existing.id)).run();
+      return reply.send({ ok: true });
+    },
+  );
+
+  app.get<{ Params: { id: string } }>('/global-processors/:id/thumbnail', { preHandler: optionalAuth }, async (request, reply) => {
+    const existing = db
+      .select()
+      .from(globalAiProcessors)
+      .where(eq(globalAiProcessors.id, request.params.id))
+      .get();
+    if (!existing?.thumbnailPath || !existsSync(existing.thumbnailPath)) {
+      return reply.status(404).send({ error: 'Thumbnail not found' });
+    }
+    const stream = createReadStream(existing.thumbnailPath);
+    stream.on('error', () => {});
+    return reply.header('Content-Type', 'image/jpeg').header('Cache-Control', 'public, max-age=86400').send(stream);
+  });
 }
 
 /** Re-validates the stored JSON the same way a fresh generation would — cheap, and guards against
@@ -772,6 +1123,47 @@ function toGlobalEffectOut(row: GlobalAiEffectRow) {
     paramSchema,
     defaultPalette: parseStoredPalette(row.defaultPalette),
     thumbnailUrl: row.thumbnailPath ? `/api/ai-effects/global/${row.id}/thumbnail` : undefined,
+    createdAt: row.createdAt,
+  };
+}
+
+type SavedAiProcessorRow = typeof savedAiProcessors.$inferSelect;
+
+function toSavedProcessorOut(row: SavedAiProcessorRow) {
+  let paramSchema: unknown = {};
+  try {
+    paramSchema = JSON.parse(row.paramSchema);
+  } catch {
+    paramSchema = {};
+  }
+  return {
+    id: row.id,
+    name: row.name,
+    prompt: row.prompt,
+    code: row.code,
+    paramSchema,
+    font: row.font ?? undefined,
+    thumbnailUrl: row.thumbnailPath ? `/api/ai-effects/saved-processors/${row.id}/thumbnail` : undefined,
+    createdAt: row.createdAt,
+  };
+}
+
+type GlobalAiProcessorRow = typeof globalAiProcessors.$inferSelect;
+
+function toGlobalProcessorOut(row: GlobalAiProcessorRow) {
+  let paramSchema: unknown = {};
+  try {
+    paramSchema = JSON.parse(row.paramSchema);
+  } catch {
+    paramSchema = {};
+  }
+  return {
+    id: row.id,
+    name: row.name,
+    code: row.code,
+    paramSchema,
+    font: row.font ?? undefined,
+    thumbnailUrl: row.thumbnailPath ? `/api/ai-effects/global-processors/${row.id}/thumbnail` : undefined,
     createdAt: row.createdAt,
   };
 }

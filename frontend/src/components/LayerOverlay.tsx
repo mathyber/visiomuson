@@ -122,8 +122,8 @@ export default function LayerOverlay({
   // accounted for here (same scoping as PulseProcessor's pivot-tracking) — an edge case, not
   // worth the added complexity for an editor overlay.
   const chain = resolveProcessorChain(layer.processors);
-  const cropIdxInChain = chain.indexOf('crop');
-  const transformIdxInChain = chain.indexOf('transform');
+  const cropIdxInChain = chain.findIndex(inst => inst.type === 'crop');
+  const transformIdxInChain = chain.findIndex(inst => inst.type === 'transform');
   const cropRotatesWithTransform = cropIdxInChain === -1 || transformIdxInChain === -1 || cropIdxInChain < transformIdxInChain;
   const axisCropL = cl * LW * scaleF;
   const axisCropT = ct * lh * scaleF;

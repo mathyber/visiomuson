@@ -6,17 +6,20 @@ import {
 import SidebarSection from '../SidebarSection.js';
 import { Crop as CropForm, Transform as TransformForm, Warp as WarpForm } from '../Transform.js';
 import { CROP_DEFAULTS, DEFAULT_TRANSFORM, type EffectTransform } from '../../visualizer/transform.js';
-import { useT } from '../../i18n/index.js';
+import { useT, type TranslationKey } from '../../i18n/index.js';
 import type { Layer, LayerProcessorInstance, LayerProcessorType } from '../../api/client.js';
 import { LAYER_PROCESSOR_TYPES } from '../../api/client.js';
 import { DEFAULT_LAYER_WARP_DATA } from '@shared/renderUtils.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
+import { getBuiltinProcessorDefaults, isBuiltinProcessorKind, BUILTIN_PROCESSOR_REGISTRY } from '@shared/modules/processors/builtinRegistry.js';
 import { useClickOutside } from '../../hooks/useClickOutside.js';
 import LabeledToggle from '../LabeledToggle.js';
 import { FieldSlider } from '../FieldSlider.js';
 import AiProcessorPromptSection, { AiProcessorFontSection, AiProcessorParamsSection } from './AiProcessorPromptSection.js';
 import { aiSourceUsesFont } from '@shared/effects/aiSandbox/hostCtxBridge.js';
 import { useAuth } from '../../auth/AuthContext.js';
+import AddProcessorLibraryModal, { type ProcessorLibraryPick } from '../AddProcessorLibraryModal.js';
+import SchemaParamsPanel from '../SchemaParamsPanel.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 type OnLayerChange = (id: string, patch: LayerPatch) => void;
@@ -24,7 +27,7 @@ type OnLayerChange = (id: string, patch: LayerPatch) => void;
 interface Props {
   activeLayer: Layer;
   onLayerChange: OnLayerChange;
-  /** For the 'aiCustom' processor step's `type: "image"` params — see LayerEditorFrame.tsx's
+  /** For the 'aiCustom' plugin instance's `type: "image"` params — see LayerEditorFrame.tsx's
    * LayerCommonProps doc comment. */
   onUploadImage?: (file: File) => Promise<string>;
 }
@@ -37,10 +40,9 @@ const PROCESSOR_ICONS: Record<LayerProcessorType, ComponentType<{ size?: number 
   layerMotion: RotateCw,
   postFx: Sparkles,
   opacity: Droplet,
-  aiCustom: Wand2,
 };
 
-const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'layerCrop' | 'imagePulse' | 'layerWarp' | 'layerTransform' | 'layerMotion' | 'layerPostFx' | 'opacity' | 'layerAiProcessor'> = {
+const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'layerCrop' | 'imagePulse' | 'layerWarp' | 'layerTransform' | 'layerMotion' | 'layerPostFx' | 'opacity'> = {
   crop: 'layerCrop',
   pulse: 'imagePulse',
   warp: 'layerWarp',
@@ -48,7 +50,6 @@ const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'layerCrop' | 'imagePulse
   layerMotion: 'layerMotion',
   postFx: 'layerPostFx',
   opacity: 'opacity',
-  aiCustom: 'layerAiProcessor',
 };
 
 /** Minimum breathing room (px) the add-step menu must keep below the viewport edge to still open
@@ -56,33 +57,65 @@ const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'layerCrop' | 'imagePulse
  * doesn't fit at all. */
 const MENU_EDGE_MARGIN = 12;
 
+/** Icon/label for one chain slot — the 7 fixed steps read the static tables above; a `'plugin'`
+ * instance resolves its display from `builtinRegistry.ts` (hand-written kinds, an emoji icon) or a
+ * fixed AI icon/label for `kind: 'aiCustom'`. Returns a Lucide component OR a plain emoji string
+ * for `icon` — `ModuleChainSlotHeader` renders whichever it got. */
+function resolveInstanceDisplay(
+  inst: LayerProcessorInstance,
+  t: (key: TranslationKey) => string,
+  lang: 'en' | 'ru',
+): { icon: ComponentType<{ size?: number }> | string; label: string } {
+  if (inst.type !== 'plugin') {
+    return { icon: PROCESSOR_ICONS[inst.type], label: t(PROCESSOR_LABEL_KEYS[inst.type]) };
+  }
+  if (inst.kind === 'aiCustom') {
+    return { icon: Wand2, label: t('layerAiProcessor') };
+  }
+  if (isBuiltinProcessorKind(inst.kind)) {
+    const def = BUILTIN_PROCESSOR_REGISTRY[inst.kind];
+    return { icon: def.icon, label: def.label[lang] };
+  }
+  return { icon: Wand2, label: inst.kind };
+}
+
 /**
- * The fixed post-stack (crop/pulse/warp/transform/layerMotion/postFx/opacity) as an add/remove +
- * drag-reorder chain, FL Studio FX-chain style — only steps the user has actually added show up
- * as slots; the rest live behind "+ Добавить обработку" until added. Reuses each step's existing
- * raw form component (`Crop`/`Warp`/`Transform` from `../Transform.js`, plus the pulse/motion/
- * postFx field groups below) — this component only owns the slot chrome (drag handle, remove,
- * expand/collapse, add menu) and the add/remove/reorder logic against `Layer.processors[]`.
+ * The fixed post-stack (crop/pulse/warp/transform/layerMotion/postFx/opacity) plus any number of
+ * repeatable "plugin" processor instances (built-in hand-written kinds or `kind: 'aiCustom'`), as
+ * an add/remove + drag-reorder chain, FL Studio FX-chain style — only steps the user has actually
+ * added show up as slots; the rest live behind "+ Добавить обработку" until added. Reuses each
+ * fixed step's existing raw form component (`Crop`/`Warp`/`Transform` from `../Transform.js`, plus
+ * the pulse/motion/postFx field groups below) — this component only owns the slot chrome (drag
+ * handle, remove, expand/collapse, add menu) and the add/remove/reorder logic against
+ * `Layer.processors[]`.
  *
- * "Remove" both flips `enabled: false` (same `LayerProcessorInstance` shape as before) *and*
- * resets the step's configured values back to its defaults (`getResetPatch`, shared with the
- * per-step reset button) — re-adding a previously-removed step starts fresh, not from whatever
- * was last dialed in. Reordering only ever reorders the *enabled* subsequence — disabled entries'
- * position in the underlying array is irrelevant (nothing reads it) and always gets appended
- * after the reordered enabled entries on persist.
+ * Rows are keyed by `inst.id` (not `inst.type`): the 7 fixed steps still have `id === type` (only
+ * one of each ever exists), but a 'plugin' instance's `id` is its own real identity — several can
+ * coexist, even of the same `kind`. "Remove" on a fixed step flips `enabled: false` *and* resets
+ * its configured values to defaults (`getResetPatch`, shared with the per-step reset button) — a
+ * plugin instance has no such shared default state to reset to, so its "remove" is a hard delete
+ * from `processors[]` instead (re-adding via "Прочее…" just creates a fresh instance). Reordering
+ * only ever reorders the *enabled* subsequence — disabled entries' position in the underlying array
+ * is irrelevant (nothing reads it) and always gets appended after the reordered enabled entries on
+ * persist.
  */
 export default function ModuleChainList({ activeLayer, onLayerChange, onUploadImage }: Props) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const { user } = useAuth();
-  // 'aiCustom' is new/unreviewed — gated behind the same "Experimental features" flag as the
-  // batch-pipeline/AI-story tabs (AppPage.tsx) rather than a dedicated flag, since it's the same
-  // "not ready for every user yet" bucket. Only hides it from the add menu below — an
-  // already-added step (e.g. from testing before the flag existed) keeps rendering normally.
-  const aiCustomAllowed = user?.batchPipelineEnabled === true;
+  const userRole = user?.role;
+  // 'Прочее…' (both built-ins and AI) is new/unreviewed — gated behind the same "Experimental
+  // features" flag as the batch-pipeline/AI-story tabs (AppPage.tsx) rather than a dedicated flag,
+  // since it's the same "not ready for every user yet" bucket. Only hides the add-menu entry — an
+  // already-added plugin instance (e.g. from testing before the flag existed) keeps rendering
+  // normally.
+  const pluginAllowed = user?.batchPipelineEnabled === true;
   const isShape = resolveGeneratorType(activeLayer) === 'shape';
-  const [expandedType, setExpandedType] = useState<LayerProcessorType | null>(null);
-  const dragTypeRef = useRef<LayerProcessorType | null>(null);
-  const [dragOverType, setDragOverType] = useState<LayerProcessorType | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const dragIdRef = useRef<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
+  // "Прочее…" add-menu entry — opens the built-in/saved/global processor library instead of
+  // directly enabling a step, see AddProcessorLibraryModal.tsx.
+  const [libraryOpen, setLibraryOpen] = useState(false);
 
   const [addOpen, setAddOpen] = useState(false);
   const [addDirection, setAddDirection] = useState<'down' | 'up'>('down');
@@ -135,7 +168,6 @@ export default function ModuleChainList({ activeLayer, onLayerChange, onUploadIm
   const activeInstances = allInstances.filter(inst => inst.enabled);
   const availableTypes = (LAYER_PROCESSOR_TYPES as readonly LayerProcessorType[])
     .filter(type => !isShape || type !== 'pulse')
-    .filter(type => aiCustomAllowed || type !== 'aiCustom')
     .filter(type => !activeInstances.some(inst => inst.type === type));
 
   const setStepEnabled = (type: LayerProcessorType, enabled: boolean, moveToEnd: boolean) => {
@@ -150,54 +182,92 @@ export default function ModuleChainList({ activeLayer, onLayerChange, onUploadIm
 
   const addStep = (type: LayerProcessorType) => {
     setStepEnabled(type, true, true);
-    setExpandedType(type);
+    setExpandedId(type);
     setAddOpen(false);
   };
 
-  const removeStep = (type: LayerProcessorType) => {
-    setStepEnabled(type, false, false);
-    onLayerChange(activeLayer.id, getResetPatch(type));
-    if (expandedType === type) setExpandedType(null);
+  /** "Прочее…" picker's onSelect — always appends a brand-new plugin instance (never overwrites
+   * an existing one): a built-in kind gets its schema defaults, an 'aiCustom' pick gets the saved/
+   * global item's code/schema/font flattened into `params` (see AiProcessorPromptSection.tsx's
+   * `Props.params` doc comment for the `__`-prefixed reserved bookkeeping keys). */
+  const applyLibraryPick = (pick: ProcessorLibraryPick) => {
+    const id = crypto.randomUUID();
+    const inst: LayerProcessorInstance = pick.source === 'builtin'
+      ? { id, type: 'plugin', kind: pick.kind, enabled: true, params: getBuiltinProcessorDefaults(pick.kind) }
+      : {
+        id, type: 'plugin', kind: 'aiCustom', enabled: true,
+        params: {
+          source: pick.processor.code,
+          paramSchema: pick.processor.paramSchema,
+          font: pick.processor.font,
+          __prompt: 'prompt' in pick.processor ? pick.processor.prompt : '',
+          ...Object.fromEntries(Object.entries(pick.processor.paramSchema).map(([key, def]) => [key, def.default])),
+        },
+      };
+    persist([...allInstances, inst]);
+    setExpandedId(id);
+    setLibraryOpen(false);
   };
 
-  const reorder = (fromType: LayerProcessorType, toType: LayerProcessorType) => {
-    if (fromType === toType) return;
-    const activeTypes = activeInstances.map(inst => inst.type);
-    const fromIdx = activeTypes.indexOf(fromType);
-    const toIdx = activeTypes.indexOf(toType);
+  /** Merges a params patch into one plugin instance (by id) and writes the whole chain back —
+   * the plugin-instance counterpart of the fixed steps' direct `onLayerChange(activeLayer.id, {..})`
+   * calls, since a plugin instance's state lives in its own embedded `params`, not a flat `Layer`
+   * field `onLayerChange` could target directly. */
+  const patchInstanceParams = (instanceId: string, paramsPatch: Record<string, unknown>) => {
+    persist(allInstances.map(inst =>
+      inst.type === 'plugin' && inst.id === instanceId
+        ? { ...inst, params: { ...inst.params, ...paramsPatch } }
+        : inst,
+    ));
+  };
+
+  const removeInstance = (inst: LayerProcessorInstance) => {
+    if (inst.type === 'plugin') {
+      persist(allInstances.filter(i => i.id !== inst.id));
+    } else {
+      setStepEnabled(inst.type, false, false);
+      onLayerChange(activeLayer.id, getResetPatch(inst.type));
+    }
+    if (expandedId === inst.id) setExpandedId(null);
+  };
+
+  const reorder = (fromId: string, toId: string) => {
+    if (fromId === toId) return;
+    const activeIds = activeInstances.map(inst => inst.id);
+    const fromIdx = activeIds.indexOf(fromId);
+    const toIdx = activeIds.indexOf(toId);
     if (fromIdx === -1 || toIdx === -1) return;
-    const nextActiveTypes = [...activeTypes];
-    const [moved] = nextActiveTypes.splice(fromIdx, 1);
-    nextActiveTypes.splice(toIdx, 0, moved);
-    const reordered = nextActiveTypes.map(type => allInstances.find(inst => inst.type === type)!);
+    const nextActiveIds = [...activeIds];
+    const [moved] = nextActiveIds.splice(fromIdx, 1);
+    nextActiveIds.splice(toIdx, 0, moved);
+    const reordered = nextActiveIds.map(id => allInstances.find(inst => inst.id === id)!);
     const disabled = allInstances.filter(inst => !inst.enabled);
     persist([...reordered, ...disabled]);
   };
 
-  const startPointerDrag = (e: React.PointerEvent<HTMLDivElement>, type: LayerProcessorType) => {
+  const startPointerDrag = (e: React.PointerEvent<HTMLDivElement>, id: string) => {
     if (e.pointerType === 'mouse') return;
     e.preventDefault();
     e.stopPropagation();
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    dragTypeRef.current = type;
-    let currentOverType = type;
-    setDragOverType(type);
+    dragIdRef.current = id;
+    let currentOverId = id;
+    setDragOverId(id);
 
     const onPointerMove = (ev: PointerEvent) => {
       ev.preventDefault();
       const target = document.elementFromPoint(ev.clientX, ev.clientY);
-      const el = target?.closest<HTMLElement>('[data-processor-type]');
-      if (!el) return;
-      const nextType = el.dataset.processorType as LayerProcessorType;
-      currentOverType = nextType;
-      setDragOverType(nextType);
+      const el = target?.closest<HTMLElement>('[data-processor-id]');
+      if (!el?.dataset.processorId) return;
+      currentOverId = el.dataset.processorId;
+      setDragOverId(currentOverId);
     };
     const onPointerUp = () => {
-      if (dragTypeRef.current !== null && currentOverType !== dragTypeRef.current) {
-        reorder(dragTypeRef.current, currentOverType);
+      if (dragIdRef.current !== null && currentOverId !== dragIdRef.current) {
+        reorder(dragIdRef.current, currentOverId);
       }
-      dragTypeRef.current = null;
-      setDragOverType(null);
+      dragIdRef.current = null;
+      setDragOverId(null);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
@@ -208,69 +278,99 @@ export default function ModuleChainList({ activeLayer, onLayerChange, onUploadIm
   };
 
   return (
-    <SidebarSection
-      title={t('layerProcessorChain')}
-      actions={availableTypes.length > 0 && (
-        <div
-          className="module-chain-add-wrap"
-          ref={addWrapRef}
-          onMouseEnter={onAddAreaEnter}
-          onMouseLeave={onAddAreaLeave}
-        >
-          <button type="button" className="sb-reset-btn btn-icon" title={t('moduleChainAdd')} onClick={() => addOpen ? setAddOpen(false) : openAddMenu()}>
-            <Plus size={13} />
-          </button>
+    <>
+      <SidebarSection
+        title={t('layerProcessorChain')}
+        actions={(availableTypes.length > 0 || pluginAllowed) && (
           <div
-            ref={addMenuRef}
-            className={`topbar-dropdown module-chain-add-menu module-chain-add-menu--${addDirection}${addOpen ? ' is-open' : ''}`}
+            className="module-chain-add-wrap"
+            ref={addWrapRef}
+            onMouseEnter={onAddAreaEnter}
+            onMouseLeave={onAddAreaLeave}
           >
-            {availableTypes.map((type) => {
-              const Icon = PROCESSOR_ICONS[type];
-              return (
-                <button key={type} className="topbar-dropdown-item-load" onClick={() => addStep(type)}>
-                  <Icon size={14} />
-                  <span className="topbar-dropdown-item-name">{t(PROCESSOR_LABEL_KEYS[type])}</span>
+            <button type="button" className="sb-reset-btn btn-icon" title={t('moduleChainAdd')} onClick={() => addOpen ? setAddOpen(false) : openAddMenu()}>
+              <Plus size={13} />
+            </button>
+            <div
+              ref={addMenuRef}
+              className={`topbar-dropdown module-chain-add-menu module-chain-add-menu--${addDirection}${addOpen ? ' is-open' : ''}`}
+            >
+              {availableTypes.map((type) => {
+                const Icon = PROCESSOR_ICONS[type];
+                return (
+                  <button key={type} className="topbar-dropdown-item-load" onClick={() => addStep(type)}>
+                    <Icon size={14} />
+                    <span className="topbar-dropdown-item-name">{t(PROCESSOR_LABEL_KEYS[type])}</span>
+                  </button>
+                );
+              })}
+              {pluginAllowed && (
+                <button
+                  className="topbar-dropdown-item-load"
+                  onClick={() => { setLibraryOpen(true); setAddOpen(false); }}
+                >
+                  <Wand2 size={14} />
+                  <span className="topbar-dropdown-item-name">{t('moduleChainOther')}</span>
                 </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    >
-      {activeInstances.length === 0 && (
-        <div className="module-chain-empty">{t('moduleChainEmpty')}</div>
-      )}
-      {activeInstances.map((inst) => (
-        <div
-          key={inst.type}
-          data-processor-type={inst.type}
-          className={`module-chain-slot${dragOverType === inst.type ? ' module-chain-drag-over' : ''}`}
-          onDragOver={(e) => { e.preventDefault(); setDragOverType(inst.type); }}
-          onDrop={(e) => {
-            e.preventDefault();
-            if (dragTypeRef.current) reorder(dragTypeRef.current, inst.type);
-            dragTypeRef.current = null;
-            setDragOverType(null);
-          }}
-          onDragEnd={() => { dragTypeRef.current = null; setDragOverType(null); }}
-        >
-          <ModuleChainSlotHeader
-            type={inst.type}
-            expanded={expandedType === inst.type}
-            onToggleExpand={() => setExpandedType(cur => cur === inst.type ? null : inst.type)}
-            onRemove={() => removeStep(inst.type)}
-            onReset={getResetHandler(inst.type, activeLayer, onLayerChange)}
-            onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; dragTypeRef.current = inst.type; }}
-            onPointerDown={(e) => startPointerDrag(e, inst.type)}
-          />
-          {expandedType === inst.type && (
-            <div className="module-chain-slot-body">
-              <StepBody type={inst.type} activeLayer={activeLayer} onLayerChange={onLayerChange} onUploadImage={onUploadImage} />
+              )}
             </div>
-          )}
-        </div>
-      ))}
-    </SidebarSection>
+          </div>
+        )}
+      >
+        {activeInstances.length === 0 && (
+          <div className="module-chain-empty">{t('moduleChainEmpty')}</div>
+        )}
+        {activeInstances.map((inst) => {
+          const { icon, label } = resolveInstanceDisplay(inst, t, lang);
+          return (
+            <div
+              key={inst.id}
+              data-processor-id={inst.id}
+              className={`module-chain-slot${dragOverId === inst.id ? ' module-chain-drag-over' : ''}`}
+              onDragOver={(e) => { e.preventDefault(); setDragOverId(inst.id); }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (dragIdRef.current) reorder(dragIdRef.current, inst.id);
+                dragIdRef.current = null;
+                setDragOverId(null);
+              }}
+              onDragEnd={() => { dragIdRef.current = null; setDragOverId(null); }}
+            >
+              <ModuleChainSlotHeader
+                icon={icon}
+                label={label}
+                expanded={expandedId === inst.id}
+                onToggleExpand={() => setExpandedId(cur => cur === inst.id ? null : inst.id)}
+                onRemove={() => removeInstance(inst)}
+                onReset={inst.type === 'plugin' ? undefined : getResetHandler(inst.type, activeLayer, onLayerChange)}
+                onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; dragIdRef.current = inst.id; }}
+                onPointerDown={(e) => startPointerDrag(e, inst.id)}
+              />
+              {expandedId === inst.id && (
+                <div className="module-chain-slot-body">
+                  <StepBody
+                    inst={inst}
+                    activeLayer={activeLayer}
+                    onLayerChange={onLayerChange}
+                    onUploadImage={onUploadImage}
+                    userRole={userRole}
+                    onPatchInstance={patchInstanceParams}
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </SidebarSection>
+
+      {libraryOpen && (
+        <AddProcessorLibraryModal
+          aiEffectsEnabled={user?.aiEffectsEnabled === true}
+          onSelect={applyLibraryPick}
+          onClose={() => setLibraryOpen(false)}
+        />
+      )}
+    </>
   );
 }
 
@@ -283,8 +383,9 @@ const MOTION_DEFAULTS: LayerPatch = {
   panZoom: false, panZoomZoomTo: 1.15, panZoomX: 0, panZoomY: 0, panZoomSpeed: 1,
 };
 
-/** Default-values patch for a step — shared by the per-step reset button and by "Remove", which
- * resets the step's values on top of disabling it (see the component doc comment). */
+/** Default-values patch for a fixed step — shared by the per-step reset button and by "Remove",
+ * which resets the step's values on top of disabling it (see the component doc comment). Plugin
+ * instances have no equivalent (see `removeInstance` — they're hard-deleted instead). */
 function getResetPatch(type: LayerProcessorType): LayerPatch {
   switch (type) {
     case 'crop':
@@ -301,8 +402,6 @@ function getResetPatch(type: LayerProcessorType): LayerPatch {
       return { postFx: { blurPx: 0, brightness: 1, contrast: 1, saturation: 1, hueRotateDeg: 0, grayscale: 0, sepia: 0, invert: 0 } };
     case 'opacity':
       return { opacity: 1 };
-    case 'aiCustom':
-      return { aiProcessorSource: undefined, aiProcessorPrompt: undefined, aiProcessorParamSchema: {}, aiProcessorParams: {}, aiProcessorFixHistory: undefined };
   }
 }
 
@@ -311,18 +410,21 @@ function getResetHandler(type: LayerProcessorType, activeLayer: Layer, onLayerCh
 }
 
 function ModuleChainSlotHeader({
-  type, expanded, onToggleExpand, onRemove, onReset, onDragStart, onPointerDown,
+  icon, label, expanded, onToggleExpand, onRemove, onReset, onDragStart, onPointerDown,
 }: {
-  type: LayerProcessorType;
+  icon: ComponentType<{ size?: number }> | string;
+  label: string;
   expanded: boolean;
   onToggleExpand: () => void;
   onRemove: () => void;
-  onReset: () => void;
+  /** Undefined hides the reset button — plugin instances have no shared default state to reset to. */
+  onReset?: () => void;
   onDragStart: (e: React.DragEvent<HTMLDivElement>) => void;
   onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
 }) {
   const { t } = useT();
-  const Icon = PROCESSOR_ICONS[type];
+  const Icon = typeof icon === 'string' ? null : icon;
+  const emoji = typeof icon === 'string' ? icon : null;
   return (
     <div
       className="module-chain-slot-row"
@@ -337,11 +439,13 @@ function ModuleChainSlotHeader({
       >
         <GripVertical size={14} />
       </div>
-      <Icon size={14} />
-      <span className="module-chain-slot-name">{t(PROCESSOR_LABEL_KEYS[type])}</span>
-      <button className="module-chain-slot-reset" title={t('resetTransform')} onClick={(e) => { e.stopPropagation(); onReset(); }}>
-        <RotateCcw size={12} />
-      </button>
+      {Icon ? <Icon size={14} /> : <span className="module-chain-slot-emoji">{emoji}</span>}
+      <span className="module-chain-slot-name">{label}</span>
+      {onReset && (
+        <button className="module-chain-slot-reset" title={t('resetTransform')} onClick={(e) => { e.stopPropagation(); onReset(); }}>
+          <RotateCcw size={12} />
+        </button>
+      )}
       {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
       <button className="module-chain-slot-remove" title={t('moduleChainRemove')} onClick={(e) => { e.stopPropagation(); onRemove(); }}>
         <X size={14} />
@@ -350,13 +454,16 @@ function ModuleChainSlotHeader({
   );
 }
 
-function StepBody({ type, activeLayer, onLayerChange, onUploadImage }: {
-  type: LayerProcessorType;
+function StepBody({ inst, activeLayer, onLayerChange, onUploadImage, userRole, onPatchInstance }: {
+  inst: LayerProcessorInstance;
   activeLayer: Layer;
   onLayerChange: OnLayerChange;
   onUploadImage?: (file: File) => Promise<string>;
+  userRole?: 'user' | 'admin';
+  onPatchInstance: (instanceId: string, paramsPatch: Record<string, unknown>) => void;
 }) {
-  switch (type) {
+  const { t, lang } = useT();
+  switch (inst.type) {
     case 'crop':
       return (
         <CropForm
@@ -397,26 +504,33 @@ function StepBody({ type, activeLayer, onLayerChange, onUploadImage }: {
           defaultValue={1}
         />
       );
-    case 'aiCustom':
-      return (
-        <>
-          <AiProcessorPromptSection
-            layer={activeLayer}
-            onChange={(patch) => onLayerChange(activeLayer.id, patch)}
+    case 'plugin': {
+      const onChange = (patch: Record<string, unknown>) => onPatchInstance(inst.id, patch);
+      if (inst.kind === 'aiCustom') {
+        return (
+          <>
+            <AiProcessorPromptSection instanceId={inst.id} params={inst.params} userRole={userRole} onChange={onChange} />
+            {aiSourceUsesFont(typeof inst.params.source === 'string' ? inst.params.source : '') && (
+              <AiProcessorFontSection instanceId={inst.id} params={inst.params} onChange={onChange} />
+            )}
+            <AiProcessorParamsSection instanceId={inst.id} params={inst.params} onChange={onChange} onUploadImage={onUploadImage} />
+          </>
+        );
+      }
+      if (isBuiltinProcessorKind(inst.kind)) {
+        const def = BUILTIN_PROCESSOR_REGISTRY[inst.kind];
+        return (
+          <SchemaParamsPanel
+            title={def.label[lang]}
+            schema={def.params}
+            current={{ ...getBuiltinProcessorDefaults(inst.kind), ...inst.params }}
+            onChange={onChange}
+            resetTitle={t('resetTransform')}
           />
-          {aiSourceUsesFont(activeLayer.aiProcessorSource ?? '') && (
-            <AiProcessorFontSection
-              layer={activeLayer}
-              onChange={(patch) => onLayerChange(activeLayer.id, patch)}
-            />
-          )}
-          <AiProcessorParamsSection
-            layer={activeLayer}
-            onChange={(patch) => onLayerChange(activeLayer.id, patch)}
-            onUploadImage={onUploadImage}
-          />
-        </>
-      );
+        );
+      }
+      return null;
+    }
   }
 }
 

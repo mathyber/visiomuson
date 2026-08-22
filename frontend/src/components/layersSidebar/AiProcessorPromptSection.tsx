@@ -1,7 +1,10 @@
 import { useRef, useState } from 'react';
-import { ImagePlus, RotateCcw, Send, X } from 'lucide-react';
+import { ImagePlus, RotateCcw, Send, Star, X } from 'lucide-react';
 import SidebarSection from '../SidebarSection.js';
 import Loader from '../Loader.js';
+import Modal from '../Modal.js';
+import ToggleSwitch from '../ToggleSwitch.js';
+import { useToast } from '../Toast.js';
 import SchemaParamsPanel from '../SchemaParamsPanel.js';
 import { FontSelect } from './TextStyleControls.js';
 import { useT } from '../../i18n/index.js';
@@ -18,15 +21,45 @@ import {
   reportVerifyOutcome,
 } from './aiEffectGenerate.js';
 import { MAX_ATTACHED_IMAGE_SOURCE_BYTES, resizeImageForPrompt } from './promptImageAttach.js';
+import { captureAiProcessorThumbnail } from './captureAiProcessorThumbnail.js';
 import PromptHistoryModal from './PromptHistoryModal.js';
 
-/** Resolves each schema param's current value: kept from `existing` if that key was already set
- * (a "fix" that keeps a param preserves the user's tuning), otherwise the schema's default —
- * same logic as AiEffectPromptSection.tsx's own `valuesFromSchema`. */
+const MAX_SAVED_PROCESSOR_NAME_LENGTH = 80;
+
+/**
+ * Resolves each schema param's current value: kept from `existing` if that key was already set
+ * (a "fix" that keeps a param preserves the user's tuning), otherwise the schema's default — same
+ * logic as `AiEffectPromptSection.tsx`'s own `valuesFromSchema`. `existing` here is the whole
+ * flat `params` bag (see `Props.params`'s doc comment) — safe to read schema keys straight off it
+ * since a schema key can never collide with this file's own `__`-prefixed reserved keys.
+ */
 function valuesFromSchema(schema: ParamSchema, existing?: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, def] of Object.entries(schema)) {
     out[key] = existing && key in existing ? existing[key] : def.default;
+  }
+  return out;
+}
+
+/** Bakes the currently tuned param values into the schema as the new defaults, so reusing a saved
+ * processor elsewhere looks the way it did when the user liked it enough to save — same rationale
+ * and `image`-param exception as AiEffectPromptSection.tsx's own `bakeParamSchema` (not exported
+ * from there, duplicated here for the same forking reason as `valuesFromSchema` above). */
+function bakeParamSchema(schema: ParamSchema, values: Record<string, unknown> | undefined): ParamSchema {
+  const out: ParamSchema = {};
+  for (const [key, def] of Object.entries(schema)) {
+    const raw = values?.[key];
+    if (def.type === 'number') {
+      out[key] = { ...def, default: typeof raw === 'number' && Number.isFinite(raw) ? raw : def.default };
+    } else if (def.type === 'boolean') {
+      out[key] = { ...def, default: typeof raw === 'boolean' ? raw : def.default };
+    } else if (def.type === 'color' || def.type === 'text') {
+      out[key] = { ...def, default: typeof raw === 'string' ? raw : def.default };
+    } else if (def.type === 'image') {
+      out[key] = { ...def, default: null };
+    } else {
+      out[key] = def;
+    }
   }
   return out;
 }
@@ -36,67 +69,75 @@ function shortLabel(text: string, max = 60): string {
   return trimmed.length > max ? `${trimmed.slice(0, max)}…` : trimmed;
 }
 
-/**
- * Structural subset of `Layer` this file actually reads/writes — narrow enough that
- * `ProjectModuleChainList.tsx` can also drive these components with a `ProcessorChainFields`-
- * shaped host plus a reserved pseudo-id (`GLOBAL_AI_PROCESSOR_KEY`), instead of a real `Layer`.
- * A real `Layer` structurally satisfies this too, so the per-layer chain's existing call sites
- * (`ModuleChainList.tsx`) need no changes.
- */
-export interface AiProcessorHost {
-  id: string;
-  aiProcessorSource?: string;
-  aiProcessorPrompt?: string;
-  aiProcessorParamSchema?: Record<string, unknown>;
-  aiProcessorParams?: Record<string, unknown>;
-  aiProcessorFont?: string;
-  aiProcessorFixHistory?: string[];
-  aiProcessorFixHadImage?: boolean[];
-  aiProcessorPromptHadImage?: boolean;
-}
-
 interface Props {
-  layer: AiProcessorHost;
-  onChange: (patch: Partial<AiProcessorHost>) => void;
+  /** The owning `PluginProcessorInstance`'s own id (globally unique — see
+   * `visualizer/shared/modules/types.ts`), used as the generation-status key and passed to the
+   * backend/verify calls for logging. Not the layer's id: a layer can now hold several 'aiCustom'
+   * plugin instances at once, each needs its own independent busy/error state. */
+  instanceId: string;
+  /**
+   * The instance's own flat `params` bag — holds both this file's reserved bookkeeping keys
+   * (`source`/`paramSchema`/`font` — pre-existing reserved names the QuickJS sandbox itself reads
+   * directly, see `AiSandboxRunner.ts`'s `schemaParamKey`/`fontParamKey`; `__prompt`/
+   * `__fixHistory`/`__fixHadImage`/`__promptHadImage` — this file's own reserved UI-bookkeeping,
+   * `__`-prefixed the same way `__resScale` is elsewhere so a schema-declared param can never
+   * collide with them) AND the generated schema's own tunable values, flat, at the top level —
+   * the engines spread this whole object directly into the sandbox's `process()` params argument.
+   */
+  params: Record<string, unknown>;
+  /** Gates the "save as a global processor" option (mirrors AiEffectPromptSection.tsx) — admin-only. */
+  userRole?: 'user' | 'admin';
+  /** Merges into `params` (never replaces it) — the caller writes the result back onto this
+   * instance's `params` at the right index in `processors[]`. */
+  onChange: (paramsPatch: Record<string, unknown>) => void;
 }
 
 /**
- * Prompt/fix UI for the 'aiCustom' processor chain step — same chat-style generate/fix pattern as
- * AiEffectPromptSection.tsx (single input, defaults to "fix" once a step exists, a toggle switches
- * to "start over", a reference image can be attached), deliberately NOT a generalization of that
- * component: this one has no save-to-library (v1 scope — see CLAUDE.md's Case B note on this
- * feature), so forking avoids threading an unused flag through the richer component. The
- * image-attach mechanics themselves (resize/reencode, size cap) are shared via
- * promptImageAttach.ts rather than duplicated.
+ * Prompt/fix UI for one `kind: 'aiCustom'` plugin processor instance — same chat-style generate/fix
+ * pattern as AiEffectPromptSection.tsx (single input, defaults to "fix" once a source exists, a
+ * toggle switches to "start over", a reference image can be attached, and a saved/global library —
+ * see api.aiProcessors), deliberately NOT a generalization of that component: forking avoids
+ * threading effect-only concerns (category/icon, palette suggestion) through a shared component for
+ * two item shapes that differ in exactly those fields. The image-attach mechanics themselves
+ * (resize/reencode, size cap) are shared via promptImageAttach.ts rather than duplicated.
  *
- * Reads/writes `layer.aiProcessorSource`/`aiProcessorPrompt`/`aiProcessorParamSchema`/
- * `aiProcessorFixHistory`/`aiProcessorParams` — the processor-step equivalent of the generator's
- * `effectParams.aiSource` etc. (see `client.ts`'s `Layer` interface). Shares
- * `AiGenerationStatusContext`/`AiCreditsContext` with the generator prompt panel (same underlying
- * credit pool and backend generations log — see backend routes.ts's `target` handling), but uses
- * a distinct status key (`${layer.id}:aiProcessor`) so a layer that has both an AI effect AND an
- * AI processing step doesn't have one generation's busy/error state clobber the other's.
+ * Shares `AiGenerationStatusContext`/`AiCreditsContext` with the generator prompt panel (same
+ * underlying credit pool and backend generations log — see backend routes.ts's `target` handling),
+ * keyed by this instance's own id so two 'aiCustom' instances on the same layer (or one on a layer
+ * and one on the project) never clobber each other's busy/error state.
  */
-export default function AiProcessorPromptSection({ layer, onChange }: Props) {
+export default function AiProcessorPromptSection({ instanceId, params, userRole, onChange }: Props) {
   const { t } = useT();
+  const { showToast } = useToast();
   const { statuses, setLayerStatus } = useAiGenerationStatus();
-  const statusKey = `${layer.id}:aiProcessor`;
-  const currentPrompt = layer.aiProcessorPrompt ?? '';
-  const currentSource = layer.aiProcessorSource ?? '';
+  const statusKey = instanceId;
+  const currentPrompt = typeof params.__prompt === 'string' ? params.__prompt : '';
+  const currentSource = typeof params.source === 'string' ? params.source : '';
   const hasSource = currentSource.length > 0;
-  const fixHistory = layer.aiProcessorFixHistory ?? [];
-  const promptHadImage = layer.aiProcessorPromptHadImage === true;
-  // Index-aligned with fixHistory — see client.ts's Layer.aiProcessorFixHadImage doc comment.
-  const fixHadImage = (layer.aiProcessorFixHadImage ?? []).slice(0, fixHistory.length);
+  const fixHistory = Array.isArray(params.__fixHistory)
+    ? params.__fixHistory.filter((v): v is string => typeof v === 'string')
+    : [];
+  const promptHadImage = params.__promptHadImage === true;
+  // Index-aligned with fixHistory — see this file's own reserved-key doc comment above.
+  const fixHadImage = (Array.isArray(params.__fixHadImage)
+    ? params.__fixHadImage.filter((v): v is boolean => typeof v === 'boolean')
+    : []).slice(0, fixHistory.length);
   const [draft, setDraft] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
-  // One-off reference image for the next message only — not persisted onto the layer, cleared
+  // One-off reference image for the next message only — not persisted onto the instance, cleared
   // once that message is sent. Same pattern as AiEffectPromptSection.tsx's own attach state.
   const [attachedImage, setAttachedImage] = useState<{ dataUrl: string; name: string } | null>(null);
   const [attaching, setAttaching] = useState(false);
   const [attachError, setAttachError] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [forceGenerate, setForceGenerate] = useState(false);
+  const [saveModalOpen, setSaveModalOpen] = useState(false);
+  const [saveName, setSaveName] = useState('');
+  const [saving, setSaving] = useState(false);
+  // Admin-only: saves into global_ai_processors instead of the personal library — visible to
+  // every user (see routes.ts). Reset to false whenever the modal reopens so a stray previous
+  // choice never lingers unnoticed — same pattern as AiEffectPromptSection.tsx's own saveGlobal.
+  const [saveGlobal, setSaveGlobal] = useState(false);
   const { status: creditStatus, refresh: refreshCredits, applyBalance: applyCreditsBalance } = useAiCredits();
 
   const sharedStatus = statuses.get(statusKey) ?? null;
@@ -109,23 +150,23 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
 
   const applyGenerated = (prompt: string, code: string, paramSchema: ParamSchema, hadImage: boolean) => {
     onChange({
-      aiProcessorSource: code,
-      aiProcessorPrompt: prompt,
-      aiProcessorParamSchema: paramSchema,
-      aiProcessorFixHistory: undefined,
-      aiProcessorFixHadImage: undefined,
-      aiProcessorPromptHadImage: hadImage,
-      aiProcessorParams: valuesFromSchema(paramSchema),
+      source: code,
+      __prompt: prompt,
+      paramSchema,
+      __fixHistory: undefined,
+      __fixHadImage: undefined,
+      __promptHadImage: hadImage,
+      ...valuesFromSchema(paramSchema),
     });
   };
 
   const applyFixed = (code: string, paramSchema: ParamSchema, appliedInstruction: string, hadImage: boolean) => {
     onChange({
-      aiProcessorSource: code,
-      aiProcessorParamSchema: paramSchema,
-      aiProcessorFixHistory: [...fixHistory, appliedInstruction],
-      aiProcessorFixHadImage: [...fixHadImage, hadImage],
-      aiProcessorParams: valuesFromSchema(paramSchema, layer.aiProcessorParams),
+      source: code,
+      paramSchema,
+      __fixHistory: [...fixHistory, appliedInstruction],
+      __fixHadImage: [...fixHadImage, hadImage],
+      ...valuesFromSchema(paramSchema, params),
     });
   };
 
@@ -137,7 +178,7 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
     try {
       const { code, paramSchema, creditsRemaining } = await generateVerifiedAiEffect(
         prompt,
-        layer.id,
+        instanceId,
         (p) => setLayerStatus(statusKey, { phase: 'busy', action: 'generate', attempt: p.attempt, maxAttempts: p.maxAttempts, step: p.step, label }),
         imageDataUrl,
         'processor',
@@ -182,7 +223,7 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
         if (creditsRemaining !== null) applyCreditsBalance(creditsRemaining);
 
         setLayerStatus(statusKey, { phase: 'busy', action: 'fix', attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'verifying', label });
-        const verified = await verifyAiProcessorCandidate(code, paramSchema, layer.id);
+        const verified = await verifyAiProcessorCandidate(code, paramSchema, instanceId);
         reportVerifyOutcome(logId, verified);
         if (verified.ok) {
           applyFixed(code, paramSchema, userInstruction, Boolean(imageDataUrl));
@@ -208,6 +249,34 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
     if (!text || anyBusy || outOfCredits) return;
     if (mode === 'generate') void handleGenerate(text);
     else void handleFix(text);
+  };
+
+  const confirmSave = async () => {
+    setSaving(true);
+    try {
+      const schema = (params.paramSchema ?? {}) as ParamSchema;
+      const baked = bakeParamSchema(schema, params);
+      const name = saveName.trim() || t('aiProcessorSavedDefaultName');
+      const font = typeof params.font === 'string' ? params.font : undefined;
+      const created = saveGlobal
+        ? await api.aiProcessors.globalCreate({ name, code: currentSource, paramSchema: baked, font })
+        : await api.aiProcessors.savedCreate({ name, prompt: currentPrompt, code: currentSource, paramSchema: baked, font });
+      showToast(t('aiProcessorSavedSuccess'), 'success');
+      setSaveModalOpen(false);
+
+      // Best-effort: a failed capture/upload never undoes the save above (the toast already
+      // fired) — the picker just shows a placeholder icon for this processor until it's re-saved,
+      // same as AiEffectPromptSection.tsx's own thumbnail step.
+      try {
+        const blob = await captureAiProcessorThumbnail(currentSource, baked, font);
+        if (saveGlobal) await api.aiProcessors.globalUploadThumbnail(created.id, blob);
+        else await api.aiProcessors.savedUploadThumbnail(created.id, blob);
+      } catch { /* thumbnail is best-effort, see comment above */ }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('aiProcessorSaveFailed'), 'error');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const attachImageFile = async (file: File) => {
@@ -257,6 +326,17 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
           >
             {mode === 'fix' ? shortLabel(currentPrompt) : t('aiProcessorStartOverActive')}
           </span>
+          {mode === 'fix' && (
+            <button
+              type="button"
+              className="btn-icon btn-icon-sm"
+              disabled={anyBusy}
+              title={t('aiProcessorSaveToLibrary')}
+              onClick={() => { setSaveName(shortLabel(currentPrompt, MAX_SAVED_PROCESSOR_NAME_LENGTH)); setSaveModalOpen(true); }}
+            >
+              <Star size={10} />
+            </button>
+          )}
           <button
             type="button"
             className="btn-icon btn-icon-sm"
@@ -323,6 +403,28 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
       {attachError && <div className="auth-error">{attachError}</div>}
       {error && <div className="auth-error">{error}</div>}
 
+      {saveModalOpen && (
+        <Modal title={t('aiProcessorSaveModalTitle')} onClose={() => setSaveModalOpen(false)}>
+          <label className="auth-field-label">{t('aiProcessorSaveNameLabel')}</label>
+          <input
+            className="auth-input"
+            value={saveName}
+            onChange={(e) => setSaveName(e.target.value)}
+            maxLength={MAX_SAVED_PROCESSOR_NAME_LENGTH}
+            autoFocus
+          />
+          {userRole === 'admin' && (
+            <div className="ai-effect-save-global-row">
+              <ToggleSwitch checked={saveGlobal} onChange={setSaveGlobal} />
+              <span>{t('aiProcessorSaveGlobalToggle')}</span>
+            </div>
+          )}
+          <button className="btn-full" disabled={saving || !saveName.trim()} onClick={() => void confirmSave()}>
+            {saving ? <Loader compact /> : t('aiProcessorSaveConfirm')}
+          </button>
+        </Modal>
+      )}
+
       {historyOpen && (
         <PromptHistoryModal
           prompt={currentPrompt}
@@ -337,55 +439,52 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
 }
 
 /**
- * Font picker for the processor step's own generated text (`layer.aiProcessorFont`) — same
- * mechanism as `LayerDynamicSections.tsx`'s `EffectFontSection`, just reading/writing
- * `aiProcessorFont` directly (a dedicated top-level field, unlike the effect's `aiFont` which
- * lives inside `effectParams`) rather than a nested spread. Rendered only when
- * `aiSourceUsesFont(layer.aiProcessorSource)` is true (ModuleChainList.tsx's call site) — the
- * same source-text sniff `EffectFontSection`'s caller uses, since `params.font` is the identical
+ * Font picker for the processor instance's own generated text (`params.font`) — same mechanism as
+ * `LayerDynamicSections.tsx`'s `EffectFontSection`. Rendered only when
+ * `aiSourceUsesFont(params.source)` is true (`ModuleChainList.tsx`'s call site) — the same
+ * source-text sniff `EffectFontSection`'s caller uses, since `params.font` is the identical
  * reserved key in both `draw()` and `process()` sandboxes (`AiSandboxRunner`'s shared surface).
  */
-export function AiProcessorFontSection({ layer, onChange }: Props) {
+export function AiProcessorFontSection({ params, onChange }: Props) {
   const { t } = useT();
   return (
     <SidebarSection title={t('aiEffectFontSectionTitle')}>
       <FontSelect
-        value={layer.aiProcessorFont ?? 'Roboto'}
-        onChange={(font) => onChange({ aiProcessorFont: font })}
+        value={typeof params.font === 'string' ? params.font : 'Roboto'}
+        onChange={(font) => onChange({ font })}
       />
     </SidebarSection>
   );
 }
 
 /**
- * Tunable knobs the generated `process()` declared (`layer.aiProcessorParamSchema`, e.g. a
- * "color" param for an explicitly-requested color, or an intensity slider) — the processor-step
- * equivalent of `LayerDynamicSections.tsx`'s `EffectParamsSection`. Rendered as a sibling section
- * to `AiProcessorPromptSection` (not nested inside it) so it gets its own `SidebarSection` heading
- * rather than double-nesting one inside the prompt panel's. `current`/`onChange` work directly
- * against `layer.aiProcessorParams` — unlike `EffectParamsSection`'s special-cased spread (that
- * component's target, `effectParams`, also carries aiSource/aiPrompt/etc., so a naive prune would
- * drop them), `aiProcessorParams` holds ONLY these schema values, nothing else, so
- * `SchemaParamsPanel`'s own schema-key pruning is already exactly the right `onChange` payload.
+ * Tunable knobs the generated `process()` declared (`params.paramSchema`, e.g. a "color" param for
+ * an explicitly-requested color, or an intensity slider) — the processor-step equivalent of
+ * `LayerDynamicSections.tsx`'s `EffectParamsSection`. Rendered as a sibling section to
+ * `AiProcessorPromptSection` (not nested inside it) so it gets its own `SidebarSection` heading
+ * rather than double-nesting one inside the prompt panel's. `current`/`onChange` read/write
+ * straight against `params` — `SchemaParamsPanel`'s own schema-key pruning already keeps its
+ * `onChange` payload to just the schema's keys, so it can never clobber this file's `source`/
+ * `paramSchema`/`font`/`__`-prefixed reserved keys living alongside them in the same flat bag.
  */
 interface ParamsSectionProps extends Props {
   /** For `type: "image"` params — see LayerEditorFrame.tsx's LayerCommonProps doc comment. */
   onUploadImage?: (file: File) => Promise<string>;
 }
 
-export function AiProcessorParamsSection({ layer, onChange, onUploadImage }: ParamsSectionProps) {
+export function AiProcessorParamsSection({ params, onChange, onUploadImage }: ParamsSectionProps) {
   const { t } = useT();
-  const schema = layer.aiProcessorParamSchema as ParamSchema | undefined;
+  const schema = params.paramSchema as ParamSchema | undefined;
   if (!schema || Object.keys(schema).length === 0) return null;
 
   const defaults = Object.fromEntries(Object.entries(schema).map(([key, def]) => [key, def.default]));
-  const current = { ...defaults, ...(layer.aiProcessorParams ?? {}) };
+  const current = { ...defaults, ...params };
   return (
     <SchemaParamsPanel
       title={t('aiProcessorParametersTitle')}
       schema={schema}
       current={current}
-      onChange={(params) => onChange({ aiProcessorParams: params })}
+      onChange={(patch) => onChange(patch)}
       resetTitle={t('resetTransform')}
       onUploadImage={onUploadImage}
     />
