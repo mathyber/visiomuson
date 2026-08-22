@@ -4000,6 +4000,30 @@ select:focus {
   box-shadow: none;
 }
 
+/* "ИИ-обработка" add-menu row — same accent duotone as .layers-add-ai-btn, so both AI-creation
+   entry points read as the same "magic" action, just applied to a full-width dropdown row
+   instead of a small icon button. */
+.module-chain-add-ai-item {
+  color: #fff;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 55%, transparent), color-mix(in srgb, var(--accent-hover) 55%, transparent));
+}
+
+.module-chain-add-ai-item:hover:not(:disabled) {
+  color: #fff;
+  background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+}
+
+/* Guest state: visible but dimmed and inert, same treatment as .layers-add-ai-btn--locked and for
+   the same reason — not a native `disabled` button, since its tooltip needs to keep working. */
+.module-chain-add-ai-item--locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.module-chain-add-ai-item.module-chain-add-ai-item--locked:hover {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 55%, transparent), color-mix(in srgb, var(--accent-hover) 55%, transparent));
+}
+
 /* ── Source buttons ── */
 .sb-source-btn {
   flex: 1;

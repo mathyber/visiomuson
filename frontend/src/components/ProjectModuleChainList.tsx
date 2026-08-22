@@ -107,10 +107,11 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
   const { t, lang } = useT();
   const { user } = useAuth();
   const userRole = user?.role;
-  // Same "Experimental features" gate as the per-layer chain's own "Прочее…" entry
-  // (ModuleChainList.tsx) — only hides it from the add menu below; an already-added plugin
-  // instance keeps rendering normally.
-  const pluginAllowed = user?.batchPipelineEnabled === true;
+  const isGuest = !user;
+  // Same (aiEffectsEnabled || isGuest) gate as the per-layer chain's own "ИИ-обработка" entry
+  // (ModuleChainList.tsx) — built-ins need no account so "Прочее…" is always offered; only
+  // creating a brand-new AI processing from scratch needs one.
+  const aiEffectsEnabled = user?.aiEffectsEnabled === true;
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const dragIdRef = useRef<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
@@ -290,7 +291,7 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
     <>
       <SidebarSection
         title={t('layerProcessorChain')}
-        actions={(availableTypes.length > 0 || pluginAllowed) && (
+        actions={(
           <div
             className="module-chain-add-wrap"
             ref={addWrapRef}
@@ -313,24 +314,23 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
                   </button>
                 );
               })}
-              {pluginAllowed && (
+              {(aiEffectsEnabled || isGuest) && (
                 <button
-                  className="topbar-dropdown-item-load"
-                  onClick={addBlankAiInstance}
+                  className={`topbar-dropdown-item-load module-chain-add-ai-item${isGuest ? ' module-chain-add-ai-item--locked' : ''}`}
+                  title={isGuest ? `${t('moduleChainAddAiProcessor')} — ${t('addAiEffectLayerGuestLocked')}` : undefined}
+                  onClick={() => { if (isGuest) return; addBlankAiInstance(); }}
                 >
                   <Wand2 size={14} />
                   <span className="topbar-dropdown-item-name">{t('moduleChainAddAiProcessor')}</span>
                 </button>
               )}
-              {pluginAllowed && (
-                <button
-                  className="topbar-dropdown-item-load"
-                  onClick={() => { setLibraryOpen(true); setAddOpen(false); }}
-                >
-                  <LayoutGrid size={14} />
-                  <span className="topbar-dropdown-item-name">{t('moduleChainOther')}</span>
-                </button>
-              )}
+              <button
+                className="topbar-dropdown-item-load"
+                onClick={() => { setLibraryOpen(true); setAddOpen(false); }}
+              >
+                <LayoutGrid size={14} />
+                <span className="topbar-dropdown-item-name">{t('moduleChainOther')}</span>
+              </button>
             </div>
           </div>
         )}
