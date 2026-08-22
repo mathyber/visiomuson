@@ -1159,6 +1159,21 @@ export interface ProcessorChainFields {
   panZoomX?: number;
   panZoomY?: number;
   panZoomSpeed?: number;
+  /** The 'aiCustom' step's own state at whichever scope it's running — same fields as `Layer`'s
+   * own `aiProcessor*` (see that doc comment), duplicated here rather than shared because `Layer`
+   * deliberately doesn't `extend` this interface. No project-level `customPalette`/`crossingSources`
+   * equivalent — the project-scope instance's `palette` param is instead `layerColorRemap.ts`'s
+   * `collectOrderedUniqueLayerColors(layers)` (the same derived color list the "Палитра цветов"
+   * project sidebar section shows), falling back to the default palette when that's empty; there's
+   * no project-level crossing-detector binding. */
+  aiProcessorSource?: string;
+  aiProcessorPrompt?: string;
+  aiProcessorParamSchema?: Record<string, unknown>;
+  aiProcessorParams?: Record<string, unknown>;
+  aiProcessorFont?: string;
+  aiProcessorFixHistory?: string[];
+  aiProcessorPromptHadImage?: boolean;
+  aiProcessorFixHadImage?: boolean[];
 }
 
 /** Picks just `ProcessorChainFields`'s keys out of a `ProjectSettings`-shaped object (e.g. after
@@ -1190,6 +1205,14 @@ export function extractProcessorChainFields(s: Partial<ProcessorChainFields>): P
     panZoomX: s.panZoomX,
     panZoomY: s.panZoomY,
     panZoomSpeed: s.panZoomSpeed,
+    aiProcessorSource: s.aiProcessorSource,
+    aiProcessorPrompt: s.aiProcessorPrompt,
+    aiProcessorParamSchema: s.aiProcessorParamSchema,
+    aiProcessorParams: s.aiProcessorParams,
+    aiProcessorFont: s.aiProcessorFont,
+    aiProcessorFixHistory: s.aiProcessorFixHistory,
+    aiProcessorPromptHadImage: s.aiProcessorPromptHadImage,
+    aiProcessorFixHadImage: s.aiProcessorFixHadImage,
   };
 }
 

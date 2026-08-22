@@ -1853,6 +1853,7 @@ export default function App() {
             onProjectLayerColorRemove={guardedProjectLayerColorRemove}
             onProjectLayerColorAdd={guardedProjectLayerColorAdd}
             onProjectPalettePresetSelect={guardedProjectPalettePresetSelect}
+            onUploadAiEffectImage={guardedAiEffectImageUpload}
             onRemoveProjectAudio={guardedRemoveProjectAudio}
             showRemoveProjectAudio={
               Boolean(currentProject?.audioFileName || currentProject?.audioAssetId) ||

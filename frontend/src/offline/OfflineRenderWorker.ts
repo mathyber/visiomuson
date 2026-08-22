@@ -14,7 +14,8 @@ import type { BaseEffect } from '@shared/effects/BaseEffect.js';
 import { getEffectDefaults, getEffectSpectrumCommonDefaults, STATEFUL_EFFECT_NAMES, type EffectName } from '@shared/effects/registry.js';
 import { pruneStatefulEffectCache, resolveEffectInstanceForDraw, warmUpStatefulEffects, layerDrawsAudioEffect } from '@shared/effects/perLayerStatefulEffects.js';
 import type { AiCustomProcessor } from '@shared/modules/processors/AiCustomProcessor.js';
-import { resolveAiCustomProcessor, pruneAiCustomProcessorCache, warmUpAiCustomProcessors } from '@shared/modules/processors/perLayerAiProcessor.js';
+import { resolveAiCustomProcessor, pruneAiCustomProcessorCache, warmUpAiCustomProcessors, pruneGlobalAiCustomProcessor, warmUpGlobalAiCustomProcessor, GLOBAL_AI_PROCESSOR_KEY } from '@shared/modules/processors/perLayerAiProcessor.js';
+import { collectOrderedUniqueLayerColors, resolveLayerPaletteColors } from '../layerColorRemap.js';
 import { aiSourceUsesFont } from '@shared/effects/aiSandbox/hostCtxBridge.js';
 import type { BaseSpectrumRenderer } from '@shared/spectrum/BaseSpectrumRenderer.js';
 import {
@@ -193,6 +194,9 @@ const YIELD_INTERVAL_MS = 16;
 const statefulEffectCache = new Map<string, BaseEffect>();
 const statefulSpectrumCache = new Map<string, BaseSpectrumRenderer>();
 const statefulProcessorCache = new Map<string, AiCustomProcessor>();
+/** The project-level 'aiCustom' step's single scene-wide instance — see `GLOBAL_AI_PROCESSOR_KEY`'s
+ * doc comment for why this is a separate Map from `statefulProcessorCache` above. */
+const globalAiProcessorCache = new Map<string, AiCustomProcessor>();
 
 /**
  * Checked after every rendered frame (cheap — reads two already-set fields per stateful effect
@@ -216,6 +220,8 @@ function findLayerFault(): string | null {
     if (!issue) continue;
     return `Layer ${layerId}: ${issue.message}`;
   }
+  const globalIssue = globalAiProcessorCache.get(GLOBAL_AI_PROCESSOR_KEY)?.getRuntimeIssue();
+  if (globalIssue) return `Project processing: ${globalIssue.message}`;
   return null;
 }
 
@@ -394,6 +400,15 @@ async function syncFonts(newLayers: Layer[]): Promise<void> {
       && aiSourceUsesFont(layer.effectParams.aiSource) && typeof layer.effectParams?.aiFont === 'string') {
       families.add(layer.effectParams.aiFont);
     }
+    // See VisualizerEngine.ts's matching comment: the 'aiCustom' processor step's own font, missed
+    // here before (nothing else in this pass ever looked at it), left it always falling back.
+    if (typeof layer.aiProcessorSource === 'string' && aiSourceUsesFont(layer.aiProcessorSource)
+      && typeof layer.aiProcessorFont === 'string') {
+      families.add(layer.aiProcessorFont);
+    }
+  }
+  if (aiSourceUsesFont(globalProcessing.aiProcessorSource ?? '') && typeof globalProcessing.aiProcessorFont === 'string') {
+    families.add(globalProcessing.aiProcessorFont);
   }
 
   const hasAllChars = (family: string): boolean => {
@@ -521,6 +536,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
   pruneStatefulEffectCache(statefulEffectCache, layers);
   pruneStatefulSpectrumCache(statefulSpectrumCache, layers);
   pruneAiCustomProcessorCache(statefulProcessorCache, layers);
+  pruneGlobalAiCustomProcessor(globalAiProcessorCache, resolveProcessorChain(globalProcessing.processors).includes('aiCustom'));
 
   if (isGifExport) {
     // Leave the working canvas fully transparent instead of painting the
@@ -533,6 +549,11 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
   }
   const globalData = applyAudioSettings(data, globalSensitivity, globalSmoothing, globalPrevAudio ?? undefined);
   globalPrevAudio = globalData;
+  // Computed once per frame (not per 'aiCustom' step) — shared fallback palette for any layer/the
+  // project scene that has no real palette of its own (image/text/shape/subtitles layers, and the
+  // project-level step): the same derived color list the "Палитра цветов" project sidebar section
+  // shows, instead of a hardcoded default.
+  const projectColorsFallback = collectOrderedUniqueLayerColors(layers);
   for (const layer of layers) {
     if (layer.visible === false || layer.opacity === 0) continue;
     if (timelineMode && !isLayerActiveAtTime(layer, currentTimeSec)) continue;
@@ -731,9 +752,13 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
           runStep((input, output) => opacityProcessor.process(input, output, layerLW, layerLh, layerData, currentTimeSec, { opacity: layer.opacity }));
           break;
         case 'aiCustom': {
-          const aiPalette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
-            ? layer.customPalette
-            : getPalette(layer.palette ?? 'neon');
+          // Image/text/shape/subtitles layers have no palette concept of their own
+          // (resolveLayerPaletteColors returns [] for them) — fall back to the project-wide color
+          // list instead of a hardcoded default, same as the project-level step below.
+          const ownColors = resolveLayerPaletteColors(layer);
+          const aiPalette = ownColors.length > 0 ? ownColors
+            : projectColorsFallback.length > 0 ? projectColorsFallback
+            : getPalette('neon');
           const instance = resolveAiCustomProcessor(statefulProcessorCache, layer.id);
           runStep((input, output) => instance.process(input, output, layerLW, layerLh, layerData, currentTimeSec, {
             source: layer.aiProcessorSource,
@@ -819,6 +844,19 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         case 'postFx':
           runGlobalStep((input, output) => postFxProcessor.process(input, output, LW, lh, globalData, currentTimeSec, { postFx: globalProcessing.postFx }));
           break;
+        case 'aiCustom': {
+          const instance = resolveAiCustomProcessor(globalAiProcessorCache, GLOBAL_AI_PROCESSOR_KEY);
+          const aiPalette = projectColorsFallback.length > 0 ? projectColorsFallback : getPalette('neon');
+          runGlobalStep((input, output) => instance.process(input, output, LW, lh, globalData, currentTimeSec, {
+            source: globalProcessing.aiProcessorSource,
+            paramSchema: globalProcessing.aiProcessorParamSchema,
+            font: globalProcessing.aiProcessorFont,
+            palette: aiPalette,
+            crossingSources: [],
+            ...(globalProcessing.aiProcessorParams ?? {}),
+          }));
+          break;
+        }
       }
     }
     sceneCanvas = gSrcCanvas;
@@ -1135,6 +1173,7 @@ async function runGifRender(msg: InitMsg): Promise<void> {
     ensureTest3dReady(layers),
     warmUpStatefulEffects(statefulEffectCache, layers),
     warmUpAiCustomProcessors(statefulProcessorCache, layers),
+    warmUpGlobalAiCustomProcessor(globalAiProcessorCache, globalProcessing, resolveProcessorChain(globalProcessing.processors).includes('aiCustom')),
   ]);
   if (cancelled) {
     self.postMessage({ type: 'cancelled' });
@@ -1360,6 +1399,7 @@ async function runRender(msg: InitMsg): Promise<void> {
     ensureTest3dReady(layers),
     warmUpStatefulEffects(statefulEffectCache, layers),
     warmUpAiCustomProcessors(statefulProcessorCache, layers),
+    warmUpGlobalAiCustomProcessor(globalAiProcessorCache, globalProcessing, resolveProcessorChain(globalProcessing.processors).includes('aiCustom')),
   ]);
   if (cancelled) {
     await teardown(videoEncoder, audioEncoder, setup, /*aborted*/ true);

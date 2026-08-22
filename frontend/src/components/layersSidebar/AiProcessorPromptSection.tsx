@@ -6,7 +6,6 @@ import SchemaParamsPanel from '../SchemaParamsPanel.js';
 import { FontSelect } from './TextStyleControls.js';
 import { useT } from '../../i18n/index.js';
 import { api } from '../../api/client.js';
-import type { Layer } from '../../api/client.js';
 import type { ParamSchema } from '@shared/effects/definitions.js';
 import { useAiGenerationStatus } from '../AiGenerationStatusContext.js';
 import { useAiCredits } from '../AiCreditsContext.js';
@@ -37,9 +36,28 @@ function shortLabel(text: string, max = 60): string {
   return trimmed.length > max ? `${trimmed.slice(0, max)}…` : trimmed;
 }
 
+/**
+ * Structural subset of `Layer` this file actually reads/writes — narrow enough that
+ * `ProjectModuleChainList.tsx` can also drive these components with a `ProcessorChainFields`-
+ * shaped host plus a reserved pseudo-id (`GLOBAL_AI_PROCESSOR_KEY`), instead of a real `Layer`.
+ * A real `Layer` structurally satisfies this too, so the per-layer chain's existing call sites
+ * (`ModuleChainList.tsx`) need no changes.
+ */
+export interface AiProcessorHost {
+  id: string;
+  aiProcessorSource?: string;
+  aiProcessorPrompt?: string;
+  aiProcessorParamSchema?: Record<string, unknown>;
+  aiProcessorParams?: Record<string, unknown>;
+  aiProcessorFont?: string;
+  aiProcessorFixHistory?: string[];
+  aiProcessorFixHadImage?: boolean[];
+  aiProcessorPromptHadImage?: boolean;
+}
+
 interface Props {
-  layer: Layer;
-  onChange: (patch: Partial<Layer>) => void;
+  layer: AiProcessorHost;
+  onChange: (patch: Partial<AiProcessorHost>) => void;
 }
 
 /**

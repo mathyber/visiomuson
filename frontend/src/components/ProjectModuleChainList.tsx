@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import {
   ChevronDown, ChevronRight, GripVertical, Plus, RotateCcw, X,
-  Crop as CropIcon, Zap, Box, Move, RotateCw, Sparkles, Droplet,
+  Crop as CropIcon, Zap, Box, Move, RotateCw, Sparkles, Droplet, Wand2,
 } from 'lucide-react';
 import SidebarSection from './SidebarSection.js';
 import { Crop as CropForm, Transform as TransformForm, Warp as WarpForm } from './Transform.js';
@@ -13,6 +13,10 @@ import { DEFAULT_LAYER_WARP_DATA } from '../visualizer/shared/renderUtils.js';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import LabeledToggle from './LabeledToggle.js';
 import { FieldSlider } from './FieldSlider.js';
+import AiProcessorPromptSection, { AiProcessorFontSection, AiProcessorParamsSection } from './layersSidebar/AiProcessorPromptSection.js';
+import { aiSourceUsesFont } from '../visualizer/shared/effects/aiSandbox/hostCtxBridge.js';
+import { GLOBAL_AI_PROCESSOR_KEY } from '../visualizer/shared/modules/processors/perLayerAiProcessor.js';
+import { useAuth } from '../auth/AuthContext.js';
 
 type OnProcessingChange = (patch: Partial<ProcessorChainFields>) => void;
 
@@ -21,13 +25,18 @@ interface Props {
   onTransformChange: (patch: Partial<EffectTransform>) => void;
   processing: ProcessorChainFields;
   onProcessingChange: OnProcessingChange;
+  /** For the 'aiCustom' processor step's `type: "image"` params — see ModuleChainList.tsx's
+   * matching prop doc comment. */
+  onUploadImage?: (file: File) => Promise<string>;
 }
 
-// `opacity` and `aiCustom` are deliberately absent from `availableTypes` below (opacity: no
-// per-layer buffer to fade at project scope; aiCustom: no project-level AI-processing support yet
-// — v1 scope, see LAYER_PROCESSOR_TYPES's doc comment) and so never actually reachable through
-// this component, but still need an entry here/in getResetHandler/StepBody to satisfy
-// `Record<LayerProcessorType, ...>`/switch exhaustiveness against the shared, wider union type.
+// `opacity` is deliberately absent from `availableTypes` below (no per-layer buffer to fade at
+// project scope) and so never actually reachable through this component, but still needs an entry
+// here/in getResetHandler/StepBody to satisfy `Record<LayerProcessorType, ...>`/switch
+// exhaustiveness against the shared, wider union type. `aiCustom` runs a single scene-wide
+// instance (see the engines' global-chain 'aiCustom' case and `GLOBAL_AI_PROCESSOR_KEY`) and is
+// gated behind the same "Experimental features" flag as the per-layer chain's own aiCustom step
+// (see `aiCustomAllowed` below) rather than excluded outright.
 const PROCESSOR_ICONS: Record<LayerProcessorType, ComponentType<{ size?: number }>> = {
   crop: CropIcon,
   pulse: Zap,
@@ -36,7 +45,7 @@ const PROCESSOR_ICONS: Record<LayerProcessorType, ComponentType<{ size?: number 
   layerMotion: RotateCw,
   postFx: Sparkles,
   opacity: Droplet,
-  aiCustom: Sparkles,
+  aiCustom: Wand2,
 };
 
 const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'projectCrop' | 'imagePulse' | 'layerWarp' | 'projectTransform' | 'layerMotion' | 'layerPostFx' | 'opacity' | 'layerAiProcessor'> = {
@@ -63,8 +72,12 @@ const MENU_EDGE_MARGIN = 12;
  * rather than `processing`, since `ProcessorChainFields` deliberately excludes `transform`
  * (both `Layer` and `ProjectSettings` already have their own pre-existing field for it).
  */
-export default function ProjectModuleChainList({ transform, onTransformChange, processing, onProcessingChange }: Props) {
+export default function ProjectModuleChainList({ transform, onTransformChange, processing, onProcessingChange, onUploadImage }: Props) {
   const { t } = useT();
+  const { user } = useAuth();
+  // Same "Experimental features" gate as the per-layer chain's own aiCustom step (ModuleChainList.tsx)
+  // — only hides it from the add menu below; an already-added step keeps rendering normally.
+  const aiCustomAllowed = user?.batchPipelineEnabled === true;
   const [expandedType, setExpandedType] = useState<LayerProcessorType | null>(null);
   const dragTypeRef = useRef<LayerProcessorType | null>(null);
   const [dragOverType, setDragOverType] = useState<LayerProcessorType | null>(null);
@@ -109,7 +122,8 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
 
   const activeInstances = allInstances.filter(inst => inst.enabled);
   const availableTypes = (LAYER_PROCESSOR_TYPES as readonly LayerProcessorType[])
-    .filter(type => type !== 'opacity' && type !== 'aiCustom')
+    .filter(type => type !== 'opacity')
+    .filter(type => aiCustomAllowed || type !== 'aiCustom')
     .filter(type => !activeInstances.some(inst => inst.type === type));
 
   const setStepEnabled = (type: LayerProcessorType, enabled: boolean, moveToEnd: boolean) => {
@@ -239,7 +253,7 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
           />
           {expandedType === inst.type && (
             <div className="module-chain-slot-body">
-              <StepBody type={inst.type} transform={transform} onTransformChange={onTransformChange} processing={processing} onProcessingChange={onProcessingChange} />
+              <StepBody type={inst.type} transform={transform} onTransformChange={onTransformChange} processing={processing} onProcessingChange={onProcessingChange} onUploadImage={onUploadImage} />
             </div>
           )}
         </div>
@@ -275,8 +289,15 @@ function getResetHandler(
       return () => onProcessingChange({ ...MOTION_DEFAULTS });
     case 'postFx':
       return () => onProcessingChange({ postFx: { blurPx: 0, brightness: 1, contrast: 1, saturation: 1, hueRotateDeg: 0, grayscale: 0, sepia: 0, invert: 0 } });
-    case 'opacity':
     case 'aiCustom':
+      return () => onProcessingChange({
+        aiProcessorSource: undefined,
+        aiProcessorPrompt: undefined,
+        aiProcessorParamSchema: {},
+        aiProcessorParams: {},
+        aiProcessorFixHistory: undefined,
+      });
+    case 'opacity':
       return () => {}; // unreachable — excluded from availableTypes, see PROCESSOR_ICONS comment
   }
 }
@@ -321,12 +342,13 @@ function ProjectModuleChainSlotHeader({
   );
 }
 
-function StepBody({ type, transform, onTransformChange, processing, onProcessingChange }: {
+function StepBody({ type, transform, onTransformChange, processing, onProcessingChange, onUploadImage }: {
   type: LayerProcessorType;
   transform: EffectTransform;
   onTransformChange: (patch: Partial<EffectTransform>) => void;
   processing: ProcessorChainFields;
   onProcessingChange: OnProcessingChange;
+  onUploadImage?: (file: File) => Promise<string>;
 }) {
   switch (type) {
     case 'crop':
@@ -356,10 +378,44 @@ function StepBody({ type, transform, onTransformChange, processing, onProcessing
       return <MotionStepBody processing={processing} onProcessingChange={onProcessingChange} />;
     case 'postFx':
       return <PostFxStepBody processing={processing} onProcessingChange={onProcessingChange} />;
-    case 'opacity':
     case 'aiCustom':
+      return <AiCustomStepBody processing={processing} onProcessingChange={onProcessingChange} onUploadImage={onUploadImage} />;
+    case 'opacity':
       return null; // unreachable — excluded from availableTypes, see PROCESSOR_ICONS comment
   }
+}
+
+/**
+ * Project-scope twin of `ModuleChainList.tsx`'s own `case 'aiCustom'` body — same three sections
+ * (prompt/fix chat, optional font picker, generated param schema), just driven by a
+ * `ProcessorChainFields` host tagged with the reserved `GLOBAL_AI_PROCESSOR_KEY` pseudo-id instead
+ * of a real `Layer` (see `AiProcessorPromptSection.tsx`'s `AiProcessorHost` doc comment).
+ */
+function AiCustomStepBody({ processing, onProcessingChange, onUploadImage }: {
+  processing: ProcessorChainFields;
+  onProcessingChange: OnProcessingChange;
+  onUploadImage?: (file: File) => Promise<string>;
+}) {
+  const host = {
+    id: GLOBAL_AI_PROCESSOR_KEY,
+    aiProcessorSource: processing.aiProcessorSource,
+    aiProcessorPrompt: processing.aiProcessorPrompt,
+    aiProcessorParamSchema: processing.aiProcessorParamSchema,
+    aiProcessorParams: processing.aiProcessorParams,
+    aiProcessorFont: processing.aiProcessorFont,
+    aiProcessorFixHistory: processing.aiProcessorFixHistory,
+    aiProcessorFixHadImage: processing.aiProcessorFixHadImage,
+    aiProcessorPromptHadImage: processing.aiProcessorPromptHadImage,
+  };
+  return (
+    <>
+      <AiProcessorPromptSection layer={host} onChange={onProcessingChange} />
+      {aiSourceUsesFont(processing.aiProcessorSource ?? '') && (
+        <AiProcessorFontSection layer={host} onChange={onProcessingChange} />
+      )}
+      <AiProcessorParamsSection layer={host} onChange={onProcessingChange} onUploadImage={onUploadImage} />
+    </>
+  );
 }
 
 function PulseStepBody({ processing, onProcessingChange }: {

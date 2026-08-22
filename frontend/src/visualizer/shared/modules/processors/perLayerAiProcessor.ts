@@ -68,3 +68,42 @@ export async function warmUpAiCustomProcessors(cache: Map<string, AiCustomProces
   }
   await Promise.all(tasks);
 }
+
+/**
+ * Reserved cache key for the project-level 'aiCustom' step's single scene-wide instance. Kept in
+ * its own caller-owned `Map` rather than reusing the per-layer `statefulProcessorCache` above:
+ * `pruneAiCustomProcessorCache`'s `allowed` set is built only from real layer ids, so a shared map
+ * would have this entry evicted (and its sandbox disposed/recompiled) on every single frame as
+ * "belonging to no layer".
+ */
+export const GLOBAL_AI_PROCESSOR_KEY = 'project';
+
+/** `pruneAiCustomProcessorCache`'s project-scope counterpart — disposes the cached instance once
+ * the project-level chain no longer has an enabled 'aiCustom' step. */
+export function pruneGlobalAiCustomProcessor(cache: Map<string, AiCustomProcessor>, active: boolean): void {
+  if (active) return;
+  const instance = cache.get(GLOBAL_AI_PROCESSOR_KEY);
+  if (instance) {
+    instance.dispose();
+    cache.delete(GLOBAL_AI_PROCESSOR_KEY);
+  }
+}
+
+interface GlobalAiProcessorParams {
+  aiProcessorSource?: string;
+  aiProcessorParamSchema?: unknown;
+  aiProcessorFont?: string;
+  aiProcessorParams?: Record<string, unknown>;
+}
+
+/** `warmUpAiCustomProcessors`'s project-scope counterpart (local export only, same as that one). */
+export async function warmUpGlobalAiCustomProcessor(cache: Map<string, AiCustomProcessor>, processing: GlobalAiProcessorParams, active: boolean): Promise<void> {
+  if (!active) return;
+  const instance = resolveAiCustomProcessor(cache, GLOBAL_AI_PROCESSOR_KEY);
+  await instance.warmUp({
+    source: processing.aiProcessorSource,
+    paramSchema: processing.aiProcessorParamSchema,
+    font: processing.aiProcessorFont,
+    ...(processing.aiProcessorParams ?? {}),
+  });
+}

@@ -136,10 +136,12 @@ export type ModuleDefinition =
  * outside this chain — see `PostFxProcessor.ts`'s doc comment for why), opacity only scales this
  * layer's own buffer, so it can be a normal reorderable/bypassable step like the rest.
  *
- * `aiCustom` (LLM-generated post-processing, see `processors/AiCustomProcessor.ts`) is layer-only
- * for v1 — no `ProjectModuleChainList.tsx`/global-scene support yet, same exclusion reasoning as
- * `opacity` doesn't apply here (there's no technical blocker, just not built for the project-level
- * chain yet).
+ * `aiCustom` (LLM-generated post-processing, see `processors/AiCustomProcessor.ts`) also runs at
+ * the project level now (`ProjectModuleChainList.tsx`), as a single scene-wide instance instead of
+ * one per layer — same generated-code/param-schema state, just cached under a reserved project-
+ * scope key (see `perLayerAiProcessor.ts`'s `GLOBAL_AI_PROCESSOR_KEY`) instead of a layer id, and
+ * with no project-level `palette`/`crossingSources` equivalent (always the default palette, no
+ * crossing bindings).
  */
 export const LAYER_PROCESSOR_TYPES = ['crop', 'pulse', 'warp', 'transform', 'layerMotion', 'postFx', 'opacity', 'aiCustom'] as const;
 export type LayerProcessorType = typeof LAYER_PROCESSOR_TYPES[number];

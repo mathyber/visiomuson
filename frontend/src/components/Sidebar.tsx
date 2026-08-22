@@ -262,6 +262,9 @@ interface Props {
   onProjectLayerColorRemove: (index: number) => void;
   onProjectLayerColorAdd: () => void;
   onProjectPalettePresetSelect: (presetName: string) => void;
+  /** For the project-level 'aiCustom' processor step's `type: "image"` params — same handler as
+   * LayersSidebar's `onUploadAiEffectImage`. */
+  onUploadAiEffectImage?: (file: File) => Promise<string>;
 }
 
 function Sidebar({
@@ -291,6 +294,7 @@ function Sidebar({
   onProjectLayerColorRemove,
   onProjectLayerColorAdd,
   onProjectPalettePresetSelect,
+  onUploadAiEffectImage,
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recentAudioTitleId = useId();
@@ -579,6 +583,7 @@ function Sidebar({
           onTransformChange={onTransformChange}
           processing={processing}
           onProcessingChange={onProcessingChange}
+          onUploadImage={onUploadAiEffectImage}
         />
         <div className="sb-section-separator" />
       </div>
