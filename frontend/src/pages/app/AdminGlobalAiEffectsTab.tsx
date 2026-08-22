@@ -4,13 +4,10 @@ import { api, type GlobalAiEffect } from '../../api/client.js';
 import { EFFECT_CATEGORY_LABELS, EFFECT_CATEGORY_ORDER, type EffectCategory } from '@shared/effects/registry.js';
 import { useT } from '../../i18n/index.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
+import { formatDateTime } from '../../utils/formatDateTime.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
 const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
-
-function formatDateTime(ts: number): string {
-  return new Date(ts).toLocaleString();
-}
 
 function EditModal({
   effect,

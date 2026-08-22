@@ -6,7 +6,7 @@ import { useT } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
 import Loader from '../../components/Loader.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
-import { formatDashboardDate, formatDashboardTime } from '../../utils/dashboardLocaleDates.js';
+import { formatDateTime } from '../../utils/formatDateTime.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
 const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
@@ -253,7 +253,7 @@ export default function ProjectsTab() {
               <div className="project-card-footer">
                 <div className="project-card-meta">
                   <Clock size={12} />
-                  <span>{formatDashboardDate(p.updatedAt)}, {formatDashboardTime(p.updatedAt)}</span>
+                  <span>{formatDateTime(p.updatedAt)}</span>
                 </div>
                 {!selectionMode && (
                   <div className="project-card-actions">

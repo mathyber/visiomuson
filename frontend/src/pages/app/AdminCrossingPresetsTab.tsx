@@ -3,13 +3,10 @@ import { Clock, Pencil, RadioTower, Trash2 } from 'lucide-react';
 import { api, type CrossingPreset } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
+import { formatDateTime } from '../../utils/formatDateTime.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
 const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
-
-function formatDateTime(ts: number): string {
-  return new Date(ts).toLocaleString();
-}
 
 function RenameModal({
   preset,

@@ -8,13 +8,10 @@ import TabContentBlock from '../../components/TabContentBlock.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../../visualizer/transform.js';
 import { generatePreviewClip } from '../../offline/generatePreviewClip.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
+import { formatDateTime } from '../../utils/formatDateTime.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
 const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
-
-function formatDateTime(ts: number): string {
-  return new Date(ts).toLocaleString();
-}
 
 export default function AdminLayerTemplatesTab() {
   const { t } = useT();

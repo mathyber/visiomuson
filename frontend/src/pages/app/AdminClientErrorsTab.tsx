@@ -3,6 +3,7 @@ import { api, type AdminClientError } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
 import AdminPagination from '../../components/AdminPagination.js';
+import { formatDateTime } from '../../utils/formatDateTime.js';
 
 const SOURCE_LABEL_KEYS = {
   window_error: 'adminClientErrorsSourceWindow',
@@ -125,8 +126,8 @@ export default function AdminClientErrorsTab() {
                   {item.url}
                 </td>
                 <td>{item.occurrenceCount}</td>
-                <td>{new Date(item.firstSeenAt).toLocaleString()}</td>
-                <td>{new Date(item.lastSeenAt).toLocaleString()}</td>
+                <td>{formatDateTime(item.firstSeenAt)}</td>
+                <td>{formatDateTime(item.lastSeenAt)}</td>
                 <td>
                   <div className="admin-users-actions">
                     <button className="btn" disabled={busyId === item.id} onClick={() => void handleToggleResolved(item)}>

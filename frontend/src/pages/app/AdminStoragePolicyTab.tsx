@@ -3,6 +3,7 @@ import { api, type StoragePolicyConfig, type StoragePolicySnapshot } from '../..
 import { useT } from '../../i18n/index.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
 import { formatBytes } from '../../utils/formatBytes.js';
+import { formatDateTime } from '../../utils/formatDateTime.js';
 
 function formatBytesAsGbMb(value: number): string {
   const safe = Math.max(0, Number.isFinite(value) ? value : 0);
@@ -158,7 +159,7 @@ export default function AdminStoragePolicyTab() {
                 <ul>
                   {snapshot.history.map((entry) => (
                     <li key={entry.id}>
-                      <span>v{entry.version} — {new Date(entry.createdAt).toLocaleString()}</span>
+                      <span>v{entry.version} — {formatDateTime(entry.createdAt)}</span>
                       <button
                         className="btn"
                         disabled={saving}

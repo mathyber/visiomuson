@@ -5,6 +5,7 @@ import { useT } from '../../i18n/index.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
 import AdminPagination from '../../components/AdminPagination.js';
 import { formatBytes } from '../../utils/formatBytes.js';
+import { formatDateTime } from '../../utils/formatDateTime.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
 const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
@@ -14,7 +15,7 @@ const PAGE_SIZE = 20;
 function formatBan(user: AdminUser, labels: { forever: string; none: string }): string {
   if (user.banPermanent) return labels.forever;
   if (typeof user.bannedUntil === 'number' && user.bannedUntil > Date.now()) {
-    return new Date(user.bannedUntil).toLocaleString();
+    return formatDateTime(user.bannedUntil);
   }
   return labels.none;
 }
@@ -236,7 +237,7 @@ export default function AdminUsersTab() {
                   <td title={`${t('storageProjectMedia')}: ${formatBytes(user.projectMediaBytes)}`}>
                     {formatBytes(user.storageUsedBytes)}
                   </td>
-                  <td>{new Date(user.createdAt).toLocaleString()}</td>
+                  <td>{formatDateTime(user.createdAt)}</td>
                   <td>
                     {isAdmin ? (
                       <span className="admin-users-disabled">{t('adminUsersProtected')}</span>

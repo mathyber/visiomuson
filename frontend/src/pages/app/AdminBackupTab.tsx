@@ -3,10 +3,7 @@ import { api, type AdminBackupResult, type AdminUploadOrphanCleanupResult, type 
 import { useT } from '../../i18n/index.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
 import { formatBytes } from '../../utils/formatBytes.js';
-
-function formatDateTime(value: number): string {
-  return new Date(value).toLocaleString();
-}
+import { formatDateTime } from '../../utils/formatDateTime.js';
 
 export default function AdminBackupTab() {
   const { t } = useT();

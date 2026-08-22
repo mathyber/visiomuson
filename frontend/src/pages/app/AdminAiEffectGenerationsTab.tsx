@@ -3,6 +3,7 @@ import { api, type AdminAiEffectGeneration } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
 import AdminPagination from '../../components/AdminPagination.js';
+import { formatDateTime } from '../../utils/formatDateTime.js';
 
 const OUTCOME_LABEL_KEYS = {
   ok: 'adminAiEffectGenerationsOutcomeOk',
@@ -154,7 +155,7 @@ export default function AdminAiEffectGenerationsTab() {
               return (
                 <Fragment key={item.id}>
                   <tr>
-                    <td>{new Date(item.createdAt).toLocaleString()}</td>
+                    <td>{formatDateTime(item.createdAt)}</td>
                     <td title={item.userId ?? ''}>{item.userEmail ?? item.userId ?? '—'}</td>
                     <td>{t(KIND_LABEL_KEYS[item.kind])}</td>
                     <td>{t(TARGET_LABEL_KEYS[item.target])}</td>

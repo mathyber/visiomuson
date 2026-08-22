@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { Pause, Play, Trash2 } from 'lucide-react';
 import type { UserAudioListItem } from '../api/client.js';
 import { useT } from '../i18n/index.js';
-import { formatDashboardDate, formatDashboardTime } from '../utils/dashboardLocaleDates.js';
+import { formatDateTime } from '../utils/formatDateTime.js';
 
 export type AccountAudioCardProps = {
   item: UserAudioListItem;
@@ -72,7 +72,7 @@ export default function AccountAudioCard({
             {item.fileName}
           </div>
           <div className="account-audio-date">
-            {formatDashboardDate(item.createdAt)}, {formatDashboardTime(item.createdAt)}
+            {formatDateTime(item.createdAt)}
           </div>
         </div>
 
