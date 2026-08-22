@@ -2104,7 +2104,6 @@ select:focus {
 
 .modal-header {
   display: flex;
-  align-items: center;
   min-height: 28px;
   padding-right: 32px;
   border-bottom: 1px solid var(--border);
@@ -2114,7 +2113,9 @@ select:focus {
 .modal-title {
   font-size: 12px;
   font-weight: 700;
-  color: var(--text);
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 1px;
 }
 
 .auth-modal-close,
@@ -4905,6 +4906,10 @@ a.account-audio-pill--link:hover {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.module-chain-slot-body .sb-section {
+  padding: 0;
 }
 
 /* Add-step trigger: lives in the section header now (`SidebarSection`'s `actions` slot), same
@@ -7791,4 +7796,23 @@ p.demo-projects-empty {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.prompt-history > div {
+  margin-bottom: 8px;
+  display: flex;
+}
+
+.prompt-history > div > span:first-child {
+  color: var(--text-dim)
+}
+
+.prompt-history-content {
+  margin-left: 5px;
+}
+
+.prompt-history-img-info {
+  font-style: italic;
+  color: var(--text-dim);
+  font-size: 12px;
 }

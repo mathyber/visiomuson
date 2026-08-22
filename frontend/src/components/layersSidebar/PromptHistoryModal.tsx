@@ -33,18 +33,21 @@ export default function PromptHistoryModal({ prompt, promptHadImage, fixHistory,
 
   return (
     <Modal title={t('aiPromptHistoryTitle')} onClose={onClose}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
+      <div className='prompt-history'>
         {entries.map((entry, i) => (
           <div key={i}>
-            <strong>{entry.label}:</strong> "{entry.text}"
-            {entry.hadImage && (
-              <span
-                title={t('aiPromptHistoryImageNotStoredTooltip')}
-                style={{ marginLeft: 6, opacity: 0.75, cursor: 'help', textDecoration: 'underline dotted', whiteSpace: 'nowrap' }}
-              >
-                | {t('aiPromptHistoryImageAttached')}
-              </span>
-            )}
+            <span>{entry.label}:</span>
+            <div className='prompt-history-content'>
+              <div>{entry.text}</div>
+              {entry.hadImage && (
+                <div
+                  className='prompt-history-img-info'
+                  title={t('aiPromptHistoryImageNotStoredTooltip')}
+                >
+                  {t('aiPromptHistoryImageAttached')}
+                </div>
+              )}
+            </div>
           </div>
         ))}
       </div>
