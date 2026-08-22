@@ -60,6 +60,7 @@ import { frostWebEffectDefinition } from './FrostWebEffect.js';
 import { laserBurstEffectDefinition } from './LaserBurstEffect.js';
 import { laserSunburstEffectDefinition } from './LaserSunburstEffect.js';
 import { beatExplosionEffectDefinition } from './BeatExplosionEffect.js';
+import { squareVortexEffectDefinition } from './SquareVortexEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -138,6 +139,7 @@ export const EFFECT_REGISTRY = reg({
   laserburst: laserBurstEffectDefinition,
   lasersunburst: laserSunburstEffectDefinition,
   beatexplosion: beatExplosionEffectDefinition,
+  squarevortex: squareVortexEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
