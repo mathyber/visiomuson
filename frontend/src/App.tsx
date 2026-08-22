@@ -63,7 +63,7 @@ import {
   remapColorInAllLayers,
   removeColorFromAllLayers,
 } from './layerColorRemap.js';
-import { readMlVolume, writeMlVolume } from './utils/mlVolumeStorage.js';
+import { readMlVolume, writeMlVolume, readMlLoop, writeMlLoop, readMlMuted, writeMlMuted } from './utils/mlVolumeStorage.js';
 import { isMobileDevice } from './utils/deviceDetect.js';
 
 const HISTORY_MAX = 50;
@@ -145,7 +145,7 @@ export default function App() {
     });
   }, [layers]);
   const [volume, setVolume] = useState(() => readMlVolume());
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = useState(() => readMlMuted());
   const [sensitivity, setSensitivity] = useState(DEFAULT_AUDIO_SENSITIVITY);
   const [smoothing, setSmoothing] = useState(DEFAULT_AUDIO_SMOOTHING);
   const [crossingDetectors, setCrossingDetectors] = useState<CrossingConfig[]>([...DEFAULT_CROSSING_DETECTORS]);
@@ -160,7 +160,7 @@ export default function App() {
   const [processing, setProcessing] = useState<ProcessorChainFields>({});
   const [exportResolution, setExportResolution] = useState<ExportResolution>('1080p');
   const [recordQuality, setRecordQuality] = useState<RecordQuality>('high');
-  const [loop, setLoop] = useState(false);
+  const [loop, setLoop] = useState(() => readMlLoop());
   const [timelineMode, setTimelineMode] = useState(false);
   const currentTimeRef = useRef(0);
   // keep ref in sync so the ended handler (created once) reads current value
@@ -328,7 +328,7 @@ export default function App() {
     audioManagerRef.current = am;
     setAudioManager(am);
 
-    am.setVolume(readMlVolume());
+    am.setVolume(readMlMuted() ? 0 : readMlVolume());
 
     am.on('statechange', (state) => {
       setIsPlaying(state.isPlaying);
@@ -584,6 +584,7 @@ export default function App() {
 
   const handleVolumeChange = useCallback((v: number) => {
     setIsMuted(false);
+    writeMlMuted(false);
     audioManagerRef.current?.setVolume(v);
     setVolume(v);
     writeMlVolume(v);
@@ -593,12 +594,17 @@ export default function App() {
     setIsMuted(prev => {
       const nowMuted = !prev;
       audioManagerRef.current?.setVolume(nowMuted ? 0 : volume);
+      writeMlMuted(nowMuted);
       return nowMuted;
     });
   }, [volume]);
 
   const handleLoopToggle = useCallback(() => {
-    setLoop(l => !l);
+    setLoop(l => {
+      const next = !l;
+      writeMlLoop(next);
+      return next;
+    });
   }, []);
 
   const handleSensitivityChange = useCallback((v: number) => {

@@ -10,3 +10,23 @@ export function readMlVolume(): number {
 export function writeMlVolume(v: number): void {
   localStorage.setItem(ML_VOLUME_STORAGE_KEY, String(Math.max(0, Math.min(1.5, v))));
 }
+
+export const ML_LOOP_STORAGE_KEY = 'ml_loop';
+
+export function readMlLoop(): boolean {
+  return localStorage.getItem(ML_LOOP_STORAGE_KEY) === '1';
+}
+
+export function writeMlLoop(v: boolean): void {
+  localStorage.setItem(ML_LOOP_STORAGE_KEY, v ? '1' : '0');
+}
+
+export const ML_MUTED_STORAGE_KEY = 'ml_muted';
+
+export function readMlMuted(): boolean {
+  return localStorage.getItem(ML_MUTED_STORAGE_KEY) === '1';
+}
+
+export function writeMlMuted(v: boolean): void {
+  localStorage.setItem(ML_MUTED_STORAGE_KEY, v ? '1' : '0');
+}
