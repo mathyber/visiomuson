@@ -65,6 +65,14 @@ export class VisualizerEngine {
   private bufferACtx: OffscreenCanvasRenderingContext2D | null = null;
   private bufferB: OffscreenCanvas | null = null;
   private bufferBCtx: OffscreenCanvasRenderingContext2D | null = null;
+  /** Same ping-pong pair as bufferA/B, but sized above LW×lh for a layer whose `transform.scale`
+   * zooms in — see drawFrame()'s `layerScaleUp` comment. Only one pair: layers run sequentially,
+   * so whichever zoomed layer is current just resizes this pool instead of every layer paying for
+   * its own oversized buffers. */
+  private bufferScaledA: OffscreenCanvas | null = null;
+  private bufferScaledACtx: OffscreenCanvasRenderingContext2D | null = null;
+  private bufferScaledB: OffscreenCanvas | null = null;
+  private bufferScaledBCtx: OffscreenCanvasRenderingContext2D | null = null;
   private fixedSize: { width: number; height: number } | null = null;
   private imageCache = new Map<string, HTMLImageElement>();
   /** Source URL last wired into imageCache / gifFrameCache per layer. */
@@ -530,18 +538,54 @@ export class VisualizerEngine {
       // is gone: pulse is now always the generic chain step below, for every generator except
       // shape (see `pulseActive` — shape's own `shapeParams.pulseMode` is a different, unrelated
       // mechanism it keeps doing internally).
-      let srcCanvas: OffscreenCanvas = this.bufferA!;
-      let srcCtx = this.bufferACtx!;
-      let dstCanvas: OffscreenCanvas = this.bufferB!;
-      let dstCtx = this.bufferBCtx!;
-      srcCtx.clearRect(0, 0, LW, lh);
+      const chain = resolveProcessorChain(layer.processors);
+      // A layer whose `transform` step zooms in would otherwise draw into the shared LW×lh buffer
+      // and have Transform stretch that already-rasterized content — a real resolution loss, not
+      // just the effect-proportions issue generatorResScale() above handles. When `transform` is
+      // actually in this layer's chain and its scale zooms in, give this layer's whole chain
+      // (generator through the last step) a bigger buffer up front instead, so the zoom draws from
+      // real pixels; downscaled back to LW×lh only once, at the final composite below. Bucketed to
+      // 0.5 steps and capped at 2x to bound how many distinct sizes bufferScaledA/B reallocate
+      // between and how much extra work a zoomed layer costs. Static `transform.scale` only —
+      // panZoom/spin (`layerMotion`) is time-varying and not accounted for here.
+      let layerScaleUp = 1;
+      if (chain.includes('transform')) {
+        const t0 = { ...DEFAULT_TRANSFORM, ...(layer.transform ?? {}) };
+        const rawScale = Math.max(t0.scale * t0.scaleX, t0.scale * t0.scaleY);
+        if (rawScale > 1.1) layerScaleUp = Math.min(2, Math.ceil(rawScale * 2) / 2);
+      }
+      const layerLW = layerScaleUp > 1 ? Math.round(LW * layerScaleUp) : LW;
+      const layerLh = layerScaleUp > 1 ? Math.round(lh * layerScaleUp) : lh;
+
+      let srcCanvas: OffscreenCanvas;
+      let srcCtx: OffscreenCanvasRenderingContext2D;
+      let dstCanvas: OffscreenCanvas;
+      let dstCtx: OffscreenCanvasRenderingContext2D;
+      if (layerScaleUp > 1) {
+        if (!this.bufferScaledA || this.bufferScaledA.width !== layerLW || this.bufferScaledA.height !== layerLh) {
+          this.bufferScaledA = new OffscreenCanvas(layerLW, layerLh);
+          this.bufferScaledACtx = this.bufferScaledA.getContext('2d')!;
+          this.bufferScaledACtx.imageSmoothingQuality = 'high';
+        }
+        if (!this.bufferScaledB || this.bufferScaledB.width !== layerLW || this.bufferScaledB.height !== layerLh) {
+          this.bufferScaledB = new OffscreenCanvas(layerLW, layerLh);
+          this.bufferScaledBCtx = this.bufferScaledB.getContext('2d')!;
+          this.bufferScaledBCtx.imageSmoothingQuality = 'high';
+        }
+        srcCanvas = this.bufferScaledA!; srcCtx = this.bufferScaledACtx!;
+        dstCanvas = this.bufferScaledB!; dstCtx = this.bufferScaledBCtx!;
+      } else {
+        srcCanvas = this.bufferA!; srcCtx = this.bufferACtx!;
+        dstCanvas = this.bufferB!; dstCtx = this.bufferBCtx!;
+      }
+      srcCtx.clearRect(0, 0, layerLW, layerLh);
       srcCtx.save();
       // Normalizes pixel-constant generators (spectrum/effect) against a logical 1080p-equivalent
       // frame — see generatorResScale()'s doc comment. Shape/text/image/3d aren't wrapped: shape
       // already does its own internal Math.min(w,h)/1080 normalization, text/image are
       // fit/fraction-based (no hardcoded px constants), and 3d is a separate Three.js world-space
       // problem this 2D ctx transform can't reach.
-      const resScale = generatorResScale(LW, lh);
+      const resScale = generatorResScale(layerLW, layerLh);
       if (generatorType === 'spectrum' && layerData) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
@@ -551,8 +595,8 @@ export class VisualizerEngine {
         renderSpectrum(
           srcCtx as unknown as Ctx2D,
           layerData,
-          LW / resScale,
-          lh / resScale,
+          layerLW / resScale,
+          layerLh / resScale,
           palette,
           (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle,
           layer.spectrumCommon,
@@ -562,23 +606,23 @@ export class VisualizerEngine {
         );
         srcCtx.restore();
       } else if (generatorType === 'shape') {
-        drawShape(srcCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
+        drawShape(srcCtx as unknown as Ctx2D, layer, layerLW, layerLh, layerData ?? null);
       } else if (generatorType === '3d') {
-        const canvas3d = this.getTest3dCanvas(layer, LW, lh, layerData ?? null);
-        if (canvas3d) srcCtx.drawImage(canvas3d, 0, 0, LW, lh);
+        const canvas3d = this.getTest3dCanvas(layer, layerLW, layerLh, layerData ?? null);
+        if (canvas3d) srcCtx.drawImage(canvas3d, 0, 0, layerLW, layerLh);
       } else if (generatorType === 'image') {
         const imgSrc = this.getLayerImageSource(layer.id, timestamp);
         if (imgSrc) {
           const { source, natW, natH } = imgSrc;
           if (isImageClipMaskActive(layer)) {
-            applyImageShapeClip(srcCtx as unknown as Ctx2D, layer, LW, lh, layerData ?? null);
+            applyImageShapeClip(srcCtx as unknown as Ctx2D, layer, layerLW, layerLh, layerData ?? null);
           }
-          const { dx, dy, dw, dh } = computeDrawRect(natW, natH, LW, lh, layer.imageParams?.fit as 'contain' | 'cover' | 'fill' | 'none' | undefined);
-          const { px, py } = computeImageClipPanPixelShift(layer, LW, lh, dx, dy, dw, dh);
+          const { dx, dy, dw, dh } = computeDrawRect(natW, natH, layerLW, layerLh, layer.imageParams?.fit as 'contain' | 'cover' | 'fill' | 'none' | undefined);
+          const { px, py } = computeImageClipPanPixelShift(layer, layerLW, layerLh, dx, dy, dw, dh);
           srcCtx.drawImage(source, dx + px, dy + py, dw, dh);
         }
       } else if (generatorType === 'text' || generatorType === 'subtitles' || layer.text !== undefined) {
-        srcCtx.drawImage(this.getOrRenderTextLayer(textRenderLayer, LW, lh), 0, 0);
+        srcCtx.drawImage(this.getOrRenderTextLayer(textRenderLayer, layerLW, layerLh), 0, 0);
       } else if (layerData) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
@@ -594,8 +638,8 @@ export class VisualizerEngine {
         resolveEffectInstanceForDraw(this.statefulEffectCache, layer.id, effectName).draw(
           srcCtx as unknown as Ctx2D,
           tunedData,
-          LW / resScale,
-          lh / resScale,
+          layerLW / resScale,
+          layerLh / resScale,
           palette,
           effectParams,
         );
@@ -611,17 +655,16 @@ export class VisualizerEngine {
       // and writes `dstCanvas`, then the two swap — 2 buffers suffice for any chain length.
       const cl = layer.cropLeft ?? 0, cr = layer.cropRight ?? 0;
       const ct = layer.cropTop ?? 0, cb = layer.cropBottom ?? 0;
-      const chain = resolveProcessorChain(layer.processors);
       // Pulse pivots on the crop rect's center as it currently sits in the buffer, tracked forward
       // through any `transform` step that ran between Crop and Pulse (the common Crop→Transform→
       // Pulse case), not Crop's raw pre-transform position or the plain buffer center. `layerMotion`/
       // `warp` between them aren't tracked (motion is time-varying, warp is non-linear — not worth
       // the complexity here), so the pivot can still be slightly off if either sits between Crop and
       // Pulse in the chain.
-      let pulsePivotX = LW / 2, pulsePivotY = lh / 2;
+      let pulsePivotX = layerLW / 2, pulsePivotY = layerLh / 2;
 
       const runStep = (step: (input: CanvasImageSource, output: Ctx2D) => void) => {
-        dstCtx.clearRect(0, 0, LW, lh);
+        dstCtx.clearRect(0, 0, layerLW, layerLh);
         step(srcCanvas, dstCtx as unknown as Ctx2D);
         const nc = srcCanvas, ncx = srcCtx;
         srcCanvas = dstCanvas; srcCtx = dstCtx;
@@ -631,30 +674,30 @@ export class VisualizerEngine {
       const runProcessorStep = (type: LayerProcessorType) => {
         switch (type) {
           case 'crop':
-            pulsePivotX = ((cl + (1 - cr)) / 2) * LW;
-            pulsePivotY = ((ct + (1 - cb)) / 2) * lh;
-            runStep((input, output) => cropProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { left: cl, right: cr, top: ct, bottom: cb }));
+            pulsePivotX = ((cl + (1 - cr)) / 2) * layerLW;
+            pulsePivotY = ((ct + (1 - cb)) / 2) * layerLh;
+            runStep((input, output) => cropProcessor.process(input, output, layerLW, layerLh, layerData ?? null, this.currentTimeSec, { left: cl, right: cr, top: ct, bottom: cb }));
             break;
           case 'pulse':
-            runStep((input, output) => pulseProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, pivot: { x: pulsePivotX, y: pulsePivotY } }));
+            runStep((input, output) => pulseProcessor.process(input, output, layerLW, layerLh, layerData ?? null, this.currentTimeSec, { intensity: layer.pulseIntensity ?? 0.3, pivot: { x: pulsePivotX, y: pulsePivotY } }));
             break;
           case 'warp':
-            runStep((input, output) => warpProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { warp: layer.warp }));
+            runStep((input, output) => warpProcessor.process(input, output, layerLW, layerLh, layerData ?? null, this.currentTimeSec, { warp: layer.warp }));
             break;
           case 'transform': {
             const t = { ...DEFAULT_TRANSFORM, ...(layer.transform ?? {}) };
-            ({ x: pulsePivotX, y: pulsePivotY } = transformPoint(pulsePivotX, pulsePivotY, t, LW, lh));
-            runStep((input, output) => transformProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { layer }));
+            ({ x: pulsePivotX, y: pulsePivotY } = transformPoint(pulsePivotX, pulsePivotY, t, layerLW, layerLh));
+            runStep((input, output) => transformProcessor.process(input, output, layerLW, layerLh, layerData ?? null, this.currentTimeSec, { layer }));
             break;
           }
           case 'layerMotion':
-            runStep((input, output) => layerMotionProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { layer }));
+            runStep((input, output) => layerMotionProcessor.process(input, output, layerLW, layerLh, layerData ?? null, this.currentTimeSec, { layer }));
             break;
           case 'postFx':
-            runStep((input, output) => postFxProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { postFx: layer.postFx }));
+            runStep((input, output) => postFxProcessor.process(input, output, layerLW, layerLh, layerData ?? null, this.currentTimeSec, { postFx: layer.postFx }));
             break;
           case 'opacity':
-            runStep((input, output) => opacityProcessor.process(input, output, LW, lh, layerData ?? null, this.currentTimeSec, { opacity: layer.opacity }));
+            runStep((input, output) => opacityProcessor.process(input, output, layerLW, layerLh, layerData ?? null, this.currentTimeSec, { opacity: layer.opacity }));
             break;
         }
       };
@@ -667,9 +710,11 @@ export class VisualizerEngine {
       // uniformly, since it needs the layers already on this shared canvas (see PostFxProcessor.ts's
       // doc comment). Opacity moved into the chain itself (the 'opacity' step above) — already baked
       // into srcCanvas if present, otherwise this layer never had one and defaults to fully opaque.
+      // Explicit destination size (not srcCanvas's own natural size) downscales a `layerScaleUp`
+      // buffer back to LW×lh here — the one and only downscale, for zoomed layers.
       wCtx.save();
       wCtx.globalCompositeOperation = layer.blendMode as GlobalCompositeOperation;
-      wCtx.drawImage(srcCanvas, 0, 0);
+      wCtx.drawImage(srcCanvas, 0, 0, LW, lh);
       wCtx.restore();
     }
 
