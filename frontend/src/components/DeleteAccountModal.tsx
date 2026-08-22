@@ -43,7 +43,7 @@ export default function DeleteAccountModal({ onClose, onDeleted }: Props) {
         />
         {error && <div className="auth-error">{error}</div>}
 
-        <div className="auth-actions">
+        <div className="modal-actions">
           <button type="button" className="btn-full" onClick={onClose} disabled={submitting}>
             {t('cancel')}
           </button>

@@ -25,7 +25,7 @@ export default function DangerConfirmContent({
     <div className="auth-form auth-form--danger">
       <p className="auth-notice auth-notice--danger">{warning}</p>
       {context && <p className="auth-context-line">{context}</p>}
-      <div className="auth-actions">
+      <div className="modal-actions">
         <button type="button" className="btn-full" onClick={onCancel} disabled={confirmDisabled}>
           {cancelLabel}
         </button>

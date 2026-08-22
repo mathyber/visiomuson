@@ -2007,7 +2007,7 @@ export default function App() {
           <Modal title={t('unsavedChangesTitle')} onClose={() => { if (!savingBeforeLeave) navigationBlocker.reset(); }}>
             <div className="auth-form auth-form--danger">
               <p className="auth-notice auth-notice--danger">{t('unsavedChangesWarning')}</p>
-              <div className="auth-actions">
+              <div className="modal-actions">
                 {user && (
                   <button
                     type="button"

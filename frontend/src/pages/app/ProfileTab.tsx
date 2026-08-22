@@ -177,7 +177,7 @@ export default function ProfileTab() {
           <div className="profile-user-info">
             <div className="profile-user-email">{user.email}</div>
             <div className="profile-user-label">
-              {t('yourEmail')} · {user.emailVerified ? t('emailStatusVerified') : t('emailStatusUnverified')}
+              {t('yourEmail')} {user.emailVerified ? t('emailStatusVerified') : t('emailStatusUnverified')}
             </div>
           </div>
         </div>
@@ -408,7 +408,7 @@ export default function ProfileTab() {
             <TriangleAlert size={13} strokeWidth={2} />
             <span>{t('dangerZone')}</span>
           </div>
-          <div className="profile-danger-body">
+          <div className="profile-form profile-danger-body">
             <p className="profile-danger-desc">{t('deleteAccountWarning')}</p>
             <button
               className="profile-danger-btn"
@@ -424,7 +424,7 @@ export default function ProfileTab() {
             <ShieldCheck size={13} strokeWidth={2} />
             <span>{legalSectionTitle}</span>
           </div>
-          <div className="profile-legal-links">
+          <div className="profile-form profile-legal-links">
             {legalLinks.map((item) => (
               <Link key={item.to} to={item.to} className="profile-legal-link">{item.label}</Link>
             ))}

@@ -7,66 +7,7 @@ import { formatDateTime } from '../../utils/formatDateTime.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
 const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
-
-function RenameModal({
-  preset,
-  onSave,
-  onClose,
-}: {
-  preset: CrossingPreset;
-  onSave: (name: string) => Promise<void>;
-  onClose: () => void;
-}) {
-  const { t } = useT();
-  const [name, setName] = useState(preset.name);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-
-  const handleSave = async () => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    setSaving(true);
-    setError('');
-    try {
-      await onSave(trimmed);
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('crossingPresetsRenameFailed'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Modal title={t('crossingPresetsRenameTitle')} onClose={onClose}>
-      <div className="modal-body">
-        <input
-          type="text"
-          className="topbar-project-name-input"
-          style={{ width: '100%', marginBottom: 8 }}
-          value={name}
-          autoFocus
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') void handleSave(); }}
-        />
-        {error && <div className="auth-error" style={{ marginBottom: 8 }}>{error}</div>}
-        <div className="modal-actions">
-          <button type="button" className="btn-secondary" onClick={onClose} disabled={saving}>
-            {t('cancel')}
-          </button>
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => void handleSave()}
-            disabled={saving || !name.trim()}
-          >
-            {t('save')}
-          </button>
-        </div>
-      </div>
-    </Modal>
-  );
-}
+const RenameModal = lazy(() => import('../../components/RenameModal.js'));
 
 function PresetConfigBadge({ preset }: { preset: CrossingPreset }) {
   const cfg = preset.config;
@@ -193,7 +134,9 @@ export default function AdminCrossingPresetsTab() {
       {renameTarget && (
         <Suspense fallback={null}>
           <RenameModal
-            preset={renameTarget}
+            title={t('crossingPresetsRenameTitle')}
+            initialName={renameTarget.name}
+            errorFallback={t('crossingPresetsRenameFailed')}
             onSave={handleRenameConfirm}
             onClose={() => setRenameTarget(null)}
           />
