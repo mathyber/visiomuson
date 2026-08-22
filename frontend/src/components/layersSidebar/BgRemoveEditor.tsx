@@ -98,6 +98,7 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
   // switch the gesture from painting to two-finger panning of the scroll area.
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const panRef      = useRef<{ midX: number; midY: number; scrollLeft: number; scrollTop: number } | null>(null);
+  const mouseDownOnOverlay = useRef(false);
 
   const [canvasSize, setCanvasSize]     = useState<{ w: number; h: number } | null>(null);
   const [zoom, setZoom]                 = useState(1.0);
@@ -334,7 +335,11 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
     : {};
 
   return (
-    <div className="auth-modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div
+      className="auth-modal-overlay"
+      onMouseDown={e => { mouseDownOnOverlay.current = e.target === e.currentTarget; }}
+      onClick={e => { if (e.target === e.currentTarget && mouseDownOnOverlay.current) onClose(); }}
+    >
       <div className="bg-editor-modal modal-shell">
 
         <div className="modal-header bg-editor-header">

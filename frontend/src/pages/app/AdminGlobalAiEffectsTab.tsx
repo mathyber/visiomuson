@@ -1,9 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Clock, Pencil, Sparkles, Trash2 } from 'lucide-react';
 import { api, type GlobalAiEffect } from '../../api/client.js';
-import { EFFECT_CATEGORY_LABELS, EFFECT_CATEGORY_ORDER, type EffectCategory } from '@shared/effects/registry.js';
+import { EFFECT_CATEGORY_LABELS, type EffectCategory } from '@shared/effects/registry.js';
 import { useT } from '../../i18n/index.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
+import EffectCategoryIconFields from '../../components/EffectCategoryIconFields.js';
 import { formatDateTime } from '../../utils/formatDateTime.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
@@ -18,7 +19,7 @@ function EditModal({
   onSave: (params: { name: string; category: EffectCategory; icon: string }) => Promise<void>;
   onClose: () => void;
 }) {
-  const { t, lang } = useT();
+  const { t } = useT();
   const [name, setName] = useState(effect.name);
   const [category, setCategory] = useState<EffectCategory>(effect.category);
   const [icon, setIcon] = useState(effect.icon);
@@ -44,34 +45,21 @@ function EditModal({
   return (
     <Modal title={t('adminGlobalAiEffectEditTitle')} onClose={onClose}>
       <div className="modal-body">
-        <label className="settings-field-label">{t('aiEffectSaveNameLabel')}</label>
+        <label className="auth-field-label">{t('aiEffectSaveNameLabel')}</label>
         <input
           type="text"
-          className="topbar-project-name-input"
-          style={{ width: '100%', marginBottom: 8 }}
+          className="auth-input"
+          style={{ marginBottom: 8 }}
           value={name}
           autoFocus
           onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') void handleSave(); }}
         />
-        <label className="settings-field-label">{t('aiEffectSaveCategoryLabel')}</label>
-        <select
-          className="topbar-project-name-input"
-          style={{ width: '100%', marginBottom: 8 }}
-          value={category}
-          onChange={(e) => setCategory(e.target.value as EffectCategory)}
-        >
-          {EFFECT_CATEGORY_ORDER.map((cat) => (
-            <option key={cat} value={cat}>{EFFECT_CATEGORY_LABELS[cat][lang]}</option>
-          ))}
-        </select>
-        <label className="settings-field-label">{t('aiEffectSaveIconLabel')}</label>
-        <input
-          type="text"
-          className="topbar-project-name-input"
-          style={{ width: '100%', marginBottom: 8 }}
-          value={icon}
-          maxLength={8}
-          onChange={(e) => setIcon(e.target.value)}
+        <EffectCategoryIconFields
+          category={category}
+          onCategoryChange={setCategory}
+          icon={icon}
+          onIconChange={setIcon}
         />
         {error && <div className="auth-error" style={{ marginBottom: 8 }}>{error}</div>}
         <div className="modal-actions">

@@ -1,4 +1,4 @@
-﻿import { useEffect, type ReactNode } from 'react';
+﻿import { useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -9,6 +9,8 @@ interface ModalProps {
 }
 
 export default function Modal({ onClose, children, title, className }: ModalProps) {
+  const mouseDownOnOverlay = useRef(false);
+
   useEffect(() => {
     const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', handler);
@@ -16,7 +18,11 @@ export default function Modal({ onClose, children, title, className }: ModalProp
   }, [onClose]);
 
   return (
-    <div className="auth-modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div
+      className="auth-modal-overlay"
+      onMouseDown={e => { mouseDownOnOverlay.current = e.target === e.currentTarget; }}
+      onClick={e => { if (e.target === e.currentTarget && mouseDownOnOverlay.current) onClose(); }}
+    >
       <div className={`auth-modal modal-shell${className ? ` ${className}` : ''}`}>
         {title !== undefined && (
           <div className="modal-header">

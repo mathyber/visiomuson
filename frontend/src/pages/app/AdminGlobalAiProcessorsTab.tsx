@@ -7,66 +7,7 @@ import { formatDateTime } from '../../utils/formatDateTime.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
 const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
-
-function EditModal({
-  processor,
-  onSave,
-  onClose,
-}: {
-  processor: GlobalAiProcessor;
-  onSave: (name: string) => Promise<void>;
-  onClose: () => void;
-}) {
-  const { t } = useT();
-  const [name, setName] = useState(processor.name);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-
-  const handleSave = async () => {
-    const trimmedName = name.trim();
-    if (!trimmedName) return;
-    setSaving(true);
-    setError('');
-    try {
-      await onSave(trimmedName);
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t('adminGlobalAiProcessorEditFailed'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Modal title={t('adminGlobalAiProcessorEditTitle')} onClose={onClose}>
-      <div className="modal-body">
-        <label className="settings-field-label">{t('aiProcessorSaveNameLabel')}</label>
-        <input
-          type="text"
-          className="topbar-project-name-input"
-          style={{ width: '100%', marginBottom: 8 }}
-          value={name}
-          autoFocus
-          onChange={(e) => setName(e.target.value)}
-        />
-        {error && <div className="auth-error" style={{ marginBottom: 8 }}>{error}</div>}
-        <div className="modal-actions">
-          <button type="button" className="btn-secondary" onClick={onClose} disabled={saving}>
-            {t('cancel')}
-          </button>
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => void handleSave()}
-            disabled={saving || !name.trim()}
-          >
-            {t('save')}
-          </button>
-        </div>
-      </div>
-    </Modal>
-  );
-}
+const RenameModal = lazy(() => import('../../components/RenameModal.js'));
 
 /** Admin management for globally-published AI processors ('aiCustom' chain step) — the
  * processor-step counterpart of AdminGlobalAiEffectsTab.tsx. No category/icon fields: the
@@ -192,8 +133,10 @@ export default function AdminGlobalAiProcessorsTab() {
 
       {editTarget && (
         <Suspense fallback={null}>
-          <EditModal
-            processor={editTarget}
+          <RenameModal
+            title={t('adminGlobalAiProcessorEditTitle')}
+            initialName={editTarget.name}
+            errorFallback={t('adminGlobalAiProcessorEditFailed')}
             onSave={handleEditConfirm}
             onClose={() => setEditTarget(null)}
           />

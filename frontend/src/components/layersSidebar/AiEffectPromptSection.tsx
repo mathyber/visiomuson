@@ -9,7 +9,8 @@ import { useT } from '../../i18n/index.js';
 import { api } from '../../api/client.js';
 import type { Layer } from '../../api/client.js';
 import type { EffectCategory, ParamSchema } from '@shared/effects/definitions.js';
-import { EFFECT_CATEGORY_LABELS, EFFECT_CATEGORY_ORDER, resolvePaletteColors, type PaletteSpec } from '@shared/effects/registry.js';
+import { EFFECT_CATEGORY_ORDER, resolvePaletteColors, type PaletteSpec } from '@shared/effects/registry.js';
+import EffectCategoryIconFields from '../EffectCategoryIconFields.js';
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
 import { getPalette } from '../../visualizer/palettes.js';
 import { captureAiEffectThumbnail } from './captureAiEffectThumbnail.js';
@@ -27,7 +28,6 @@ import {
 import { MAX_ATTACHED_IMAGE_SOURCE_BYTES, resizeImageForPrompt } from './promptImageAttach.js';
 
 const MAX_SAVED_EFFECT_NAME_LENGTH = 80;
-const MAX_GLOBAL_EFFECT_ICON_LENGTH = 8;
 const DEFAULT_GLOBAL_EFFECT_ICON = '✨';
 
 /**
@@ -123,7 +123,7 @@ function shortLabel(text: string, max = 60): string {
  * the user fire a second, overlapping generation for the same layer.
  */
 export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue, onChange, onApplyDefaultPalette }: Props) {
-  const { t, lang } = useT();
+  const { t } = useT();
   const { showToast } = useToast();
   const { statuses, setLayerStatus } = useAiGenerationStatus();
   const currentPrompt = typeof layer.effectParams?.aiPrompt === 'string' ? layer.effectParams.aiPrompt : '';
@@ -508,25 +508,12 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
                 <span>{t('aiEffectSaveGlobalToggle')}</span>
               </div>
               {saveGlobal && (
-                <>
-                  <label className="auth-field-label">{t('aiEffectSaveCategoryLabel')}</label>
-                  <select
-                    className="auth-input"
-                    value={saveCategory}
-                    onChange={(e) => setSaveCategory(e.target.value as EffectCategory)}
-                  >
-                    {EFFECT_CATEGORY_ORDER.map((category) => (
-                      <option key={category} value={category}>{EFFECT_CATEGORY_LABELS[category][lang]}</option>
-                    ))}
-                  </select>
-                  <label className="auth-field-label">{t('aiEffectSaveIconLabel')}</label>
-                  <input
-                    className="auth-input"
-                    value={saveIcon}
-                    onChange={(e) => setSaveIcon(e.target.value)}
-                    maxLength={MAX_GLOBAL_EFFECT_ICON_LENGTH}
-                  />
-                </>
+                <EffectCategoryIconFields
+                  category={saveCategory}
+                  onCategoryChange={setSaveCategory}
+                  icon={saveIcon}
+                  onIconChange={setSaveIcon}
+                />
               )}
             </>
           )}
