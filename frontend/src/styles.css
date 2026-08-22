@@ -3379,15 +3379,6 @@ select:focus {
   flex-shrink: 0;
 }
 
-.effect-picker-title {
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text);
-  flex-shrink: 0;
-}
-
 .effect-picker-search {
   position: relative;
   display: flex;

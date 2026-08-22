@@ -61,6 +61,7 @@ import { laserBurstEffectDefinition } from './LaserBurstEffect.js';
 import { laserSunburstEffectDefinition } from './LaserSunburstEffect.js';
 import { beatExplosionEffectDefinition } from './BeatExplosionEffect.js';
 import { squareVortexEffectDefinition } from './SquareVortexEffect.js';
+import { shardBurstEffectDefinition } from './ShardBurstEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -140,6 +141,7 @@ export const EFFECT_REGISTRY = reg({
   lasersunburst: laserSunburstEffectDefinition,
   beatexplosion: beatExplosionEffectDefinition,
   squarevortex: squareVortexEffectDefinition,
+  shardburst: shardBurstEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;

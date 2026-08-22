@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ImageOff, Search, Star, X } from 'lucide-react';
+import { ImageOff, Search, Star, Trash2, X } from 'lucide-react';
 import { Grid, getScrollbarSize, type CellComponentProps } from 'react-window';
 import { getPalette } from '../visualizer/palettes.js';
 import type { Bias } from './Sidebar.js';
@@ -35,8 +35,10 @@ function PickerCard<T extends string>({
   favoriteTitle,
   isStatic,
   thumbnailUrl,
+  hoverVideoUrl,
   badge,
   badgeTitle,
+  deleteAction,
 }: {
   item: T;
   palette: string[];
@@ -54,8 +56,12 @@ function PickerCard<T extends string>({
    * never animate on hover — see CLAUDE.md's picker-scaling notes for why. */
   isStatic: boolean;
   thumbnailUrl?: string;
+  /** Static items only — plays over the thumbnail while hovered (e.g. a saved layer template's
+   * preview clip). */
+  hoverVideoUrl?: string;
   badge?: ReactNode;
   badgeTitle?: string;
+  deleteAction?: { onDelete: () => void; title?: string; disabled?: boolean };
 }) {
   const [hovered, setHovered] = useState(false);
   const hoverTimeoutRef = useRef<number>(0);
@@ -72,7 +78,7 @@ function PickerCard<T extends string>({
   // Delay starting the preview animation so quickly passing the mouse over many
   // cards (e.g. scanning the grid) doesn't spin up/tear down a render loop for each.
   const handleMouseEnter = () => {
-    if (isStatic) return;
+    if (isStatic && !hoverVideoUrl) return;
     window.clearTimeout(hoverTimeoutRef.current);
     hoverTimeoutRef.current = window.setTimeout(() => setHovered(true), 120);
   };
@@ -93,19 +99,33 @@ function PickerCard<T extends string>({
       onMouseLeave={handleMouseLeave}
     >
       {isStatic ? (
-        thumbnailUrl ? (
-          <img
-            src={thumbnailUrl}
-            className="effect-card-canvas"
-            width={CARD_W}
-            height={CARD_H}
-            loading="lazy"
-            decoding="async"
-            alt=""
-          />
-        ) : (
-          <div className="effect-card-thumb-placeholder"><ImageOff size={20} /></div>
-        )
+        <>
+          {thumbnailUrl ? (
+            <img
+              src={thumbnailUrl}
+              className="effect-card-canvas"
+              width={CARD_W}
+              height={CARD_H}
+              loading="lazy"
+              decoding="async"
+              alt=""
+            />
+          ) : (
+            <div className="effect-card-thumb-placeholder"><ImageOff size={20} /></div>
+          )}
+          {hovered && hoverVideoUrl && (
+            <video
+              className="effect-card-canvas layer-template-preview-video"
+              src={hoverVideoUrl}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="none"
+              aria-hidden="true"
+            />
+          )}
+        </>
       ) : (
         <VisualPickerPreviewCanvas
           item={item}
@@ -132,6 +152,17 @@ function PickerCard<T extends string>({
           onClick={(e) => { e.stopPropagation(); onToggleFavorite(); }}
         >
           <Star size={12} fill={isFavorite ? 'currentColor' : 'none'} />
+        </button>
+      )}
+      {deleteAction && (
+        <button
+          type="button"
+          className="layer-template-delete btn-icon"
+          title={deleteAction.title}
+          disabled={deleteAction.disabled}
+          onClick={(e) => { e.stopPropagation(); deleteAction.onDelete(); }}
+        >
+          <Trash2 size={13} />
         </button>
       )}
     </div>
@@ -232,8 +263,14 @@ interface Props<T extends string> {
    * renderer — see CLAUDE.md's picker-scaling notes. */
   isStaticThumbnailItem?: (item: T) => boolean;
   getThumbnailUrl?: (item: T) => string | undefined;
+  /** Static items only — hover-preview video URL (e.g. a saved layer template's preview clip),
+   * shown instead of the static thumbnail while the card is hovered. */
+  getHoverVideoUrl?: (item: T) => string | undefined;
   badgeForItem?: (item: T) => ReactNode | undefined;
   badgeTitle?: string;
+  /** Per-item delete button (top-right trash icon), e.g. admin-only layer-template deletion.
+   * Return undefined to hide the button for that item. */
+  getDeleteAction?: (item: T) => { onDelete: () => void; title?: string; disabled?: boolean } | undefined;
   /** Searches by label across every item in every tab (favorites included), not just the active
    * tab — omit to hide the search box entirely. */
   searchPlaceholder?: string;
@@ -259,8 +296,10 @@ export default function VisualPickerModal<T extends string>({
   favoriteTitle,
   isStaticThumbnailItem,
   getThumbnailUrl,
+  getHoverVideoUrl,
   badgeForItem,
   badgeTitle,
+  getDeleteAction,
   searchPlaceholder,
   searchNoResultsLabel,
 }: Props<T>) {
@@ -315,20 +354,22 @@ export default function VisualPickerModal<T extends string>({
       favoriteTitle={typeof favoriteTitle === 'function' ? favoriteTitle(item) : favoriteTitle}
       isStatic={isStaticThumbnailItem?.(item) ?? false}
       thumbnailUrl={getThumbnailUrl?.(item)}
+      hoverVideoUrl={getHoverVideoUrl?.(item)}
       badge={badgeForItem?.(item)}
       badgeTitle={badgeTitle}
+      deleteAction={getDeleteAction?.(item)}
     />
   ), [
     palette, current, previewData, lang, createRenderer, onSelect, onClose, sensitivity,
     getItemPalette, isFavorite, onToggleFavorite, favoriteTitle,
-    isStaticThumbnailItem, getThumbnailUrl, badgeForItem, badgeTitle,
+    isStaticThumbnailItem, getThumbnailUrl, getHoverVideoUrl, badgeForItem, badgeTitle, getDeleteAction,
   ]);
 
   return createPortal(
     <div className="effect-picker-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="effect-picker-modal">
         <div className="effect-picker-header">
-          <span className="effect-picker-title">{title}</span>
+          <span className="modal-title">{title}</span>
           {searchPlaceholder !== undefined && (
             <div className="effect-picker-search">
               <Search size={13} className="effect-picker-search-icon" />
