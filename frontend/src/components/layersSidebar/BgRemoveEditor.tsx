@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n/index.js';
-import { Eraser, Paintbrush, Wand2, ZoomIn, ZoomOut, Undo2, Hand, X } from 'lucide-react';
+import { Eraser, Paintbrush, Wand2, ZoomIn, ZoomOut, Undo2, Hand } from 'lucide-react';
+import Modal from '../Modal.js';
 
 const EDITOR_MAX_PX = 1024;
 const ZOOM_MIN = 0.25;
@@ -98,7 +99,6 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
   // switch the gesture from painting to two-finger panning of the scroll area.
   const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const panRef      = useRef<{ midX: number; midY: number; scrollLeft: number; scrollTop: number } | null>(null);
-  const mouseDownOnOverlay = useRef(false);
 
   const [canvasSize, setCanvasSize]     = useState<{ w: number; h: number } | null>(null);
   const [zoom, setZoom]                 = useState(1.0);
@@ -335,68 +335,59 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
     : {};
 
   return (
-    <div
-      className="auth-modal-overlay"
-      onMouseDown={e => { mouseDownOnOverlay.current = e.target === e.currentTarget; }}
-      onClick={e => { if (e.target === e.currentTarget && mouseDownOnOverlay.current) onClose(); }}
+    <Modal
+      title={t('bgEditorTitle')}
+      onClose={onClose}
+      className="bg-editor-modal"
+      headerClassName="bg-editor-header"
+      closeDisabled={busy}
     >
-      <div className="bg-editor-modal modal-shell">
-
-        <div className="modal-header bg-editor-header">
-          <span className="modal-title">{t('bgEditorTitle')}</span>
+      <div className="bg-editor-canvas-wrap" ref={wrapRef}>
+        <div className="bg-editor-canvas-inner">
+          <canvas
+            ref={canvasRef}
+            style={{ ...canvasStyle, cursor: busy ? 'wait' : tool === 'pan' ? 'grab' : tool === 'erase' ? 'cell' : 'copy', touchAction: 'none' }}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+          />
         </div>
-        <button className="auth-modal-close" onClick={onClose} disabled={busy} title="Close" aria-label="Close">
-          <X size={16} />
+      </div>
+
+      <div className="bg-editor-toolbar">
+        <div className="bg-editor-tools">
+          <button className={`btn-icon${tool === 'erase'   ? ' active' : ''}`} title={t('bgEditorErase')}   disabled={busy} onClick={() => setTool('erase')}  ><Eraser    size={14} /></button>
+          <button className={`btn-icon${tool === 'restore' ? ' active' : ''}`} title={t('bgEditorRestore')} disabled={busy} onClick={() => setTool('restore')}><Paintbrush size={14} /></button>
+          <button className={`btn-icon${tool === 'pan'     ? ' active' : ''}`} title={t('bgEditorPan')}     disabled={busy} onClick={() => setTool('pan')}    ><Hand       size={14} /></button>
+          <button className="btn-icon" title={t('bgEditorUndoBtn')} disabled={busy} onClick={handleUndo}><Undo2 size={14} /></button>
+        </div>
+
+        <EditorCtrl label={t('bgEditorBrushSize')} min={1} max={80} step={1} value={brushSize} onChange={v => setBrushSize(Math.round(v))} fmt={v => `${v}px`} />
+        <div className="bg-editor-sep" />
+        <EditorCtrl label={t('bgRemoveThreshold')} min={5} max={95} step={5} value={Math.round(bgThreshold * 100)} onChange={v => setBgThreshold(v / 100)} fmt={v => `${v}%`} />
+
+        <button className="btn bg-editor-auto-btn" disabled={busy} onClick={handleAutoRemove} title={t('bgEditorAutoTooltip')}>
+          <Wand2 size={13} />{t('bgEditorAuto')}
         </button>
 
-        <div className="bg-editor-canvas-wrap" ref={wrapRef}>
-          <div className="bg-editor-canvas-inner">
-            <canvas
-              ref={canvasRef}
-              style={{ ...canvasStyle, cursor: busy ? 'wait' : tool === 'pan' ? 'grab' : tool === 'erase' ? 'cell' : 'copy', touchAction: 'none' }}
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerCancel={handlePointerUp}
-            />
-          </div>
+        <div className="bg-editor-zoom">
+          <button className="btn-icon" onClick={zoomOut} disabled={zoom <= ZOOM_MIN}><ZoomOut size={13}/></button>
+          <span className="bg-editor-zoom-val">{Math.round(zoom * 100)}%</span>
+          <button className="btn-icon" onClick={zoomIn}  disabled={zoom >= ZOOM_MAX}><ZoomIn  size={13}/></button>
         </div>
-
-        <div className="bg-editor-toolbar">
-          <div className="bg-editor-tools">
-            <button className={`btn-icon${tool === 'erase'   ? ' active' : ''}`} title={t('bgEditorErase')}   disabled={busy} onClick={() => setTool('erase')}  ><Eraser    size={14} /></button>
-            <button className={`btn-icon${tool === 'restore' ? ' active' : ''}`} title={t('bgEditorRestore')} disabled={busy} onClick={() => setTool('restore')}><Paintbrush size={14} /></button>
-            <button className={`btn-icon${tool === 'pan'     ? ' active' : ''}`} title={t('bgEditorPan')}     disabled={busy} onClick={() => setTool('pan')}    ><Hand       size={14} /></button>
-            <button className="btn-icon" title={t('bgEditorUndoBtn')} disabled={busy} onClick={handleUndo}><Undo2 size={14} /></button>
-          </div>
-
-          <EditorCtrl label={t('bgEditorBrushSize')} min={1} max={80} step={1} value={brushSize} onChange={v => setBrushSize(Math.round(v))} fmt={v => `${v}px`} />
-          <div className="bg-editor-sep" />
-          <EditorCtrl label={t('bgRemoveThreshold')} min={5} max={95} step={5} value={Math.round(bgThreshold * 100)} onChange={v => setBgThreshold(v / 100)} fmt={v => `${v}%`} />
-
-          <button className="btn bg-editor-auto-btn" disabled={busy} onClick={handleAutoRemove} title={t('bgEditorAutoTooltip')}>
-            <Wand2 size={13} />{t('bgEditorAuto')}
-          </button>
-
-          <div className="bg-editor-zoom">
-            <button className="btn-icon" onClick={zoomOut} disabled={zoom <= ZOOM_MIN}><ZoomOut size={13}/></button>
-            <span className="bg-editor-zoom-val">{Math.round(zoom * 100)}%</span>
-            <button className="btn-icon" onClick={zoomIn}  disabled={zoom >= ZOOM_MAX}><ZoomIn  size={13}/></button>
-          </div>
-        </div>
-
-        <div className="bg-editor-actions">
-          <button className="btn" disabled={busy} onClick={handleReset}>↺ {t('bgEditorReset')}</button>
-          <span className="bg-editor-status">{autoStatus ?? ''}</span>
-          <div className="bg-editor-actions-right">
-            <button className="btn" disabled={busy} onClick={onClose}>{t('cancel')}</button>
-            <button className="btn bg-editor-apply-btn" disabled={busy} onClick={handleApply}>
-              {isApplying ? '…' : t('bgEditorApply')}
-            </button>
-          </div>
-        </div>
-
       </div>
-    </div>
+
+      <div className="bg-editor-actions">
+        <button className="btn" disabled={busy} onClick={handleReset}>↺ {t('bgEditorReset')}</button>
+        <span className="bg-editor-status">{autoStatus ?? ''}</span>
+        <div className="bg-editor-actions-right">
+          <button className="btn" disabled={busy} onClick={onClose}>{t('cancel')}</button>
+          <button className="btn bg-editor-apply-btn" disabled={busy} onClick={handleApply}>
+            {isApplying ? '…' : t('bgEditorApply')}
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }

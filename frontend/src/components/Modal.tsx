@@ -6,9 +6,16 @@ interface ModalProps {
   children: ReactNode;
   title?: string;
   className?: string;
+  /** Extra class on the header row, for callers that need to override its default padding/height
+   * (e.g. BgRemoveEditor's taller toolbar-style header). */
+  headerClassName?: string;
+  /** Disables the close button (e.g. while a background operation is in progress) without
+   * disabling Escape/outside-click, matching how the rest of the modal's own action buttons
+   * are typically disabled during that same operation. */
+  closeDisabled?: boolean;
 }
 
-export default function Modal({ onClose, children, title, className }: ModalProps) {
+export default function Modal({ onClose, children, title, className, headerClassName, closeDisabled }: ModalProps) {
   const mouseDownOnOverlay = useRef(false);
 
   useEffect(() => {
@@ -19,17 +26,17 @@ export default function Modal({ onClose, children, title, className }: ModalProp
 
   return (
     <div
-      className="auth-modal-overlay"
+      className="modal-overlay"
       onMouseDown={e => { mouseDownOnOverlay.current = e.target === e.currentTarget; }}
       onClick={e => { if (e.target === e.currentTarget && mouseDownOnOverlay.current) onClose(); }}
     >
       <div className={`auth-modal modal-shell${className ? ` ${className}` : ''}`}>
         {title !== undefined && (
-          <div className="modal-header">
+          <div className={`modal-header${headerClassName ? ` ${headerClassName}` : ''}`}>
             <span className="modal-title">{title}</span>
           </div>
         )}
-        <button className="auth-modal-close" onClick={onClose} title="Close" aria-label="Close">
+        <button className="modal-close" onClick={onClose} disabled={closeDisabled} title="Close" aria-label="Close">
           <X size={16} />
         </button>
         {children}
