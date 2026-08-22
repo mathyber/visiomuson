@@ -116,11 +116,14 @@ function migrateToV3(layerIn: AnyLayer): AnyLayer {
  * layers are already on, not just this layer's own buffer — see CLAUDE.md/PostFxProcessor.ts).
  * Every existing layer implicitly "ran" opacity at the end before this, so append an enabled
  * 'opacity' entry to whatever `processors` it already has (or start one), matching the always-
- * applied behavior it's replacing. No-op if 'opacity' is already present (idempotent). */
+ * applied behavior it's replacing. No-op if 'opacity' is already present (idempotent), and no-op
+ * if `layer.opacity` is the default 1 — a step that scales alpha by 1 is visually inert, so
+ * skipping it there keeps the chain clean for layers that never touched opacity. */
 function migrateToV4(layerIn: AnyLayer): AnyLayer {
   const layer: AnyLayer = { ...layerIn };
   const processors = Array.isArray(layer.processors) ? layer.processors : [];
   if (processors.some(p => (p as AnyLayer)?.type === 'opacity')) return layer;
+  if (layer.opacity === undefined || layer.opacity === 1) return layer;
   layer.processors = [...processors, { id: 'opacity', type: 'opacity', enabled: true }];
   return layer;
 }
