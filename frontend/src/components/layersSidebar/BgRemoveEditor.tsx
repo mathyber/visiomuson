@@ -337,8 +337,8 @@ export default function BgRemoveEditor({ imageUrl, imageBaseName, onAutoRemove, 
     <div className="auth-modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="bg-editor-modal modal-shell">
 
-        <div className="bg-editor-header">
-          <span className="bg-editor-title">{t('bgEditorTitle')}</span>
+        <div className="modal-header bg-editor-header">
+          <span className="modal-title">{t('bgEditorTitle')}</span>
         </div>
         <button className="auth-modal-close" onClick={onClose} disabled={busy} title="Close" aria-label="Close">
           <X size={16} />
