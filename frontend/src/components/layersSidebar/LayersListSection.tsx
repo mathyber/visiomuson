@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Captions, Copy, Dices, Eye, EyeOff, ImagePlus, Layers, Pentagon, Sparkle, Type, Wand2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Captions, Copy, Dices, Eye, EyeOff, ImagePlus, Layers, Pentagon, Plus, Sparkle, Type, Wand2, X } from 'lucide-react';
 import type { GlobalAiEffect, Layer, SavedAiEffect } from '../../api/client.js';
 import type { TranslationKey } from '../../i18n/index.js';
 import type { EffectName } from '@shared/effects/registry.js';
@@ -11,7 +11,12 @@ import type { ThreeDEffectPreviewData } from '../threeDPreviewData.js';
 import SidebarSection from '../SidebarSection.js';
 import { IconWithPlus } from '../IconWithPlus.js';
 import AddVisualLayerModal from '../AddVisualLayerModal.js';
+import { useClickOutside } from '../../hooks/useClickOutside.js';
 import { getLayerDisplayName, renderLayerPreview } from './layerPresentation.js';
+
+/** Minimum breathing room (px) the add-more menu must keep below the viewport edge to still open
+ * downward — mirrors `ModuleChainList.tsx`'s `MENU_EDGE_MARGIN` for its own add-step menu. */
+const MENU_EDGE_MARGIN = 12;
 
 type Translate = (key: TranslationKey) => string;
 
@@ -75,6 +80,40 @@ export default function LayersListSection({
   markAddPending,
 }: Props) {
   const [addVisualOpen, setAddVisualOpen] = useState(false);
+
+  // "+" add-more menu (subtitles/shape/layer template) — same hover-reveal dropdown pattern as
+  // ModuleChainList.tsx's add-step menu, reusing its CSS classes for identical look/behavior.
+  const [addMoreOpen, setAddMoreOpen] = useState(false);
+  const [addMoreDirection, setAddMoreDirection] = useState<'down' | 'up'>('down');
+  const addMoreWrapRef = useRef<HTMLDivElement>(null);
+  const addMoreMenuRef = useRef<HTMLDivElement>(null);
+  const addMoreEnterTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const addMoreLeaveTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useClickOutside(addMoreWrapRef, addMoreOpen, () => setAddMoreOpen(false));
+  useEffect(() => () => {
+    if (addMoreEnterTRef.current) clearTimeout(addMoreEnterTRef.current);
+    if (addMoreLeaveTRef.current) clearTimeout(addMoreLeaveTRef.current);
+  }, []);
+  const openAddMoreMenu = () => {
+    const wrapEl = addMoreWrapRef.current, menuEl = addMoreMenuRef.current;
+    if (wrapEl && menuEl) {
+      const wrapRect = wrapEl.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - wrapRect.bottom;
+      const spaceAbove = wrapRect.top;
+      const fitsBelow = spaceBelow >= menuEl.offsetHeight + MENU_EDGE_MARGIN;
+      setAddMoreDirection(!fitsBelow && spaceAbove > spaceBelow ? 'up' : 'down');
+    }
+    setAddMoreOpen(true);
+  };
+  const onAddMoreAreaEnter = () => {
+    if (addMoreLeaveTRef.current) { clearTimeout(addMoreLeaveTRef.current); addMoreLeaveTRef.current = null; }
+    addMoreEnterTRef.current = setTimeout(openAddMoreMenu, 48);
+  };
+  const onAddMoreAreaLeave = () => {
+    if (addMoreEnterTRef.current) { clearTimeout(addMoreEnterTRef.current); addMoreEnterTRef.current = null; }
+    addMoreLeaveTRef.current = setTimeout(() => setAddMoreOpen(false), 180);
+  };
+
   const startTouchLayerDrag = (e: React.PointerEvent<HTMLDivElement>, idx: number) => {
     if (e.pointerType === 'mouse') return;
     e.preventDefault();
@@ -137,20 +176,38 @@ export default function LayersListSection({
         <button className="sb-reset-btn btn-icon" title={t('addTextLayer')} onClick={() => { markAddPending(); onLayerAdd('text'); }}>
           <IconWithPlus icon={<Type size={13} />} />
         </button>
-        {timelineMode && (
-          <button className="sb-reset-btn btn-icon" title={t('addSubtitleLayer')} onClick={() => { markAddPending(); onLayerAdd('subtitles'); }}>
-            <IconWithPlus icon={<Captions size={13} />} />
-          </button>
-        )}
-        <button className="sb-reset-btn btn-icon" title={t('addShapeLayer')} onClick={() => { markAddPending(); onLayerAdd('shape'); }}>
-          <IconWithPlus icon={<Pentagon size={13} />} />
-        </button>
-        <button className="sb-reset-btn btn-icon" title={t('addLayerTemplate')} onClick={onLayerTemplateAdd}>
-          <IconWithPlus icon={<Layers size={13} />} />
-        </button>
         <button className="sb-reset-btn btn-icon" title={t('randomizeLayers')} onClick={onLayersRandomize}>
           <Dices size={13} />
         </button>
+        <div
+          className="module-chain-add-wrap"
+          ref={addMoreWrapRef}
+          onMouseEnter={onAddMoreAreaEnter}
+          onMouseLeave={onAddMoreAreaLeave}
+        >
+          <button type="button" className="sb-reset-btn btn-icon" title={t('layersAddMore')} onClick={() => addMoreOpen ? setAddMoreOpen(false) : openAddMoreMenu()}>
+            <Plus size={13} />
+          </button>
+          <div
+            ref={addMoreMenuRef}
+            className={`topbar-dropdown module-chain-add-menu module-chain-add-menu--${addMoreDirection}${addMoreOpen ? ' is-open' : ''}`}
+          >
+            {timelineMode && (
+              <button className="topbar-dropdown-item-load" onClick={() => { markAddPending(); onLayerAdd('subtitles'); setAddMoreOpen(false); }}>
+                <Captions size={14} />
+                <span className="topbar-dropdown-item-name">{t('addSubtitleLayer')}</span>
+              </button>
+            )}
+            <button className="topbar-dropdown-item-load" onClick={() => { markAddPending(); onLayerAdd('shape'); setAddMoreOpen(false); }}>
+              <Pentagon size={14} />
+              <span className="topbar-dropdown-item-name">{t('addShapeLayer')}</span>
+            </button>
+            <button className="topbar-dropdown-item-load" onClick={() => { onLayerTemplateAdd(); setAddMoreOpen(false); }}>
+              <Layers size={14} />
+              <span className="topbar-dropdown-item-name">{t('addLayerTemplate')}</span>
+            </button>
+          </div>
+        </div>
       </div>
     }>
       {reversedLayers.map((layer, index) => {

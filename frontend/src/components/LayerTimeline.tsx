@@ -76,7 +76,18 @@ function getLayerName(layer: Layer, lang: string, t: (k: TranslationKey) => stri
     return THREE_D_REGISTRY[threeDEffect]?.label[lang as 'en' | 'ru'] ?? t('effectLayer');
   }
   const effect = (layer.effect ?? 'waveform') as EffectName;
-  return EFFECT_REGISTRY[effect]?.label[lang as 'en' | 'ru'] ?? t('effectLayer');
+  const effectLabel = EFFECT_REGISTRY[effect]?.label[lang as 'en' | 'ru'] ?? t('effectLayer');
+  if (effect === 'aicustom') {
+    // Mirrors layerPresentation.tsx's getLayerDisplayName so AI-effect rows show their own
+    // name here too, instead of the generic effect label for every such layer.
+    const globalName = typeof layer.effectParams?.aiGlobalEffectName === 'string' ? layer.effectParams.aiGlobalEffectName.trim() : '';
+    if (globalName) return globalName.slice(0, 18);
+    const savedName = typeof layer.effectParams?.aiSavedEffectName === 'string' ? layer.effectParams.aiSavedEffectName.trim() : '';
+    if (savedName) return `${savedName.slice(0, 18)} — ${effectLabel}`;
+    const prompt = typeof layer.effectParams?.aiPrompt === 'string' ? layer.effectParams.aiPrompt.trim() : '';
+    if (prompt) return `${prompt.slice(0, 18)} — ${effectLabel}`;
+  }
+  return effectLabel;
 }
 
 export default function LayerTimeline({
