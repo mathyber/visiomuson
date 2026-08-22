@@ -3899,6 +3899,8 @@ select:focus {
 }
 
 .ai-effect-chat-input {
+  height: 60px;
+  min-height: 40px;
   /* A resize handle would sit right under the overlaid send button. */
   /* resize: none; */
   width: calc(100% - 35px);
