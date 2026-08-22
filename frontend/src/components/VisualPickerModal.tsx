@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
 import { ImageOff, Search, Star, Trash2, X } from 'lucide-react';
 import { Grid, getScrollbarSize, type CellComponentProps } from 'react-window';
 import { getPalette } from '../visualizer/palettes.js';
 import type { Bias } from './Sidebar.js';
 import { useElementSize } from './useElementSize.js';
 import VisualPickerPreviewCanvas, { type PreviewRenderer } from './VisualPickerPreviewCanvas.js';
+import Modal from './Modal.js';
 
 const CARD_W = 180;
 const CARD_H = 100;
@@ -308,12 +308,6 @@ export default function VisualPickerModal<T extends string>({
     [paletteName, customPalette],
   );
 
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [onClose]);
-
   const [activeTabKey, setActiveTabKey] = useState(defaultTabKey ?? tabs[0]?.key);
   const activeTab = tabs.find((tab) => tab.key === activeTabKey) ?? tabs[0];
 
@@ -365,71 +359,70 @@ export default function VisualPickerModal<T extends string>({
     isStaticThumbnailItem, getThumbnailUrl, getHoverVideoUrl, badgeForItem, badgeTitle, getDeleteAction,
   ]);
 
-  return createPortal(
-    <div className="effect-picker-overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="effect-picker-modal">
-        <div className="effect-picker-header">
-          <span className="modal-title">{title}</span>
-          {searchPlaceholder !== undefined && (
-            <div className="effect-picker-search">
-              <Search size={13} className="effect-picker-search-icon" />
-              <input
-                type="text"
-                className="effect-picker-search-input"
-                placeholder={searchPlaceholder}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  className="effect-picker-search-clear"
-                  onClick={() => setSearchQuery('')}
-                >
-                  <X size={12} />
-                </button>
+  return (
+    <Modal
+      title={title}
+      onClose={onClose}
+      portal
+      className="effect-picker-modal"
+      headerClassName="effect-picker-header"
+      headerExtra={searchPlaceholder !== undefined && (
+        <div className="effect-picker-search">
+          <Search size={13} className="effect-picker-search-icon" />
+          <input
+            type="text"
+            className="effect-picker-search-input"
+            placeholder={searchPlaceholder}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              className="effect-picker-search-clear"
+              onClick={() => setSearchQuery('')}
+            >
+              <X size={12} />
+            </button>
+          )}
+        </div>
+      )}
+    >
+      {isSearching ? (
+        <div className="effect-picker-tab-panel">
+          {searchResults.length === 0 ? (
+            <div className="effect-picker-empty">{searchNoResultsLabel}</div>
+          ) : (
+            <VirtualizedCardGrid items={searchResults} renderCard={renderCard} />
+          )}
+        </div>
+      ) : (
+        <>
+          <div className="effect-picker-tabs" role="tablist">
+            {tabs.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={tab.key === activeTab?.key}
+                className={`effect-picker-tab${tab.key === activeTab?.key ? ' effect-picker-tab--active' : ''}`}
+                onClick={() => setActiveTabKey(tab.key)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          {activeTab && (
+            <div className="effect-picker-tab-panel" role="tabpanel">
+              {activeTab.items.length === 0 ? (
+                <div className="effect-picker-empty">{activeTab.emptyState}</div>
+              ) : (
+                <VirtualizedCardGrid items={activeTab.items} renderCard={renderCard} />
               )}
             </div>
           )}
-          <button className="effect-picker-close" onClick={onClose}><X size={16} /></button>
-        </div>
-        {isSearching ? (
-          <div className="effect-picker-tab-panel">
-            {searchResults.length === 0 ? (
-              <div className="effect-picker-empty">{searchNoResultsLabel}</div>
-            ) : (
-              <VirtualizedCardGrid items={searchResults} renderCard={renderCard} />
-            )}
-          </div>
-        ) : (
-          <>
-            <div className="effect-picker-tabs" role="tablist">
-              {tabs.map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab.key === activeTab?.key}
-                  className={`effect-picker-tab${tab.key === activeTab?.key ? ' effect-picker-tab--active' : ''}`}
-                  onClick={() => setActiveTabKey(tab.key)}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-            {activeTab && (
-              <div className="effect-picker-tab-panel" role="tabpanel">
-                {activeTab.items.length === 0 ? (
-                  <div className="effect-picker-empty">{activeTab.emptyState}</div>
-                ) : (
-                  <VirtualizedCardGrid items={activeTab.items} renderCard={renderCard} />
-                )}
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </div>,
-    document.body,
+        </>
+      )}
+    </Modal>
   );
 }

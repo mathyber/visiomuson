@@ -1,4 +1,5 @@
 ﻿import { useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -13,9 +14,16 @@ interface ModalProps {
    * disabling Escape/outside-click, matching how the rest of the modal's own action buttons
    * are typically disabled during that same operation. */
   closeDisabled?: boolean;
+  /** Extra content in the header row, after the title (e.g. VisualPickerModal's search box) —
+   * only rendered alongside a title, never on its own. */
+  headerExtra?: ReactNode;
+  /** Portals the overlay to document.body instead of rendering in place — for callers mounted
+   * deep inside scrollable/nested UI (VisualPickerModal), where a plain fixed-position overlay
+   * risks being clipped by an ancestor. */
+  portal?: boolean;
 }
 
-export default function Modal({ onClose, children, title, className, headerClassName, closeDisabled }: ModalProps) {
+export default function Modal({ onClose, children, title, className, headerClassName, closeDisabled, headerExtra, portal }: ModalProps) {
   const mouseDownOnOverlay = useRef(false);
 
   useEffect(() => {
@@ -24,7 +32,7 @@ export default function Modal({ onClose, children, title, className, headerClass
     return () => document.removeEventListener('keydown', handler);
   }, [onClose]);
 
-  return (
+  const modal = (
     <div
       className="modal-overlay"
       onMouseDown={e => { mouseDownOnOverlay.current = e.target === e.currentTarget; }}
@@ -34,6 +42,7 @@ export default function Modal({ onClose, children, title, className, headerClass
         {title !== undefined && (
           <div className={`modal-header${headerClassName ? ` ${headerClassName}` : ''}`}>
             <span className="modal-title">{title}</span>
+            {headerExtra}
           </div>
         )}
         <button className="modal-close" onClick={onClose} disabled={closeDisabled} title="Close" aria-label="Close">
@@ -43,4 +52,6 @@ export default function Modal({ onClose, children, title, className, headerClass
       </div>
     </div>
   );
+
+  return portal ? createPortal(modal, document.body) : modal;
 }

@@ -1968,8 +1968,7 @@ select:focus {
    OFFLINE EXPORT MODAL
    ============================================================ */
 
-.modal-overlay,
-.effect-picker-overlay {
+.modal-overlay {
   position: fixed;
   inset: 0;
   background:
@@ -2124,8 +2123,7 @@ select:focus {
   letter-spacing: 1px;
 }
 
-.modal-close,
-.effect-picker-close {
+.modal-close {
   border: 1px solid var(--border);
   color: var(--text-dim);
   width: 24px;
@@ -2146,8 +2144,7 @@ select:focus {
   right: 10px;
 }
 
-.modal-close:hover:not(:disabled),
-.effect-picker-close:hover:not(:disabled) {
+.modal-close:hover:not(:disabled) {
   border-color: var(--border-strong);
   background: var(--surface2);
   color: var(--text);
@@ -3362,6 +3359,9 @@ select:focus {
 .effect-picker-modal {
   display: flex;
   flex-direction: column;
+  /* Overrides .auth-modal's padding/gap/max-width — every section here (header, tabs, grid)
+     already brings its own padding and sits flush against the shell's edges. */
+  padding: 0;
   gap: 0;
   max-width: 880px;
   width: calc(100vw - 40px);
@@ -3379,7 +3379,9 @@ select:focus {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 12px 14px;
+  /* Right padding leaves room for Modal's absolutely-positioned corner close button (top:10,
+     right:10, 24px wide), which sits over this header instead of being one of its flex items. */
+  padding: 10px 40px 10px 14px;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
@@ -3434,10 +3436,6 @@ select:focus {
 
 .effect-picker-search-clear:hover {
   color: var(--text);
-}
-
-.effect-picker-close {
-  flex-shrink: 0;
 }
 
 .effect-picker-grid {
