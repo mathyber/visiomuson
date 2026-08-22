@@ -46,7 +46,24 @@ function intensityParam(defaultValue: number): ParamSchema {
 export const BUILTIN_PROCESSOR_REGISTRY = reg({
   glitch: {
     label: { en: 'Glitch', ru: 'Глитч' },
-    params: intensityParam(0.5),
+    params: {
+      intensity: {
+        type: 'number',
+        label: { en: 'Intensity', ru: 'Интенсивность' },
+        default: 0.41,
+        min: 0,
+        max: 1,
+        step: 0.01,
+      },
+      bands: {
+        type: 'number',
+        label: { en: 'Bands', ru: 'Полосы' },
+        default: 17,
+        min: 1,
+        max: 32,
+        step: 1,
+      },
+    },
     ctor: GlitchProcessor,
   },
   vhs: {
