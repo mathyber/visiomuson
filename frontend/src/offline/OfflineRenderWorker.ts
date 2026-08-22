@@ -13,6 +13,8 @@ import { getPalette } from '../visualizer/palettes.js';
 import type { BaseEffect } from '@shared/effects/BaseEffect.js';
 import { getEffectDefaults, getEffectSpectrumCommonDefaults, STATEFUL_EFFECT_NAMES, type EffectName } from '@shared/effects/registry.js';
 import { pruneStatefulEffectCache, resolveEffectInstanceForDraw, warmUpStatefulEffects, layerDrawsAudioEffect } from '@shared/effects/perLayerStatefulEffects.js';
+import type { AiCustomProcessor } from '@shared/modules/processors/AiCustomProcessor.js';
+import { resolveAiCustomProcessor, pruneAiCustomProcessorCache, warmUpAiCustomProcessors } from '@shared/modules/processors/perLayerAiProcessor.js';
 import { aiSourceUsesFont } from '@shared/effects/aiSandbox/hostCtxBridge.js';
 import type { BaseSpectrumRenderer } from '@shared/spectrum/BaseSpectrumRenderer.js';
 import {
@@ -190,6 +192,7 @@ const YIELD_INTERVAL_MS = 16;
 
 const statefulEffectCache = new Map<string, BaseEffect>();
 const statefulSpectrumCache = new Map<string, BaseSpectrumRenderer>();
+const statefulProcessorCache = new Map<string, AiCustomProcessor>();
 
 /**
  * Checked after every rendered frame (cheap — reads two already-set fields per stateful effect
@@ -206,6 +209,11 @@ function findLayerFault(): string | null {
     const issue = effect.getRuntimeIssue?.();
     if (!issue) continue;
     const layerId = key.slice(0, key.lastIndexOf(':'));
+    return `Layer ${layerId}: ${issue.message}`;
+  }
+  for (const [layerId, processor] of statefulProcessorCache) {
+    const issue = processor.getRuntimeIssue();
+    if (!issue) continue;
     return `Layer ${layerId}: ${issue.message}`;
   }
   return null;
@@ -512,6 +520,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
 
   pruneStatefulEffectCache(statefulEffectCache, layers);
   pruneStatefulSpectrumCache(statefulSpectrumCache, layers);
+  pruneAiCustomProcessorCache(statefulProcessorCache, layers);
 
   if (isGifExport) {
     // Leave the working canvas fully transparent instead of painting the
@@ -721,6 +730,21 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         case 'opacity':
           runStep((input, output) => opacityProcessor.process(input, output, layerLW, layerLh, layerData, currentTimeSec, { opacity: layer.opacity }));
           break;
+        case 'aiCustom': {
+          const aiPalette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
+            ? layer.customPalette
+            : getPalette(layer.palette ?? 'neon');
+          const instance = resolveAiCustomProcessor(statefulProcessorCache, layer.id);
+          runStep((input, output) => instance.process(input, output, layerLW, layerLh, layerData, currentTimeSec, {
+            source: layer.aiProcessorSource,
+            paramSchema: layer.aiProcessorParamSchema,
+            font: layer.aiProcessorFont,
+            palette: aiPalette,
+            crossingSources: layer.crossingSources ?? [],
+            ...(layer.aiProcessorParams ?? {}),
+          }));
+          break;
+        }
       }
     };
 
@@ -1110,6 +1134,7 @@ async function runGifRender(msg: InitMsg): Promise<void> {
     syncFonts(layers),
     ensureTest3dReady(layers),
     warmUpStatefulEffects(statefulEffectCache, layers),
+    warmUpAiCustomProcessors(statefulProcessorCache, layers),
   ]);
   if (cancelled) {
     self.postMessage({ type: 'cancelled' });
@@ -1334,6 +1359,7 @@ async function runRender(msg: InitMsg): Promise<void> {
     syncFonts(layers),
     ensureTest3dReady(layers),
     warmUpStatefulEffects(statefulEffectCache, layers),
+    warmUpAiCustomProcessors(statefulProcessorCache, layers),
   ]);
   if (cancelled) {
     await teardown(videoEncoder, audioEncoder, setup, /*aborted*/ true);

@@ -1,7 +1,9 @@
 import { api, ApiError } from '../../api/client.js';
 import type { ParamSchema } from '@shared/effects/definitions.js';
 import type { PaletteSpec } from '@shared/effects/registry.js';
-import { verifyAiEffectCandidate } from './aiEffectVerify.js';
+import { verifyAiEffectCandidate, verifyAiProcessorCandidate } from './aiEffectVerify.js';
+
+export type AiGenerationTarget = 'effect' | 'processor';
 
 // Bounds real cost (each attempt is a real OpenAI call, on top of the existing per-user daily
 // quota) and guarantees a single generate/fix loop can't run forever on something that just won't
@@ -64,11 +66,13 @@ export async function generateVerifiedAiEffect(
   seedKey: string,
   onProgress?: (p: GenerateLoopProgress) => void,
   imageDataUrl?: string,
+  target: AiGenerationTarget = 'effect',
 ): Promise<GeneratedAiEffect> {
   const groupId = crypto.randomUUID();
   let action: 'generate' | 'fix' = 'generate';
   let previousCode = '';
   let instruction = '';
+  const verifyCandidate = target === 'processor' ? verifyAiProcessorCandidate : verifyAiEffectCandidate;
 
   for (let attempt = 1; attempt <= MAX_VERIFY_ATTEMPTS; attempt++) {
     onProgress?.({ attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating' });
@@ -76,8 +80,8 @@ export async function generateVerifiedAiEffect(
     let response: { id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec; creditsRemaining: number | null };
     try {
       response = action === 'generate'
-        ? await api.aiEffects.generate(prompt, groupId, attempt, imageDataUrl)
-        : await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction, imageDataUrl }, groupId, attempt);
+        ? await api.aiEffects.generate(prompt, groupId, attempt, imageDataUrl, target)
+        : await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction, imageDataUrl }, groupId, attempt, target);
     } catch (err) {
       if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) continue;
       throw err;
@@ -85,7 +89,7 @@ export async function generateVerifiedAiEffect(
     const { id: logId, code, paramSchema, palette, creditsRemaining } = response;
 
     onProgress?.({ attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'verifying' });
-    const verified = await verifyAiEffectCandidate(code, paramSchema, seedKey);
+    const verified = await verifyCandidate(code, paramSchema, seedKey);
     reportVerifyOutcome(logId, verified);
     if (verified.ok) return { code, paramSchema, palette, creditsRemaining };
 

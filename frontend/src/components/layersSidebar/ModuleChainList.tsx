@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import {
   ChevronDown, ChevronRight, GripVertical, Plus, RotateCcw, X,
-  Crop as CropIcon, Zap, Box, Move, RotateCw, Sparkles, Droplet,
+  Crop as CropIcon, Zap, Box, Move, RotateCw, Sparkles, Droplet, Wand2,
 } from 'lucide-react';
 import SidebarSection from '../SidebarSection.js';
 import { Crop as CropForm, Transform as TransformForm, Warp as WarpForm } from '../Transform.js';
@@ -14,6 +14,7 @@ import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import { useClickOutside } from '../../hooks/useClickOutside.js';
 import LabeledToggle from '../LabeledToggle.js';
 import { FieldSlider } from '../FieldSlider.js';
+import AiProcessorPromptSection from './AiProcessorPromptSection.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
 type OnLayerChange = (id: string, patch: LayerPatch) => void;
@@ -31,9 +32,10 @@ const PROCESSOR_ICONS: Record<LayerProcessorType, ComponentType<{ size?: number 
   layerMotion: RotateCw,
   postFx: Sparkles,
   opacity: Droplet,
+  aiCustom: Wand2,
 };
 
-const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'layerCrop' | 'imagePulse' | 'layerWarp' | 'layerTransform' | 'layerMotion' | 'layerPostFx' | 'opacity'> = {
+const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'layerCrop' | 'imagePulse' | 'layerWarp' | 'layerTransform' | 'layerMotion' | 'layerPostFx' | 'opacity' | 'layerAiProcessor'> = {
   crop: 'layerCrop',
   pulse: 'imagePulse',
   warp: 'layerWarp',
@@ -41,6 +43,7 @@ const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'layerCrop' | 'imagePulse
   layerMotion: 'layerMotion',
   postFx: 'layerPostFx',
   opacity: 'opacity',
+  aiCustom: 'layerAiProcessor',
 };
 
 /** Minimum breathing room (px) the add-step menu must keep below the viewport edge to still open
@@ -286,6 +289,8 @@ function getResetPatch(type: LayerProcessorType): LayerPatch {
       return { postFx: { blurPx: 0, brightness: 1, contrast: 1, saturation: 1, hueRotateDeg: 0, grayscale: 0, sepia: 0, invert: 0 } };
     case 'opacity':
       return { opacity: 1 };
+    case 'aiCustom':
+      return { aiProcessorSource: undefined, aiProcessorPrompt: undefined, aiProcessorParamSchema: {}, aiProcessorParams: {}, aiProcessorFixHistory: undefined };
   }
 }
 
@@ -377,6 +382,13 @@ function StepBody({ type, activeLayer, onLayerChange }: {
           onChange={v => onLayerChange(activeLayer.id, { opacity: v })}
           getValueString={v => `${Math.round(v * 100)}%`}
           defaultValue={1}
+        />
+      );
+    case 'aiCustom':
+      return (
+        <AiProcessorPromptSection
+          layer={activeLayer}
+          onChange={(patch) => onLayerChange(activeLayer.id, patch)}
         />
       );
   }

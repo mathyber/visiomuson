@@ -13,6 +13,7 @@ import { config } from '../config.js';
 import { getAiEffectsSettings } from './settings.js';
 import { consumeCredit, getCreditStatus } from './credits.js';
 import { openAiProvider, moderateEffectPrompt } from './providers/openai.js';
+import { AI_EFFECT_SYSTEM_PROMPT, AI_PROCESSOR_SYSTEM_PROMPT } from './systemPrompt.js';
 import { validateGeneratedCode } from './validateGeneratedCode.js';
 import { sanitizeParamSchema, type ParamSchemaOut } from './sanitizeParamSchema.js';
 import { sanitizePalette } from './sanitizePalette.js';
@@ -54,6 +55,18 @@ const MAX_THUMBNAIL_FILE_SIZE_BYTES = 1 * 1024 * 1024;
 // frontend/src/visualizer/shared/effects/definitions.ts's EffectCategory union, same as
 // sanitizeParamSchema.ts already does for ParamDef.
 const EFFECT_CATEGORIES = new Set(['spectrum', 'geometry', 'particles', 'light', 'beat', 'perspective', 'overlay']);
+
+type GenerationTarget = 'effect' | 'processor';
+
+/** 'effect' (default, backward compatible with clients that don't send `target`) generates a
+ * scene-drawing AI effect (`draw()`); 'processor' generates an AI post-processing chain step
+ * (`process()`, transforms `params.input` — see LAYER_PROCESSOR_TYPES's 'aiCustom'). Everything
+ * downstream of this (moderation, provider call, validation, sanitization, credit charging) is
+ * identical for both — only the system prompt and the required entry-point function name differ. */
+function resolveGenerationTarget(raw: unknown): { target: GenerationTarget; systemPrompt: string; fnName: 'draw' | 'process' } {
+  if (raw === 'processor') return { target: 'processor', systemPrompt: AI_PROCESSOR_SYSTEM_PROMPT, fnName: 'process' };
+  return { target: 'effect', systemPrompt: AI_EFFECT_SYSTEM_PROMPT, fnName: 'draw' };
+}
 
 function stripMarkdownFences(text: string): string {
   const trimmed = text.trim();
@@ -102,6 +115,7 @@ async function moderateGenerateValidate(
   userId: string,
   moderationText: string,
   imageDataUrl: string | undefined,
+  fnName: 'draw' | 'process',
   generate: () => Promise<{ code: string; rawParams: unknown; rawPalette: unknown }>,
   log: FastifyBaseLogger,
   ctx: LogContext,
@@ -123,7 +137,7 @@ async function moderateGenerateValidate(
   }
 
   const code = stripMarkdownFences(generated.code);
-  const validation = validateGeneratedCode(code);
+  const validation = validateGeneratedCode(code, fnName);
   if (!validation.ok) {
     log.warn({ userId, reason: validation.reason }, '[ai-effects] Generated code rejected');
     recordGeneration({ userId, ...ctx, code, paramSchema: null, outcome: 'validation_rejected' });
@@ -165,6 +179,8 @@ interface GenerateBody {
   attemptNumber?: number;
   /** Optional reference image, as a `data:image/...;base64,...` URL — see providers/types.ts. */
   imageDataUrl?: string;
+  /** 'effect' (default) or 'processor' — see resolveGenerationTarget(). */
+  target?: string;
 }
 
 interface RefineBody {
@@ -178,6 +194,8 @@ interface RefineBody {
   priorInstructions?: string[];
   /** Optional reference image for this fix request — see providers/types.ts. */
   imageDataUrl?: string;
+  /** 'effect' (default) or 'processor' — see resolveGenerationTarget(). */
+  target?: string;
 }
 
 interface VerifyOutcomeBody {
@@ -272,12 +290,14 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         });
       }
       const creditsRemaining = charge.creditsRemaining;
+      const { systemPrompt, fnName } = resolveGenerationTarget(request.body?.target);
 
       const outcome = await moderateGenerateValidate(
         userId,
         prompt,
         image.value,
-        () => openAiProvider.generateEffectCode(prompt, image.value),
+        fnName,
+        () => openAiProvider.generateEffectCode(prompt, systemPrompt, image.value),
         request.log,
         { kind: 'generate', groupId, attemptNumber, prompt, instruction: null },
       );
@@ -324,12 +344,14 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         });
       }
       const creditsRemaining = charge.creditsRemaining;
+      const { systemPrompt, fnName } = resolveGenerationTarget(request.body?.target);
 
       const outcome = await moderateGenerateValidate(
         userId,
         instruction,
         image.value,
-        () => openAiProvider.refineEffectCode({ originalPrompt, previousCode, instruction, priorInstructions, imageDataUrl: image.value }),
+        fnName,
+        () => openAiProvider.refineEffectCode({ originalPrompt, previousCode, instruction, systemPrompt, priorInstructions, imageDataUrl: image.value }),
         request.log,
         { kind: 'refine', groupId, attemptNumber, prompt: originalPrompt, instruction },
       );

@@ -26,7 +26,9 @@ const FORBIDDEN_IDENTIFIERS = new Set([
 
 export type ValidationResult = { ok: true } | { ok: false; reason: string };
 
-export function validateGeneratedCode(code: string): ValidationResult {
+/** `fnName` is 'draw' for AI effects, 'process' for AI processor steps (AI_PROCESSOR_SYSTEM_PROMPT) —
+ * the only structural difference between the two generation targets as far as this check goes. */
+export function validateGeneratedCode(code: string, fnName: 'draw' | 'process' = 'draw'): ValidationResult {
   let ast: import('acorn').Program;
   try {
     ast = parse(code, { ecmaVersion: 2022, sourceType: 'script' });
@@ -34,12 +36,12 @@ export function validateGeneratedCode(code: string): ValidationResult {
     return { ok: false, reason: `Generated code did not parse: ${(err as Error).message}` };
   }
 
-  let hasDrawFunction = false;
+  let hasEntryFunction = false;
   let forbidden: string | null = null;
 
   walk.simple(ast, {
     FunctionDeclaration(node) {
-      if (node.id?.name === 'draw') hasDrawFunction = true;
+      if (node.id?.name === fnName) hasEntryFunction = true;
     },
     Identifier(node) {
       if (!forbidden && FORBIDDEN_IDENTIFIERS.has(node.name)) {
@@ -51,8 +53,8 @@ export function validateGeneratedCode(code: string): ValidationResult {
   if (forbidden) {
     return { ok: false, reason: `Generated code referenced a disallowed identifier: ${forbidden}` };
   }
-  if (!hasDrawFunction) {
-    return { ok: false, reason: 'Generated code did not define a top-level function named "draw"' };
+  if (!hasEntryFunction) {
+    return { ok: false, reason: `Generated code did not define a top-level function named "${fnName}"` };
   }
   return { ok: true };
 }

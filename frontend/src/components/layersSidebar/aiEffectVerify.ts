@@ -1,4 +1,5 @@
 import { AiCustomEffect, type FaultKind } from '@shared/effects/aiSandbox/AiCustomEffect.js';
+import { AiCustomProcessor } from '@shared/modules/processors/AiCustomProcessor.js';
 import type { Ctx2D } from '@shared/canvas.js';
 import type { AudioData } from '@shared/audioData.js';
 import type { ParamSchema } from '@shared/effects/definitions.js';
@@ -119,5 +120,72 @@ export async function verifyAiEffectCandidate(
     return issue ? { ok: false, reason: issue.message, kind: issue.kind } : { ok: true };
   } finally {
     effect.dispose();
+  }
+}
+
+/** A fixed, non-blank stand-in for `params.input` (the real thing is whatever the layer's own
+ * generator/earlier chain steps produced) — good enough to exercise `process()`'s own logic
+ * (drawImage of it, compositing on top of it, sizing overlays off its dimensions) without needing
+ * a live layer render. Built once per verify call at the same 4K size everything else is stressed
+ * at, since generated code is told `params.input`'s pixel size always matches width/height exactly. */
+function makeVerifyInputCanvas(): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = VERIFY_WIDTH;
+  canvas.height = VERIFY_HEIGHT;
+  const ctx = canvas.getContext('2d')!;
+  const gradient = ctx.createLinearGradient(0, 0, VERIFY_WIDTH, VERIFY_HEIGHT);
+  gradient.addColorStop(0, '#ff2d55');
+  gradient.addColorStop(0.5, '#2dd4ff');
+  gradient.addColorStop(1, '#111827');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, VERIFY_WIDTH, VERIFY_HEIGHT);
+  return canvas;
+}
+
+/** Same worst-case stress strategy as `verifyAiEffectCandidate`, for the 'aiCustom' processor
+ * chain step's `process()` instead of a generator's `draw()` — see that function's doc comment
+ * for the full rationale. The one real difference: `process()` always needs a non-null
+ * `params.input` to transform, which a real layer render would supply but an isolated verify
+ * instance has none of — `makeVerifyInputCanvas()` stands in for it. */
+export async function verifyAiProcessorCandidate(
+  code: string,
+  paramSchema: ParamSchema,
+  layerId: string,
+): Promise<VerifyResult> {
+  const canvas = document.createElement('canvas');
+  canvas.width = VERIFY_WIDTH;
+  canvas.height = VERIFY_HEIGHT;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return { ok: true }; // can't verify in this environment — don't block on that alone
+
+  const inputCanvas = makeVerifyInputCanvas();
+  const processor = new AiCustomProcessor(VERIFY_FAILURE_THRESHOLD);
+  processor.reseedFromLayerKey(layerId);
+  const params = { source: code, paramSchema, palette: getPalette(DEFAULT_PALETTE), ...maxStressValues(paramSchema) };
+
+  try {
+    await processor.warmUp(params);
+    let issue = processor.getRuntimeIssue();
+
+    for (let i = 0; i < VERIFY_MAIN_FRAMES && !issue; i++) {
+      const data = makeVisualPreviewAudioData(i / 60, DEFAULT_VISUAL_PREVIEW_BIAS);
+      processor.process(inputCanvas, ctx as unknown as Ctx2D, VERIFY_WIDTH, VERIFY_HEIGHT, data, i / 60, params);
+      issue = processor.getRuntimeIssue();
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    }
+
+    for (const kind of ['silence', 'peak'] as const) {
+      const data = makeExtremeAudioData(kind);
+      for (let i = 0; i < VERIFY_EXTREME_FRAMES && !issue; i++) {
+        processor.process(inputCanvas, ctx as unknown as Ctx2D, VERIFY_WIDTH, VERIFY_HEIGHT, data, i / 60, params);
+        issue = processor.getRuntimeIssue();
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      }
+      if (issue) break;
+    }
+
+    return issue ? { ok: false, reason: issue.message, kind: issue.kind } : { ok: true };
+  } finally {
+    processor.dispose();
   }
 }

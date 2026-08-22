@@ -8,6 +8,8 @@ import { aiSourceUsesFont } from '@shared/effects/aiSandbox/hostCtxBridge.js';
 import type { BaseEffect } from '@shared/effects/BaseEffect.js';
 import { getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { pruneStatefulEffectCache, resolveEffectInstanceForDraw } from '@shared/effects/perLayerStatefulEffects.js';
+import type { AiCustomProcessor } from '@shared/modules/processors/AiCustomProcessor.js';
+import { resolveAiCustomProcessor, pruneAiCustomProcessorCache } from '@shared/modules/processors/perLayerAiProcessor.js';
 import type { BaseSpectrumRenderer } from '@shared/spectrum/BaseSpectrumRenderer.js';
 import {
   DEFAULT_SPECTRUM_STYLE,
@@ -94,6 +96,7 @@ export class VisualizerEngine {
   private realtime = true;
   private readonly statefulEffectCache = new Map<string, BaseEffect>();
   private readonly statefulSpectrumCache = new Map<string, BaseSpectrumRenderer>();
+  private readonly statefulProcessorCache = new Map<string, AiCustomProcessor>();
   /** Diagnostic prototype ("3d" test layer): loaded lazily, only when a project actually uses one. */
   private threeModule: typeof import('three') | null = null;
   private threeLoadStarted = false;
@@ -122,6 +125,12 @@ export class VisualizerEngine {
     return this.statefulEffectCache.get(`${layerId}:${effectName}`)?.getRuntimeIssue?.() ?? null;
   }
 
+  /** Same as `getEffectRuntimeIssue`, for the 'aiCustom' processor chain step instead of the
+   * generator — see `AiProcessorPromptSection.tsx`'s poll. */
+  getProcessorRuntimeIssue(layerId: string): { message: string; kind: 'compile' | 'runtime' } | null {
+    return this.statefulProcessorCache.get(layerId)?.getRuntimeIssue() ?? null;
+  }
+
   setTimelineMode(enabled: boolean): void {
     this.timelineMode = enabled;
     this.requestRender();
@@ -135,6 +144,7 @@ export class VisualizerEngine {
     this.layers = layers;
     pruneStatefulEffectCache(this.statefulEffectCache, layers);
     pruneStatefulSpectrumCache(this.statefulSpectrumCache, layers);
+    pruneAiCustomProcessorCache(this.statefulProcessorCache, layers);
 
     const activeIds = new Set(layers.map(l => l.id));
     // Evict stale image/gif caches (union of both maps to catch gif-only entries)
@@ -699,6 +709,21 @@ export class VisualizerEngine {
           case 'opacity':
             runStep((input, output) => opacityProcessor.process(input, output, layerLW, layerLh, layerData ?? null, this.currentTimeSec, { opacity: layer.opacity }));
             break;
+          case 'aiCustom': {
+            const aiPalette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
+              ? layer.customPalette
+              : getPalette(layer.palette ?? 'neon');
+            const instance = resolveAiCustomProcessor(this.statefulProcessorCache, layer.id);
+            runStep((input, output) => instance.process(input, output, layerLW, layerLh, layerData ?? null, this.currentTimeSec, {
+              source: layer.aiProcessorSource,
+              paramSchema: layer.aiProcessorParamSchema,
+              font: layer.aiProcessorFont,
+              palette: aiPalette,
+              crossingSources: layer.crossingSources ?? [],
+              ...(layer.aiProcessorParams ?? {}),
+            }));
+            break;
+          }
         }
       };
 
@@ -1003,6 +1028,21 @@ export class VisualizerEngine {
           case 'opacity':
             runStep((input, output) => opacityProcessor.process(input, output, RENDER_W, RENDER_H, data, this.currentTimeSec, { opacity: layer.opacity }));
             break;
+          case 'aiCustom': {
+            const aiPalette = layer.palette === 'custom' && layer.customPalette?.length
+              ? layer.customPalette
+              : getPalette(layer.palette ?? 'neon');
+            const instance = resolveAiCustomProcessor(this.statefulProcessorCache, layer.id);
+            runStep((input, output) => instance.process(input, output, RENDER_W, RENDER_H, data, this.currentTimeSec, {
+              source: layer.aiProcessorSource,
+              paramSchema: layer.aiProcessorParamSchema,
+              font: layer.aiProcessorFont,
+              palette: aiPalette,
+              crossingSources: layer.crossingSources ?? [],
+              ...(layer.aiProcessorParams ?? {}),
+            }));
+            break;
+          }
         }
       }
 

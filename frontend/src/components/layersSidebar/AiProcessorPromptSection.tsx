@@ -1,0 +1,223 @@
+import { useState } from 'react';
+import { RotateCcw, Send, X } from 'lucide-react';
+import SidebarSection from '../SidebarSection.js';
+import Loader from '../Loader.js';
+import { useT } from '../../i18n/index.js';
+import { api } from '../../api/client.js';
+import type { Layer } from '../../api/client.js';
+import type { ParamSchema } from '@shared/effects/definitions.js';
+import { useAiGenerationStatus } from '../AiGenerationStatusContext.js';
+import { useAiCredits } from '../AiCreditsContext.js';
+import { verifyAiProcessorCandidate } from './aiEffectVerify.js';
+import {
+  AiEffectGenerationExhaustedError,
+  MAX_VERIFY_ATTEMPTS,
+  generateVerifiedAiEffect,
+  isRetryableApiError,
+  reportVerifyOutcome,
+} from './aiEffectGenerate.js';
+
+/** Resolves each schema param's current value: kept from `existing` if that key was already set
+ * (a "fix" that keeps a param preserves the user's tuning), otherwise the schema's default —
+ * same logic as AiEffectPromptSection.tsx's own `valuesFromSchema`. */
+function valuesFromSchema(schema: ParamSchema, existing?: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, def] of Object.entries(schema)) {
+    out[key] = existing && key in existing ? existing[key] : def.default;
+  }
+  return out;
+}
+
+function shortLabel(text: string, max = 60): string {
+  const trimmed = text.trim();
+  return trimmed.length > max ? `${trimmed.slice(0, max)}…` : trimmed;
+}
+
+interface Props {
+  layer: Layer;
+  onChange: (patch: Partial<Layer>) => void;
+}
+
+/**
+ * Prompt/fix UI for the 'aiCustom' processor chain step — same chat-style generate/fix pattern as
+ * AiEffectPromptSection.tsx (single input, defaults to "fix" once a step exists, a toggle switches
+ * to "start over"), deliberately NOT a generalization of that component: this one has no
+ * save-to-library and no reference-image attach (v1 scope — see CLAUDE.md's Case B note on this
+ * feature), so forking avoids threading unused flags through the richer component.
+ *
+ * Reads/writes `layer.aiProcessorSource`/`aiProcessorPrompt`/`aiProcessorParamSchema`/
+ * `aiProcessorFixHistory`/`aiProcessorParams` — the processor-step equivalent of the generator's
+ * `effectParams.aiSource` etc. (see `client.ts`'s `Layer` interface). Shares
+ * `AiGenerationStatusContext`/`AiCreditsContext` with the generator prompt panel (same underlying
+ * credit pool and backend generations log — see backend routes.ts's `target` handling), but uses
+ * a distinct status key (`${layer.id}:aiProcessor`) so a layer that has both an AI effect AND an
+ * AI processing step doesn't have one generation's busy/error state clobber the other's.
+ */
+export default function AiProcessorPromptSection({ layer, onChange }: Props) {
+  const { t } = useT();
+  const { statuses, setLayerStatus } = useAiGenerationStatus();
+  const statusKey = `${layer.id}:aiProcessor`;
+  const currentPrompt = layer.aiProcessorPrompt ?? '';
+  const currentSource = layer.aiProcessorSource ?? '';
+  const hasSource = currentSource.length > 0;
+  const fixHistory = layer.aiProcessorFixHistory ?? [];
+  const [draft, setDraft] = useState('');
+  const [forceGenerate, setForceGenerate] = useState(false);
+  const { status: creditStatus, refresh: refreshCredits, applyBalance: applyCreditsBalance } = useAiCredits();
+
+  const sharedStatus = statuses.get(statusKey) ?? null;
+  const busy = sharedStatus?.phase === 'busy' ? sharedStatus.action : null;
+  const error = sharedStatus?.phase === 'error' ? sharedStatus.message : '';
+  const anyBusy = busy !== null;
+  const mode: 'generate' | 'fix' = !hasSource || forceGenerate ? 'generate' : 'fix';
+  const outOfCredits = creditStatus !== null && !creditStatus.unlimited
+    && (creditStatus.balance ?? 0) <= 0 && (creditStatus.bonusBalance ?? 0) <= 0;
+
+  const applyGenerated = (prompt: string, code: string, paramSchema: ParamSchema) => {
+    onChange({
+      aiProcessorSource: code,
+      aiProcessorPrompt: prompt,
+      aiProcessorParamSchema: paramSchema,
+      aiProcessorFixHistory: undefined,
+      aiProcessorParams: valuesFromSchema(paramSchema),
+    });
+  };
+
+  const applyFixed = (code: string, paramSchema: ParamSchema, appliedInstruction: string) => {
+    onChange({
+      aiProcessorSource: code,
+      aiProcessorParamSchema: paramSchema,
+      aiProcessorFixHistory: [...fixHistory, appliedInstruction],
+      aiProcessorParams: valuesFromSchema(paramSchema, layer.aiProcessorParams),
+    });
+  };
+
+  const handleGenerate = async (prompt: string) => {
+    const label = shortLabel(prompt);
+    setLayerStatus(statusKey, { phase: 'busy', action: 'generate', attempt: 1, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
+
+    try {
+      const { code, paramSchema, creditsRemaining } = await generateVerifiedAiEffect(
+        prompt,
+        layer.id,
+        (p) => setLayerStatus(statusKey, { phase: 'busy', action: 'generate', attempt: p.attempt, maxAttempts: p.maxAttempts, step: p.step, label }),
+        undefined,
+        'processor',
+      );
+      applyGenerated(prompt, code, paramSchema);
+      setDraft('');
+      setForceGenerate(false);
+      setLayerStatus(statusKey, null);
+      if (creditsRemaining !== null) applyCreditsBalance(creditsRemaining);
+    } catch (err) {
+      const message = err instanceof AiEffectGenerationExhaustedError
+        ? t('aiProcessorAllAttemptsFailed')
+        : err instanceof Error ? err.message : t('aiProcessorGenerateFailed');
+      setLayerStatus(statusKey, { phase: 'error', message, label });
+      refreshCredits();
+    }
+  };
+
+  const handleFix = async (userInstruction: string) => {
+    const label = shortLabel(userInstruction);
+    setLayerStatus(statusKey, { phase: 'busy', action: 'fix', attempt: 1, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
+
+    const groupId = crypto.randomUUID();
+    const prompt = currentPrompt || userInstruction;
+    let previousCode = currentSource;
+    let instruction = userInstruction;
+
+    try {
+      for (let attempt = 1; attempt <= MAX_VERIFY_ATTEMPTS; attempt++) {
+        setLayerStatus(statusKey, { phase: 'busy', action: 'fix', attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
+
+        let response: { id: string; code: string; paramSchema: ParamSchema; creditsRemaining: number | null };
+        try {
+          response = await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction, priorInstructions: fixHistory }, groupId, attempt, 'processor');
+        } catch (err) {
+          if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) continue;
+          throw err;
+        }
+        const { id: logId, code, paramSchema, creditsRemaining } = response;
+        if (creditsRemaining !== null) applyCreditsBalance(creditsRemaining);
+
+        setLayerStatus(statusKey, { phase: 'busy', action: 'fix', attempt, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'verifying', label });
+        const verified = await verifyAiProcessorCandidate(code, paramSchema, layer.id);
+        reportVerifyOutcome(logId, verified);
+        if (verified.ok) {
+          applyFixed(code, paramSchema, userInstruction);
+          setDraft('');
+          setLayerStatus(statusKey, null);
+          return;
+        }
+
+        previousCode = code;
+        instruction = `Previous attempt still didn't work: ${verified.reason}. Try again — original request: ${userInstruction}`;
+      }
+      setLayerStatus(statusKey, { phase: 'error', message: t('aiProcessorAllAttemptsFailed'), label });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : t('aiProcessorFixFailed');
+      setLayerStatus(statusKey, { phase: 'error', message, label });
+      refreshCredits();
+    }
+  };
+
+  const handleSend = () => {
+    const text = draft.trim();
+    if (!text || anyBusy || outOfCredits) return;
+    if (mode === 'generate') void handleGenerate(text);
+    else void handleFix(text);
+  };
+
+  return (
+    <SidebarSection title={t('aiProcessorSectionTitle')}>
+      {hasSource && (
+        <div className="ai-effect-current-prompt">
+          <span className="ai-effect-current-prompt-text" title={mode === 'fix' ? currentPrompt : undefined}>
+            {mode === 'fix' ? shortLabel(currentPrompt) : t('aiProcessorStartOverActive')}
+          </span>
+          <button
+            type="button"
+            className="btn-icon btn-icon-sm"
+            disabled={anyBusy}
+            title={mode === 'fix' ? t('aiProcessorStartOver') : t('aiProcessorStartOverCancel')}
+            onClick={() => {
+              if (mode === 'fix') { setForceGenerate(true); setDraft(currentPrompt); }
+              else { setForceGenerate(false); setDraft(''); }
+            }}
+          >
+            {mode === 'fix' ? <RotateCcw size={10} /> : <X size={10} />}
+          </button>
+        </div>
+      )}
+
+      <div className="ai-effect-chat-row">
+        <textarea
+          rows={2}
+          placeholder={mode === 'generate' ? t('aiProcessorPromptPlaceholder') : t('aiProcessorFixPlaceholder')}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+          }}
+          className="sb-textarea ai-effect-chat-input"
+          disabled={anyBusy}
+        />
+        <button
+          type="button"
+          className="btn-icon ai-effect-send-btn"
+          disabled={anyBusy || !draft.trim() || outOfCredits}
+          onClick={handleSend}
+          title={outOfCredits
+            ? t('aiEffectCreditsExhausted')
+            : `${mode === 'generate' ? t('aiEffectGenerate') : t('aiEffectFix')} — ${t('aiEffectSendCost')}`}
+        >
+          {anyBusy ? <Loader compact /> : <Send size={14} />}
+          {!anyBusy && <span className="ai-effect-send-cost">1</span>}
+        </button>
+      </div>
+      {outOfCredits && <div className="auth-error">{t('aiEffectCreditsExhausted')}</div>}
+      {error && <div className="auth-error">{error}</div>}
+    </SidebarSection>
+  );
+}

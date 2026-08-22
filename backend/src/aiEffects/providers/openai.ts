@@ -1,5 +1,4 @@
 import { getAiEffectsSettings } from '../settings.js';
-import { AI_EFFECT_SYSTEM_PROMPT } from '../systemPrompt.js';
 import type { GeneratedEffect, LlmProvider } from './types.js';
 import { fetchChatCompletionContent, moderateText, userContent, type ChatMessage } from '../../llm/openaiChat.js';
 
@@ -27,17 +26,18 @@ async function callChatCompletionsJson(messages: ChatMessage[]): Promise<Generat
 }
 
 class OpenAiProvider implements LlmProvider {
-  async generateEffectCode(prompt: string, imageDataUrl?: string): Promise<GeneratedEffect> {
+  async generateEffectCode(prompt: string, systemPrompt: string, imageDataUrl?: string): Promise<GeneratedEffect> {
     return callChatCompletionsJson([
-      { role: 'system', content: AI_EFFECT_SYSTEM_PROMPT },
+      { role: 'system', content: systemPrompt },
       { role: 'user', content: userContent(prompt, imageDataUrl) },
     ]);
   }
 
-  async refineEffectCode({ originalPrompt, previousCode, instruction, priorInstructions, imageDataUrl }: {
+  async refineEffectCode({ originalPrompt, previousCode, instruction, systemPrompt, priorInstructions, imageDataUrl }: {
     originalPrompt: string;
     previousCode: string;
     instruction: string;
+    systemPrompt: string;
     priorInstructions?: string[];
     imageDataUrl?: string;
   }): Promise<GeneratedEffect> {
@@ -57,7 +57,7 @@ class OpenAiProvider implements LlmProvider {
       ? `\n\nEarlier fixes already applied to reach this version, in order — keep satisfying these too unless the new request below conflicts with one of them: ${priorInstructions.map((p, i) => `${i + 1}) ${p}`).join(' ')}`
       : '';
     return callChatCompletionsJson([
-      { role: 'system', content: AI_EFFECT_SYSTEM_PROMPT },
+      { role: 'system', content: systemPrompt },
       { role: 'user', content: originalPrompt },
       { role: 'assistant', content: previousCode },
       {

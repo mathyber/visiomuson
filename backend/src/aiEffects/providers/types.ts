@@ -10,14 +10,17 @@ export interface GeneratedEffect {
 
 /** Swap point for the LLM backend used to generate effect code (OpenAI today, others later). */
 export interface LlmProvider {
-  /** `imageDataUrl` (a `data:image/...;base64,...` string), when given, is a reference image the
+  /** `systemPrompt` selects the generation target (AI_EFFECT_SYSTEM_PROMPT vs
+   * AI_PROCESSOR_SYSTEM_PROMPT — see routes.ts's `target` handling) — the rest of the pipeline
+   * (moderation, validation, sanitization) is identical for both, only the prompt text differs.
+   * `imageDataUrl` (a `data:image/...;base64,...` string), when given, is a reference image the
    * model should treat as visual inspiration for the effect — see systemPrompt.ts. */
-  generateEffectCode(prompt: string, imageDataUrl?: string): Promise<GeneratedEffect>;
+  generateEffectCode(prompt: string, systemPrompt: string, imageDataUrl?: string): Promise<GeneratedEffect>;
   /** Adjusts `previousCode` per `instruction`, with `originalPrompt` as conversational context
    * for what the effect was supposed to be in the first place. `priorInstructions` (earlier fix
    * requests already reflected in `previousCode`, oldest first) lets the model avoid quietly
    * undoing an earlier ask when satisfying a new, unrelated one — `previousCode` alone shows
    * *what* changed, not *why*, so a later fix has no way to know a prior constraint should still
    * hold unless it's told. `imageDataUrl` is a reference image for this fix request specifically. */
-  refineEffectCode(params: { originalPrompt: string; previousCode: string; instruction: string; priorInstructions?: string[]; imageDataUrl?: string }): Promise<GeneratedEffect>;
+  refineEffectCode(params: { originalPrompt: string; previousCode: string; instruction: string; systemPrompt: string; priorInstructions?: string[]; imageDataUrl?: string }): Promise<GeneratedEffect>;
 }

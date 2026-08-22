@@ -135,8 +135,13 @@ export type ModuleDefinition =
  * since there's no per-layer buffer to fade at that scope. Unlike `blendMode` (still a fixed step
  * outside this chain — see `PostFxProcessor.ts`'s doc comment for why), opacity only scales this
  * layer's own buffer, so it can be a normal reorderable/bypassable step like the rest.
+ *
+ * `aiCustom` (LLM-generated post-processing, see `processors/AiCustomProcessor.ts`) is layer-only
+ * for v1 — no `ProjectModuleChainList.tsx`/global-scene support yet, same exclusion reasoning as
+ * `opacity` doesn't apply here (there's no technical blocker, just not built for the project-level
+ * chain yet).
  */
-export const LAYER_PROCESSOR_TYPES = ['crop', 'pulse', 'warp', 'transform', 'layerMotion', 'postFx', 'opacity'] as const;
+export const LAYER_PROCESSOR_TYPES = ['crop', 'pulse', 'warp', 'transform', 'layerMotion', 'postFx', 'opacity', 'aiCustom'] as const;
 export type LayerProcessorType = typeof LAYER_PROCESSOR_TYPES[number];
 
 export interface LayerProcessorInstance {

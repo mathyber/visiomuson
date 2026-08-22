@@ -416,15 +416,17 @@ export const api = {
     },
   },
   aiEffects: {
-    generate: (prompt: string, groupId: string, attemptNumber: number, imageDataUrl?: string) =>
+    /** `target`: 'effect' (default, omit for the classic AI-effect generator) or 'processor' (the
+     * 'aiCustom' post-processing chain step) — see backend routes.ts's resolveGenerationTarget(). */
+    generate: (prompt: string, groupId: string, attemptNumber: number, imageDataUrl?: string, target?: 'effect' | 'processor') =>
       request<{ id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec; creditsRemaining: number | null }>('/api/ai-effects/generate', {
         method: 'POST',
-        body: JSON.stringify({ prompt, groupId, attemptNumber, imageDataUrl }),
+        body: JSON.stringify({ prompt, groupId, attemptNumber, imageDataUrl, target }),
       }),
-    refine: (params: { originalPrompt: string; previousCode: string; instruction: string; priorInstructions?: string[]; imageDataUrl?: string }, groupId: string, attemptNumber: number) =>
+    refine: (params: { originalPrompt: string; previousCode: string; instruction: string; priorInstructions?: string[]; imageDataUrl?: string }, groupId: string, attemptNumber: number, target?: 'effect' | 'processor') =>
       request<{ id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec; creditsRemaining: number | null }>('/api/ai-effects/refine', {
         method: 'POST',
-        body: JSON.stringify({ ...params, groupId, attemptNumber }),
+        body: JSON.stringify({ ...params, groupId, attemptNumber, target }),
       }),
     /** Current daily credit balance — see AiCreditStatus's doc comment. */
     credits: () => request<AiCreditStatus>('/api/ai-effects/credits'),
@@ -752,6 +754,21 @@ export interface Layer {
    * field rather than folded into `Layer.modules[]` — see `modules`'s own doc comment below.
    */
   processors?: LayerProcessorInstance[];
+  /**
+   * The 'aiCustom' processor step's own state — mirrors the generator-side `aiSource`/`aiPrompt`/
+   * `aiParamSchema`/`aiFont`/`aiFixHistory` convention on `effectParams` (see below), but kept as
+   * its own top-level field rather than folded into `effectParams`: a processor step isn't the
+   * layer's generator, and `effectParams` is specifically the resolved-params bag for whatever
+   * `effect` the layer is currently drawing with. `aiProcessorParams` holds the LLM-declared
+   * tunable knobs (`aiProcessorParamSchema`'s keys) — the processor equivalent of `effectParams`
+   * itself, since processors have no generic per-instance params bag (see `processors` above).
+   */
+  aiProcessorSource?: string;
+  aiProcessorPrompt?: string;
+  aiProcessorParamSchema?: Record<string, unknown>;
+  aiProcessorParams?: Record<string, unknown>;
+  aiProcessorFont?: string;
+  aiProcessorFixHistory?: string[];
   visible?: boolean;
   // Effect fields
   crossingSources?: number[];
