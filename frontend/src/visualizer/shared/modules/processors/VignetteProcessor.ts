@@ -22,7 +22,7 @@ export class VignetteProcessor extends ProcessorModule {
 
     const cx = width / 2, cy = height / 2;
     const outerR = Math.hypot(cx, cy);
-    const innerR = outerR * (1 - intensity * 0.6);
+    const innerR = outerR * (1 - intensity * 0.88);
     const gradient = output.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
     gradient.addColorStop(0, 'rgba(0,0,0,0)');
     gradient.addColorStop(1, `rgba(0,0,0,${intensity})`);
