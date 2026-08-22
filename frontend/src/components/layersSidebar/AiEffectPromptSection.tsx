@@ -13,6 +13,7 @@ import { EFFECT_CATEGORY_LABELS, EFFECT_CATEGORY_ORDER, resolvePaletteColors, ty
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
 import { getPalette } from '../../visualizer/palettes.js';
 import { captureAiEffectThumbnail } from './captureAiEffectThumbnail.js';
+import PromptHistoryModal from './PromptHistoryModal.js';
 import { useAiGenerationStatus } from '../AiGenerationStatusContext.js';
 import { useAiCredits } from '../AiCreditsContext.js';
 import { verifyAiEffectCandidate } from './aiEffectVerify.js';
@@ -134,7 +135,15 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
   const fixHistory = Array.isArray(layer.effectParams?.aiFixHistory)
     ? (layer.effectParams.aiFixHistory as unknown[]).filter((v): v is string => typeof v === 'string')
     : [];
+  const promptHadImage = layer.effectParams?.aiPromptHadImage === true;
+  // Index-aligned with fixHistory — see Layer.aiProcessorFixHadImage's doc comment (client.ts) for
+  // why this is a separate parallel array. Never longer than fixHistory in practice (both only
+  // ever get appended to together, see applyFixed), but sliced to match defensively regardless.
+  const fixHadImage = (Array.isArray(layer.effectParams?.aiFixHadImage)
+    ? (layer.effectParams.aiFixHadImage as unknown[]).filter((v): v is boolean => typeof v === 'boolean')
+    : []).slice(0, fixHistory.length);
   const [draft, setDraft] = useState('');
+  const [historyOpen, setHistoryOpen] = useState(false);
   // One-off reference image for the next message only — not persisted onto the layer like
   // aiPrompt/aiSource/aiFixHistory, and cleared once that message is sent.
   const [attachedImage, setAttachedImage] = useState<{ dataUrl: string; name: string } | null>(null);
@@ -184,7 +193,7 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
     return () => window.clearInterval(id);
   }, [hasSource, getRuntimeIssue]);
 
-  const applyGenerated = (prompt: string, code: string, paramSchema: ParamSchema, palette?: PaletteSpec) => {
+  const applyGenerated = (prompt: string, code: string, paramSchema: ParamSchema, hadImage: boolean, palette?: PaletteSpec) => {
     onChange({
       ...layer.effectParams,
       aiSource: code,
@@ -193,6 +202,8 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
       // A fresh generate discards the old effect entirely — any fix history belongs to that old
       // code, not this new one, and would otherwise carry over via the ...layer.effectParams spread.
       aiFixHistory: undefined,
+      aiFixHadImage: undefined,
+      aiPromptHadImage: hadImage,
       aiSuggestedPalette: palette,
       ...valuesFromSchema(paramSchema),
     });
@@ -202,12 +213,13 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
     if (palette) onApplyDefaultPalette?.(palette);
   };
 
-  const applyFixed = (code: string, paramSchema: ParamSchema, appliedInstruction: string, palette?: PaletteSpec) => {
+  const applyFixed = (code: string, paramSchema: ParamSchema, appliedInstruction: string, hadImage: boolean, palette?: PaletteSpec) => {
     onChange({
       ...layer.effectParams,
       aiSource: code,
       aiParamSchema: paramSchema,
       aiFixHistory: [...fixHistory, appliedInstruction],
+      aiFixHadImage: [...fixHadImage, hadImage],
       // A fix that didn't repeat a palette suggestion doesn't mean "no opinion anymore" — keep
       // whatever was last suggested so "save to library" still carries it.
       aiSuggestedPalette: palette ?? layer.effectParams?.aiSuggestedPalette,
@@ -263,7 +275,7 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
         (p) => setLayerStatus(layer.id, { phase: 'busy', action: 'generate', attempt: p.attempt, maxAttempts: p.maxAttempts, step: p.step, label }),
         imageDataUrl,
       );
-      applyGenerated(prompt, code, paramSchema, palette);
+      applyGenerated(prompt, code, paramSchema, Boolean(imageDataUrl), palette);
       setDraft('');
       setAttachedImage(null);
       setForceGenerate(false);
@@ -311,7 +323,7 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
           // Record the user's own original ask, not `instruction` — which may have been rewritten
           // into a retry-recovery message ("Previous attempt still didn't work...") by now if this
           // took more than one attempt. Future fixes should see what was actually requested.
-          applyFixed(code, paramSchema, userInstruction, palette);
+          applyFixed(code, paramSchema, userInstruction, Boolean(imageDataUrl), palette);
           setDraft('');
           setAttachedImage(null);
           setLayerStatus(layer.id, null);
@@ -390,7 +402,12 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
     <SidebarSection title={t('aiEffectSectionTitle')}>
       {hasSource && (
         <div className="ai-effect-current-prompt">
-          <span className="ai-effect-current-prompt-text" title={mode === 'fix' ? currentPrompt : undefined}>
+          <span
+            className="ai-effect-current-prompt-text"
+            title={t('aiPromptHistoryOpenTitle')}
+            style={{ cursor: 'pointer' }}
+            onClick={() => setHistoryOpen(true)}
+          >
             {mode === 'fix' ? shortLabel(currentPrompt) : t('aiEffectStartOverActive')}
           </span>
           {mode === 'fix' && (
@@ -517,6 +534,16 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
             {saving ? <Loader compact /> : t('aiEffectSaveConfirm')}
           </button>
         </Modal>
+      )}
+
+      {historyOpen && (
+        <PromptHistoryModal
+          prompt={currentPrompt}
+          promptHadImage={promptHadImage}
+          fixHistory={fixHistory}
+          fixHadImage={fixHadImage}
+          onClose={() => setHistoryOpen(false)}
+        />
       )}
     </SidebarSection>
   );

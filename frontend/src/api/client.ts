@@ -769,6 +769,12 @@ export interface Layer {
   aiProcessorParams?: Record<string, unknown>;
   aiProcessorFont?: string;
   aiProcessorFixHistory?: string[];
+  /** Whether a reference image was attached to the original generate / each fix in
+   * `aiProcessorFixHistory` (index-aligned, never reordered/spliced independently of it) — the
+   * image itself is never stored (see PromptHistoryModal.tsx), only this fact, so the history
+   * modal can say "an image was attached here" without keeping the image around. */
+  aiProcessorPromptHadImage?: boolean;
+  aiProcessorFixHadImage?: boolean[];
   visible?: boolean;
   // Effect fields
   crossingSources?: number[];

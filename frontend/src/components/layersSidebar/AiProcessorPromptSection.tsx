@@ -19,6 +19,7 @@ import {
   reportVerifyOutcome,
 } from './aiEffectGenerate.js';
 import { MAX_ATTACHED_IMAGE_SOURCE_BYTES, resizeImageForPrompt } from './promptImageAttach.js';
+import PromptHistoryModal from './PromptHistoryModal.js';
 
 /** Resolves each schema param's current value: kept from `existing` if that key was already set
  * (a "fix" that keeps a param preserves the user's tuning), otherwise the schema's default —
@@ -66,7 +67,11 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
   const currentSource = layer.aiProcessorSource ?? '';
   const hasSource = currentSource.length > 0;
   const fixHistory = layer.aiProcessorFixHistory ?? [];
+  const promptHadImage = layer.aiProcessorPromptHadImage === true;
+  // Index-aligned with fixHistory — see client.ts's Layer.aiProcessorFixHadImage doc comment.
+  const fixHadImage = (layer.aiProcessorFixHadImage ?? []).slice(0, fixHistory.length);
   const [draft, setDraft] = useState('');
+  const [historyOpen, setHistoryOpen] = useState(false);
   // One-off reference image for the next message only — not persisted onto the layer, cleared
   // once that message is sent. Same pattern as AiEffectPromptSection.tsx's own attach state.
   const [attachedImage, setAttachedImage] = useState<{ dataUrl: string; name: string } | null>(null);
@@ -84,21 +89,24 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
   const outOfCredits = creditStatus !== null && !creditStatus.unlimited
     && (creditStatus.balance ?? 0) <= 0 && (creditStatus.bonusBalance ?? 0) <= 0;
 
-  const applyGenerated = (prompt: string, code: string, paramSchema: ParamSchema) => {
+  const applyGenerated = (prompt: string, code: string, paramSchema: ParamSchema, hadImage: boolean) => {
     onChange({
       aiProcessorSource: code,
       aiProcessorPrompt: prompt,
       aiProcessorParamSchema: paramSchema,
       aiProcessorFixHistory: undefined,
+      aiProcessorFixHadImage: undefined,
+      aiProcessorPromptHadImage: hadImage,
       aiProcessorParams: valuesFromSchema(paramSchema),
     });
   };
 
-  const applyFixed = (code: string, paramSchema: ParamSchema, appliedInstruction: string) => {
+  const applyFixed = (code: string, paramSchema: ParamSchema, appliedInstruction: string, hadImage: boolean) => {
     onChange({
       aiProcessorSource: code,
       aiProcessorParamSchema: paramSchema,
       aiProcessorFixHistory: [...fixHistory, appliedInstruction],
+      aiProcessorFixHadImage: [...fixHadImage, hadImage],
       aiProcessorParams: valuesFromSchema(paramSchema, layer.aiProcessorParams),
     });
   };
@@ -116,7 +124,7 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
         imageDataUrl,
         'processor',
       );
-      applyGenerated(prompt, code, paramSchema);
+      applyGenerated(prompt, code, paramSchema, Boolean(imageDataUrl));
       setDraft('');
       setAttachedImage(null);
       setForceGenerate(false);
@@ -159,7 +167,7 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
         const verified = await verifyAiProcessorCandidate(code, paramSchema, layer.id);
         reportVerifyOutcome(logId, verified);
         if (verified.ok) {
-          applyFixed(code, paramSchema, userInstruction);
+          applyFixed(code, paramSchema, userInstruction, Boolean(imageDataUrl));
           setDraft('');
           setAttachedImage(null);
           setLayerStatus(statusKey, null);
@@ -223,7 +231,12 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
     <SidebarSection title={t('aiProcessorSectionTitle')}>
       {hasSource && (
         <div className="ai-effect-current-prompt">
-          <span className="ai-effect-current-prompt-text" title={mode === 'fix' ? currentPrompt : undefined}>
+          <span
+            className="ai-effect-current-prompt-text"
+            title={t('aiPromptHistoryOpenTitle')}
+            style={{ cursor: 'pointer' }}
+            onClick={() => setHistoryOpen(true)}
+          >
             {mode === 'fix' ? shortLabel(currentPrompt) : t('aiProcessorStartOverActive')}
           </span>
           <button
@@ -291,6 +304,16 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
       {outOfCredits && <div className="auth-error">{t('aiEffectCreditsExhausted')}</div>}
       {attachError && <div className="auth-error">{attachError}</div>}
       {error && <div className="auth-error">{error}</div>}
+
+      {historyOpen && (
+        <PromptHistoryModal
+          prompt={currentPrompt}
+          promptHadImage={promptHadImage}
+          fixHistory={fixHistory}
+          fixHadImage={fixHadImage}
+          onClose={() => setHistoryOpen(false)}
+        />
+      )}
     </SidebarSection>
   );
 }

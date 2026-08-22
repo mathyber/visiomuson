@@ -36,6 +36,7 @@ const RESERVED_KEYS = new Set([
   // Internal bookkeeping keys this feature itself uses on the layer.
   'aisource', 'aiprompt', 'aiparamschema', 'aifont', 'aifixhistory', 'aisuggestedpalette',
   'aisavedeffectid', 'aisavedeffectname', 'aiglobaleffectid', 'aiglobaleffectname',
+  'aiprompthadimage', 'aifixhadimage',
   // Reserved for the AI processor target (AI_PROCESSOR_SYSTEM_PROMPT) — params.input is always
   // the layer's own already-rendered pixels, never a user-declared knob.
   'input',
