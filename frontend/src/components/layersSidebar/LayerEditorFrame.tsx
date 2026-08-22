@@ -47,6 +47,11 @@ export interface LayerCommonProps {
   effectLayerPreviewData: EffectLayerPreviewData;
   spectrumStylePreviewData: SpectrumStylePreviewData;
   threeDEffectPreviewData: ThreeDEffectPreviewData;
+  /** For the 'aiCustom' processor step's `type: "image"` params (ModuleChainList.tsx via
+   * AiProcessorPromptSection.tsx's AiProcessorParamsSection) — same generic "get a real,
+   * persisted URL for this file" callback AiEffectLayerPanel.tsx already uses for AI-effect image
+   * params, reused as-is (App.tsx's handleAiEffectImageUpload has no effect-specific logic in it). */
+  onUploadImage?: (file: File) => Promise<string>;
 }
 
 interface Props {

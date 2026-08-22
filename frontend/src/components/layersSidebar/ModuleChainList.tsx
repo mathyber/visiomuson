@@ -14,7 +14,8 @@ import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import { useClickOutside } from '../../hooks/useClickOutside.js';
 import LabeledToggle from '../LabeledToggle.js';
 import { FieldSlider } from '../FieldSlider.js';
-import AiProcessorPromptSection, { AiProcessorParamsSection } from './AiProcessorPromptSection.js';
+import AiProcessorPromptSection, { AiProcessorFontSection, AiProcessorParamsSection } from './AiProcessorPromptSection.js';
+import { aiSourceUsesFont } from '@shared/effects/aiSandbox/hostCtxBridge.js';
 import { useAuth } from '../../auth/AuthContext.js';
 
 type LayerPatch = Omit<Partial<Layer>, 'transform'> & { transform?: Partial<EffectTransform> };
@@ -23,6 +24,9 @@ type OnLayerChange = (id: string, patch: LayerPatch) => void;
 interface Props {
   activeLayer: Layer;
   onLayerChange: OnLayerChange;
+  /** For the 'aiCustom' processor step's `type: "image"` params — see LayerEditorFrame.tsx's
+   * LayerCommonProps doc comment. */
+  onUploadImage?: (file: File) => Promise<string>;
 }
 
 const PROCESSOR_ICONS: Record<LayerProcessorType, ComponentType<{ size?: number }>> = {
@@ -67,7 +71,7 @@ const MENU_EDGE_MARGIN = 12;
  * position in the underlying array is irrelevant (nothing reads it) and always gets appended
  * after the reordered enabled entries on persist.
  */
-export default function ModuleChainList({ activeLayer, onLayerChange }: Props) {
+export default function ModuleChainList({ activeLayer, onLayerChange, onUploadImage }: Props) {
   const { t } = useT();
   const { user } = useAuth();
   // 'aiCustom' is new/unreviewed — gated behind the same "Experimental features" flag as the
@@ -261,7 +265,7 @@ export default function ModuleChainList({ activeLayer, onLayerChange }: Props) {
           />
           {expandedType === inst.type && (
             <div className="module-chain-slot-body">
-              <StepBody type={inst.type} activeLayer={activeLayer} onLayerChange={onLayerChange} />
+              <StepBody type={inst.type} activeLayer={activeLayer} onLayerChange={onLayerChange} onUploadImage={onUploadImage} />
             </div>
           )}
         </div>
@@ -346,10 +350,11 @@ function ModuleChainSlotHeader({
   );
 }
 
-function StepBody({ type, activeLayer, onLayerChange }: {
+function StepBody({ type, activeLayer, onLayerChange, onUploadImage }: {
   type: LayerProcessorType;
   activeLayer: Layer;
   onLayerChange: OnLayerChange;
+  onUploadImage?: (file: File) => Promise<string>;
 }) {
   switch (type) {
     case 'crop':
@@ -399,9 +404,16 @@ function StepBody({ type, activeLayer, onLayerChange }: {
             layer={activeLayer}
             onChange={(patch) => onLayerChange(activeLayer.id, patch)}
           />
+          {aiSourceUsesFont(activeLayer.aiProcessorSource ?? '') && (
+            <AiProcessorFontSection
+              layer={activeLayer}
+              onChange={(patch) => onLayerChange(activeLayer.id, patch)}
+            />
+          )}
           <AiProcessorParamsSection
             layer={activeLayer}
             onChange={(patch) => onLayerChange(activeLayer.id, patch)}
+            onUploadImage={onUploadImage}
           />
         </>
       );

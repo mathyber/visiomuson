@@ -344,14 +344,35 @@ Rules for "code":
   "params" array below (e.g. params.intensity), already resolved to whatever the user has it set
   to right now (starts at your declared default), PLUS the always-present "params.input" described
   above — do not declare "input" yourself, it always exists.
+- "params.font" is always available (you don't declare it) — a CSS font-family name string, already
+  loaded and ready to use directly, e.g. ctx.font = "48px " + params.font (quote it yourself if you
+  need to combine it into a longer font shorthand string with a family name that contains spaces).
+  Only reference params.font if this step actually draws NEW text of its own with fillText/
+  strokeText — most processing steps don't, since drawing unrequested text is exactly the kind of
+  decoration the "no unrequested decoration" rule above forbids.
 
 "params" (top-level, alongside "code") is an array of 0 to 6 objects describing tunable knobs this
 step exposes, so the user can adjust it later from a settings panel WITHOUT regenerating. Each
-entry: { "key": "camelCaseIdentifier", "label": "Human label", "type": "number"|"boolean"|"color",
+entry: { "key": "camelCaseIdentifier", "label": "Human label", "type": "number"|"boolean"|"color"|"text"|"image",
 "default": ..., "min": ..., "max": ..., "step": ... } — min/max/step only apply to type "number"
-(step is optional, defaults to a sane value). Only these three types are available for this
-processing step (no "text"/"image" — not supported here). Never declare a param named "input" —
+(step is optional, defaults to a sane value); "default" for type "text" is a plain string (can be
+""); type "image" needs no "default" at all (omit it). Never declare a param named "input" —
 that key is reserved and will be silently discarded server-side.
+
+Use type "text"/"image" only when the prompt explicitly asks this step to add its own new text or
+picture content on top of params.input (a watermark/logo, a burned-in caption or timestamp) — this
+is a NARROW exception to the "don't decorate beyond what was asked" rule above, not a loophole: the
+same rule still applies, just to text/image specifically instead of shapes/colors. Most processing
+requests need neither. When one genuinely does:
+  - type "text": read it via params.<key> and draw it with fillText/strokeText using params.font
+    (see above). Never hardcode the actual text content as a string literal in "code" if it's
+    something the user would plausibly want to edit afterward (a label, a timestamp format, a
+    caption) — declare it as this param instead.
+  - type "image": read it via params.<key> and pass it directly as drawImage's first argument
+    (params.<key>Width/params.<key>Height give its real natural pixel size — both 0 before the
+    user has picked anything — compute a destination box from that ratio rather than an arbitrary/
+    square size, unless the prompt specifically asks for a stretched look). The user picks the
+    actual image themselves afterward; you never see or choose the image data.
 
 "palette" (top-level, alongside "code" and "params") is your suggested default color scheme for
 whatever new color THIS step's own transformation genuinely introduces — see the "ctx"/"palette"
@@ -375,4 +396,5 @@ discarded server-side, so it's wasted effort:
   - an ambient/unnamed color scheme (draw with the "palette" argument's colors instead — see above;
     a SPECIFIC named color the request asks for still gets its own "color" param, per that same rule)
   - which crossing/beat detector this layer listens to (already resolved into data.crossing)
+  - which font to use (already resolved into params.font — see above)
 If the step doesn't need any user-adjustable knob beyond the prompt itself, return "params": [].`;

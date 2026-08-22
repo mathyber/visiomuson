@@ -3,6 +3,7 @@ import { RotateCcw, Send, X } from 'lucide-react';
 import SidebarSection from '../SidebarSection.js';
 import Loader from '../Loader.js';
 import SchemaParamsPanel from '../SchemaParamsPanel.js';
+import { FontSelect } from './TextStyleControls.js';
 import { useT } from '../../i18n/index.js';
 import { api } from '../../api/client.js';
 import type { Layer } from '../../api/client.js';
@@ -224,6 +225,27 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
 }
 
 /**
+ * Font picker for the processor step's own generated text (`layer.aiProcessorFont`) — same
+ * mechanism as `LayerDynamicSections.tsx`'s `EffectFontSection`, just reading/writing
+ * `aiProcessorFont` directly (a dedicated top-level field, unlike the effect's `aiFont` which
+ * lives inside `effectParams`) rather than a nested spread. Rendered only when
+ * `aiSourceUsesFont(layer.aiProcessorSource)` is true (ModuleChainList.tsx's call site) — the
+ * same source-text sniff `EffectFontSection`'s caller uses, since `params.font` is the identical
+ * reserved key in both `draw()` and `process()` sandboxes (`AiSandboxRunner`'s shared surface).
+ */
+export function AiProcessorFontSection({ layer, onChange }: Props) {
+  const { t } = useT();
+  return (
+    <SidebarSection title={t('aiEffectFontSectionTitle')}>
+      <FontSelect
+        value={layer.aiProcessorFont ?? 'Roboto'}
+        onChange={(font) => onChange({ aiProcessorFont: font })}
+      />
+    </SidebarSection>
+  );
+}
+
+/**
  * Tunable knobs the generated `process()` declared (`layer.aiProcessorParamSchema`, e.g. a
  * "color" param for an explicitly-requested color, or an intensity slider) — the processor-step
  * equivalent of `LayerDynamicSections.tsx`'s `EffectParamsSection`. Rendered as a sibling section
@@ -234,7 +256,12 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
  * drop them), `aiProcessorParams` holds ONLY these schema values, nothing else, so
  * `SchemaParamsPanel`'s own schema-key pruning is already exactly the right `onChange` payload.
  */
-export function AiProcessorParamsSection({ layer, onChange }: Props) {
+interface ParamsSectionProps extends Props {
+  /** For `type: "image"` params — see LayerEditorFrame.tsx's LayerCommonProps doc comment. */
+  onUploadImage?: (file: File) => Promise<string>;
+}
+
+export function AiProcessorParamsSection({ layer, onChange, onUploadImage }: ParamsSectionProps) {
   const { t } = useT();
   const schema = layer.aiProcessorParamSchema as ParamSchema | undefined;
   if (!schema || Object.keys(schema).length === 0) return null;
@@ -248,6 +275,7 @@ export function AiProcessorParamsSection({ layer, onChange }: Props) {
       current={current}
       onChange={(params) => onChange({ aiProcessorParams: params })}
       resetTitle={t('resetTransform')}
+      onUploadImage={onUploadImage}
     />
   );
 }

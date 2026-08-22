@@ -50,22 +50,14 @@ function sanitizeLabel(raw: unknown, fallbackKey: string): { en: string; ru: str
   return { en: text, ru: text };
 }
 
-const ALL_PARAM_TYPES = new Set(['number', 'boolean', 'color', 'text', 'image']);
-// The AI processor target (AI_PROCESSOR_SYSTEM_PROMPT) intentionally offers a narrower surface
-// than AI effects — no text/image for now (v1 scope; text would additionally need font support,
-// image would need its own UI wiring for a processing-step context — neither exists yet). Prompt
-// wording already steers the model away from these, but the model can still hallucinate one, so
-// this is the real enforcement point, same "prompt says it, code enforces it" split as
-// validateGeneratedCode.ts's FORBIDDEN_IDENTIFIERS.
-export const PROCESSOR_PARAM_TYPES = new Set(['number', 'boolean', 'color']);
-
 /**
  * Best-effort filter, never throws: entries that don't validate are silently dropped rather than
  * failing the whole generation over a schema hiccup (the code is the primary value; params are a
- * bonus). Reserved-key collisions are dropped for the same reason — see RESERVED_KEYS.
- * `allowedTypes` narrows which `type`s are accepted at all — see PROCESSOR_PARAM_TYPES above.
+ * bonus). Reserved-key collisions are dropped for the same reason — see RESERVED_KEYS. Same
+ * ParamDefOut shape (and therefore same allowed types) for both AI effects and the AI processor
+ * target — both prompts (systemPrompt.ts) offer number/boolean/color/text/image identically.
  */
-export function sanitizeParamSchema(raw: unknown, allowedTypes: ReadonlySet<string> = ALL_PARAM_TYPES): ParamSchemaOut {
+export function sanitizeParamSchema(raw: unknown): ParamSchemaOut {
   if (!Array.isArray(raw)) return {};
 
   const out: ParamSchemaOut = {};
@@ -79,7 +71,6 @@ export function sanitizeParamSchema(raw: unknown, allowedTypes: ReadonlySet<stri
     if (typeof key !== 'string' || key.length > MAX_KEY_LENGTH || !KEY_RE.test(key)) continue;
     if (RESERVED_KEYS.has(key.toLowerCase())) continue;
     if (seenKeys.has(key.toLowerCase())) continue;
-    if (typeof entry.type !== 'string' || !allowedTypes.has(entry.type)) continue;
 
     const label = sanitizeLabel(entry.label, key);
 

@@ -25,6 +25,9 @@ interface Props {
   globalSmoothing: number;
   crossingDetectors: CrossingConfig[];
   onLayerChange: (id: string, patch: LayerPatch) => void;
+  /** For the 'aiCustom' processor step's `type: "image"` params — see LayerEditorFrame.tsx's
+   * LayerCommonProps doc comment. */
+  onUploadImage?: (file: File) => Promise<string>;
 }
 
 export default function LayerCommonSections({
@@ -33,6 +36,7 @@ export default function LayerCommonSections({
   globalSmoothing,
   crossingDetectors,
   onLayerChange,
+  onUploadImage,
 }: Props) {
   const { t } = useT();
   const generatorType = resolveGeneratorType(activeLayer);
@@ -124,7 +128,7 @@ export default function LayerCommonSections({
         })}
       />
 
-      <ModuleChainList activeLayer={activeLayer} onLayerChange={onLayerChange} />
+      <ModuleChainList activeLayer={activeLayer} onLayerChange={onLayerChange} onUploadImage={onUploadImage} />
     </>
   );
 }

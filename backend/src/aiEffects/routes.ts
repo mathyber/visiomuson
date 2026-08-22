@@ -15,7 +15,7 @@ import { consumeCredit, getCreditStatus } from './credits.js';
 import { openAiProvider, moderateEffectPrompt } from './providers/openai.js';
 import { AI_EFFECT_SYSTEM_PROMPT, AI_PROCESSOR_SYSTEM_PROMPT } from './systemPrompt.js';
 import { validateGeneratedCode } from './validateGeneratedCode.js';
-import { sanitizeParamSchema, PROCESSOR_PARAM_TYPES, type ParamSchemaOut } from './sanitizeParamSchema.js';
+import { sanitizeParamSchema, type ParamSchemaOut } from './sanitizeParamSchema.js';
 import { sanitizePalette } from './sanitizePalette.js';
 import {
   countGenerationsInGroup,
@@ -144,9 +144,7 @@ async function moderateGenerateValidate(
     return { ok: false, status: 422, error: 'Generated effect failed validation. Try rephrasing your prompt.', reason: 'validation_rejected' };
   }
 
-  // Processor-generated params are restricted to number/boolean/color (v1 scope — no text/image
-  // yet, see PROCESSOR_PARAM_TYPES's doc comment); effects keep the full type set.
-  const paramSchema = sanitizeParamSchema(generated.rawParams, fnName === 'process' ? PROCESSOR_PARAM_TYPES : undefined);
+  const paramSchema = sanitizeParamSchema(generated.rawParams);
   const palette = sanitizePalette(generated.rawPalette);
   log.info({ userId, paramCount: Object.keys(paramSchema).length }, '[ai-effects] Generated effect accepted');
   const id = recordGeneration({ userId, ...ctx, code, paramSchema, outcome: 'ok' });

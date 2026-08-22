@@ -214,6 +214,7 @@ function LayersSidebar({
     effectLayerPreviewData,
     spectrumStylePreviewData,
     threeDEffectPreviewData,
+    onUploadImage: onUploadAiEffectImage,
   } : null;
 
   return (
