@@ -1722,7 +1722,7 @@ const processingGuideCopy = {
             ],
           },
           'Order matters: each step works on the result of the step before it, so the same steps in a different order can produce a different result. For example, cropping before a 3D Warp trims a straight rectangle and then tilts it, while cropping after the Warp trims the already-tilted shape along straight screen-space edges. If you use both a manual Transform and an active Motion step, the result also depends on which one runs first - a manual offset can either stay fixed while Motion rotates the rest of the picture around it, or move together with the rotation, depending on order.',
-          'Six step types are shared between the two scopes: {layerCrop}, {imagePulse}, {layerWarp}, {layerTransform}, {layerMotion}, and {layerPostFx}. A seventh type, {opacity}, is available only inside individual layers (see below).',
+          'Six step types are shared between the two scopes: {layerCrop}, {imagePulse}, {layerWarp}, {layerTransform}, {layerMotion}, and {layerPostFx}. A seventh type, {opacity}, is available only inside individual layers (see below). An eighth kind - the AI/plugin processor slot - is repeatable: add as many as you want, at either scope (see below).',
         ],
       },
       {
@@ -1845,6 +1845,15 @@ const processingGuideCopy = {
           },
         ],
       },
+      {
+        title: 'AI processing & Other',
+        body: [
+          'Unlike the other step types, this one can be added as many times as you want.',
+          '{moduleChainAddAiProcessor} creates a new processing step from your text description.',
+          '{moduleChainOther} opens ready-made options, as well as anything you\'ve saved before.',
+          'A generated AI processing step can be saved for reuse in other projects and layers. Each added step can be turned off without deleting it, the same eye toggle a layer has.',
+        ],
+      },
     ],
   },
   ru: {
@@ -1862,7 +1871,7 @@ const processingGuideCopy = {
             ],
           },
           'Порядок имеет значение: каждый шаг работает с результатом предыдущего, поэтому одни и те же шаги в разном порядке могут дать разный результат. Например, обрезка перед 3D-деформацией срезает прямой прямоугольник, а затем наклоняет его, а обрезка после деформации срезает уже наклоненную форму по прямым краям экрана. Если одновременно использовать ручной Трансформ и активное Движение, результат тоже зависит от их порядка - ручное смещение может либо оставаться на месте, пока Движение вращает остальную картинку вокруг него, либо двигаться вместе с вращением.',
-          'Шесть типов шагов общие для обоих уровней: {layerCrop}, {imagePulse}, {layerWarp}, {layerTransform}, {layerMotion} и {layerPostFx}. Седьмой тип, {opacity}, доступен только внутри отдельных слоев (см. ниже).',
+          'Шесть типов шагов общие для обоих уровней: {layerCrop}, {imagePulse}, {layerWarp}, {layerTransform}, {layerMotion} и {layerPostFx}. Седьмой тип, {opacity}, доступен только внутри отдельных слоев (см. ниже). Восьмой - слот ИИ/плагин-обработки - повторяемый: можно добавить сколько угодно таких шагов на любом уровне (см. ниже).',
         ],
       },
       {
@@ -1983,6 +1992,15 @@ const processingGuideCopy = {
               }),
             ],
           },
+        ],
+      },
+      {
+        title: 'ИИ-обработка и Прочее',
+        body: [
+          'В отличие от остальных типов шагов, этот можно добавлять сколько угодно раз.',
+          '{moduleChainAddAiProcessor} создаёт новую обработку по вашему текстовому описанию.',
+          '{moduleChainOther} открывает готовые варианты, а также то, что вы сохраняли раньше.',
+          'Созданную ИИ-обработку можно сохранить для использования в других проектах и слоях. Каждый добавленный шаг можно временно отключить, не удаляя - тем же переключателем-глазом, что и у слоя.',
         ],
       },
     ],
