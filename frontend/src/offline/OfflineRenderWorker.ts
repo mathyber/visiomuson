@@ -760,7 +760,9 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
           // Image/text/shape/subtitles layers have no palette concept of their own
           // (resolveLayerPaletteColors returns [] for them) — fall back to the project-wide color
           // list instead of a hardcoded default, same as the project-level step below. Palette/
-          // crossingSources are only meaningful for the 'aiCustom' kind (built-ins ignore them).
+          // crossingSources are read by 'aiCustom' and by several built-ins too (NeonEdge's glow
+          // tint, ChromaticAberration/ZoomBlast/Strobe's reactivity) — passed unconditionally to
+          // every plugin instance since resolvePluginProcessorInstance has no per-kind branching.
           const ownColors = resolveLayerPaletteColors(layer);
           const aiPalette = ownColors.length > 0 ? ownColors
             : projectColorsFallback.length > 0 ? projectColorsFallback

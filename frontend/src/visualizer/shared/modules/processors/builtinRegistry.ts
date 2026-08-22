@@ -3,6 +3,18 @@ import type { ParamSchema, L10n } from '../../effects/definitions.js';
 import { GlitchProcessor } from './GlitchProcessor.js';
 import { VhsProcessor } from './VhsProcessor.js';
 import { VignetteProcessor } from './VignetteProcessor.js';
+import { ChromaticAberrationProcessor } from './ChromaticAberrationProcessor.js';
+import { PixelateProcessor } from './PixelateProcessor.js';
+import { CrtProcessor } from './CrtProcessor.js';
+import { PosterizeProcessor } from './PosterizeProcessor.js';
+import { HalftoneProcessor } from './HalftoneProcessor.js';
+import { EchoTrailProcessor } from './EchoTrailProcessor.js';
+import { FilmGrainProcessor } from './FilmGrainProcessor.js';
+import { KaleidoscopeProcessor } from './KaleidoscopeProcessor.js';
+import { NeonEdgeProcessor } from './NeonEdgeProcessor.js';
+import { DuotoneProcessor } from './DuotoneProcessor.js';
+import { ZoomBlastProcessor } from './ZoomBlastProcessor.js';
+import { StrobeProcessor } from './StrobeProcessor.js';
 
 /** One entry in the built-in plugin-processor library — hand-written, compiled-in implementations,
  * as opposed to the LLM-generated `kind: 'aiCustom'` plugin instances (see
@@ -75,6 +87,109 @@ export const BUILTIN_PROCESSOR_REGISTRY = reg({
     label: { en: 'Vignette', ru: 'Виньетка' },
     params: intensityParam(0.6),
     ctor: VignetteProcessor,
+  },
+  chromaticAberration: {
+    label: { en: 'Chromatic Aberration', ru: 'Хроматическая аберрация' },
+    params: intensityParam(0.4),
+    ctor: ChromaticAberrationProcessor,
+  },
+  pixelate: {
+    label: { en: 'Pixelate', ru: 'Пикселизация' },
+    params: intensityParam(0.5),
+    ctor: PixelateProcessor,
+  },
+  crt: {
+    label: { en: 'CRT', ru: 'Кинескоп' },
+    params: intensityParam(0.5),
+    ctor: CrtProcessor,
+  },
+  posterize: {
+    label: { en: 'Posterize', ru: 'Постеризация' },
+    params: {
+      levels: {
+        type: 'number',
+        label: { en: 'Levels', ru: 'Уровни' },
+        default: 4,
+        min: 2,
+        max: 16,
+        step: 1,
+      },
+    },
+    ctor: PosterizeProcessor,
+  },
+  halftone: {
+    label: { en: 'Halftone', ru: 'Растр' },
+    params: {
+      intensity: {
+        type: 'number',
+        label: { en: 'Intensity', ru: 'Интенсивность' },
+        default: 0.6,
+        min: 0,
+        max: 1,
+        step: 0.05,
+      },
+      cells: {
+        type: 'number',
+        label: { en: 'Density', ru: 'Плотность' },
+        default: 48,
+        min: 8,
+        max: 160,
+        step: 1,
+      },
+    },
+    ctor: HalftoneProcessor,
+  },
+  echoTrail: {
+    label: { en: 'Echo Trail', ru: 'Эхо-след' },
+    params: intensityParam(0.5),
+    ctor: EchoTrailProcessor,
+  },
+  filmGrain: {
+    label: { en: 'Film Grain', ru: 'Кинопленка' },
+    params: intensityParam(0.5),
+    ctor: FilmGrainProcessor,
+  },
+  kaleidoscope: {
+    label: { en: 'Kaleidoscope', ru: 'Калейдоскоп' },
+    params: {
+      segments: {
+        type: 'number',
+        label: { en: 'Segments', ru: 'Сегменты' },
+        default: 6,
+        min: 2,
+        max: 24,
+        step: 1,
+      },
+      spinSpeed: {
+        type: 'number',
+        label: { en: 'Spin Speed', ru: 'Скорость вращения' },
+        default: 6,
+        min: -60,
+        max: 60,
+        step: 1,
+      },
+    },
+    ctor: KaleidoscopeProcessor,
+  },
+  neonEdge: {
+    label: { en: 'Neon Edge', ru: 'Неоновый контур' },
+    params: intensityParam(0.6),
+    ctor: NeonEdgeProcessor,
+  },
+  duotone: {
+    label: { en: 'Duotone', ru: 'Дуотон' },
+    params: intensityParam(0.75),
+    ctor: DuotoneProcessor,
+  },
+  zoomBlast: {
+    label: { en: 'Zoom Blast', ru: 'Зум-удар' },
+    params: intensityParam(0.6),
+    ctor: ZoomBlastProcessor,
+  },
+  strobe: {
+    label: { en: 'Strobe', ru: 'Стробоскоп' },
+    params: intensityParam(0.7),
+    ctor: StrobeProcessor,
   },
 });
 

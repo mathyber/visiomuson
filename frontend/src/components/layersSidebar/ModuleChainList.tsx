@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ComponentType } from 'react';
 import {
   ChevronDown, ChevronRight, GripVertical, Plus, RotateCcw, X, Eye, EyeOff, LayoutGrid,
   Crop as CropIcon, Zap, Box, Move, RotateCw, Sparkles, Droplet, Wand2, Waves, Tv2, Aperture,
+  SplitSquareHorizontal, Grid3x3, MonitorPlay, Layers, CircleDot, Repeat2, Film, Flower2, SwatchBook, ZoomIn,
+  Lightbulb, Flashlight,
 } from 'lucide-react';
 import SidebarSection from '../SidebarSection.js';
 import { Crop as CropForm, Transform as TransformForm, Warp as WarpForm } from '../Transform.js';
@@ -65,6 +67,18 @@ const BUILTIN_PROCESSOR_ICONS: Record<BuiltinProcessorKind, ComponentType<{ size
   glitch: Waves,
   vhs: Tv2,
   vignette: Aperture,
+  chromaticAberration: SplitSquareHorizontal,
+  pixelate: Grid3x3,
+  crt: MonitorPlay,
+  posterize: Layers,
+  halftone: CircleDot,
+  echoTrail: Repeat2,
+  filmGrain: Film,
+  kaleidoscope: Flower2,
+  neonEdge: Lightbulb,
+  duotone: SwatchBook,
+  zoomBlast: ZoomIn,
+  strobe: Flashlight,
 };
 
 /** Icon/label for one chain slot — the 7 fixed steps read the static tables above; a `'plugin'`
