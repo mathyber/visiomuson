@@ -1757,6 +1757,23 @@ export default function App() {
   }, [authLoading, user, projectId, demoProjectId, currentProject, resetProjectContext]);
 
   const [openAdminCompare, setOpenAdminCompare] = useState(false);
+  const [adminCompareUnlocked, setAdminCompareUnlocked] = useState(false);
+
+  // Secret reveal for the admin "Compare video" button — see docs/ADMIN_ROLES_AND_BANS.md.
+  useEffect(() => {
+    if (user?.role !== 'admin') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.altKey && e.shiftKey && e.code === 'Digit9') {
+        e.preventDefault();
+        setAdminCompareUnlocked((prev) => {
+          if (prev) setOpenAdminCompare(false);
+          return !prev;
+        });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [user?.role]);
 
   return (
     <div id="app">
@@ -1889,7 +1906,7 @@ export default function App() {
             onFullscreen={handleFullscreen}
             onPreviewWidthChange={setPreviewWidth}
           />
-          {user?.role === 'admin' && (
+          {user?.role === 'admin' && adminCompareUnlocked && (
             <button
               className="btn btn--admin-compare-toggle"
               onClick={() => setOpenAdminCompare(!openAdminCompare)}
@@ -1897,7 +1914,7 @@ export default function App() {
               Compare video
             </button>
           )}
-          {user?.role === 'admin' && openAdminCompare && (
+          {user?.role === 'admin' && adminCompareUnlocked && openAdminCompare && (
             <div className="admin-compare-mini">
               <div className="admin-compare-mini-head">
                 <input
