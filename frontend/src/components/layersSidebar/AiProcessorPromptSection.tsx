@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { RotateCcw, Send, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { ImagePlus, RotateCcw, Send, X } from 'lucide-react';
 import SidebarSection from '../SidebarSection.js';
 import Loader from '../Loader.js';
 import SchemaParamsPanel from '../SchemaParamsPanel.js';
@@ -18,6 +18,7 @@ import {
   isRetryableApiError,
   reportVerifyOutcome,
 } from './aiEffectGenerate.js';
+import { MAX_ATTACHED_IMAGE_SOURCE_BYTES, resizeImageForPrompt } from './promptImageAttach.js';
 
 /** Resolves each schema param's current value: kept from `existing` if that key was already set
  * (a "fix" that keeps a param preserves the user's tuning), otherwise the schema's default —
@@ -43,9 +44,11 @@ interface Props {
 /**
  * Prompt/fix UI for the 'aiCustom' processor chain step — same chat-style generate/fix pattern as
  * AiEffectPromptSection.tsx (single input, defaults to "fix" once a step exists, a toggle switches
- * to "start over"), deliberately NOT a generalization of that component: this one has no
- * save-to-library and no reference-image attach (v1 scope — see CLAUDE.md's Case B note on this
- * feature), so forking avoids threading unused flags through the richer component.
+ * to "start over", a reference image can be attached), deliberately NOT a generalization of that
+ * component: this one has no save-to-library (v1 scope — see CLAUDE.md's Case B note on this
+ * feature), so forking avoids threading an unused flag through the richer component. The
+ * image-attach mechanics themselves (resize/reencode, size cap) are shared via
+ * promptImageAttach.ts rather than duplicated.
  *
  * Reads/writes `layer.aiProcessorSource`/`aiProcessorPrompt`/`aiProcessorParamSchema`/
  * `aiProcessorFixHistory`/`aiProcessorParams` — the processor-step equivalent of the generator's
@@ -64,6 +67,12 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
   const hasSource = currentSource.length > 0;
   const fixHistory = layer.aiProcessorFixHistory ?? [];
   const [draft, setDraft] = useState('');
+  // One-off reference image for the next message only — not persisted onto the layer, cleared
+  // once that message is sent. Same pattern as AiEffectPromptSection.tsx's own attach state.
+  const [attachedImage, setAttachedImage] = useState<{ dataUrl: string; name: string } | null>(null);
+  const [attaching, setAttaching] = useState(false);
+  const [attachError, setAttachError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [forceGenerate, setForceGenerate] = useState(false);
   const { status: creditStatus, refresh: refreshCredits, applyBalance: applyCreditsBalance } = useAiCredits();
 
@@ -96,6 +105,7 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
 
   const handleGenerate = async (prompt: string) => {
     const label = shortLabel(prompt);
+    const imageDataUrl = attachedImage?.dataUrl;
     setLayerStatus(statusKey, { phase: 'busy', action: 'generate', attempt: 1, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
 
     try {
@@ -103,11 +113,12 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
         prompt,
         layer.id,
         (p) => setLayerStatus(statusKey, { phase: 'busy', action: 'generate', attempt: p.attempt, maxAttempts: p.maxAttempts, step: p.step, label }),
-        undefined,
+        imageDataUrl,
         'processor',
       );
       applyGenerated(prompt, code, paramSchema);
       setDraft('');
+      setAttachedImage(null);
       setForceGenerate(false);
       setLayerStatus(statusKey, null);
       if (creditsRemaining !== null) applyCreditsBalance(creditsRemaining);
@@ -122,6 +133,7 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
 
   const handleFix = async (userInstruction: string) => {
     const label = shortLabel(userInstruction);
+    const imageDataUrl = attachedImage?.dataUrl;
     setLayerStatus(statusKey, { phase: 'busy', action: 'fix', attempt: 1, maxAttempts: MAX_VERIFY_ATTEMPTS, step: 'generating', label });
 
     const groupId = crypto.randomUUID();
@@ -135,7 +147,7 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
 
         let response: { id: string; code: string; paramSchema: ParamSchema; creditsRemaining: number | null };
         try {
-          response = await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction, priorInstructions: fixHistory }, groupId, attempt, 'processor');
+          response = await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction, priorInstructions: fixHistory, imageDataUrl }, groupId, attempt, 'processor');
         } catch (err) {
           if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) continue;
           throw err;
@@ -149,6 +161,7 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
         if (verified.ok) {
           applyFixed(code, paramSchema, userInstruction);
           setDraft('');
+          setAttachedImage(null);
           setLayerStatus(statusKey, null);
           return;
         }
@@ -169,6 +182,41 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
     if (!text || anyBusy || outOfCredits) return;
     if (mode === 'generate') void handleGenerate(text);
     else void handleFix(text);
+  };
+
+  const attachImageFile = async (file: File) => {
+    if (!file.type.startsWith('image/') || file.size > MAX_ATTACHED_IMAGE_SOURCE_BYTES) {
+      setAttachError(t('aiEffectAttachImageFailed'));
+      return;
+    }
+    setAttachError('');
+    setAttaching(true);
+    try {
+      const dataUrl = await resizeImageForPrompt(file);
+      setAttachedImage({ dataUrl, name: file.name });
+    } catch {
+      setAttachError(t('aiEffectAttachImageFailed'));
+    } finally {
+      setAttaching(false);
+    }
+  };
+
+  const handleAttachFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await attachImageFile(file);
+  };
+
+  // Lets a picture copied from elsewhere be pasted straight into the prompt textarea — same as
+  // AiEffectPromptSection.tsx's own paste handler.
+  const handlePasteImage = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    if (anyBusy) return;
+    const imageItem = Array.from(e.clipboardData.items).find((item) => item.type.startsWith('image/'));
+    const file = imageItem?.getAsFile();
+    if (!file) return;
+    e.preventDefault();
+    void attachImageFile(file);
   };
 
   return (
@@ -194,6 +242,14 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
       )}
 
       <div className="ai-effect-chat-row">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          style={{ display: 'none' }}
+          onChange={(e) => void handleAttachFile(e)}
+          disabled={anyBusy || attaching}
+        />
         <textarea
           rows={2}
           placeholder={mode === 'generate' ? t('aiProcessorPromptPlaceholder') : t('aiProcessorFixPlaceholder')}
@@ -202,9 +258,23 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
           }}
+          onPaste={handlePasteImage}
           className="sb-textarea ai-effect-chat-input"
           disabled={anyBusy}
         />
+        <button
+          type="button"
+          className="btn-icon ai-effect-attach-btn"
+          disabled={anyBusy || attaching}
+          title={attachedImage ? t('aiEffectAttachedImageRemove') : t('aiEffectAttachImage')}
+          onClick={() => (attachedImage ? setAttachedImage(null) : fileInputRef.current?.click())}
+        >
+          {attaching ? <Loader compact /> : attachedImage ? (
+            <img src={attachedImage.dataUrl} alt="" className="ai-effect-attach-thumb" />
+          ) : (
+            <ImagePlus size={12} />
+          )}
+        </button>
         <button
           type="button"
           className="btn-icon ai-effect-send-btn"
@@ -219,6 +289,7 @@ export default function AiProcessorPromptSection({ layer, onChange }: Props) {
         </button>
       </div>
       {outOfCredits && <div className="auth-error">{t('aiEffectCreditsExhausted')}</div>}
+      {attachError && <div className="auth-error">{attachError}</div>}
       {error && <div className="auth-error">{error}</div>}
     </SidebarSection>
   );

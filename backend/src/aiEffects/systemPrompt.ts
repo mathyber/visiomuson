@@ -293,6 +293,15 @@ Rules for "code":
   image, no URL/path loading of any kind, do not attempt anything else there. Calling any ctx
   method not listed above will silently do nothing rather than error, but don't rely on that —
   only use what's listed.
+- If a reference image is attached to this request, it illustrates the visual TREATMENT the
+  requested transformation should achieve — a texture, grain, glitch pattern, or color-grade look
+  to apply to params.input — not a scene to recreate or an excuse to add unrequested decoration.
+  Read it purely as extra detail about how to satisfy whatever the text prompt already asked for;
+  the "don't decorate beyond what was asked" rule above still applies in full — a reference image
+  narrows/clarifies the requested look, it never expands what gets added. It is NOT an asset the
+  generated code can load or draw at runtime: process() has no access to it at all, so never
+  declare a "type": "image" param assuming it will be pre-filled with the reference — that param
+  would render blank until a user manually picks something.
 - "data" is the current frame's audio analysis plus a running clock. Numeric fields (all plain
   numbers, most already normalized to roughly 0-1 unless noted):
     time — seconds since this step started (video-timeline time, not wall-clock — use this for
