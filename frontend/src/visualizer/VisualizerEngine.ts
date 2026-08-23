@@ -9,7 +9,7 @@ import type { BaseEffect } from '@shared/effects/BaseEffect.js';
 import { getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { pruneStatefulEffectCache, resolveEffectInstanceForDraw } from '@shared/effects/perLayerStatefulEffects.js';
 import type { ProcessorModule } from '@shared/modules/types.js';
-import { resolvePluginProcessorInstance, prunePluginProcessorCache, PROJECT_PLUGIN_SCOPE, type PluginProcessorCache } from '@shared/modules/processors/resolvePluginProcessor.js';
+import { resolvePluginProcessorInstance, resolvePluginPalette, prunePluginProcessorCache, PROJECT_PLUGIN_SCOPE, type PluginProcessorCache } from '@shared/modules/processors/resolvePluginProcessor.js';
 import { collectOrderedUniqueLayerColors, resolveLayerPaletteColors } from '../layerColorRemap.js';
 import type { BaseSpectrumRenderer } from '@shared/spectrum/BaseSpectrumRenderer.js';
 import {
@@ -758,9 +758,10 @@ export class VisualizerEngine {
             const aiPalette = ownColors.length > 0 ? ownColors
               : projectColorsFallback.length > 0 ? projectColorsFallback
               : getPalette('neon');
+            const pluginPalette = resolvePluginPalette(inst.params, aiPalette);
             const instance = resolvePluginProcessorInstance(this.pluginProcessorCache, layer.id, inst.kind, inst.id);
             runStep((input, output) => instance.process(input, output, layerLW, layerLh, layerData ?? null, this.currentTimeSec, {
-              palette: aiPalette,
+              palette: pluginPalette,
               crossingSources: layer.crossingSources ?? [],
               ...inst.params,
             }));
@@ -848,8 +849,9 @@ export class VisualizerEngine {
           case 'plugin': {
             const instance = resolvePluginProcessorInstance(this.pluginProcessorCache, PROJECT_PLUGIN_SCOPE, inst.kind, inst.id);
             const aiPalette = projectColorsFallback.length > 0 ? projectColorsFallback : getPalette('neon');
+            const pluginPalette = resolvePluginPalette(inst.params, aiPalette);
             runGlobalStep((input, output) => instance.process(input, output, LW, lh, data, this.currentTimeSec, {
-              palette: aiPalette,
+              palette: pluginPalette,
               crossingSources: [],
               ...inst.params,
             }));
@@ -1084,9 +1086,10 @@ export class VisualizerEngine {
             const aiPalette = layer.palette === 'custom' && layer.customPalette?.length
               ? layer.customPalette
               : getPalette(layer.palette ?? 'neon');
+            const pluginPalette = resolvePluginPalette(inst.params, aiPalette);
             const instance = resolvePluginProcessorInstance(this.pluginProcessorCache, layer.id, inst.kind, inst.id);
             runStep((input, output) => instance.process(input, output, RENDER_W, RENDER_H, data, this.currentTimeSec, {
-              palette: aiPalette,
+              palette: pluginPalette,
               crossingSources: layer.crossingSources ?? [],
               ...inst.params,
             }));

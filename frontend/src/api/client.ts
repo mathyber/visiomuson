@@ -51,6 +51,10 @@ export interface SavedAiProcessor {
   code: string;
   paramSchema: ParamSchema;
   font?: string;
+  /** The "use this step's own palette" toggle's saved state (see ProcessorPaletteSection.tsx) —
+   * restored onto the new instance's params when picked from the library. */
+  useCustomPalette?: boolean;
+  customPalette?: string[];
   thumbnailUrl?: string;
   createdAt: number;
 }
@@ -63,6 +67,8 @@ export interface GlobalAiProcessor {
   code: string;
   paramSchema: ParamSchema;
   font?: string;
+  useCustomPalette?: boolean;
+  customPalette?: string[];
   thumbnailUrl?: string;
   createdAt: number;
 }
@@ -485,14 +491,14 @@ export const api = {
    * the same Fastify plugin (`backend/src/aiEffects/routes.ts`) as the effect ones. */
   aiProcessors: {
     savedList: () => request<{ items: SavedAiProcessor[] }>('/api/ai-effects/saved-processors').then(data => data.items),
-    savedCreate: (params: { name: string; prompt: string; code: string; paramSchema: ParamSchema; font?: string }) =>
+    savedCreate: (params: { name: string; prompt: string; code: string; paramSchema: ParamSchema; font?: string; useCustomPalette?: boolean; customPalette?: string[] }) =>
       request<SavedAiProcessor>('/api/ai-effects/saved-processors', { method: 'POST', body: JSON.stringify(params) }),
     savedDelete: (id: string) => request<{ ok: boolean }>(`/api/ai-effects/saved-processors/${id}`, { method: 'DELETE' }),
     savedRename: (id: string, name: string) =>
       request<SavedAiProcessor>(`/api/ai-effects/saved-processors/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) }),
     savedUploadThumbnail: (id: string, blob: Blob) => uploadAiEffectThumbnail(`/api/ai-effects/saved-processors/${id}/thumbnail`, blob),
     globalList: () => request<{ items: GlobalAiProcessor[] }>('/api/ai-effects/global-processors').then(data => data.items),
-    globalCreate: (params: { name: string; code: string; paramSchema: ParamSchema; font?: string }) =>
+    globalCreate: (params: { name: string; code: string; paramSchema: ParamSchema; font?: string; useCustomPalette?: boolean; customPalette?: string[] }) =>
       request<GlobalAiProcessor>('/api/ai-effects/global-processors', { method: 'POST', body: JSON.stringify(params) }),
     globalDelete: (id: string) => request<{ ok: boolean }>(`/api/ai-effects/global-processors/${id}`, { method: 'DELETE' }),
     globalRename: (id: string, name: string) =>

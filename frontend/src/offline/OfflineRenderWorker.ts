@@ -14,7 +14,7 @@ import type { BaseEffect } from '@shared/effects/BaseEffect.js';
 import { getEffectDefaults, getEffectSpectrumCommonDefaults, STATEFUL_EFFECT_NAMES, type EffectName } from '@shared/effects/registry.js';
 import { pruneStatefulEffectCache, resolveEffectInstanceForDraw, warmUpStatefulEffects, layerDrawsAudioEffect } from '@shared/effects/perLayerStatefulEffects.js';
 import type { ProcessorModule } from '@shared/modules/types.js';
-import { resolvePluginProcessorInstance, prunePluginProcessorCache, warmUpPluginProcessors, PROJECT_PLUGIN_SCOPE, type PluginProcessorCache } from '@shared/modules/processors/resolvePluginProcessor.js';
+import { resolvePluginProcessorInstance, resolvePluginPalette, prunePluginProcessorCache, warmUpPluginProcessors, PROJECT_PLUGIN_SCOPE, type PluginProcessorCache } from '@shared/modules/processors/resolvePluginProcessor.js';
 import { collectOrderedUniqueLayerColors, resolveLayerPaletteColors } from '../layerColorRemap.js';
 import { aiSourceUsesFont } from '@shared/effects/aiSandbox/hostCtxBridge.js';
 import type { BaseSpectrumRenderer } from '@shared/spectrum/BaseSpectrumRenderer.js';
@@ -767,9 +767,10 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
           const aiPalette = ownColors.length > 0 ? ownColors
             : projectColorsFallback.length > 0 ? projectColorsFallback
             : getPalette('neon');
+          const pluginPalette = resolvePluginPalette(inst.params, aiPalette);
           const instance = resolvePluginProcessorInstance(pluginProcessorCache, layer.id, inst.kind, inst.id);
           runStep((input, output) => instance.process(input, output, layerLW, layerLh, layerData, currentTimeSec, {
-            palette: aiPalette,
+            palette: pluginPalette,
             crossingSources: layer.crossingSources ?? [],
             ...inst.params,
           }));
@@ -852,8 +853,9 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         case 'plugin': {
           const instance = resolvePluginProcessorInstance(pluginProcessorCache, PROJECT_PLUGIN_SCOPE, inst.kind, inst.id);
           const aiPalette = projectColorsFallback.length > 0 ? projectColorsFallback : getPalette('neon');
+          const pluginPalette = resolvePluginPalette(inst.params, aiPalette);
           runGlobalStep((input, output) => instance.process(input, output, LW, lh, globalData, currentTimeSec, {
-            palette: aiPalette,
+            palette: pluginPalette,
             crossingSources: [],
             ...inst.params,
           }));

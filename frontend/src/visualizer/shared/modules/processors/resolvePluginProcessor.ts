@@ -52,6 +52,22 @@ export function resolvePluginProcessorInstance(
   );
 }
 
+/**
+ * Which palette a plugin instance's `process()` actually receives as `params.palette` — the
+ * layer/project fallback chain's `fallbackPalette` normally, or the instance's own
+ * `params.customPalette` when `params.useCustomPalette` is on (see `ProcessorPaletteSection.tsx`'s
+ * doc comment for the full picture: that component writes those two reserved keys, this function is
+ * the other end that reads them). Centralized here instead of duplicated across both engines' ×
+ * (per-layer, project-level, single-layer-thumbnail) call sites.
+ */
+export function resolvePluginPalette(instanceParams: Record<string, unknown>, fallbackPalette: string[]): string[] {
+  const customPalette = instanceParams.customPalette;
+  if (instanceParams.useCustomPalette === true && Array.isArray(customPalette) && customPalette.length > 0) {
+    return customPalette as string[];
+  }
+  return fallbackPalette;
+}
+
 /** Drops cached instances for plugin steps no longer enabled anywhere (layer removed/hidden,
  * project step disabled, or the step itself removed from `processors[]`) — mirrors
  * `pruneStatefulEffectCache`'s shape, just spanning both the per-layer loop and the project-level

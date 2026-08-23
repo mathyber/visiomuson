@@ -269,6 +269,11 @@ interface SaveProcessorBody {
   /** The 'aiCustom' step's own font selection (`aiProcessorFont`) — effects have no equivalent
    * field here, they carry a palette suggestion instead (see SaveEffectBody.palette). */
   font?: string;
+  /** The "use this step's own palette" toggle's saved state (`ProcessorPaletteSection.tsx`) —
+   * `customPalette` reuses `sanitizePalette`'s existing hex-array validation (2-8 colors), same as
+   * the LLM-suggested palette on the effect side. */
+  useCustomPalette?: boolean;
+  customPalette?: unknown;
 }
 
 interface SaveGlobalProcessorBody {
@@ -276,6 +281,8 @@ interface SaveGlobalProcessorBody {
   code?: string;
   paramSchema?: unknown;
   font?: string;
+  useCustomPalette?: boolean;
+  customPalette?: unknown;
 }
 
 interface RenameSavedProcessorBody {
@@ -295,6 +302,14 @@ function normalizeSavedProcessorName(raw: unknown): string {
 function normalizeSavedProcessorFont(raw: unknown): string | null {
   const trimmed = typeof raw === 'string' ? raw.trim() : '';
   return trimmed ? trimmed.slice(0, MAX_SAVED_PROCESSOR_FONT_LENGTH) : null;
+}
+
+/** Null when absent/invalid — reuses `sanitizePalette`'s hex-array validation (2-8 colors) rather
+ * than duplicating it; a plain preset-name result (that function's other valid shape) is rejected
+ * here since `customPalette` is always a concrete color list, never a preset reference. */
+function normalizeSavedProcessorCustomPalette(raw: unknown): string | null {
+  const sanitized = sanitizePalette(raw);
+  return Array.isArray(sanitized) ? JSON.stringify(sanitized) : null;
 }
 
 function aiProcessorThumbnailDir(scope: 'saved' | 'global', id: string): string {
@@ -831,6 +846,8 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
           code,
           paramSchema: paramSchemaJson,
           font: normalizeSavedProcessorFont(request.body?.font),
+          customPalette: normalizeSavedProcessorCustomPalette(request.body?.customPalette),
+          useCustomPalette: request.body?.useCustomPalette === true,
           createdAt: now,
         })
         .run();
@@ -975,6 +992,8 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
           code,
           paramSchema: paramSchemaJson,
           font: normalizeSavedProcessorFont(request.body?.font),
+          customPalette: normalizeSavedProcessorCustomPalette(request.body?.customPalette),
+          useCustomPalette: request.body?.useCustomPalette === true,
           createdByUserId: userId,
           createdAt: now,
         })
@@ -1084,6 +1103,13 @@ function parseStoredPalette(raw: string | null): string | string[] | undefined {
   }
 }
 
+/** Same re-validation as `parseStoredPalette`, constrained to the array shape — a saved
+ * processor's `customPalette` is always a concrete color list, never a preset-name reference. */
+function parseStoredCustomPalette(raw: string | null): string[] | undefined {
+  const parsed = parseStoredPalette(raw);
+  return Array.isArray(parsed) ? parsed : undefined;
+}
+
 type SavedAiEffectRow = typeof savedAiEffects.$inferSelect;
 
 function toSavedEffectOut(row: SavedAiEffectRow) {
@@ -1143,6 +1169,8 @@ function toSavedProcessorOut(row: SavedAiProcessorRow) {
     code: row.code,
     paramSchema,
     font: row.font ?? undefined,
+    customPalette: parseStoredCustomPalette(row.customPalette),
+    useCustomPalette: row.useCustomPalette,
     thumbnailUrl: row.thumbnailPath ? `/api/ai-effects/saved-processors/${row.id}/thumbnail` : undefined,
     createdAt: row.createdAt,
   };
@@ -1163,6 +1191,8 @@ function toGlobalProcessorOut(row: GlobalAiProcessorRow) {
     code: row.code,
     paramSchema,
     font: row.font ?? undefined,
+    customPalette: parseStoredCustomPalette(row.customPalette),
+    useCustomPalette: row.useCustomPalette,
     thumbnailUrl: row.thumbnailPath ? `/api/ai-effects/global-processors/${row.id}/thumbnail` : undefined,
     createdAt: row.createdAt,
   };

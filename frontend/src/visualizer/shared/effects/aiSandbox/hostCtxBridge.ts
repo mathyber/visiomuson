@@ -38,6 +38,20 @@ export function aiSourceUsesFont(source: string): boolean {
   return /\bparams\.font\b/.test(source);
 }
 
+/** For the "use this step's own palette instead of the layer/project one" section
+ * (`ProcessorPaletteSection.tsx`) — only worth offering if the generated code actually reads the
+ * palette at all. Unlike `font`, palette is NOT a `params` property: `AI_PROCESSOR_SYSTEM_PROMPT`'s
+ * required signature is `function process(ctx, data, width, height, palette, params)`, and
+ * `AiCustomProcessor.runFrame` passes it as that separate 5th positional argument (built from the
+ * host-side `params.palette` the engine computes, but never named that inside the sandboxed code
+ * itself — see `buildPaletteHandle`'s call site). So this checks for real *use* of the bare
+ * `palette` identifier (indexed or property access, `palette[...]`/`palette.length`) rather than a
+ * `params.` prefix — merely naming it in the signature would otherwise always match, since that
+ * parameter name is present in every generated processor whether the body reads it or not. */
+export function aiSourceUsesPalette(source: string): boolean {
+  return /\bpalette\s*[[.]/.test(source);
+}
+
 export interface HostCtxBridge {
   /** Persistent VM-side `ctx` object, built once per compile and passed to every draw() call. */
   ctxHandle: QuickJSHandle;

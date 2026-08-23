@@ -14,11 +14,13 @@ import { LAYER_PROCESSOR_TYPES } from '../../api/client.js';
 import { DEFAULT_LAYER_WARP_DATA } from '@shared/renderUtils.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import { getBuiltinProcessorDefaults, isBuiltinProcessorKind, BUILTIN_PROCESSOR_REGISTRY, type BuiltinProcessorKind } from '@shared/modules/processors/builtinRegistry.js';
+import { resolveLayerPaletteColors } from '../../layerColorRemap.js';
 import { useClickOutside } from '../../hooks/useClickOutside.js';
 import LabeledToggle from '../LabeledToggle.js';
 import { FieldSlider } from '../FieldSlider.js';
 import AiProcessorPromptSection, { AiProcessorFontSection, AiProcessorParamsSection } from './AiProcessorPromptSection.js';
-import { aiSourceUsesFont } from '@shared/effects/aiSandbox/hostCtxBridge.js';
+import ProcessorPaletteSection from './ProcessorPaletteSection.js';
+import { aiSourceUsesFont, aiSourceUsesPalette } from '@shared/effects/aiSandbox/hostCtxBridge.js';
 import { useAuth } from '../../auth/AuthContext.js';
 import AddProcessorLibraryModal, { type ProcessorLibraryPick } from '../AddProcessorLibraryModal.js';
 import SchemaParamsPanel from '../SchemaParamsPanel.js';
@@ -247,6 +249,8 @@ export default function ModuleChainList({ activeLayer, onLayerChange, onUploadIm
           source: pick.processor.code,
           paramSchema: pick.processor.paramSchema,
           font: pick.processor.font,
+          useCustomPalette: pick.processor.useCustomPalette,
+          customPalette: pick.processor.customPalette,
           __name: pick.processor.name,
           __prompt: 'prompt' in pick.processor ? pick.processor.prompt : '',
           __savedProcessorId: 'prompt' in pick.processor ? pick.processor.id : undefined,
@@ -587,6 +591,9 @@ function StepBody({ inst, activeLayer, onLayerChange, onUploadImage, userRole, o
       );
     case 'plugin': {
       const onChange = (patch: Record<string, unknown>) => onPatchInstance(inst.id, patch);
+      // Whether this layer has any real color concept of its own right now (an image/text/shape/
+      // subtitles layer doesn't) — see `ProcessorPaletteSection`'s `ambientPaletteEmpty` doc comment.
+      const ambientPaletteEmpty = resolveLayerPaletteColors(activeLayer).length === 0;
       if (inst.kind === 'aiCustom') {
         // A library-sourced instance (see applyLibraryPick) is "finished" — its author already
         // liked it as-is, so the prompt/fix chat (and the ability to re-generate it) is hidden
@@ -601,6 +608,15 @@ function StepBody({ inst, activeLayer, onLayerChange, onUploadImage, userRole, o
             {aiSourceUsesFont(typeof inst.params.source === 'string' ? inst.params.source : '') && (
               <AiProcessorFontSection instanceId={inst.id} params={inst.params} onChange={onChange} />
             )}
+            {aiSourceUsesPalette(typeof inst.params.source === 'string' ? inst.params.source : '') && (
+              <ProcessorPaletteSection
+                instanceId={inst.id}
+                params={inst.params}
+                onChange={onChange}
+                fallbackHint={t('processorPaletteFallbackHintLayer')}
+                ambientPaletteEmpty={ambientPaletteEmpty}
+              />
+            )}
             <AiProcessorParamsSection instanceId={inst.id} params={inst.params} onChange={onChange} onUploadImage={onUploadImage} />
           </>
         );
@@ -608,12 +624,24 @@ function StepBody({ inst, activeLayer, onLayerChange, onUploadImage, userRole, o
       if (isBuiltinProcessorKind(inst.kind)) {
         const def = BUILTIN_PROCESSOR_REGISTRY[inst.kind];
         return (
-          <SchemaParamsPanel
-            schema={def.params}
-            current={{ ...getBuiltinProcessorDefaults(inst.kind), ...inst.params }}
-            onChange={onChange}
-            resetTitle={t('resetTransform')}
-          />
+          <>
+            <SchemaParamsPanel
+              schema={def.params}
+              current={{ ...getBuiltinProcessorDefaults(inst.kind), ...inst.params }}
+              onChange={onChange}
+              resetTitle={t('resetTransform')}
+            />
+            {def.usesPalette && (
+              <ProcessorPaletteSection
+                instanceId={inst.id}
+                params={inst.params}
+                onChange={onChange}
+                bare
+                fallbackHint={t('processorPaletteFallbackHintLayer')}
+                ambientPaletteEmpty={ambientPaletteEmpty}
+              />
+            )}
+          </>
         );
       }
       return null;

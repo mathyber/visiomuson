@@ -9,15 +9,17 @@ import SidebarSection from './SidebarSection.js';
 import { Crop as CropForm, Transform as TransformForm, Warp as WarpForm } from './Transform.js';
 import { CROP_DEFAULTS, DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
 import { useT, type TranslationKey } from '../i18n/index.js';
-import type { LayerProcessorInstance, LayerProcessorType, ProcessorChainFields } from '../api/client.js';
+import type { Layer, LayerProcessorInstance, LayerProcessorType, ProcessorChainFields } from '../api/client.js';
 import { LAYER_PROCESSOR_TYPES } from '../api/client.js';
 import { DEFAULT_LAYER_WARP_DATA } from '../visualizer/shared/renderUtils.js';
 import { getBuiltinProcessorDefaults, isBuiltinProcessorKind, BUILTIN_PROCESSOR_REGISTRY, type BuiltinProcessorKind } from '../visualizer/shared/modules/processors/builtinRegistry.js';
+import { collectOrderedUniqueLayerColors } from '../layerColorRemap.js';
 import { useClickOutside } from '../hooks/useClickOutside.js';
 import LabeledToggle from './LabeledToggle.js';
 import { FieldSlider } from './FieldSlider.js';
 import AiProcessorPromptSection, { AiProcessorFontSection, AiProcessorParamsSection } from './layersSidebar/AiProcessorPromptSection.js';
-import { aiSourceUsesFont } from '../visualizer/shared/effects/aiSandbox/hostCtxBridge.js';
+import ProcessorPaletteSection from './layersSidebar/ProcessorPaletteSection.js';
+import { aiSourceUsesFont, aiSourceUsesPalette } from '../visualizer/shared/effects/aiSandbox/hostCtxBridge.js';
 import { useAuth } from '../auth/AuthContext.js';
 import AddProcessorLibraryModal, { type ProcessorLibraryPick } from './AddProcessorLibraryModal.js';
 import SchemaParamsPanel from './SchemaParamsPanel.js';
@@ -32,6 +34,9 @@ interface Props {
   /** For the 'aiCustom' plugin instance's `type: "image"` params — see ModuleChainList.tsx's
    * matching prop doc comment. */
   onUploadImage?: (file: File) => Promise<string>;
+  /** Every layer in the project — only used to tell whether the project has any color-bearing
+   * layer at all, for `ProcessorPaletteSection`'s `ambientPaletteEmpty` (see its doc comment). */
+  layers: Layer[];
 }
 
 // `opacity` is deliberately absent from `availableTypes` below (no per-layer buffer to fade at
@@ -117,11 +122,14 @@ function resolveInstanceDisplay(
  * per-layer one drive `AiProcessorPromptSection`/built-in `SchemaParamsPanel` identically — no more
  * project-vs-layer bridging (yesterday's `AiProcessorHost`/`GLOBAL_AI_PROCESSOR_KEY`) needed.
  */
-export default function ProjectModuleChainList({ transform, onTransformChange, processing, onProcessingChange, onUploadImage }: Props) {
+export default function ProjectModuleChainList({ transform, onTransformChange, processing, onProcessingChange, onUploadImage, layers }: Props) {
   const { t, lang } = useT();
   const { user } = useAuth();
   const userRole = user?.role;
   const isGuest = !user;
+  // Whether the project has any color-bearing layer at all right now — see
+  // `ProcessorPaletteSection`'s `ambientPaletteEmpty` doc comment.
+  const ambientPaletteEmpty = collectOrderedUniqueLayerColors(layers).length === 0;
   // Same (aiEffectsEnabled || isGuest) gate as the per-layer chain's own "ИИ-обработка" entry
   // (ModuleChainList.tsx) — built-ins need no account so "Прочее…" is always offered; only
   // creating a brand-new AI processing from scratch needs one.
@@ -217,6 +225,8 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
           source: pick.processor.code,
           paramSchema: pick.processor.paramSchema,
           font: pick.processor.font,
+          useCustomPalette: pick.processor.useCustomPalette,
+          customPalette: pick.processor.customPalette,
           __name: pick.processor.name,
           __prompt: 'prompt' in pick.processor ? pick.processor.prompt : '',
           __savedProcessorId: 'prompt' in pick.processor ? pick.processor.id : undefined,
@@ -392,6 +402,7 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
                     onUploadImage={onUploadImage}
                     userRole={userRole}
                     onPatchInstance={patchInstanceParams}
+                    ambientPaletteEmpty={ambientPaletteEmpty}
                   />
                 </div>
               )}
@@ -498,7 +509,7 @@ function ProjectModuleChainSlotHeader({
   );
 }
 
-function StepBody({ inst, transform, onTransformChange, processing, onProcessingChange, onUploadImage, userRole, onPatchInstance }: {
+function StepBody({ inst, transform, onTransformChange, processing, onProcessingChange, onUploadImage, userRole, onPatchInstance, ambientPaletteEmpty }: {
   inst: LayerProcessorInstance;
   transform: EffectTransform;
   onTransformChange: (patch: Partial<EffectTransform>) => void;
@@ -507,6 +518,7 @@ function StepBody({ inst, transform, onTransformChange, processing, onProcessing
   onUploadImage?: (file: File) => Promise<string>;
   userRole?: 'user' | 'admin';
   onPatchInstance: (instanceId: string, paramsPatch: Record<string, unknown>) => void;
+  ambientPaletteEmpty: boolean;
 }) {
   const { t } = useT();
   switch (inst.type) {
@@ -552,6 +564,15 @@ function StepBody({ inst, transform, onTransformChange, processing, onProcessing
             {aiSourceUsesFont(typeof inst.params.source === 'string' ? inst.params.source : '') && (
               <AiProcessorFontSection instanceId={inst.id} params={inst.params} onChange={onChange} />
             )}
+            {aiSourceUsesPalette(typeof inst.params.source === 'string' ? inst.params.source : '') && (
+              <ProcessorPaletteSection
+                instanceId={inst.id}
+                params={inst.params}
+                onChange={onChange}
+                fallbackHint={t('processorPaletteFallbackHintProject')}
+                ambientPaletteEmpty={ambientPaletteEmpty}
+              />
+            )}
             <AiProcessorParamsSection instanceId={inst.id} params={inst.params} onChange={onChange} onUploadImage={onUploadImage} />
           </>
         );
@@ -559,12 +580,24 @@ function StepBody({ inst, transform, onTransformChange, processing, onProcessing
       if (isBuiltinProcessorKind(inst.kind)) {
         const def = BUILTIN_PROCESSOR_REGISTRY[inst.kind];
         return (
-          <SchemaParamsPanel
-            schema={def.params}
-            current={{ ...getBuiltinProcessorDefaults(inst.kind), ...inst.params }}
-            onChange={onChange}
-            resetTitle={t('resetTransform')}
-          />
+          <>
+            <SchemaParamsPanel
+              schema={def.params}
+              current={{ ...getBuiltinProcessorDefaults(inst.kind), ...inst.params }}
+              onChange={onChange}
+              resetTitle={t('resetTransform')}
+            />
+            {def.usesPalette && (
+              <ProcessorPaletteSection
+                instanceId={inst.id}
+                params={inst.params}
+                onChange={onChange}
+                bare
+                fallbackHint={t('processorPaletteFallbackHintProject')}
+                ambientPaletteEmpty={ambientPaletteEmpty}
+              />
+            )}
+          </>
         );
       }
       return null;

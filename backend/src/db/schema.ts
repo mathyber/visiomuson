@@ -109,6 +109,11 @@ export const savedAiProcessors = sqliteTable('saved_ai_processors', {
   code: text('code').notNull(),
   paramSchema: text('param_schema').notNull().default('{}'),
   font: text('font'),
+  // JSON-encoded hex color array — the "use this step's own palette" toggle's saved state (see
+  // ProcessorPaletteSection.tsx). Null/false means "use the layer/project palette as usual", same
+  // as an instance that never turned the toggle on.
+  customPalette: text('custom_palette'),
+  useCustomPalette: integer('use_custom_palette', { mode: 'boolean' }).notNull().default(false),
   thumbnailPath: text('thumbnail_path'),
   createdAt: integer('created_at').notNull(),
 });
@@ -122,6 +127,8 @@ export const globalAiProcessors = sqliteTable('global_ai_processors', {
   code: text('code').notNull(),
   paramSchema: text('param_schema').notNull().default('{}'),
   font: text('font'),
+  customPalette: text('custom_palette'),
+  useCustomPalette: integer('use_custom_palette', { mode: 'boolean' }).notNull().default(false),
   thumbnailPath: text('thumbnail_path'),
   createdByUserId: text('created_by_user_id').references(() => users.id),
   createdAt: integer('created_at').notNull(),

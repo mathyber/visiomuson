@@ -4553,6 +4553,7 @@ a.account-audio-pill--link:hover {
 
 .module-chain-slot-body .sb-section {
   padding: 0;
+  padding-bottom: 5px;
 }
 
 /* Add-step trigger: lives in the section header now (`SidebarSection`'s `actions` slot), same

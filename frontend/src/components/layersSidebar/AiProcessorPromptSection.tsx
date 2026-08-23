@@ -258,9 +258,11 @@ export default function AiProcessorPromptSection({ instanceId, params, userRole,
       const baked = bakeParamSchema(schema, params);
       const name = saveName.trim() || t('aiProcessorSavedDefaultName');
       const font = typeof params.font === 'string' ? params.font : undefined;
+      const useCustomPalette = params.useCustomPalette === true;
+      const customPalette = Array.isArray(params.customPalette) ? (params.customPalette as string[]) : undefined;
       const created = saveGlobal
-        ? await api.aiProcessors.globalCreate({ name, code: currentSource, paramSchema: baked, font })
-        : await api.aiProcessors.savedCreate({ name, prompt: currentPrompt, code: currentSource, paramSchema: baked, font });
+        ? await api.aiProcessors.globalCreate({ name, code: currentSource, paramSchema: baked, font, useCustomPalette, customPalette })
+        : await api.aiProcessors.savedCreate({ name, prompt: currentPrompt, code: currentSource, paramSchema: baked, font, useCustomPalette, customPalette });
       showToast(t('aiProcessorSavedSuccess'), 'success');
       setSaveModalOpen(false);
 

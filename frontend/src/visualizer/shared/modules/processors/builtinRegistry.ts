@@ -29,6 +29,12 @@ export interface BuiltinProcessorDefinition {
   label: L10n;
   params: ParamSchema;
   ctor: new () => ProcessorModule;
+  /** True for a built-in whose `process()` actually reads `params.palette` (see that processor's
+   * own file) — gates whether `ModuleChainList.tsx`/`ProjectModuleChainList.tsx`'s `StepBody`
+   * shows `ProcessorPaletteSection`'s "use this step's own palette" toggle at all. Not part of
+   * `params`/`ParamSchema` itself, same reasoning as `aiCustom`'s font section not being a schema
+   * field — it's a property of the implementation, not a tunable value. */
+  usesPalette?: boolean;
 }
 
 /** Identity function whose only job is inferring literal key types (`const T extends
@@ -77,31 +83,37 @@ export const BUILTIN_PROCESSOR_REGISTRY = reg({
       },
     },
     ctor: GlitchProcessor,
+    usesPalette: true,
   },
   vhs: {
     label: { en: 'VHS', ru: 'VHS' },
     params: intensityParam(0.5),
     ctor: VhsProcessor,
+    usesPalette: false,
   },
   vignette: {
     label: { en: 'Vignette', ru: 'Виньетка' },
     params: intensityParam(0.6),
     ctor: VignetteProcessor,
+    usesPalette: false,
   },
   chromaticAberration: {
     label: { en: 'Chromatic Aberration', ru: 'Хроматическая аберрация' },
     params: intensityParam(0.4),
     ctor: ChromaticAberrationProcessor,
+    usesPalette: false,
   },
   pixelate: {
     label: { en: 'Pixelate', ru: 'Пикселизация' },
     params: intensityParam(0.5),
     ctor: PixelateProcessor,
+    usesPalette: false,
   },
   crt: {
     label: { en: 'CRT', ru: 'Кинескоп' },
     params: intensityParam(0.5),
     ctor: CrtProcessor,
+    usesPalette: false,
   },
   posterize: {
     label: { en: 'Posterize', ru: 'Постеризация' },
@@ -116,6 +128,7 @@ export const BUILTIN_PROCESSOR_REGISTRY = reg({
       },
     },
     ctor: PosterizeProcessor,
+    usesPalette: false,
   },
   halftone: {
     label: { en: 'Halftone', ru: 'Растр' },
@@ -138,16 +151,19 @@ export const BUILTIN_PROCESSOR_REGISTRY = reg({
       },
     },
     ctor: HalftoneProcessor,
+    usesPalette: false,
   },
   echoTrail: {
     label: { en: 'Echo Trail', ru: 'Эхо-след' },
     params: intensityParam(0.5),
     ctor: EchoTrailProcessor,
+    usesPalette: false,
   },
   filmGrain: {
     label: { en: 'Film Grain', ru: 'Кинопленка' },
     params: intensityParam(0.5),
     ctor: FilmGrainProcessor,
+    usesPalette: false,
   },
   kaleidoscope: {
     label: { en: 'Kaleidoscope', ru: 'Калейдоскоп' },
@@ -170,11 +186,13 @@ export const BUILTIN_PROCESSOR_REGISTRY = reg({
       },
     },
     ctor: KaleidoscopeProcessor,
+    usesPalette: false,
   },
   neonEdge: {
     label: { en: 'Neon Edge', ru: 'Неоновый контур' },
     params: intensityParam(0.6),
     ctor: NeonEdgeProcessor,
+    usesPalette: true,
   },
   duotone: {
     label: { en: 'Duotone', ru: 'Дуотон' },
@@ -192,16 +210,19 @@ export const BUILTIN_PROCESSOR_REGISTRY = reg({
       ...intensityParam(0.75),
     },
     ctor: DuotoneProcessor,
+    usesPalette: false,
   },
   zoomBlast: {
     label: { en: 'Zoom Blast', ru: 'Зум-удар' },
     params: intensityParam(0.6),
     ctor: ZoomBlastProcessor,
+    usesPalette: false,
   },
   strobe: {
     label: { en: 'Strobe', ru: 'Стробоскоп' },
     params: intensityParam(0.7),
     ctor: StrobeProcessor,
+    usesPalette: false,
   },
 });
 

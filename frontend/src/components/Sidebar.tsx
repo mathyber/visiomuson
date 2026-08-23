@@ -584,6 +584,7 @@ function Sidebar({
           processing={processing}
           onProcessingChange={onProcessingChange}
           onUploadImage={onUploadAiEffectImage}
+          layers={layers}
         />
         <div className="sb-section-separator" />
       </div>
