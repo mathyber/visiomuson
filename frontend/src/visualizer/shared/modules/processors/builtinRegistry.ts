@@ -178,7 +178,19 @@ export const BUILTIN_PROCESSOR_REGISTRY = reg({
   },
   duotone: {
     label: { en: 'Duotone', ru: 'Дуотон' },
-    params: intensityParam(0.75),
+    params: {
+      shadowColor: {
+        type: 'color',
+        label: { en: 'Shadow Color', ru: 'Цвет теней' },
+        default: '#1a0b2e',
+      },
+      highlightColor: {
+        type: 'color',
+        label: { en: 'Highlight Color', ru: 'Цвет светов' },
+        default: '#ffd166',
+      },
+      ...intensityParam(0.75),
+    },
     ctor: DuotoneProcessor,
   },
   zoomBlast: {
