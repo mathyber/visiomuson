@@ -7,7 +7,7 @@ import { useToast } from '../../components/Toast.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../../visualizer/transform.js';
 import { generatePreviewClip } from '../../offline/generatePreviewClip.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BACKGROUND_COLOR } from '@shared/audioDefaults.js';
 import { formatDateTime } from '../../utils/formatDateTime.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
@@ -68,7 +68,7 @@ export default function AdminDemoProjectsTab() {
         layers: s.layers,
         transform,
         cropToDefaultRatio: s.cropToDefaultRatio,
-        backgroundColor: typeof s.backgroundColor === 'string' ? s.backgroundColor : '#0a0a0f',
+        backgroundColor: typeof s.backgroundColor === 'string' ? s.backgroundColor : DEFAULT_BACKGROUND_COLOR,
         sensitivity: typeof s.sensitivity === 'number' && Number.isFinite(s.sensitivity) ? s.sensitivity : DEFAULT_AUDIO_SENSITIVITY,
         smoothing: typeof s.smoothing === 'number' && Number.isFinite(s.smoothing) ? s.smoothing : DEFAULT_AUDIO_SMOOTHING,
         crossingDetectors: s.crossingDetectors,

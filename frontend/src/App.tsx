@@ -38,7 +38,7 @@ import { useProjectRouting } from './hooks/useProjectRouting.js';
 import { useInlineImageUpload } from './hooks/useInlineImageUpload.js';
 import { useRenderAndRecording } from './hooks/useRenderAndRecording.js';
 import { useVisualHistory, type VisualSnapshot } from './hooks/useVisualHistory.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_CROSSING_CONFIG, DEFAULT_CROSSING_DETECTORS } from '@shared/audioDefaults.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BACKGROUND_COLOR, DEFAULT_CROSSING_CONFIG, DEFAULT_CROSSING_DETECTORS } from '@shared/audioDefaults.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
 import {
   type ExportResolution,
@@ -149,7 +149,7 @@ export default function App() {
   const [sensitivity, setSensitivity] = useState(DEFAULT_AUDIO_SENSITIVITY);
   const [smoothing, setSmoothing] = useState(DEFAULT_AUDIO_SMOOTHING);
   const [crossingDetectors, setCrossingDetectors] = useState<CrossingConfig[]>([...DEFAULT_CROSSING_DETECTORS]);
-  const [backgroundColor, setBackgroundColor] = useState('#0a0a0f');
+  const [backgroundColor, setBackgroundColor] = useState(DEFAULT_BACKGROUND_COLOR);
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
   const [cropToDefaultRatio, setCropToDefaultRatio] = useState(false);
   const [previewWidth, setPreviewWidth] = useState<PreviewWidth>(1280);
@@ -979,7 +979,7 @@ export default function App() {
       }));
       applyVisualSnapshot({
         layers: normalized,
-        backgroundColor: typeof s.backgroundColor === 'string' ? s.backgroundColor : '#0a0a0f',
+        backgroundColor: typeof s.backgroundColor === 'string' ? s.backgroundColor : DEFAULT_BACKGROUND_COLOR,
         sensitivity: typeof s.sensitivity === 'number' && Number.isFinite(s.sensitivity) ? s.sensitivity : DEFAULT_AUDIO_SENSITIVITY,
         smoothing: typeof s.smoothing === 'number' && Number.isFinite(s.smoothing) ? s.smoothing : DEFAULT_AUDIO_SMOOTHING,
         aspectRatio: typeof s.aspectRatio === 'string' ? s.aspectRatio : '16:9',
@@ -990,7 +990,7 @@ export default function App() {
     } else {
       const loadedSensitivity = typeof s.sensitivity === 'number' && Number.isFinite(s.sensitivity) ? s.sensitivity : DEFAULT_AUDIO_SENSITIVITY;
       const loadedSmoothing = typeof s.smoothing === 'number' && Number.isFinite(s.smoothing) ? s.smoothing : DEFAULT_AUDIO_SMOOTHING;
-      setBackgroundColor(typeof s.backgroundColor === 'string' ? s.backgroundColor : '#0a0a0f');
+      setBackgroundColor(typeof s.backgroundColor === 'string' ? s.backgroundColor : DEFAULT_BACKGROUND_COLOR);
       setSensitivity(loadedSensitivity);
       setSmoothing(loadedSmoothing);
       setAspectRatio(typeof s.aspectRatio === 'string' ? s.aspectRatio : '16:9');
@@ -1710,7 +1710,7 @@ export default function App() {
     setProjectName('');
     setIsDemoMode(false);
     setLayers([createDefaultSpectrumLayer()]);
-    setBackgroundColor('#0a0a0f');
+    setBackgroundColor(DEFAULT_BACKGROUND_COLOR);
     setSensitivity(DEFAULT_AUDIO_SENSITIVITY);
     setSmoothing(DEFAULT_AUDIO_SMOOTHING);
     setAspectRatio('16:9');

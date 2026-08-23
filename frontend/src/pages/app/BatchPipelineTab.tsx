@@ -9,7 +9,7 @@ import { ASPECT_RATIOS, parseRatio } from '../../components/CanvasArea.js';
 import { AudioSourceManager } from '../../audio/AudioSourceManager.js';
 import { sliceAudioBufferToWav } from '../../audio/wavEncode.js';
 import { DEFAULT_TRANSFORM } from '../../visualizer/transform.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_CROSSING_DETECTORS } from '@shared/audioDefaults.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BACKGROUND_COLOR, DEFAULT_CROSSING_DETECTORS } from '@shared/audioDefaults.js';
 import { createRandomLayerSet } from '../../layers/randomizeLayers.js';
 import { type HighlightCandidate } from '../../analysis/highlightDetection.js';
 import { createProjectFromCandidate, runHighlightDetection } from '../../analysis/highlightProjectPipeline.js';
@@ -174,7 +174,7 @@ export default function BatchPipelineTab() {
                 {
                   layers,
                   transform: { ...DEFAULT_TRANSFORM },
-                  backgroundColor: '#0a0a0f',
+                  backgroundColor: DEFAULT_BACKGROUND_COLOR,
                   sensitivity: DEFAULT_AUDIO_SENSITIVITY,
                   smoothing: DEFAULT_AUDIO_SMOOTHING,
                   crossingDetectors: DEFAULT_CROSSING_DETECTORS.map((d) => ({ ...d })),

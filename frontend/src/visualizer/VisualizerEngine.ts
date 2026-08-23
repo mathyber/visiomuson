@@ -23,7 +23,7 @@ import { warpProcessor, postFxProcessor, layerMotionProcessor, transformProcesso
 import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import type { Ctx2D } from '@shared/canvas.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BACKGROUND_COLOR } from '@shared/audioDefaults.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
 import { makeStaticVisualPreviewAudioData } from './previewFakeAudio.js';
 import { type GifFrameData, decodeGifFrames, gifFrameAtTime, closeGifFrames } from './gifUtils.js';
@@ -57,7 +57,7 @@ export class VisualizerEngine {
    * holds the OTHER steps' values plus the `processors[]` order/bypass array. */
   private globalProcessing: ProcessorChainFields = {};
   private cropToDefaultRatio = false;
-  private backgroundColor = '#0a0a0f';
+  private backgroundColor = DEFAULT_BACKGROUND_COLOR;
   private workingCanvas: OffscreenCanvas | null = null;
   private workingCtx: OffscreenCanvasRenderingContext2D | null = null;
   /** Generic 2-buffer ping-pong pool every layer's processor chain reads/writes through

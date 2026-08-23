@@ -7,7 +7,7 @@ import { useToast } from '../../components/Toast.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../../visualizer/transform.js';
 import { generatePreviewClip } from '../../offline/generatePreviewClip.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BACKGROUND_COLOR } from '@shared/audioDefaults.js';
 import { formatDateTime } from '../../utils/formatDateTime.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
@@ -64,7 +64,7 @@ export default function AdminLayerTemplatesTab() {
       // (background/sensitivity/aspect ratio/etc.) from the source project as a
       // best-effort approximation, falling back to defaults if it's gone or inaccessible.
       let transform: EffectTransform = { ...DEFAULT_TRANSFORM };
-      let backgroundColor = '#0a0a0f';
+      let backgroundColor = DEFAULT_BACKGROUND_COLOR;
       let sensitivity = DEFAULT_AUDIO_SENSITIVITY;
       let smoothing = DEFAULT_AUDIO_SMOOTHING;
       let crossingDetectors: import('@shared/audioDefaults.js').CrossingConfig[] | undefined;

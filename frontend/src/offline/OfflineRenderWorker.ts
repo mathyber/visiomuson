@@ -65,7 +65,7 @@ import { warpProcessor, postFxProcessor, layerMotionProcessor, transformProcesso
 import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import type { Ctx2D } from '@shared/canvas.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING } from '@shared/audioDefaults.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BACKGROUND_COLOR } from '@shared/audioDefaults.js';
 import type { CrossingConfig } from '@shared/audioDefaults.js';
 import { analyzeFrameFromSamples, createAnalyzerState, FFT_SIZE } from '@shared/audioAnalysis.js';
 import { DEFAULT_VISUAL_PREVIEW_BIAS, makeVisualPreviewAudioData, VISUAL_PREVIEW_SENSITIVITY } from '../visualizer/previewFakeAudio.js';
@@ -234,7 +234,7 @@ let layers: Layer[] = [];
 let globalTransform: EffectTransform = { ...DEFAULT_TRANSFORM };
 let globalProcessing: ProcessorChainFields = {};
 let cropToDefaultRatio = false;
-let backgroundColor = '#0a0a0f';
+let backgroundColor = DEFAULT_BACKGROUND_COLOR;
 let globalSensitivity = DEFAULT_AUDIO_SENSITIVITY;
 let globalSmoothing = DEFAULT_AUDIO_SMOOTHING;
 let globalCrossingDetectors: CrossingConfig[] = [];

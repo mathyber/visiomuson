@@ -1,7 +1,7 @@
 import { sliceAudioBufferToWav } from '../audio/wavEncode.js';
 import { api, type Layer, type Project, type ProjectSettings } from '../api/client.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
-import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_CROSSING_DETECTORS } from '@shared/audioDefaults.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BACKGROUND_COLOR, DEFAULT_CROSSING_DETECTORS } from '@shared/audioDefaults.js';
 import { downmixToMono, type HighlightCandidate } from './highlightDetection.js';
 import type { HighlightWorkerInMsg, HighlightWorkerOutMsg } from './HighlightAnalysisWorker.js';
 import HighlightAnalysisWorkerCtor from './HighlightAnalysisWorker?worker';
@@ -89,7 +89,7 @@ export async function createProjectFromCandidate(
     settings: {
       layers: buildLayers(),
       transform: { ...DEFAULT_TRANSFORM },
-      backgroundColor: '#0a0a0f',
+      backgroundColor: DEFAULT_BACKGROUND_COLOR,
       sensitivity: DEFAULT_AUDIO_SENSITIVITY,
       smoothing: DEFAULT_AUDIO_SMOOTHING,
       crossingDetectors: DEFAULT_CROSSING_DETECTORS.map((d) => ({ ...d })),
