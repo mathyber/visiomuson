@@ -142,17 +142,21 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
   const [libraryOpen, setLibraryOpen] = useState(false);
 
   const [addOpen, setAddOpen] = useState(false);
+  // Same "pinned by a real click, not just hovering" mechanism as ModuleChainList.tsx's matching
+  // state — see that file's doc comment.
+  const [addPinned, setAddPinned] = useState(false);
   const [addDirection, setAddDirection] = useState<'down' | 'up'>('down');
   const addWrapRef = useRef<HTMLDivElement>(null);
   const addMenuRef = useRef<HTMLDivElement>(null);
   const addEnterTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const addLeaveTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useClickOutside(addWrapRef, addOpen, () => setAddOpen(false));
+  const closeAddMenu = () => { setAddOpen(false); setAddPinned(false); };
+  useClickOutside(addWrapRef, addOpen, closeAddMenu);
   useEffect(() => () => {
     if (addEnterTRef.current) clearTimeout(addEnterTRef.current);
     if (addLeaveTRef.current) clearTimeout(addLeaveTRef.current);
   }, []);
-  const openAddMenu = () => {
+  const openAddMenu = (pinned: boolean) => {
     const wrapEl = addWrapRef.current, menuEl = addMenuRef.current;
     if (wrapEl && menuEl) {
       const wrapRect = wrapEl.getBoundingClientRect();
@@ -162,13 +166,15 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
       setAddDirection(!fitsBelow && spaceAbove > spaceBelow ? 'up' : 'down');
     }
     setAddOpen(true);
+    if (pinned) setAddPinned(true);
   };
   const onAddAreaEnter = () => {
     if (addLeaveTRef.current) { clearTimeout(addLeaveTRef.current); addLeaveTRef.current = null; }
-    addEnterTRef.current = setTimeout(openAddMenu, 48);
+    addEnterTRef.current = setTimeout(() => openAddMenu(false), 48);
   };
   const onAddAreaLeave = () => {
     if (addEnterTRef.current) { clearTimeout(addEnterTRef.current); addEnterTRef.current = null; }
+    if (addPinned) return; // opened (or confirmed) by a click — stays open until explicitly closed
     addLeaveTRef.current = setTimeout(() => setAddOpen(false), 180);
   };
 
@@ -199,7 +205,7 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
   const addStep = (type: LayerProcessorType) => {
     setStepEnabled(type, true, true);
     setExpandedId(type);
-    setAddOpen(false);
+    closeAddMenu();
   };
 
   /** The add-menu's dedicated "ИИ-обработка" entry — see ModuleChainList.tsx's matching
@@ -209,7 +215,7 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
     const id = crypto.randomUUID();
     persist([...allInstances, { id, type: 'plugin', kind: 'aiCustom', enabled: true, params: {} }]);
     setExpandedId(id);
-    setAddOpen(false);
+    closeAddMenu();
   };
 
   /** "Прочее…" picker's onSelect — see ModuleChainList.tsx's matching `applyLibraryPick` for the
@@ -322,7 +328,12 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
             onMouseEnter={onAddAreaEnter}
             onMouseLeave={onAddAreaLeave}
           >
-            <button type="button" className="sb-reset-btn btn-icon" title={t('moduleChainAdd')} onClick={() => addOpen ? setAddOpen(false) : openAddMenu()}>
+            <button
+              type="button"
+              className="sb-reset-btn btn-icon"
+              title={t('moduleChainAdd')}
+              onClick={() => (addOpen && addPinned ? closeAddMenu() : openAddMenu(true))}
+            >
               <Plus size={13} />
             </button>
             <div
@@ -350,7 +361,7 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
               )}
               <button
                 className="topbar-dropdown-item-load"
-                onClick={() => { setLibraryOpen(true); setAddOpen(false); }}
+                onClick={() => { setLibraryOpen(true); closeAddMenu(); }}
               >
                 <LayoutGrid size={14} />
                 <span className="topbar-dropdown-item-name">{t('moduleChainOther')}</span>

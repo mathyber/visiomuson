@@ -147,12 +147,18 @@ export default function ModuleChainList({ activeLayer, onLayerChange, onUploadIm
   const [libraryOpen, setLibraryOpen] = useState(false);
 
   const [addOpen, setAddOpen] = useState(false);
+  // True once the menu was opened (or re-confirmed) by a real click on the "+" button, as opposed
+  // to just hovering the add area — pins it open so `onAddAreaLeave` won't auto-close it the
+  // moment the pointer wanders off, unlike a hover-only open. Reset to false everywhere the menu
+  // actually closes (see `closeAddMenu`) so a later hover-open never inherits a stale pin.
+  const [addPinned, setAddPinned] = useState(false);
   const [addDirection, setAddDirection] = useState<'down' | 'up'>('down');
   const addWrapRef = useRef<HTMLDivElement>(null);
   const addMenuRef = useRef<HTMLDivElement>(null);
   const addEnterTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const addLeaveTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useClickOutside(addWrapRef, addOpen, () => setAddOpen(false));
+  const closeAddMenu = () => { setAddOpen(false); setAddPinned(false); };
+  useClickOutside(addWrapRef, addOpen, closeAddMenu);
   useEffect(() => () => {
     if (addEnterTRef.current) clearTimeout(addEnterTRef.current);
     if (addLeaveTRef.current) clearTimeout(addLeaveTRef.current);
@@ -162,7 +168,7 @@ export default function ModuleChainList({ activeLayer, onLayerChange, onUploadIm
   // to estimate from item count. Flip upward only when there's genuinely more room above than
   // below and the menu wouldn't fit below with at least MENU_EDGE_MARGIN of breathing room —
   // "technically fits with zero px to spare" still counts as not fitting.
-  const openAddMenu = () => {
+  const openAddMenu = (pinned: boolean) => {
     const wrapEl = addWrapRef.current, menuEl = addMenuRef.current;
     if (wrapEl && menuEl) {
       const wrapRect = wrapEl.getBoundingClientRect();
@@ -172,13 +178,15 @@ export default function ModuleChainList({ activeLayer, onLayerChange, onUploadIm
       setAddDirection(!fitsBelow && spaceAbove > spaceBelow ? 'up' : 'down');
     }
     setAddOpen(true);
+    if (pinned) setAddPinned(true);
   };
   const onAddAreaEnter = () => {
     if (addLeaveTRef.current) { clearTimeout(addLeaveTRef.current); addLeaveTRef.current = null; }
-    addEnterTRef.current = setTimeout(openAddMenu, 48);
+    addEnterTRef.current = setTimeout(() => openAddMenu(false), 48);
   };
   const onAddAreaLeave = () => {
     if (addEnterTRef.current) { clearTimeout(addEnterTRef.current); addEnterTRef.current = null; }
+    if (addPinned) return; // opened (or confirmed) by a click — stays open until explicitly closed
     addLeaveTRef.current = setTimeout(() => setAddOpen(false), 180);
   };
 
@@ -216,7 +224,7 @@ export default function ModuleChainList({ activeLayer, onLayerChange, onUploadIm
   const addStep = (type: LayerProcessorType) => {
     setStepEnabled(type, true, true);
     setExpandedId(type);
-    setAddOpen(false);
+    closeAddMenu();
   };
 
   /** The add-menu's dedicated "ИИ-обработка" entry — a brand-new, blank `aiCustom` plugin instance
@@ -228,7 +236,7 @@ export default function ModuleChainList({ activeLayer, onLayerChange, onUploadIm
     const id = crypto.randomUUID();
     persist([...allInstances, { id, type: 'plugin', kind: 'aiCustom', enabled: true, params: {} }]);
     setExpandedId(id);
-    setAddOpen(false);
+    closeAddMenu();
   };
 
   /** "Прочее…" picker's onSelect — always appends a brand-new plugin instance (never overwrites
@@ -351,7 +359,12 @@ export default function ModuleChainList({ activeLayer, onLayerChange, onUploadIm
             onMouseEnter={onAddAreaEnter}
             onMouseLeave={onAddAreaLeave}
           >
-            <button type="button" className="sb-reset-btn btn-icon" title={t('moduleChainAdd')} onClick={() => addOpen ? setAddOpen(false) : openAddMenu()}>
+            <button
+              type="button"
+              className="sb-reset-btn btn-icon"
+              title={t('moduleChainAdd')}
+              onClick={() => (addOpen && addPinned ? closeAddMenu() : openAddMenu(true))}
+            >
               <Plus size={13} />
             </button>
             <div
@@ -379,7 +392,7 @@ export default function ModuleChainList({ activeLayer, onLayerChange, onUploadIm
               )}
               <button
                 className="topbar-dropdown-item-load"
-                onClick={() => { setLibraryOpen(true); setAddOpen(false); }}
+                onClick={() => { setLibraryOpen(true); closeAddMenu(); }}
               >
                 <LayoutGrid size={14} />
                 <span className="topbar-dropdown-item-name">{t('moduleChainOther')}</span>
