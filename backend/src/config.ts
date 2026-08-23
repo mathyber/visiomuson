@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { randomBytes } from 'crypto';
 
 const isDev = process.env.NODE_ENV !== 'production';
 
@@ -6,6 +7,21 @@ function requireSecret(name: string, devFallback: string): string {
   const value = process.env[name];
   if (value) return value;
   if (isDev) return devFallback;
+  throw new Error(
+    `[config] Missing required environment variable: ${name}\n` +
+    `Set it in your .env file or environment before starting in production.`
+  );
+}
+
+// JWT signing secrets are never allowed to fall back to a hardcoded constant — unlike the other
+// dev fallbacks above, a known secret lets anyone mint a valid access token for any userId
+// (including an admin's), bypassing every role check. In dev, generate a random one per process
+// start instead so a misconfigured deploy (NODE_ENV left unset) can't end up signing tokens with
+// a publicly known key.
+function requireOrGenerateSecret(name: string): string {
+  const value = process.env[name];
+  if (value) return value;
+  if (isDev) return randomBytes(32).toString('hex');
   throw new Error(
     `[config] Missing required environment variable: ${name}\n` +
     `Set it in your .env file or environment before starting in production.`
@@ -38,8 +54,8 @@ const smtpPort = optionalNumber('SMTP_PORT') ?? (smtpHost ? 587 : undefined);
 
 export const config = {
   port: Number(process.env.PORT ?? 43119),
-  jwtAccessSecret: requireSecret('JWT_ACCESS_SECRET', 'dev-access-secret'),
-  jwtRefreshSecret: requireSecret('JWT_REFRESH_SECRET', 'dev-refresh-secret'),
+  jwtAccessSecret: requireOrGenerateSecret('JWT_ACCESS_SECRET'),
+  jwtRefreshSecret: requireOrGenerateSecret('JWT_REFRESH_SECRET'),
   // Dev fallback is Cloudflare's published "always passes" test secret key, paired with the
   // matching test sitekey (see frontend/src/config/turnstile.ts) — real bot protection requires
   // a real key pair in production, same as the JWT secrets above.

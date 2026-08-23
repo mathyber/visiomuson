@@ -773,6 +773,17 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
       const valid = await bcrypt.compare(password, user.passwordHash);
       if (!valid) return reply.status(401).send({ error: 'Incorrect password' });
 
+      if (user.role === 'admin') {
+        const adminCount = db
+          .select({ count: sql<number>`count(*)` })
+          .from(users)
+          .where(eq(users.role, 'admin'))
+          .get()?.count ?? 0;
+        if (adminCount <= 1) {
+          return reply.status(409).send({ error: 'Cannot delete the last remaining admin account' });
+        }
+      }
+
       deleteUserAccountData(userId);
 
       // Clear auth cookie
