@@ -1,6 +1,8 @@
 import type { Layer } from '../api/client.js';
+import type { LayerProcessorInstance } from '@shared/modules/types.js';
 import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
 import { ensureProcessorEnabled } from '@shared/modules/resolveProcessorChain.js';
+import { BUILTIN_PROCESSOR_REGISTRY, builtinProcessorKinds } from '@shared/modules/processors/builtinRegistry.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
 import { getPaletteNames } from '../visualizer/palettes.js';
 import {
@@ -188,6 +190,22 @@ const SCALE_CHANCE = 0.15;
 // cutting a centered/anchored graphic in half just looks broken. Rare: it eats two layer slots
 // and a bad split reads far worse than a bad transform.
 const CROP_PAIR_CHANCE = 0.05;
+// A built-in "Прочее…" plugin processor (glitch/vhs/vignette/…, see builtinRegistry.ts) is a
+// repeatable slot on top of the 7 fixed steps, so it's sampled separately here — never
+// 'aiCustom', which needs an already-saved/global item the random button has no business
+// picking. Kept rare and capped at one per layer, same reasoning as the rest of this dressing:
+// several piled onto one layer reads as noise, not a stylistic choice.
+const PLUGIN_PROCESSOR_CHANCE = 0.18;
+
+/** One randomized built-in plugin instance, params biased toward that kind's own defaults via
+ * the same `randomParamValue`/`sampleBiasedNumber` machinery used for effect/spectrum params. */
+function randomPluginProcessorInstance(): LayerProcessorInstance {
+  const kind = builtinProcessorKinds[Math.floor(Math.random() * builtinProcessorKinds.length)];
+  const schema = BUILTIN_PROCESSOR_REGISTRY[kind].params;
+  const params = Object.fromEntries(Object.entries(schema).map(([key, def]) => [key, randomParamValue(def)]));
+  return { id: crypto.randomUUID(), type: 'plugin', kind, enabled: true, params };
+}
+
 // Post-fx (blur/brightness) reads as a stylistic filter over a full-frame background, so it's
 // fairly common on fullscreen effects. On a small centered/anchored graphic it just looks like
 // that one graphic is oddly blurred or dim, with no context for why — kept very rare there.
@@ -359,6 +377,7 @@ function randomVisualDressing(fullscreen: boolean, cropPatch: Partial<Record<Cro
   const postFxChance = fullscreen ? POSTFX_CHANCE_FULLSCREEN : POSTFX_CHANCE_LOCALIZED;
   const hasPostFx = Math.random() < postFxChance;
   const postFxPatch = hasPostFx ? randomPostFxPatch() : {};
+  const hasPlugin = Math.random() < PLUGIN_PROCESSOR_CHANCE;
 
   let processors: Layer['processors'];
   if (hasCropPatch) processors = ensureProcessorEnabled(processors, 'crop');
@@ -366,6 +385,9 @@ function randomVisualDressing(fullscreen: boolean, cropPatch: Partial<Record<Cro
   if (hasTransform) processors = ensureProcessorEnabled(processors, 'transform');
   if (hasAnimation && !isPulse) processors = ensureProcessorEnabled(processors, 'layerMotion');
   if (hasPostFx) processors = ensureProcessorEnabled(processors, 'postFx');
+  // Plugin instances are always appended, never merged into an existing one — same
+  // "brand-new instance" behavior as the "Прочее…" picker itself (applyLibraryPick).
+  if (hasPlugin) processors = [...(processors ?? []), randomPluginProcessorInstance()];
 
   return {
     transform: { ...DEFAULT_TRANSFORM, ...transformPatch },
