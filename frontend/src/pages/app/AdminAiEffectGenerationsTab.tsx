@@ -140,6 +140,7 @@ export default function AdminAiEffectGenerationsTab() {
               <th>{t('adminAiEffectGenerationsKind')}</th>
               <th>{t('adminAiEffectGenerationsTarget')}</th>
               <th>{t('adminAiEffectGenerationsGroup')}</th>
+              <th>{t('adminAiEffectGenerationsModel')}</th>
               <th>{t('adminAiEffectGenerationsPrompt')}</th>
               <th>{t('adminAiEffectGenerationsOutcome')}</th>
               <th>{t('adminAiEffectGenerationsVerify')}</th>
@@ -160,6 +161,7 @@ export default function AdminAiEffectGenerationsTab() {
                     <td>{t(KIND_LABEL_KEYS[item.kind])}</td>
                     <td>{t(TARGET_LABEL_KEYS[item.target])}</td>
                     <td title={item.groupId}>{item.groupId.slice(0, 6)} #{item.attemptNumber}</td>
+                    <td title={item.model ?? ''}>{item.modelProvider ? `${item.modelProvider}: ${item.model}` : '—'}</td>
                     <td title={promptText} style={{ maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {item.hadImage && <span title={t('adminAiEffectGenerationsHadImage')}>📎 </span>}
                       {item.prompt}
@@ -185,7 +187,7 @@ export default function AdminAiEffectGenerationsTab() {
                   </tr>
                   {expanded && (
                     <tr>
-                      <td colSpan={9}>
+                      <td colSpan={10}>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12 }}>
                           <div>
                             <strong>{t('adminAiEffectGenerationsDetailPrompt')}:</strong>

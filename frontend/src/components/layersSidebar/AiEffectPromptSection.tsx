@@ -11,12 +11,14 @@ import type { Layer } from '../../api/client.js';
 import type { EffectCategory, ParamSchema } from '@shared/effects/definitions.js';
 import { EFFECT_CATEGORY_ORDER, resolvePaletteColors, type PaletteSpec } from '@shared/effects/registry.js';
 import EffectCategoryIconFields from '../EffectCategoryIconFields.js';
+import { InlineLabeledSelect } from '../InlineLabeledSelect.js';
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
 import { getPalette } from '../../visualizer/palettes.js';
 import { captureAiEffectThumbnail } from './captureAiEffectThumbnail.js';
 import PromptHistoryModal from './PromptHistoryModal.js';
 import { useAiGenerationStatus } from '../AiGenerationStatusContext.js';
 import { useAiCredits } from '../AiCreditsContext.js';
+import { useAiModels } from '../AiModelsContext.js';
 import { verifyAiEffectCandidate } from './aiEffectVerify.js';
 import {
   AiEffectGenerationExhaustedError,
@@ -168,6 +170,17 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
   // shared globally (also drives the badge on the topbar user button, TopBar.tsx) rather than
   // fetched locally here.
   const { status: creditStatus, refresh: refreshCredits, applyBalance: applyCreditsBalance } = useAiCredits();
+  // Which admin-enabled model (backend aiEffects/modelCatalog.ts) generates this effect — omitted
+  // from the request entirely when nothing's been picked yet, in which case the backend falls
+  // back to the admin's stored default. Only shown as a picker when there's an actual choice.
+  const { models } = useAiModels();
+  const [modelId, setModelId] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    if (models && models.length > 0 && (!modelId || !models.some((m) => m.id === modelId))) {
+      setModelId(models[0].id);
+    }
+  }, [models, modelId]);
+  const selectedModel = models?.find((m) => m.id === modelId);
 
   const sharedStatus = statuses.get(layer.id) ?? null;
   const busy = sharedStatus?.phase === 'busy' ? sharedStatus.action : null;
@@ -274,6 +287,8 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
         layer.id,
         (p) => setLayerStatus(layer.id, { phase: 'busy', action: 'generate', attempt: p.attempt, maxAttempts: p.maxAttempts, step: p.step, label }),
         imageDataUrl,
+        'effect',
+        modelId,
       );
       applyGenerated(prompt, code, paramSchema, Boolean(imageDataUrl), palette);
       setDraft('');
@@ -308,7 +323,7 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
 
         let response: { id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec; creditsRemaining: number | null };
         try {
-          response = await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction, priorInstructions: fixHistory, imageDataUrl }, groupId, attempt);
+          response = await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction, priorInstructions: fixHistory, imageDataUrl, modelId }, groupId, attempt);
         } catch (err) {
           if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) continue;
           throw err;
@@ -436,6 +451,16 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
         </div>
       )}
 
+      {models && models.length > 1 && (
+        <InlineLabeledSelect
+          label={t('aiEffectModelLabel')}
+          value={modelId ?? ''}
+          onChange={setModelId}
+          disabled={anyBusy}
+          options={models.map((m) => ({ value: m.id, label: `${m.label} — ${m.creditCost}` }))}
+        />
+      )}
+
       <div className="ai-effect-chat-row">
         <input
           ref={fileInputRef}
@@ -477,10 +502,10 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
           onClick={handleSend}
           title={outOfCredits
             ? t('aiEffectCreditsExhausted')
-            : `${mode === 'generate' ? t('aiEffectGenerate') : t('aiEffectFix')} — ${t('aiEffectSendCost')}`}
+            : `${mode === 'generate' ? t('aiEffectGenerate') : t('aiEffectFix')} — ${selectedModel?.creditCost ?? 1} ${t('aiEffectCreditsUnit')}`}
         >
           {anyBusy ? <Loader compact /> : <Send size={14} />}
-          {!anyBusy && <span className="ai-effect-send-cost">1</span>}
+          {!anyBusy && <span className="ai-effect-send-cost">{selectedModel?.creditCost ?? 1}</span>}
         </button>
       </div>
       {outOfCredits && <div className="auth-error">{t('aiEffectCreditsExhausted')}</div>}

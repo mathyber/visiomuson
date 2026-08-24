@@ -48,31 +48,30 @@ export function getCreditStatus(userId: string): CreditStatus {
   return { balance: row.balance, dailyGrant: dailyCreditGrant, bonusBalance: row.bonusBalance };
 }
 
-/** Spends one credit if the user has any left — today's daily allowance first, falling back to
- * the non-expiring bonus balance once that's at 0. Called by aiEffects/routes.ts's
- * chargeForAttempt(), before the OpenAI call is made, for the first /generate or /refine attempt
- * in a billable sequence — an attempt that fails moderation or generation is still real cost, so
- * it still counts against the allowance regardless of outcome. Not called at all for a retry
- * chargeForAttempt() recognizes as a free continuation of the same user action (see its own doc
- * comment) — this function has no notion of that distinction itself, it just spends one credit
- * unconditionally whenever it's invoked. */
-export function consumeCredit(userId: string): { ok: boolean; status: CreditStatus } {
+/** Spends `amount` credits (default 1) if the user has enough left across daily allowance +
+ * bonus balance combined — today's daily allowance first, the non-expiring bonus balance for
+ * whatever the daily allowance doesn't cover. Called by aiEffects/routes.ts's
+ * chargeForAttempt(), before the provider call is made, for the first /generate or /refine
+ * attempt in a billable sequence — an attempt that fails moderation or generation is still real
+ * cost, so it still counts against the allowance regardless of outcome. `amount` varies per
+ * request because different catalog models (aiEffects/modelCatalog.ts) cost different amounts to
+ * run. Not called at all for a retry chargeForAttempt() recognizes as a free continuation of the
+ * same user action (see its own doc comment) — this function has no notion of that distinction
+ * itself, it just spends `amount` credits unconditionally whenever it's invoked, all-or-nothing
+ * (never partially spends when the combined balance falls short). */
+export function consumeCredit(userId: string, amount = 1): { ok: boolean; status: CreditStatus } {
   const { dailyCreditGrant } = getAiEffectsSettings();
   const row = resolveRow(userId, dailyCreditGrant);
 
-  if (row.balance > 0) {
-    const balance = row.balance - 1;
-    db.update(userAiCredits).set({ balance, updatedAt: Date.now() }).where(eq(userAiCredits.userId, userId)).run();
-    return { ok: true, status: { balance, dailyGrant: dailyCreditGrant, bonusBalance: row.bonusBalance } };
+  if (row.balance + row.bonusBalance < amount) {
+    return { ok: false, status: { balance: row.balance, dailyGrant: dailyCreditGrant, bonusBalance: row.bonusBalance } };
   }
 
-  if (row.bonusBalance > 0) {
-    const bonusBalance = row.bonusBalance - 1;
-    db.update(userAiCredits).set({ bonusBalance, updatedAt: Date.now() }).where(eq(userAiCredits.userId, userId)).run();
-    return { ok: true, status: { balance: 0, dailyGrant: dailyCreditGrant, bonusBalance } };
-  }
-
-  return { ok: false, status: { balance: 0, dailyGrant: dailyCreditGrant, bonusBalance: 0 } };
+  const fromBalance = Math.min(row.balance, amount);
+  const balance = row.balance - fromBalance;
+  const bonusBalance = row.bonusBalance - (amount - fromBalance);
+  db.update(userAiCredits).set({ balance, bonusBalance, updatedAt: Date.now() }).where(eq(userAiCredits.userId, userId)).run();
+  return { ok: true, status: { balance, dailyGrant: dailyCreditGrant, bonusBalance } };
 }
 
 /** Admin-only grant (positive delta) or revoke (negative delta) of the non-expiring bonus

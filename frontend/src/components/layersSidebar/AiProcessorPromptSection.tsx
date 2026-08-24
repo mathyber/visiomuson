@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, RotateCcw, Send, Star, X } from 'lucide-react';
 import SidebarSection from '../SidebarSection.js';
 import Loader from '../Loader.js';
@@ -12,6 +12,8 @@ import { api } from '../../api/client.js';
 import type { ParamSchema } from '@shared/effects/definitions.js';
 import { useAiGenerationStatus } from '../AiGenerationStatusContext.js';
 import { useAiCredits } from '../AiCreditsContext.js';
+import { useAiModels } from '../AiModelsContext.js';
+import { InlineLabeledSelect } from '../InlineLabeledSelect.js';
 import { verifyAiProcessorCandidate } from './aiEffectVerify.js';
 import {
   AiEffectGenerationExhaustedError,
@@ -139,6 +141,15 @@ export default function AiProcessorPromptSection({ instanceId, params, userRole,
   // choice never lingers unnoticed — same pattern as AiEffectPromptSection.tsx's own saveGlobal.
   const [saveGlobal, setSaveGlobal] = useState(false);
   const { status: creditStatus, refresh: refreshCredits, applyBalance: applyCreditsBalance } = useAiCredits();
+  // Same model-picker plumbing as AiEffectPromptSection.tsx — see its doc comment.
+  const { models } = useAiModels();
+  const [modelId, setModelId] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    if (models && models.length > 0 && (!modelId || !models.some((m) => m.id === modelId))) {
+      setModelId(models[0].id);
+    }
+  }, [models, modelId]);
+  const selectedModel = models?.find((m) => m.id === modelId);
 
   const sharedStatus = statuses.get(statusKey) ?? null;
   const busy = sharedStatus?.phase === 'busy' ? sharedStatus.action : null;
@@ -182,6 +193,7 @@ export default function AiProcessorPromptSection({ instanceId, params, userRole,
         (p) => setLayerStatus(statusKey, { phase: 'busy', action: 'generate', attempt: p.attempt, maxAttempts: p.maxAttempts, step: p.step, label }),
         imageDataUrl,
         'processor',
+        modelId,
       );
       applyGenerated(prompt, code, paramSchema, Boolean(imageDataUrl));
       setDraft('');
@@ -214,7 +226,7 @@ export default function AiProcessorPromptSection({ instanceId, params, userRole,
 
         let response: { id: string; code: string; paramSchema: ParamSchema; creditsRemaining: number | null };
         try {
-          response = await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction, priorInstructions: fixHistory, imageDataUrl }, groupId, attempt, 'processor');
+          response = await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction, priorInstructions: fixHistory, imageDataUrl, modelId }, groupId, attempt, 'processor');
         } catch (err) {
           if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) continue;
           throw err;
@@ -354,6 +366,16 @@ export default function AiProcessorPromptSection({ instanceId, params, userRole,
         </div>
       )}
 
+      {models && models.length > 1 && (
+        <InlineLabeledSelect
+          label={t('aiEffectModelLabel')}
+          value={modelId ?? ''}
+          onChange={setModelId}
+          disabled={anyBusy}
+          options={models.map((m) => ({ value: m.id, label: `${m.label} — ${m.creditCost}` }))}
+        />
+      )}
+
       <div className="ai-effect-chat-row">
         <input
           ref={fileInputRef}
@@ -395,10 +417,10 @@ export default function AiProcessorPromptSection({ instanceId, params, userRole,
           onClick={handleSend}
           title={outOfCredits
             ? t('aiEffectCreditsExhausted')
-            : `${mode === 'generate' ? t('aiEffectGenerate') : t('aiEffectFix')} — ${t('aiEffectSendCost')}`}
+            : `${mode === 'generate' ? t('aiEffectGenerate') : t('aiEffectFix')} — ${selectedModel?.creditCost ?? 1} ${t('aiEffectCreditsUnit')}`}
         >
           {anyBusy ? <Loader compact /> : <Send size={14} />}
-          {!anyBusy && <span className="ai-effect-send-cost">1</span>}
+          {!anyBusy && <span className="ai-effect-send-cost">{selectedModel?.creditCost ?? 1}</span>}
         </button>
       </div>
       {outOfCredits && <div className="auth-error">{t('aiEffectCreditsExhausted')}</div>}

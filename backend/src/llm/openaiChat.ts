@@ -2,6 +2,7 @@ export type ChatContentPart = { type: 'text'; text: string } | { type: 'image_ur
 export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string | ChatContentPart[] };
 
 async function postChatCompletion(
+  baseUrl: string,
   apiKey: string,
   body: Record<string, unknown>,
 ): Promise<
@@ -9,7 +10,7 @@ async function postChatCompletion(
   | { ok: false; status: number; detail: string }
   | { ok: false; status: 'empty'; finishReason: string | undefined }
 > {
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+  const response = await fetch(`${baseUrl}/v1/chat/completions`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -39,13 +40,16 @@ export interface FetchChatCompletionOptions {
 }
 
 /**
- * Shared OpenAI chat-completions caller — extracted from aiEffects/providers/openai.ts so
- * aiStory's provider can reuse the same retry behavior instead of duplicating it:
- * forces JSON response format, retries once without `temperature` if a reasoning model rejects
- * it, and retries once with a much larger token budget if a reasoning model burned its whole
- * budget on hidden reasoning tokens before writing the visible answer.
+ * Shared OpenAI-*compatible* chat-completions caller — extracted from aiEffects/providers/openai.ts
+ * so aiStory's provider, and any other OpenAI-compatible provider (see providers/openAiCompatible.ts
+ * — DeepSeek's API is a straight `/v1/chat/completions` clone, just a different `baseUrl`), can
+ * reuse the same retry behavior instead of duplicating it: forces JSON response format, retries
+ * once without `temperature` if a reasoning model rejects it, and retries once with a much larger
+ * token budget if a reasoning model burned its whole budget on hidden reasoning tokens before
+ * writing the visible answer. `baseUrl` has no trailing slash (e.g. `https://api.openai.com`).
  */
 export async function fetchChatCompletionContent(
+  baseUrl: string,
   apiKey: string,
   model: string,
   reasoningEffort: string | null,
@@ -62,22 +66,22 @@ export async function fetchChatCompletionContent(
     messages,
   };
 
-  let result = await postChatCompletion(apiKey, body);
+  let result = await postChatCompletion(baseUrl, apiKey, body);
   if (!result.ok && result.status === 400 && /"param"\s*:\s*"temperature"/.test(result.detail)) {
     delete body.temperature;
-    result = await postChatCompletion(apiKey, body);
+    result = await postChatCompletion(baseUrl, apiKey, body);
   }
 
   if (!result.ok && result.status === 'empty' && result.finishReason === 'length') {
     body.max_completion_tokens = Math.max(16000, (opts.maxCompletionTokens ?? 4000) * 4);
-    result = await postChatCompletion(apiKey, body);
+    result = await postChatCompletion(baseUrl, apiKey, body);
   }
 
   if (!result.ok) {
     const detail = result.status === 'empty'
       ? `no content (finish_reason: ${result.finishReason ?? 'unknown'})`
       : `${result.status}: ${result.detail.slice(0, 500)}`;
-    throw new Error(`OpenAI request failed (${detail})`);
+    throw new Error(`Chat completion request to ${baseUrl} failed (${detail})`);
   }
   return result.content;
 }

@@ -1,4 +1,5 @@
 import { getAiEffectsSettings } from '../../aiEffects/settings.js';
+import { config } from '../../config.js';
 import { fetchChatCompletionContent, moderateText } from '../../llm/openaiChat.js';
 import { AI_STORY_SYSTEM_PROMPT } from '../systemPrompt.js';
 import { validateStoryScenes } from '../validateStory.js';
@@ -12,14 +13,18 @@ const MAX_COMPLETION_TOKENS = 12000;
 
 class OpenAiStoryProvider implements StoryLlmProvider {
   async generateStory(input: { trackName: string | null; durationSec: number; segments: StorySegmentIn[] }): Promise<{ scenes: StoryScene[] }> {
-    const { openaiApiKey, model, reasoningEffort } = getAiEffectsSettings();
+    const { openaiApiKey, reasoningEffort } = getAiEffectsSettings();
     if (!openaiApiKey) {
       throw new Error('AI story generation is not configured (no API key set)');
     }
 
+    // No admin-editable model choice for AI Story (a paused/shelved experiment, see CLAUDE.md
+    // memory) — just the same bootstrap default aiEffects/modelCatalog.ts's default catalog entry
+    // is seeded from, rather than a second admin-facing knob for a feature that isn't active.
     const content = await fetchChatCompletionContent(
+      'https://api.openai.com',
       openaiApiKey,
-      model,
+      config.aiEffectModel,
       reasoningEffort,
       [
         { role: 'system', content: AI_STORY_SYSTEM_PROMPT },

@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { nanoid } from 'nanoid';
 import { authenticate, requireVerifiedEmail, requireAiEffectsAccess, requireBatchPipelineAccess } from '../auth/middleware.js';
 import { getAiEffectsSettings } from '../aiEffects/settings.js';
+import { config } from '../config.js';
 import { openAiStoryProvider, moderateStoryInput } from './providers/openai.js';
 import { recordGeneration } from '../aiEffects/generationLog.js';
 import type { StorySegmentIn } from './types.js';
@@ -138,9 +139,15 @@ export default async function aiStoryRoutes(app: FastifyInstance): Promise<void>
       const groupId = nanoid();
       const promptSummary = trackName ?? `${segmentsResult.segments.length} segments, ${Math.round(durationSec)}s`;
 
+      // No admin-editable model choice for AI Story (see providers/openai.ts's own doc comment) —
+      // always this same bootstrap default, logged here just like aiEffects/routes.ts logs
+      // whichever catalog model it used.
+      const modelProvider = 'openai';
+      const model = config.aiEffectModel;
+
       const moderation = await moderateStoryInput(trackName);
       if (moderation.flagged) {
-        recordGeneration({ userId, kind: 'story', target: 'effect', groupId, attemptNumber: 1, prompt: promptSummary, instruction: null, code: null, paramSchema: null, outcome: 'moderation_rejected' });
+        recordGeneration({ userId, kind: 'story', target: 'effect', groupId, attemptNumber: 1, prompt: promptSummary, instruction: null, code: null, paramSchema: null, outcome: 'moderation_rejected', modelProvider, model });
         return reply.status(422).send({ error: 'Track name was rejected by content moderation' });
       }
 
@@ -149,7 +156,7 @@ export default async function aiStoryRoutes(app: FastifyInstance): Promise<void>
         ({ scenes } = await openAiStoryProvider.generateStory({ trackName, durationSec, segments: segmentsResult.segments }));
       } catch (err) {
         request.log.error({ err, userId }, '[ai-story] Story generation failed');
-        recordGeneration({ userId, kind: 'story', target: 'effect', groupId, attemptNumber: 1, prompt: promptSummary, instruction: null, code: null, paramSchema: null, outcome: 'generation_failed' });
+        recordGeneration({ userId, kind: 'story', target: 'effect', groupId, attemptNumber: 1, prompt: promptSummary, instruction: null, code: null, paramSchema: null, outcome: 'generation_failed', modelProvider, model });
         return reply.status(502).send({ error: 'Failed to generate story. Try again later.' });
       }
 
@@ -165,6 +172,8 @@ export default async function aiStoryRoutes(app: FastifyInstance): Promise<void>
         code: scenesJson.length <= MAX_LOGGED_SCENES_JSON_LENGTH ? scenesJson : scenesJson.slice(0, MAX_LOGGED_SCENES_JSON_LENGTH),
         paramSchema: null,
         outcome: 'ok',
+        modelProvider,
+        model,
       });
 
       return reply.send({ scenes });

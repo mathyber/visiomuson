@@ -11,9 +11,20 @@ import { globalAiEffects, savedAiEffects, globalAiProcessors, savedAiProcessors 
 import { authenticate, optionalAuth, requireAdmin, requireVerifiedEmail, requireAiEffectsAccess } from '../auth/middleware.js';
 import { createRateLimitPreHandler } from '../rateLimit.js';
 import { config } from '../config.js';
-import { getAiEffectsSettings } from './settings.js';
+import { getAiEffectsSettings, clearEffectModelDefaultIfMatches } from './settings.js';
 import { consumeCredit, getCreditStatus } from './credits.js';
-import { openAiProvider, moderateEffectPrompt } from './providers/openai.js';
+import { moderateEffectPrompt } from './providers/openai.js';
+import { resolveProvider } from './providers/registry.js';
+import {
+  listAllModels,
+  listEnabledModels,
+  getEnabledModelById,
+  createModel,
+  updateModel,
+  deleteModel,
+  isValidProviderId,
+  type ModelCatalogRow,
+} from './modelCatalog.js';
 import { AI_EFFECT_SYSTEM_PROMPT, AI_PROCESSOR_SYSTEM_PROMPT } from './systemPrompt.js';
 import { validateGeneratedCode } from './validateGeneratedCode.js';
 import { sanitizeParamSchema, sanitizeStoredParamSchema, type ParamSchemaOut } from './sanitizeParamSchema.js';
@@ -84,6 +95,37 @@ function resolveGenerationTarget(raw: unknown): { target: GenerationTarget; syst
   return { target: 'effect', systemPrompt: AI_EFFECT_SYSTEM_PROMPT, fnName: 'draw' };
 }
 
+type ModelResolution =
+  | { ok: true; row: ModelCatalogRow }
+  | { ok: false; status: number; error: string };
+
+/** Turns a client-supplied `modelId` (or, when omitted, the admin's stored default) into an
+ * actual catalog row — the ONLY place that happens, and it only ever accepts rows with
+ * `enabledForUsers = true` (getEnabledModelById), regardless of who's asking. A modelId that
+ * exists but isn't enabled, or doesn't exist at all, is rejected the same way a made-up one is —
+ * there is no way for a request to reach a provider/model the admin hasn't explicitly enabled.
+ * See db/schema.ts's aiModelCatalog doc comment for the full rationale. */
+function resolveEffectModelForRequest(requestedModelId: unknown, defaultModelId: string | null): ModelResolution {
+  if (requestedModelId !== undefined && requestedModelId !== null) {
+    if (typeof requestedModelId !== 'string') {
+      return { ok: false, status: 400, error: 'modelId must be a string' };
+    }
+    const row = getEnabledModelById(requestedModelId);
+    if (!row) return { ok: false, status: 400, error: 'modelId is not available' };
+    return { ok: true, row };
+  }
+  const defaultRow = defaultModelId ? getEnabledModelById(defaultModelId) : null;
+  if (!defaultRow) return { ok: false, status: 503, error: 'AI effect generation is not configured' };
+  return { ok: true, row: defaultRow };
+}
+
+/** Which of settings' three provider keys a resolved catalog row's provider actually needs. */
+function apiKeyForProvider(provider: ModelCatalogRow['provider'], settings: ReturnType<typeof getAiEffectsSettings>): string | null {
+  if (provider === 'anthropic') return settings.anthropicApiKey;
+  if (provider === 'deepseek') return settings.deepseekApiKey;
+  return settings.openaiApiKey;
+}
+
 function stripMarkdownFences(text: string): string {
   const trimmed = text.trim();
   const fenced = trimmed.match(/^```[a-zA-Z]*\n([\s\S]*?)\n```$/);
@@ -122,6 +164,8 @@ interface ReservationBase {
   prompt: string;
   instruction: string | null;
   hadImage: boolean;
+  modelProvider: string;
+  model: string;
 }
 
 /** Shared moderate → call provider → strip fences → validate → sanitize-params pipeline for both
@@ -188,6 +232,7 @@ function chargeForAttempt(
   userRole: string | null,
   groupId: string,
   reservation: ReservationBase,
+  creditCost: number,
 ): { ok: true; creditsRemaining: number | null; reservationId: string } | { ok: false; dailyGrant: number } {
   return db.transaction(() => {
     let creditsRemaining: number | null;
@@ -199,7 +244,7 @@ function chargeForAttempt(
       if (priorAttempts > 0 && priorAttempts < MAX_FREE_RETRIES_PER_GROUP) {
         creditsRemaining = getCreditStatus(userId).balance;
       } else {
-        const credit = consumeCredit(userId);
+        const credit = consumeCredit(userId, creditCost);
         if (!credit.ok) return { ok: false, dailyGrant: credit.status.dailyGrant };
         creditsRemaining = credit.status.balance;
       }
@@ -218,6 +263,9 @@ interface GenerateBody {
   imageDataUrl?: string;
   /** 'effect' (default) or 'processor' — see resolveGenerationTarget(). */
   target?: string;
+  /** Which aiModelCatalog row to generate with — undefined = use the admin's stored default. See
+   * resolveEffectModelForRequest(): only ever resolves to an enabled row, regardless of value. */
+  modelId?: string;
 }
 
 interface RefineBody {
@@ -233,6 +281,8 @@ interface RefineBody {
   imageDataUrl?: string;
   /** 'effect' (default) or 'processor' — see resolveGenerationTarget(). */
   target?: string;
+  /** Same semantics as GenerateBody.modelId — see resolveEffectModelForRequest(). */
+  modelId?: string;
 }
 
 interface VerifyOutcomeBody {
@@ -365,7 +415,14 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
     '/generate',
     { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess, aiGenerationRateLimit] },
     async (request, reply) => {
-      if (!getAiEffectsSettings().openaiApiKey) {
+      const settings = getAiEffectsSettings();
+      const modelResolution = resolveEffectModelForRequest(request.body?.modelId, settings.effectModelId);
+      if (!modelResolution.ok) {
+        return reply.status(modelResolution.status).send({ error: modelResolution.error });
+      }
+      const { row: effectModel } = modelResolution;
+      const apiKey = apiKeyForProvider(effectModel.provider, settings);
+      if (!apiKey) {
         return reply.status(503).send({ error: 'AI effect generation is not configured' });
       }
 
@@ -392,7 +449,8 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       // "one credit per call" — a single click can retry silently under the same groupId.
       const charge = chargeForAttempt(userId, request.userRole, groupId, {
         kind: 'generate', target, attemptNumber, prompt, instruction: null, hadImage: Boolean(image.value),
-      });
+        modelProvider: effectModel.provider, model: effectModel.model,
+      }, effectModel.creditCost);
       if (!charge.ok) {
         return reply.status(402).send({
           error: 'Out of AI credits for today. Resets at 00:00 UTC.',
@@ -409,7 +467,11 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         prompt,
         image.value,
         fnName,
-        () => openAiProvider.generateEffectCode(prompt, systemPrompt, image.value),
+        () => resolveProvider(effectModel.provider).generateEffectCode(prompt, systemPrompt, image.value, {
+          apiKey,
+          model: effectModel.model,
+          reasoningEffort: effectModel.provider === 'openai' ? settings.reasoningEffort : null,
+        }),
         request.log,
       );
       if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error, reason: outcome.reason, creditsRemaining });
@@ -421,7 +483,14 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
     '/refine',
     { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess, aiGenerationRateLimit] },
     async (request, reply) => {
-      if (!getAiEffectsSettings().openaiApiKey) {
+      const settings = getAiEffectsSettings();
+      const modelResolution = resolveEffectModelForRequest(request.body?.modelId, settings.effectModelId);
+      if (!modelResolution.ok) {
+        return reply.status(modelResolution.status).send({ error: modelResolution.error });
+      }
+      const { row: effectModel } = modelResolution;
+      const apiKey = apiKeyForProvider(effectModel.provider, settings);
+      if (!apiKey) {
         return reply.status(503).send({ error: 'AI effect generation is not configured' });
       }
 
@@ -457,7 +526,8 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
 
       const charge = chargeForAttempt(userId, request.userRole, groupId, {
         kind: 'refine', target, attemptNumber, prompt: originalPrompt, instruction, hadImage: Boolean(image.value),
-      });
+        modelProvider: effectModel.provider, model: effectModel.model,
+      }, effectModel.creditCost);
       if (!charge.ok) {
         return reply.status(402).send({
           error: 'Out of AI credits for today. Resets at 00:00 UTC.',
@@ -480,7 +550,12 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         moderationText,
         image.value,
         fnName,
-        () => openAiProvider.refineEffectCode({ originalPrompt, previousCode, instruction, systemPrompt, priorInstructions, imageDataUrl: image.value }),
+        () => resolveProvider(effectModel.provider).refineEffectCode({
+          originalPrompt, previousCode, instruction, systemPrompt, priorInstructions, imageDataUrl: image.value,
+          apiKey,
+          model: effectModel.model,
+          reasoningEffort: effectModel.provider === 'openai' ? settings.reasoningEffort : null,
+        }),
         request.log,
       );
       if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error, reason: outcome.reason, creditsRemaining });
@@ -519,6 +594,92 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       }
       const status = getCreditStatus(request.userId!);
       return reply.send({ balance: status.balance, dailyGrant: status.dailyGrant, bonusBalance: status.bonusBalance, unlimited: false });
+    },
+  );
+
+  // Admin-managed model catalog (db/schema.ts's aiModelCatalog) — GET /models is the user-facing
+  // picker's data source (enabled rows only, minimal DTO); GET /models/admin plus the
+  // create/update/delete routes below are the admin CRUD panel. See resolveEffectModelForRequest()
+  // above for why the enabled/disabled split is the actual security boundary, not anything here.
+  app.get('/models', { preHandler: optionalAuth }, async (_request, reply) => {
+    const items = listEnabledModels().map((row) => ({
+      id: row.id,
+      provider: row.provider,
+      label: row.label,
+      creditCost: row.creditCost,
+    }));
+    return reply.send({ items });
+  });
+
+  app.get('/models/admin', { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] }, async (_request, reply) => {
+    return reply.send({ items: listAllModels() });
+  });
+
+  app.post<{ Body: { provider?: string; model?: string; label?: string; creditCost?: number; enabledForUsers?: boolean } }>(
+    '/models',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const { provider, model, label, creditCost, enabledForUsers } = request.body ?? {};
+      if (!isValidProviderId(provider)) {
+        return reply.status(400).send({ error: 'provider must be "openai" or "anthropic"' });
+      }
+      const trimmedModel = typeof model === 'string' ? model.trim() : '';
+      if (!trimmedModel) return reply.status(400).send({ error: 'model is required' });
+      const trimmedLabel = typeof label === 'string' ? label.trim() : '';
+      if (!trimmedLabel) return reply.status(400).send({ error: 'label is required' });
+      if (!Number.isInteger(creditCost) || creditCost! < 1) {
+        return reply.status(400).send({ error: 'creditCost must be a positive integer' });
+      }
+
+      const created = createModel({
+        provider,
+        model: trimmedModel.slice(0, 200),
+        label: trimmedLabel.slice(0, 200),
+        creditCost: creditCost!,
+        enabledForUsers: enabledForUsers === true,
+      });
+      return reply.status(201).send(created);
+    },
+  );
+
+  app.patch<{ Params: { id: string }; Body: { provider?: string; model?: string; label?: string; creditCost?: number; enabledForUsers?: boolean } }>(
+    '/models/:id',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const { provider, model, label, creditCost, enabledForUsers } = request.body ?? {};
+      if (provider !== undefined && !isValidProviderId(provider)) {
+        return reply.status(400).send({ error: 'provider must be "openai" or "anthropic"' });
+      }
+      if (model !== undefined && !model.trim()) {
+        return reply.status(400).send({ error: 'model cannot be empty' });
+      }
+      if (label !== undefined && !label.trim()) {
+        return reply.status(400).send({ error: 'label cannot be empty' });
+      }
+      if (creditCost !== undefined && (!Number.isInteger(creditCost) || creditCost < 1)) {
+        return reply.status(400).send({ error: 'creditCost must be a positive integer' });
+      }
+
+      const updated = updateModel(request.params.id, {
+        ...(provider !== undefined ? { provider } : {}),
+        ...(model !== undefined ? { model: model.trim().slice(0, 200) } : {}),
+        ...(label !== undefined ? { label: label.trim().slice(0, 200) } : {}),
+        ...(creditCost !== undefined ? { creditCost } : {}),
+        ...(enabledForUsers !== undefined ? { enabledForUsers } : {}),
+      });
+      if (!updated) return reply.status(404).send({ error: 'Model not found' });
+      return reply.send(updated);
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>(
+    '/models/:id',
+    { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
+    async (request, reply) => {
+      const deleted = deleteModel(request.params.id);
+      if (!deleted) return reply.status(404).send({ error: 'Model not found' });
+      clearEffectModelDefaultIfMatches(request.params.id);
+      return reply.send({ ok: true });
     },
   );
 

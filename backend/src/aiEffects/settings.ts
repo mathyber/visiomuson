@@ -12,15 +12,21 @@ export const DEFAULT_CREDIT_VALUE_USD = 0.02;
 
 export interface ResolvedAiEffectsSettings {
   openaiApiKey: string | null;
-  model: string;
-  /** True when the effective apiKey/model came from OPENAI_API_KEY/AI_EFFECT_MODEL rather than an admin override. */
-  usingEnvFallback: boolean;
+  /** Second provider key — see modelCatalog.ts. Admin-only, no env fallback. */
+  anthropicApiKey: string | null;
+  /** Third provider key — DeepSeek. Admin-only, no env fallback. */
+  deepseekApiKey: string | null;
   /** `reasoning_effort` to send, or null to omit the param — no env fallback, admin-only. */
   reasoningEffort: string | null;
   /** Credits a non-admin user gets at the start of each UTC day — see aiEffects/credits.ts. */
   dailyCreditGrant: number;
   /** Informational $ backing per credit, admin-panel display only — see schema.ts's doc comment. */
   creditValueUsd: number;
+  /** Default row id in aiModelCatalog (modelCatalog.ts) used when a /generate or /refine request
+   * omits `modelId` — see aiEffects/routes.ts's resolveEffectModelForRequest(). Null = generation
+   * unconfigured until an admin sets one. Independent of `model` above, which stays aiStory's own
+   * OpenAI model choice. */
+  effectModelId: string | null;
 }
 
 function getRow() {
@@ -31,25 +37,28 @@ function getRow() {
 export function getAiEffectsSettings(): ResolvedAiEffectsSettings {
   const row = getRow();
   const openaiApiKey = row?.openaiApiKey || config.openaiApiKey || null;
-  const usingEnvFallback = !row?.openaiApiKey;
   return {
     openaiApiKey,
-    model: row?.model || config.aiEffectModel,
-    usingEnvFallback,
+    anthropicApiKey: row?.anthropicApiKey || null,
+    deepseekApiKey: row?.deepseekApiKey || null,
     reasoningEffort: row?.reasoningEffort || null,
     dailyCreditGrant: row?.dailyCreditGrant ?? DEFAULT_DAILY_CREDIT_GRANT,
     creditValueUsd: row?.creditValueUsd ?? DEFAULT_CREDIT_VALUE_USD,
+    effectModelId: row?.effectModelId || null,
   };
 }
 
 export interface AiEffectsSettingsSummary {
   configured: boolean;
   keyPreview: string | null;
-  model: string;
-  usingEnvFallback: boolean;
   reasoningEffort: string | null;
   dailyCreditGrant: number;
   creditValueUsd: number;
+  anthropicConfigured: boolean;
+  anthropicKeyPreview: string | null;
+  deepseekConfigured: boolean;
+  deepseekKeyPreview: string | null;
+  effectModelId: string | null;
 }
 
 function maskKey(key: string): string {
@@ -62,45 +71,57 @@ export function getAiEffectsSettingsSummary(): AiEffectsSettingsSummary {
   return {
     configured: Boolean(resolved.openaiApiKey),
     keyPreview: resolved.openaiApiKey ? maskKey(resolved.openaiApiKey) : null,
-    model: resolved.model,
-    usingEnvFallback: resolved.usingEnvFallback,
     reasoningEffort: resolved.reasoningEffort,
     dailyCreditGrant: resolved.dailyCreditGrant,
     creditValueUsd: resolved.creditValueUsd,
+    anthropicConfigured: Boolean(resolved.anthropicApiKey),
+    anthropicKeyPreview: resolved.anthropicApiKey ? maskKey(resolved.anthropicApiKey) : null,
+    deepseekConfigured: Boolean(resolved.deepseekApiKey),
+    deepseekKeyPreview: resolved.deepseekApiKey ? maskKey(resolved.deepseekApiKey) : null,
+    effectModelId: resolved.effectModelId,
   };
 }
 
 /**
  * `apiKey`: undefined = leave unchanged, null = clear the DB override (falls back to env),
- * non-empty string = set. `model`: undefined = leave unchanged, string = set.
- * `reasoningEffort`: undefined = leave unchanged, null = clear (param omitted from requests),
+ * non-empty string = set. `reasoningEffort`: undefined = leave unchanged, null = clear (param omitted from requests),
  * non-empty string = set. `dailyCreditGrant`/`creditValueUsd`: undefined = leave unchanged,
- * null = clear (falls back to the DEFAULT_* constant), number = set.
+ * null = clear (falls back to the DEFAULT_* constant), number = set. `anthropicApiKey`/
+ * `deepseekApiKey`: same undefined/null/string semantics as `apiKey`, no env fallback. `effectModelId`: undefined =
+ * leave unchanged, null = clear (generation becomes unconfigured until reset), string = set
+ * (caller — admin/routes.ts, or the /models DELETE route when the deleted row was the default —
+ * validates it's a real catalog row id before calling this, via modelCatalog.ts's getModelById).
  */
 export function updateAiEffectsSettings(
   patch: {
     apiKey?: string | null;
-    model?: string;
     reasoningEffort?: string | null;
     dailyCreditGrant?: number | null;
     creditValueUsd?: number | null;
+    anthropicApiKey?: string | null;
+    deepseekApiKey?: string | null;
+    effectModelId?: string | null;
   },
   updatedByUserId: string,
 ): AiEffectsSettingsSummary {
   const existing = getRow();
   const nextApiKey = patch.apiKey === undefined ? existing?.openaiApiKey ?? null : patch.apiKey;
-  const nextModel = patch.model === undefined ? existing?.model ?? null : patch.model;
   const nextReasoningEffort = patch.reasoningEffort === undefined ? existing?.reasoningEffort ?? null : patch.reasoningEffort;
   const nextDailyCreditGrant = patch.dailyCreditGrant === undefined ? existing?.dailyCreditGrant ?? null : patch.dailyCreditGrant;
   const nextCreditValueUsd = patch.creditValueUsd === undefined ? existing?.creditValueUsd ?? null : patch.creditValueUsd;
+  const nextAnthropicApiKey = patch.anthropicApiKey === undefined ? existing?.anthropicApiKey ?? null : patch.anthropicApiKey;
+  const nextDeepseekApiKey = patch.deepseekApiKey === undefined ? existing?.deepseekApiKey ?? null : patch.deepseekApiKey;
+  const nextEffectModelId = patch.effectModelId === undefined ? existing?.effectModelId ?? null : patch.effectModelId;
 
   const values = {
     id: SETTINGS_ID,
     openaiApiKey: nextApiKey,
-    model: nextModel,
     reasoningEffort: nextReasoningEffort,
     dailyCreditGrant: nextDailyCreditGrant,
     creditValueUsd: nextCreditValueUsd,
+    anthropicApiKey: nextAnthropicApiKey,
+    deepseekApiKey: nextDeepseekApiKey,
+    effectModelId: nextEffectModelId,
     updatedAt: Date.now(),
     updatedByUserId,
   };
@@ -112,4 +133,14 @@ export function updateAiEffectsSettings(
   }
 
   return getAiEffectsSettingsSummary();
+}
+
+/** Called from aiEffects/routes.ts's DELETE /models/:id — clears the stored default pointer if
+ * (and only if) it pointed at the row being deleted, so it never dangles on a since-removed
+ * catalog row. No-op if the current default is something else (or unset). */
+export function clearEffectModelDefaultIfMatches(id: string): void {
+  const row = getRow();
+  if (row?.effectModelId === id) {
+    db.update(aiEffectsSettings).set({ effectModelId: null }).where(eq(aiEffectsSettings.id, SETTINGS_ID)).run();
+  }
 }

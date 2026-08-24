@@ -60,6 +60,12 @@ export const aiEffectGenerations = sqliteTable('ai_effect_generations', {
   // routes.ts/providers/openai.ts), just this fact, for admin visibility into how often the
   // feature gets used.
   hadImage: integer('had_image', { mode: 'boolean' }).notNull().default(false),
+  // Which provider+model actually generated this attempt — a snapshot of aiEffects/modelCatalog.ts's
+  // ModelCatalogRow.provider/.model at generation time, not a live reference to the catalog row
+  // (which the admin can rename/delete later) — see aiEffects/routes.ts's chargeForAttempt(). Null
+  // on rows recorded before this column existed.
+  modelProvider: text('model_provider'),
+  model: text('model'),
 });
 
 export const savedAiEffects = sqliteTable('saved_ai_effects', {
@@ -262,15 +268,28 @@ export const userFonts = sqliteTable('user_fonts', {
  * Singleton admin-editable settings for the experimental AI-generated custom effects feature.
  * `id` is always 'default' (one row). `OPENAI_API_KEY`/`AI_EFFECT_MODEL` env vars remain a
  * bootstrap fallback (see `backend/src/aiEffects/settings.ts`) — this row, when populated,
- * takes priority so the key/model can be changed from the admin panel without a redeploy.
+ * takes priority so the key can be changed from the admin panel without a redeploy.
  */
 export const aiEffectsSettings = sqliteTable('ai_effects_settings', {
   id: text('id').primaryKey(),
   openaiApiKey: text('openai_api_key'),
+  /** No longer admin-editable (removed from the admin UI) — dead column, kept only so an old row
+   * doesn't need a migration to drop it. aiStory (backend/src/aiStory/) now always uses
+   * config.aiEffectModel directly instead of reading this. */
   model: text('model'),
-  /** `reasoning_effort` to send to models that support it (e.g. 'low', 'minimal') — null/unset
-   * omits the param entirely, which is required for models that don't support it at all. */
+  /** `reasoning_effort` to send to OpenAI models that support it (e.g. 'low', 'minimal') —
+   * null/unset omits the param entirely, which is required for models that don't support it at
+   * all. Only ever sent for the 'openai' provider — see aiEffects/routes.ts. */
   reasoningEffort: text('reasoning_effort'),
+  /** Second provider key, alongside openaiApiKey — see aiEffects/modelCatalog.ts. */
+  anthropicApiKey: text('anthropic_api_key'),
+  /** Third provider key — DeepSeek's API is OpenAI-compatible (see
+   * aiEffects/providers/openAiCompatible.ts), it just needs its own key. */
+  deepseekApiKey: text('deepseek_api_key'),
+  /** Default row id in `aiModelCatalog` (below) used when a /generate or /refine request omits
+   * `modelId` — see aiEffects/routes.ts's resolveEffectModelForRequest(). Null = generation
+   * unconfigured until an admin sets one. */
+  effectModelId: text('effect_model_id'),
   /** Credits granted to a non-admin user at the start of each UTC day — see aiEffects/credits.ts.
    * Null = fall back to DEFAULT_DAILY_CREDIT_GRANT (admin hasn't overridden it). */
   dailyCreditGrant: integer('daily_credit_grant'),
@@ -279,6 +298,30 @@ export const aiEffectsSettings = sqliteTable('ai_effects_settings', {
   creditValueUsd: real('credit_value_usd'),
   updatedAt: integer('updated_at'),
   updatedByUserId: text('updated_by_user_id').references(() => users.id),
+});
+
+/**
+ * Admin-managed catalog of AI models available for AI-effect/AI-processor generation
+ * (aiEffects/modelCatalog.ts) — admin freely types in any provider+model, sets its own credit
+ * price, and toggles `enabledForUsers` to control what end users can pick at generation time.
+ * `enabledForUsers = false` rows are still valid admin-side (settable as the default, editable)
+ * but `aiEffects/routes.ts`'s resolveEffectModelForRequest() is the only place a client-supplied
+ * `modelId` is turned into an actual provider+model, and it only ever accepts enabled rows —
+ * that's the whole security boundary for this feature, not anything client-side.
+ */
+export const aiModelCatalog = sqliteTable('ai_model_catalog', {
+  id: text('id').primaryKey(),
+  /** 'openai' | 'anthropic' — see aiEffects/providers/registry.ts's resolveProvider(). */
+  provider: text('provider').notNull(),
+  /** Raw model id sent to that provider's own API — free text, admin's responsibility to get right. */
+  model: text('model').notNull(),
+  /** Admin-facing (and, for enabled rows, user-facing) display name. */
+  label: text('label').notNull(),
+  /** Credits consumed per /generate or /refine attempt billed to this model — see credits.ts. */
+  creditCost: integer('credit_cost').notNull().default(1),
+  enabledForUsers: integer('enabled_for_users', { mode: 'boolean' }).notNull().default(false),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
 });
 
 /**

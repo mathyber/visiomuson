@@ -361,10 +361,12 @@ export const api = {
       request<AiEffectsSettingsSummary>('/api/admin/ai-effects-settings'),
     updateAiEffectsSettings: (patch: {
       apiKey?: string | null;
-      model?: string;
       reasoningEffort?: string | null;
       dailyCreditGrant?: number | null;
       creditValueUsd?: number | null;
+      anthropicApiKey?: string | null;
+      deepseekApiKey?: string | null;
+      effectModelId?: string | null;
     }) =>
       request<AiEffectsSettingsSummary>('/api/admin/ai-effects-settings', {
         method: 'PUT',
@@ -450,19 +452,31 @@ export const api = {
   },
   aiEffects: {
     /** `target`: 'effect' (default, omit for the classic AI-effect generator) or 'processor' (the
-     * 'aiCustom' post-processing chain step) — see backend routes.ts's resolveGenerationTarget(). */
-    generate: (prompt: string, groupId: string, attemptNumber: number, imageDataUrl?: string, target?: 'effect' | 'processor') =>
+     * 'aiCustom' post-processing chain step) — see backend routes.ts's resolveGenerationTarget().
+     * `modelId`: which aiModelCatalog row to generate with — omit to use the admin's stored
+     * default. Server-side, this can only ever resolve to a row the admin marked enabled for
+     * users, regardless of what's sent — see backend resolveEffectModelForRequest(). */
+    generate: (prompt: string, groupId: string, attemptNumber: number, imageDataUrl?: string, target?: 'effect' | 'processor', modelId?: string) =>
       request<{ id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec; creditsRemaining: number | null }>('/api/ai-effects/generate', {
         method: 'POST',
-        body: JSON.stringify({ prompt, groupId, attemptNumber, imageDataUrl, target }),
+        body: JSON.stringify({ prompt, groupId, attemptNumber, imageDataUrl, target, modelId }),
       }),
-    refine: (params: { originalPrompt: string; previousCode: string; instruction: string; priorInstructions?: string[]; imageDataUrl?: string }, groupId: string, attemptNumber: number, target?: 'effect' | 'processor') =>
+    refine: (params: { originalPrompt: string; previousCode: string; instruction: string; priorInstructions?: string[]; imageDataUrl?: string; modelId?: string }, groupId: string, attemptNumber: number, target?: 'effect' | 'processor') =>
       request<{ id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec; creditsRemaining: number | null }>('/api/ai-effects/refine', {
         method: 'POST',
         body: JSON.stringify({ ...params, groupId, attemptNumber, target }),
       }),
     /** Current daily credit balance — see AiCreditStatus's doc comment. */
     credits: () => request<AiCreditStatus>('/api/ai-effects/credits'),
+    /** Enabled-only models a user can pick at generation time — see PublicAiModel's doc comment. */
+    models: () => request<{ items: PublicAiModel[] }>('/api/ai-effects/models').then(data => data.items),
+    /** Admin CRUD for the full model catalog — see AiModelCatalogRow's doc comment. */
+    modelsAdminList: () => request<{ items: AiModelCatalogRow[] }>('/api/ai-effects/models/admin').then(data => data.items),
+    modelsAdminCreate: (params: { provider: 'openai' | 'anthropic' | 'deepseek'; model: string; label: string; creditCost: number; enabledForUsers: boolean }) =>
+      request<AiModelCatalogRow>('/api/ai-effects/models', { method: 'POST', body: JSON.stringify(params) }),
+    modelsAdminUpdate: (id: string, patch: { provider?: 'openai' | 'anthropic' | 'deepseek'; model?: string; label?: string; creditCost?: number; enabledForUsers?: boolean }) =>
+      request<AiModelCatalogRow>(`/api/ai-effects/models/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+    modelsAdminDelete: (id: string) => request<{ ok: boolean }>(`/api/ai-effects/models/${id}`, { method: 'DELETE' }),
     reportVerifyOutcome: (params: { id: string; status: 'accepted' | 'rejected'; reason?: string; kind?: 'compile' | 'runtime' }) =>
       request<{ ok: boolean }>('/api/ai-effects/verify-outcome', {
         method: 'POST',
@@ -919,14 +933,38 @@ export interface User {
   aiEffectsEnabled?: boolean;
 }
 
+/** GET /api/ai-effects/models — the enabled subset of the admin's model catalog, minimal DTO
+ * (no raw provider model id — no reason to expose that to end users). This is what a user picks
+ * from at generation time; see backend aiEffects/modelCatalog.ts's doc comment for why the
+ * enabled/disabled split, not this list, is the actual security boundary. */
+export interface PublicAiModel {
+  id: string;
+  provider: 'openai' | 'anthropic' | 'deepseek';
+  label: string;
+  creditCost: number;
+}
+
+/** Admin CRUD shape — GET /api/ai-effects/models/admin and the create/update/delete routes. */
+export interface AiModelCatalogRow extends PublicAiModel {
+  model: string;
+  enabledForUsers: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface AiEffectsSettingsSummary {
   configured: boolean;
   keyPreview: string | null;
-  model: string;
-  usingEnvFallback: boolean;
   reasoningEffort: string | null;
   dailyCreditGrant: number;
   creditValueUsd: number;
+  anthropicConfigured: boolean;
+  anthropicKeyPreview: string | null;
+  deepseekConfigured: boolean;
+  deepseekKeyPreview: string | null;
+  /** Default aiModelCatalog row id used when a generation request omits `modelId` — null =
+   * unconfigured until an admin sets one from the model catalog CRUD panel. */
+  effectModelId: string | null;
 }
 
 /** GET /api/ai-effects/credits — a non-admin's current daily balance (see backend CLAUDE.md-style
@@ -1011,6 +1049,10 @@ export interface AdminAiEffectGeneration {
   /** Whether a reference image was attached to this call — the image itself is never stored, only
    * this fact (see backend/src/db/schema.ts's doc comment on the column). */
   hadImage: boolean;
+  /** Snapshot of which provider+model actually generated this attempt — null on rows recorded
+   * before this column existed. See backend/src/db/schema.ts's doc comment on the column. */
+  modelProvider: string | null;
+  model: string | null;
 }
 
 export interface AdminClientError {

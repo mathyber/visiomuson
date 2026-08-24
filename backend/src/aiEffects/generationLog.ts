@@ -29,6 +29,10 @@ export interface RecordGenerationInput {
    * which has no image-attach at all) is treated as false. The image itself is never stored here,
    * only this fact — see schema.ts's doc comment on the column. */
   hadImage?: boolean;
+  /** Snapshot of which provider+model actually generated this attempt — see schema.ts's doc
+   * comment on the column. Omitted/undefined on old call sites is stored as null. */
+  modelProvider?: string | null;
+  model?: string | null;
 }
 
 /** Called once per backend /generate or /refine call, regardless of outcome — this is the honest
@@ -52,6 +56,8 @@ export function recordGeneration(input: RecordGenerationInput): string {
       paramSchema: input.paramSchema === undefined ? null : JSON.stringify(input.paramSchema),
       outcome: input.outcome,
       hadImage: input.hadImage ?? false,
+      modelProvider: input.modelProvider ?? null,
+      model: input.model ?? null,
     })
     .run();
   return id;
@@ -84,6 +90,8 @@ export function reserveGeneration(input: Omit<RecordGenerationInput, 'code' | 'p
       paramSchema: null,
       outcome: 'pending',
       hadImage: input.hadImage ?? false,
+      modelProvider: input.modelProvider ?? null,
+      model: input.model ?? null,
     })
     .run();
   return id;
@@ -157,6 +165,8 @@ export function listGenerations() {
       verifyReason: aiEffectGenerations.verifyReason,
       verifyKind: aiEffectGenerations.verifyKind,
       hadImage: aiEffectGenerations.hadImage,
+      modelProvider: aiEffectGenerations.modelProvider,
+      model: aiEffectGenerations.model,
     })
     .from(aiEffectGenerations)
     .leftJoin(users, eq(users.id, aiEffectGenerations.userId))

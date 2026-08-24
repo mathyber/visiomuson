@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, type AiEffectsSettingsSummary } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
+import AiModelCatalogSection from './AiModelCatalogSection.js';
 
 export default function AdminAiEffectsTab() {
   const { t } = useT();
@@ -11,10 +12,11 @@ export default function AdminAiEffectsTab() {
   const [error, setError] = useState('');
   const [summary, setSummary] = useState<AiEffectsSettingsSummary | null>(null);
   const [apiKeyDraft, setApiKeyDraft] = useState('');
-  const [modelDraft, setModelDraft] = useState('');
   const [reasoningEffortDraft, setReasoningEffortDraft] = useState('');
   const [dailyCreditGrantDraft, setDailyCreditGrantDraft] = useState('');
   const [creditValueUsdDraft, setCreditValueUsdDraft] = useState('');
+  const [anthropicApiKeyDraft, setAnthropicApiKeyDraft] = useState('');
+  const [deepseekApiKeyDraft, setDeepseekApiKeyDraft] = useState('');
 
   const load = async () => {
     setLoading(true);
@@ -22,11 +24,12 @@ export default function AdminAiEffectsTab() {
     try {
       const next = await api.admin.getAiEffectsSettings();
       setSummary(next);
-      setModelDraft(next.model);
       setReasoningEffortDraft(next.reasoningEffort ?? '');
       setDailyCreditGrantDraft(String(next.dailyCreditGrant));
       setCreditValueUsdDraft(String(next.creditValueUsd));
       setApiKeyDraft('');
+      setAnthropicApiKeyDraft('');
+      setDeepseekApiKeyDraft('');
     } catch (err) {
       setError(err instanceof Error ? err.message : t('adminAiEffectsLoadFailed'));
     } finally {
@@ -44,13 +47,13 @@ export default function AdminAiEffectsTab() {
     try {
       const patch: {
         apiKey?: string;
-        model?: string;
         reasoningEffort?: string | null;
         dailyCreditGrant?: number;
         creditValueUsd?: number;
+        anthropicApiKey?: string;
+        deepseekApiKey?: string;
       } = {};
       if (apiKeyDraft.trim()) patch.apiKey = apiKeyDraft.trim();
-      if (summary && modelDraft.trim() && modelDraft.trim() !== summary.model) patch.model = modelDraft.trim();
       if (summary && reasoningEffortDraft.trim() !== (summary.reasoningEffort ?? '')) {
         patch.reasoningEffort = reasoningEffortDraft.trim() || null;
       }
@@ -62,13 +65,16 @@ export default function AdminAiEffectsTab() {
       if (summary && Number.isFinite(creditValueUsdNum) && creditValueUsdNum >= 0 && creditValueUsdNum !== summary.creditValueUsd) {
         patch.creditValueUsd = creditValueUsdNum;
       }
+      if (anthropicApiKeyDraft.trim()) patch.anthropicApiKey = anthropicApiKeyDraft.trim();
+      if (deepseekApiKeyDraft.trim()) patch.deepseekApiKey = deepseekApiKeyDraft.trim();
       const next = await api.admin.updateAiEffectsSettings(patch);
       setSummary(next);
-      setModelDraft(next.model);
       setReasoningEffortDraft(next.reasoningEffort ?? '');
       setDailyCreditGrantDraft(String(next.dailyCreditGrant));
       setCreditValueUsdDraft(String(next.creditValueUsd));
       setApiKeyDraft('');
+      setAnthropicApiKeyDraft('');
+      setDeepseekApiKeyDraft('');
     } catch (err) {
       setError(err instanceof Error ? err.message : t('adminAiEffectsSaveFailed'));
     } finally {
@@ -90,11 +96,40 @@ export default function AdminAiEffectsTab() {
     }
   };
 
+  const handleClearAnthropicKey = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      const next = await api.admin.updateAiEffectsSettings({ anthropicApiKey: null });
+      setSummary(next);
+      setAnthropicApiKeyDraft('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('adminAiEffectsSaveFailed'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleClearDeepseekKey = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      const next = await api.admin.updateAiEffectsSettings({ deepseekApiKey: null });
+      setSummary(next);
+      setDeepseekApiKeyDraft('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('adminAiEffectsSaveFailed'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const dirty = Boolean(apiKeyDraft.trim())
-    || (summary !== null && modelDraft.trim() !== '' && modelDraft.trim() !== summary.model)
     || (summary !== null && reasoningEffortDraft.trim() !== (summary.reasoningEffort ?? ''))
     || (summary !== null && dailyCreditGrantDraft !== String(summary.dailyCreditGrant))
-    || (summary !== null && creditValueUsdDraft !== String(summary.creditValueUsd));
+    || (summary !== null && creditValueUsdDraft !== String(summary.creditValueUsd))
+    || Boolean(anthropicApiKeyDraft.trim())
+    || Boolean(deepseekApiKeyDraft.trim());
 
   return (
     <TabContentBlock
@@ -127,19 +162,9 @@ export default function AdminAiEffectsTab() {
                 />
                 <small className="admin-policy-hint">
                   {summary.configured
-                    ? `${t('adminAiEffectsCurrentKey')}: ${summary.keyPreview}${summary.usingEnvFallback ? ` (${t('adminAiEffectsFromEnv')})` : ''}`
+                    ? `${t('adminAiEffectsCurrentKey')}: ${summary.keyPreview}`
                     : t('adminAiEffectsNoKey')}
                 </small>
-              </label>
-
-              <label className="admin-policy-row">
-                <span>{t('adminAiEffectsModel')}</span>
-                <input
-                  type="text"
-                  className="auth-input"
-                  value={modelDraft}
-                  onChange={(e) => setModelDraft(e.target.value)}
-                />
               </label>
 
               <label className="admin-policy-row">
@@ -166,6 +191,89 @@ export default function AdminAiEffectsTab() {
           )}
         </div>
       </section>
+
+      <section className="profile-section admin-policy-section">
+        <div className="profile-section-header">
+          <span>{t('adminAiEffectsAnthropicHeader')}</span>
+        </div>
+
+        <div className="admin-policy-body">
+          {summary && (
+            <>
+              <label className="admin-policy-row">
+                <span>{t('adminAiEffectsAnthropicApiKey')}</span>
+                <input
+                  type="password"
+                  className="auth-input"
+                  placeholder={summary.anthropicConfigured ? summary.anthropicKeyPreview ?? '' : t('adminAiEffectsApiKeyPlaceholder')}
+                  value={anthropicApiKeyDraft}
+                  onChange={(e) => setAnthropicApiKeyDraft(e.target.value)}
+                  autoComplete="off"
+                />
+                <small className="admin-policy-hint">
+                  {summary.anthropicConfigured
+                    ? `${t('adminAiEffectsCurrentKey')}: ${summary.anthropicKeyPreview}`
+                    : t('adminAiEffectsNoKey')}
+                </small>
+              </label>
+
+              <div className="admin-policy-actions">
+                <button className="btn" disabled={saving || !dirty} onClick={() => void handleSave()}>
+                  {t('adminAiEffectsSave')}
+                </button>
+                <button className="btn" disabled={saving || !summary.anthropicConfigured} onClick={() => void handleClearAnthropicKey()}>
+                  {t('adminAiEffectsClearKey')}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="profile-section admin-policy-section">
+        <div className="profile-section-header">
+          <span>{t('adminAiEffectsDeepseekHeader')}</span>
+        </div>
+
+        <div className="admin-policy-body">
+          {summary && (
+            <>
+              <label className="admin-policy-row">
+                <span>{t('adminAiEffectsDeepseekApiKey')}</span>
+                <input
+                  type="password"
+                  className="auth-input"
+                  placeholder={summary.deepseekConfigured ? summary.deepseekKeyPreview ?? '' : t('adminAiEffectsApiKeyPlaceholder')}
+                  value={deepseekApiKeyDraft}
+                  onChange={(e) => setDeepseekApiKeyDraft(e.target.value)}
+                  autoComplete="off"
+                />
+                <small className="admin-policy-hint">
+                  {summary.deepseekConfigured
+                    ? `${t('adminAiEffectsCurrentKey')}: ${summary.deepseekKeyPreview}`
+                    : t('adminAiEffectsNoKey')}
+                </small>
+              </label>
+
+              <div className="admin-policy-actions">
+                <button className="btn" disabled={saving || !dirty} onClick={() => void handleSave()}>
+                  {t('adminAiEffectsSave')}
+                </button>
+                <button className="btn" disabled={saving || !summary.deepseekConfigured} onClick={() => void handleClearDeepseekKey()}>
+                  {t('adminAiEffectsClearKey')}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+
+      {summary && (
+        <AiModelCatalogSection
+          defaultModelId={summary.effectModelId}
+          onDefaultChanged={(id) => setSummary((prev) => (prev ? { ...prev, effectModelId: id || null } : prev))}
+        />
+      )}
 
       <section className="profile-section admin-policy-section">
         <div className="profile-section-header">

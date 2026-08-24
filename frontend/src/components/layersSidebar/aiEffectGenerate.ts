@@ -67,6 +67,7 @@ export async function generateVerifiedAiEffect(
   onProgress?: (p: GenerateLoopProgress) => void,
   imageDataUrl?: string,
   target: AiGenerationTarget = 'effect',
+  modelId?: string,
 ): Promise<GeneratedAiEffect> {
   const groupId = crypto.randomUUID();
   let action: 'generate' | 'fix' = 'generate';
@@ -80,8 +81,8 @@ export async function generateVerifiedAiEffect(
     let response: { id: string; code: string; paramSchema: ParamSchema; palette?: PaletteSpec; creditsRemaining: number | null };
     try {
       response = action === 'generate'
-        ? await api.aiEffects.generate(prompt, groupId, attempt, imageDataUrl, target)
-        : await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction, imageDataUrl }, groupId, attempt, target);
+        ? await api.aiEffects.generate(prompt, groupId, attempt, imageDataUrl, target, modelId)
+        : await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction, imageDataUrl, modelId }, groupId, attempt, target);
     } catch (err) {
       if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) continue;
       throw err;

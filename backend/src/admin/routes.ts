@@ -15,6 +15,7 @@ import { createAdminBackupSnapshot, getAdminBackupRootDir } from './backup.js';
 import { cleanupUploadOrphans, scanUploadOrphans } from './uploadsOrphans.js';
 import { deleteClientError, listClientErrors, setClientErrorResolved } from '../clientErrors/store.js';
 import { getAiEffectsSettingsSummary, updateAiEffectsSettings } from '../aiEffects/settings.js';
+import { getModelById } from '../aiEffects/modelCatalog.js';
 import { deleteGeneration, listGenerations } from '../aiEffects/generationLog.js';
 import { adjustBonusCredits } from '../aiEffects/credits.js';
 
@@ -61,12 +62,18 @@ interface AiCreditsGrantBody {
 interface AiEffectsSettingsBody {
   /** undefined = leave unchanged, null = clear (falls back to OPENAI_API_KEY env), string = set. */
   apiKey?: string | null;
-  model?: string;
   /** undefined = leave unchanged, null = clear (param omitted from requests), string = set. */
   reasoningEffort?: string | null;
   /** undefined = leave unchanged, null = clear (falls back to the DEFAULT_* constant), number = set. */
   dailyCreditGrant?: number | null;
   creditValueUsd?: number | null;
+  /** undefined = leave unchanged, null = clear, string = set. No env fallback. */
+  anthropicApiKey?: string | null;
+  /** undefined = leave unchanged, null = clear, string = set. No env fallback. */
+  deepseekApiKey?: string | null;
+  /** undefined = leave unchanged, null = clear, string = set — must be an existing
+   * aiModelCatalog row id (aiEffects/modelCatalog.ts's getModelById). */
+  effectModelId?: string | null;
 }
 
 const ADMIN_BACKUP_CODE_TTL_MS = 10 * 60 * 1000;
@@ -234,12 +241,9 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
     '/ai-effects-settings',
     { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
     async (request, reply) => {
-      const { apiKey, model, reasoningEffort, dailyCreditGrant, creditValueUsd } = request.body ?? {};
+      const { apiKey, reasoningEffort, dailyCreditGrant, creditValueUsd, anthropicApiKey, deepseekApiKey, effectModelId } = request.body ?? {};
       if (apiKey !== undefined && apiKey !== null && typeof apiKey !== 'string') {
         return reply.status(400).send({ error: 'apiKey must be a string or null' });
-      }
-      if (model !== undefined && (typeof model !== 'string' || !model.trim())) {
-        return reply.status(400).send({ error: 'model must be a non-empty string' });
       }
       if (reasoningEffort !== undefined && reasoningEffort !== null && typeof reasoningEffort !== 'string') {
         return reply.status(400).send({ error: 'reasoningEffort must be a string or null' });
@@ -256,12 +260,26 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
       ) {
         return reply.status(400).send({ error: 'creditValueUsd must be a non-negative number or null' });
       }
+      if (anthropicApiKey !== undefined && anthropicApiKey !== null && typeof anthropicApiKey !== 'string') {
+        return reply.status(400).send({ error: 'anthropicApiKey must be a string or null' });
+      }
+      if (deepseekApiKey !== undefined && deepseekApiKey !== null && typeof deepseekApiKey !== 'string') {
+        return reply.status(400).send({ error: 'deepseekApiKey must be a string or null' });
+      }
+      if (
+        effectModelId !== undefined && effectModelId !== null
+        && (typeof effectModelId !== 'string' || !getModelById(effectModelId))
+      ) {
+        return reply.status(400).send({ error: 'effectModelId must be a known catalog id' });
+      }
       const patch = {
         ...(apiKey !== undefined ? { apiKey: apiKey === null ? null : apiKey.trim() || null } : {}),
-        ...(model !== undefined ? { model: model.trim() } : {}),
         ...(reasoningEffort !== undefined ? { reasoningEffort: reasoningEffort === null ? null : reasoningEffort.trim() || null } : {}),
         ...(dailyCreditGrant !== undefined ? { dailyCreditGrant } : {}),
         ...(creditValueUsd !== undefined ? { creditValueUsd } : {}),
+        ...(anthropicApiKey !== undefined ? { anthropicApiKey: anthropicApiKey === null ? null : anthropicApiKey.trim() || null } : {}),
+        ...(deepseekApiKey !== undefined ? { deepseekApiKey: deepseekApiKey === null ? null : deepseekApiKey.trim() || null } : {}),
+        ...(effectModelId !== undefined ? { effectModelId } : {}),
       };
       const summary = updateAiEffectsSettings(patch, request.userId!);
       return reply.send(summary);
