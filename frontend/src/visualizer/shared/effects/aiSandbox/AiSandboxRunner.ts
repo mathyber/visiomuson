@@ -27,7 +27,16 @@ export interface RuntimeIssue {
 
 export type EffectParams = Record<string, unknown>;
 
-const MAX_CONSECUTIVE_FRAME_FAILURES = 120;
+// Each failing frame can legitimately cost up to AI_SANDBOX_FRAME_TIMEOUT_MS (200ms) before the
+// QuickJS interrupt deadline catches it — the interrupt only fires between bytecode instructions,
+// so it can't preempt a single expensive host-canvas call (see hostCtxBridge.ts), only bound how
+// long a *sequence* of them runs. At the old threshold of 120, a pathological effect could burn
+// ~120 * 200ms ≈ 24s of near-total main-thread/worker time before self-disabling — confirmed by
+// security audit (measured 201-205ms/frame under sustained worst-case load). 15 keeps the same
+// self-disabling safety net but caps that window to ~3s, which is enough real time for a
+// legitimately-glitchy-but-working effect to recover (the counter resets on any successful frame)
+// without leaving a malicious or badly-generated one free to jank the tab for anywhere near as long.
+const MAX_CONSECUTIVE_FRAME_FAILURES = 15;
 
 /**
  * Shared QuickJS-WASM sandbox lifecycle (compile/dispose/fault-tracking/circuit-breaker) behind

@@ -40,7 +40,15 @@ function buildContentSecurityPolicyHeader(): string {
     "base-uri 'self'",
     "frame-ancestors 'none'",
     "object-src 'none'",
-    "script-src 'self'",
+    // 'wasm-unsafe-eval' (not 'unsafe-eval') is required for the AI-effects QuickJS sandbox
+    // (@jitl/quickjs-wasmfile-release-sync) to compile at all under CSP — Chrome/Firefox both
+    // gate WebAssembly.compile()/instantiate() on it. Without this directive the sandbox silently
+    // fails closed (effect stays in a `faulted` state, no unsafe fallback runs) rather than being
+    // insecure, but the AI-effects feature is then simply broken in production. Confirmed by
+    // security audit: this exact CSP string throws WebAssembly CompileError, and adding the
+    // directive back fixes it. Does NOT enable plain `eval()`/`new Function()` for ordinary JS —
+    // that's what 'unsafe-eval' would do, and is not added here.
+    "script-src 'self' 'wasm-unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data: https://fonts.gstatic.com",

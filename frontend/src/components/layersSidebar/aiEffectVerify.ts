@@ -63,6 +63,35 @@ const VERIFY_EXTREME_FRAMES = 4;
 // something to wait out the way real playback's much more generous 120-frame threshold does.
 const VERIFY_FAILURE_THRESHOLD = 5;
 
+// The sandbox's internal `data.time` (AiSandboxRunner.elapsedSec) is just a running sum of every
+// frame's `data.deltaTime` — never wall-clock time. VERIFY_MAIN_FRAMES + 2*VERIFY_EXTREME_FRAMES
+// at deltaTime=1/60 only ever pushes it to ~0.55s, so a candidate gated on e.g.
+// `if (data.time > 5) { /* misbehave */ }` sails through every check above and only detonates
+// later, during real playback or export. Each entry below is one extra frame whose deltaTime is
+// overridden to jump elapsedSec forward by that many seconds in one step, so a handful of frames
+// cheaply cover minutes of simulated playback time without actually waiting that long.
+//
+// IMPORTANT — this pass, and the fault-based `issue` check it feeds, only ever catches a
+// *crashing* or *frame-budget-exceeding* payload triggered by a time threshold. It cannot and does
+// not catch a payload that just renders something *different* once a threshold passes (a color
+// swap, replaced content, etc.) without ever throwing or timing out — there is no oracle here that
+// compares rendered output across time, only "did it fault". Confirmed by security audit: a
+// candidate whose fillStyle silently flipped past data.time=1 still returns {ok:true} even with
+// this pass in place, and a fixed jump ladder can also simply be waited out (a payload gated past
+// the last jump) or landed in the gap between two jumps. That whole class of "looks fine during
+// review, behaves differently later" is not something a crash-oracle can close — it needs either a
+// visual-diff oracle (not implemented) or a human reading the actual source before a /global
+// publish (also not implemented — the admin UI currently only shows a live preview). Randomizing
+// the jump points at least denies an attacker a fixed, guessable schedule to sit inside the gaps
+// of; each verify run picks fresh points from these ranges instead of reusing one static ladder.
+const VERIFY_TIME_JUMP_RANGES: readonly [min: number, max: number][] = [
+  [1, 3], [4, 8], [10, 20], [25, 40], [50, 80], [100, 220],
+];
+
+function pickVerifyTimeJumpSeconds(): number[] {
+  return VERIFY_TIME_JUMP_RANGES.map(([min, max]) => min + Math.random() * (max - min));
+}
+
 export type VerifyResult = { ok: true } | { ok: false; reason: string; kind: FaultKind };
 
 /**
@@ -115,6 +144,14 @@ export async function verifyAiEffectCandidate(
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
       }
       if (issue) break;
+    }
+
+    for (const jumpSeconds of pickVerifyTimeJumpSeconds()) {
+      if (issue) break;
+      const data = { ...makeVisualPreviewAudioData(0, DEFAULT_VISUAL_PREVIEW_BIAS), deltaTime: jumpSeconds };
+      effect.draw(ctx as unknown as Ctx2D, data, VERIFY_WIDTH, VERIFY_HEIGHT, palette, params);
+      issue = effect.getRuntimeIssue();
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
     }
 
     return issue ? { ok: false, reason: issue.message, kind: issue.kind } : { ok: true };
@@ -182,6 +219,16 @@ export async function verifyAiProcessorCandidate(
         await new Promise<void>((resolve) => setTimeout(resolve, 0));
       }
       if (issue) break;
+    }
+
+    // See VERIFY_TIME_JUMP_RANGES's doc comment — same sleeper-payload gap applies here, since
+    // AiCustomProcessor accumulates elapsedSec from data.deltaTime the same way AiCustomEffect does.
+    for (const jumpSeconds of pickVerifyTimeJumpSeconds()) {
+      if (issue) break;
+      const data = { ...makeVisualPreviewAudioData(0, DEFAULT_VISUAL_PREVIEW_BIAS), deltaTime: jumpSeconds };
+      processor.process(inputCanvas, ctx as unknown as Ctx2D, VERIFY_WIDTH, VERIFY_HEIGHT, data, 0, params);
+      issue = processor.getRuntimeIssue();
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
     }
 
     return issue ? { ok: false, reason: issue.message, kind: issue.kind } : { ok: true };

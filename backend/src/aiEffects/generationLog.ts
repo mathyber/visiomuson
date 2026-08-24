@@ -5,7 +5,10 @@ import { aiEffectGenerations, users } from '../db/schema.js';
 
 export type GenerationKind = 'generate' | 'refine' | 'story';
 export type GenerationTarget = 'effect' | 'processor';
-export type GenerationOutcome = 'ok' | 'moderation_rejected' | 'generation_failed' | 'validation_rejected';
+// 'pending' is an internal placeholder-row state only (see reserveGeneration()) — a row should
+// never be left in that state past the request that created it, except if the process crashed
+// mid-request, in which case it just sits there as an inert log entry.
+export type GenerationOutcome = 'ok' | 'moderation_rejected' | 'generation_failed' | 'validation_rejected' | 'pending';
 export type VerifyStatus = 'accepted' | 'rejected';
 export type VerifyFaultKind = 'compile' | 'runtime';
 
@@ -52,6 +55,55 @@ export function recordGeneration(input: RecordGenerationInput): string {
     })
     .run();
   return id;
+}
+
+/** Inserts a placeholder row (outcome 'pending') for a /generate or /refine attempt — call this
+ * from inside the same `db.transaction()` as the group's attempt-count read and the credit charge
+ * (see aiEffects/routes.ts's chargeForAttempt()), so the row becomes visible to
+ * countGenerationsInGroup() atomically with that decision. This closes a real race: previously the
+ * only row for an attempt was inserted by recordGeneration() *after* the (awaited) OpenAI call
+ * finished, leaving a multi-second window where a burst of concurrent requests reusing the same
+ * groupId could all read the same pre-burst attempt count and all qualify as "free retries" —
+ * confirmed by security audit (8 concurrent requests cost 1 credit instead of ~6). Must be
+ * followed by finalizeGeneration() once the real outcome (moderation/generation/validation
+ * result) is known, to fill in code/paramSchema/outcome on this same row. */
+export function reserveGeneration(input: Omit<RecordGenerationInput, 'code' | 'paramSchema' | 'outcome'>): string {
+  const id = nanoid();
+  db.insert(aiEffectGenerations)
+    .values({
+      id,
+      userId: input.userId,
+      createdAt: Date.now(),
+      kind: input.kind,
+      target: input.target,
+      groupId: input.groupId,
+      attemptNumber: input.attemptNumber,
+      prompt: input.prompt,
+      instruction: input.instruction,
+      code: null,
+      paramSchema: null,
+      outcome: 'pending',
+      hadImage: input.hadImage ?? false,
+    })
+    .run();
+  return id;
+}
+
+/** Fills in the real outcome of a row previously created by reserveGeneration(), once the
+ * generate → validate → sanitize pipeline actually finishes (or fails) — see
+ * aiEffects/routes.ts's moderateGenerateValidate(). */
+export function finalizeGeneration(
+  id: string,
+  patch: { outcome: Exclude<GenerationOutcome, 'pending'>; code: string | null; paramSchema: unknown },
+): void {
+  db.update(aiEffectGenerations)
+    .set({
+      outcome: patch.outcome,
+      code: patch.code,
+      paramSchema: patch.paramSchema === undefined ? null : JSON.stringify(patch.paramSchema),
+    })
+    .where(eq(aiEffectGenerations.id, id))
+    .run();
 }
 
 /** Only the row's own owner can report a verify outcome for it — returns false (caller 403s/404s)

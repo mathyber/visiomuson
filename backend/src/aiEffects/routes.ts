@@ -9,17 +9,19 @@ import { createWriteStream } from 'fs';
 import { db } from '../db/client.js';
 import { globalAiEffects, savedAiEffects, globalAiProcessors, savedAiProcessors } from '../db/schema.js';
 import { authenticate, optionalAuth, requireAdmin, requireVerifiedEmail, requireAiEffectsAccess } from '../auth/middleware.js';
+import { createRateLimitPreHandler } from '../rateLimit.js';
 import { config } from '../config.js';
 import { getAiEffectsSettings } from './settings.js';
 import { consumeCredit, getCreditStatus } from './credits.js';
 import { openAiProvider, moderateEffectPrompt } from './providers/openai.js';
 import { AI_EFFECT_SYSTEM_PROMPT, AI_PROCESSOR_SYSTEM_PROMPT } from './systemPrompt.js';
 import { validateGeneratedCode } from './validateGeneratedCode.js';
-import { sanitizeParamSchema, type ParamSchemaOut } from './sanitizeParamSchema.js';
+import { sanitizeParamSchema, sanitizeStoredParamSchema, type ParamSchemaOut } from './sanitizeParamSchema.js';
 import { sanitizePalette } from './sanitizePalette.js';
 import {
   countGenerationsInGroup,
-  recordGeneration,
+  finalizeGeneration,
+  reserveGeneration,
   recordVerifyOutcome,
   type GenerationKind,
   type GenerationOutcome,
@@ -104,12 +106,11 @@ function sanitizePriorInstructions(raw: unknown): string[] {
 
 type GenerationResult =
   | { ok: true; id: string; code: string; paramSchema: ParamSchemaOut; palette: string | string[] | undefined }
-  | { ok: false; status: number; error: string; reason: Exclude<GenerationOutcome, 'ok'> };
+  | { ok: false; status: number; error: string; reason: Exclude<GenerationOutcome, 'ok' | 'pending'> };
 
-interface LogContext {
+interface ReservationBase {
   kind: GenerationKind;
   target: GenerationTarget;
-  groupId: string;
   attemptNumber: number;
   prompt: string;
   instruction: string | null;
@@ -117,22 +118,23 @@ interface LogContext {
 }
 
 /** Shared moderate → call provider → strip fences → validate → sanitize-params pipeline for both
- * /generate and /refine. Persists a row via recordGeneration() at every exit point (not just
- * success) — the whole point of the admin generations log is to see rejections/failures too, not
- * just what eventually worked. */
+ * /generate and /refine. `reservationId` is a row already inserted by chargeForAttempt() (via
+ * generationLog.ts's reserveGeneration()) before this ran — every exit path here fills in that
+ * same row via finalizeGeneration() rather than inserting a new one, so the admin generations log
+ * still sees rejections/failures too, not just what eventually worked. */
 async function moderateGenerateValidate(
+  reservationId: string,
   userId: string,
   moderationText: string,
   imageDataUrl: string | undefined,
   fnName: 'draw' | 'process',
   generate: () => Promise<{ code: string; rawParams: unknown; rawPalette: unknown }>,
   log: FastifyBaseLogger,
-  ctx: LogContext,
 ): Promise<GenerationResult> {
   const moderation = await moderateEffectPrompt(moderationText, imageDataUrl);
   if (moderation.flagged) {
     log.warn({ userId }, '[ai-effects] Prompt flagged by moderation');
-    recordGeneration({ userId, ...ctx, code: null, paramSchema: null, outcome: 'moderation_rejected' });
+    finalizeGeneration(reservationId, { outcome: 'moderation_rejected', code: null, paramSchema: null });
     return { ok: false, status: 422, error: 'Prompt was rejected by content moderation', reason: 'moderation_rejected' };
   }
 
@@ -141,7 +143,7 @@ async function moderateGenerateValidate(
     generated = await generate();
   } catch (err) {
     log.error({ err, userId }, '[ai-effects] Generation request failed');
-    recordGeneration({ userId, ...ctx, code: null, paramSchema: null, outcome: 'generation_failed' });
+    finalizeGeneration(reservationId, { outcome: 'generation_failed', code: null, paramSchema: null });
     return { ok: false, status: 502, error: 'Failed to generate effect. Try again later.', reason: 'generation_failed' };
   }
 
@@ -149,18 +151,27 @@ async function moderateGenerateValidate(
   const validation = validateGeneratedCode(code, fnName);
   if (!validation.ok) {
     log.warn({ userId, reason: validation.reason }, '[ai-effects] Generated code rejected');
-    recordGeneration({ userId, ...ctx, code, paramSchema: null, outcome: 'validation_rejected' });
+    finalizeGeneration(reservationId, { outcome: 'validation_rejected', code, paramSchema: null });
     return { ok: false, status: 422, error: 'Generated effect failed validation. Try rephrasing your prompt.', reason: 'validation_rejected' };
   }
 
   const paramSchema = sanitizeParamSchema(generated.rawParams);
   const palette = sanitizePalette(generated.rawPalette);
   log.info({ userId, paramCount: Object.keys(paramSchema).length }, '[ai-effects] Generated effect accepted');
-  const id = recordGeneration({ userId, ...ctx, code, paramSchema, outcome: 'ok' });
-  return { ok: true, id, code, paramSchema, palette };
+  finalizeGeneration(reservationId, { outcome: 'ok', code, paramSchema });
+  return { ok: true, id: reservationId, code, paramSchema, palette };
 }
 
-/** Decides whether this /generate or /refine call should spend a credit, and spends one if so.
+/** Decides whether this /generate or /refine call should spend a credit, spends one if so, and
+ * reserves the generations-log row for it — all inside one synchronous better-sqlite3 transaction,
+ * so a burst of concurrent requests reusing the same client-supplied groupId can no longer all read
+ * the same pre-burst attempt count before any of them commits. That race was confirmed by security
+ * audit: 8 concurrent /generate calls under one groupId used to cost 1 credit total instead of the
+ * intended ~6, because the only row recording each attempt was written *after* the (awaited)
+ * OpenAI call finished, leaving a multi-second window where countGenerationsInGroup() still saw
+ * only the seed attempt. better-sqlite3 has a single synchronous connection and there is no
+ * `await` anywhere in this function, so wrapping it in db.transaction() makes the read-decide-write
+ * sequence atomic with respect to every other concurrent request, not just a documentation promise.
  * Charges only the first call seen for a given (userId, groupId) — later calls under the same
  * groupId are automatic retries from the SAME user action (aiEffectGenerate.ts's verify/fix loop),
  * not a fresh request, so they shouldn't bill the user again for something they only asked for
@@ -169,17 +180,27 @@ function chargeForAttempt(
   userId: string,
   userRole: string | null,
   groupId: string,
-): { ok: true; creditsRemaining: number | null } | { ok: false; dailyGrant: number } {
-  if (userRole === 'admin') return { ok: true, creditsRemaining: null };
+  reservation: ReservationBase,
+): { ok: true; creditsRemaining: number | null; reservationId: string } | { ok: false; dailyGrant: number } {
+  return db.transaction(() => {
+    let creditsRemaining: number | null;
 
-  const priorAttempts = countGenerationsInGroup(userId, groupId);
-  if (priorAttempts > 0 && priorAttempts < MAX_FREE_RETRIES_PER_GROUP) {
-    return { ok: true, creditsRemaining: getCreditStatus(userId).balance };
-  }
+    if (userRole === 'admin') {
+      creditsRemaining = null;
+    } else {
+      const priorAttempts = countGenerationsInGroup(userId, groupId);
+      if (priorAttempts > 0 && priorAttempts < MAX_FREE_RETRIES_PER_GROUP) {
+        creditsRemaining = getCreditStatus(userId).balance;
+      } else {
+        const credit = consumeCredit(userId);
+        if (!credit.ok) return { ok: false, dailyGrant: credit.status.dailyGrant };
+        creditsRemaining = credit.status.balance;
+      }
+    }
 
-  const credit = consumeCredit(userId);
-  if (!credit.ok) return { ok: false, dailyGrant: credit.status.dailyGrant };
-  return { ok: true, creditsRemaining: credit.status.balance };
+    const reservationId = reserveGeneration({ userId, groupId, ...reservation });
+    return { ok: true, creditsRemaining, reservationId };
+  });
 }
 
 interface GenerateBody {
@@ -316,12 +337,26 @@ function aiProcessorThumbnailDir(scope: 'saved' | 'global', id: string): string 
   return join(config.uploadsDir, 'ai-processors', scope, id);
 }
 
+// The credit system is the primary usage gate, but it's not a rate limit: admins are unmetered
+// (chargeForAttempt() skips them entirely), and even a metered user's daily grant says nothing
+// about how fast those credits can be spent — nothing previously stopped a burst of calls in a
+// tight loop. Keyed per-user (this preHandler runs after `authenticate`, so request.userId is
+// already set) rather than per-IP, since these routes are always authenticated anyway. Generous
+// enough that a real user clicking Generate/Fix repeatedly, or the client's own up-to-3-attempt
+// verify/fix retry loop (aiEffectGenerate.ts), never comes close to it.
+const aiGenerationRateLimit = createRateLimitPreHandler({
+  keyPrefix: 'ai-effects-generate',
+  max: 30,
+  windowMs: 5 * 60 * 1000,
+  keyFn: (request) => (request.userId ? [`user:${request.userId}`] : [`ip:${request.ip}`]),
+});
+
 export default async function aiEffectsRoutes(app: FastifyInstance): Promise<void> {
   await app.register(multipart, { limits: { fileSize: MAX_THUMBNAIL_FILE_SIZE_BYTES } });
 
   app.post<{ Body: GenerateBody }>(
     '/generate',
-    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
+    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess, aiGenerationRateLimit] },
     async (request, reply) => {
       if (!getAiEffectsSettings().openaiApiKey) {
         return reply.status(503).send({ error: 'AI effect generation is not configured' });
@@ -341,12 +376,16 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       const groupId = request.body?.groupId || nanoid();
       const attemptNumber = Number.isInteger(request.body?.attemptNumber) ? request.body!.attemptNumber! : 1;
 
+      const { target, systemPrompt, fnName } = resolveGenerationTarget(request.body?.target);
+
       // Charged before the call is made — an attempt that fails moderation or generation is still
       // real cost. The credit balance is the only usage gate on this route: it already blocks a
       // user with none, and shouldn't also cap a user who has plenty (e.g. an admin-granted bonus
       // balance) below what they're entitled to. See chargeForAttempt() for why this isn't simply
       // "one credit per call" — a single click can retry silently under the same groupId.
-      const charge = chargeForAttempt(userId, request.userRole, groupId);
+      const charge = chargeForAttempt(userId, request.userRole, groupId, {
+        kind: 'generate', target, attemptNumber, prompt, instruction: null, hadImage: Boolean(image.value),
+      });
       if (!charge.ok) {
         return reply.status(402).send({
           error: 'Out of AI credits for today. Resets at 00:00 UTC.',
@@ -356,16 +395,15 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         });
       }
       const creditsRemaining = charge.creditsRemaining;
-      const { target, systemPrompt, fnName } = resolveGenerationTarget(request.body?.target);
 
       const outcome = await moderateGenerateValidate(
+        charge.reservationId,
         userId,
         prompt,
         image.value,
         fnName,
         () => openAiProvider.generateEffectCode(prompt, systemPrompt, image.value),
         request.log,
-        { kind: 'generate', target, groupId, attemptNumber, prompt, instruction: null, hadImage: Boolean(image.value) },
       );
       if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error, reason: outcome.reason, creditsRemaining });
       return reply.send({ id: outcome.id, code: outcome.code, paramSchema: outcome.paramSchema, palette: outcome.palette, creditsRemaining });
@@ -374,7 +412,7 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
 
   app.post<{ Body: RefineBody }>(
     '/refine',
-    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess] },
+    { preHandler: [authenticate, requireVerifiedEmail, requireAiEffectsAccess, aiGenerationRateLimit] },
     async (request, reply) => {
       if (!getAiEffectsSettings().openaiApiKey) {
         return reply.status(503).send({ error: 'AI effect generation is not configured' });
@@ -385,6 +423,14 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       const instruction = request.body?.instruction?.trim();
       if (!originalPrompt || !previousCode || !instruction) {
         return reply.status(400).send({ error: 'originalPrompt, previousCode, and instruction are required' });
+      }
+      // originalPrompt lacked this check previously — it's client-controlled free text forwarded
+      // to OpenAI as a `role: 'user'` message (providers/openai.ts), so an unbounded value let a
+      // single credit push far more (unmoderated, see below) text at the model than the 500-char
+      // UI ever intended. Confirmed by security audit: Fastify's default 1MB body limit was the
+      // only actual ceiling before this.
+      if (originalPrompt.length > MAX_PROMPT_LENGTH) {
+        return reply.status(400).send({ error: `originalPrompt exceeds ${MAX_PROMPT_LENGTH} characters` });
       }
       if (instruction.length > MAX_PROMPT_LENGTH) {
         return reply.status(400).send({ error: `instruction exceeds ${MAX_PROMPT_LENGTH} characters` });
@@ -400,7 +446,11 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       const attemptNumber = Number.isInteger(request.body?.attemptNumber) ? request.body!.attemptNumber! : 1;
       const priorInstructions = sanitizePriorInstructions(request.body?.priorInstructions);
 
-      const charge = chargeForAttempt(userId, request.userRole, groupId);
+      const { target, systemPrompt, fnName } = resolveGenerationTarget(request.body?.target);
+
+      const charge = chargeForAttempt(userId, request.userRole, groupId, {
+        kind: 'refine', target, attemptNumber, prompt: originalPrompt, instruction, hadImage: Boolean(image.value),
+      });
       if (!charge.ok) {
         return reply.status(402).send({
           error: 'Out of AI credits for today. Resets at 00:00 UTC.',
@@ -410,16 +460,21 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         });
       }
       const creditsRemaining = charge.creditsRemaining;
-      const { target, systemPrompt, fnName } = resolveGenerationTarget(request.body?.target);
+
+      // Moderate every piece of user-authored free text that actually reaches OpenAI on this call
+      // (providers/openai.ts sends originalPrompt and priorInstructions as prior turns, not just
+      // instruction) — previously only `instruction` was checked, so a policy-violating
+      // originalPrompt or prior fix instruction would reach the model, and the vendor, unmoderated.
+      const moderationText = [originalPrompt, ...priorInstructions, instruction].join('\n');
 
       const outcome = await moderateGenerateValidate(
+        charge.reservationId,
         userId,
-        instruction,
+        moderationText,
         image.value,
         fnName,
         () => openAiProvider.refineEffectCode({ originalPrompt, previousCode, instruction, systemPrompt, priorInstructions, imageDataUrl: image.value }),
         request.log,
-        { kind: 'refine', target, groupId, attemptNumber, prompt: originalPrompt, instruction, hadImage: Boolean(image.value) },
       );
       if (!outcome.ok) return reply.status(outcome.status).send({ error: outcome.error, reason: outcome.reason, creditsRemaining });
       return reply.send({ id: outcome.id, code: outcome.code, paramSchema: outcome.paramSchema, palette: outcome.palette, creditsRemaining });
@@ -491,10 +546,24 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       if (code.length > MAX_PREVIOUS_CODE_LENGTH) {
         return reply.status(400).send({ error: 'code is too large' });
       }
-      const paramSchema = request.body?.paramSchema;
-      if (typeof paramSchema !== 'object' || paramSchema === null || Array.isArray(paramSchema)) {
+      // This route previously accepted `code` as an opaque string with only a length check —
+      // validateGeneratedCode() (the same AST/denylist check every /generate and /refine
+      // response goes through) was never called here, so a client could persist and later run
+      // code referencing `fetch`/`document`/`eval`/etc., or lacking a `draw` entry point
+      // entirely. Confirmed by security audit (a probe payload with `fetch`+`document`+no
+      // `draw()` was accepted and stored verbatim). Not the sandbox boundary either way (see
+      // validateGeneratedCode.ts's own doc comment) — this is defense-in-depth.
+      const codeValidation = validateGeneratedCode(code, 'draw');
+      if (!codeValidation.ok) {
+        return reply.status(400).send({ error: `code failed validation: ${codeValidation.reason}` });
+      }
+      if (typeof request.body?.paramSchema !== 'object' || request.body.paramSchema === null || Array.isArray(request.body.paramSchema)) {
         return reply.status(400).send({ error: 'paramSchema must be an object' });
       }
+      // Sanitized (not just size-capped) — a /global entry in particular is served to and
+      // rendered by every visitor's SchemaParamsPanel/AiSandboxRunner, not just its owner. See
+      // sanitizeStoredParamSchema()'s doc comment.
+      const paramSchema = sanitizeStoredParamSchema(request.body.paramSchema);
       const paramSchemaJson = JSON.stringify(paramSchema);
       if (paramSchemaJson.length > MAX_SAVED_EFFECT_PARAM_SCHEMA_JSON_LENGTH) {
         return reply.status(400).send({ error: 'paramSchema is too large' });
@@ -651,6 +720,13 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       if (!code || code.length > MAX_PREVIOUS_CODE_LENGTH) {
         return reply.status(400).send({ error: 'code is required and must not exceed the size limit' });
       }
+      // See the /saved POST handler above for why this check exists — same gap, and higher
+      // stakes here: a global effect runs for every visitor, including unauthenticated ones
+      // (GET /global is optionalAuth).
+      const codeValidation = validateGeneratedCode(code, 'draw');
+      if (!codeValidation.ok) {
+        return reply.status(400).send({ error: `code failed validation: ${codeValidation.reason}` });
+      }
       const category = request.body?.category;
       if (typeof category !== 'string' || !EFFECT_CATEGORIES.has(category)) {
         return reply.status(400).send({ error: 'category must be a valid effect category' });
@@ -658,10 +734,13 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       const icon = typeof request.body?.icon === 'string' && request.body.icon.trim()
         ? request.body.icon.trim().slice(0, MAX_GLOBAL_EFFECT_ICON_LENGTH)
         : '✨';
-      const paramSchema = request.body?.paramSchema;
-      if (typeof paramSchema !== 'object' || paramSchema === null || Array.isArray(paramSchema)) {
+      if (typeof request.body?.paramSchema !== 'object' || request.body.paramSchema === null || Array.isArray(request.body.paramSchema)) {
         return reply.status(400).send({ error: 'paramSchema must be an object' });
       }
+      // Sanitized (not just size-capped) — a /global entry in particular is served to and
+      // rendered by every visitor's SchemaParamsPanel/AiSandboxRunner, not just its owner. See
+      // sanitizeStoredParamSchema()'s doc comment.
+      const paramSchema = sanitizeStoredParamSchema(request.body.paramSchema);
       const paramSchemaJson = JSON.stringify(paramSchema);
       if (paramSchemaJson.length > MAX_SAVED_EFFECT_PARAM_SCHEMA_JSON_LENGTH) {
         return reply.status(400).send({ error: 'paramSchema is too large' });
@@ -817,10 +896,17 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       if (code.length > MAX_PREVIOUS_CODE_LENGTH) {
         return reply.status(400).send({ error: 'code is too large' });
       }
-      const paramSchema = request.body?.paramSchema;
-      if (typeof paramSchema !== 'object' || paramSchema === null || Array.isArray(paramSchema)) {
+      // See the effect /saved POST handler for why this check exists — processor fnName is
+      // 'process', not 'draw'.
+      const codeValidation = validateGeneratedCode(code, 'process');
+      if (!codeValidation.ok) {
+        return reply.status(400).send({ error: `code failed validation: ${codeValidation.reason}` });
+      }
+      if (typeof request.body?.paramSchema !== 'object' || request.body.paramSchema === null || Array.isArray(request.body.paramSchema)) {
         return reply.status(400).send({ error: 'paramSchema must be an object' });
       }
+      // See the effect /saved POST handler above — same sanitize-not-just-size-cap rationale.
+      const paramSchema = sanitizeStoredParamSchema(request.body.paramSchema);
       const paramSchemaJson = JSON.stringify(paramSchema);
       if (paramSchemaJson.length > MAX_SAVED_PROCESSOR_PARAM_SCHEMA_JSON_LENGTH) {
         return reply.status(400).send({ error: 'paramSchema is too large' });
@@ -974,10 +1060,16 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       if (!code || code.length > MAX_PREVIOUS_CODE_LENGTH) {
         return reply.status(400).send({ error: 'code is required and must not exceed the size limit' });
       }
-      const paramSchema = request.body?.paramSchema;
-      if (typeof paramSchema !== 'object' || paramSchema === null || Array.isArray(paramSchema)) {
+      // See the /global effect POST handler above — a global processor also runs for every user.
+      const codeValidation = validateGeneratedCode(code, 'process');
+      if (!codeValidation.ok) {
+        return reply.status(400).send({ error: `code failed validation: ${codeValidation.reason}` });
+      }
+      if (typeof request.body?.paramSchema !== 'object' || request.body.paramSchema === null || Array.isArray(request.body.paramSchema)) {
         return reply.status(400).send({ error: 'paramSchema must be an object' });
       }
+      // See the effect /saved POST handler above — same sanitize-not-just-size-cap rationale.
+      const paramSchema = sanitizeStoredParamSchema(request.body.paramSchema);
       const paramSchemaJson = JSON.stringify(paramSchema);
       if (paramSchemaJson.length > MAX_SAVED_PROCESSOR_PARAM_SCHEMA_JSON_LENGTH) {
         return reply.status(400).send({ error: 'paramSchema is too large' });

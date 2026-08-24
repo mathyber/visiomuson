@@ -111,3 +111,68 @@ export function sanitizeParamSchema(raw: unknown): ParamSchemaOut {
 
   return out;
 }
+
+function sanitizeStoredLabel(raw: unknown, fallbackKey: string): { en: string; ru: string } {
+  if (!isPlainObject(raw)) return sanitizeLabel(undefined, fallbackKey);
+  const en = typeof raw.en === 'string' && raw.en.trim() ? raw.en.trim().slice(0, MAX_LABEL_LENGTH) : fallbackKey;
+  const ru = typeof raw.ru === 'string' && raw.ru.trim() ? raw.ru.trim().slice(0, MAX_LABEL_LENGTH) : en;
+  return { en, ru };
+}
+
+/**
+ * Same validation rules as sanitizeParamSchema() above, adapted for the already-keyed object
+ * shape a /saved or /global save request sends back (SaveEffectBody.paramSchema's doc comment) —
+ * a snapshot of an earlier /generate or /refine response, with `default` baked to whatever the
+ * layer's tuned values were at save time. Previously this data went through only a shallow "is it
+ * a plain object under a size cap" check, on the reasoning that it's never executed, only shown
+ * back to its own owner — true for a personal /saved effect, but not for a /global one, which is
+ * served to and rendered by every visitor's SchemaParamsPanel/AiSandboxRunner (params.<key>.min/
+ * max/default feed real slider bounds and sandbox param values there). Malformed or out-of-range
+ * entries are dropped rather than failing the whole save, same best-effort posture as
+ * sanitizeParamSchema() itself.
+ */
+export function sanitizeStoredParamSchema(raw: unknown): ParamSchemaOut {
+  if (!isPlainObject(raw)) return {};
+
+  const out: ParamSchemaOut = {};
+  let count = 0;
+
+  for (const [key, rawEntry] of Object.entries(raw)) {
+    if (count >= MAX_PARAMS) break;
+    if (key.length > MAX_KEY_LENGTH || !KEY_RE.test(key)) continue;
+    if (RESERVED_KEYS.has(key.toLowerCase())) continue;
+    if (!isPlainObject(rawEntry)) continue;
+
+    const label = sanitizeStoredLabel(rawEntry.label, key);
+
+    if (rawEntry.type === 'number') {
+      const min = Number(rawEntry.min);
+      const max = Number(rawEntry.max);
+      const def = Number(rawEntry.default);
+      if (!Number.isFinite(min) || !Number.isFinite(max) || !Number.isFinite(def)) continue;
+      if (min >= max || def < min || def > max) continue;
+      const stepRaw = Number(rawEntry.step);
+      const step = Number.isFinite(stepRaw) && stepRaw > 0 ? stepRaw : undefined;
+      out[key] = { type: 'number', label, default: def, min, max, ...(step !== undefined ? { step } : {}) };
+      count++;
+    } else if (rawEntry.type === 'boolean') {
+      out[key] = { type: 'boolean', label, default: rawEntry.default === true };
+      count++;
+    } else if (rawEntry.type === 'color') {
+      const def = typeof rawEntry.default === 'string' ? rawEntry.default.trim() : '';
+      if (!def || !COLOR_RE.test(def) || def.length > 32) continue;
+      out[key] = { type: 'color', label, default: def };
+      count++;
+    } else if (rawEntry.type === 'text') {
+      const def = typeof rawEntry.default === 'string' ? rawEntry.default.slice(0, MAX_TEXT_DEFAULT_LENGTH) : '';
+      out[key] = { type: 'text', label, default: def };
+      count++;
+    } else if (rawEntry.type === 'image') {
+      out[key] = { type: 'image', label, default: null };
+      count++;
+    }
+    // Unknown/unsupported type -> entry silently dropped.
+  }
+
+  return out;
+}

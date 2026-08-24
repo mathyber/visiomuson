@@ -49,7 +49,9 @@ export const aiEffectGenerations = sqliteTable('ai_effect_generations', {
   instruction: text('instruction'),
   code: text('code'),
   paramSchema: text('param_schema'),
-  outcome: text('outcome', { enum: ['ok', 'moderation_rejected', 'generation_failed', 'validation_rejected'] }).notNull(),
+  // 'pending' is a short-lived placeholder-row state only — see generationLog.ts's
+  // reserveGeneration()/finalizeGeneration() — normally overwritten within the same request.
+  outcome: text('outcome', { enum: ['ok', 'moderation_rejected', 'generation_failed', 'validation_rejected', 'pending'] }).notNull(),
   verifyStatus: text('verify_status', { enum: ['accepted', 'rejected'] }),
   verifyReason: text('verify_reason'),
   verifyKind: text('verify_kind', { enum: ['compile', 'runtime'] }),

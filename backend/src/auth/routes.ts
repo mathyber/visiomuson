@@ -15,6 +15,7 @@ import { verifyTurnstileToken } from './turnstile.js';
 import { config } from '../config.js';
 import { audioContentTypeForExt } from '../uploads/audioValidation.js';
 import { resolveProjectAudioDiskPath } from '../projects/projectAudio.js';
+import { createRateLimitPreHandler } from '../rateLimit.js';
 
 const TOKEN_TTL_MS = 1000 * 60 * 60 * 24; // 24 hours
 const ONE_MINUTE_MS = 60 * 1000;
@@ -39,22 +40,6 @@ interface ChangeEmailBody {
   password: string;
 }
 
-interface RateLimitBucket {
-  count: number;
-  resetAt: number;
-}
-
-interface RateLimitOptions {
-  keyPrefix: string;
-  max: number;
-  windowMs: number;
-  keyFn: (request: {
-    ip: string;
-    body?: unknown;
-    cookies: Record<string, string | undefined>;
-  }) => string[];
-}
-
 const COOKIE_OPTS = {
   httpOnly: true,
   sameSite: 'lax' as const,
@@ -62,8 +47,6 @@ const COOKIE_OPTS = {
   maxAge: 60 * 60 * 24 * 30, // 30 days in seconds
   secure: process.env.NODE_ENV === 'production',
 };
-
-const rateLimitBuckets = new Map<string, RateLimitBucket>();
 
 interface ExportFileMeta {
   fileName: string;
@@ -139,69 +122,6 @@ function normalizeEmail(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const normalized = value.trim().toLowerCase();
   return normalized || null;
-}
-
-function cleanupRateLimitBucket(key: string, now: number): RateLimitBucket {
-  const existing = rateLimitBuckets.get(key);
-  if (!existing || existing.resetAt <= now) {
-    const fresh = { count: 0, resetAt: now };
-    rateLimitBuckets.set(key, fresh);
-    return fresh;
-  }
-  return existing;
-}
-
-function createRateLimitPreHandler({ keyPrefix, max, windowMs, keyFn }: RateLimitOptions) {
-  return async (
-    request: {
-      ip: string;
-      body?: unknown;
-      cookies: Record<string, string | undefined>;
-    },
-    reply: {
-      header: (name: string, value: string | number) => unknown;
-      status: (code: number) => { send: (payload: unknown) => unknown };
-    },
-  ) => {
-    const now = Date.now();
-    const rawKeys = keyFn(request);
-    const uniqueKeys = [...new Set(rawKeys.filter(Boolean).map((key) => `${keyPrefix}:${key}`))];
-
-    if (uniqueKeys.length === 0) return;
-
-    let retryAfterSeconds = 0;
-    for (const key of uniqueKeys) {
-      const bucket = cleanupRateLimitBucket(key, now);
-      if (bucket.resetAt === now) {
-        bucket.resetAt = now + windowMs;
-      }
-
-      if (bucket.count >= max) {
-        retryAfterSeconds = Math.max(retryAfterSeconds, Math.ceil((bucket.resetAt - now) / 1000));
-      }
-    }
-
-    if (retryAfterSeconds > 0) {
-      reply.header('Retry-After', retryAfterSeconds);
-      return reply.status(429).send({ error: 'Too many requests. Try again later.' });
-    }
-
-    for (const key of uniqueKeys) {
-      const bucket = cleanupRateLimitBucket(key, now);
-      if (bucket.resetAt === now) {
-        bucket.resetAt = now + windowMs;
-      }
-      bucket.count += 1;
-    }
-
-    if (rateLimitBuckets.size > 10_000) {
-      for (const [key, bucket] of rateLimitBuckets) {
-        if (bucket.resetAt <= now) {
-          rateLimitBuckets.delete(key);
-        }
-      }
-    }
-  };
 }
 
 const registerRateLimit = createRateLimitPreHandler({
