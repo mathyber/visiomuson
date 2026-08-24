@@ -896,10 +896,11 @@ export class VisualizerEngine {
       return;
     }
 
-    // Cap buffer resolution by previewWidth — browser upscales to CSS size,
-    // so effect proportions stay correct regardless of the chosen quality.
-    const physDpr = window.devicePixelRatio || 1;
-    const bufW = Math.max(1, Math.min(Math.floor(width * physDpr), this.previewWidth));
+    // Buffer resolution is forced to previewWidth outright (same fixed-target approach as
+    // export's RESOLUTION_DIMENSIONS) instead of being capped by the panel's actual on-screen
+    // CSS size * devicePixelRatio — so the quality dropdown always renders at the chosen
+    // resolution, even in a preview panel too small on screen to display the extra detail.
+    const bufW = Math.max(1, Math.floor(this.previewWidth));
     this.dpr = bufW / width;
     this.canvas.width = bufW;
     this.canvas.height = Math.max(1, Math.floor(height * this.dpr));
