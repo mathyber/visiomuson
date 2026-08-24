@@ -11,6 +11,12 @@ import type { AudioData } from '../../audioData.js';
  * pixel access. `segments` sets how many wedges make up the full circle; `spinSpeed` slowly rotates
  * which slice of the source image feeds the pattern, in degrees per second (0 holds it still,
  * negative reverses direction).
+ *
+ * No background fill needed before the wedge loop: `radius` is the exact center-to-corner
+ * distance, so the full-circle union of the `segments` wedges always covers the entire canvas
+ * rectangle (corners sit exactly on the circle) — every pixel gets painted by exactly one wedge's
+ * `drawImage`, alpha included, so a layer that was transparent going in stays transparent wherever
+ * the source was.
  */
 export class KaleidoscopeProcessor extends ProcessorModule {
   readonly name = 'kaleidoscope';
@@ -32,8 +38,6 @@ export class KaleidoscopeProcessor extends ProcessorModule {
     const spinRad = (spinSpeedDeg * Math.PI) / 180 * timeSec;
 
     output.save();
-    output.fillStyle = '#000000';
-    output.fillRect(0, 0, width, height);
 
     for (let i = 0; i < segments; i++) {
       output.save();

@@ -10,7 +10,8 @@ function clamp01(v: number): number {
  * Built-in ("Встроенные") plugin processor — a newspaper-print dot screen: the picture is sampled
  * onto a small grid (one `drawImage` downscale, same trick `PixelateProcessor` uses to avoid a
  * per-pixel loop), then each cell is redrawn as a single circle whose radius follows that cell's
- * brightness and whose fill is that cell's own sampled color, over a solid dark background. `cells`
+ * brightness and whose fill is that cell's own sampled color, over a dark background whose own
+ * opacity is `bgOpacity` (1 = solid newspaper-print look, 0 = transparent, dots only). `cells`
  * sets the grid's column count (row count follows the aspect ratio); `intensity` scales how large
  * the brightest cells' dots get, so 0 leaves only faint pinpricks and 1 lets bright cells' dots
  * overlap into solid patches.
@@ -36,6 +37,7 @@ export class HalftoneProcessor extends ProcessorModule {
       output.drawImage(input, 0, 0, width, height);
       return;
     }
+    const bgOpacity = typeof params?.bgOpacity === 'number' ? clamp01(params.bgOpacity) : 1;
     const cellsAcross = Math.max(8, Math.min(160, Math.round(typeof params?.cells === 'number' ? params.cells : 48)));
     const aspect = width / Math.max(1, height);
     const sw = cellsAcross;
@@ -56,8 +58,10 @@ export class HalftoneProcessor extends ProcessorModule {
     const maxRadius = Math.min(cellW, cellH) * 0.62;
 
     output.save();
-    output.fillStyle = '#0a0a0f';
-    output.fillRect(0, 0, width, height);
+    if (bgOpacity > 0) {
+      output.fillStyle = `rgba(10, 10, 15, ${bgOpacity})`;
+      output.fillRect(0, 0, width, height);
+    }
 
     for (let row = 0; row < sh; row++) {
       for (let col = 0; col < sw; col++) {

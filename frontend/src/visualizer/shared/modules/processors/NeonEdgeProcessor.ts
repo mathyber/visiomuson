@@ -27,8 +27,9 @@ function sampleDims(width: number, height: number): { w: number; h: number } {
 }
 
 /**
- * Built-in ("Встроенные") plugin processor — a dark base with glowing outlines along its edges,
- * like a neon-sign tracing of the picture. Edge strength is a simple central-difference gradient of
+ * Built-in ("Встроенные") plugin processor — a dark base (opacity set by `bgOpacity`, 0 by default
+ * so a transparent input layer stays transparent) with glowing outlines along its edges, like a
+ * neon-sign tracing of the picture. Edge strength is a simple central-difference gradient of
  * luminance (not a full Sobel kernel - cheap and looks fine once blurred back up by the
  * upscale), colored via the layer's own palette when one is set.
  */
@@ -56,6 +57,7 @@ export class NeonEdgeProcessor extends ProcessorModule {
     }
     const palette = Array.isArray(params?.palette) ? (params.palette as string[]) : [];
     const glowRgb = hexToRgb(palette[0] ?? '#5ee7ff');
+    const bgOpacity = typeof params?.bgOpacity === 'number' ? clamp01(params.bgOpacity) : 0;
 
     const { w: sw, h: sh } = sampleDims(width, height);
     if (!this.sampleCanvas || this.sampleW !== sw || this.sampleH !== sh) {
@@ -95,8 +97,10 @@ export class NeonEdgeProcessor extends ProcessorModule {
     ectx.putImageData(edgeImg, 0, 0);
 
     output.save();
-    output.fillStyle = '#05050a';
-    output.fillRect(0, 0, width, height);
+    if (bgOpacity > 0) {
+      output.fillStyle = `rgba(5, 5, 10, ${bgOpacity})`;
+      output.fillRect(0, 0, width, height);
+    }
     output.globalAlpha = 1 - intensity * 0.45;
     output.drawImage(input, 0, 0, width, height);
     output.restore();

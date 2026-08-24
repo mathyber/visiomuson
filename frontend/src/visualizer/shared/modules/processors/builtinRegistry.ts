@@ -149,6 +149,14 @@ export const BUILTIN_PROCESSOR_REGISTRY = reg({
         max: 160,
         step: 1,
       },
+      bgOpacity: {
+        type: 'number',
+        label: { en: 'Background opacity', ru: 'Непрозрачность фона' },
+        default: 0,
+        min: 0,
+        max: 1,
+        step: 0.05,
+      },
     },
     ctor: HalftoneProcessor,
     usesPalette: false,
@@ -190,7 +198,17 @@ export const BUILTIN_PROCESSOR_REGISTRY = reg({
   },
   neonEdge: {
     label: { en: 'Neon Edge', ru: 'Неоновый контур' },
-    params: intensityParam(0.6),
+    params: {
+      ...intensityParam(0.6),
+      bgOpacity: {
+        type: 'number',
+        label: { en: 'Background opacity', ru: 'Непрозрачность фона' },
+        default: 0,
+        min: 0,
+        max: 1,
+        step: 0.05,
+      },
+    },
     ctor: NeonEdgeProcessor,
     usesPalette: true,
   },
@@ -220,7 +238,14 @@ export const BUILTIN_PROCESSOR_REGISTRY = reg({
   },
   strobe: {
     label: { en: 'Strobe', ru: 'Стробоскоп' },
-    params: intensityParam(0.7),
+    params: {
+      color: {
+        type: 'color',
+        label: { en: 'Flash Color', ru: 'Цвет вспышки' },
+        default: '#ffffff',
+      },
+      ...intensityParam(0.7),
+    },
     ctor: StrobeProcessor,
     usesPalette: false,
   },

@@ -9,20 +9,21 @@ function clamp01(v: number): number {
 /**
  * Built-in ("Встроенные") plugin processor — a fading motion trail: every frame's picture is
  * stamped onto a persistent offscreen history canvas, brightness-blended so a moving bright shape
- * leaves a streak that a slow fade-to-black then erodes over the next few frames. `output` just
- * shows the accumulated history.
+ * leaves a streak that a slow fade then erodes over the next few frames. `output` just shows the
+ * accumulated history.
  *
  * Two things had to line up for this to actually show anything (first version didn't): the fade
- * step must darken toward black with `source-over` (not erase toward transparent with
- * `destination-out`) so the history canvas' own alpha stays a solid 1 everywhere, and the new frame
- * must be stamped with `lighten` (not the default `source-over`) so it raises brightness where it's
- * brighter instead of *replacing* the still-fading pixels underneath — a full-frame image is opaque
- * everywhere, so a plain `source-over` stamp at alpha 1 would completely overwrite every pixel of
- * the fading trail each frame, making the fade step pointless. Keeping history fully opaque from
- * frame one (seeded with a plain copy of the first frame, no fade/blend involved yet) also sidesteps
- * any ambiguity about how `lighten` composites against a *partially* transparent destination — by
- * induction every step after that preserves full opacity, so `output.drawImage(history, ...)` always
- * cleanly replaces whatever `output` held before, never blends with it.
+ * step must erase toward transparent with `destination-out` (not darken toward black with
+ * `source-over`) so a layer with real transparency (nothing behind it, or drawn on a mostly-empty
+ * canvas) actually fades out instead of decaying into an opaque black rectangle that blots out
+ * whatever is composited underneath this layer; and the new frame must be stamped with `lighten`
+ * (not the default `source-over`) so it raises brightness where it's brighter instead of
+ * *replacing* the still-fading pixels underneath — a full-frame image is opaque everywhere, so a
+ * plain `source-over` stamp at alpha 1 would completely overwrite every pixel of the fading trail
+ * each frame, making the fade step pointless. `lighten`'s composite result (per the CSS
+ * Compositing/Blending spec canvas follows) is well-defined against a partially transparent
+ * destination — alpha unions via the standard source-over formula, color blends only in the
+ * overlap — so no opaque-buffer workaround is needed for it to behave.
  *
  * `intensity` controls how slowly the trail fades — higher means a longer-lived ghost.
  *
@@ -61,10 +62,10 @@ export class EchoTrailProcessor extends ProcessorModule {
     if (isFresh) {
       hctx.drawImage(input, 0, 0, width, height);
     } else {
-      // Higher intensity -> less darkening per frame -> longer trail. Kept well short of 0 so the
+      // Higher intensity -> less erased per frame -> longer trail. Kept well short of 0 so the
       // trail always eventually clears instead of accumulating into a permanent smear.
       const fadeAmount = 1 - Math.min(0.93, 0.2 + intensity * 0.75);
-      hctx.globalCompositeOperation = 'source-over';
+      hctx.globalCompositeOperation = 'destination-out';
       hctx.globalAlpha = fadeAmount;
       hctx.fillStyle = '#000000';
       hctx.fillRect(0, 0, width, height);
