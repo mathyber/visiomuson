@@ -124,25 +124,50 @@ function normalizeEmail(value: unknown): string | null {
   return normalized || null;
 }
 
-const registerRateLimit = createRateLimitPreHandler({
-  keyPrefix: 'auth-register',
+// Register/login used to bucket `ip:` and `email:` together under one shared `max` — meaning a
+// burst of attempts against many *different* emails from one IP (a credential-stuffing scan, or
+// just an unrelated user's failed attempts sharing a NAT/office/mobile-carrier IP with everyone
+// else) exhausted the same bucket a targeted attack on *one specific* email would, and once it
+// did, every other email behind that IP got locked out too — confirmed by security audit (13
+// login attempts against one nonexistent email from one IP 429'd that IP for 15 minutes,
+// regardless of which email the next attempt used). Split into two independent buckets instead:
+// a generous one keyed by IP alone (catches broad scanning/spam from one source without caring
+// which email it's aimed at) and a strict one keyed by email alone (protects one specific account
+// from being brute-forced, including from many different IPs, without collateral-damaging every
+// other account behind the same IP as the attacker).
+const registerIpRateLimit = createRateLimitPreHandler({
+  keyPrefix: 'auth-register-ip',
+  max: 20,
+  windowMs: 15 * ONE_MINUTE_MS,
+  keyFn: (request) => [`ip:${request.ip}`],
+});
+
+const registerEmailRateLimit = createRateLimitPreHandler({
+  keyPrefix: 'auth-register-email',
   max: 5,
   windowMs: 15 * ONE_MINUTE_MS,
   keyFn: (request) => {
     const body = request.body as RegisterBody | undefined;
     const email = normalizeEmail(body?.email);
-    return email ? [`ip:${request.ip}`, `email:${email}`] : [`ip:${request.ip}`];
+    return email ? [`email:${email}`] : [];
   },
 });
 
-const loginRateLimit = createRateLimitPreHandler({
-  keyPrefix: 'auth-login',
+const loginIpRateLimit = createRateLimitPreHandler({
+  keyPrefix: 'auth-login-ip',
+  max: 30,
+  windowMs: 15 * ONE_MINUTE_MS,
+  keyFn: (request) => [`ip:${request.ip}`],
+});
+
+const loginEmailRateLimit = createRateLimitPreHandler({
+  keyPrefix: 'auth-login-email',
   max: 10,
   windowMs: 15 * ONE_MINUTE_MS,
   keyFn: (request) => {
     const body = request.body as LoginBody | undefined;
     const email = normalizeEmail(body?.email);
-    return email ? [`ip:${request.ip}`, `email:${email}`] : [`ip:${request.ip}`];
+    return email ? [`email:${email}`] : [];
   },
 });
 
@@ -175,7 +200,7 @@ function serializeSessionUser(user: typeof users.$inferSelect) {
 
 export default async function authRoutes(app: FastifyInstance): Promise<void> {
   // POST /register
-  app.post<{ Body: RegisterBody }>('/register', { preHandler: [registerRateLimit] }, async (request, reply) => {
+  app.post<{ Body: RegisterBody }>('/register', { preHandler: [registerIpRateLimit, registerEmailRateLimit] }, async (request, reply) => {
     const { email, password, captchaToken } = request.body ?? {};
 
     if (!email || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -227,7 +252,7 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // POST /login
-  app.post<{ Body: LoginBody }>('/login', { preHandler: [loginRateLimit] }, async (request, reply) => {
+  app.post<{ Body: LoginBody }>('/login', { preHandler: [loginIpRateLimit, loginEmailRateLimit] }, async (request, reply) => {
     const { email, password } = request.body ?? {};
 
     if (!email || !password) {

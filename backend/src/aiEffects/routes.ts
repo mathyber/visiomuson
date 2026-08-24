@@ -30,8 +30,15 @@ import {
 
 const MAX_PROMPT_LENGTH = 500;
 const MAX_PREVIOUS_CODE_LENGTH = 8000;
-// Defense-in-depth only — the frontend already downscales any attached image to a small JPEG
-// before sending, this just bounds what a hand-crafted request could push through as base64.
+// Defense-in-depth only, and currently a dormant one — the frontend already downscales any
+// attached image to a small JPEG before sending (promptImageAttach.ts), and Fastify's own default
+// bodyLimit (1_048_576 bytes, unset/default here — see index.ts's `Fastify({...})` call) rejects
+// any request body over ~1MB before it even reaches route code, which is well under this 6MB
+// figure. So today, neither a normal client nor a hand-crafted request can ever make this specific
+// check the one that fires — Fastify's limit is always hit first. It's kept as a forward-looking
+// guard rather than removed: if the global or a per-route bodyLimit is ever raised for an unrelated
+// reason, this becomes the thing actually bounding image payload size again, so whoever changes
+// that limit should know this check exists and is coupled to it.
 const MAX_PROMPT_IMAGE_DATA_URL_LENGTH = 6_000_000;
 const PROMPT_IMAGE_DATA_URL_PATTERN = /^data:image\/(png|jpe?g|webp|gif);base64,/;
 // Bounds token/cost growth over a long editing session — only the most recent fixes are likely to
