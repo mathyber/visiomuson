@@ -68,7 +68,8 @@ type InlineLabeledNumberInputProps = Omit<
   label: ReactNode;
   value: number;
   min: number;
-  max: number;
+  /** Omit for no upper bound. */
+  max?: number;
   step?: number;
   /** When true, commits with `parseInt` (shape sizes, seeds with integer step). */
   integer?: boolean;
@@ -119,7 +120,7 @@ export function InlineLabeledNumberInput({
             const raw = e.target.value;
             const next = integer ? Number.parseInt(raw, 10) : Number.parseFloat(raw);
             if (!Number.isFinite(next)) return;
-            const clamped = Math.max(min, Math.min(max, next));
+            const clamped = Math.max(min, max === undefined ? next : Math.min(max, next));
             onChange(clamped);
           }}
         />

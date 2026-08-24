@@ -7,7 +7,7 @@ import { ensureFont } from '../../visualizer/fontLoader.js';
 import { api, type CustomFontEntry, type Layer } from '../../api/client.js';
 import LabeledToggle from '../LabeledToggle.js';
 import { FieldSlider } from '../FieldSlider.js';
-import { InlineLabeledRow } from '../InlineLabeledSelect.js';
+import { InlineLabeledNumberInput, InlineLabeledRow } from '../InlineLabeledSelect.js';
 import ColorField from '../ColorField.js';
 
 interface Props {
@@ -183,15 +183,13 @@ export default function TextStyleControls({ activeLayer, onLayerChange }: Props)
         <InlineLabeledRow label={t('textFont')}>
           <FontSelect value={(params.fontFamily as string | undefined) ?? 'Roboto'} onChange={v => set({ fontFamily: v })} />
         </InlineLabeledRow>
-        <FieldSlider
-          label={'textSize'}
-          min={8}
-          max={300}
+        <InlineLabeledNumberInput
+          label={t('textSize')}
+          min={1}
           step={1}
-          defaultValue={64}
+          integer
           value={(params.fontSize as number | undefined) ?? 64}
           onChange={v => set({ fontSize: v })}
-          getValueString={v => `${v}px`}
         />
         <FieldSlider
           label={'textLineHeight'}

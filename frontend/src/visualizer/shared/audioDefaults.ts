@@ -1,5 +1,5 @@
 export const DEFAULT_AUDIO_SENSITIVITY = 1;
-export const DEFAULT_AUDIO_SMOOTHING = 0.2;
+export const DEFAULT_AUDIO_SMOOTHING = 0;
 export const DEFAULT_BACKGROUND_COLOR = '#000000';
 
 export const DEFAULT_AUDIO_SETTINGS = {
