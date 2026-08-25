@@ -144,6 +144,11 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
   const fixHadImage = (Array.isArray(layer.effectParams?.aiFixHadImage)
     ? (layer.effectParams.aiFixHadImage as unknown[]).filter((v): v is boolean => typeof v === 'boolean')
     : []).slice(0, fixHistory.length);
+  const modelLabel = typeof layer.effectParams?.aiModelLabel === 'string' ? layer.effectParams.aiModelLabel : '';
+  // Index-aligned with fixHistory, same rationale/pattern as fixHadImage above.
+  const fixModelLabels = (Array.isArray(layer.effectParams?.aiFixModelLabels)
+    ? (layer.effectParams.aiFixModelLabels as unknown[]).filter((v): v is string => typeof v === 'string')
+    : []).slice(0, fixHistory.length);
   const [draft, setDraft] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
   // One-off reference image for the next message only — not persisted onto the layer like
@@ -216,7 +221,9 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
       // code, not this new one, and would otherwise carry over via the ...layer.effectParams spread.
       aiFixHistory: undefined,
       aiFixHadImage: undefined,
+      aiFixModelLabels: undefined,
       aiPromptHadImage: hadImage,
+      aiModelLabel: selectedModel?.label,
       aiSuggestedPalette: palette,
       ...valuesFromSchema(paramSchema),
     });
@@ -233,6 +240,7 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
       aiParamSchema: paramSchema,
       aiFixHistory: [...fixHistory, appliedInstruction],
       aiFixHadImage: [...fixHadImage, hadImage],
+      aiFixModelLabels: [...fixModelLabels, selectedModel?.label ?? ''],
       // A fix that didn't repeat a palette suggestion doesn't mean "no opinion anymore" — keep
       // whatever was last suggested so "save to library" still carries it.
       aiSuggestedPalette: palette ?? layer.effectParams?.aiSuggestedPalette,
@@ -457,7 +465,7 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
           value={modelId ?? ''}
           onChange={setModelId}
           disabled={anyBusy}
-          options={models.map((m) => ({ value: m.id, label: `${m.label} — ${m.creditCost}` }))}
+          options={models.map((m) => ({ value: m.id, label: `${m.label}` }))}
         />
       )}
 
@@ -552,8 +560,10 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
         <PromptHistoryModal
           prompt={currentPrompt}
           promptHadImage={promptHadImage}
+          modelLabel={modelLabel}
           fixHistory={fixHistory}
           fixHadImage={fixHadImage}
+          fixModelLabels={fixModelLabels}
           onClose={() => setHistoryOpen(false)}
         />
       )}

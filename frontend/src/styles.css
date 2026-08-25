@@ -6848,3 +6848,8 @@ p.demo-projects-empty {
   color: var(--text-dim);
   font-size: 12px;
 }
+
+.prompt-history-model-info {
+  color: var(--text-dim);
+  font-size: 12px;
+}

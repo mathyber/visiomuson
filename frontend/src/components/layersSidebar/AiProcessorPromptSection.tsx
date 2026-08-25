@@ -124,6 +124,11 @@ export default function AiProcessorPromptSection({ instanceId, params, userRole,
   const fixHadImage = (Array.isArray(params.__fixHadImage)
     ? params.__fixHadImage.filter((v): v is boolean => typeof v === 'boolean')
     : []).slice(0, fixHistory.length);
+  const modelLabel = typeof params.__modelLabel === 'string' ? params.__modelLabel : '';
+  // Index-aligned with fixHistory, same pattern as fixHadImage above.
+  const fixModelLabels = (Array.isArray(params.__fixModelLabels)
+    ? params.__fixModelLabels.filter((v): v is string => typeof v === 'string')
+    : []).slice(0, fixHistory.length);
   const [draft, setDraft] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
   // One-off reference image for the next message only — not persisted onto the instance, cleared
@@ -166,7 +171,9 @@ export default function AiProcessorPromptSection({ instanceId, params, userRole,
       paramSchema,
       __fixHistory: undefined,
       __fixHadImage: undefined,
+      __fixModelLabels: undefined,
       __promptHadImage: hadImage,
+      __modelLabel: selectedModel?.label,
       ...valuesFromSchema(paramSchema),
     });
   };
@@ -177,6 +184,7 @@ export default function AiProcessorPromptSection({ instanceId, params, userRole,
       paramSchema,
       __fixHistory: [...fixHistory, appliedInstruction],
       __fixHadImage: [...fixHadImage, hadImage],
+      __fixModelLabels: [...fixModelLabels, selectedModel?.label ?? ''],
       ...valuesFromSchema(paramSchema, params),
     });
   };
@@ -453,8 +461,10 @@ export default function AiProcessorPromptSection({ instanceId, params, userRole,
         <PromptHistoryModal
           prompt={currentPrompt}
           promptHadImage={promptHadImage}
+          modelLabel={modelLabel}
           fixHistory={fixHistory}
           fixHadImage={fixHadImage}
+          fixModelLabels={fixModelLabels}
           onClose={() => setHistoryOpen(false)}
         />
       )}

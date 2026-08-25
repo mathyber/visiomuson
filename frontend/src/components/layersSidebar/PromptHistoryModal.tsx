@@ -5,11 +5,19 @@ interface Props {
   /** The original generate prompt (`layer.aiPrompt` / `layer.aiProcessorPrompt`). */
   prompt: string;
   promptHadImage: boolean;
+  /** Which admin-enabled model (see AiModelsContext.tsx) generated the original prompt — the
+   * label captured at generation time, not a live catalog lookup (so it stays accurate even if
+   * the admin later renames/disables/deletes that catalog entry). Empty when unknown (rows
+   * generated before this was tracked, or no enabled model existed at the time). */
+  modelLabel: string;
   /** Fix instructions in order, oldest first (`layer.aiFixHistory` / `layer.aiProcessorFixHistory`). */
   fixHistory: string[];
   /** Index-aligned with `fixHistory` — see `Layer.aiProcessorFixHadImage`'s doc comment for why
    * this is a separate parallel array rather than folded into `fixHistory` itself. */
   fixHadImage: boolean[];
+  /** Index-aligned with `fixHistory`, same rationale as `fixHadImage` — the model label for each
+   * fix, captured at that fix's own time (a later fix can switch models mid-history). */
+  fixModelLabels: string[];
   onClose: () => void;
 }
 
@@ -24,11 +32,11 @@ interface Props {
  * routes.ts's doc comments on `imageDataUrl`/`hadImage`) — only whether one was attached to a
  * given entry, with a tooltip explaining why there's nothing more to show.
  */
-export default function PromptHistoryModal({ prompt, promptHadImage, fixHistory, fixHadImage, onClose }: Props) {
+export default function PromptHistoryModal({ prompt, promptHadImage, modelLabel, fixHistory, fixHadImage, fixModelLabels, onClose }: Props) {
   const { t } = useT();
-  const entries: { label: string; text: string; hadImage: boolean }[] = [
-    { label: t('aiPromptHistoryOriginalLabel'), text: prompt, hadImage: promptHadImage },
-    ...fixHistory.map((text, i) => ({ label: t('aiPromptHistoryFixLabel'), text, hadImage: fixHadImage[i] ?? false })),
+  const entries: { label: string; text: string; hadImage: boolean; modelLabel: string }[] = [
+    { label: t('aiPromptHistoryOriginalLabel'), text: prompt, hadImage: promptHadImage, modelLabel },
+    ...fixHistory.map((text, i) => ({ label: t('aiPromptHistoryFixLabel'), text, hadImage: fixHadImage[i] ?? false, modelLabel: fixModelLabels[i] ?? '' })),
   ];
 
   return (
@@ -39,6 +47,11 @@ export default function PromptHistoryModal({ prompt, promptHadImage, fixHistory,
             <span>{entry.label}:</span>
             <div className='prompt-history-content'>
               <div>{entry.text}</div>
+              {entry.modelLabel && (
+                <div className='prompt-history-model-info'>
+                  {t('aiPromptHistoryModelLabel')}: {entry.modelLabel}
+                </div>
+              )}
               {entry.hadImage && (
                 <div
                   className='prompt-history-img-info'
