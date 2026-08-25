@@ -155,6 +155,11 @@ export default function AiProcessorPromptSection({ instanceId, params, userRole,
     }
   }, [models, modelId]);
   const selectedModel = models?.find((m) => m.id === modelId);
+  // Same not-every-model-supports-images gating as AiEffectPromptSection.tsx — see its doc comment.
+  const imageSupported = selectedModel ? selectedModel.supportsImage : true;
+  useEffect(() => {
+    if (!imageSupported) setAttachedImage(null);
+  }, [imageSupported]);
 
   const sharedStatus = statuses.get(statusKey) ?? null;
   const busy = sharedStatus?.phase === 'busy' ? sharedStatus.action : null;
@@ -328,7 +333,7 @@ export default function AiProcessorPromptSection({ instanceId, params, userRole,
   // Lets a picture copied from elsewhere be pasted straight into the prompt textarea — same as
   // AiEffectPromptSection.tsx's own paste handler.
   const handlePasteImage = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    if (anyBusy) return;
+    if (anyBusy || !imageSupported) return;
     const imageItem = Array.from(e.clipboardData.items).find((item) => item.type.startsWith('image/'));
     const file = imageItem?.getAsFile();
     if (!file) return;
@@ -380,19 +385,21 @@ export default function AiProcessorPromptSection({ instanceId, params, userRole,
           value={modelId ?? ''}
           onChange={setModelId}
           disabled={anyBusy}
-          options={models.map((m) => ({ value: m.id, label: `${m.label} — ${m.creditCost}` }))}
+          options={models.map((m) => ({ value: m.id, label: `${m.label}` }))}
         />
       )}
 
       <div className="ai-effect-chat-row">
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          style={{ display: 'none' }}
-          onChange={(e) => void handleAttachFile(e)}
-          disabled={anyBusy || attaching}
-        />
+        {imageSupported && (
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            style={{ display: 'none' }}
+            onChange={(e) => void handleAttachFile(e)}
+            disabled={anyBusy || attaching}
+          />
+        )}
         <textarea
           rows={2}
           placeholder={mode === 'generate' ? t('aiProcessorPromptPlaceholder') : t('aiProcessorFixPlaceholder')}
@@ -405,19 +412,21 @@ export default function AiProcessorPromptSection({ instanceId, params, userRole,
           className="sb-textarea ai-effect-chat-input"
           disabled={anyBusy}
         />
-        <button
-          type="button"
-          className="btn-icon ai-effect-attach-btn"
-          disabled={anyBusy || attaching}
-          title={attachedImage ? t('aiEffectAttachedImageRemove') : t('aiEffectAttachImage')}
-          onClick={() => (attachedImage ? setAttachedImage(null) : fileInputRef.current?.click())}
-        >
-          {attaching ? <Loader compact /> : attachedImage ? (
-            <img src={attachedImage.dataUrl} alt="" className="ai-effect-attach-thumb" />
-          ) : (
-            <ImagePlus size={12} />
-          )}
-        </button>
+        {imageSupported && (
+          <button
+            type="button"
+            className="btn-icon ai-effect-attach-btn"
+            disabled={anyBusy || attaching}
+            title={attachedImage ? t('aiEffectAttachedImageRemove') : t('aiEffectAttachImage')}
+            onClick={() => (attachedImage ? setAttachedImage(null) : fileInputRef.current?.click())}
+          >
+            {attaching ? <Loader compact /> : attachedImage ? (
+              <img src={attachedImage.dataUrl} alt="" className="ai-effect-attach-thumb" />
+            ) : (
+              <ImagePlus size={12} />
+            )}
+          </button>
+        )}
         <button
           type="button"
           className="btn-icon ai-effect-send-btn"

@@ -5326,27 +5326,28 @@ p.demo-projects-empty {
   overflow-x: auto;
 }
 
-/* provider | model id | label | credit cost | enabled toggle | star | trash — grid (not flex) so
- * every `auth-input`/`select` child's own `width: 100%` resolves against its fixed track instead
- * of the whole row, which is what made the provider select and model-id input each claim a full
- * row of their own and stack awkwardly instead of sitting side by side. */
+/* provider | model id | label | credit cost | enabled toggle | supports-image toggle | star |
+ * trash — grid (not flex) so every `auth-input`/`select` child's own `width: 100%` resolves
+ * against its fixed track instead of the whole row, which is what made the provider select and
+ * model-id input each claim a full row of their own and stack awkwardly instead of sitting side
+ * by side. */
 .admin-ai-model-row {
   display: grid;
-  grid-template-columns: 92px minmax(110px, 1fr) minmax(120px, 1.4fr) 60px auto auto auto;
+  grid-template-columns: 92px minmax(110px, 1fr) minmax(120px, 1.4fr) 60px auto auto auto auto;
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface2) 55%, transparent);
   font-size: 12px;
-  min-width: 640px;
+  min-width: 720px;
 }
 
 /* Same column widths as .admin-ai-model-row for provider/model/label/cost, so the add-row's
  * inputs line up under the list above it — just one fewer trailing column (a single "Add" button
  * instead of star+trash). */
 .admin-ai-model-add-row {
-  grid-template-columns: 92px minmax(110px, 1fr) minmax(120px, 1.4fr) 60px auto auto;
+  grid-template-columns: 92px minmax(110px, 1fr) minmax(120px, 1.4fr) 60px auto auto auto;
   border-style: dashed;
 }
 

@@ -472,9 +472,9 @@ export const api = {
     models: () => request<{ items: PublicAiModel[] }>('/api/ai-effects/models').then(data => data.items),
     /** Admin CRUD for the full model catalog — see AiModelCatalogRow's doc comment. */
     modelsAdminList: () => request<{ items: AiModelCatalogRow[] }>('/api/ai-effects/models/admin').then(data => data.items),
-    modelsAdminCreate: (params: { provider: 'openai' | 'anthropic' | 'deepseek'; model: string; label: string; creditCost: number; enabledForUsers: boolean }) =>
+    modelsAdminCreate: (params: { provider: 'openai' | 'anthropic' | 'deepseek'; model: string; label: string; creditCost: number; enabledForUsers: boolean; supportsImage: boolean }) =>
       request<AiModelCatalogRow>('/api/ai-effects/models', { method: 'POST', body: JSON.stringify(params) }),
-    modelsAdminUpdate: (id: string, patch: { provider?: 'openai' | 'anthropic' | 'deepseek'; model?: string; label?: string; creditCost?: number; enabledForUsers?: boolean }) =>
+    modelsAdminUpdate: (id: string, patch: { provider?: 'openai' | 'anthropic' | 'deepseek'; model?: string; label?: string; creditCost?: number; enabledForUsers?: boolean; supportsImage?: boolean }) =>
       request<AiModelCatalogRow>(`/api/ai-effects/models/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
     modelsAdminDelete: (id: string) => request<{ ok: boolean }>(`/api/ai-effects/models/${id}`, { method: 'DELETE' }),
     reportVerifyOutcome: (params: { id: string; status: 'accepted' | 'rejected'; reason?: string; kind?: 'compile' | 'runtime' }) =>
@@ -942,6 +942,11 @@ export interface PublicAiModel {
   provider: 'openai' | 'anthropic' | 'deepseek';
   label: string;
   creditCost: number;
+  /** Whether this model accepts an attached reference image — not every model does (e.g.
+   * DeepSeek's regular deepseek-v4-flash/-pro are text-only). Used to hide the attach-image
+   * button when the selected model doesn't support it; the backend also rejects an attached
+   * image for such a model server-side, this is just for a clean UI, not the enforcement. */
+  supportsImage: boolean;
 }
 
 /** Admin CRUD shape — GET /api/ai-effects/models/admin and the create/update/delete routes. */

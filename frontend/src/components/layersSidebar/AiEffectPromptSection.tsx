@@ -186,6 +186,14 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
     }
   }, [models, modelId]);
   const selectedModel = models?.find((m) => m.id === modelId);
+  // Not every model accepts an attached reference image (e.g. DeepSeek's regular non-vision
+  // models — see PublicAiModel's doc comment); default true while models/selection hasn't
+  // resolved yet so the button doesn't flash hidden then visible on load. The backend enforces
+  // this too (aiEffects/routes.ts) — this is just for a clean UI, not the actual gate.
+  const imageSupported = selectedModel ? selectedModel.supportsImage : true;
+  useEffect(() => {
+    if (!imageSupported) setAttachedImage(null);
+  }, [imageSupported]);
 
   const sharedStatus = statuses.get(layer.id) ?? null;
   const busy = sharedStatus?.phase === 'busy' ? sharedStatus.action : null;
@@ -276,7 +284,7 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
   // straight into the prompt textarea, same as most chat UIs — only intercepts the paste when it
   // actually carries image data, so pasting text keeps behaving exactly as the browser default.
   const handlePasteImage = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    if (anyBusy) return;
+    if (anyBusy || !imageSupported) return;
     const imageItem = Array.from(e.clipboardData.items).find((item) => item.type.startsWith('image/'));
     const file = imageItem?.getAsFile();
     if (!file) return;
@@ -470,14 +478,16 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
       )}
 
       <div className="ai-effect-chat-row">
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          style={{ display: 'none' }}
-          onChange={(e) => void handleAttachFile(e)}
-          disabled={anyBusy || attaching}
-        />
+        {imageSupported && (
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            style={{ display: 'none' }}
+            onChange={(e) => void handleAttachFile(e)}
+            disabled={anyBusy || attaching}
+          />
+        )}
         <textarea
           rows={2}
           placeholder={mode === 'generate' ? t('aiEffectPromptPlaceholder') : t('aiEffectFixPlaceholder')}
@@ -490,19 +500,21 @@ export default function AiEffectPromptSection({ layer, userRole, getRuntimeIssue
           className="sb-textarea ai-effect-chat-input"
           disabled={anyBusy}
         />
-        <button
-          type="button"
-          className="btn-icon ai-effect-attach-btn"
-          disabled={anyBusy || attaching}
-          title={attachedImage ? t('aiEffectAttachedImageRemove') : t('aiEffectAttachImage')}
-          onClick={() => (attachedImage ? setAttachedImage(null) : fileInputRef.current?.click())}
-        >
-          {attaching ? <Loader compact /> : attachedImage ? (
-            <img src={attachedImage.dataUrl} alt="" className="ai-effect-attach-thumb" />
-          ) : (
-            <ImagePlus size={12} />
-          )}
-        </button>
+        {imageSupported && (
+          <button
+            type="button"
+            className="btn-icon ai-effect-attach-btn"
+            disabled={anyBusy || attaching}
+            title={attachedImage ? t('aiEffectAttachedImageRemove') : t('aiEffectAttachImage')}
+            onClick={() => (attachedImage ? setAttachedImage(null) : fileInputRef.current?.click())}
+          >
+            {attaching ? <Loader compact /> : attachedImage ? (
+              <img src={attachedImage.dataUrl} alt="" className="ai-effect-attach-thumb" />
+            ) : (
+              <ImagePlus size={12} />
+            )}
+          </button>
+        )}
         <button
           type="button"
           className="btn-icon ai-effect-send-btn"

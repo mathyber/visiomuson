@@ -435,6 +435,9 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       }
       const image = validatePromptImage(request.body?.imageDataUrl);
       if (!image.ok) return reply.status(400).send({ error: image.error });
+      if (image.value && !effectModel.supportsImage) {
+        return reply.status(400).send({ error: 'This model does not accept an attached image' });
+      }
 
       const userId = request.userId!;
       const groupId = request.body?.groupId || nanoid();
@@ -516,6 +519,9 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       }
       const image = validatePromptImage(request.body?.imageDataUrl);
       if (!image.ok) return reply.status(400).send({ error: image.error });
+      if (image.value && !effectModel.supportsImage) {
+        return reply.status(400).send({ error: 'This model does not accept an attached image' });
+      }
 
       const userId = request.userId!;
       const groupId = request.body?.groupId || nanoid();
@@ -607,6 +613,7 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
       provider: row.provider,
       label: row.label,
       creditCost: row.creditCost,
+      supportsImage: row.supportsImage,
     }));
     return reply.send({ items });
   });
@@ -615,11 +622,11 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
     return reply.send({ items: listAllModels() });
   });
 
-  app.post<{ Body: { provider?: string; model?: string; label?: string; creditCost?: number; enabledForUsers?: boolean } }>(
+  app.post<{ Body: { provider?: string; model?: string; label?: string; creditCost?: number; enabledForUsers?: boolean; supportsImage?: boolean } }>(
     '/models',
     { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
     async (request, reply) => {
-      const { provider, model, label, creditCost, enabledForUsers } = request.body ?? {};
+      const { provider, model, label, creditCost, enabledForUsers, supportsImage } = request.body ?? {};
       if (!isValidProviderId(provider)) {
         return reply.status(400).send({ error: 'provider must be "openai" or "anthropic"' });
       }
@@ -637,16 +644,17 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         label: trimmedLabel.slice(0, 200),
         creditCost: creditCost!,
         enabledForUsers: enabledForUsers === true,
+        supportsImage: supportsImage !== false,
       });
       return reply.status(201).send(created);
     },
   );
 
-  app.patch<{ Params: { id: string }; Body: { provider?: string; model?: string; label?: string; creditCost?: number; enabledForUsers?: boolean } }>(
+  app.patch<{ Params: { id: string }; Body: { provider?: string; model?: string; label?: string; creditCost?: number; enabledForUsers?: boolean; supportsImage?: boolean } }>(
     '/models/:id',
     { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
     async (request, reply) => {
-      const { provider, model, label, creditCost, enabledForUsers } = request.body ?? {};
+      const { provider, model, label, creditCost, enabledForUsers, supportsImage } = request.body ?? {};
       if (provider !== undefined && !isValidProviderId(provider)) {
         return reply.status(400).send({ error: 'provider must be "openai" or "anthropic"' });
       }
@@ -666,6 +674,7 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
         ...(label !== undefined ? { label: label.trim().slice(0, 200) } : {}),
         ...(creditCost !== undefined ? { creditCost } : {}),
         ...(enabledForUsers !== undefined ? { enabledForUsers } : {}),
+        ...(supportsImage !== undefined ? { supportsImage } : {}),
       });
       if (!updated) return reply.status(404).send({ error: 'Model not found' });
       return reply.send(updated);

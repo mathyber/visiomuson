@@ -13,6 +13,7 @@ export interface ModelCatalogRow {
   label: string;
   creditCost: number;
   enabledForUsers: boolean;
+  supportsImage: boolean;
   createdAt: number;
   updatedAt: number;
 }
@@ -27,6 +28,7 @@ function toRow(row: Row): ModelCatalogRow {
     label: row.label,
     creditCost: row.creditCost,
     enabledForUsers: row.enabledForUsers,
+    supportsImage: row.supportsImage,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -68,6 +70,7 @@ export interface CreateModelInput {
   label: string;
   creditCost: number;
   enabledForUsers: boolean;
+  supportsImage: boolean;
 }
 
 export function createModel(input: CreateModelInput): ModelCatalogRow {
@@ -84,6 +87,7 @@ export function createModel(input: CreateModelInput): ModelCatalogRow {
       label: input.label,
       creditCost: input.creditCost,
       enabledForUsers: input.enabledForUsers,
+      supportsImage: input.supportsImage,
       createdAt: now,
       updatedAt: now,
     })
@@ -97,6 +101,7 @@ export interface UpdateModelInput {
   label?: string;
   creditCost?: number;
   enabledForUsers?: boolean;
+  supportsImage?: boolean;
 }
 
 export function updateModel(id: string, patch: UpdateModelInput): ModelCatalogRow | null {
@@ -112,6 +117,7 @@ export function updateModel(id: string, patch: UpdateModelInput): ModelCatalogRo
       ...(patch.label !== undefined ? { label: patch.label } : {}),
       ...(patch.creditCost !== undefined ? { creditCost: patch.creditCost } : {}),
       ...(patch.enabledForUsers !== undefined ? { enabledForUsers: patch.enabledForUsers } : {}),
+      ...(patch.supportsImage !== undefined ? { supportsImage: patch.supportsImage } : {}),
       updatedAt: Date.now(),
     })
     .where(eq(aiModelCatalog.id, id))

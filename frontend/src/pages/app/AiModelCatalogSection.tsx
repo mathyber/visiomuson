@@ -38,6 +38,7 @@ export default function AiModelCatalogSection({ defaultModelId, onDefaultChanged
   const [newLabel, setNewLabel] = useState('');
   const [newCreditCost, setNewCreditCost] = useState('1');
   const [newEnabled, setNewEnabled] = useState(false);
+  const [newSupportsImage, setNewSupportsImage] = useState(true);
   const [adding, setAdding] = useState(false);
 
   const load = async () => {
@@ -69,12 +70,14 @@ export default function AiModelCatalogSection({ defaultModelId, onDefaultChanged
         label: newLabel.trim() || trimmedModel,
         creditCost: Number.isInteger(creditCost) && creditCost > 0 ? creditCost : 1,
         enabledForUsers: newEnabled,
+        supportsImage: newSupportsImage,
       });
       setRows((prev) => [...prev, created]);
       setNewModel('');
       setNewLabel('');
       setNewCreditCost('1');
       setNewEnabled(false);
+      setNewSupportsImage(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('adminAiModelsSaveFailed'));
     } finally {
@@ -82,7 +85,7 @@ export default function AiModelCatalogSection({ defaultModelId, onDefaultChanged
     }
   };
 
-  const patchRow = async (id: string, patch: { label?: string; creditCost?: number; enabledForUsers?: boolean }) => {
+  const patchRow = async (id: string, patch: { label?: string; creditCost?: number; enabledForUsers?: boolean; supportsImage?: boolean }) => {
     setBusyId(id);
     setError('');
     try {
@@ -169,6 +172,15 @@ export default function AiModelCatalogSection({ defaultModelId, onDefaultChanged
               />
               {t('adminAiModelsEnabledForUsers')}
             </label>
+            <label className="admin-ai-model-enabled-label">
+              <input
+                type="checkbox"
+                checked={row.supportsImage}
+                disabled={busyId === row.id}
+                onChange={(e) => void patchRow(row.id, { supportsImage: e.target.checked })}
+              />
+              {t('adminAiModelsSupportsImage')}
+            </label>
             <button
               type="button"
               className="btn-icon btn-icon-sm"
@@ -223,6 +235,10 @@ export default function AiModelCatalogSection({ defaultModelId, onDefaultChanged
           <label className="admin-ai-model-enabled-label">
             <input type="checkbox" checked={newEnabled} onChange={(e) => setNewEnabled(e.target.checked)} />
             {t('adminAiModelsEnabledForUsers')}
+          </label>
+          <label className="admin-ai-model-enabled-label">
+            <input type="checkbox" checked={newSupportsImage} onChange={(e) => setNewSupportsImage(e.target.checked)} />
+            {t('adminAiModelsSupportsImage')}
           </label>
           <button className="btn" disabled={adding || !newModel.trim()} onClick={() => void handleAdd()}>
             {t('adminAiModelsAdd')}

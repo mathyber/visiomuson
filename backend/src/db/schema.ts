@@ -320,6 +320,13 @@ export const aiModelCatalog = sqliteTable('ai_model_catalog', {
   /** Credits consumed per /generate or /refine attempt billed to this model — see credits.ts. */
   creditCost: integer('credit_cost').notNull().default(1),
   enabledForUsers: integer('enabled_for_users', { mode: 'boolean' }).notNull().default(false),
+  /** Whether this model accepts an attached reference image — not every model does (e.g.
+   * DeepSeek's regular deepseek-v4-flash/-pro are text-only and 400 on an image part; only the
+   * separate deepseek-v4-flash-vision-exp accepts one). Defaults true since OpenAI/Anthropic
+   * models generally do — admin unchecks it for a text-only model. Enforced in
+   * aiEffects/routes.ts (rejects an attached image before charging, rather than letting the
+   * provider 400) and used client-side to hide the attach-image button for that model. */
+  supportsImage: integer('supports_image', { mode: 'boolean' }).notNull().default(true),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
 });
