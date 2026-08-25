@@ -74,7 +74,16 @@ export function disposeTest3dLayerState(state: Test3dLayerState): void {
   state.renderer.dispose();
 }
 
-/** Renders one frame and returns the backing canvas for `drawImage`. `timeSec` is elapsed audio/preview time so preview/recording/export stay in sync. */
+/**
+ * Renders one frame and returns the backing canvas for `drawImage`. `timeSec` is elapsed
+ * audio/preview time so preview/recording/export stay in sync. `contentScale` is
+ * `Layer.generatorContentScale` (default 1) — applied as `camera.zoom` *before* this frame's
+ * render, not as a post-render raster shrink: the scene's clipping happens against the camera's
+ * frustum during render, so a raster-level shrink of an already-rendered frame can't recover
+ * geometry the frustum already cut off at the old (zoom 1) framing, it would just shrink the
+ * still-clipped result. Driving `camera.zoom` re-renders with a wider effective view instead, so
+ * content that was clipped at scale 1 actually becomes visible, pulled inward.
+ */
 export function renderTest3dLayer(
   state: Test3dLayerState,
   w: number,
@@ -83,15 +92,17 @@ export function renderTest3dLayer(
   audioData: AudioData | null,
   palette: string[],
   params: Record<string, unknown>,
+  contentScale = 1,
 ): OffscreenCanvas {
   if (state.w !== w || state.h !== h) {
     state.renderer.setSize(w, h, false);
     state.camera.aspect = w / Math.max(1, h);
-    state.camera.updateProjectionMatrix();
     state.w = w;
     state.h = h;
   }
   state.sceneInstance.update(state.camera, timeSec, audioData, palette, params);
+  state.camera.zoom = contentScale;
+  state.camera.updateProjectionMatrix();
   state.renderer.render(state.scene, state.camera);
   return state.canvas;
 }

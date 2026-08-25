@@ -21,6 +21,26 @@ export function generatorResScale(width: number, height: number): number {
   return Math.min(width, height) / 1080;
 }
 
+/**
+ * Applies `Layer.generatorContentScale` around the center of a generator's own logical
+ * width/height, so its elements shrink/grow inward before drawing instead of being clipped by
+ * the canvas edge and then rescaled as a raster (which is what `transform.scale` does further
+ * down the chain). Call after `ctx.scale(resScale, resScale)`, with the same logical
+ * (post-resScale) width/height passed to the generator's `draw()` — used by the effect/spectrum
+ * branches in both engines' generator dispatch. The 3d branch doesn't use this: its content is a
+ * rasterized Three.js frame already clipped by the camera frustum at render time, so a 2D-ctx
+ * shrink afterward can't recover the clipped geometry — instead `renderTest3dLayer` drives
+ * `camera.zoom` directly (see its doc comment in `test3dLayer.ts`).
+ */
+export function applyGeneratorContentScale(ctx: Ctx2D, contentScale: number, width: number, height: number): void {
+  if (contentScale === 1) return;
+  const cx = width / 2;
+  const cy = height / 2;
+  ctx.translate(cx, cy);
+  ctx.scale(contentScale, contentScale);
+  ctx.translate(-cx, -cy);
+}
+
 // ── Crossing detector helpers ──────────────────────────────────────────────
 
 /**

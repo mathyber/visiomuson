@@ -18,7 +18,7 @@ import {
   renderSpectrum,
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, transformPoint, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, resolveTextFrame, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerActiveAtTime, resolveActiveSubtitleCueText, resolveKaraokeWordStates, generatorResScale } from '@shared/renderUtils.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, transformPoint, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, resolveTextFrame, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerActiveAtTime, resolveActiveSubtitleCueText, resolveKaraokeWordStates, generatorResScale, applyGeneratorContentScale } from '@shared/renderUtils.js';
 import { warpProcessor, postFxProcessor, layerMotionProcessor, transformProcessor, pulseProcessor, cropProcessor, opacityProcessor } from '@shared/modules/processors/index.js';
 import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
@@ -275,7 +275,7 @@ export class VisualizerEngine {
     const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
       ? layer.customPalette
       : getPalette(layer.palette ?? 'neon');
-    return renderTest3dLayer(state, w, h, this.currentTimeSec, audioData, palette, params);
+    return renderTest3dLayer(state, w, h, this.currentTimeSec, audioData, palette, params, layer.generatorContentScale ?? 1);
   }
 
   /** Resolves when fonts are loaded, images decoded, and text caches pre-rendered. */
@@ -634,12 +634,14 @@ export class VisualizerEngine {
       // fit/fraction-based (no hardcoded px constants), and 3d is a separate Three.js world-space
       // problem this 2D ctx transform can't reach.
       const resScale = generatorResScale(layerLW, layerLh);
+      const generatorContentScale = layer.generatorContentScale ?? 1;
       if (generatorType === 'spectrum' && layerData) {
         const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
           ? layer.customPalette
           : getPalette(layer.palette ?? 'neon');
         srcCtx.save();
         srcCtx.scale(resScale, resScale);
+        applyGeneratorContentScale(srcCtx as unknown as Ctx2D, generatorContentScale, layerLW / resScale, layerLh / resScale);
         renderSpectrum(
           srcCtx as unknown as Ctx2D,
           layerData,
@@ -683,6 +685,7 @@ export class VisualizerEngine {
         );
         srcCtx.save();
         srcCtx.scale(resScale, resScale);
+        applyGeneratorContentScale(srcCtx as unknown as Ctx2D, generatorContentScale, layerLW / resScale, layerLh / resScale);
         resolveEffectInstanceForDraw(this.statefulEffectCache, layer.id, effectName).draw(
           srcCtx as unknown as Ctx2D,
           tunedData,

@@ -1,5 +1,6 @@
 import SidebarSection from '../SidebarSection.js';
 import { SliderSelect } from '../Sidebar.js';
+import { FieldSlider } from '../FieldSlider.js';
 import { AudioSidebarSection } from '../AudioSettings.js';
 import { type EffectTransform } from '../../visualizer/transform.js';
 import { DEFAULT_PALETTE, getPalette } from '../../visualizer/palettes.js';
@@ -89,6 +90,19 @@ export default function LayerCommonSections({
           onChange={(value) => onLayerChange(activeLayer.id, { blendMode: value })}
           options={BLEND_MODES.map(m => ({ value: m.value, label: t(m.labelKey) }))}
         />
+        {paletteEnabled && (
+          <FieldSlider
+            label="generatorContentScale"
+            value={activeLayer.generatorContentScale ?? 1}
+            defaultValue={1}
+            min={0.3}
+            max={1.5}
+            step={0.05}
+            onChange={(value) => onLayerChange(activeLayer.id, {
+              generatorContentScale: Math.abs(value - 1) <= 1e-6 ? undefined : value,
+            })}
+          />
+        )}
       </SidebarSection>
 
       {crossingDetectors.length > 1 && (generatorType === 'effect' || generatorType === 'spectrum') && (

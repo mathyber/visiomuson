@@ -830,6 +830,18 @@ export interface Layer {
   customPalette?: string[];
   effectSpectrumCommon?: SpectrumCommonSettings;
   effectParams?: Record<string, unknown>;
+  /**
+   * Shrinks/grows the generator's own drawn content around its layer's center, independent of
+   * `transform.scale` (which scales the already-rasterized, already-clipped layer buffer as an
+   * image). This one is applied *before* the generator draws, inside its own canvas bounds — so
+   * an effect/spectrum/3d whose elements reach past the frame edge at scale 1 can be pulled
+   * inward to stop clipping instead of just shrinking the clipped result. For effect/spectrum
+   * that's a ctx transform (`applyGeneratorContentScale`); for 3d it drives the Three.js camera's
+   * `zoom` before render instead, since a post-render 2D shrink can't recover geometry already
+   * clipped by the camera frustum (see `renderTest3dLayer` in `test3dLayer.ts`). Same
+   * effect/spectrum/3d scope as `palette` above. Undefined = 1 (no change).
+   */
+  generatorContentScale?: number;
   // Spectrum fields
   spectrumStyle?: SpectrumStyle;
   spectrumCommon?: SpectrumCommonSettings;

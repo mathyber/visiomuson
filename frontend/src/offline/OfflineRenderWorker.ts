@@ -60,6 +60,7 @@ import {
   resolveKaraokeWordStates,
   scaleAudioData,
   generatorResScale,
+  applyGeneratorContentScale,
 } from '@shared/renderUtils.js';
 import { warpProcessor, postFxProcessor, layerMotionProcessor, transformProcessor, pulseProcessor, cropProcessor, opacityProcessor } from '@shared/modules/processors/index.js';
 import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
@@ -307,7 +308,7 @@ function getTest3dCanvas(layer: Layer, w: number, h: number, audioData: AudioDat
   const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
     ? layer.customPalette
     : getPalette(layer.palette ?? 'neon');
-  return renderTest3dLayer(state, w, h, currentTimeSec, audioData, palette, params);
+  return renderTest3dLayer(state, w, h, currentTimeSec, audioData, palette, params, layer.generatorContentScale ?? 1);
 }
 
 let cancelled = false;
@@ -644,12 +645,14 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
     // Normalizes pixel-constant generators (spectrum/effect) against a logical 1080p-equivalent
     // frame — see generatorResScale()'s doc comment (VisualizerEngine.ts has the matching wrap).
     const resScale = generatorResScale(layerLW, layerLh);
+    const generatorContentScale = layer.generatorContentScale ?? 1;
     if (generatorType === 'spectrum') {
       const palette = layer.palette === 'custom' && layer.customPalette && layer.customPalette.length > 0
         ? layer.customPalette
         : getPalette(layer.palette ?? 'neon');
       srcCtx.save();
       srcCtx.scale(resScale, resScale);
+      applyGeneratorContentScale(srcCtx as unknown as Ctx2D, generatorContentScale, layerLW / resScale, layerLh / resScale);
       renderSpectrum(
         srcCtx as unknown as Ctx2D,
         layerData,
@@ -695,6 +698,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
       );
       srcCtx.save();
       srcCtx.scale(resScale, resScale);
+      applyGeneratorContentScale(srcCtx as unknown as Ctx2D, generatorContentScale, layerLW / resScale, layerLh / resScale);
       resolveEffectInstanceForDraw(statefulEffectCache, layer.id, effectName).draw(
         srcCtx as unknown as Ctx2D,
         tunedData,
