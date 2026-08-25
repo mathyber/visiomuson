@@ -121,7 +121,7 @@ const gettingStartedGuideCopy = {
         title: 'Layer',
         body: [
           {
-            text: 'Each layer draws exactly one thing: an effect, a spectrum, a shape, text, an image, a 3D scene, or subtitles. The result then passes through {layerProcessorChain} - crop, pulse, warp, transform, layer motion, post effects, opacity - which starts empty by default ({moduleChainEmpty}) and steps are added as needed ({moduleChainAdd}). Separate from the chain, a layer only has {blendMode} - it depends on the shared canvas with all other layers, so it cannot be a chain step itself.',
+            text: 'Each layer draws exactly one thing: an effect, a spectrum, a shape, text, an image, a 3D scene, or subtitles. The result then passes through {layerProcessorChain} - crop, pulse, warp, transform, layer motion, plus a repeatable library of steps like blur, color grade, and opacity - which starts empty by default ({moduleChainEmpty}) and steps are added as needed ({moduleChainAdd}). Separate from the chain, a layer only has {blendMode} - it depends on the shared canvas with all other layers, so it cannot be a chain step itself.',
             screenshots: [
               guideScreenshot('project/processing-chain.png', {
                 alt: 'Processing chain example',
@@ -192,7 +192,7 @@ const gettingStartedGuideCopy = {
         title: 'Слой',
         body: [
           {
-            text: 'Каждый слой рисует что-то одно: эффект, спектр, фигуру, текст, изображение, 3D-сцену или субтитры. Дальше к результату применяется {layerProcessorChain} - обрезка, пульсация, деформация, трансформ, движение слоя, пост-эффекты, изменение непрозрачности; по умолчанию цепочка пустая ({moduleChainEmpty}), шаги добавляются по необходимости ({moduleChainAdd}). Отдельно от цепочки у слоя есть только {blendMode} - он завязан на общий холст со всеми остальными слоями, поэтому не может быть шагом самой цепочки.',
+            text: 'Каждый слой рисует что-то одно: эффект, спектр, фигуру, текст, изображение, 3D-сцену или субтитры. Дальше к результату применяется {layerProcessorChain} - обрезка, пульсация, деформация, трансформ, движение слоя, плюс повторяемая библиотека шагов вроде размытия, цветокоррекции и непрозрачности; по умолчанию цепочка пустая ({moduleChainEmpty}), шаги добавляются по необходимости ({moduleChainAdd}). Отдельно от цепочки у слоя есть только {blendMode} - он завязан на общий холст со всеми остальными слоями, поэтому не может быть шагом самой цепочки.',
             screenshots: [
               guideScreenshot('project/processing-chain.png', {
                 alt: 'Пример цепочки обработки',
