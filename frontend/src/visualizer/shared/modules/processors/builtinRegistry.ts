@@ -1,7 +1,8 @@
 import { ProcessorModule } from '../types.js';
 import type { ParamSchema, L10n } from '../../effects/definitions.js';
 import { OpacityProcessor } from './OpacityProcessor.js';
-import { PostFxProcessor } from './PostFxProcessor.js';
+import { BlurProcessor } from './BlurProcessor.js';
+import { ColorGradeProcessor } from './ColorGradeProcessor.js';
 import { GlitchProcessor } from './GlitchProcessor.js';
 import { VhsProcessor } from './VhsProcessor.js';
 import { VignetteProcessor } from './VignetteProcessor.js';
@@ -79,8 +80,8 @@ export const BUILTIN_PROCESSOR_REGISTRY = reg({
     ctor: OpacityProcessor,
     usesPalette: false,
   },
-  postFx: {
-    label: { en: 'Post FX', ru: 'Пост-эффекты' },
+  blur: {
+    label: { en: 'Blur', ru: 'Размытие' },
     params: {
       blurPx: {
         type: 'number',
@@ -90,6 +91,13 @@ export const BUILTIN_PROCESSOR_REGISTRY = reg({
         max: 64,
         step: 0.5,
       },
+    },
+    ctor: BlurProcessor,
+    usesPalette: false,
+  },
+  colorGrade: {
+    label: { en: 'Color Grade', ru: 'Цветокоррекция' },
+    params: {
       brightness: {
         type: 'number',
         label: { en: 'Brightness', ru: 'Яркость' },
@@ -147,7 +155,7 @@ export const BUILTIN_PROCESSOR_REGISTRY = reg({
         step: 0.01,
       },
     },
-    ctor: PostFxProcessor,
+    ctor: ColorGradeProcessor,
     usesPalette: false,
   },
   glitch: {

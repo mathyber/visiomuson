@@ -322,7 +322,7 @@ const projectGuideCopy = {
         titleKey: 'layerProcessorChain',
         body: [
           {
-            text: 'The processing chain applies a sequence of steps to the whole composited canvas before export. It starts empty ({moduleChainEmpty}); use {moduleChainAdd} to add one or more of six steps: {projectCrop}, {imagePulse}, {layerWarp}, {projectTransform}, {layerMotion}, and {layerPostFx}. Each added step can be reordered by dragging, expanded to edit its fields, or removed. This is the same chain mechanic used inside individual layers (see {layers}), just applied to the final scene instead of one layer.',
+            text: 'The processing chain applies a sequence of steps to the whole composited canvas before export. It starts empty ({moduleChainEmpty}); use {moduleChainAdd} to add one or more of five fixed steps ({projectCrop}, {imagePulse}, {layerWarp}, {projectTransform}, {layerMotion}), plus any number of repeatable ones ({layerBlur}, {layerColorGrade}, {opacity}, and more) from its {moduleChainOther} library. Each added step can be reordered by dragging, expanded to edit its fields, or removed. This is the same chain mechanic used inside individual layers (see {layers}), just applied to the final scene instead of one layer.',
             screenshots: [
               guideScreenshot('project/processing-chain.png', {
                 alt: 'Project processing chain',
@@ -496,7 +496,7 @@ const projectGuideCopy = {
         titleKey: 'layerProcessorChain',
         body: [
           {
-            text: 'Цепочка обработки применяет последовательность шагов ко всему итоговому холсту перед выводом в превью и экспорт. По умолчанию она пуста ({moduleChainEmpty}); кнопка "{moduleChainAdd}" добавляет один или несколько из шести шагов: {projectCrop}, {imagePulse}, {layerWarp}, {projectTransform}, {layerMotion} и {layerPostFx}. Каждый добавленный шаг можно перетащить для смены порядка, раскрыть для редактирования полей или удалить. Это тот же механизм цепочки, что используется внутри отдельных слоев (см. {layers}), только применяется ко всей сцене целиком, а не к одному слою.',
+            text: 'Цепочка обработки применяет последовательность шагов ко всему итоговому холсту перед выводом в превью и экспорт. По умолчанию она пуста ({moduleChainEmpty}); кнопка "{moduleChainAdd}" добавляет один или несколько из пяти фиксированных шагов ({projectCrop}, {imagePulse}, {layerWarp}, {projectTransform}, {layerMotion}), а также сколько угодно повторяемых ({layerBlur}, {layerColorGrade}, {opacity} и другие) из библиотеки "{moduleChainOther}". Каждый добавленный шаг можно перетащить для смены порядка, раскрыть для редактирования полей или удалить. Это тот же механизм цепочки, что используется внутри отдельных слоев (см. {layers}), только применяется ко всей сцене целиком, а не к одному слою.',
             screenshots: [
               guideScreenshot('project/processing-chain.png', {
                 alt: 'Цепочка обработки проекта',
@@ -1716,13 +1716,13 @@ const processingGuideCopy = {
             screenshots: [
               guideScreenshot('processing/overview.png', {
                 width: 286,
-                alt: 'A layer\'s processing chain with all seven step types added',
-                caption: 'A processing chain with every step type added and collapsed.',
+                alt: 'A layer\'s processing chain with every fixed step type added',
+                caption: 'A processing chain with every fixed step type added and collapsed.',
               }),
             ],
           },
           'Order matters: each step works on the result of the step before it, so the same steps in a different order can produce a different result. For example, cropping before a 3D Warp trims a straight rectangle and then tilts it, while cropping after the Warp trims the already-tilted shape along straight screen-space edges. If you use both a manual Transform and an active Motion step, the result also depends on which one runs first - a manual offset can either stay fixed while Motion rotates the rest of the picture around it, or move together with the rotation, depending on order.',
-          'Six step types are shared between the two scopes: {layerCrop}, {imagePulse}, {layerWarp}, {layerTransform}, {layerMotion}, and {layerPostFx}. A seventh type, {opacity}, is available only inside individual layers (see below). An eighth kind - the AI/plugin processor slot - is repeatable: add as many as you want, at either scope (see below).',
+          'Five fixed step types are shared between the two scopes: {layerCrop}, {imagePulse}, {layerWarp}, {layerTransform}, and {layerMotion} (see below). Beyond those, {moduleChainOther} opens a repeatable library shared by both scopes too - built-in kinds like {layerBlur}, {layerColorGrade}, and {opacity} (see below), plus glitch/VHS/vignette-style effects and your own AI-generated ones - add as many as you want, in any order, mixed freely with the fixed steps (see {moduleChainAddAiProcessor}/{moduleChainOther} below).',
         ],
       },
       {
@@ -1816,15 +1816,30 @@ const processingGuideCopy = {
         ],
       },
       {
-        titleKey: 'layerPostFx',
+        titleKey: 'layerBlur',
         body: [
           {
-            text: '{layerPostFx} applies a stack of simple image filters, in order, after everything earlier in the chain has been drawn. {postFxBlur} softens the picture with a Gaussian-style blur, in pixels. {postFxBrightness}, {postFxContrast}, and {postFxSaturation} each scale their effect from 0% up - 100% is unchanged, lower values reduce it, higher values exaggerate it and can clip. {postFxHueRotate} shifts every color around the color wheel, in degrees. {postFxGrayscale}, {postFxSepia}, and {postFxInvert} each mix in their effect from 0% (off) to 100% (full).',
+            text: '{layerBlur} softens the picture with a Gaussian-style blur, in pixels ({postFxBlur}). Found in {moduleChainOther}, alongside {layerColorGrade} and the rest of the repeatable library, not among the five fixed steps above - it can be added, reordered, and stacked with them freely, and added more than once if you want.',
             screenshots: [
-              guideScreenshot('processing/postfx.png', {
+              guideScreenshot('processing/blur.png', {
                 width: 286,
-                alt: 'Post FX step with Blur, Brightness, Contrast, Saturation, Hue rotate, Grayscale, Sepia, and Invert fields',
-                caption: 'Post FX: color/tone filters, applied last.',
+                alt: 'Blur step with its single Blur field',
+                caption: 'Blur: a single Gaussian-style blur amount.',
+              }),
+            ],
+          },
+        ],
+      },
+      {
+        titleKey: 'layerColorGrade',
+        body: [
+          {
+            text: '{layerColorGrade} applies a stack of simple color filters at once. {postFxBrightness}, {postFxContrast}, and {postFxSaturation} each scale their effect from 0% up - 100% is unchanged, lower values reduce it, higher values exaggerate it and can clip. {postFxHueRotate} shifts every color around the color wheel, in degrees. {postFxGrayscale}, {postFxSepia}, and {postFxInvert} each mix in their effect from 0% (off) to 100% (full). Found in {moduleChainOther} - see {layerBlur} above for where blur (once part of the same combined step) moved to.',
+            screenshots: [
+              guideScreenshot('processing/colorgrade.png', {
+                width: 286,
+                alt: 'Color Grade step with Brightness, Contrast, Saturation, Hue rotate, Grayscale, Sepia, and Invert fields',
+                caption: 'Color Grade: brightness/contrast/saturation and other color/tone filters.',
               }),
             ],
           },
@@ -1834,12 +1849,12 @@ const processingGuideCopy = {
         titleKey: 'opacity',
         body: [
           {
-            text: '{opacity} fades the whole picture toward transparent, from 0 to 100%. {opacity} is available only inside individual layers.',
+            text: '{opacity} fades the whole picture toward transparent, from 0 to 100%. Found in {moduleChainOther}, at either scope.',
             screenshots: [
               guideScreenshot('processing/opacity.png', {
                 width: 286,
                 alt: 'Opacity step with its single Opacity field',
-                caption: 'Opacity fades the layer\'s own picture - only available inside individual layers.',
+                caption: 'Opacity fades the picture toward transparent.',
               }),
             ],
           },
@@ -1865,13 +1880,13 @@ const processingGuideCopy = {
             screenshots: [
               guideScreenshot('processing/overview.png', {
                 width: 286,
-                alt: 'Цепочка обработки слоя со всеми семью добавленными шагами',
-                caption: 'Цепочка обработки со всеми типами шагов, добавленными и свернутыми.',
+                alt: 'Цепочка обработки слоя со всеми фиксированными шагами',
+                caption: 'Цепочка обработки со всеми фиксированными шагами, добавленными и свернутыми.',
               }),
             ],
           },
           'Порядок имеет значение: каждый шаг работает с результатом предыдущего, поэтому одни и те же шаги в разном порядке могут дать разный результат. Например, обрезка перед 3D-деформацией срезает прямой прямоугольник, а затем наклоняет его, а обрезка после деформации срезает уже наклоненную форму по прямым краям экрана. Если одновременно использовать ручной Трансформ и активное Движение, результат тоже зависит от их порядка - ручное смещение может либо оставаться на месте, пока Движение вращает остальную картинку вокруг него, либо двигаться вместе с вращением.',
-          'Шесть типов шагов общие для обоих уровней: {layerCrop}, {imagePulse}, {layerWarp}, {layerTransform}, {layerMotion} и {layerPostFx}. Седьмой тип, {opacity}, доступен только внутри отдельных слоев (см. ниже). Восьмой - слот ИИ/плагин-обработки - повторяемый: можно добавить сколько угодно таких шагов на любом уровне (см. ниже).',
+          'Пять фиксированных типов шагов общие для обоих уровней: {layerCrop}, {imagePulse}, {layerWarp}, {layerTransform} и {layerMotion} (см. ниже). Помимо них, "{moduleChainOther}" открывает повторяемую библиотеку, тоже общую для обоих уровней - встроенные виды вроде {layerBlur}, {layerColorGrade} и {opacity} (см. ниже), плюс эффекты в духе glitch/VHS/виньетки и собственные, сгенерированные ИИ - можно добавить сколько угодно, в любом порядке, вперемешку с фиксированными шагами (см. {moduleChainAddAiProcessor}/"{moduleChainOther}" ниже).',
         ],
       },
       {
@@ -1965,15 +1980,30 @@ const processingGuideCopy = {
         ],
       },
       {
-        titleKey: 'layerPostFx',
+        titleKey: 'layerBlur',
         body: [
           {
-            text: '{layerPostFx} применяет последовательность простых фильтров изображения после того, как все предыдущие шаги цепочки уже отрисованы. {postFxBlur} смягчает картинку гауссовым размытием, в пикселях. {postFxBrightness}, {postFxContrast} и {postFxSaturation} масштабируют свой эффект от 0% - 100% без изменений, более низкие значения его ослабляют, более высокие - усиливают и могут обрезаться. {postFxHueRotate} сдвигает все цвета по цветовому кругу, в градусах. {postFxGrayscale}, {postFxSepia} и {postFxInvert} подмешивают свой эффект от 0% (выключено) до 100% (полностью).',
+            text: '{layerBlur} смягчает картинку гауссовым размытием, в пикселях ({postFxBlur}). Находится в "{moduleChainOther}", рядом с {layerColorGrade} и остальной повторяемой библиотекой, а не среди пяти фиксированных шагов выше - его можно добавлять, переставлять и сочетать с ними свободно, а также добавить несколько раз, если нужно.',
             screenshots: [
-              guideScreenshot('processing/postfx.png', {
+              guideScreenshot('processing/blur.png', {
                 width: 286,
-                alt: 'Шаг Пост-эффекты с полями Размытие, Яркость, Контраст, Насыщенность, Сдвиг оттенка, Ч/б, Сепия и Инверсия',
-                caption: 'Пост-эффекты: цветовые фильтры, применяются последними.',
+                alt: 'Шаг Размытие с единственным полем Размытие',
+                caption: 'Размытие: единственная величина гауссового размытия.',
+              }),
+            ],
+          },
+        ],
+      },
+      {
+        titleKey: 'layerColorGrade',
+        body: [
+          {
+            text: '{layerColorGrade} применяет сразу набор простых цветовых фильтров. {postFxBrightness}, {postFxContrast} и {postFxSaturation} масштабируют свой эффект от 0% - 100% без изменений, более низкие значения его ослабляют, более высокие - усиливают и могут обрезаться. {postFxHueRotate} сдвигает все цвета по цветовому кругу, в градусах. {postFxGrayscale}, {postFxSepia} и {postFxInvert} подмешивают свой эффект от 0% (выключено) до 100% (полностью). Находится в "{moduleChainOther}" - куда переехало размытие (см. {layerBlur} выше), раньше бывшее частью того же объединённого шага.',
+            screenshots: [
+              guideScreenshot('processing/colorgrade.png', {
+                width: 286,
+                alt: 'Шаг Цветокоррекция с полями Яркость, Контраст, Насыщенность, Сдвиг оттенка, Ч/б, Сепия и Инверсия',
+                caption: 'Цветокоррекция: яркость/контраст/насыщенность и другие цветовые фильтры.',
               }),
             ],
           },
@@ -1983,12 +2013,12 @@ const processingGuideCopy = {
         titleKey: 'opacity',
         body: [
           {
-            text: '{opacity} затухает всю картинку в прозрачность, от 0 до 100%. {opacity} доступен только внутри отдельных слоев.',
+            text: '{opacity} затухает всю картинку в прозрачность, от 0 до 100%. Находится в "{moduleChainOther}", на любом уровне.',
             screenshots: [
               guideScreenshot('processing/opacity.png', {
                 width: 286,
                 alt: 'Шаг Непрозрачность с единственным полем Непрозрачность',
-                caption: 'Непрозрачность затухает собственную картинку слоя - доступна только внутри отдельных слоев.',
+                caption: 'Непрозрачность затухает картинку в прозрачность.',
               }),
             ],
           },

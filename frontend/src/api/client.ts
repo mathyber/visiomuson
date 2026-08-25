@@ -809,11 +809,11 @@ export interface Layer {
    * this array is purely order + bypass, not a per-instance params bag. A `type: 'plugin'` entry
    * is the one exception: it's fully self-contained (`kind` + its own embedded `params`, see
    * `PluginProcessorInstance` in `visualizer/shared/modules/types.ts`) since it's repeatable and
-   * has no shared flat-field home to read from the way the 5 fixed steps do — `opacity`/`postFx`
-   * (dimming/blur-brightness-etc.) are plugin kinds for exactly this reason (`opacity`/`postFx` in
-   * `processors/builtinRegistry.ts`), not flat `Layer` fields anymore: read a layer's current
-   * opacity/postFx via `processors?.find(p => p.type === 'plugin' && p.kind === 'opacity'/'postFx')`,
-   * not `layer.opacity`/`layer.postFx`.
+   * has no shared flat-field home to read from the way the 5 fixed steps do — `opacity`/`blur`/
+   * `colorGrade` (dimming/blur/brightness-etc., the latter two split out of one combined `postFx`)
+   * are plugin kinds for exactly this reason (`processors/builtinRegistry.ts`), not flat `Layer`
+   * fields anymore — use `resolveLayerOpacity`/`resolveLayerPostFx` (`shared/renderUtils.ts`) to
+   * read a layer's current effective value, not `layer.opacity`/`layer.postFx`.
    */
   processors?: LayerProcessorInstance[];
   visible?: boolean;

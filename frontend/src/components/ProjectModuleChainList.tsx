@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import {
   ChevronDown, ChevronRight, GripVertical, Plus, RotateCcw, X, Eye, EyeOff, LayoutGrid,
-  Crop as CropIcon, Zap, Box, Move, RotateCw, Sparkles, Droplet, Wand2, Waves, Tv2, Aperture,
+  Crop as CropIcon, Zap, Box, Move, RotateCw, Droplet, Droplets, Palette, Wand2, Waves, Tv2, Aperture,
   SplitSquareHorizontal, Grid3x3, MonitorPlay, Layers, CircleDot, Repeat2, Film, Flower2, SwatchBook, ZoomIn,
   Lightbulb, Flashlight,
 } from 'lucide-react';
@@ -62,7 +62,8 @@ const MENU_EDGE_MARGIN = 12;
  * this frontend-only map exists instead of an icon field on `builtinRegistry.ts` itself. */
 const BUILTIN_PROCESSOR_ICONS: Record<BuiltinProcessorKind, ComponentType<{ size?: number }>> = {
   opacity: Droplet,
-  postFx: Sparkles,
+  blur: Droplets,
+  colorGrade: Palette,
   glitch: Waves,
   vhs: Tv2,
   vignette: Aperture,

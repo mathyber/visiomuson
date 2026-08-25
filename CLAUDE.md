@@ -87,7 +87,7 @@ loop — adding one is a real multi-file change, not a doc exercise:
     defaults for free.
 ```
 
-### Case B2 — a new built-in `'plugin'` processor kind (opacity/postFx/glitch/vhs/... — the common case)
+### Case B2 — a new built-in `'plugin'` processor kind (opacity/blur/colorGrade/glitch/vhs/... — the common case)
 
 The default choice for a new processor unless it needs Case B's cross-step coupling. One new
 `ProcessorModule` file (mirror `GlitchProcessor.ts`'s or `OpacityProcessor.ts`'s shape — reads its

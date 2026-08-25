@@ -705,9 +705,18 @@ export function resolveLayerOpacity(layer: { processors?: LayerProcessorInstance
   return typeof value === 'number' ? value : 1;
 }
 
+/** `postFx` itself split into two independent kinds, `blur` and `colorGrade` (see
+ * `LAYER_PROCESSOR_TYPES`'s doc comment) — this merges whichever of the two is currently enabled
+ * back into one `LayerPostFxData['postFx']`-shaped object, for display/compositing code that just
+ * wants "this layer's current combined look" (`LayerRealThumbnail.tsx`'s live preview,
+ * `LayerEditorFrame.tsx`'s summary line) without caring which kind each field came from. */
 export function resolveLayerPostFx(layer: { processors?: LayerProcessorInstance[] }): LayerPostFxData['postFx'] {
-  const inst = layer.processors?.find(p => p.type === 'plugin' && p.kind === 'postFx' && p.enabled);
-  return inst?.type === 'plugin' ? (inst.params as LayerPostFxData['postFx']) : undefined;
+  const blur = layer.processors?.find(p => p.type === 'plugin' && p.kind === 'blur' && p.enabled);
+  const colorGrade = layer.processors?.find(p => p.type === 'plugin' && p.kind === 'colorGrade' && p.enabled);
+  const blurParams = blur?.type === 'plugin' ? blur.params : undefined;
+  const colorGradeParams = colorGrade?.type === 'plugin' ? colorGrade.params : undefined;
+  if (!blurParams && !colorGradeParams) return undefined;
+  return { ...blurParams, ...colorGradeParams } as LayerPostFxData['postFx'];
 }
 
 export interface LayerAudioOverrideData {
@@ -776,7 +785,7 @@ export function computeDrawRect(
   }
 }
 
-/** Clamped blur radius (px) from a layer's postFx params — shared with `PostFxProcessor` so it
+/** Clamped blur radius (px) from a layer's postFx params — shared with `BlurProcessor` so it
  * can size its edge-extend padding using the same bound as the filter string itself. */
 export function getLayerPostFxBlurPx(layer: LayerPostFxData): number {
   return typeof layer.postFx?.blurPx === 'number'

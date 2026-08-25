@@ -158,6 +158,51 @@ function migrateToV5(layerIn: AnyLayer): AnyLayer {
   return layer;
 }
 
+const COLOR_GRADE_KEYS = ['brightness', 'contrast', 'saturation', 'hueRotateDeg', 'grayscale', 'sepia', 'invert'];
+
+/** Splits one `{ type: 'plugin', kind: 'postFx' }` instance into up to two — `kind: 'blur'`
+ * (`blurPx`) and `kind: 'colorGrade'` (the other 7 fields) — mirroring `BUILTIN_PROCESSOR_REGISTRY`'s
+ * post-split shape (`blur`/`colorGrade` replacing the old combined `postFx`, see
+ * `LAYER_PROCESSOR_TYPES`'s doc comment in `shared/modules/types.ts`). Order matters for visual
+ * parity with the old combined CSS filter string (blur listed first in `buildLayerPostFxFilter`,
+ * so applied first) — blur must run before colorGrade in the chain, hence pushing it first below.
+ * Drops a half with nothing configured on it (params only ever holds keys the user actually
+ * touched — see `ModuleChainList.tsx`'s `SchemaParamsPanel` usage), except when NEITHER half has
+ * anything configured (an added-but-never-touched postFx step): keeps a bare colorGrade instance
+ * rather than silently deleting the user's step entirely. Every other instance (any other kind, or
+ * an already-split blur/colorGrade from a prior run) passes through unchanged. */
+function splitPostFxInstance(pRaw: unknown): AnyLayer[] {
+  const p = pRaw as AnyLayer;
+  if (!p || p.type !== 'plugin' || p.kind !== 'postFx') return [p];
+
+  const params = (p.params && typeof p.params === 'object') ? p.params as AnyLayer : {};
+  const hasBlur = 'blurPx' in params;
+  const hasColorGrade = COLOR_GRADE_KEYS.some((k) => k in params) || !hasBlur;
+  const enabled = p.enabled ?? true;
+  const out: AnyLayer[] = [];
+  if (hasBlur) {
+    out.push({ id: randomUUID(), type: 'plugin', kind: 'blur', enabled, params: { blurPx: params.blurPx } });
+  }
+  if (hasColorGrade) {
+    out.push({
+      id: randomUUID(), type: 'plugin', kind: 'colorGrade', enabled,
+      params: Object.fromEntries(COLOR_GRADE_KEYS.filter((k) => k in params).map((k) => [k, params[k]])),
+    });
+  }
+  return out;
+}
+
+/** v5 → v6: the combined `postFx` plugin kind (blur + 7-field color grade in one CSS filter
+ * string) splits into two independently reorderable/bypassable kinds, `blur` and `colorGrade` —
+ * see `splitPostFxInstance`'s doc comment for the actual conversion and why blur is ordered
+ * first. */
+function migrateToV6(layerIn: AnyLayer): AnyLayer {
+  const layer: AnyLayer = { ...layerIn };
+  const processors = Array.isArray(layer.processors) ? layer.processors : [];
+  layer.processors = processors.flatMap(splitPostFxInstance);
+  return layer;
+}
+
 interface MigrationStep {
   toVersion: number;
   apply: (layer: AnyLayer) => AnyLayer;
@@ -170,6 +215,7 @@ const STEPS: MigrationStep[] = [
   { toVersion: 3, apply: migrateToV3 },
   { toVersion: 4, apply: migrateToV4 },
   { toVersion: 5, apply: migrateToV5 },
+  { toVersion: 6, apply: migrateToV6 },
 ];
 
 export const CURRENT_LAYER_SCHEMA_VERSION = STEPS[STEPS.length - 1]?.toVersion ?? 0;
@@ -211,6 +257,17 @@ function migrateProjectLevelPostFx(settings: AnyLayer): { settings: AnyLayer; ch
   return { settings: next, changed: true };
 }
 
+/** Project-level twin of `migrateToV6`'s split — reuses `splitPostFxInstance` directly since
+ * `ProjectSettings.processors[]` is the exact same shape as a layer's. Idempotent (no `postFx`-kind
+ * instance left to split = no-op), same reasoning as `migrateProjectLevelPostFx` above. */
+function migrateProjectLevelPostFxSplit(settings: AnyLayer): { settings: AnyLayer; changed: boolean } {
+  const processors = Array.isArray(settings.processors) ? settings.processors : [];
+  if (!processors.some((p) => (p as AnyLayer)?.type === 'plugin' && (p as AnyLayer)?.kind === 'postFx')) {
+    return { settings, changed: false };
+  }
+  return { settings: { ...settings, processors: processors.flatMap(splitPostFxInstance) }, changed: true };
+}
+
 /** Parses `settings` JSON, migrates every layer, and re-serializes only if something changed
  * (so callers can skip a DB write when nothing needed migrating). Malformed JSON / missing
  * `layers` array is returned unchanged — not this function's job to repair structural corruption. */
@@ -236,9 +293,15 @@ export function migrateProjectSettings(settingsRaw: string | null | undefined): 
     return result.layer;
   });
 
-  const projectResult = migrateProjectLevelPostFx(settings);
-  if (projectResult.changed) {
-    settings = projectResult.settings as typeof settings;
+  const postFxResult = migrateProjectLevelPostFx(settings);
+  if (postFxResult.changed) {
+    settings = postFxResult.settings as typeof settings;
+    changed = true;
+  }
+
+  const splitResult = migrateProjectLevelPostFxSplit(settings);
+  if (splitResult.changed) {
+    settings = splitResult.settings as typeof settings;
     changed = true;
   }
 

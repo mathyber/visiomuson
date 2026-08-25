@@ -772,9 +772,10 @@ export class VisualizerEngine {
       }
 
       // 3. Composite the finished chain onto the working canvas — blendMode still applies here,
-      // uniformly, since it needs the layers already on this shared canvas (see PostFxProcessor.ts's
-      // doc comment). Opacity moved into the chain itself (the 'opacity' step above) — already baked
-      // into srcCanvas if present, otherwise this layer never had one and defaults to fully opaque.
+      // uniformly, since it needs the layers already on this shared canvas (see ColorGradeProcessor.ts's
+      // doc comment). Opacity applies via its own 'opacity' plugin step if one's in the chain —
+      // already baked into srcCanvas if present, otherwise this layer never had one and defaults to
+      // fully opaque.
       // Explicit destination size (not srcCanvas's own natural size) downscales a `layerScaleUp`
       // buffer back to LW×lh here — the one and only downscale, for zoomed layers.
       wCtx.save();

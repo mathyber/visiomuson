@@ -1,34 +1,27 @@
 import { ProcessorModule, type ResolvedModuleParams } from '../types.js';
-import { buildLayerPostFxFilter, getLayerPostFxBlurPx, type LayerPostFxData } from '../../renderUtils.js';
 import { createOffscreenCanvas, type CanvasLike } from '../../canvasFactory.js';
 import type { Ctx2D } from '../../canvas.js';
 import type { AudioData } from '../../audioData.js';
 
 /**
- * Thin wrapper around `buildLayerPostFxFilter` (`../../renderUtils.ts`). Draws `input` into
- * `output` with the CSS-style blur/brightness filter applied — always draws (even with no filter),
- * unlike the pre-phase-6 version, since it's now one interchangeable step in `Layer.processors[]`
- * rather than a special always-last stage. Opacity/blendMode moved out to the single "composite
- * the finished chain onto the working canvas" step every layer goes through (phase 6) — no longer
- * this processor's job specifically.
+ * Buffer-in/buffer-out Gaussian blur — the blur half of the old combined `PostFxProcessor` (split
+ * out so blur and color grade become independently reorderable/bypassable steps, see
+ * `LAYER_PROCESSOR_TYPES`'s doc comment in `../types.ts`). `ColorGradeProcessor` is the other half.
  *
- * A `BUILTIN_PROCESSOR_REGISTRY` 'plugin' kind now (folded out of the fixed post-stack — see
- * `LAYER_PROCESSOR_TYPES`'s doc comment in `../types.ts`), so `params` arrives flat (`blurPx`/
- * `brightness`/... directly, from `PluginProcessorInstance.params`) rather than nested under a
- * `postFx` key the way the old fixed-step call sites passed it — reshaped into `LayerPostFxData`'s
- * nested shape below since `buildLayerPostFxFilter`/`getLayerPostFxBlurPx` still take that shape.
- *
- * Blur needs extra care: `ctx.filter = 'blur()'` treats everything outside the drawn image as
- * transparent, so blurring `input` directly at its own size fades its edges toward transparent
- * (looks like a vignette). Fixed with the standard canvas-2D edge-extend trick: draw `input` into
- * a scratch canvas padded by the blur radius, with the padding filled by stretching `input`'s own
- * border pixels (not left transparent), blur that whole padded canvas, then crop the middle back
- * out at the original size. The crop discards the outer `pad` ring, where the *padded* canvas's
- * own hard edge still bleeds transparency — but that ring is entirely outside the region we keep.
+ * `ctx.filter = 'blur()'` treats everything outside the drawn image as transparent, so blurring
+ * `input` directly at its own size fades its edges toward transparent (looks like a vignette).
+ * Fixed with the standard canvas-2D edge-extend trick: draw `input` into a scratch canvas padded by
+ * the blur radius, with the padding filled by stretching `input`'s own border pixels (not left
+ * transparent), blur that whole padded canvas, then crop the middle back out at the original size.
+ * The crop discards the outer `pad` ring, where the *padded* canvas's own hard edge still bleeds
+ * transparency — but that ring is entirely outside the region we keep.
  */
-export class PostFxProcessor extends ProcessorModule {
-  readonly name = 'postFx';
+export class BlurProcessor extends ProcessorModule {
+  readonly name = 'blur';
 
+  private scaled: CanvasLike | null = null;
+  private scaledW = 0;
+  private scaledH = 0;
   private padded: CanvasLike | null = null;
   private blurred: CanvasLike | null = null;
   private padW = 0;
@@ -43,22 +36,24 @@ export class PostFxProcessor extends ProcessorModule {
     _timeSec: number,
     params?: ResolvedModuleParams,
   ): void {
-    const postFx = params as unknown as LayerPostFxData['postFx'] | undefined;
-    const filter = buildLayerPostFxFilter({ postFx });
-    if (!filter) {
-      output.drawImage(input, 0, 0);
+    const blurPx = typeof params?.blurPx === 'number' ? Math.max(0, Math.min(64, params.blurPx)) : 0;
+    if (blurPx <= 0.001) {
+      output.drawImage(input, 0, 0, width, height);
       return;
     }
 
-    const blurPx = getLayerPostFxBlurPx({ postFx });
-    if (blurPx <= 0) {
-      output.save();
-      output.filter = filter;
-      output.drawImage(input, 0, 0);
-      output.filter = 'none';
-      output.restore();
-      return;
+    // `drawEdgeExtended` below assumes its source is already exactly `width`×`height` — true for
+    // every real chain buffer, but not for the "Прочее…" picker's live preview (an arbitrarily
+    // sized demo photo, `AddProcessorLibraryModal.tsx`'s `BuiltinPreviewRenderer`) — scale into an
+    // intermediate first so the assumption always holds regardless of caller.
+    if (!this.scaled || this.scaledW !== width || this.scaledH !== height) {
+      this.scaled = createOffscreenCanvas(width, height);
+      this.scaledW = width;
+      this.scaledH = height;
     }
+    const scaledCtx: Ctx2D = this.scaled!.getContext('2d');
+    scaledCtx.clearRect(0, 0, width, height);
+    scaledCtx.drawImage(input, 0, 0, width, height);
 
     // CSS `blur(Npx)` uses N directly as the Gaussian's standard deviation (sigma), not a radius —
     // per spec/Blink's implementation. The kernel's meaningful support extends ~3 sigma, so padding
@@ -78,12 +73,12 @@ export class PostFxProcessor extends ProcessorModule {
 
     paddedCtx.save();
     paddedCtx.clearRect(0, 0, pw, ph);
-    drawEdgeExtended(paddedCtx, input, width, height, pad);
+    drawEdgeExtended(paddedCtx, this.scaled as unknown as CanvasImageSource, width, height, pad);
     paddedCtx.restore();
 
     blurredCtx.save();
     blurredCtx.clearRect(0, 0, pw, ph);
-    blurredCtx.filter = filter;
+    blurredCtx.filter = `blur(${blurPx.toFixed(3)}px)`;
     blurredCtx.drawImage(this.padded, 0, 0);
     blurredCtx.filter = 'none';
     blurredCtx.restore();

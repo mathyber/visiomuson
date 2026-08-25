@@ -147,8 +147,9 @@ export type ModuleDefinition =
  * can reference it without importing the frontend-only `Layer` type; `client.ts` re-exports it.
  *
  * `opacity` and `postFx` used to live here too but were folded into `'plugin'` kinds
- * (`BUILTIN_PROCESSOR_REGISTRY`'s `opacity`/`postFx` entries, `processors/builtinRegistry.ts`) —
- * both were already self-contained single/flat-object params with no cross-step coupling (unlike
+ * (`BUILTIN_PROCESSOR_REGISTRY`'s `opacity`/`blur`/`colorGrade` entries, `processors/builtinRegistry.ts`
+ * — `postFx` itself later split into the latter two, independently reorderable/bypassable) — all
+ * were already self-contained single/flat-object params with no cross-step coupling (unlike
  * crop/transform/pulse's shared pulse-pivot tracking), so there was nothing singleton-shaped about
  * them worth keeping a dedicated fixed slot for.
  *
@@ -173,7 +174,7 @@ export interface FixedProcessorInstance {
  * open-ended registry. A layer/project can hold any number of these, each a fully independent
  * instance with its own `id` and self-contained `params` (unlike the 5 fixed steps above, which
  * read shared flat `Layer` fields). `kind` is either a real hand-written processor from
- * `processors/builtinRegistry.ts` (e.g. 'glitch', 'vhs', 'vignette', 'opacity', 'postFx') or the reserved value
+ * `processors/builtinRegistry.ts` (e.g. 'glitch', 'vhs', 'vignette', 'opacity', 'blur', 'colorGrade') or the reserved value
  * `'aiCustom'` (an LLM-generated `process()` — see `processors/AiCustomProcessor.ts` — whose
  * "implementation" is `params.source` itself, not a registry `ctor`). Both the per-layer
  * (`Layer.processors[]`) and project-level (`ProjectSettings.processors[]`) chains use the exact

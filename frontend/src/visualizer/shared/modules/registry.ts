@@ -2,7 +2,8 @@ import type { ModuleDefinition } from './types.js';
 import { EFFECT_REGISTRY } from '../effects/registry.js';
 import { SPECTRUM_REGISTRY } from '../spectrum/registry.js';
 import { WarpProcessor } from './processors/WarpProcessor.js';
-import { PostFxProcessor } from './processors/PostFxProcessor.js';
+import { BlurProcessor } from './processors/BlurProcessor.js';
+import { ColorGradeProcessor } from './processors/ColorGradeProcessor.js';
 import { LayerMotionProcessor } from './processors/LayerMotionProcessor.js';
 import { PulseProcessor } from './processors/PulseProcessor.js';
 import { CropProcessor } from './processors/CropProcessor.js';
@@ -55,7 +56,7 @@ for (const [name, def] of Object.entries(SPECTRUM_REGISTRY)) {
 }
 
 const processorEntry = (
-  ctor: new () => WarpProcessor | PostFxProcessor | LayerMotionProcessor | PulseProcessor | CropProcessor,
+  ctor: new () => WarpProcessor | BlurProcessor | ColorGradeProcessor | LayerMotionProcessor | PulseProcessor | CropProcessor,
   icon: string,
   label: { en: string; ru: string },
 ): ModuleDefinition => ({
@@ -68,7 +69,8 @@ const processorEntry = (
 });
 
 SHARED_MODULE_REGISTRY['processor:warp'] = processorEntry(WarpProcessor, 'grid', { en: 'Warp', ru: 'Деформация' });
-SHARED_MODULE_REGISTRY['processor:postFx'] = processorEntry(PostFxProcessor, 'sparkles', { en: 'Post FX', ru: 'Пост-эффекты' });
+SHARED_MODULE_REGISTRY['processor:blur'] = processorEntry(BlurProcessor, 'droplets', { en: 'Blur', ru: 'Размытие' });
+SHARED_MODULE_REGISTRY['processor:colorGrade'] = processorEntry(ColorGradeProcessor, 'palette', { en: 'Color Grade', ru: 'Цветокоррекция' });
 SHARED_MODULE_REGISTRY['processor:layerMotion'] = processorEntry(LayerMotionProcessor, 'move', { en: 'Motion', ru: 'Движение' });
 SHARED_MODULE_REGISTRY['processor:pulse'] = processorEntry(PulseProcessor, 'activity', { en: 'Pulse', ru: 'Пульсация' });
 SHARED_MODULE_REGISTRY['processor:crop'] = processorEntry(CropProcessor, 'crop', { en: 'Crop', ru: 'Обрезка' });

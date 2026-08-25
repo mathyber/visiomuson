@@ -39,6 +39,22 @@ const UNUSED_PREVIEW_PALETTE = 'neon';
 // — every item here just supplies '' to satisfy the required field.
 const UNUSED_ICON = '';
 
+/**
+ * Demo-only param overrides for kinds whose real schema default is visually neutral — `opacity`
+ * (1 = fully opaque) and `postFx` (blur/brightness/etc. all at their "off" value) are neutral *by
+ * definition of what the op means*, unlike every other built-in, whose own `process()` happens to
+ * fall back to a non-trivial value even with empty params (e.g. `GlitchProcessor`'s internal
+ * `?? 0.41`) — so the live card would otherwise just show the untouched sample photo, indistinct
+ * from "no effect". Layered only onto this preview's `draw()` call, never onto the real instance
+ * `applyLibraryPick` creates on selection — that still starts at the actual registry default,
+ * same neutral starting point every fixed step always had.
+ */
+const PREVIEW_PARAMS_OVERRIDE: Partial<Record<BuiltinProcessorKind, Record<string, unknown>>> = {
+  opacity: { opacity: 0.55 },
+  blur: { blurPx: 6 },
+  colorGrade: { brightness: 1.15, saturation: 1.6, contrast: 1.15 },
+};
+
 /** Live preview for a built-in kind — unlike AI-generated items (static thumbnail, captured once
  * at save time via captureAiProcessorThumbnail.ts), a built-in is real fast Canvas2D code, so it
  * can render live in the picker grid the same way a hand-written effect card does. Feeds the same
@@ -49,10 +65,12 @@ const UNUSED_ICON = '';
  * timeSec, only `data`). */
 class BuiltinPreviewRenderer implements PreviewRenderer {
   private readonly instance: ProcessorModule;
+  private readonly kind: BuiltinProcessorKind;
   private inputImage: HTMLImageElement | null = null;
   private elapsedSec = 0;
 
   constructor(kind: BuiltinProcessorKind) {
+    this.kind = kind;
     this.instance = new BUILTIN_PROCESSOR_REGISTRY[kind].ctor();
   }
 
@@ -63,7 +81,8 @@ class BuiltinPreviewRenderer implements PreviewRenderer {
   draw(ctx: Ctx2D, data: AudioData, width: number, height: number, _palette: string[], params?: Record<string, unknown>): void {
     if (!this.inputImage) return;
     this.elapsedSec += data.deltaTime;
-    this.instance.process(this.inputImage, ctx, width, height, data, this.elapsedSec, params ?? {});
+    const effectiveParams = { ...params, ...PREVIEW_PARAMS_OVERRIDE[this.kind] };
+    this.instance.process(this.inputImage, ctx, width, height, data, this.elapsedSec, effectiveParams);
   }
 
   dispose(): void {

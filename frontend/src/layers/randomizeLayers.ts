@@ -254,14 +254,17 @@ function randomBrightness(): number {
 }
 
 /** Always at least one of blur/brightness; both together only rarely (see POSTFX_BOTH_CHANCE).
- * Returns the flat params bag a `postFx` plugin instance expects directly (`BUILTIN_PROCESSOR_REGISTRY`'s
- * `postFx` entry) — no more nested `Layer.postFx` to build. */
-function randomPostFxPatch(): Record<string, number> {
+ * Blur and color grade are separate plugin kinds now (`BUILTIN_PROCESSOR_REGISTRY`'s `blur`/
+ * `colorGrade` entries, split out of the old combined `postFx`) — returns each half's flat params
+ * bag separately, undefined when that half wasn't rolled. */
+function randomPostFxPatch(): { blur?: Record<string, number>; colorGrade?: Record<string, number> } {
   const both = Math.random() < POSTFX_BOTH_CHANCE;
-  const postFx: Record<string, number> = {};
-  if (both || Math.random() < 0.5) postFx.blurPx = randomBlurPx();
-  if (both || postFx.blurPx === undefined) postFx.brightness = randomBrightness();
-  return postFx;
+  const wantsBlur = both || Math.random() < 0.5;
+  const wantsBrightness = both || !wantsBlur;
+  return {
+    blur: wantsBlur ? { blurPx: randomBlurPx() } : undefined,
+    colorGrade: wantsBrightness ? { brightness: randomBrightness() } : undefined,
+  };
 }
 
 /**
@@ -366,9 +369,9 @@ function randomAnimationPatch(fullscreen: boolean): Partial<Layer> {
  * effect unless the matching step is also enabled in the chain (`ensureProcessorEnabled`, the same
  * helper on-canvas handles use). So every patch below that actually fires also enables its
  * processor type, added in the fixed stack's canonical order (crop, pulse, transform, layerMotion
- * — `LAYER_PROCESSOR_TYPES`) since chain order is the run order. `postFx` is a `'plugin'` kind, not
- * a fixed step (`BUILTIN_PROCESSOR_REGISTRY`'s `postFx` entry) — enabled/configured in one go via
- * `ensurePluginProcessorParams` instead.
+ * — `LAYER_PROCESSOR_TYPES`) since chain order is the run order. Blur/color-grade are `'plugin'`
+ * kinds, not fixed steps (`BUILTIN_PROCESSOR_REGISTRY`'s `blur`/`colorGrade` entries) —
+ * enabled/configured in one go via `ensurePluginProcessorParams` instead.
  */
 function randomVisualDressing(fullscreen: boolean, cropPatch: Partial<Record<CropEdge, number>> = {}): Partial<Layer> {
   const allowMirror = Object.keys(cropPatch).length === 0;
@@ -387,7 +390,11 @@ function randomVisualDressing(fullscreen: boolean, cropPatch: Partial<Record<Cro
   if (isPulse) processors = ensureProcessorEnabled(processors, 'pulse');
   if (hasTransform) processors = ensureProcessorEnabled(processors, 'transform');
   if (hasAnimation && !isPulse) processors = ensureProcessorEnabled(processors, 'layerMotion');
-  if (hasPostFx) processors = ensurePluginProcessorParams(processors, 'postFx', randomPostFxPatch());
+  if (hasPostFx) {
+    const { blur, colorGrade } = randomPostFxPatch();
+    if (blur) processors = ensurePluginProcessorParams(processors, 'blur', blur);
+    if (colorGrade) processors = ensurePluginProcessorParams(processors, 'colorGrade', colorGrade);
+  }
   // Plugin instances are always appended, never merged into an existing one — same
   // "brand-new instance" behavior as the "Прочее…" picker itself (applyLibraryPick).
   if (hasPlugin) processors = [...(processors ?? []), randomPluginProcessorInstance()];

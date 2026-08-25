@@ -13,7 +13,7 @@ function clamp01(v: number): number {
  * couldn't see or change what color it was actually using). No per-pixel loop needed — the classic
  * canvas duotone trick composes it from existing blend modes: desaturate via
  * `ctx.filter = 'grayscale(1)'` (`Ctx2D.filter` is a real CSS filter string, same mechanism
- * `PostFxProcessor`-equivalent code elsewhere uses), then `multiply` the shadow color over it
+ * `ColorGradeProcessor`-equivalent code elsewhere uses), then `multiply` the shadow color over it
  * (darkens everything toward that color, strongest in the shadows) and `screen` the highlight
  * color on top (brightens toward that color, strongest in the highlights). `intensity` cross-fades
  * between the original picture and the full duotone result.
