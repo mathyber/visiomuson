@@ -18,6 +18,10 @@ interface Params {
   // URL sync below doesn't fire its own REPLACE navigate in the middle of it - that REPLACE
   // resets react-router's navigation blocker to 'unblocked' out from under the pending proceed().
   suppressUrlSyncRef?: RefObject<boolean>;
+  /** True on `/projects/new/quick` or `/projects/:projectId/quick` (Quick Create) — keeps both the
+   * post-save URL sync and the load-failure fallback on the `/quick` sibling route instead of
+   * bouncing back to the plain full-editor URL. */
+  quickMode?: boolean;
 }
 
 export function useProjectRouting({
@@ -33,6 +37,7 @@ export function useProjectRouting({
   onProjectNameChange,
   navigate,
   suppressUrlSyncRef,
+  quickMode,
 }: Params) {
   const urlProjectAttemptedRef = useRef(false);
 
@@ -45,11 +50,11 @@ export function useProjectRouting({
     if (suppressUrlSyncRef?.current) return;
     const path = demoProjectId && currentProject.id === demoProjectId
       ? `/demo-projects/${currentProject.id}`
-      : `/projects/${currentProject.id}`;
+      : `/projects/${currentProject.id}${quickMode ? '/quick' : ''}`;
     if (window.location.pathname !== path) {
       navigate(path, { replace: true });
     }
-  }, [currentProject, navigate, demoProjectId, suppressUrlSyncRef]);
+  }, [currentProject, navigate, demoProjectId, suppressUrlSyncRef, quickMode]);
 
   useEffect(() => {
     if (urlProjectAttemptedRef.current) return;
@@ -80,7 +85,7 @@ export function useProjectRouting({
     onProjectLoadingChange?.(true);
     api.projects.get(projectId)
       .then((project) => onProjectLoad(project))
-      .catch(() => navigate('/projects/new', { replace: true }))
+      .catch(() => navigate(quickMode ? '/projects/new/quick' : '/projects/new', { replace: true }))
       .finally(() => onProjectLoadingChange?.(false));
-  }, [authLoading, user, projectId, demoProjectId, canEditDemoProject, onProjectLoad, onProjectLoadingChange, onDemoModeChange, navigate, currentProject]);
+  }, [authLoading, user, projectId, demoProjectId, canEditDemoProject, onProjectLoad, onProjectLoadingChange, onDemoModeChange, navigate, currentProject, quickMode]);
 }

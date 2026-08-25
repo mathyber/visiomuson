@@ -72,6 +72,10 @@ const router = createBrowserRouter([
         element: withSuspense(<App />),
       },
       {
+        path: '/projects/new/quick',
+        element: withSuspense(<App />),
+      },
+      {
         path: '/guide',
         element: withSuspense(<GuidePage />),
       },
@@ -101,6 +105,10 @@ const router = createBrowserRouter([
       },
       {
         path: '/projects/:projectId',
+        element: withSuspense(<App />),
+      },
+      {
+        path: '/projects/:projectId/quick',
         element: withSuspense(<App />),
       },
       {

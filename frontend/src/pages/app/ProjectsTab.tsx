@@ -1,7 +1,8 @@
 import { lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FilePlus, Music, Clock, Trash2, Copy, Layers } from 'lucide-react';
+import { FilePlus, Music, Clock, Trash2, Copy, Layers, Sparkles } from 'lucide-react';
 import { api, type ProjectSummary } from '../../api/client.js';
+import { useAuth } from '../../auth/AuthContext.js';
 import { useT } from '../../i18n/index.js';
 import { useToast } from '../../components/Toast.js';
 import Loader from '../../components/Loader.js';
@@ -16,6 +17,7 @@ export default function ProjectsTab() {
   const { t } = useT();
   const navigate = useNavigate();
   const { showToast } = useToast();
+  const { user } = useAuth();
 
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -76,6 +78,7 @@ export default function ProjectsTab() {
 
   const handleOpen = (id: string) => navigate(`/projects/${id}`);
   const handleNewProject = () => navigate('/projects/new');
+  const handleQuickCreate = () => navigate('/projects/new/quick');
   const handleMiddleMouseDown = (e: React.MouseEvent) => {
     if (e.button === 1) e.preventDefault();
   };
@@ -201,6 +204,21 @@ export default function ProjectsTab() {
             >
               <FilePlus size={24} strokeWidth={1.4} />
               <span>{t('newProject')}</span>
+            </div>
+          )}
+
+          {/* Experimental (CLAUDE.md-adjacent quickCreate/): same "Experimental features" gate as
+              the AI Story tab (AppPage.tsx) — hidden until an admin grants batchPipelineEnabled. */}
+          {!selectionMode && user?.batchPipelineEnabled === true && (
+            <div
+              className="project-card project-card--new"
+              onClick={handleQuickCreate}
+              role="button"
+              tabIndex={0}
+              onKeyDown={e => e.key === 'Enter' && handleQuickCreate()}
+            >
+              <Sparkles size={24} strokeWidth={1.4} />
+              <span>{t('quickCreateEntryButton')}</span>
             </div>
           )}
 

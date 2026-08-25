@@ -5,7 +5,8 @@ import { getShapeParamDefaults } from '@shared/shapeSchema.js';
 import { getTextParamDefaults } from '@shared/textSchema.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import { DEFAULT_SPECTRUM_STYLE, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
-import { getEffectDefaultPalettePatch, getEffectSpectrumCommonDefaults, resolvePaletteSpec, type EffectName } from '@shared/effects/registry.js';
+import { getEffectDefaultPalettePatch, getEffectSpectrumCommonDefaults, resolvePaletteSpec, type EffectName, type PaletteSpec } from '@shared/effects/registry.js';
+import type { ParamSchema } from '@shared/effects/definitions.js';
 import { aiSourceUsesSpectrum } from '@shared/effects/aiSandbox/hostAudioBridge.js';
 import { DEFAULT_THREE_D_EFFECT, getThreeDEffectDefaults, type ThreeDEffectName } from '../visualizer/threeDEffects/registry.js';
 import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
@@ -235,6 +236,38 @@ function globalAiEffectParams(effect: GlobalAiEffect): Record<string, unknown> {
     aiGlobalEffectId: effect.id,
     aiGlobalEffectName: effect.name,
     ...paramValues,
+  };
+}
+
+/** Quick Create (see CLAUDE.md-adjacent quickCreate/ dir): a layer built directly from a raw
+ * generate/refine response rather than from the personal/global effect library — there's no saved
+ * effect id yet, just `code`+`paramSchema` plus values the user already supplied up front (cover
+ * image, artist/track name). `aiQuickCreate: true` is the only marker distinguishing this from an
+ * ordinary hand-authored 'aicustom' layer (see quickCreate/QuickCreatePanel.tsx's state machine). */
+export function createQuickAiEffectLayer(
+  id: string,
+  code: string,
+  paramSchema: ParamSchema,
+  paramOverrides: Record<string, unknown>,
+  palette?: PaletteSpec,
+): Layer {
+  const paramValues = Object.fromEntries(Object.entries(paramSchema).map(([key, def]) => [key, def.default]));
+  return {
+    id,
+    transform: { ...DEFAULT_TRANSFORM },
+    visible: true,
+    modules: [makeGeneratorModule('effect')],
+    blendMode: 'source-over',
+    effect: 'aicustom',
+    ...resolvePaletteSpec(palette),
+    effectSpectrumCommon: aiSourceUsesSpectrum(code) ? getEffectSpectrumCommonDefaults('aicustom') : undefined,
+    effectParams: {
+      aiSource: code,
+      aiParamSchema: paramSchema,
+      aiQuickCreate: true,
+      ...paramValues,
+      ...paramOverrides,
+    },
   };
 }
 
