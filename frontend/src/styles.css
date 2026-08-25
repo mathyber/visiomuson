@@ -6851,5 +6851,6 @@ p.demo-projects-empty {
 
 .prompt-history-model-info {
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: 10px;
+  font-style: italic;
 }

@@ -49,7 +49,7 @@ export default function PromptHistoryModal({ prompt, promptHadImage, modelLabel,
               <div>{entry.text}</div>
               {entry.modelLabel && (
                 <div className='prompt-history-model-info'>
-                  {t('aiPromptHistoryModelLabel')}: {entry.modelLabel}
+                  {entry.modelLabel}
                 </div>
               )}
               {entry.hadImage && (
