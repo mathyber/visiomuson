@@ -95,8 +95,8 @@ export default function LayerCommonSections({
             label="generatorContentScale"
             value={activeLayer.generatorContentScale ?? 1}
             defaultValue={1}
-            min={0.3}
-            max={1.5}
+            min={0.1}
+            max={3}
             step={0.05}
             onChange={(value) => onLayerChange(activeLayer.id, {
               generatorContentScale: Math.abs(value - 1) <= 1e-6 ? undefined : value,
