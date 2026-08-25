@@ -3528,8 +3528,9 @@ select:focus {
   /* A resize handle would sit right under the overlaid send button. */
   /* resize: none; */
   width: calc(100% - 35px);
-  /* Left side has no scrollbar to clear (see the comment above) so plain padding — rather than a
-   * further width reduction — is enough to keep typed text clear of ai-effect-attach-btn. */
+}
+
+.ai-effect-chat-input-with-img {
   padding-left: 40px;
 }
 
