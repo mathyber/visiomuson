@@ -8,15 +8,17 @@ import {
 } from './registry.js';
 import { resolveStatefulModuleInstance, pruneStatefulModuleCache } from '../modules/stateCache.js';
 import { resolveGeneratorType } from '../modules/resolveGeneratorType.js';
+import { resolveLayerOpacity } from '../renderUtils.js';
+import type { LayerProcessorInstance } from '../modules/types.js';
 
 /** True if the layer is drawn via the audio-driven effect path (not spectrum/shape/image/text). */
 export function layerDrawsAudioEffect(layer: {
   visible?: boolean;
-  opacity?: number;
+  processors?: LayerProcessorInstance[];
   modules?: { type: string; enabled: boolean }[];
   text?: string;
 }): boolean {
-  if (layer.visible === false || layer.opacity === 0) return false;
+  if (layer.visible === false || resolveLayerOpacity(layer) === 0) return false;
   const lt = resolveGeneratorType(layer);
   if (lt === 'spectrum' || lt === 'shape' || lt === 'image') return false;
   if (lt === 'text' || layer.text !== undefined) return false;
@@ -49,7 +51,7 @@ export async function warmUpStatefulEffects(
   layers: readonly {
     id: string;
     visible?: boolean;
-    opacity?: number;
+    processors?: LayerProcessorInstance[];
     modules?: { type: string; enabled: boolean }[];
     text?: string;
     effect?: string;
@@ -74,7 +76,7 @@ export function pruneStatefulEffectCache(
   layers: readonly {
     id: string;
     visible?: boolean;
-    opacity?: number;
+    processors?: LayerProcessorInstance[];
     modules?: { type: string; enabled: boolean }[];
     text?: string;
     effect?: string;

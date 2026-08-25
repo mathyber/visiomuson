@@ -18,8 +18,8 @@ import {
   renderSpectrum,
   type SpectrumStyle,
 } from '@shared/spectrum/registry.js';
-import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, transformPoint, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, resolveTextFrame, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerActiveAtTime, resolveActiveSubtitleCueText, resolveKaraokeWordStates, generatorResScale, applyGeneratorContentScale } from '@shared/renderUtils.js';
-import { warpProcessor, postFxProcessor, layerMotionProcessor, transformProcessor, pulseProcessor, cropProcessor, opacityProcessor } from '@shared/modules/processors/index.js';
+import { toRgba, trailAlpha, computeDrawRect, drawText, drawShape, applyTransform, transformPoint, applyAudioSettings, applySpectrumCommonSettings, hasDistinctLayerAudioSettings, resolveTextFrame, applyImageShapeClip, isImageClipMaskActive, computeImageClipPanPixelShift, isLayerActiveAtTime, resolveActiveSubtitleCueText, resolveKaraokeWordStates, generatorResScale, applyGeneratorContentScale, resolveLayerOpacity } from '@shared/renderUtils.js';
+import { warpProcessor, layerMotionProcessor, transformProcessor, pulseProcessor, cropProcessor } from '@shared/modules/processors/index.js';
 import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import type { Ctx2D } from '@shared/canvas.js';
@@ -554,7 +554,7 @@ export class VisualizerEngine {
     // shows, instead of a hardcoded default.
     const projectColorsFallback = collectOrderedUniqueLayerColors(this.layers);
     for (const layer of this.layers) {
-      if (layer.visible === false || layer.opacity === 0) continue;
+      if (layer.visible === false || resolveLayerOpacity(layer) === 0) continue;
       if (tlMode && !isLayerActiveAtTime(layer, tlTime)) continue;
 
       // Apply per-layer sensitivity and smoothing overrides
@@ -744,12 +744,6 @@ export class VisualizerEngine {
           case 'layerMotion':
             runStep((input, output) => layerMotionProcessor.process(input, output, layerLW, layerLh, layerData ?? null, this.currentTimeSec, { layer }));
             break;
-          case 'postFx':
-            runStep((input, output) => postFxProcessor.process(input, output, layerLW, layerLh, layerData ?? null, this.currentTimeSec, { postFx: layer.postFx }));
-            break;
-          case 'opacity':
-            runStep((input, output) => opacityProcessor.process(input, output, layerLW, layerLh, layerData ?? null, this.currentTimeSec, { opacity: layer.opacity }));
-            break;
           case 'plugin': {
             // Image/text/shape/subtitles layers have no palette concept of their own
             // (resolveLayerPaletteColors returns [] for them) — fall back to the project-wide color
@@ -845,9 +839,6 @@ export class VisualizerEngine {
             break;
           case 'layerMotion':
             runGlobalStep((input, output) => layerMotionProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { layer: this.globalProcessing }));
-            break;
-          case 'postFx':
-            runGlobalStep((input, output) => postFxProcessor.process(input, output, LW, lh, data, this.currentTimeSec, { postFx: this.globalProcessing.postFx }));
             break;
           case 'plugin': {
             const instance = resolvePluginProcessorInstance(this.pluginProcessorCache, PROJECT_PLUGIN_SCOPE, inst.kind, inst.id);
@@ -981,7 +972,7 @@ export class VisualizerEngine {
     const genBCtx = genB.getContext('2d')!;
 
     for (const layer of this.layers) {
-      if (layer.visible === false || layer.opacity === 0) continue;
+      if (layer.visible === false || resolveLayerOpacity(layer) === 0) continue;
 
       let srcCanvas: OffscreenCanvas = genA;
       let srcCtx = genACtx;
@@ -1079,12 +1070,6 @@ export class VisualizerEngine {
             break;
           case 'layerMotion':
             runStep((input, output) => layerMotionProcessor.process(input, output, RENDER_W, RENDER_H, data, this.currentTimeSec, { layer }));
-            break;
-          case 'postFx':
-            runStep((input, output) => postFxProcessor.process(input, output, RENDER_W, RENDER_H, data, this.currentTimeSec, { postFx: layer.postFx }));
-            break;
-          case 'opacity':
-            runStep((input, output) => opacityProcessor.process(input, output, RENDER_W, RENDER_H, data, this.currentTimeSec, { opacity: layer.opacity }));
             break;
           case 'plugin': {
             const aiPalette = layer.palette === 'custom' && layer.customPalette?.length

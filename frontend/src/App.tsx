@@ -691,7 +691,6 @@ export default function App() {
           id: crypto.randomUUID(),
           transform: layer.transform ?? { ...DEFAULT_TRANSFORM },
           visible: layer.visible ?? true,
-          opacity: typeof layer.opacity === 'number' ? layer.opacity : 1,
           blendMode: layer.blendMode ?? 'source-over',
         };
         delete next.startTime;

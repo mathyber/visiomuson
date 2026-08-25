@@ -1,7 +1,7 @@
 import type { Layer } from '../api/client.js';
 import type { LayerProcessorInstance } from '@shared/modules/types.js';
 import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
-import { ensureProcessorEnabled } from '@shared/modules/resolveProcessorChain.js';
+import { ensureProcessorEnabled, ensurePluginProcessorParams } from '@shared/modules/resolveProcessorChain.js';
 import { BUILTIN_PROCESSOR_REGISTRY, builtinProcessorKinds } from '@shared/modules/processors/builtinRegistry.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
 import { getPaletteNames } from '../visualizer/palettes.js';
@@ -253,13 +253,15 @@ function randomBrightness(): number {
   return round2(Math.random() < 0.5 ? 1 - delta : 1 + delta);
 }
 
-/** Always at least one of blur/brightness; both together only rarely (see POSTFX_BOTH_CHANCE). */
-function randomPostFxPatch(): Pick<Layer, 'postFx'> {
+/** Always at least one of blur/brightness; both together only rarely (see POSTFX_BOTH_CHANCE).
+ * Returns the flat params bag a `postFx` plugin instance expects directly (`BUILTIN_PROCESSOR_REGISTRY`'s
+ * `postFx` entry) — no more nested `Layer.postFx` to build. */
+function randomPostFxPatch(): Record<string, number> {
   const both = Math.random() < POSTFX_BOTH_CHANCE;
-  const postFx: NonNullable<Layer['postFx']> = {};
+  const postFx: Record<string, number> = {};
   if (both || Math.random() < 0.5) postFx.blurPx = randomBlurPx();
   if (both || postFx.blurPx === undefined) postFx.brightness = randomBrightness();
-  return { postFx };
+  return postFx;
 }
 
 /**
@@ -360,11 +362,13 @@ function randomAnimationPatch(fullscreen: boolean): Partial<Layer> {
  * (offset/animation-kind/post-fx strength) don't care which of those three produced the pixels.
  *
  * Under the current processor-chain architecture (see CLAUDE.md), `Layer.processors[]` is opt-in
- * and starts empty — setting `layer.transform`/`postFx`/`cropLeft`/`pulse`/`spin`/etc. alone has
- * no visible effect unless the matching step is also enabled in the chain (`ensureProcessorEnabled`,
- * the same helper on-canvas handles use). So every patch below that actually fires also enables its
- * processor type, added in the fixed stack's canonical order (crop, pulse, transform, layerMotion,
- * postFx — `LAYER_PROCESSOR_TYPES`) since chain order is the run order.
+ * and starts empty — setting `layer.transform`/`cropLeft`/`pulse`/`spin`/etc. alone has no visible
+ * effect unless the matching step is also enabled in the chain (`ensureProcessorEnabled`, the same
+ * helper on-canvas handles use). So every patch below that actually fires also enables its
+ * processor type, added in the fixed stack's canonical order (crop, pulse, transform, layerMotion
+ * — `LAYER_PROCESSOR_TYPES`) since chain order is the run order. `postFx` is a `'plugin'` kind, not
+ * a fixed step (`BUILTIN_PROCESSOR_REGISTRY`'s `postFx` entry) — enabled/configured in one go via
+ * `ensurePluginProcessorParams` instead.
  */
 function randomVisualDressing(fullscreen: boolean, cropPatch: Partial<Record<CropEdge, number>> = {}): Partial<Layer> {
   const allowMirror = Object.keys(cropPatch).length === 0;
@@ -376,7 +380,6 @@ function randomVisualDressing(fullscreen: boolean, cropPatch: Partial<Record<Cro
   const isPulse = hasAnimation && 'pulse' in animationPatch;
   const postFxChance = fullscreen ? POSTFX_CHANCE_FULLSCREEN : POSTFX_CHANCE_LOCALIZED;
   const hasPostFx = Math.random() < postFxChance;
-  const postFxPatch = hasPostFx ? randomPostFxPatch() : {};
   const hasPlugin = Math.random() < PLUGIN_PROCESSOR_CHANCE;
 
   let processors: Layer['processors'];
@@ -384,7 +387,7 @@ function randomVisualDressing(fullscreen: boolean, cropPatch: Partial<Record<Cro
   if (isPulse) processors = ensureProcessorEnabled(processors, 'pulse');
   if (hasTransform) processors = ensureProcessorEnabled(processors, 'transform');
   if (hasAnimation && !isPulse) processors = ensureProcessorEnabled(processors, 'layerMotion');
-  if (hasPostFx) processors = ensureProcessorEnabled(processors, 'postFx');
+  if (hasPostFx) processors = ensurePluginProcessorParams(processors, 'postFx', randomPostFxPatch());
   // Plugin instances are always appended, never merged into an existing one — same
   // "brand-new instance" behavior as the "Прочее…" picker itself (applyLibraryPick).
   if (hasPlugin) processors = [...(processors ?? []), randomPluginProcessorInstance()];
@@ -393,7 +396,6 @@ function randomVisualDressing(fullscreen: boolean, cropPatch: Partial<Record<Cro
     transform: { ...DEFAULT_TRANSFORM, ...transformPatch },
     ...cropPatch,
     ...animationPatch,
-    ...postFxPatch,
     ...(processors ? { processors } : {}),
   };
 }
@@ -411,7 +413,6 @@ function buildEffectLayer(effect: EffectName, cropPatch: Partial<Record<CropEdge
     effect,
     ...randomPaletteChoice(),
     effectParams: randomEffectParams(effect),
-    opacity: 1,
     blendMode: 'source-over',
     visible: true,
     ...randomVisualDressing(fullscreen, cropPatch),
@@ -442,7 +443,6 @@ function buildSpectrumLayer(): Layer {
     spectrumCommon: getSpectrumStyleCommonDefaults(spectrumStyle),
     ...randomPaletteChoice(),
     spectrumParams: randomSpectrumParams(spectrumStyle),
-    opacity: 1,
     blendMode: 'source-over',
     visible: true,
     ...randomVisualDressing(true),
@@ -467,7 +467,6 @@ function build3DLayer(): Layer {
     threeDEffect,
     threeDParams: randomThreeDParams(threeDEffect),
     ...randomPaletteChoice(),
-    opacity: 1,
     blendMode: 'source-over',
     visible: true,
     ...randomVisualDressing(true),
@@ -510,7 +509,6 @@ export function createRandomLayerSet(): Layer[] {
   // Stacking several partially transparent full-canvas effects forces extra compositing and
   // can hang the browser, so at most one layer per batch gets a reduced opacity.
   const varied = layers[Math.floor(Math.random() * layers.length)];
-  varied.opacity = round2(0.55 + Math.random() * 0.45);
-  varied.processors = ensureProcessorEnabled(varied.processors, 'opacity');
+  varied.processors = ensurePluginProcessorParams(varied.processors, 'opacity', { opacity: round2(0.55 + Math.random() * 0.45) });
   return layers;
 }

@@ -113,7 +113,6 @@ function defaultValuesFromSchema(schema: GeneratedAiEffect['paramSchema']): Reco
 function buildStoryEffectLayer(prompt: string, generated: GeneratedAiEffect): Layer {
   return {
     id: crypto.randomUUID(),
-    opacity: 1,
     transform: { ...DEFAULT_TRANSFORM },
     visible: true,
     modules: [makeGeneratorModule('effect')],

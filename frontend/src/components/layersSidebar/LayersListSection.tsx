@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Captions, Copy, Dices, Eye, EyeOff, ImagePlus, Layers, Pentagon, Plus, Sparkle, Type, Wand2, X } from 'lucide-react';
 import type { GlobalAiEffect, Layer, SavedAiEffect } from '../../api/client.js';
+import { resolveLayerOpacity } from '@shared/renderUtils.js';
 import type { TranslationKey } from '../../i18n/index.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
@@ -242,7 +243,7 @@ export default function LayersListSection({
                 <span className="layer-name">
                   {getLayerDisplayName(layer, t, lang, effectLayerPreviewData, spectrumStylePreviewData, threeDEffectPreviewData)}
                 </span>
-                <span className="layer-meta">{Math.round(layer.opacity * 100)}%</span>
+                <span className="layer-meta">{Math.round(resolveLayerOpacity(layer) * 100)}%</span>
               </div>
 
               <button className="layer-chevron" title={isVisible ? t('hideLayer') : t('showLayer')}

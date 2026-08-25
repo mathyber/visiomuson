@@ -1,5 +1,6 @@
 import type { Ctx2D } from './canvas.js';
 import type { AudioData } from './audioData.js';
+import type { LayerProcessorInstance } from './modules/types.js';
 
 // ── Generator resolution normalization ─────────────────────────────────────
 
@@ -688,6 +689,25 @@ export interface LayerPostFxData {
     sepia?: number;
     invert?: number;
   };
+}
+
+/**
+ * `opacity`/`postFx` are `'plugin'` kinds now, not flat `Layer` fields (see `LAYER_PROCESSOR_TYPES`'s
+ * doc comment in `modules/types.ts`) — display code that used to read `layer.opacity`/`layer.postFx`
+ * directly needs to look the current value up in `processors[]` instead. Both resolvers only
+ * consider an *enabled* instance (a bypassed step reads as neutral) — the one behavior change from
+ * the old always-applied flat fields, and the more correct one: it now actually matches what the
+ * real render chain does with a disabled step.
+ */
+export function resolveLayerOpacity(layer: { processors?: LayerProcessorInstance[] }): number {
+  const inst = layer.processors?.find(p => p.type === 'plugin' && p.kind === 'opacity' && p.enabled);
+  const value = inst?.type === 'plugin' ? inst.params.opacity : undefined;
+  return typeof value === 'number' ? value : 1;
+}
+
+export function resolveLayerPostFx(layer: { processors?: LayerProcessorInstance[] }): LayerPostFxData['postFx'] {
+  const inst = layer.processors?.find(p => p.type === 'plugin' && p.kind === 'postFx' && p.enabled);
+  return inst?.type === 'plugin' ? (inst.params as LayerPostFxData['postFx']) : undefined;
 }
 
 export interface LayerAudioOverrideData {

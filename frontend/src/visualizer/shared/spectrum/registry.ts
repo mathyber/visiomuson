@@ -1,7 +1,7 @@
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 import type { CrossingConfig } from '../audioDefaults.js';
-import { applySpectrumCommonSettings } from '../renderUtils.js';
+import { applySpectrumCommonSettings, resolveLayerOpacity } from '../renderUtils.js';
 import { spectrumBarsDefinition } from './SpectrumBars.js';
 import { circularSpectrumDefinition } from './CircularSpectrum.js';
 import { studioSpectrumDefinition } from './StudioSpectrum.js';
@@ -13,6 +13,7 @@ import { getSpectrumCommonDefaults, SPECTRUM_COMMON_SCHEMA, type SpectrumCommonS
 import { customizableSpectrumDefinition } from './CustomizableSpectrum.js';
 import { crossingDetectorDefinition } from './CrossingDetector.js';
 import { resolveStatefulModuleInstance, pruneStatefulModuleCache } from '../modules/stateCache.js';
+import type { LayerProcessorInstance } from '../modules/types.js';
 import { spectrum3DBarsDefinition } from './Spectrum3DBars.js';
 import { spectrumIsoCityDefinition } from './SpectrumIsoCity.js';
 
@@ -436,14 +437,14 @@ export function pruneStatefulSpectrumCache(
   layers: readonly {
     id: string;
     visible?: boolean;
-    opacity?: number;
+    processors?: LayerProcessorInstance[];
     modules?: { type: string; enabled: boolean }[];
     spectrumStyle?: string;
   }[],
 ): void {
   const allowed = new Set<string>();
   for (const layer of layers) {
-    if (layer.visible === false || layer.opacity === 0) continue;
+    if (layer.visible === false || resolveLayerOpacity(layer) === 0) continue;
     if (resolveGeneratorType(layer) !== 'spectrum') continue;
     const style = (layer.spectrumStyle ?? DEFAULT_SPECTRUM_STYLE) as SpectrumStyle;
     if (spectrumStyleUsesStatefulRenderer(style)) {

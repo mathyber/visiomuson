@@ -794,32 +794,26 @@ export interface Layer {
    * until a real reason to unify them shows up.
    */
   modules?: ModuleInstance[];
-  postFx?: {
-    blurPx?: number;        // 0..64
-    brightness?: number;    // 0..3, 1 = neutral
-    contrast?: number;      // 0..3, 1 = neutral
-    saturation?: number;    // 0..3, 1 = neutral
-    hueRotateDeg?: number;  // -180..180, 0 = neutral
-    grayscale?: number;     // 0..1, 0 = neutral
-    sepia?: number;         // 0..1, 0 = neutral
-    invert?: number;        // 0..1, 0 = neutral
-  };
   warp?: LayerWarpData;
   /**
-   * Order + bypass for the fixed post-stack (crop/pulse/warp/transform/layerMotion/postFx),
-   * migration phase 6b. Undefined/empty = classic fixed order, auto-enabled from whether
-   * crop/pulse/warp/postFx are actually configured (today's behavior, unchanged; transform and
-   * layerMotion always run, like before their split). Once set (user reordered/toggled in the
-   * UI), it fully takes over: only the steps with `enabled: true` run, in this array's order —
-   * a step whose underlying values are unconfigured just runs as a harmless no-op (e.g. `crop`
-   * enabled with no crop edges set draws through unchanged).
+   * Order + bypass for the fixed post-stack (crop/pulse/warp/transform/layerMotion), migration
+   * phase 6b. Undefined/empty = classic fixed order, auto-enabled from whether crop/pulse/warp are
+   * actually configured (today's behavior, unchanged; transform and layerMotion always run, like
+   * before their split). Once set (user reordered/toggled in the UI), it fully takes over: only
+   * the steps with `enabled: true` run, in this array's order — a step whose underlying values are
+   * unconfigured just runs as a harmless no-op (e.g. `crop` enabled with no crop edges set draws
+   * through unchanged).
    *
-   * The 7 fixed steps' own parameters (`cropLeft`/`warp`/`pulseIntensity`/`postFx`/`transform`/
+   * The 5 fixed steps' own parameters (`cropLeft`/`warp`/`pulseIntensity`/`transform`/
    * spin+swing+sway+panZoom) still live on their existing `Layer` fields, not here — for those,
    * this array is purely order + bypass, not a per-instance params bag. A `type: 'plugin'` entry
    * is the one exception: it's fully self-contained (`kind` + its own embedded `params`, see
    * `PluginProcessorInstance` in `visualizer/shared/modules/types.ts`) since it's repeatable and
-   * has no shared flat-field home to read from the way the 7 fixed steps do.
+   * has no shared flat-field home to read from the way the 5 fixed steps do — `opacity`/`postFx`
+   * (dimming/blur-brightness-etc.) are plugin kinds for exactly this reason (`opacity`/`postFx` in
+   * `processors/builtinRegistry.ts`), not flat `Layer` fields anymore: read a layer's current
+   * opacity/postFx via `processors?.find(p => p.type === 'plugin' && p.kind === 'opacity'/'postFx')`,
+   * not `layer.opacity`/`layer.postFx`.
    */
   processors?: LayerProcessorInstance[];
   visible?: boolean;
@@ -924,7 +918,6 @@ export interface Layer {
   endTime?: number | null;    // seconds; null/undefined = until end (legacy single range; ignored when `segments` is non-empty)
   segments?: LayerTimeSegment[] | null; // multiple independent visible intervals; overrides startTime/endTime when non-empty
   // Common
-  opacity: number;  // 0..1
   blendMode: string; // 'source-over' | 'screen' | 'lighter' | 'multiply'
   transform?: EffectTransform;
 }
@@ -1229,16 +1222,6 @@ export interface ProcessorChainFields {
   warp?: LayerWarpData;
   pulse?: boolean;
   pulseIntensity?: number;
-  postFx?: {
-    blurPx?: number;
-    brightness?: number;
-    contrast?: number;
-    saturation?: number;
-    hueRotateDeg?: number;
-    grayscale?: number;
-    sepia?: number;
-    invert?: number;
-  };
   spin?: boolean;
   spinSpeedDegPerSec?: number;
   swing?: boolean;
@@ -1269,7 +1252,6 @@ export function extractProcessorChainFields(s: Partial<ProcessorChainFields>): P
     warp: s.warp,
     pulse: s.pulse,
     pulseIntensity: s.pulseIntensity,
-    postFx: s.postFx,
     spin: s.spin,
     spinSpeedDegPerSec: s.spinSpeedDegPerSec,
     swing: s.swing,
@@ -1289,9 +1271,9 @@ export function extractProcessorChainFields(s: Partial<ProcessorChainFields>): P
 }
 
 /**
- * `ProjectSettings` gains the same fixed post-stack as `Layer` (crop/pulse/warp/transform/
- * motion/postFx, see `ProcessorChainFields`) — applied once to the whole composited scene, in the
- * same left-sidebar spot that used to be just "Transform". Same undefined/empty-`processors`-means-
+ * `ProjectSettings` gains the same fixed post-stack as `Layer` (crop/pulse/warp/transform/motion,
+ * see `ProcessorChainFields`) — applied once to the whole composited scene, in the same
+ * left-sidebar spot that used to be just "Transform". Same undefined/empty-`processors`-means-
  * classic-fallback semantics as the per-layer version; `transform` (below) is what the "Transform"
  * step reads.
  */

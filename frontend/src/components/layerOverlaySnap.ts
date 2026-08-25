@@ -1,6 +1,6 @@
 import type { Layer } from '../api/client.js';
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
-import { resolveTextFrame } from '@shared/renderUtils.js';
+import { resolveTextFrame, resolveLayerOpacity } from '@shared/renderUtils.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 
 export const SNAP_PX = 8;
@@ -224,7 +224,7 @@ export function buildVerticalSnapGuides(
   const out = new Set<number>();
   out.add(canvasW / 2);
   for (const L of layers) {
-    if (L.visible === false || L.opacity === 0) continue;
+    if (L.visible === false || resolveLayerOpacity(L) === 0) continue;
     if (!layerContributesSnapGuides(L)) continue;
     const m = computeBoxMetrics(L, canvasW, canvasH, LW, lh);
     if (!m) continue;
@@ -246,7 +246,7 @@ export function buildHorizontalSnapGuides(
   const out = new Set<number>();
   out.add(canvasH / 2);
   for (const L of layers) {
-    if (L.visible === false || L.opacity === 0) continue;
+    if (L.visible === false || resolveLayerOpacity(L) === 0) continue;
     if (!layerContributesSnapGuides(L)) continue;
     const m = computeBoxMetrics(L, canvasW, canvasH, LW, lh);
     if (!m) continue;

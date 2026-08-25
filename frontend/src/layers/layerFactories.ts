@@ -74,7 +74,6 @@ export function createDefaultSpectrumLayer(id = 'default'): Layer {
     spectrumStyle: NEW_PROJECT_DEFAULT_SPECTRUM_STYLE,
     spectrumCommon: getSpectrumStyleCommonDefaults(NEW_PROJECT_DEFAULT_SPECTRUM_STYLE),
     palette: 'neon',
-    opacity: 1,
     blendMode: 'source-over',
     transform: { ...DEFAULT_TRANSFORM },
     visible: true,
@@ -89,7 +88,7 @@ export function isUntouchedDefaultLayerSet(layers: Layer[]): boolean {
 }
 
 export function createLayerByType(type: LayerKind, variant?: EffectName | SpectrumStyle | ThreeDEffectName): Layer {
-  const base = { id: crypto.randomUUID(), opacity: 1, transform: { ...DEFAULT_TRANSFORM }, visible: true };
+  const base = { id: crypto.randomUUID(), transform: { ...DEFAULT_TRANSFORM }, visible: true };
   if (type === 'spectrum') {
     const style = (variant as SpectrumStyle) ?? DEFAULT_SPECTRUM_STYLE;
     return {
@@ -198,7 +197,6 @@ function savedAiEffectParams(effect: SavedAiEffect): Record<string, unknown> {
 export function createSavedAiEffectLayer(effect: SavedAiEffect): Layer {
   return {
     id: crypto.randomUUID(),
-    opacity: 1,
     transform: { ...DEFAULT_TRANSFORM },
     visible: true,
     modules: [makeGeneratorModule('effect')],
@@ -243,7 +241,6 @@ function globalAiEffectParams(effect: GlobalAiEffect): Record<string, unknown> {
 export function createGlobalAiEffectLayer(effect: GlobalAiEffect): Layer {
   return {
     id: crypto.randomUUID(),
-    opacity: 1,
     transform: { ...DEFAULT_TRANSFORM },
     visible: true,
     modules: [makeGeneratorModule('effect')],

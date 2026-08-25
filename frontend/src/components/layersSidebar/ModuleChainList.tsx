@@ -42,18 +42,14 @@ const PROCESSOR_ICONS: Record<LayerProcessorType, ComponentType<{ size?: number 
   warp: Box,
   transform: Move,
   layerMotion: RotateCw,
-  postFx: Sparkles,
-  opacity: Droplet,
 };
 
-const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'layerCrop' | 'imagePulse' | 'layerWarp' | 'layerTransform' | 'layerMotion' | 'layerPostFx' | 'opacity'> = {
+const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'layerCrop' | 'imagePulse' | 'layerWarp' | 'layerTransform' | 'layerMotion'> = {
   crop: 'layerCrop',
   pulse: 'imagePulse',
   warp: 'layerWarp',
   transform: 'layerTransform',
   layerMotion: 'layerMotion',
-  postFx: 'layerPostFx',
-  opacity: 'opacity',
 };
 
 /** Minimum breathing room (px) the add-step menu must keep below the viewport edge to still open
@@ -66,6 +62,8 @@ const MENU_EDGE_MARGIN = 12;
  * frontend-only presentation layer for it, same split `EffectDefinition`/`ThreeDEffectDefinition`
  * already have between shared data and this file's own `PROCESSOR_ICONS`. */
 const BUILTIN_PROCESSOR_ICONS: Record<BuiltinProcessorKind, ComponentType<{ size?: number }>> = {
+  opacity: Droplet,
+  postFx: Sparkles,
   glitch: Waves,
   vhs: Tv2,
   vignette: Aperture,
@@ -485,10 +483,6 @@ function getResetPatch(type: LayerProcessorType): LayerPatch {
       return { pulseIntensity: 0.3 };
     case 'layerMotion':
       return { ...MOTION_DEFAULTS };
-    case 'postFx':
-      return { postFx: { blurPx: 0, brightness: 1, contrast: 1, saturation: 1, hueRotateDeg: 0, grayscale: 0, sepia: 0, invert: 0 } };
-    case 'opacity':
-      return { opacity: 1 };
   }
 }
 
@@ -587,21 +581,6 @@ function StepBody({ inst, activeLayer, onLayerChange, onUploadImage, userRole, o
       );
     case 'layerMotion':
       return <MotionStepBody activeLayer={activeLayer} onLayerChange={onLayerChange} />;
-    case 'postFx':
-      return <PostFxStepBody activeLayer={activeLayer} onLayerChange={onLayerChange} />;
-    case 'opacity':
-      return (
-        <FieldSlider
-          label={'opacity'}
-          min={0}
-          max={1}
-          step={0.05}
-          value={activeLayer.opacity}
-          onChange={v => onLayerChange(activeLayer.id, { opacity: v })}
-          getValueString={v => `${Math.round(v * 100)}%`}
-          defaultValue={1}
-        />
-      );
     case 'plugin': {
       const onChange = (patch: Record<string, unknown>) => onPatchInstance(inst.id, patch);
       // Whether this layer has any real color concept of its own right now (an image/text/shape/
@@ -831,96 +810,6 @@ function MotionStepBody({ activeLayer, onLayerChange }: {
           />
         </>
       )}
-    </>
-  );
-}
-
-function PostFxStepBody({ activeLayer, onLayerChange }: {
-  activeLayer: Layer;
-  onLayerChange: OnLayerChange;
-}) {
-  return (
-    <>
-      <FieldSlider
-        label={'postFxBlur'}
-        min={0}
-        max={64}
-        step={0.5}
-        value={activeLayer.postFx?.blurPx ?? 0}
-        onChange={v => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), blurPx: v } })}
-        getValueString={v => `${v.toFixed(1)}px`}
-        defaultValue={0}
-      />
-      <FieldSlider
-        label={'postFxBrightness'}
-        min={0}
-        max={3}
-        step={0.05}
-        value={activeLayer.postFx?.brightness ?? 1}
-        onChange={v => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), brightness: v } })}
-        getValueString={v => `${(v * 100).toFixed(0)}%`}
-        defaultValue={1}
-      />
-      <FieldSlider
-        label={'postFxContrast'}
-        min={0}
-        max={3}
-        step={0.05}
-        value={activeLayer.postFx?.contrast ?? 1}
-        onChange={v => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), contrast: v } })}
-        getValueString={v => `${(v * 100).toFixed(0)}%`}
-        defaultValue={1}
-      />
-      <FieldSlider
-        label={'postFxSaturation'}
-        min={0}
-        max={3}
-        step={0.05}
-        value={activeLayer.postFx?.saturation ?? 1}
-        onChange={v => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), saturation: v } })}
-        getValueString={v => `${(v * 100).toFixed(0)}%`}
-        defaultValue={1}
-      />
-      <FieldSlider
-        label={'postFxHueRotate'}
-        min={-180}
-        max={180}
-        step={1}
-        value={activeLayer.postFx?.hueRotateDeg ?? 0}
-        onChange={v => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), hueRotateDeg: v } })}
-        getValueString={v => `${v.toFixed(0)}°`}
-        defaultValue={0}
-      />
-      <FieldSlider
-        label={'postFxGrayscale'}
-        min={0}
-        max={1}
-        step={0.01}
-        value={activeLayer.postFx?.grayscale ?? 0}
-        onChange={v => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), grayscale: v } })}
-        getValueString={v => `${(v * 100).toFixed(0)}%`}
-        defaultValue={0}
-      />
-      <FieldSlider
-        label={'postFxSepia'}
-        min={0}
-        max={1}
-        step={0.01}
-        value={activeLayer.postFx?.sepia ?? 0}
-        onChange={v => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), sepia: v } })}
-        getValueString={v => `${(v * 100).toFixed(0)}%`}
-        defaultValue={0}
-      />
-      <FieldSlider
-        label={'postFxInvert'}
-        min={0}
-        max={1}
-        step={0.01}
-        value={activeLayer.postFx?.invert ?? 0}
-        onChange={v => onLayerChange(activeLayer.id, { postFx: { ...(activeLayer.postFx ?? {}), invert: v } })}
-        getValueString={v => `${(v * 100).toFixed(0)}%`}
-        defaultValue={0}
-      />
     </>
   );
 }

@@ -13,6 +13,8 @@
  * edit an already-shipped step, since old data may still be sitting at that version.
  */
 
+import { randomUUID } from 'node:crypto';
+
 type AnyLayer = Record<string, unknown>;
 
 const SHAPE_KEYS = ['shapeStyle', 'shapeGeometry', 'shapeRepeat', 'shapeAudio'] as const;
@@ -128,6 +130,34 @@ function migrateToV4(layerIn: AnyLayer): AnyLayer {
   return layer;
 }
 
+/** v4 → v5: `opacity`/`postFx` fold from fixed processor-chain steps into `'plugin'` kinds
+ * (`BUILTIN_PROCESSOR_REGISTRY`'s `opacity`/`postFx` entries — see `LAYER_PROCESSOR_TYPES`'s doc
+ * comment in `shared/modules/types.ts`). Converts any existing `processors[]` entry of type
+ * 'opacity'/'postFx' into the equivalent plugin instance, pulling its value from the layer's old
+ * flat `opacity`/`postFx` field — the only place that value ever lived pre-v5. A flat value with no
+ * matching chain entry never actually applied (the chain is opt-in, see `resolveProcessorChain.ts`)
+ * — its old value is just dropped along with the now-meaningless field, not synthesized into a new
+ * instance that would start applying it for the first time. */
+function migrateToV5(layerIn: AnyLayer): AnyLayer {
+  const layer: AnyLayer = { ...layerIn };
+  const processors = Array.isArray(layer.processors) ? layer.processors : [];
+  const postFx = (layer.postFx && typeof layer.postFx === 'object') ? layer.postFx as AnyLayer : {};
+  const opacity = typeof layer.opacity === 'number' ? layer.opacity : 1;
+  layer.processors = processors.map((pRaw) => {
+    const p = pRaw as AnyLayer;
+    if (p?.type === 'opacity') {
+      return { id: randomUUID(), type: 'plugin', kind: 'opacity', enabled: p.enabled ?? true, params: { opacity } };
+    }
+    if (p?.type === 'postFx') {
+      return { id: randomUUID(), type: 'plugin', kind: 'postFx', enabled: p.enabled ?? true, params: { ...postFx } };
+    }
+    return p;
+  });
+  delete layer.opacity;
+  delete layer.postFx;
+  return layer;
+}
+
 interface MigrationStep {
   toVersion: number;
   apply: (layer: AnyLayer) => AnyLayer;
@@ -139,6 +169,7 @@ const STEPS: MigrationStep[] = [
   { toVersion: 2, apply: migrateToV2 },
   { toVersion: 3, apply: migrateToV3 },
   { toVersion: 4, apply: migrateToV4 },
+  { toVersion: 5, apply: migrateToV5 },
 ];
 
 export const CURRENT_LAYER_SCHEMA_VERSION = STEPS[STEPS.length - 1]?.toVersion ?? 0;
@@ -159,6 +190,27 @@ export function migrateLayer(layerRaw: unknown): { layer: AnyLayer; changed: boo
   return { layer, changed };
 }
 
+/** Project-level twin of `migrateToV5`'s `postFx` half — `ProjectSettings.processors[]`/`.postFx`
+ * are the exact same shape as a layer's (see `PluginProcessorInstance`'s doc comment), but live at
+ * the top of `settings` rather than per-layer, so there's no per-layer `schemaVersion` to gate this
+ * on. Written idempotently instead (like the pre-schemaVersion migration steps above): a no-op once
+ * no `processors[]` entry has `type: 'postFx'` left to convert. No `opacity` half — `opacity` was
+ * always layer-only, never offered at project scope. */
+function migrateProjectLevelPostFx(settings: AnyLayer): { settings: AnyLayer; changed: boolean } {
+  const processors = Array.isArray(settings.processors) ? settings.processors : [];
+  if (!processors.some((p) => (p as AnyLayer)?.type === 'postFx')) return { settings, changed: false };
+
+  const postFx = (settings.postFx && typeof settings.postFx === 'object') ? settings.postFx as AnyLayer : {};
+  const next = { ...settings };
+  next.processors = processors.map((pRaw) => {
+    const p = pRaw as AnyLayer;
+    if (p?.type !== 'postFx') return p;
+    return { id: randomUUID(), type: 'plugin', kind: 'postFx', enabled: p.enabled ?? true, params: { ...postFx } };
+  });
+  delete next.postFx;
+  return { settings: next, changed: true };
+}
+
 /** Parses `settings` JSON, migrates every layer, and re-serializes only if something changed
  * (so callers can skip a DB write when nothing needed migrating). Malformed JSON / missing
  * `layers` array is returned unchanged — not this function's job to repair structural corruption. */
@@ -176,13 +228,19 @@ export function migrateProjectSettings(settingsRaw: string | null | undefined): 
     return { settings: fallback, changed: false };
   }
 
-  const settings = parsed as { layers: unknown[] };
+  let settings = parsed as AnyLayer & { layers: unknown[] };
   let changed = false;
   settings.layers = settings.layers.map((layer) => {
     const result = migrateLayer(layer);
     if (result.changed) changed = true;
     return result.layer;
   });
+
+  const projectResult = migrateProjectLevelPostFx(settings);
+  if (projectResult.changed) {
+    settings = projectResult.settings as typeof settings;
+    changed = true;
+  }
 
   return { settings: changed ? JSON.stringify(settings) : settingsRaw, changed };
 }

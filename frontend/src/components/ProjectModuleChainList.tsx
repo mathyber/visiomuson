@@ -39,28 +39,20 @@ interface Props {
   layers: Layer[];
 }
 
-// `opacity` is deliberately absent from `availableTypes` below (no per-layer buffer to fade at
-// project scope) and so never actually reachable through this component, but still needs an entry
-// here/in getResetHandler/StepBody to satisfy `Record<LayerProcessorType, ...>`/switch
-// exhaustiveness against the shared, wider union type.
 const PROCESSOR_ICONS: Record<LayerProcessorType, ComponentType<{ size?: number }>> = {
   crop: CropIcon,
   pulse: Zap,
   warp: Box,
   transform: Move,
   layerMotion: RotateCw,
-  postFx: Sparkles,
-  opacity: Droplet,
 };
 
-const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'projectCrop' | 'imagePulse' | 'layerWarp' | 'projectTransform' | 'layerMotion' | 'layerPostFx' | 'opacity'> = {
+const PROCESSOR_LABEL_KEYS: Record<LayerProcessorType, 'projectCrop' | 'imagePulse' | 'layerWarp' | 'projectTransform' | 'layerMotion'> = {
   crop: 'projectCrop',
   pulse: 'imagePulse',
   warp: 'layerWarp',
   transform: 'projectTransform',
   layerMotion: 'layerMotion',
-  postFx: 'layerPostFx',
-  opacity: 'opacity',
 };
 
 /** Same breathing-room rule as the per-layer chain's add menu — see ModuleChainList.tsx. */
@@ -69,6 +61,8 @@ const MENU_EDGE_MARGIN = 12;
 /** Real Lucide icons for the built-in kinds — see ModuleChainList.tsx's matching constant for why
  * this frontend-only map exists instead of an icon field on `builtinRegistry.ts` itself. */
 const BUILTIN_PROCESSOR_ICONS: Record<BuiltinProcessorKind, ComponentType<{ size?: number }>> = {
+  opacity: Droplet,
+  postFx: Sparkles,
   glitch: Waves,
   vhs: Tv2,
   vignette: Aperture,
@@ -189,7 +183,6 @@ export default function ProjectModuleChainList({ transform, onTransformChange, p
   // ModuleChainList.tsx's matching comment.
   const visibleInstances = allInstances.filter(inst => inst.type === 'plugin' || inst.enabled);
   const availableTypes = (LAYER_PROCESSOR_TYPES as readonly LayerProcessorType[])
-    .filter(type => type !== 'opacity')
     .filter(type => !visibleInstances.some(inst => inst.type === type));
 
   const setStepEnabled = (type: LayerProcessorType, enabled: boolean, moveToEnd: boolean) => {
@@ -458,10 +451,6 @@ function getResetHandler(
       return () => onProcessingChange({ pulseIntensity: 0.3 });
     case 'layerMotion':
       return () => onProcessingChange({ ...MOTION_DEFAULTS });
-    case 'postFx':
-      return () => onProcessingChange({ postFx: { blurPx: 0, brightness: 1, contrast: 1, saturation: 1, hueRotateDeg: 0, grayscale: 0, sepia: 0, invert: 0 } });
-    case 'opacity':
-      return () => {}; // unreachable — excluded from availableTypes, see PROCESSOR_ICONS comment
   }
 }
 
@@ -558,10 +547,6 @@ function StepBody({ inst, transform, onTransformChange, processing, onProcessing
       );
     case 'layerMotion':
       return <MotionStepBody processing={processing} onProcessingChange={onProcessingChange} />;
-    case 'postFx':
-      return <PostFxStepBody processing={processing} onProcessingChange={onProcessingChange} />;
-    case 'opacity':
-      return null; // unreachable — excluded from availableTypes, see PROCESSOR_ICONS comment
     case 'plugin': {
       const onChange = (patch: Record<string, unknown>) => onPatchInstance(inst.id, patch);
       if (inst.kind === 'aiCustom') {
@@ -785,96 +770,6 @@ function MotionStepBody({ processing, onProcessingChange }: {
           />
         </>
       )}
-    </>
-  );
-}
-
-function PostFxStepBody({ processing, onProcessingChange }: {
-  processing: ProcessorChainFields;
-  onProcessingChange: OnProcessingChange;
-}) {
-  return (
-    <>
-      <FieldSlider
-        label={'postFxBlur'}
-        min={0}
-        max={64}
-        step={0.5}
-        value={processing.postFx?.blurPx ?? 0}
-        onChange={v => onProcessingChange({ postFx: { ...(processing.postFx ?? {}), blurPx: v } })}
-        getValueString={v => `${v.toFixed(1)}px`}
-        defaultValue={0}
-      />
-      <FieldSlider
-        label={'postFxBrightness'}
-        min={0}
-        max={3}
-        step={0.05}
-        value={processing.postFx?.brightness ?? 1}
-        onChange={v => onProcessingChange({ postFx: { ...(processing.postFx ?? {}), brightness: v } })}
-        getValueString={v => `${(v * 100).toFixed(0)}%`}
-        defaultValue={1}
-      />
-      <FieldSlider
-        label={'postFxContrast'}
-        min={0}
-        max={3}
-        step={0.05}
-        value={processing.postFx?.contrast ?? 1}
-        onChange={v => onProcessingChange({ postFx: { ...(processing.postFx ?? {}), contrast: v } })}
-        getValueString={v => `${(v * 100).toFixed(0)}%`}
-        defaultValue={1}
-      />
-      <FieldSlider
-        label={'postFxSaturation'}
-        min={0}
-        max={3}
-        step={0.05}
-        value={processing.postFx?.saturation ?? 1}
-        onChange={v => onProcessingChange({ postFx: { ...(processing.postFx ?? {}), saturation: v } })}
-        getValueString={v => `${(v * 100).toFixed(0)}%`}
-        defaultValue={1}
-      />
-      <FieldSlider
-        label={'postFxHueRotate'}
-        min={-180}
-        max={180}
-        step={1}
-        value={processing.postFx?.hueRotateDeg ?? 0}
-        onChange={v => onProcessingChange({ postFx: { ...(processing.postFx ?? {}), hueRotateDeg: v } })}
-        getValueString={v => `${v.toFixed(0)}°`}
-        defaultValue={0}
-      />
-      <FieldSlider
-        label={'postFxGrayscale'}
-        min={0}
-        max={1}
-        step={0.01}
-        value={processing.postFx?.grayscale ?? 0}
-        onChange={v => onProcessingChange({ postFx: { ...(processing.postFx ?? {}), grayscale: v } })}
-        getValueString={v => `${(v * 100).toFixed(0)}%`}
-        defaultValue={0}
-      />
-      <FieldSlider
-        label={'postFxSepia'}
-        min={0}
-        max={1}
-        step={0.01}
-        value={processing.postFx?.sepia ?? 0}
-        onChange={v => onProcessingChange({ postFx: { ...(processing.postFx ?? {}), sepia: v } })}
-        getValueString={v => `${(v * 100).toFixed(0)}%`}
-        defaultValue={0}
-      />
-      <FieldSlider
-        label={'postFxInvert'}
-        min={0}
-        max={1}
-        step={0.01}
-        value={processing.postFx?.invert ?? 0}
-        onChange={v => onProcessingChange({ postFx: { ...(processing.postFx ?? {}), invert: v } })}
-        getValueString={v => `${(v * 100).toFixed(0)}%`}
-        defaultValue={0}
-      />
     </>
   );
 }

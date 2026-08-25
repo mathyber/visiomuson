@@ -10,6 +10,7 @@ import type { ThreeDEffectPreviewData } from '../threeDPreviewData.js';
 import LayerCommonSections from './LayerCommonSections.js';
 import LayerRealThumbnail from './LayerRealThumbnail.js';
 import { getLayerDisplayName, getLayerTypeLabel } from './layerPresentation.js';
+import { resolveLayerOpacity, resolveLayerPostFx } from '@shared/renderUtils.js';
 import {
   effectUsesSpectrum,
   getEffectDefaults,
@@ -167,8 +168,9 @@ function imageSummary(layer: Layer, t: Translate): string {
 }
 
 function postFxSummary(layer: Layer): string {
-  const blur = layer.postFx?.blurPx ?? 0;
-  const brightness = layer.postFx?.brightness ?? 1;
+  const postFx = resolveLayerPostFx(layer);
+  const blur = postFx?.blurPx ?? 0;
+  const brightness = postFx?.brightness ?? 1;
   const parts = [
     blur > 0.001 ? `blur ${fmtNumber(blur)}` : null,
     Math.abs(brightness - 1) > 0.001 ? `bright ${fmtNumber(brightness)}` : null,
@@ -185,7 +187,7 @@ function audioSummary(layer: Layer, globalSensitivity: number, globalSmoothing: 
 
 function commonLayerSummary(layer: Layer, globalSensitivity: number, globalSmoothing: number): string[] {
   return [
-    `${Math.round((layer.opacity ?? 1) * 100)}%`,
+    `${Math.round(resolveLayerOpacity(layer) * 100)}%`,
     `blend ${layer.blendMode ?? 'source-over'}`,
     postFxSummary(layer),
     audioSummary(layer, globalSensitivity, globalSmoothing),

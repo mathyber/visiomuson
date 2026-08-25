@@ -1,5 +1,7 @@
 import { ProcessorModule } from '../types.js';
 import type { ParamSchema, L10n } from '../../effects/definitions.js';
+import { OpacityProcessor } from './OpacityProcessor.js';
+import { PostFxProcessor } from './PostFxProcessor.js';
 import { GlitchProcessor } from './GlitchProcessor.js';
 import { VhsProcessor } from './VhsProcessor.js';
 import { VignetteProcessor } from './VignetteProcessor.js';
@@ -62,6 +64,92 @@ function intensityParam(defaultValue: number): ParamSchema {
  * picker read from this registry generically; neither needs touching for a new addition.
  */
 export const BUILTIN_PROCESSOR_REGISTRY = reg({
+  opacity: {
+    label: { en: 'Opacity', ru: 'Непрозрачность' },
+    params: {
+      opacity: {
+        type: 'number',
+        label: { en: 'Opacity', ru: 'Непрозрачность' },
+        default: 1,
+        min: 0,
+        max: 1,
+        step: 0.05,
+      },
+    },
+    ctor: OpacityProcessor,
+    usesPalette: false,
+  },
+  postFx: {
+    label: { en: 'Post FX', ru: 'Пост-эффекты' },
+    params: {
+      blurPx: {
+        type: 'number',
+        label: { en: 'Blur', ru: 'Размытие' },
+        default: 0,
+        min: 0,
+        max: 64,
+        step: 0.5,
+      },
+      brightness: {
+        type: 'number',
+        label: { en: 'Brightness', ru: 'Яркость' },
+        default: 1,
+        min: 0,
+        max: 3,
+        step: 0.05,
+      },
+      contrast: {
+        type: 'number',
+        label: { en: 'Contrast', ru: 'Контраст' },
+        default: 1,
+        min: 0,
+        max: 3,
+        step: 0.05,
+      },
+      saturation: {
+        type: 'number',
+        label: { en: 'Saturation', ru: 'Насыщенность' },
+        default: 1,
+        min: 0,
+        max: 3,
+        step: 0.05,
+      },
+      hueRotateDeg: {
+        type: 'number',
+        label: { en: 'Hue Rotate', ru: 'Поворот тона' },
+        default: 0,
+        min: -180,
+        max: 180,
+        step: 1,
+      },
+      grayscale: {
+        type: 'number',
+        label: { en: 'Grayscale', ru: 'Ч/Б' },
+        default: 0,
+        min: 0,
+        max: 1,
+        step: 0.01,
+      },
+      sepia: {
+        type: 'number',
+        label: { en: 'Sepia', ru: 'Сепия' },
+        default: 0,
+        min: 0,
+        max: 1,
+        step: 0.01,
+      },
+      invert: {
+        type: 'number',
+        label: { en: 'Invert', ru: 'Инверсия' },
+        default: 0,
+        min: 0,
+        max: 1,
+        step: 0.01,
+      },
+    },
+    ctor: PostFxProcessor,
+    usesPalette: false,
+  },
   glitch: {
     label: { en: 'Glitch', ru: 'Глитч' },
     params: {

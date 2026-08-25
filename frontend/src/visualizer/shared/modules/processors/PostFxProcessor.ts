@@ -12,6 +12,12 @@ import type { AudioData } from '../../audioData.js';
  * the finished chain onto the working canvas" step every layer goes through (phase 6) — no longer
  * this processor's job specifically.
  *
+ * A `BUILTIN_PROCESSOR_REGISTRY` 'plugin' kind now (folded out of the fixed post-stack — see
+ * `LAYER_PROCESSOR_TYPES`'s doc comment in `../types.ts`), so `params` arrives flat (`blurPx`/
+ * `brightness`/... directly, from `PluginProcessorInstance.params`) rather than nested under a
+ * `postFx` key the way the old fixed-step call sites passed it — reshaped into `LayerPostFxData`'s
+ * nested shape below since `buildLayerPostFxFilter`/`getLayerPostFxBlurPx` still take that shape.
+ *
  * Blur needs extra care: `ctx.filter = 'blur()'` treats everything outside the drawn image as
  * transparent, so blurring `input` directly at its own size fades its edges toward transparent
  * (looks like a vignette). Fixed with the standard canvas-2D edge-extend trick: draw `input` into
@@ -37,7 +43,7 @@ export class PostFxProcessor extends ProcessorModule {
     _timeSec: number,
     params?: ResolvedModuleParams,
   ): void {
-    const postFx = (params?.postFx as LayerPostFxData['postFx'] | undefined) ?? undefined;
+    const postFx = params as unknown as LayerPostFxData['postFx'] | undefined;
     const filter = buildLayerPostFxFilter({ postFx });
     if (!filter) {
       output.drawImage(input, 0, 0);

@@ -54,32 +54,49 @@ source back to fill the real canvas. See `LiquidBlobEffect.ensureField`, `FireEf
 fit/fraction-based (no hardcoded px constants) and also aren't wrapped; 3D effects (`threeDEffects/`)
 are a separate Three.js world-space problem this 2D ctx transform can't reach.
 
-### Case B — a new processor step (crop/pulse/warp/transform/layerMotion/postFx/opacity are the fixed v1 set)
+### Case B — a new *fixed* processor step (crop/pulse/warp/transform/layerMotion are the v1 set)
 
-Processors are dispatched via a fixed switch (`LAYER_PROCESSOR_TYPES`), not a generic registry
-loop — adding an 8th one is a real multi-file change, not a doc exercise. `opacity` is layer-only —
-excluded from the project-level chain (`ProjectModuleChainList.tsx`), since there's no per-layer
-buffer to fade at that scope (`blendMode` stayed a true Case D field for the same shared-canvas
-reason — see that case below):
+Only for a step that genuinely needs to be a **singleton with cross-step coupling** — today that
+means only Crop/Transform/Pulse, which share a mutable pulse-pivot tracked across the switch in
+`runProcessorStep` (crop/transform write it, pulse reads it — see that function's own comments).
+Everything else that's self-contained (single/flat params, no shared state with a sibling step)
+should be a `'plugin'` kind instead (below), even if it's expected to be used at most once per
+layer — `opacity`/`postFx` used to be fixed steps here too and were folded into plugin kinds for
+exactly this reason (see `LAYER_PROCESSOR_TYPES`'s doc comment in `shared/modules/types.ts`).
+
+Fixed steps are dispatched via a fixed switch (`LAYER_PROCESSOR_TYPES`), not a generic registry
+loop — adding one is a real multi-file change, not a doc exercise:
 
 ```text
-[ ] frontend/src/api/client.ts                              - add to LAYER_PROCESSOR_TYPES
+[ ] frontend/src/visualizer/shared/modules/types.ts          - add to LAYER_PROCESSOR_TYPES
 [ ] frontend/src/visualizer/shared/modules/processors/       - new ProcessorModule implementation
 [ ] frontend/src/visualizer/shared/modules/resolveProcessorChain.ts - default order/enabled
 [ ] VisualizerEngine.ts + OfflineRenderWorker.ts             - add the case to runProcessorStep
+    (per-layer loop, project-level loop, and VisualizerEngine.ts's thumbnail loop — 3 call sites,
+    not 2, if the step is layer-only or project also needs it)
 [ ] frontend/src/components/layersSidebar/ModuleChainList.tsx - new chain-item body
 [ ] frontend/src/components/ProjectModuleChainList.tsx       - new chain-item body, unless the
-    field genuinely has no project-wide meaning (like opacity — still needs a dead-but-type-safe
+    field genuinely has no project-wide meaning (like opacity) — still needs a dead-but-type-safe
     entry/case there to satisfy `Record<LayerProcessorType, ...>`/switch exhaustiveness, since it
-    shares the same union type; excluded from that component's `availableTypes` instead)
+    shares the same union type; excluded from that component's `availableTypes` instead
 [ ] frontend/src/i18n/index.tsx                              - EN + RU labels
 [ ] backend/src/db/layerMigrations.ts                        - if splitting/renaming an EXISTING
     type (like the transform/motion split did), OR if the new type gates a field that was already
-    always-applied outside the chain before (like opacity moving out of the fixed composite step —
-    every already-persisted layer needs the new type appended so it keeps applying). A genuinely
-    new type/field with no prior always-on behavior needs no migration: untouched layers have no
-    `processors[]` yet and pick up new defaults for free.
+    always-applied outside the chain before. A genuinely new type/field with no prior always-on
+    behavior needs no migration: untouched layers have no `processors[]` yet and pick up new
+    defaults for free.
 ```
+
+### Case B2 — a new built-in `'plugin'` processor kind (opacity/postFx/glitch/vhs/... — the common case)
+
+The default choice for a new processor unless it needs Case B's cross-step coupling. One new
+`ProcessorModule` file (mirror `GlitchProcessor.ts`'s or `OpacityProcessor.ts`'s shape — reads its
+params flat off `PluginProcessorInstance.params`, not a nested `Layer` field) plus one entry in
+`processors/builtinRegistry.ts`'s `BUILTIN_PROCESSOR_REGISTRY`. Both engines' dispatch (the single
+generic `case 'plugin'`) and the "Прочее…" picker read the registry generically — no per-kind
+changes needed there, no i18n keys either (`BUILTIN_PROCESSOR_REGISTRY` entries carry their own
+inline `{en, ru}` labels). Available at both layer and project scope automatically, since
+`PluginProcessorInstance`'s shape (and the registry) aren't scope-specific.
 
 ### Case C — a new generator type (an 8th one, alongside effect/spectrum/shape/text/image/subtitles/3d)
 
@@ -98,8 +115,8 @@ already on — a buffer-in/buffer-out chain step can't see that, see Case B; `La
 itself: `applyManualLayerTransform` in `shared/renderUtils.ts`, via `TransformProcessor` in the
 main chain — see Case B's Transform/Motion note; the combined `applyLayerTransform` is only for
 the simplified thumbnail paths now). `opacity` used to live here too but moved into the processor
-chain (Case B) — it only scales this layer's own buffer, no shared-canvas dependency like
-blendMode's, so it could become a normal reorderable/bypassable step.
+chain as a `'plugin'` kind (Case B2) — it only scales this layer's own buffer, no shared-canvas
+dependency like blendMode's, so it could become a normal reorderable/bypassable step.
 
 ## Architecture overview
 
@@ -153,15 +170,15 @@ which the backend has no reason to load even hypothetically (unlike the 2D path 
 
 ## Adding a processor module
 
-See Case B above for the file checklist. Unlike 3D/effect/spectrum, processors aren't picked up
-automatically by a registry — `LAYER_PROCESSOR_TYPES` is a fixed 6-item tuple
-(`crop`/`pulse`/`warp`/`transform`/`layerMotion`/`postFx`) and both render engines dispatch to them via an
-explicit `switch` in `runProcessorStep`, not a generic lookup. A `ProcessorModule` implementation
-(`frontend/src/visualizer/shared/modules/processors/*.ts`) is buffer-in/buffer-out:
-`process(input: CanvasImageSource, output: Ctx2D, width, height, data, timeSec, params?)` — a
-no-op implementation just draws `input` into `output` unchanged. `resolveProcessorChain.ts`
-decides the order/defaults; `ModuleChainList.tsx` is the reorder/bypass UI, reusing each step's
-existing detail-control component rather than a generic schema panel.
+See Case B/B2 above for the file checklist — B2 (a `'plugin'` kind via `builtinRegistry.ts`) is the
+default choice; Case B's fixed switch is now a 5-item tuple (`crop`/`pulse`/`warp`/`transform`/
+`layerMotion`), reserved for the Crop/Transform/Pulse pivot-coupling case. A `ProcessorModule`
+implementation (`frontend/src/visualizer/shared/modules/processors/*.ts`) is buffer-in/buffer-out
+either way: `process(input: CanvasImageSource, output: Ctx2D, width, height, data, timeSec,
+params?)` — a no-op implementation just draws `input` into `output` unchanged. `resolveProcessorChain.ts`
+decides the order/defaults; `ModuleChainList.tsx` is the reorder/bypass UI — a fixed step reuses its
+own hand-written detail-control component, a `'plugin'` instance renders `SchemaParamsPanel`
+generically off the registry's `params: ParamSchema`.
 
 ## Module-chain migration — v1 scope boundaries
 

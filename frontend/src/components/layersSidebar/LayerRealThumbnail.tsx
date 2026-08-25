@@ -39,6 +39,8 @@ import {
   drawWarpedCanvas,
   isImageClipMaskActive,
   isLayerWarpActive,
+  resolveLayerOpacity,
+  resolveLayerPostFx,
 } from '@shared/renderUtils.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 
@@ -305,8 +307,8 @@ function StaticLayerThumbnail({ layer }: { layer: Layer }) {
       }
 
       ctx.save();
-      ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity ?? 1));
-      ctx.filter = buildLayerPostFxFilter(layer) ?? 'none';
+      ctx.globalAlpha = Math.max(0, Math.min(1, resolveLayerOpacity(layer)));
+      ctx.filter = buildLayerPostFxFilter({ postFx: resolveLayerPostFx(layer) }) ?? 'none';
       ctx.drawImage(layerCanvas, 0, 0);
       ctx.filter = 'none';
       ctx.restore();

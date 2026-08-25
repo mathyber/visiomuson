@@ -61,8 +61,9 @@ import {
   scaleAudioData,
   generatorResScale,
   applyGeneratorContentScale,
+  resolveLayerOpacity,
 } from '@shared/renderUtils.js';
-import { warpProcessor, postFxProcessor, layerMotionProcessor, transformProcessor, pulseProcessor, cropProcessor, opacityProcessor } from '@shared/modules/processors/index.js';
+import { warpProcessor, layerMotionProcessor, transformProcessor, pulseProcessor, cropProcessor } from '@shared/modules/processors/index.js';
 import { resolveProcessorChain } from '@shared/modules/resolveProcessorChain.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 import type { Ctx2D } from '@shared/canvas.js';
@@ -561,7 +562,7 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
   // shows, instead of a hardcoded default.
   const projectColorsFallback = collectOrderedUniqueLayerColors(layers);
   for (const layer of layers) {
-    if (layer.visible === false || layer.opacity === 0) continue;
+    if (layer.visible === false || resolveLayerOpacity(layer) === 0) continue;
     if (timelineMode && !isLayerActiveAtTime(layer, currentTimeSec)) continue;
 
     let layerData = globalData;
@@ -754,12 +755,6 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
         case 'layerMotion':
           runStep((input, output) => layerMotionProcessor.process(input, output, layerLW, layerLh, layerData, currentTimeSec, { layer }));
           break;
-        case 'postFx':
-          runStep((input, output) => postFxProcessor.process(input, output, layerLW, layerLh, layerData, currentTimeSec, { postFx: layer.postFx }));
-          break;
-        case 'opacity':
-          runStep((input, output) => opacityProcessor.process(input, output, layerLW, layerLh, layerData, currentTimeSec, { opacity: layer.opacity }));
-          break;
         case 'plugin': {
           // Image/text/shape/subtitles layers have no palette concept of their own
           // (resolveLayerPaletteColors returns [] for them) — fall back to the project-wide color
@@ -850,9 +845,6 @@ function renderScene(data: AudioData, currentTimeSec: number): void {
           break;
         case 'layerMotion':
           runGlobalStep((input, output) => layerMotionProcessor.process(input, output, LW, lh, globalData, currentTimeSec, { layer: globalProcessing }));
-          break;
-        case 'postFx':
-          runGlobalStep((input, output) => postFxProcessor.process(input, output, LW, lh, globalData, currentTimeSec, { postFx: globalProcessing.postFx }));
           break;
         case 'plugin': {
           const instance = resolvePluginProcessorInstance(pluginProcessorCache, PROJECT_PLUGIN_SCOPE, inst.kind, inst.id);
@@ -1124,7 +1116,7 @@ function prerollRealRenderFrameCount(startFrame: number, accuratePreroll: boolea
   const TRAIL_SETTLE_FRAMES = 4;
   let maxSmoothing = Math.max(0, Math.min(0.99, globalSmoothing));
   for (const layer of layers) {
-    if (layer.visible === false || layer.opacity === 0) continue;
+    if (layer.visible === false || resolveLayerOpacity(layer) === 0) continue;
     if (typeof layer.layerSmoothing === 'number') {
       maxSmoothing = Math.max(maxSmoothing, Math.min(0.99, layer.layerSmoothing));
     }

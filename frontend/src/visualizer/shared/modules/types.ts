@@ -141,23 +141,24 @@ export type ModuleDefinition =
   | (ModuleDefinitionCommon & { kind: 'scene'; ctor: unknown });
 
 /**
- * The 7 steps of the fixed post-stack, in their classic default order — migration phase 6b
+ * The 5 steps of the fixed post-stack, in their classic default order — migration phase 6b
  * (`transform`/`layerMotion` were originally one fused `layerMotion` step, later split).
  * Defined here (not in `api/client.ts`) so `resolveProcessorChain.ts` and the rest of `shared/`
  * can reference it without importing the frontend-only `Layer` type; `client.ts` re-exports it.
  *
- * `opacity` is layer-only — excluded from the project-level chain (`ProjectModuleChainList.tsx`)
- * since there's no per-layer buffer to fade at that scope. Unlike `blendMode` (still a fixed step
- * outside this chain — see `PostFxProcessor.ts`'s doc comment for why), opacity only scales this
- * layer's own buffer, so it can be a normal reorderable/bypassable step like the rest.
+ * `opacity` and `postFx` used to live here too but were folded into `'plugin'` kinds
+ * (`BUILTIN_PROCESSOR_REGISTRY`'s `opacity`/`postFx` entries, `processors/builtinRegistry.ts`) —
+ * both were already self-contained single/flat-object params with no cross-step coupling (unlike
+ * crop/transform/pulse's shared pulse-pivot tracking), so there was nothing singleton-shaped about
+ * them worth keeping a dedicated fixed slot for.
  *
- * `'plugin'` is a genuinely different 8th case, not a fixed named step — see
+ * `'plugin'` is a genuinely different case, not a fixed named step — see
  * `PluginProcessorInstance` below.
  */
-export const LAYER_PROCESSOR_TYPES = ['crop', 'pulse', 'warp', 'transform', 'layerMotion', 'postFx', 'opacity'] as const;
+export const LAYER_PROCESSOR_TYPES = ['crop', 'pulse', 'warp', 'transform', 'layerMotion'] as const;
 export type LayerProcessorType = typeof LAYER_PROCESSOR_TYPES[number];
 
-/** One of the 7 fixed structural steps — singleton (`id` is always just `type` again), configured
+/** One of the 5 fixed structural steps — singleton (`id` is always just `type` again), configured
  * via flat scalar fields on `Layer`/`ProcessorChainFields` (cropLeft, warp, pulseIntensity, ...),
  * unchanged since the module-chain migration. */
 export interface FixedProcessorInstance {
@@ -170,9 +171,9 @@ export interface FixedProcessorInstance {
  * A repeatable "plugin" processor slot — the post-processing counterpart of `LAYER_GENERATOR_TYPES`
  * being fixed while individual generator *implementations* (effect names, 3D scene names) are an
  * open-ended registry. A layer/project can hold any number of these, each a fully independent
- * instance with its own `id` and self-contained `params` (unlike the 7 fixed steps above, which
+ * instance with its own `id` and self-contained `params` (unlike the 5 fixed steps above, which
  * read shared flat `Layer` fields). `kind` is either a real hand-written processor from
- * `processors/builtinRegistry.ts` (e.g. 'glitch', 'vhs', 'vignette') or the reserved value
+ * `processors/builtinRegistry.ts` (e.g. 'glitch', 'vhs', 'vignette', 'opacity', 'postFx') or the reserved value
  * `'aiCustom'` (an LLM-generated `process()` — see `processors/AiCustomProcessor.ts` — whose
  * "implementation" is `params.source` itself, not a registry `ctor`). Both the per-layer
  * (`Layer.processors[]`) and project-level (`ProjectSettings.processors[]`) chains use the exact
