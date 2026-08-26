@@ -2,8 +2,9 @@ import { useNavigate } from 'react-router-dom';
 import { useT } from '../i18n/index.js';
 import type { Layer } from '../api/client.js';
 import AiEffectPromptSection from '../components/layersSidebar/AiEffectPromptSection.js';
-import { EffectParamsSection, EffectSpectrumCommonSection } from '../components/layersSidebar/LayerDynamicSections.js';
+import { EffectFontSection, EffectParamsSection, EffectSpectrumCommonSection } from '../components/layersSidebar/LayerDynamicSections.js';
 import { aiSourceUsesSpectrum } from '@shared/effects/aiSandbox/hostAudioBridge.js';
+import { aiSourceUsesFont } from '@shared/effects/aiSandbox/hostCtxBridge.js';
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
 
 interface Props {
@@ -48,7 +49,9 @@ export default function QuickEffectSections({
     );
   }
 
-  const showSpectrumSection = aiSourceUsesSpectrum(typeof layer.effectParams?.aiSource === 'string' ? layer.effectParams.aiSource : '');
+  const aiSource = typeof layer.effectParams?.aiSource === 'string' ? layer.effectParams.aiSource : '';
+  const showSpectrumSection = aiSourceUsesSpectrum(aiSource);
+  const showFontSection = aiSourceUsesFont(aiSource);
 
   return (
     <>
@@ -67,6 +70,12 @@ export default function QuickEffectSections({
           layer={layer}
           onChange={(params) => onLayerChange(layer.id, { effectSpectrumCommon: params })}
           defaultOpen={false}
+        />
+      )}
+      {showFontSection && (
+        <EffectFontSection
+          layer={layer}
+          onChange={(font) => onLayerChange(layer.id, { effectParams: { ...layer.effectParams, aiFont: font } })}
         />
       )}
       <EffectParamsSection
