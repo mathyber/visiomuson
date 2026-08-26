@@ -143,14 +143,10 @@ runtime (the user's actual current choice, which can differ from what you sugges
 is never a reason to add a color/palette param (still forbidden — see the "which colors/palette to
 use" rule further below, under "params" restrictions).
 
-Give "palette" as either:
-  - the name of whichever of these six built-in palettes best matches this effect's mood: "neon",
-    "ocean", "fire", "forest", "synthwave", "mono" — pick the closest fit even for a fairly neutral
-    effect; there is always a reasonable choice among these six
-  - or an array of 2 to 8 CSS hex color strings (e.g. ["#ff4500", "#ffcc00", "#331100"]) when none
-    of the six fit the effect well and it deserves a bespoke scheme — prefer this whenever the
-    prompt itself implies specific colors or a mood the six named palettes don't capture well
-Do not omit "palette" and do not set it to null — every effect gets a real value here.
+Give "palette" as an array of 2 to 8 CSS hex color strings (e.g. ["#ff4500", "#ffcc00", "#331100"])
+— invent a scheme specific to this effect's own mood and prompt, not a generic go-to combination
+you reach for regardless of what was actually asked. Do not omit "palette" and do not set it to
+null — every effect gets a real value here.
 
 Use type "text" for any actual text CONTENT the effect draws with fillText/strokeText that the
 user would plausibly want to change without regenerating — a label, a name, a short message, a
@@ -389,11 +385,9 @@ argument rule above for when that's actually the case. If it isn't (the transfor
 geometric/compositional — crop, shift, mirror, echo, zoom, rotate, and similar — and "code" adds no
 new color of its own), set "palette" to null and do not invent one just to have something to put
 here; a null "palette" on a step that adds no color is the expected, correct answer, not a missing
-one. When a color genuinely is part of the request, give "palette" as either:
-  - the name of whichever of these six built-in palettes best matches the requested look: "neon",
-    "ocean", "fire", "forest", "synthwave", "mono"
-  - or an array of 2 to 8 CSS hex color strings (e.g. ["#ff4500", "#ffcc00", "#331100"]) when none
-    of the six fit well and it deserves a bespoke scheme
+one. When a color genuinely is part of the request, give "palette" as an array of 2 to 8 CSS hex
+color strings (e.g. ["#ff4500", "#ffcc00", "#331100"]) — a bespoke scheme specific to what this step
+introduces, not a generic go-to combination you reach for regardless of what was actually asked.
 
 Only propose a parameter for something specific to THIS step's own processing logic that has no
 other place to live — e.g. an intensity/strength knob, an offset amount, an on/off toggle for a

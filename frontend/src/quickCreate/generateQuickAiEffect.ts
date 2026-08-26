@@ -38,7 +38,8 @@ function missingRequiredParams(schema: ParamSchema, requiredParams: QuickRequire
  * declares the params the form's structured fields (cover image, artist/track name) need to land
  * on. The model is told the exact keys to use up front; if it forgets one anyway, this issues
  * exactly one corrective `/refine` call and accepts whatever comes back either way (best-effort,
- * v1 scope — see CLAUDE.md-adjacent QuickCreatePanel.tsx for how the result is used afterward).
+ * v1 scope — see CLAUDE.md-adjacent pages/app/QuickCreateTab.tsx for how the result is used
+ * afterward).
  */
 export async function generateQuickAiEffect(
   wish: string,

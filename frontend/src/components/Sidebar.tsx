@@ -6,7 +6,8 @@ import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
 import { useToast } from './Toast.js';
 import Loader from './Loader.js';
-import { ASPECT_RATIOS, parseRatio, type AspectRatio } from './CanvasArea.js';
+import type { AspectRatio } from './CanvasArea.js';
+import AspectRatioField from './AspectRatioField.js';
 import type { ExportResolution, RecordFps, RecordQuality } from '../render/exportOptions.js';
 import ExportPanel from './ExportPanel.js';
 import LabeledToggle from './LabeledToggle.js';
@@ -265,6 +266,19 @@ interface Props {
   /** For the project-level 'aiCustom' processor step's `type: "image"` params — same handler as
    * LayersSidebar's `onUploadAiEffectImage`. */
   onUploadAiEffectImage?: (file: File) => Promise<string>;
+  /** Quick Create (App.tsx's quickMode, see quickCreate/QuickEffectSections.tsx): rendered right
+   * after the "Source" section, before AudioSidebarSection — the single layer's own AI prompt/
+   * spectrum/param controls, merged into this one sidebar instead of a separate right panel. Omit
+   * for the normal editor. */
+  extraSections?: React.ReactNode;
+  /** Quick Create (App.tsx's quickMode) — hides the "Timeline mode" toggle, which reorders/splits
+   * *multiple* layers along the timeline and has no meaning for a project locked to a single
+   * fixed effect layer. */
+  hideTimelineMode?: boolean;
+  /** Quick Create (App.tsx's quickMode) — starts the Audio (sensitivity/smoothing) and Crossing
+   * Detector sections collapsed: still one click away, just not competing for attention with the
+   * "throw it together fast" flow's actually-essential controls. */
+  collapseAudioSectionsByDefault?: boolean;
 }
 
 function Sidebar({
@@ -295,6 +309,9 @@ function Sidebar({
   onProjectLayerColorAdd,
   onProjectPalettePresetSelect,
   onUploadAiEffectImage,
+  extraSections,
+  hideTimelineMode = false,
+  collapseAudioSectionsByDefault = false,
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const recentAudioTitleId = useId();
@@ -303,25 +320,6 @@ function Sidebar({
   const [fileLibraryPopoverOpen, setFileLibraryPopoverOpen] = useState(false);
   const { t } = useT();
   const { showToast } = useToast();
-  const splitAr = (ar: string): [number, number] => {
-    const parsed = parseRatio(ar);
-    return parsed ?? [16, 9];
-  };
-
-  const [arW, setArW] = useState(() => splitAr(aspectRatio)[0]);
-  const [arH, setArH] = useState(() => splitAr(aspectRatio)[1]);
-
-  // Sync fields when parent changes (preset button click)
-  useEffect(() => {
-    const [w, h] = splitAr(aspectRatio);
-    setArW(w);
-    setArH(h);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aspectRatio]);
-
-  const handleArField = (w: number, h: number) => {
-    if (w > 0 && h > 0) onAspectRatioChange(`${w}:${h}`);
-  };
 
   const isFileLoaded = sourceType === 'file';
   const isDisplayActive = sourceType === 'display';
@@ -486,6 +484,8 @@ function Sidebar({
           />
         </SidebarSection>
 
+        {extraSections}
+
         {/* Audio */}
         <AudioSidebarSection
           sensitivity={sensitivity}
@@ -496,17 +496,22 @@ function Sidebar({
           onSensitivityChange={onSensitivityChange}
           onSmoothingChange={onSmoothingChange}
           onCrossingDetectorsChange={onCrossingDetectorsChange}
+          defaultOpen={collapseAudioSectionsByDefault ? false : undefined}
         />
 
         {/* ── Project settings ── */}
         <SidebarSection title={t('sectionProject')}>
-          <LabeledToggle
-            label={t('timelineMode')}
-            checked={timelineMode}
-            onChange={onTimelineModeChange}
-            disabled={projectLocked || sourceType !== 'file'}
-            hint={sourceType !== 'file' ? t('timelineModeHint') : undefined}
-          />
+          {/* Timeline mode reorders/splits multiple layers along the timeline — meaningless with
+              Quick Create's single fixed layer, so hidden there (App.tsx's quickMode). */}
+          {!hideTimelineMode && (
+            <LabeledToggle
+              label={t('timelineMode')}
+              checked={timelineMode}
+              onChange={onTimelineModeChange}
+              disabled={projectLocked || sourceType !== 'file'}
+              hint={sourceType !== 'file' ? t('timelineModeHint') : undefined}
+            />
+          )}
 
           <ProjectLayerColorsSection
             layers={layers}
@@ -524,48 +529,7 @@ function Sidebar({
           />
 
           <SliderRow label={t('aspectRatio')}>
-            <>
-              <div className="btn-group">
-                <div className="ar-fields">
-                  <input
-                    className="ar-input"
-                    type="number"
-                    min="1"
-                    value={arW}
-                    disabled={projectLocked}
-                    onChange={(e) => {
-                      const v = Math.max(1, parseInt(e.target.value) || 1);
-                      setArW(v);
-                      handleArField(v, arH);
-                    }}
-                  />
-                  <span className="ar-sep">:</span>
-                  <input
-                    className="ar-input"
-                    type="number"
-                    min="1"
-                    value={arH}
-                    disabled={projectLocked}
-                    onChange={(e) => {
-                      const v = Math.max(1, parseInt(e.target.value) || 1);
-                      setArH(v);
-                      handleArField(arW, v);
-                    }}
-                  />
-                </div>
-                {ASPECT_RATIOS.map((ar) => (
-                  <button
-                    key={ar}
-                    className={aspectRatio === ar ? 'active' : ''}
-                    style={{ padding: '0 4px', fontSize: '11px' }}
-                    disabled={projectLocked}
-                    onClick={() => onAspectRatioChange(ar)}
-                  >
-                    {ar}
-                  </button>
-                ))}
-              </div>
-            </>
+            <AspectRatioField value={aspectRatio} onChange={onAspectRatioChange} disabled={projectLocked} />
           </SliderRow>
 
           <LabeledToggle

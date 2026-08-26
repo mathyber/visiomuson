@@ -243,13 +243,15 @@ function globalAiEffectParams(effect: GlobalAiEffect): Record<string, unknown> {
  * generate/refine response rather than from the personal/global effect library — there's no saved
  * effect id yet, just `code`+`paramSchema` plus values the user already supplied up front (cover
  * image, artist/track name). `aiQuickCreate: true` is the only marker distinguishing this from an
- * ordinary hand-authored 'aicustom' layer (see quickCreate/QuickCreatePanel.tsx's state machine). */
+ * ordinary hand-authored 'aicustom' layer (see quickCreate/QuickEffectSections.tsx's check). */
 export function createQuickAiEffectLayer(
   id: string,
   code: string,
+  prompt: string,
   paramSchema: ParamSchema,
   paramOverrides: Record<string, unknown>,
   palette?: PaletteSpec,
+  hadImage = false,
 ): Layer {
   const paramValues = Object.fromEntries(Object.entries(paramSchema).map(([key, def]) => [key, def.default]));
   return {
@@ -263,8 +265,10 @@ export function createQuickAiEffectLayer(
     effectSpectrumCommon: aiSourceUsesSpectrum(code) ? getEffectSpectrumCommonDefaults('aicustom') : undefined,
     effectParams: {
       aiSource: code,
+      aiPrompt: prompt,
       aiParamSchema: paramSchema,
       aiQuickCreate: true,
+      aiPromptHadImage: hadImage,
       ...paramValues,
       ...paramOverrides,
     },

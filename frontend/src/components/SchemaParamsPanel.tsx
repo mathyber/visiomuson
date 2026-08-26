@@ -13,7 +13,7 @@ import Loader from './Loader.js';
 // Matches ImageLayerEditor.tsx's real image-layer upload cap — same backend endpoint, same limit.
 const MAX_AI_EFFECT_IMAGE_BYTES = 100 * 1024 * 1024;
 
-function ImageParamField({ label, value, onChange, onUploadImage }: {
+export function ImageParamField({ label, value, onChange, onUploadImage }: {
   label: string;
   value: string | null;
   onChange: (url: string | null) => void;

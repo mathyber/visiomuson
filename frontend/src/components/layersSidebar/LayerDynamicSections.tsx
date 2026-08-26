@@ -77,9 +77,11 @@ export function SpectrumParamsSection({ layer, onChange }: { layer: Layer; onCha
 export function EffectSpectrumCommonSection({
   layer,
   onChange,
+  defaultOpen,
 }: {
   layer: Layer;
   onChange: (params: NonNullable<Layer['effectSpectrumCommon']>) => void;
+  defaultOpen?: boolean;
 }) {
   const { lang, t } = useT();
   const effectName = (layer.effect ?? 'waveform') as EffectName;
@@ -94,6 +96,7 @@ export function EffectSpectrumCommonSection({
       schema={schema}
       current={current}
       onChangeParam={(key, value) => onChange({ ...current, [key]: value })}
+      defaultOpen={defaultOpen}
     />
   );
 }

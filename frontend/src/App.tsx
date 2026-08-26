@@ -10,7 +10,7 @@ import type { AudioSourceType } from './audio/types.js';
 import { useT } from './i18n/index.js';
 import Sidebar from './components/Sidebar.js';
 import LayersSidebar from './components/LayersSidebar.js';
-import QuickCreatePanel from './quickCreate/QuickCreatePanel.js';
+import QuickEffectSections from './quickCreate/QuickEffectSections.js';
 import CanvasArea, { type AspectRatio, type PreviewWidth } from './components/CanvasArea.js';
 import { useAuth } from './auth/AuthContext.js';
 import {
@@ -99,9 +99,11 @@ export default function App() {
   const { projectId, demoProjectId } = useParams<{ projectId: string; demoProjectId: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  // Quick Create (see quickCreate/QuickCreatePanel.tsx): the `/projects/new/quick` and
-  // `/projects/:projectId/quick` sibling routes render this SAME component — only the right-hand
-  // panel swaps (below), everything else (audio source, canvas/playback) is the ordinary editor.
+  // Quick Create (see quickCreate/QuickCreateTab.tsx, quickCreate/QuickEffectSections.tsx): the
+  // project is already created (via the "Быстрое создание" nav tab) by the time this route is
+  // ever visited — `/projects/:projectId/quick` renders this SAME `App` component, just with the
+  // right sidebar hidden and the single layer's AI controls merged into the left `Sidebar` instead
+  // (below). Canvas/playback/audio-source stay exactly as in the ordinary editor.
   const quickMode = location.pathname.endsWith('/quick');
   // Imperative refs — audio engine lives outside React
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -1599,17 +1601,6 @@ export default function App() {
     return handleAiEffectImageUpload(file);
   }, [handleAiEffectImageUpload, projectLockedForRecording]);
 
-  // Quick Create (quickMode, see quickCreate/QuickCreatePanel.tsx): replaces the whole layer set
-  // with its single generated layer, both on first creation and after a post-creation patch (e.g.
-  // once a cover image finishes uploading) — always the full project's content in quick mode, so a
-  // plain replace is correct (unlike guardedLayerAdd/guardedLayerChange, which only ever touch one
-  // layer within a possibly-larger set).
-  const guardedQuickAiEffectLayerReplace = useCallback((layer: Layer) => {
-    if (projectLockedForRecording) return;
-    setLayers([layer]);
-    setActiveLayerId(layer.id);
-  }, [projectLockedForRecording]);
-
   const guardedProjectLayerColorChange = useCallback((index: number, newHex: string) => {
     if (projectLockedForRecording) return;
     handleProjectLayerColorChangeByIndex(index, newHex);
@@ -1694,8 +1685,12 @@ export default function App() {
       handleRedo: guardedRedo,
       handleGlobalSave: guardedGlobalSave,
       handleAutoSave: guardedAutoSave,
-      handleLayerCopy: guardedLayerCopy,
-      handleLayerRemove: guardedLayerRemove,
+      // Quick Create (quickMode) locks the project to its one `aiQuickCreate` layer — there's no
+      // "add layer" UI to recover from an accidental delete/duplicate there (LayersSidebar isn't
+      // rendered), so both hotkeys are no-ops in that mode instead of silently breaking the
+      // single-layer invariant QuickEffectSections.tsx relies on.
+      handleLayerCopy: quickMode ? () => {} : guardedLayerCopy,
+      handleLayerRemove: quickMode ? () => {} : guardedLayerRemove,
       handleLayerNudge: guardedActiveLayerNudge,
     },
     layers,
@@ -1812,7 +1807,7 @@ export default function App() {
           onGeneratePreviewClip={handleGeneratePreviewClip}
           canCreateLayerTemplate={Boolean(user && user.role === 'admin')}
           onCreateLayerTemplate={handleCreateLayerTemplate}
-          canSaveAsMyComposition={Boolean(user && currentProject?.id && !isDemoMode)}
+          canSaveAsMyComposition={Boolean(user && currentProject?.id && !isDemoMode && !quickMode)}
           isMyComposition={Boolean(currentProject?.isLayerComposition)}
           onSaveAsMyComposition={handleSaveAsMyComposition}
           isAudioUploading={isProjectAudioUploading}
@@ -1878,6 +1873,18 @@ export default function App() {
               localAudioPickNonce > 0
             }
             userRole={user?.role ?? 'user'}
+            extraSections={quickMode ? (
+              <QuickEffectSections
+                layer={layers[0]}
+                projectId={currentProject?.id}
+                userRole={user?.role ?? 'user'}
+                getAiEffectRuntimeIssue={(layerId, effectName) => visualizerRef.current?.getEffectRuntimeIssue(layerId, effectName) ?? null}
+                onLayerChange={guardedLayerChange}
+                onUploadAiEffectImage={guardedAiEffectImageUpload}
+              />
+            ) : undefined}
+            hideTimelineMode={quickMode}
+            collapseAudioSectionsByDefault={quickMode}
           />
         </div>
         <SidebarToggle
@@ -1965,55 +1972,45 @@ export default function App() {
             </div>
           )}
         </div>
-        <SidebarToggle
-          side="right"
-          isOpen={rightSidebarOpen}
-          onToggle={toggleRightSidebar}
-          titleWhenOpen={t('hideRightPanel')}
-          titleWhenClosed={t('showRightPanel')}
-        />
-        <div className={`sidebar-wrapper sidebar-wrapper--right${rightSidebarOpen ? '' : ' closed'}`}>
-          {quickMode ? (
-            <QuickCreatePanel
-              user={user}
-              currentProject={currentProject}
-              layers={layers}
-              userRole={user?.role ?? 'user'}
-              getAiEffectRuntimeIssue={(layerId, effectName) => visualizerRef.current?.getEffectRuntimeIssue(layerId, effectName) ?? null}
-              onLayerReplace={guardedQuickAiEffectLayerReplace}
-              onLayerChange={guardedLayerChange}
-              onProjectSave={handleProjectSave}
-              onUploadAiEffectImage={guardedAiEffectImageUpload}
+        {!quickMode && (
+          <>
+            <SidebarToggle
+              side="right"
+              isOpen={rightSidebarOpen}
+              onToggle={toggleRightSidebar}
+              titleWhenOpen={t('hideRightPanel')}
+              titleWhenClosed={t('showRightPanel')}
             />
-          ) : (
-            <LayersSidebar
-              projectLocked={projectLockedForRecording}
-              layers={layers}
-              globalSensitivity={sensitivity}
-              globalSmoothing={smoothing}
-              crossingDetectors={crossingDetectors}
-              userRole={user?.role ?? 'user'}
-              aiEffectsEnabled={user?.aiEffectsEnabled ?? false}
-              isGuest={!user}
-              getAiEffectRuntimeIssue={(layerId, effectName) => visualizerRef.current?.getEffectRuntimeIssue(layerId, effectName) ?? null}
-              activeLayerId={activeLayerId}
-              onLayerSelect={setActiveLayerId}
-              timelineMode={timelineMode}
-              duration={duration}
-              onLayerAdd={guardedLayerAdd}
-              onSavedAiEffectLayerAdd={guardedSavedAiEffectLayerAdd}
-              onGlobalAiEffectLayerAdd={guardedGlobalAiEffectLayerAdd}
-              onLayersRandomize={guardedLayersRandomize}
-              onLayerTemplateAdd={guardedLayerTemplateAdd}
-              onLayerRemove={guardedLayerRemove}
-              onLayerCopy={guardedLayerCopy}
-              onLayerChange={guardedLayerChange}
-              onLayerReorder={guardedLayerReorder}
-              onImageUpload={guardedImageUpload}
-              onUploadAiEffectImage={guardedAiEffectImageUpload}
-            />
-          )}
-        </div>
+            <div className={`sidebar-wrapper sidebar-wrapper--right${rightSidebarOpen ? '' : ' closed'}`}>
+              <LayersSidebar
+                projectLocked={projectLockedForRecording}
+                layers={layers}
+                globalSensitivity={sensitivity}
+                globalSmoothing={smoothing}
+                crossingDetectors={crossingDetectors}
+                userRole={user?.role ?? 'user'}
+                aiEffectsEnabled={user?.aiEffectsEnabled ?? false}
+                isGuest={!user}
+                getAiEffectRuntimeIssue={(layerId, effectName) => visualizerRef.current?.getEffectRuntimeIssue(layerId, effectName) ?? null}
+                activeLayerId={activeLayerId}
+                onLayerSelect={setActiveLayerId}
+                timelineMode={timelineMode}
+                duration={duration}
+                onLayerAdd={guardedLayerAdd}
+                onSavedAiEffectLayerAdd={guardedSavedAiEffectLayerAdd}
+                onGlobalAiEffectLayerAdd={guardedGlobalAiEffectLayerAdd}
+                onLayersRandomize={guardedLayersRandomize}
+                onLayerTemplateAdd={guardedLayerTemplateAdd}
+                onLayerRemove={guardedLayerRemove}
+                onLayerCopy={guardedLayerCopy}
+                onLayerChange={guardedLayerChange}
+                onLayerReorder={guardedLayerReorder}
+                onImageUpload={guardedImageUpload}
+                onUploadAiEffectImage={guardedAiEffectImageUpload}
+              />
+            </div>
+          </>
+        )}
         {isProjectLoading && (
           <Loader variant="overlay" label={t('loading')} />
         )}

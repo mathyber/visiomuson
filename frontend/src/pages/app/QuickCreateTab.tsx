@@ -1,0 +1,285 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ImagePlus, Music, Send } from 'lucide-react';
+import { useT } from '../../i18n/index.js';
+import { useAuth } from '../../auth/AuthContext.js';
+import { api, type Layer } from '../../api/client.js';
+import TabContentBlock from '../../components/TabContentBlock.js';
+import Loader from '../../components/Loader.js';
+import { useAiModels } from '../../components/AiModelsContext.js';
+import { useAiCredits } from '../../components/AiCreditsContext.js';
+import { InlineLabeledRow, InlineLabeledTextInput } from '../../components/InlineLabeledSelect.js';
+import { ImageParamField } from '../../components/SchemaParamsPanel.js';
+import AspectRatioField from '../../components/AspectRatioField.js';
+import type { AspectRatio } from '../../components/CanvasArea.js';
+import { DEFAULT_TRANSFORM } from '../../visualizer/transform.js';
+import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BACKGROUND_COLOR, DEFAULT_CROSSING_DETECTORS } from '@shared/audioDefaults.js';
+import { resizeImageForPrompt, MAX_ATTACHED_IMAGE_SOURCE_BYTES } from '../../components/layersSidebar/promptImageAttach.js';
+import { generateQuickAiEffect, type QuickRequiredParam } from '../../quickCreate/generateQuickAiEffect.js';
+import { createQuickAiEffectLayer } from '../../layers/layerFactories.js';
+
+// Matches backend/src/uploads/imageValidation.ts's IMAGE_TYPES_BY_EXT — the upload route rejects a
+// filename whose extension doesn't match this table (or has none at all), so `dataUrlToFile` must
+// give the resulting File a real, matching extension, not just a bare base name.
+const EXT_BY_MIME: Record<string, string> = {
+  'image/png': '.png',
+  'image/jpeg': '.jpg',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+};
+
+async function dataUrlToFile(dataUrl: string, baseName: string): Promise<File> {
+  const blob = await fetch(dataUrl).then((r) => r.blob());
+  const ext = EXT_BY_MIME[blob.type] ?? '.png';
+  return new File([blob], `${baseName}${ext}`, { type: blob.type });
+}
+
+/**
+ * Entry point for Quick Create (see CLAUDE.md-adjacent quickCreate/): a one-form shortcut that
+ * generates a whole project as a single `'aicustom'` effect layer. Standalone — not mounted inside
+ * `App.tsx`, so project creation here is a plain one-shot `api.projects.create` call (mirroring
+ * `analysis/highlightProjectPipeline.ts`'s `createProjectFromCandidate`), not `handleProjectSave`.
+ */
+export default function QuickCreateTab() {
+  const { t } = useT();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const eligible = Boolean(user) && user?.emailVerified !== false && Boolean(user?.aiEffectsEnabled);
+  // Same model-resolution/credits pattern as AiPromptShell.tsx — no picker here (Quick Create keeps
+  // the form minimal), just the admin's default model, shown so the send button's cost badge and
+  // the out-of-credits gate match what actually generates.
+  const { models } = useAiModels();
+  const [modelId, setModelId] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    if (models && models.length > 0 && (!modelId || !models.some((m) => m.id === modelId))) {
+      setModelId(models[0].id);
+    }
+  }, [models, modelId]);
+  const selectedModel = models?.find((m) => m.id === modelId);
+  const { status: creditStatus, refresh: refreshCredits, applyBalance: applyCreditsBalance } = useAiCredits();
+  const outOfCredits = creditStatus !== null && !creditStatus.unlimited
+    && (creditStatus.balance ?? 0) <= 0 && (creditStatus.bonusBalance ?? 0) <= 0;
+
+  const [wish, setWish] = useState('');
+  // Resized eagerly on pick (not just before submit) so the thumbnail preview below reuses the
+  // same value instead of re-deriving it or creating a separate, never-revoked object URL.
+  const [styleImageDataUrl, setStyleImageDataUrl] = useState<string | null>(null);
+  // No project exists yet to upload against, so this reuses ImageParamField's own no-onUploadImage
+  // fallback (plain FileReader data URL) purely for the picker/preview — it is NOT what actually
+  // gets saved. Fastify's default bodyLimit is 1MB (backend/src/index.ts's `Fastify({...})`, no
+  // override), so baking a full-resolution data URL straight into `POST /api/projects`' JSON body
+  // reliably blows past that and the connection gets reset rather than a clean 413. handleSubmit
+  // below converts it back to a File and uploads it for real via the dedicated multipart
+  // `/:id/images` route (its own, much higher, @fastify/multipart file-size limit) once the project
+  // exists, same as the second (post-creation) screen's real onUploadImage already does.
+  const [coverImageDataUrl, setCoverImageDataUrl] = useState<string | null>(null);
+  // Optional — attached as the project's audio track after creation (api.projects.uploadAudio),
+  // same real upload as the resulting project's own Sidebar "Load File" would do; not required to
+  // generate or create the project.
+  const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
+  const [trackName, setTrackName] = useState('');
+  const [artistName, setArtistName] = useState('');
+  const [releaseDate, setReleaseDate] = useState('');
+  const [extra, setExtra] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleStyleImagePick = async (file: File | null) => {
+    if (!file) { setStyleImageDataUrl(null); return; }
+    if (!file.type.startsWith('image/') || file.size > MAX_ATTACHED_IMAGE_SOURCE_BYTES) {
+      setError(t('aiEffectAttachImageFailed'));
+      return;
+    }
+    setError('');
+    setStyleImageDataUrl(await resizeImageForPrompt(file));
+  };
+
+  const handleSubmit = async () => {
+    const trimmedWish = wish.trim();
+    if (!trimmedWish || busy || outOfCredits) return;
+    setBusy(true);
+    setError('');
+    try {
+      const requiredParams: QuickRequiredParam[] = [];
+      if (coverImageDataUrl) requiredParams.push({ key: 'coverImage', type: 'image', purpose: 'the cover artwork image' });
+      if (trackName.trim()) requiredParams.push({ key: 'trackName', type: 'text', purpose: 'the track name text' });
+      if (artistName.trim()) requiredParams.push({ key: 'artistName', type: 'text', purpose: 'the artist name text' });
+      if (releaseDate.trim()) requiredParams.push({ key: 'releaseDate', type: 'text', purpose: 'the release date text' });
+      if (extra.trim()) requiredParams.push({ key: 'extra', type: 'text', purpose: 'additional text/metadata the user wants included' });
+
+      const layerId = crypto.randomUUID();
+      const { code, paramSchema, palette, creditsRemaining } = await generateQuickAiEffect(trimmedWish, layerId, requiredParams, undefined, styleImageDataUrl ?? undefined, modelId);
+      if (creditsRemaining !== null) applyCreditsBalance(creditsRemaining);
+
+      const paramOverrides: Record<string, unknown> = {};
+      if (trackName.trim()) paramOverrides.trackName = trackName.trim();
+      if (artistName.trim()) paramOverrides.artistName = artistName.trim();
+      if (releaseDate.trim()) paramOverrides.releaseDate = releaseDate.trim();
+      if (extra.trim()) paramOverrides.extra = extra.trim();
+
+      const layer = createQuickAiEffectLayer(layerId, code, trimmedWish, paramSchema, paramOverrides, palette, Boolean(styleImageDataUrl));
+      const name = [artistName.trim(), trackName.trim()].filter(Boolean).join(' - ') || t('untitledProject');
+      const baseSettings = {
+        layers: [layer] as Layer[],
+        transform: { ...DEFAULT_TRANSFORM },
+        backgroundColor: DEFAULT_BACKGROUND_COLOR,
+        sensitivity: DEFAULT_AUDIO_SENSITIVITY,
+        smoothing: DEFAULT_AUDIO_SMOOTHING,
+        crossingDetectors: DEFAULT_CROSSING_DETECTORS.map((d) => ({ ...d })),
+        aspectRatio,
+      };
+      // Created without the cover image first — see coverImageDataUrl's doc comment above for why
+      // it can't just ride along in this request body.
+      const project = await api.projects.create({ name, settings: baseSettings });
+
+      if (coverImageDataUrl) {
+        const coverFile = await dataUrlToFile(coverImageDataUrl, 'cover');
+        const { imageUrl } = await api.projects.uploadImage(project.id, coverFile);
+        const patchedLayer: Layer = { ...layer, effectParams: { ...layer.effectParams, coverImage: imageUrl } };
+        await api.projects.update(project.id, { name, settings: { ...baseSettings, layers: [patchedLayer] } });
+      }
+
+      if (audioFile) {
+        await api.projects.uploadAudio(project.id, audioFile);
+      }
+
+      navigate(`/projects/${project.id}/quick`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('quickCreateFailed'));
+      setBusy(false);
+      // A rejected/failed attempt can still spend a credit (see backend routes.ts) — the error
+      // thrown above doesn't carry the resulting balance, so re-fetch rather than guess at it.
+      refreshCredits();
+    }
+  };
+
+  if (!eligible) {
+    return (
+      <TabContentBlock label="tabQuickCreate" noData={<p className="auth-error">{t('quickCreateLockedMessage')}</p>}>
+        {null}
+      </TabContentBlock>
+    );
+  }
+
+  return (
+    <TabContentBlock label="tabQuickCreate" description={t('quickCreateIntro')}>
+      <div className="quick-create-form">
+        <div className="quick-create-prompt-row">
+          <input
+            type="file"
+            accept="audio/*"
+            id="quick-create-audio"
+            style={{ display: 'none' }}
+            disabled={busy}
+            onChange={(e) => { setAudioFile(e.target.files?.[0] ?? null); e.target.value = ''; }}
+          />
+          <div className="quick-create-prompt-audio">
+            <button
+              type="button"
+              className={`btn-icon${audioFile ? ' active' : ''}`}
+              disabled={busy}
+              title={audioFile ? `${t('quickCreateAudioRemove')}: ${audioFile.name}` : t('quickCreateAudioLabel')}
+              onClick={() => (audioFile
+                ? setAudioFile(null)
+                : document.getElementById('quick-create-audio')?.click())}
+            >
+              <Music size={14} />
+            </button>
+          </div>
+          <div className="ai-effect-chat-row">
+            <input
+              type="file"
+              accept="image/*"
+              id="quick-create-style-image"
+              style={{ display: 'none' }}
+              disabled={busy}
+              onChange={(e) => { void handleStyleImagePick(e.target.files?.[0] ?? null); e.target.value = ''; }}
+            />
+            <textarea
+              rows={3}
+              className="sb-textarea ai-effect-chat-input ai-effect-chat-input-with-img"
+              placeholder={t('quickCreateWishPlaceholder')}
+              value={wish}
+              onChange={(e) => setWish(e.target.value)}
+              disabled={busy}
+            />
+            <button
+              type="button"
+              className="btn-icon ai-effect-attach-btn"
+              disabled={busy}
+              title={styleImageDataUrl ? t('aiEffectAttachedImageRemove') : t('quickCreateStyleImageLabel')}
+              onClick={() => (styleImageDataUrl
+                ? setStyleImageDataUrl(null)
+                : document.getElementById('quick-create-style-image')?.click())}
+            >
+              {styleImageDataUrl ? (
+                <img src={styleImageDataUrl} alt="" className="ai-effect-attach-thumb" />
+              ) : (
+                <ImagePlus size={12} />
+              )}
+            </button>
+            <button
+              type="button"
+              className="btn-icon ai-effect-send-btn"
+              disabled={busy || !wish.trim() || outOfCredits}
+              title={outOfCredits
+                ? t('aiEffectCreditsExhausted')
+                : `${t('quickCreateSubmit')} — ${selectedModel?.creditCost ?? 1} ${t('aiEffectCreditsUnit')}`}
+              onClick={() => void handleSubmit()}
+            >
+              {busy ? <Loader compact /> : <Send size={14} />}
+              {!busy && <span className="ai-effect-send-cost">{selectedModel?.creditCost ?? 1}</span>}
+            </button>
+          </div>
+        </div>
+        {outOfCredits && <div className="auth-error">{t('aiEffectCreditsExhausted')}</div>}
+
+        <div className="sb-section">
+          <InlineLabeledRow label={t('aspectRatio')}>
+            <AspectRatioField value={aspectRatio} onChange={setAspectRatio} disabled={busy} />
+          </InlineLabeledRow>
+        </div>
+
+        <div className="sb-section">
+          <div className="sb-section-header" style={{ cursor: 'default' }}>
+            <span className="sb-label">{t('quickCreateTrackInfoTitle')}</span>
+            <span style={{ color: 'var(--text-dim)', fontSize: '11px' }}>{t('quickCreateTrackInfoHint')}</span>
+          </div>
+          <ImageParamField
+            label={t('quickCreateCoverImageLabel')}
+            value={coverImageDataUrl}
+            onChange={setCoverImageDataUrl}
+          />
+          <InlineLabeledTextInput
+            label={t('quickCreateTrackNameLabel')}
+            value={trackName}
+            onChange={setTrackName}
+            disabled={busy}
+          />
+          <InlineLabeledTextInput
+            label={t('quickCreateArtistNameLabel')}
+            value={artistName}
+            onChange={setArtistName}
+            disabled={busy}
+          />
+          <InlineLabeledTextInput
+            label={t('quickCreateReleaseDateLabel')}
+            value={releaseDate}
+            onChange={setReleaseDate}
+            disabled={busy}
+          />
+          <InlineLabeledTextInput
+            label={t('quickCreateExtraLabel')}
+            value={extra}
+            onChange={setExtra}
+            disabled={busy}
+          />
+        </div>
+
+        {busy && <p className="auth-notice">{t('quickCreateGenerating')}</p>}
+        {error && <div className="auth-error">{error}</div>}
+      </div>
+    </TabContentBlock>
+  );
+}

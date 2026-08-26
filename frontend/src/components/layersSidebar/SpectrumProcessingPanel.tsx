@@ -17,6 +17,7 @@ interface Props {
   schema: Record<string, NumericSchemaEntry>;
   current: Record<string, number>;
   onChangeParam: (key: string, value: number) => void;
+  defaultOpen?: boolean;
 }
 
 export default function SpectrumProcessingPanel({
@@ -26,9 +27,10 @@ export default function SpectrumProcessingPanel({
   schema,
   current,
   onChangeParam,
+  defaultOpen,
 }: Props) {
   return (
-    <SidebarSection title={title}>
+    <SidebarSection title={title} defaultOpen={defaultOpen}>
       {Object.entries(schema).map(([key, def]) => {
         if (def.type !== 'number') return null;
         const fallback = typeof def.default === 'number' ? def.default : 0;

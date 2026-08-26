@@ -3523,6 +3523,7 @@ select:focus {
 }
 
 .ai-effect-chat-input {
+  margin-top: 3px;
   height: 60px;
   min-height: 40px;
   /* A resize handle would sit right under the overlaid send button. */
@@ -3532,6 +3533,31 @@ select:focus {
 
 .ai-effect-chat-input-with-img {
   padding-left: 40px;
+}
+
+/* Quick Create's form: the optional-audio button sits outside the prompt textarea's own frame
+   (unlike the style-reference-image icon, which overlays inside it via .ai-effect-attach-btn) —
+   a plain flex row with the button as a normal sibling, not another absolutely-positioned overlay. */
+.quick-create-prompt-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+}
+
+.quick-create-prompt-row .ai-effect-chat-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.quick-create-prompt-audio {
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
+.quick-create-prompt-audio .btn-icon {
+  width: 40px;
+  height: 40px;
 }
 
 /* Same accent gradient as .layers-add-ai-btn (the "+ AI effect" button) so both read as the same

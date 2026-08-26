@@ -4,6 +4,7 @@ import { FolderOpen, User, Headphones, Wand2, Sparkles, Clapperboard } from 'luc
 import type { TranslationKey } from '../../i18n/index.js';
 
 const ProjectsTab = lazy(() => import('./ProjectsTab.js'));
+const QuickCreateTab = lazy(() => import('./QuickCreateTab.js'));
 const MyAudioTab = lazy(() => import('./MyAudioTab.js'));
 const HighlightsTab = lazy(() => import('./HighlightsTab.js'));
 const BatchPipelineTab = lazy(() => import('./BatchPipelineTab.js'));
@@ -23,6 +24,11 @@ export interface TabDef {
  * That flag is admin-labeled "Experimental features" (adminUsersBatchPipelineAccess in i18n) since
  * it now gates more than just this one tab — the field name itself stayed as-is to avoid a DB
  * migration for a rename. */
+/** One-shot single-AI-effect-layer project builder (quickCreate/). Experimental, same
+ * `batchPipelineEnabled` ("Experimental features") gate as BATCH_PIPELINE_TAB_ID/AI_STORY_TAB_ID —
+ * see AppPage.tsx. Its own generation calls (POST /api/ai-effects/generate) still separately
+ * require `aiEffectsEnabled`, checked inside QuickCreateTab itself. */
+export const QUICK_CREATE_TAB_ID = 'quick-create';
 export const BATCH_PIPELINE_TAB_ID = 'batch-pipeline';
 /** Experimental, currently shelved — see the ai_story_experiment_shelved memory. Gated behind the
  * same `batchPipelineEnabled` ("Experimental features") flag as BATCH_PIPELINE_TAB_ID rather than
@@ -42,6 +48,7 @@ export const MY_AI_PROCESSORS_TAB_ID = 'my-ai-processors';
 
 const BASE_TABS: readonly TabDef[] = [
   { id: 'projects', labelKey: 'myProjects', icon: FolderOpen, component: ProjectsTab },
+  { id: QUICK_CREATE_TAB_ID, labelKey: 'tabQuickCreate', icon: Sparkles, component: QuickCreateTab },
   { id: 'my-audio', labelKey: 'tabMyAudio', icon: Headphones, component: MyAudioTab },
   { id: 'highlights', labelKey: 'tabHighlights', icon: Wand2, component: HighlightsTab },
   { id: BATCH_PIPELINE_TAB_ID, labelKey: 'tabBatchPipeline', icon: Sparkles, component: BatchPipelineTab },

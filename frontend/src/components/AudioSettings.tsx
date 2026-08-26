@@ -311,6 +311,7 @@ export function AudioSidebarSection({
     onSensitivityChange,
     onSmoothingChange,
     onCrossingDetectorsChange,
+    defaultOpen,
 }: {
     sensitivity: number;
     smoothing: number;
@@ -322,6 +323,10 @@ export function AudioSidebarSection({
     onSensitivityChange: (value: number) => void;
     onSmoothingChange: (value: number) => void;
     onCrossingDetectorsChange?: (detectors: CrossingConfig[]) => void;
+    /** Quick Create (App.tsx's quickMode) collapses both sections below by default — still fully
+     * reachable with one click, just not competing for attention with the "throw it together fast"
+     * flow's actually-essential controls. */
+    defaultOpen?: boolean;
 }) {
     const { t } = useT();
     const isAdmin = userRole === 'admin';
@@ -372,7 +377,7 @@ export function AudioSidebarSection({
 
     return (
         <>
-            <SidebarSection title={t('sectionAudio')}>
+            <SidebarSection title={t('sectionAudio')} defaultOpen={defaultOpen}>
                 <FieldSlider
                     label="sensitivity"
                     min={0.2}
@@ -400,6 +405,7 @@ export function AudioSidebarSection({
             {crossingDetectors && onCrossingDetectorsChange && (
                 <SidebarSection
                     title={t('sectionCrossingDetector')}
+                    defaultOpen={defaultOpen}
                     actions={
                         <div className="sb-section-actions">
                             <button
