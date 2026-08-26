@@ -4,7 +4,6 @@ import type { Layer } from '../api/client.js';
 import AiEffectPromptSection from '../components/layersSidebar/AiEffectPromptSection.js';
 import { EffectParamsSection, EffectSpectrumCommonSection } from '../components/layersSidebar/LayerDynamicSections.js';
 import { aiSourceUsesSpectrum } from '@shared/effects/aiSandbox/hostAudioBridge.js';
-import SidebarSection from '../components/SidebarSection.js';
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
 
 interface Props {

@@ -8,7 +8,7 @@ import TabContentBlock from '../../components/TabContentBlock.js';
 import Loader from '../../components/Loader.js';
 import { useAiModels } from '../../components/AiModelsContext.js';
 import { useAiCredits } from '../../components/AiCreditsContext.js';
-import { InlineLabeledRow, InlineLabeledTextInput } from '../../components/InlineLabeledSelect.js';
+import { InlineLabeledTextInput } from '../../components/InlineLabeledSelect.js';
 import { ImageParamField } from '../../components/SchemaParamsPanel.js';
 import AspectRatioField from '../../components/AspectRatioField.js';
 import type { AspectRatio } from '../../components/CanvasArea.js';
