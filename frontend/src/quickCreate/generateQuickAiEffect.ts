@@ -3,6 +3,7 @@ import type { ParamSchema } from '@shared/effects/definitions.js';
 import type { PaletteSpec } from '@shared/effects/registry.js';
 import { generateVerifiedAiEffect, reportVerifyOutcome, type GenerateLoopProgress } from '../components/layersSidebar/aiEffectGenerate.js';
 import { verifyAiEffectCandidate } from '../components/layersSidebar/aiEffectVerify.js';
+import { parseRatio } from '../components/CanvasArea.js';
 
 /** A field the Quick Create form collected up front (cover image / artist name / track name) that
  * the generated effect must expose as its own param, under a fixed key, so the caller can
@@ -22,10 +23,29 @@ export interface QuickAiEffectResult {
   creditsRemaining: number | null;
 }
 
-function buildAugmentedPrompt(wish: string, requiredParams: QuickRequiredParam[]): string {
-  if (requiredParams.length === 0) return wish;
-  const lines = requiredParams.map((p) => `a \`type: ${p.type}\` param with key "${p.key}" for ${p.purpose}`);
-  return `${wish}\n\nAlso add these exact parameters: ${lines.join('; ')}.`;
+/** Effect code already has to read the real `width`/`height` it's given at runtime and stay
+ * responsive to whatever that turns out to be (system prompt's own rule) — this is a separate,
+ * additional concern: telling the model in advance what shape it's actually composing FOR, so it
+ * doesn't default to a landscape-assuming layout regardless of what the user picked. */
+function describeAspectRatio(aspectRatio: string): string | null {
+  const parsed = parseRatio(aspectRatio);
+  if (!parsed) return null;
+  const [w, h] = parsed;
+  const orientation = w > h ? 'landscape' : w < h ? 'portrait' : 'square';
+  return `The canvas is ${orientation} (aspect ratio ${aspectRatio}) — compose the layout for that shape, not a default landscape assumption.`;
+}
+
+function buildAugmentedPrompt(wish: string, requiredParams: QuickRequiredParam[], aspectRatio?: string): string {
+  const extraLines: string[] = [];
+  if (aspectRatio) {
+    const desc = describeAspectRatio(aspectRatio);
+    if (desc) extraLines.push(desc);
+  }
+  if (requiredParams.length > 0) {
+    const paramLines = requiredParams.map((p) => `a \`type: ${p.type}\` param with key "${p.key}" for ${p.purpose}`);
+    extraLines.push(`Also add these exact parameters: ${paramLines.join('; ')}.`);
+  }
+  return extraLines.length === 0 ? wish : `${wish}\n\n${extraLines.join('\n')}`;
 }
 
 function missingRequiredParams(schema: ParamSchema, requiredParams: QuickRequiredParam[]): QuickRequiredParam[] {
@@ -48,8 +68,9 @@ export async function generateQuickAiEffect(
   onProgress?: (p: GenerateLoopProgress) => void,
   styleImageDataUrl?: string,
   modelId?: string,
+  aspectRatio?: string,
 ): Promise<QuickAiEffectResult> {
-  const augmentedPrompt = buildAugmentedPrompt(wish, requiredParams);
+  const augmentedPrompt = buildAugmentedPrompt(wish, requiredParams, aspectRatio);
   const result = await generateVerifiedAiEffect(augmentedPrompt, seedKey, onProgress, styleImageDataUrl, 'effect', modelId);
 
   const missing = missingRequiredParams(result.paramSchema, requiredParams);

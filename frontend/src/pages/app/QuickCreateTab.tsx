@@ -124,7 +124,7 @@ export default function QuickCreateTab() {
       if (extra.trim()) requiredParams.push({ key: 'extra', type: 'text', purpose: 'additional text/metadata the user wants included' });
 
       const layerId = crypto.randomUUID();
-      const { code, paramSchema, palette, creditsRemaining } = await generateQuickAiEffect(trimmedWish, layerId, requiredParams, undefined, styleImageDataUrl ?? undefined, modelId);
+      const { code, paramSchema, palette, creditsRemaining } = await generateQuickAiEffect(trimmedWish, layerId, requiredParams, undefined, styleImageDataUrl ?? undefined, modelId, aspectRatio);
       if (creditsRemaining !== null) applyCreditsBalance(creditsRemaining);
 
       const paramOverrides: Record<string, unknown> = {};
