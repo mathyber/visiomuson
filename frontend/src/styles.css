@@ -2638,11 +2638,11 @@ select:focus {
   gap: 6px;
 }
 
-.layer-specific-content > :is(.sb-textarea, .effect-trigger-btn, .btn-full, .image-upload-row) {
+.layer-specific-content> :is(.sb-textarea, .effect-trigger-btn, .btn-full, .image-upload-row) {
   margin-inline: 8px;
 }
 
-.layer-specific-content > :is(.sb-textarea, .effect-trigger-btn, .btn-full, .image-upload-row) {
+.layer-specific-content> :is(.sb-textarea, .effect-trigger-btn, .btn-full, .image-upload-row) {
   width: auto;
 }
 
@@ -2682,8 +2682,7 @@ select:focus {
   min-height: 0;
   /* Checkerboard to show transparency */
   background:
-    repeating-conic-gradient(#3a3a3a 0% 25%, #2a2a2a 0% 50%)
-    0 0 / 18px 18px;
+    repeating-conic-gradient(#3a3a3a 0% 25%, #2a2a2a 0% 50%) 0 0 / 18px 18px;
 }
 
 /* Centers canvas when small; padding ensures edges reachable when zoomed.
@@ -3543,6 +3542,8 @@ select:focus {
   align-items: flex-start;
   gap: 8px;
   width: 100%;
+  margin-bottom: 12px;
+  margin-top: 25px;
 }
 
 .quick-create-prompt-row .ai-effect-chat-row {
@@ -3770,7 +3771,7 @@ select:focus {
   gap: 7px;
 }
 
-.sb-detector-item + .sb-detector-item {
+.sb-detector-item+.sb-detector-item {
   border-top: 1px solid var(--border);
   padding-top: 10px;
   margin-top: 6px;
@@ -6858,12 +6859,12 @@ p.demo-projects-empty {
   white-space: nowrap;
 }
 
-.prompt-history > div {
+.prompt-history>div {
   margin-bottom: 8px;
   display: flex;
 }
 
-.prompt-history > div > span:first-child {
+.prompt-history>div>span:first-child {
   color: var(--text-dim)
 }
 
@@ -6881,4 +6882,38 @@ p.demo-projects-empty {
   color: var(--text-dim);
   font-size: 10px;
   font-style: italic;
+}
+
+.quick-create-tab {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+}
+
+.quick-create-block {
+  width: 100%;
+  min-width: 300px;
+  max-width: 800px;
+  margin: auto;
+}
+
+.quick-create-block .sb-section {
+  /* margin-top: 20px; */
+  margin-left: auto;
+  margin-right: auto;
+  max-width: 420px;
+}
+
+.quick-create-form {
+
+}
+
+.quick-create-label {
+  text-align: center;
+}
+
+.quick-create-label .tab-content-block-description {
+  margin: 15px 0;
+  max-width: 100% !important;
 }

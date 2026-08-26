@@ -17,6 +17,7 @@ import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BACKGROUND_
 import { resizeImageForPrompt, MAX_ATTACHED_IMAGE_SOURCE_BYTES } from '../../components/layersSidebar/promptImageAttach.js';
 import { generateQuickAiEffect, type QuickRequiredParam } from '../../quickCreate/generateQuickAiEffect.js';
 import { createQuickAiEffectLayer } from '../../layers/layerFactories.js';
+import { SliderRow } from '../../components/Sidebar.js';
 
 // Matches backend/src/uploads/imageValidation.ts's IMAGE_TYPES_BY_EXT — the upload route rejects a
 // filename whose extension doesn't match this table (or has none at all), so `dataUrlToFile` must
@@ -77,6 +78,7 @@ export default function QuickCreateTab() {
   // same real upload as the resulting project's own Sidebar "Load File" would do; not required to
   // generate or create the project.
   const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [audioDragOver, setAudioDragOver] = useState(false);
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
   const [trackName, setTrackName] = useState('');
   const [artistName, setArtistName] = useState('');
@@ -163,122 +165,141 @@ export default function QuickCreateTab() {
   }
 
   return (
-    <TabContentBlock label="tabQuickCreate" description={t('quickCreateIntro')}>
-      <div className="quick-create-form">
-        <div className="quick-create-prompt-row">
-          <input
-            type="file"
-            accept="audio/*"
-            id="quick-create-audio"
-            style={{ display: 'none' }}
-            disabled={busy}
-            onChange={(e) => { setAudioFile(e.target.files?.[0] ?? null); e.target.value = ''; }}
-          />
-          <div className="quick-create-prompt-audio">
-            <button
-              type="button"
-              className={`btn-icon${audioFile ? ' active' : ''}`}
-              disabled={busy}
-              title={audioFile ? `${t('quickCreateAudioRemove')}: ${audioFile.name}` : t('quickCreateAudioLabel')}
-              onClick={() => (audioFile
-                ? setAudioFile(null)
-                : document.getElementById('quick-create-audio')?.click())}
-            >
-              <Music size={14} />
-            </button>
+    <TabContentBlock>
+      <div className="quick-create-tab">
+        <div className="quick-create-block">
+          <div className='quick-create-label'>
+            <label className='tab-content-block-title'>{t('tabQuickCreate')}</label>
+            <div className='tab-content-block-description'>{t('quickCreateIntro')}</div>
           </div>
-          <div className="ai-effect-chat-row">
-            <input
-              type="file"
-              accept="image/*"
-              id="quick-create-style-image"
-              style={{ display: 'none' }}
-              disabled={busy}
-              onChange={(e) => { void handleStyleImagePick(e.target.files?.[0] ?? null); e.target.value = ''; }}
-            />
-            <textarea
-              rows={3}
-              className="sb-textarea ai-effect-chat-input ai-effect-chat-input-with-img"
-              placeholder={t('quickCreateWishPlaceholder')}
-              value={wish}
-              onChange={(e) => setWish(e.target.value)}
-              disabled={busy}
-            />
-            <button
-              type="button"
-              className="btn-icon ai-effect-attach-btn"
-              disabled={busy}
-              title={styleImageDataUrl ? t('aiEffectAttachedImageRemove') : t('quickCreateStyleImageLabel')}
-              onClick={() => (styleImageDataUrl
-                ? setStyleImageDataUrl(null)
-                : document.getElementById('quick-create-style-image')?.click())}
-            >
-              {styleImageDataUrl ? (
-                <img src={styleImageDataUrl} alt="" className="ai-effect-attach-thumb" />
-              ) : (
-                <ImagePlus size={12} />
-              )}
-            </button>
-            <button
-              type="button"
-              className="btn-icon ai-effect-send-btn"
-              disabled={busy || !wish.trim() || outOfCredits}
-              title={outOfCredits
-                ? t('aiEffectCreditsExhausted')
-                : `${t('quickCreateSubmit')} — ${selectedModel?.creditCost ?? 1} ${t('aiEffectCreditsUnit')}`}
-              onClick={() => void handleSubmit()}
-            >
-              {busy ? <Loader compact /> : <Send size={14} />}
-              {!busy && <span className="ai-effect-send-cost">{selectedModel?.creditCost ?? 1}</span>}
-            </button>
+
+          <div className="quick-create-form">
+            <div className="quick-create-prompt-row">
+              <input
+                type="file"
+                accept="audio/*"
+                id="quick-create-audio"
+                style={{ display: 'none' }}
+                disabled={busy}
+                onChange={(e) => { setAudioFile(e.target.files?.[0] ?? null); e.target.value = ''; }}
+              />
+              <div className="quick-create-prompt-audio">
+                <button
+                  type="button"
+                  className={`btn-icon${audioFile ? ' active' : ''}${audioDragOver ? ' active' : ''}`}
+                  disabled={busy}
+                  title={audioFile ? `${t('quickCreateAudioRemove')}: ${audioFile.name}` : t('quickCreateAudioLabel')}
+                  onClick={() => (audioFile
+                    ? setAudioFile(null)
+                    : document.getElementById('quick-create-audio')?.click())}
+                  onDragEnter={(e) => { e.preventDefault(); if (!busy) setAudioDragOver(true); }}
+                  onDragOver={(e) => { e.preventDefault(); }}
+                  onDragLeave={() => setAudioDragOver(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setAudioDragOver(false);
+                    if (busy) return;
+                    const file = e.dataTransfer.files[0];
+                    if (file && file.type.startsWith('audio/')) setAudioFile(file);
+                  }}
+                >
+                  <Music size={14} />
+                </button>
+              </div>
+              <div className="ai-effect-chat-row">
+                <input
+                  type="file"
+                  accept="image/*"
+                  id="quick-create-style-image"
+                  style={{ display: 'none' }}
+                  disabled={busy}
+                  onChange={(e) => { void handleStyleImagePick(e.target.files?.[0] ?? null); e.target.value = ''; }}
+                />
+                <textarea
+                  rows={3}
+                  className="sb-textarea ai-effect-chat-input ai-effect-chat-input-with-img"
+                  placeholder={t('quickCreateWishPlaceholder')}
+                  value={wish}
+                  onChange={(e) => setWish(e.target.value)}
+                  disabled={busy}
+                />
+                <button
+                  type="button"
+                  className="btn-icon ai-effect-attach-btn"
+                  disabled={busy}
+                  title={styleImageDataUrl ? t('aiEffectAttachedImageRemove') : t('quickCreateStyleImageLabel')}
+                  onClick={() => (styleImageDataUrl
+                    ? setStyleImageDataUrl(null)
+                    : document.getElementById('quick-create-style-image')?.click())}
+                >
+                  {styleImageDataUrl ? (
+                    <img src={styleImageDataUrl} alt="" className="ai-effect-attach-thumb" />
+                  ) : (
+                    <ImagePlus size={12} />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="btn-icon ai-effect-send-btn"
+                  disabled={busy || !wish.trim() || outOfCredits}
+                  title={outOfCredits
+                    ? t('aiEffectCreditsExhausted')
+                    : `${t('quickCreateSubmit')} — ${selectedModel?.creditCost ?? 1} ${t('aiEffectCreditsUnit')}`}
+                  onClick={() => void handleSubmit()}
+                >
+                  {busy ? <Loader compact /> : <Send size={14} />}
+                  {!busy && <span className="ai-effect-send-cost">{selectedModel?.creditCost ?? 1}</span>}
+                </button>
+              </div>
+            </div>
+            {outOfCredits && <div className="auth-error">{t('aiEffectCreditsExhausted')}</div>}
+
+            <div className="sb-section">
+              <SliderRow label={t('aspectRatio')}>
+                <AspectRatioField value={aspectRatio} onChange={setAspectRatio} disabled={busy} />
+              </SliderRow>
+            </div>
+
+            <div className="sb-section">
+              <div className="sb-section-header" style={{ cursor: 'default' }}>
+                <span className="sb-label">{t('quickCreateTrackInfoTitle')}</span>
+                <span style={{ color: 'var(--text-dim)', fontSize: '11px' }}>{t('quickCreateTrackInfoHint')}</span>
+              </div>
+              <ImageParamField
+                label={t('quickCreateCoverImageLabel')}
+                value={coverImageDataUrl}
+                onChange={setCoverImageDataUrl}
+              />
+              <InlineLabeledTextInput
+                label={t('quickCreateTrackNameLabel')}
+                value={trackName}
+                onChange={setTrackName}
+                disabled={busy}
+              />
+              <InlineLabeledTextInput
+                label={t('quickCreateArtistNameLabel')}
+                value={artistName}
+                onChange={setArtistName}
+                disabled={busy}
+              />
+              <InlineLabeledTextInput
+                label={t('quickCreateReleaseDateLabel')}
+                value={releaseDate}
+                onChange={setReleaseDate}
+                disabled={busy}
+              />
+              <InlineLabeledTextInput
+                label={t('quickCreateExtraLabel')}
+                value={extra}
+                onChange={setExtra}
+                disabled={busy}
+              />
+            </div>
+
+            {busy && <p className="auth-notice">{t('quickCreateGenerating')}</p>}
+            {error && <div className="auth-error">{error}</div>}
           </div>
         </div>
-        {outOfCredits && <div className="auth-error">{t('aiEffectCreditsExhausted')}</div>}
-
-        <div className="sb-section">
-          <InlineLabeledRow label={t('aspectRatio')}>
-            <AspectRatioField value={aspectRatio} onChange={setAspectRatio} disabled={busy} />
-          </InlineLabeledRow>
-        </div>
-
-        <div className="sb-section">
-          <div className="sb-section-header" style={{ cursor: 'default' }}>
-            <span className="sb-label">{t('quickCreateTrackInfoTitle')}</span>
-            <span style={{ color: 'var(--text-dim)', fontSize: '11px' }}>{t('quickCreateTrackInfoHint')}</span>
-          </div>
-          <ImageParamField
-            label={t('quickCreateCoverImageLabel')}
-            value={coverImageDataUrl}
-            onChange={setCoverImageDataUrl}
-          />
-          <InlineLabeledTextInput
-            label={t('quickCreateTrackNameLabel')}
-            value={trackName}
-            onChange={setTrackName}
-            disabled={busy}
-          />
-          <InlineLabeledTextInput
-            label={t('quickCreateArtistNameLabel')}
-            value={artistName}
-            onChange={setArtistName}
-            disabled={busy}
-          />
-          <InlineLabeledTextInput
-            label={t('quickCreateReleaseDateLabel')}
-            value={releaseDate}
-            onChange={setReleaseDate}
-            disabled={busy}
-          />
-          <InlineLabeledTextInput
-            label={t('quickCreateExtraLabel')}
-            value={extra}
-            onChange={setExtra}
-            disabled={busy}
-          />
-        </div>
-
-        {busy && <p className="auth-notice">{t('quickCreateGenerating')}</p>}
-        {error && <div className="auth-error">{error}</div>}
       </div>
     </TabContentBlock>
   );

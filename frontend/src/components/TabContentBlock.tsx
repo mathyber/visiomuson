@@ -2,7 +2,7 @@ import { TranslationKey, useT } from "../i18n";
 import Loader from "./Loader";
 
 type TabContentBlockProps = {
-    label: TranslationKey;
+    label?: TranslationKey;
     children: React.ReactNode;
     loading?: boolean;
     noData?: boolean | React.ReactNode;
