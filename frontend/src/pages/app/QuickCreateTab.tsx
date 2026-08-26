@@ -97,6 +97,19 @@ export default function QuickCreateTab() {
     setStyleImageDataUrl(await resizeImageForPrompt(file));
   };
 
+  // Same behavior as AiPromptShell.tsx's handlePasteImage — lets a picture copied from elsewhere
+  // (screenshot tool, browser, file manager) be pasted straight into the wish textarea as the
+  // style-reference image, instead of requiring the attach button. Only intercepts the paste when
+  // it actually carries image data, so pasting text keeps behaving exactly as the browser default.
+  const handlePasteImage = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    if (busy) return;
+    const imageItem = Array.from(e.clipboardData.items).find((item) => item.type.startsWith('image/'));
+    const file = imageItem?.getAsFile();
+    if (!file) return;
+    e.preventDefault();
+    void handleStyleImagePick(file);
+  };
+
   const handleSubmit = async () => {
     const trimmedWish = wish.trim();
     if (!trimmedWish || busy || outOfCredits) return;
@@ -222,6 +235,7 @@ export default function QuickCreateTab() {
                   placeholder={t('quickCreateWishPlaceholder')}
                   value={wish}
                   onChange={(e) => setWish(e.target.value)}
+                  onPaste={handlePasteImage}
                   disabled={busy}
                 />
                 <button
