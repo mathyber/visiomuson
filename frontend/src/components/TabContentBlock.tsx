@@ -31,7 +31,7 @@ export default function TabContentBlock(
     return (
         <div className="tab-content-block">
             <div className="tab-content-block-header">
-                <h1 className="tab-content-block-title">{t(label)}</h1>
+                {label && <h1 className="tab-content-block-title">{t(label)}</h1>}
                 {
                     (onClickButton && buttonLabel) && <button
                         className="btn"

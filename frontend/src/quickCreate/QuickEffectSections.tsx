@@ -42,10 +42,10 @@ export default function QuickEffectSections({
 
   if (!isQuickAiEffectLayer(layer)) {
     return (
-      <SidebarSection title={t('quickCreateTitle')} noCollapse>
+      <div className='quick-open-full'>
         <p className="auth-notice">{t('quickCreateNotQuickProject')}</p>
         {openFullEditorButton}
-      </SidebarSection>
+      </div>
     );
   }
 
@@ -53,9 +53,10 @@ export default function QuickEffectSections({
 
   return (
     <>
-      <SidebarSection title={t('quickCreateTitle')} noCollapse>
+      <div className='quick-open-full'>
         {openFullEditorButton}
-      </SidebarSection>
+      </div>
+
       <AiEffectPromptSection
         layer={layer}
         userRole={userRole}

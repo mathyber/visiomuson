@@ -6884,11 +6884,17 @@ p.demo-projects-empty {
   font-style: italic;
 }
 
+.tab-content-block:has(> .quick-create-tab) {
+  position: relative;
+  min-height: 100%;
+}
+
 .quick-create-tab {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  height: 100%;
+  flex: 1;
+  padding-bottom: 30px;
 }
 
 .quick-create-block {
@@ -6898,15 +6904,72 @@ p.demo-projects-empty {
   margin: auto;
 }
 
-.quick-create-block .sb-section {
-  /* margin-top: 20px; */
-  margin-left: auto;
-  margin-right: auto;
-  max-width: 420px;
+/* Full-space "magic happening" cover shown instead of a small status line while the AI request is
+   in flight — reuses the send button's accent/accent-hover gradient (see .ai-effect-send-btn) so
+   it reads as the same action. A direct sibling of .quick-create-tab (via the Fragment in
+   QuickCreateTab.tsx), absolutely positioned against .tab-content-block (made position:relative
+   above, scoped to this page) — an absolutely positioned element's containing block is its
+   ancestor's *padding* box, so a plain inset:0 already bleeds edge-to-edge across the entire tab
+   area (including .tab-content-block's own padding) without overflowing it, at any screen size,
+   regardless of how tall the (possibly empty) header above .quick-create-tab happens to be. */
+.quick-create-magic-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(6px);
 }
 
-.quick-create-form {
+.quick-create-magic-glow {
+  position: absolute;
+  inset: -60%;
+  background: conic-gradient(from 0deg, var(--accent), var(--accent-hover), var(--accent));
+  filter: blur(70px);
+  opacity: 0.2 !important;
+  animation: quick-create-magic-pulse 3s ease-in-out infinite;
+}
 
+@keyframes quick-create-magic-spin {
+  to { transform: rotate(360deg); }
+}
+
+.quick-create-magic-icon {
+  position: relative;
+  color: #fff;
+  animation: quick-create-magic-pulse 1.4s ease-in-out infinite;
+  filter: drop-shadow(0 0 8px var(--accent-hover));
+}
+
+@keyframes quick-create-magic-pulse {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.15); opacity: 1; }
+}
+
+.quick-create-magic-text {
+  position: relative;
+  margin: 0;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-shadow: 0 0 12px color-mix(in srgb, var(--accent-hover) 60%, transparent);
+}
+
+.quick-create-block .sb-section,
+.quick-create-block .quick-create-audio-name {
+  margin-left: auto;
+  margin-right: auto;
+  max-width: 350px;
+}
+
+.quick-create-block .ai-effect-chat-input {
+  height: 40px;
 }
 
 .quick-create-label {
@@ -6914,6 +6977,21 @@ p.demo-projects-empty {
 }
 
 .quick-create-label .tab-content-block-description {
-  margin: 15px 0;
+  margin: 25px 0 10px 0;
   max-width: 100% !important;
+}
+
+.quick-create-audio-name {
+  padding: 0 10px !important;
+  display: flex;
+}
+
+.quick-create-audio-name div {
+    margin-top: -2px;
+    margin-left: 8px;
+}
+
+.quick-open-full {
+  width: calc(100% - 20px) !important;
+  margin: 10px;
 }

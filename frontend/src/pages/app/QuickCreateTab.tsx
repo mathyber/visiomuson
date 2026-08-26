@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ImagePlus, Music, Send } from 'lucide-react';
+import { ImagePlus, Music, Send, Sparkles } from 'lucide-react';
 import { useT } from '../../i18n/index.js';
 import { useAuth } from '../../auth/AuthContext.js';
 import { api, type Layer } from '../../api/client.js';
@@ -166,6 +166,7 @@ export default function QuickCreateTab() {
 
   return (
     <TabContentBlock>
+      <>
       <div className="quick-create-tab">
         <div className="quick-create-block">
           <div className='quick-create-label'>
@@ -254,6 +255,9 @@ export default function QuickCreateTab() {
             </div>
             {outOfCredits && <div className="auth-error">{t('aiEffectCreditsExhausted')}</div>}
 
+            {audioFile && <div className="tab-content-block-description quick-create-audio-name">
+              <Music size={14}/> <div>{audioFile.name || ''}</div>
+            </div>}
             <div className="sb-section">
               <SliderRow label={t('aspectRatio')}>
                 <AspectRatioField value={aspectRatio} onChange={setAspectRatio} disabled={busy} />
@@ -296,11 +300,19 @@ export default function QuickCreateTab() {
               />
             </div>
 
-            {busy && <p className="auth-notice">{t('quickCreateGenerating')}</p>}
             {error && <div className="auth-error">{error}</div>}
           </div>
         </div>
       </div>
+
+      {busy && (
+        <div className="quick-create-magic-overlay">
+          <div className="quick-create-magic-glow" />
+          <Sparkles size={28} className="quick-create-magic-icon" />
+          <p className="quick-create-magic-text">{t('quickCreateGenerating')}</p>
+        </div>
+      )}
+      </>
     </TabContentBlock>
   );
 }
