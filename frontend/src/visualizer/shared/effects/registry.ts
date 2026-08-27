@@ -78,6 +78,7 @@ import { diagonalShardsEffectDefinition } from './DiagonalShardsEffect.js';
 import { chromaWheelEffectDefinition } from './ChromaWheelEffect.js';
 import { supernovaEffectDefinition } from './SupernovaEffect.js';
 import { emberRibbonsEffectDefinition } from './EmberRibbonsEffect.js';
+import { silkWavesEffectDefinition } from './SilkWavesEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -174,6 +175,7 @@ export const EFFECT_REGISTRY = reg({
   chromawheel: chromaWheelEffectDefinition,
   supernova: supernovaEffectDefinition,
   emberribbons: emberRibbonsEffectDefinition,
+  silkwaves: silkWavesEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
