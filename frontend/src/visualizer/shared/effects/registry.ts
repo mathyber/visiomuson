@@ -69,6 +69,8 @@ import { snowflakesEffectDefinition } from './SnowflakesEffect.js';
 import { fracturePlaneEffectDefinition } from './FracturePlaneEffect.js';
 import { emberRingsEffectDefinition } from './EmberRingsEffect.js';
 import { radialBlastEffectDefinition } from './RadialBlastEffect.js';
+import { gridBurstEffectDefinition } from './GridBurstEffect.js';
+import { gridShardsEffectDefinition } from './GridShardsEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -156,6 +158,8 @@ export const EFFECT_REGISTRY = reg({
   fractureplane: fracturePlaneEffectDefinition,
   emberrings: emberRingsEffectDefinition,
   radialblast: radialBlastEffectDefinition,
+  gridburst: gridBurstEffectDefinition,
+  gridshards: gridShardsEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
