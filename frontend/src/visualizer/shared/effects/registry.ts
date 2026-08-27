@@ -64,6 +64,7 @@ import { squareVortexEffectDefinition } from './SquareVortexEffect.js';
 import { shardBurstEffectDefinition } from './ShardBurstEffect.js';
 import { blazeShardsEffectDefinition } from './BlazeShardsEffect.js';
 import { starMeshEffectDefinition } from './StarMeshEffect.js';
+import { slashBarsEffectDefinition } from './SlashBarsEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -146,6 +147,7 @@ export const EFFECT_REGISTRY = reg({
   shardburst: shardBurstEffectDefinition,
   blazeshards: blazeShardsEffectDefinition,
   starmesh: starMeshEffectDefinition,
+  slashbars: slashBarsEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
