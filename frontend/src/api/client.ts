@@ -366,6 +366,7 @@ export const api = {
       creditValueUsd?: number | null;
       anthropicApiKey?: string | null;
       deepseekApiKey?: string | null;
+      grokApiKey?: string | null;
       effectModelId?: string | null;
     }) =>
       request<AiEffectsSettingsSummary>('/api/admin/ai-effects-settings', {
@@ -472,9 +473,9 @@ export const api = {
     models: () => request<{ items: PublicAiModel[] }>('/api/ai-effects/models').then(data => data.items),
     /** Admin CRUD for the full model catalog — see AiModelCatalogRow's doc comment. */
     modelsAdminList: () => request<{ items: AiModelCatalogRow[] }>('/api/ai-effects/models/admin').then(data => data.items),
-    modelsAdminCreate: (params: { provider: 'openai' | 'anthropic' | 'deepseek'; model: string; label: string; creditCost: number; enabledForUsers: boolean; supportsImage: boolean }) =>
+    modelsAdminCreate: (params: { provider: 'openai' | 'anthropic' | 'deepseek' | 'grok'; model: string; label: string; creditCost: number; enabledForUsers: boolean; supportsImage: boolean }) =>
       request<AiModelCatalogRow>('/api/ai-effects/models', { method: 'POST', body: JSON.stringify(params) }),
-    modelsAdminUpdate: (id: string, patch: { provider?: 'openai' | 'anthropic' | 'deepseek'; model?: string; label?: string; creditCost?: number; enabledForUsers?: boolean; supportsImage?: boolean }) =>
+    modelsAdminUpdate: (id: string, patch: { provider?: 'openai' | 'anthropic' | 'deepseek' | 'grok'; model?: string; label?: string; creditCost?: number; enabledForUsers?: boolean; supportsImage?: boolean }) =>
       request<AiModelCatalogRow>(`/api/ai-effects/models/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
     modelsAdminDelete: (id: string) => request<{ ok: boolean }>(`/api/ai-effects/models/${id}`, { method: 'DELETE' }),
     reportVerifyOutcome: (params: { id: string; status: 'accepted' | 'rejected'; reason?: string; kind?: 'compile' | 'runtime' }) =>
@@ -944,7 +945,7 @@ export interface User {
  * enabled/disabled split, not this list, is the actual security boundary. */
 export interface PublicAiModel {
   id: string;
-  provider: 'openai' | 'anthropic' | 'deepseek';
+  provider: 'openai' | 'anthropic' | 'deepseek' | 'grok';
   label: string;
   creditCost: number;
   /** Whether this model accepts an attached reference image — not every model does (e.g.
@@ -972,6 +973,8 @@ export interface AiEffectsSettingsSummary {
   anthropicKeyPreview: string | null;
   deepseekConfigured: boolean;
   deepseekKeyPreview: string | null;
+  grokConfigured: boolean;
+  grokKeyPreview: string | null;
   /** Default aiModelCatalog row id used when a generation request omits `modelId` — null =
    * unconfigured until an admin sets one from the model catalog CRUD panel. */
   effectModelId: string | null;

@@ -17,6 +17,7 @@ export default function AdminAiEffectsTab() {
   const [creditValueUsdDraft, setCreditValueUsdDraft] = useState('');
   const [anthropicApiKeyDraft, setAnthropicApiKeyDraft] = useState('');
   const [deepseekApiKeyDraft, setDeepseekApiKeyDraft] = useState('');
+  const [grokApiKeyDraft, setGrokApiKeyDraft] = useState('');
 
   const load = async () => {
     setLoading(true);
@@ -30,6 +31,7 @@ export default function AdminAiEffectsTab() {
       setApiKeyDraft('');
       setAnthropicApiKeyDraft('');
       setDeepseekApiKeyDraft('');
+      setGrokApiKeyDraft('');
     } catch (err) {
       setError(err instanceof Error ? err.message : t('adminAiEffectsLoadFailed'));
     } finally {
@@ -52,6 +54,7 @@ export default function AdminAiEffectsTab() {
         creditValueUsd?: number;
         anthropicApiKey?: string;
         deepseekApiKey?: string;
+        grokApiKey?: string;
       } = {};
       if (apiKeyDraft.trim()) patch.apiKey = apiKeyDraft.trim();
       if (summary && reasoningEffortDraft.trim() !== (summary.reasoningEffort ?? '')) {
@@ -67,6 +70,7 @@ export default function AdminAiEffectsTab() {
       }
       if (anthropicApiKeyDraft.trim()) patch.anthropicApiKey = anthropicApiKeyDraft.trim();
       if (deepseekApiKeyDraft.trim()) patch.deepseekApiKey = deepseekApiKeyDraft.trim();
+      if (grokApiKeyDraft.trim()) patch.grokApiKey = grokApiKeyDraft.trim();
       const next = await api.admin.updateAiEffectsSettings(patch);
       setSummary(next);
       setReasoningEffortDraft(next.reasoningEffort ?? '');
@@ -75,6 +79,7 @@ export default function AdminAiEffectsTab() {
       setApiKeyDraft('');
       setAnthropicApiKeyDraft('');
       setDeepseekApiKeyDraft('');
+      setGrokApiKeyDraft('');
     } catch (err) {
       setError(err instanceof Error ? err.message : t('adminAiEffectsSaveFailed'));
     } finally {
@@ -124,12 +129,27 @@ export default function AdminAiEffectsTab() {
     }
   };
 
+  const handleClearGrokKey = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      const next = await api.admin.updateAiEffectsSettings({ grokApiKey: null });
+      setSummary(next);
+      setGrokApiKeyDraft('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('adminAiEffectsSaveFailed'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const dirty = Boolean(apiKeyDraft.trim())
     || (summary !== null && reasoningEffortDraft.trim() !== (summary.reasoningEffort ?? ''))
     || (summary !== null && dailyCreditGrantDraft !== String(summary.dailyCreditGrant))
     || (summary !== null && creditValueUsdDraft !== String(summary.creditValueUsd))
     || Boolean(anthropicApiKeyDraft.trim())
-    || Boolean(deepseekApiKeyDraft.trim());
+    || Boolean(deepseekApiKeyDraft.trim())
+    || Boolean(grokApiKeyDraft.trim());
 
   return (
     <TabContentBlock
@@ -260,6 +280,44 @@ export default function AdminAiEffectsTab() {
                   {t('adminAiEffectsSave')}
                 </button>
                 <button className="btn" disabled={saving || !summary.deepseekConfigured} onClick={() => void handleClearDeepseekKey()}>
+                  {t('adminAiEffectsClearKey')}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="profile-section admin-policy-section">
+        <div className="profile-section-header">
+          <span>{t('adminAiEffectsGrokHeader')}</span>
+        </div>
+
+        <div className="admin-policy-body">
+          {summary && (
+            <>
+              <label className="admin-policy-row">
+                <span>{t('adminAiEffectsGrokApiKey')}</span>
+                <input
+                  type="password"
+                  className="auth-input"
+                  placeholder={summary.grokConfigured ? summary.grokKeyPreview ?? '' : t('adminAiEffectsApiKeyPlaceholder')}
+                  value={grokApiKeyDraft}
+                  onChange={(e) => setGrokApiKeyDraft(e.target.value)}
+                  autoComplete="off"
+                />
+                <small className="admin-policy-hint">
+                  {summary.grokConfigured
+                    ? `${t('adminAiEffectsCurrentKey')}: ${summary.grokKeyPreview}`
+                    : t('adminAiEffectsNoKey')}
+                </small>
+              </label>
+
+              <div className="admin-policy-actions">
+                <button className="btn" disabled={saving || !dirty} onClick={() => void handleSave()}>
+                  {t('adminAiEffectsSave')}
+                </button>
+                <button className="btn" disabled={saving || !summary.grokConfigured} onClick={() => void handleClearGrokKey()}>
                   {t('adminAiEffectsClearKey')}
                 </button>
               </div>

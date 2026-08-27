@@ -26,6 +26,10 @@ import PromptHistoryModal from './PromptHistoryModal.js';
 import { shortLabel } from './aiPromptShared.js';
 
 const RUNTIME_ISSUE_POLL_MS = 700;
+// Remembers the last model the user picked (effect and processor generation share one
+// preference) so reopening the panel — which remounts this component, see the doc comment below
+// on why local state can't survive that — keeps using it instead of snapping back to models[0].
+const LAST_MODEL_STORAGE_KEY = 'ai-effect-last-model-id';
 
 export interface AiPromptShellLabels {
   sectionTitle: string;
@@ -179,10 +183,19 @@ export default function AiPromptShell({
   // request entirely when nothing's been picked yet, in which case the backend falls back to the
   // admin's stored default. Only shown as a picker when there's an actual choice.
   const { models } = useAiModels();
-  const [modelId, setModelId] = useState<string | undefined>(undefined);
+  const [modelId, setModelIdState] = useState<string | undefined>(
+    () => localStorage.getItem(LAST_MODEL_STORAGE_KEY) ?? undefined,
+  );
+  const setModelId = (id: string) => {
+    setModelIdState(id);
+    localStorage.setItem(LAST_MODEL_STORAGE_KEY, id);
+  };
   useEffect(() => {
     if (models && models.length > 0 && (!modelId || !models.some((m) => m.id === modelId))) {
-      setModelId(models[0].id);
+      // modelId may already hold the remembered last-used id at this point (set from
+      // localStorage above) — only fall back to models[0] once that id turns out invalid
+      // (removed/disabled model), so we don't overwrite it with the default via setModelId here.
+      setModelIdState(models[0].id);
     }
   }, [models, modelId]);
   const selectedModel = models?.find((m) => m.id === modelId);

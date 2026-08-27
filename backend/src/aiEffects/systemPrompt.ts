@@ -30,13 +30,19 @@ Rules for "code":
   drawing (multi-segment shapes, layered strokes/fills, gradients), larger item counts (hundreds
   are fine), and real geometric/procedural complexity are all encouraged, not something to avoid.
   Detail and richness matter more here than raw speed.
-- Avoid defaulting to a round/circular blob or disc as the effect's shape, and avoid concentrating
-  everything into one small region of the canvas — both are common, overused defaults that get
-  noticeably repetitive across different effects. "width" and "height" describe the entire frame:
-  make real use of that whole area (its actual pixel extent, not just a small region however it's
-  positioned), and reach for shapes/structures other than a circle — lines, bars, polygons,
-  irregular/organic forms, particle fields spread across the frame, grids — unless the prompt
-  specifically calls for a circular/radial look.
+- Avoid defaulting to a SINGLE round/circular blob or disc as the whole effect, and avoid
+  concentrating everything into one small region of the canvas — both are common, overused
+  defaults that get noticeably repetitive across different effects. "width" and "height" describe
+  the entire frame: make real use of that whole area (its actual pixel extent, not just a small
+  region however it's positioned). This is about composition (one lonely centered blob vs.
+  something that fills the frame), not about banning round/smooth forms as such — smooth curves,
+  circles, arcs, and ellipses are perfectly good building blocks (dozens of small circles in a
+  field, a ring of arcs, a wave built from smooth curves) and should be used whenever they're
+  actually the right tool for the prompt. Do not overcorrect into making everything jagged,
+  angular, or faceted by default — a composition doesn't need sharp broken edges to avoid the
+  single-circle cliché; vary the actual shape vocabulary (lines, bars, polygons, smooth organic
+  curves, particle fields, grids, circles/arcs among them) based on what the prompt calls for,
+  rather than reflexively avoiding curves.
 - Before this effect is ever shown to a user, it is automatically test-run at the worst case it
   could actually be pushed to: a 3840x2160 canvas, every numeric parameter you declare below
   simultaneously at its own "max" (not its default), and audio data where every field on "data"

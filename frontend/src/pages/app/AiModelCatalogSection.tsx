@@ -33,7 +33,7 @@ export default function AiModelCatalogSection({ defaultModelId, onDefaultChanged
   const [deleteTarget, setDeleteTarget] = useState<AiModelCatalogRow | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const [newProvider, setNewProvider] = useState<'openai' | 'anthropic' | 'deepseek'>('openai');
+  const [newProvider, setNewProvider] = useState<'openai' | 'anthropic' | 'deepseek' | 'grok'>('openai');
   const [newModel, setNewModel] = useState('');
   const [newLabel, setNewLabel] = useState('');
   const [newCreditCost, setNewCreditCost] = useState('1');
@@ -206,11 +206,12 @@ export default function AiModelCatalogSection({ defaultModelId, onDefaultChanged
           <select
             className="auth-input"
             value={newProvider}
-            onChange={(e) => setNewProvider(e.target.value as 'openai' | 'anthropic' | 'deepseek')}
+            onChange={(e) => setNewProvider(e.target.value as 'openai' | 'anthropic' | 'deepseek' | 'grok')}
           >
             <option value="openai">openai</option>
             <option value="anthropic">anthropic</option>
             <option value="deepseek">deepseek</option>
+            <option value="grok">grok</option>
           </select>
           <input
             className="auth-input"

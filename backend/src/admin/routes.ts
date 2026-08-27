@@ -71,6 +71,8 @@ interface AiEffectsSettingsBody {
   anthropicApiKey?: string | null;
   /** undefined = leave unchanged, null = clear, string = set. No env fallback. */
   deepseekApiKey?: string | null;
+  /** undefined = leave unchanged, null = clear, string = set. No env fallback. */
+  grokApiKey?: string | null;
   /** undefined = leave unchanged, null = clear, string = set — must be an existing
    * aiModelCatalog row id (aiEffects/modelCatalog.ts's getModelById). */
   effectModelId?: string | null;
@@ -241,7 +243,7 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
     '/ai-effects-settings',
     { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] },
     async (request, reply) => {
-      const { apiKey, reasoningEffort, dailyCreditGrant, creditValueUsd, anthropicApiKey, deepseekApiKey, effectModelId } = request.body ?? {};
+      const { apiKey, reasoningEffort, dailyCreditGrant, creditValueUsd, anthropicApiKey, deepseekApiKey, grokApiKey, effectModelId } = request.body ?? {};
       if (apiKey !== undefined && apiKey !== null && typeof apiKey !== 'string') {
         return reply.status(400).send({ error: 'apiKey must be a string or null' });
       }
@@ -266,6 +268,9 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
       if (deepseekApiKey !== undefined && deepseekApiKey !== null && typeof deepseekApiKey !== 'string') {
         return reply.status(400).send({ error: 'deepseekApiKey must be a string or null' });
       }
+      if (grokApiKey !== undefined && grokApiKey !== null && typeof grokApiKey !== 'string') {
+        return reply.status(400).send({ error: 'grokApiKey must be a string or null' });
+      }
       if (
         effectModelId !== undefined && effectModelId !== null
         && (typeof effectModelId !== 'string' || !getModelById(effectModelId))
@@ -279,6 +284,7 @@ export default async function adminRoutes(app: FastifyInstance): Promise<void> {
         ...(creditValueUsd !== undefined ? { creditValueUsd } : {}),
         ...(anthropicApiKey !== undefined ? { anthropicApiKey: anthropicApiKey === null ? null : anthropicApiKey.trim() || null } : {}),
         ...(deepseekApiKey !== undefined ? { deepseekApiKey: deepseekApiKey === null ? null : deepseekApiKey.trim() || null } : {}),
+        ...(grokApiKey !== undefined ? { grokApiKey: grokApiKey === null ? null : grokApiKey.trim() || null } : {}),
         ...(effectModelId !== undefined ? { effectModelId } : {}),
       };
       const summary = updateAiEffectsSettings(patch, request.userId!);

@@ -16,6 +16,8 @@ export interface ResolvedAiEffectsSettings {
   anthropicApiKey: string | null;
   /** Third provider key — DeepSeek. Admin-only, no env fallback. */
   deepseekApiKey: string | null;
+  /** Fourth provider key — xAI Grok. Admin-only, no env fallback. */
+  grokApiKey: string | null;
   /** `reasoning_effort` to send, or null to omit the param — no env fallback, admin-only. */
   reasoningEffort: string | null;
   /** Credits a non-admin user gets at the start of each UTC day — see aiEffects/credits.ts. */
@@ -41,6 +43,7 @@ export function getAiEffectsSettings(): ResolvedAiEffectsSettings {
     openaiApiKey,
     anthropicApiKey: row?.anthropicApiKey || null,
     deepseekApiKey: row?.deepseekApiKey || null,
+    grokApiKey: row?.grokApiKey || null,
     reasoningEffort: row?.reasoningEffort || null,
     dailyCreditGrant: row?.dailyCreditGrant ?? DEFAULT_DAILY_CREDIT_GRANT,
     creditValueUsd: row?.creditValueUsd ?? DEFAULT_CREDIT_VALUE_USD,
@@ -58,6 +61,8 @@ export interface AiEffectsSettingsSummary {
   anthropicKeyPreview: string | null;
   deepseekConfigured: boolean;
   deepseekKeyPreview: string | null;
+  grokConfigured: boolean;
+  grokKeyPreview: string | null;
   effectModelId: string | null;
 }
 
@@ -78,6 +83,8 @@ export function getAiEffectsSettingsSummary(): AiEffectsSettingsSummary {
     anthropicKeyPreview: resolved.anthropicApiKey ? maskKey(resolved.anthropicApiKey) : null,
     deepseekConfigured: Boolean(resolved.deepseekApiKey),
     deepseekKeyPreview: resolved.deepseekApiKey ? maskKey(resolved.deepseekApiKey) : null,
+    grokConfigured: Boolean(resolved.grokApiKey),
+    grokKeyPreview: resolved.grokApiKey ? maskKey(resolved.grokApiKey) : null,
     effectModelId: resolved.effectModelId,
   };
 }
@@ -87,7 +94,7 @@ export function getAiEffectsSettingsSummary(): AiEffectsSettingsSummary {
  * non-empty string = set. `reasoningEffort`: undefined = leave unchanged, null = clear (param omitted from requests),
  * non-empty string = set. `dailyCreditGrant`/`creditValueUsd`: undefined = leave unchanged,
  * null = clear (falls back to the DEFAULT_* constant), number = set. `anthropicApiKey`/
- * `deepseekApiKey`: same undefined/null/string semantics as `apiKey`, no env fallback. `effectModelId`: undefined =
+ * `deepseekApiKey`/`grokApiKey`: same undefined/null/string semantics as `apiKey`, no env fallback. `effectModelId`: undefined =
  * leave unchanged, null = clear (generation becomes unconfigured until reset), string = set
  * (caller — admin/routes.ts, or the /models DELETE route when the deleted row was the default —
  * validates it's a real catalog row id before calling this, via modelCatalog.ts's getModelById).
@@ -100,6 +107,7 @@ export function updateAiEffectsSettings(
     creditValueUsd?: number | null;
     anthropicApiKey?: string | null;
     deepseekApiKey?: string | null;
+    grokApiKey?: string | null;
     effectModelId?: string | null;
   },
   updatedByUserId: string,
@@ -111,6 +119,7 @@ export function updateAiEffectsSettings(
   const nextCreditValueUsd = patch.creditValueUsd === undefined ? existing?.creditValueUsd ?? null : patch.creditValueUsd;
   const nextAnthropicApiKey = patch.anthropicApiKey === undefined ? existing?.anthropicApiKey ?? null : patch.anthropicApiKey;
   const nextDeepseekApiKey = patch.deepseekApiKey === undefined ? existing?.deepseekApiKey ?? null : patch.deepseekApiKey;
+  const nextGrokApiKey = patch.grokApiKey === undefined ? existing?.grokApiKey ?? null : patch.grokApiKey;
   const nextEffectModelId = patch.effectModelId === undefined ? existing?.effectModelId ?? null : patch.effectModelId;
 
   const values = {
@@ -121,6 +130,7 @@ export function updateAiEffectsSettings(
     creditValueUsd: nextCreditValueUsd,
     anthropicApiKey: nextAnthropicApiKey,
     deepseekApiKey: nextDeepseekApiKey,
+    grokApiKey: nextGrokApiKey,
     effectModelId: nextEffectModelId,
     updatedAt: Date.now(),
     updatedByUserId,

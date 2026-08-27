@@ -286,6 +286,9 @@ export const aiEffectsSettings = sqliteTable('ai_effects_settings', {
   /** Third provider key — DeepSeek's API is OpenAI-compatible (see
    * aiEffects/providers/openAiCompatible.ts), it just needs its own key. */
   deepseekApiKey: text('deepseek_api_key'),
+  /** Fourth provider key — xAI Grok's API is also OpenAI-compatible (see
+   * aiEffects/providers/openAiCompatible.ts), it just needs its own key. */
+  grokApiKey: text('grok_api_key'),
   /** Default row id in `aiModelCatalog` (below) used when a /generate or /refine request omits
    * `modelId` — see aiEffects/routes.ts's resolveEffectModelForRequest(). Null = generation
    * unconfigured until an admin sets one. */

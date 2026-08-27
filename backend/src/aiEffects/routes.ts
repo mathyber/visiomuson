@@ -119,10 +119,11 @@ function resolveEffectModelForRequest(requestedModelId: unknown, defaultModelId:
   return { ok: true, row: defaultRow };
 }
 
-/** Which of settings' three provider keys a resolved catalog row's provider actually needs. */
+/** Which of settings' four provider keys a resolved catalog row's provider actually needs. */
 function apiKeyForProvider(provider: ModelCatalogRow['provider'], settings: ReturnType<typeof getAiEffectsSettings>): string | null {
   if (provider === 'anthropic') return settings.anthropicApiKey;
   if (provider === 'deepseek') return settings.deepseekApiKey;
+  if (provider === 'grok') return settings.grokApiKey;
   return settings.openaiApiKey;
 }
 

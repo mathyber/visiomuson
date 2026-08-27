@@ -3,8 +3,8 @@ import { nanoid } from 'nanoid';
 import { db } from '../db/client.js';
 import { aiModelCatalog } from '../db/schema.js';
 
-export type ModelProviderId = 'openai' | 'anthropic' | 'deepseek';
-const PROVIDER_IDS: ModelProviderId[] = ['openai', 'anthropic', 'deepseek'];
+export type ModelProviderId = 'openai' | 'anthropic' | 'deepseek' | 'grok';
+const PROVIDER_IDS: ModelProviderId[] = ['openai', 'anthropic', 'deepseek', 'grok'];
 
 export interface ModelCatalogRow {
   id: string;
