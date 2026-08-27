@@ -2,7 +2,17 @@ import { existsSync, readdirSync, statSync, rmSync, type Dirent } from 'fs';
 import path, { join, relative, resolve } from 'path';
 import { db } from '../db/client.js';
 import { config } from '../config.js';
-import { adminFonts, layerTemplates, projects, userAudioAssets, userFonts } from '../db/schema.js';
+import {
+  adminFonts,
+  globalAiEffects,
+  globalAiProcessors,
+  layerTemplates,
+  projects,
+  savedAiEffects,
+  savedAiProcessors,
+  userAudioAssets,
+  userFonts,
+} from '../db/schema.js';
 
 export interface UploadOrphanEntry {
   path: string;
@@ -138,6 +148,18 @@ function collectReferencedFiles(uploadsRoot: string): Set<string> {
       const files: string[] = [];
       walkFilesRecursively(templateDir, files);
       for (const file of files) referenced.add(normalizeFsPath(file));
+    }
+  }
+
+  // Saved/global AI effect & processor thumbnails (`ai-effects/{saved,global}/<id>/thumbnail.jpg`,
+  // `ai-processors/{saved,global}/<id>/thumbnail.jpg` — see aiEffects/routes.ts's `*ThumbnailDir`
+  // helpers). Without these, every live thumbnail is misidentified as an untracked orphan.
+  for (const table of [savedAiEffects, globalAiEffects, savedAiProcessors, globalAiProcessors]) {
+    const rows = db.select({ thumbnailPath: table.thumbnailPath }).from(table).all();
+    for (const row of rows) {
+      if (!row.thumbnailPath) continue;
+      const fp = normalizeFsPath(row.thumbnailPath);
+      if (isWithin(uploadsRoot, fp)) referenced.add(fp);
     }
   }
 
