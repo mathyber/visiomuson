@@ -71,6 +71,13 @@ import { emberRingsEffectDefinition } from './EmberRingsEffect.js';
 import { radialBlastEffectDefinition } from './RadialBlastEffect.js';
 import { gridBurstEffectDefinition } from './GridBurstEffect.js';
 import { gridShardsEffectDefinition } from './GridShardsEffect.js';
+import { ringFractureEffectDefinition } from './RingFractureEffect.js';
+import { voltageLinesEffectDefinition } from './VoltageLinesEffect.js';
+import { pulseWavesEffectDefinition } from './PulseWavesEffect.js';
+import { diagonalShardsEffectDefinition } from './DiagonalShardsEffect.js';
+import { chromaWheelEffectDefinition } from './ChromaWheelEffect.js';
+import { supernovaEffectDefinition } from './SupernovaEffect.js';
+import { emberRibbonsEffectDefinition } from './EmberRibbonsEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -160,6 +167,13 @@ export const EFFECT_REGISTRY = reg({
   radialblast: radialBlastEffectDefinition,
   gridburst: gridBurstEffectDefinition,
   gridshards: gridShardsEffectDefinition,
+  ringfracture: ringFractureEffectDefinition,
+  voltagelines: voltageLinesEffectDefinition,
+  pulsewaves: pulseWavesEffectDefinition,
+  diagonalshards: diagonalShardsEffectDefinition,
+  chromawheel: chromaWheelEffectDefinition,
+  supernova: supernovaEffectDefinition,
+  emberribbons: emberRibbonsEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
