@@ -1,4 +1,4 @@
-export const SITE_VERSION = 'v0.35.4 beta';
+export const SITE_VERSION = 'v0.35.5 beta';
 export const LEGAL_OPERATOR_NAME = 'Ilya Antonov (Илья Антонов)';
 export const LEGAL_CONTACT_EMAIL = 'tournirken@gmail.com'; 
 export const LEGAL_SECURITY_EMAIL = 'tournirken@gmail.com';
