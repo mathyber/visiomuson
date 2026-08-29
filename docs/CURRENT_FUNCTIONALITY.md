@@ -1,6 +1,6 @@
 # Visiomuson — Полный список функционала (для тестирования)
 
-> Документ описывает **текущее состояние** приложения на дату 2026-07-12.
+> Документ описывает **текущее состояние** приложения на дату 2026-08-29.
 > Используется как основа для регрессионного тестирования перед внесением новых изменений.
 
 ---
@@ -65,6 +65,7 @@ Visiomuson — веб-приложение для создания аудиор�
 - Панель слоёв с drag-and-drop сортировкой
 - Добавление слоёв: Effect / Spectrum / Image / Text / Shape / Subtitles / 3D; шаблоны композиций слоёв (layer templates, admin-curated, см. §20)
 - Редактирование каждого слоя
+- Генерация эффекта или шага пост-обработки промптом через AI (см. §22)
 
 **Запись:**
 - Кнопка Start/Stop recording
@@ -100,9 +101,9 @@ Visiomuson — веб-приложение для создания аудиор�
 - Preflight в UI носит предупредительный характер и не блокирует кнопку старта сам по себе
 
 ### 2.8 EffectPickerModal / VisualPickerModal
-- Карточки эффектов из `getEffectNamesForRole(role)` (реестр читается фронтендом напрямую, `/api/config` эффекты не отдаёт): **42** зарегистрированных эффекта; в UI для обычного пользователя **39** карточек (без `adminOnly`), для admin — все 42; анимированное превью
-- Карточки сгруппированы по категориям (`EffectCategory`): Spectrum & Waveform, Geometry & Patterns, Particles & Weather, Light & Lasers, Beat Flashes, Perspective, Overlays
-- Спектры выбираются отдельно (**10** зарегистрированных стилей, один — `crossingDetector` — скрыт из пикера)
+- Карточки эффектов из `getEffectNamesForRole(role)` (реестр читается фронтендом напрямую, `/api/config` эффекты не отдаёт): **76** зарегистрированных эффектов; в UI для обычного пользователя **71** карточка (без `adminOnly`), для admin — все 76; анимированное превью
+- Карточки сгруппированы по категориям (`EffectCategory`, порядок `EFFECT_CATEGORY_ORDER`): Particles (Частицы), Weather & Elements (Погода и стихии), Abstract Geometry (Абстрактная геометрия), Tunnels & Perspective (Туннели и перспектива), Light & Lasers (Свет и лазеры), Beat Flashes (Бит-вспышки), Overlays (Оверлеи); эффекты без `category` (сейчас — `aicustom`) попадают в безымянную секцию в конце списка, `adminOnly`-эффекты — в отдельную секцию администратора
+- Спектры выбираются отдельно (**11** зарегистрированных стилей, один — `crossingDetector` — скрыт из пикера)
 - Selector palette при создании
 - Описание каждого эффекта
 
@@ -115,7 +116,10 @@ Visiomuson — веб-приложение для создания аудиор�
 ### 2.10 App `/app` tabs
 - `Мои проекты` (`projects`)
 - `My audio` / `Мои аудио` (`my-audio`, ключ `tabMyAudio`)
+- `Быстрое создание` / `Quick Create` (`quick-create`) — см. §22; GA с 2026-08-26, доступна не-admin пользователям с флагом `aiEffectsEnabled`
 - `Профиль` (`profile`)
+
+Экспериментальные вкладки за флагом `batchPipelineEnabled` ("Experimental features" в профиле): Batch Pipeline, AI Story (шелфирован, см. память проекта — требует также `aiEffectsEnabled`).
 
 Админ-панель: отдельный маршрут **`/admin`** (только `role = admin`), не вкладка внутри `/app`.
 
@@ -156,15 +160,35 @@ Visiomuson — веб-приложение для создания аудиор�
 дискриминатор типа переехал в `modules[0]`).
 
 Отдельно от генератора у каждого слоя есть **цепочка пост-обработки** — `layer.processors[]`:
-переставляемый и включаемый/выключаемый по шагам список из `crop`, `pulse`, `warp`, `transform`,
-`layerMotion`, `postFx` (`LAYER_PROCESSOR_TYPES`, `frontend/src/api/client.ts`). Пока пользователь
-не трогал порядок в UI (`ModuleChainList.tsx`), поле пустое и используется классический
-фиксированный порядок: Обрезка → Пульсация → 3D-деформация → Трансформ → Движение → Пост-эффекты,
-с автовключением каждого шага по тому, заданы ли у него значения (Трансформ и Движение включены
-всегда). Сами значения каждого шага (`cropLeft`/`warp`/`pulseIntensity`/`postFx`/`transform`/
-spin+swing+sway+panZoom) остаются на своих плоских полях `Layer`, как и раньше — `processors[]`
-хранит только порядок и вкл/выкл, а не значения. Подробное объяснение простым языком — в
-`docs/LAYERS_CONCEPT.ru.md`.
+переставляемый и включаемый/выключаемый по шагам список. Есть 5 фиксированных типов шага
+(`LAYER_PROCESSOR_TYPES`, `frontend/src/api/client.ts`): `crop`, `pulse`, `warp`, `transform`,
+`layerMotion` — плюс произвольное число `'plugin'`-инстансов (см. ниже). У нетронутого слоя или
+проекта `processors` пустой/не задан, и это значит **полностью пустую цепочку**: ни обрезка, ни
+пульсация, ни трансформ, ни движение, ни один plugin-шаг не выполняются — автоматически
+подставляемого фиксированного порядка **больше нет**. Пользователь добавляет каждый шаг сам через
+кнопку "+" в `ModuleChainList.tsx`, либо шаг добавляется программно при первом реальном
+взаимодействии с соответствующей ручкой (перетаскивание crop/transform-хендлов в `LayerOverlay`,
+стрелки для сдвига слоя — см. §10) через `ensureProcessorEnabled()`. Значения самих шагов
+(`cropLeft`/`warp`/`pulseIntensity`/`transform`/spin+swing+sway+panZoom) остаются на плоских полях
+`Layer`, как и раньше — `processors[]` хранит только порядок, вкл/выкл и (для plugin-шагов) их
+собственные параметры. Подробное объяснение простым языком — в `docs/LAYERS_CONCEPT.ru.md`.
+
+Старое комбинированное поле `postFx` (`blurPx`/`brightness`/…) как флаг-поле `Layer` **не
+существует** — оно разделено на два `'plugin'`-шага пост-обработки: `blur` (`blurPx`) и
+`colorGrade` (`brightness`/`contrast`/`saturation`/`hueRotateDeg`/`grayscale`/`sepia`/`invert`).
+Кроме них через ту же кнопку "+" доступны ещё 15 встроенных plugin-шагов
+(`BUILTIN_PROCESSOR_REGISTRY`, `frontend/src/visualizer/shared/modules/processors/builtinRegistry.ts`):
+`opacity`, `glitch`, `vhs`, `vignette`, `chromaticAberration`, `pixelate`, `crt`, `posterize`,
+`halftone`, `echoTrail`, `filmGrain`, `kaleidoscope`, `neonEdge`, `duotone`, `zoomBlast`, `strobe`
+— плюс AI-сгенерированные `aiCustom`-инстансы (см. §22) и, для шага, где применимо, сохранённые
+пользователем/admin-ом варианты из библиотек `savedAiProcessors`/`globalAiProcessors`. У `Layer`
+**больше нет** плоских полей `opacity`/`postFx` — оба флага для непрозрачности/цветокоррекции
+живут только внутри `params` соответствующего `'plugin'`-инстанса цепочки (`kind: 'opacity'`,
+`kind: 'blur'`, `kind: 'colorGrade'`). Если у слоя нет включённого шага `opacity`, эффективная
+непрозрачность — `1` (полностью непрозрачно); читать её нужно через `resolveLayerOpacity(layer)`
+(`shared/renderUtils.ts`), не `layer.opacity`. Аналогично `resolveLayerPostFx(layer)` собирает
+текущие `blur`+`colorGrade` в один объект для UI, которому нужен "эффективный вид" слоя одним
+запросом (превью миниатюры слоя, сводная строка в редакторе слоя).
 
 ### 3.1 Общие поля (все слои)
 | Поле | Тип | Диапазон |
@@ -173,17 +197,8 @@ spin+swing+sway+panZoom) остаются на своих плоских пол�
 | `modules` | `ModuleInstance[]?` | `modules[0].type` — дискриминатор генератора, см. выше |
 | `processors` | `LayerProcessorInstance[]?` | порядок/вкл-выкл цепочки пост-обработки, см. выше |
 | `visible` | boolean | — |
-| `opacity` | number | 0–1 |
 | `blendMode` | enum | `source-over`, `screen`, `lighter`, `multiply` |
 | `transform` | EffectTransform | см. 3.9; применяется шагом `transform` цепочки |
-| `postFx.blurPx` | number? | 0–64; применяется шагом `postFx` цепочки |
-| `postFx.brightness` | number? | 0–3 (1 = нейтрально); применяется шагом `postFx` цепочки |
-| `postFx.contrast` | number? | 0–3 (1 = нейтрально); применяется шагом `postFx` цепочки |
-| `postFx.saturation` | number? | 0–3 (1 = нейтрально); применяется шагом `postFx` цепочки |
-| `postFx.hueRotateDeg` | number? | -180–180 (0 = нейтрально); применяется шагом `postFx` цепочки |
-| `postFx.grayscale` | number? | 0–1 (0 = нейтрально); применяется шагом `postFx` цепочки |
-| `postFx.sepia` | number? | 0–1 (0 = нейтрально); применяется шагом `postFx` цепочки |
-| `postFx.invert` | number? | 0–1 (0 = нейтрально); применяется шагом `postFx` цепочки |
 | `warp` | LayerWarpData? | пер-слойное искажение; применяется шагом `warp` цепочки |
 | `cropLeft` / `cropRight` / `cropTop` / `cropBottom` | number | 0–1; применяется шагом `crop` цепочки |
 | `layerSensitivity` | number? | 0.2–3 (если не задан — используется глобальный) |
@@ -210,7 +225,7 @@ spin+swing+sway+panZoom) остаются на своих плоских пол�
 ### 3.2 Effect layer (`modules[0].type === 'effect'`)
 | Поле | Тип |
 |---|---|
-| `effect` | EffectName (из `frontend/src/visualizer/shared/effects/registry.ts`, 42 записи) |
+| `effect` | EffectName (из `frontend/src/visualizer/shared/effects/registry.ts`, 76 записей) |
 | `palette` | string |
 | `customPalette` | string[] (hex) |
 | `crossingSources` | number[]? — индексы crossing-детекторов, к которым привязан эффект |
@@ -334,7 +349,7 @@ preview и в offline-экспорте совпадает.
 используется отдельно в image clip-маске (§3.4, `imageClipGeometry`/`imageClipStyle`/
 `imageClipRepeat`/`imageClipAudio`) — та миграция её не затронула.
 
-### 3.8 3D layer (`modules[0].type === '3d'`) — диагностический прототип, см. §21
+### 3.8 3D layer (`modules[0].type === '3d'`), см. §21
 
 | Поле | Тип |
 |---|---|
@@ -361,7 +376,7 @@ preview и в offline-экспорте совпадает.
 
 ### 4.1 Spectrum styles (`frontend/src/visualizer/shared/spectrum/registry.ts`)
 
-**10 зарегистрированных стилей** (плюс 3 полностью закомментированных заготовки — `studioLine`, `studioOrbit`, `studioDots` — которые ещё не существуют в продукте):
+**11 зарегистрированных стилей** (плюс 3 полностью закомментированных заготовки — `studioLine`, `studioOrbit`, `studioDots` — которые ещё не существуют в продукте):
 
 | ID | Название | Тип | Заметки |
 |---|---|---|---|
@@ -381,52 +396,115 @@ preview и в offline-экспорте совпадает.
 
 ### 4.2 Effects (`frontend/src/visualizer/shared/effects/registry.ts`)
 
-**42 зарегистрированных эффекта** (39 доступны обычным пользователям, 3 `adminOnly`), сгруппированы по `EffectCategory`: `spectrum`, `geometry`, `particles`, `light`, `beat`, `perspective`, `overlay`.
+**76 зарегистрированных эффектов** (71 доступен обычным пользователям, 5 `adminOnly`), сгруппированы по `EffectCategory`: `particles`, `weather`, `geometry`, `perspective`, `light`, `beat`, `overlay` (порядок — `EFFECT_CATEGORY_ORDER`; таблица без пометки `adminOnly` в последнем столбце — эффект доступен обычным пользователям).
 
-| ID | Название | Категория | Stateful | usesSpectrum |
+**Particles (10)**
+| ID | Название | Stateful | usesSpectrum |
+|---|---|---|---|
+| `colorsmoke` | Color Glints | ✓ | – |
+| `fire` | Fire | ✓ | – |
+| `starfield` | Starfield / Warp | ✓ | – |
+| `fireworks` | Fireworks | ✓ | – |
+| `bubbles` | Bubbles | ✓ | – |
+| `fireflies` | Fireflies | ✓ | – |
+| `liquidblob` | Liquid Blob | ✓ | – |
+| `particlecascade` | Particle Cascade | – | – |
+| `starburstring` | Starburst Ring | – | – |
+| `squarevortex` | Square Vortex | ✓ | – |
+
+**Weather & Elements (6)**
+| ID | Название | Stateful | usesSpectrum |
+|---|---|---|---|
+| `snow` | Snow | ✓ | – |
+| `lightning` | Lightning | ✓ | – |
+| `clouds` | Clouds | ✓ | – |
+| `rain` | Rain | ✓ | – |
+| `frostweb` | Frost Web | – | – | `adminOnly` |
+| `snowflakes` | Snowflakes | ✓ | – |
+
+**Abstract Geometry (22)**
+| ID | Название | Stateful | usesSpectrum |
+|---|---|---|---|
+| `waveform` | Waveform | – | – |
+| `neongrid` | Neon Grid | – | – |
+| `neonorbital` | Neon Orbital | ✓ | – |
+| `randomshapes` | Random Shapes | ✓ | – |
+| `mandala` | Mandala | ✓ | ✓ |
+| `flyingribbons` | Infinite Ribbons | ✓ | – |
+| `kaleidoscope` | Kaleidoscope | ✓ | – |
+| `circuittraces` | Grid Pulse | ✓ | – |
+| `vinylturntable` | Vinyl Turntable | ✓ | – |
+| `coronapulse` | Corona Pulse | – | – |
+| `hexspectrum` | Hex Spectrum | – | ✓ |
+| `matrixbars` | Matrix Bars | – | ✓ |
+| `spikefield` | Spike Field | – | – |
+| `hypnoburst` | Hypno Burst | – | – |
+| `starmesh` | Star Mesh | ✓ | – |
+| `fractureplane` | Fracture Plane | ✓ | – |
+| `voltagelines` | Voltage Lines | ✓ | – |
+| `pulsewaves` | Pulse Waves | ✓ | – |
+| `chromawheel` | Chroma Wheel | ✓ | – |
+| `supernova` | Supernova | ✓ | – |
+| `emberribbons` | Ember Ribbons | ✓ | – |
+| `silkwaves` | Silk Waves | ✓ | ✓ |
+
+**Tunnels & Perspective (7)**
+| ID | Название | Stateful | usesSpectrum |
+|---|---|---|---|
+| `hypnovortex` | Hypno Vortex | ✓ | – |
+| `tunnelribbons` | Spline Flow | ✓ | – |
+| `wireframe3d` | Wireframe 3D | ✓ | – |
+| `gridtunnel` | Grid Tunnel | ✓ | – |
+| `tunnelcity` | Block Conveyor | ✓ | ✓ |
+| `rotatingcube` | Rotating Cube | – | – |
+| `flyingcubes` | Flying Cubes | – | – |
+
+**Light & Lasers (9)**
+| ID | Название | Stateful | usesSpectrum |
+|---|---|---|---|
+| `aurorabloom` | Aurora Bloom | ✓ | – |
+| `pulsehalo` | Pulse Halo | ✓ | ✓ |
+| `laserfan` | Laser Fan | ✓ | ✓ |
+| `laserbeams` | Laser Beams | ✓ | – |
+| `prismcurtain` | Prism Curtain | ✓ | ✓ |
+| `tonalcomet` | Tonal Comet | ✓ | – |
+| `laserburst` | Laser Burst | – | – |
+| `lasersunburst` | Laser Sunburst | – | – |
+| `emberrings` | Ember Rings | ✓ | – |
+
+**Beat Flashes (13)**
+| ID | Название | Stateful | usesSpectrum |
+|---|---|---|---|
+| `heartpulse` | Heart Pulse | – | ✓ |
+| `beatgradientmirror` | Gradient Mirror (CrossingGradientMirror) | ✓ | – |
+| `paletteblink` | Palette Blink | ✓ | – |
+| `shockwave` | Shockwave | ✓ | – |
+| `dropzone` | Drop Zone | ✓ | – |
+| `beatexplosion` | Beat Explosion | – | – |
+| `shardburst` | Shard Burst | ✓ | – |
+| `slashbars` | Strobe Slash | ✓ | – |
+| `radialblast` | Radial Blast | ✓ | – |
+| `gridburst` | Grid Burst | ✓ | – |
+| `gridshards` | Grid Shards | ✓ | – |
+| `ringfracture` | Ring Fracture | ✓ | – |
+| `diagonalshards` | Diagonal Shards | ✓ | – |
+
+**Overlays (4)**
+| ID | Название | Stateful | usesSpectrum |
+|---|---|---|---|
+| `glitch` | Glitch / VHS | ✓ | – |
+| `filmgrain` | Film Grain | ✓ | – |
+| `dustscratches` | Dust & Scratches | ✓ | – |
+| `edgepulse` | Edge Pulse | – | – |
+
+**Без категории / adminOnly (5)**
+| ID | Название | Stateful | usesSpectrum | |
 |---|---|---|---|---|
-| `waveform` | Waveform | geometry | – | – |
-| `neongrid` | Neon Grid | geometry | – | – |
-| `hypnovortex` | Hypno Vortex | geometry | ✓ | – |
-| `colorsmoke` | Color Glints | particles | ✓ | – |
-| `fire` | Fire | particles | ✓ | – |
-| `tunnelribbons` | Spline Flow | geometry | ✓ | – |
-| `aurorabloom` | Aurora Bloom | light | ✓ | – |
-| `neonorbital` | Neon Orbital | geometry | ✓ | – |
-| `heartpulse` | Heart Pulse | beat | – | ✓ |
-| `pulsehalo` | Pulse Halo | light | ✓ | ✓ |
-| `beatgradientmirror` | Gradient Mirror (CrossingGradientMirror) | beat | – | – |
-| `paletteblink` | Palette Blink | beat | – | – |
-| `randomshapes` | Random Shapes | geometry | ✓ | – |
-| `snow` | Snow | particles | ✓ | – |
-| `laserfan` | Laser Fan | light | ✓ | ✓ |
-| `laserbeams` | Laser Beams | geometry | ✓ | – |
-| `prismcurtain` | Prism Curtain | light | ✓ | ✓ |
-| `mandala` | Mandala | geometry | ✓ | ✓ |
-| `lightning` | Lightning | particles | ✓ | – |
-| `clouds` | Clouds | particles | ✓ | – |
-| `rain` | Rain | particles | ✓ | – |
-| `shockwave` | Shockwave | beat | ✓ | – |
-| `glitch` | Glitch (VHS) | overlay | ✓ | – |
-| `starfield` | Starfield (Warp) | particles | ✓ | – |
-| `flyingribbons` | Infinite Ribbons | geometry | ✓ | – |
-| `fireworks` | Fireworks | particles | ✓ | – |
-| `kaleidoscope` | Kaleidoscope | geometry | ✓ | – |
-| `wireframe3d` | Wireframe 3D | geometry | ✓ | – |
-| `circuittraces` | Grid Pulse | geometry | ✓ | – |
-| `vinylturntable` | Vinyl Turntable | geometry | ✓ | – |
-| `bubbles` | Bubbles | particles | ✓ | – |
-| `fireflies` | Fireflies | particles | ✓ | – |
-| `liquidblob` | Liquid Blob | particles | ✓ | – |
-| `dropzone` | Drop Zone | beat | ✓ | – |
-| `tonalcomet` | Tonal Comet | light | ✓ | – |
-| `gridtunnel` | Grid Tunnel | perspective | ✓ | – |
-| `tunnelcity` | Block Conveyor | perspective | ✓ | ✓ |
-| `filmgrain` | Film Grain | overlay | ✓ | – |
-| `dustscratches` | Dust & Scratches | overlay | ✓ | – |
-| `renderdiagnostics` | Render Diagnostics | – | – | – | `adminOnly` |
-| `testeffect` | Test Effect | – | – | – | `adminOnly` |
-| `audiofields` | Audio Fields Demo | – | – | – | `adminOnly` |
+| `testeffect` | Test Effect | – | – | `adminOnly` |
+| `audiofields` | Audio Fields Demo | – | – | `adminOnly` |
+| `renderdiagnostics` | Render Diagnostics | – | – | `adminOnly` |
+| `blazeshards` | Blaze Shards | ✓ | – | `adminOnly` |
+| `aicustom` | AI Custom Effect (см. §22) | ✓ | ✓ | без `category` — попадает в безымянную секцию пикера в конце списка, не скрыт |
 
 ---
 
@@ -566,7 +644,7 @@ preview и в offline-экспорте совпадает.
 ---
 ## 9. Backend API
 
-Зарегистрированные плагины (`backend/src/index.ts`): `/api/auth`, `/api/admin`, `/api/projects`, `/api/audio-assets`, `/api/layer-templates`, `/api/fonts`, `/api/crossing-presets`, `/api/demo-projects`, `/api/storage`, `/api/feedback`, плюс верхнеуровневые `GET /api/config`, `GET /api/health`, `GET /api/readiness`.
+Зарегистрированные плагины (`backend/src/index.ts`): `/api/auth`, `/api/admin`, `/api/projects`, `/api/audio-assets`, `/api/layer-templates`, `/api/fonts`, `/api/crossing-presets`, `/api/demo-projects`, `/api/storage`, `/api/feedback`, `/api/client-errors`, `/api/ai-effects` (см. §22), `/api/ai-story` (шелфирован, за `batchPipelineEnabled` + `aiEffectsEnabled`), `/api/announcements`, `/api/favorites`, плюс верхнеуровневые `GET /api/config`, `GET /api/health`, `GET /api/readiness`.
 
 > Отдельного backend-эндпоинта для рендер-джобов (`POST /api/render-jobs` и т.п.) больше не существует — оффлайн-рендер полностью клиентский (WebCodecs, §8.2).
 
@@ -602,14 +680,18 @@ preview и в offline-экспорте совпадает.
 | `/:id/images/:imageId` | GET | скачать загруженное изображение |
 | `/:id/thumbnail` | POST | загрузить миниатюру (с проверкой user storage quota) |
 | `/:id/thumbnail` | GET | скачать миниатюру |
+| `/demo-order` | PATCH | изменить порядок проектов в demo-ленте (admin-only) |
+| `/:id/preview-clip` | POST | загрузить превью-клип проекта (admin-only) |
+| `/:id/preview-clip` | GET | скачать превью-клип проекта |
 
-### Audio Assets (`/api/audio-assets/*`, требуют auth) — новое
+### Audio Assets (`/api/audio-assets/*`, требуют auth)
 | Endpoint | Метод | Описание |
 |---|---|---|
 | `/` | GET | список account-level аудио пользователя (`?omitProjectId`) |
 | `/:id/stream` | GET | стриминг аудиофайла |
+| `/:id` | DELETE | удалить account-level аудиофайл и отвязать его от проектов, где он использовался |
 
-### Layer Templates (`/api/layer-templates/*`) — новое
+### Layer Templates (`/api/layer-templates/*`)
 | Endpoint | Метод | Описание |
 |---|---|---|
 | `/` | GET | список admin-curated шаблонов композиций слоёв |
@@ -617,6 +699,8 @@ preview и в offline-экспорте совпадает.
 | `/from-project/:projectId` | POST | создать шаблон из проекта (admin-only) |
 | `/:id` | DELETE | удалить шаблон (admin-only) |
 | `/:id/thumbnail` | GET | миниатюра шаблона |
+| `/:id/preview-clip` | POST | загрузить превью-клип шаблона (admin-only) |
+| `/:id/preview-clip` | GET | скачать превью-клип шаблона (public) |
 
 ### Fonts (`/api/fonts/*`) — новое
 | Endpoint | Метод | Описание |
@@ -644,6 +728,7 @@ preview и в offline-экспорте совпадает.
 | `/:id/audio` | GET | аудио demo-проекта |
 | `/:id/images/:imageId` | GET | изображение demo-проекта |
 | `/:id/thumbnail` | GET | миниатюра demo-проекта |
+| `/:id/preview-clip` | GET | превью-клип demo-проекта |
 
 ### Admin (`/api/admin/*`, требует `auth + verified email + role=admin`)
 | Endpoint | Метод | Описание |
@@ -651,6 +736,15 @@ preview и в offline-экспорте совпадает.
 | `/users` | GET | список пользователей |
 | `/users/:userId/ban` | PATCH | бан/разбан |
 | `/users/:userId` | DELETE | удалить пользователя |
+| `/users/:userId/batch-pipeline-access` | PATCH | вкл/выкл "Experimental features" (`batchPipelineEnabled`) пользователю |
+| `/users/:userId/ai-effects-access` | PATCH | вкл/выкл доступ к AI Effects/Quick Create (`aiEffectsEnabled`) пользователю |
+| `/users/:userId/ai-credits/grant` | POST | начислить бонусные AI-кредиты пользователю (см. §22) |
+| `/ai-effects-settings` | GET/PUT | настройки AI Effects (API-ключи провайдеров, дневная квота, дефолтная модель, reasoning effort) |
+| `/ai-effect-generations` | GET | лог генераций AI-эффектов (аудит) |
+| `/ai-effect-generations/:id` | DELETE | удалить запись из лога генераций |
+| `/client-errors` | GET | список отчётов об ошибках клиента |
+| `/client-errors/:id/resolve` | PATCH | пометить отчёт решённым |
+| `/client-errors/:id` | DELETE | удалить отчёт |
 | `/storage-policy` | GET/PUT | получить/изменить storage policy (`maxStorageBytesPerUser`, `warnAtPercent`) |
 | `/storage-policy/rollback` | POST | откат storage policy по `historyId` |
 | `/users/:userId/storage/recalculate` | POST | форс-пересчёт storage usage пользователя |
@@ -665,10 +759,32 @@ preview и в offline-экспорте совпадает.
 |---|---|---|
 | `/me` | GET | `{ usage }` — текущее использование хранилища пользователем |
 
-### Feedback (`/api/feedback/*`) — новое
+### Feedback (`/api/feedback/*`)
 | Endpoint | Метод | Описание |
 |---|---|---|
 | `/` | POST | форма обратной связи (rate-limited, опциональное вложение); уходит на `FEEDBACK_EMAIL` или верифицированным admin |
+
+### Client Errors (`/api/client-errors/*`)
+| Endpoint | Метод | Описание |
+|---|---|---|
+| `/` | POST | отправить отчёт об ошибке клиента (optionalAuth, rate-limited, дедупликация похожих отчётов) |
+
+### Announcements (`/api/announcements/*`)
+| Endpoint | Метод | Описание |
+|---|---|---|
+| `/` | GET | активные объявления за вычетом уже скрытых пользователем (public/optionalAuth) |
+| `/:id/dismiss` | POST | скрыть объявление для себя (требует auth) |
+| `/admin` | GET | все объявления, включая неактивные (admin-only) |
+| `/` | POST | создать объявление (admin-only) |
+| `/:id` | PATCH | изменить объявление (admin-only) |
+| `/:id` | DELETE | удалить объявление (admin-only) |
+
+### Favorites (`/api/favorites/*`, требуют auth + verified email)
+| Endpoint | Метод | Описание |
+|---|---|---|
+| `/` | GET | избранное пользователя (эффекты/3D/спектры/AI-сохранённые/AI-глобальные) |
+| `/` | POST | добавить в избранное (лимит 300 на пользователя) |
+| `/:kind/:refId` | DELETE | убрать из избранного |
 
 ### Прочее
 | Endpoint | Описание |
@@ -682,7 +798,7 @@ preview и в offline-экспорте совпадает.
 - `X-Frame-Options: DENY`
 - `Referrer-Policy: strict-origin-when-cross-origin`
 - `Permissions-Policy` (ограничения capability; разрешены только необходимые для приложения на `self`)
-- `Content-Security-Policy` включён в production (в dev отключён для удобства разработки)
+- `Content-Security-Policy` включён в production (в dev отключён для удобства разработки); `script-src` включает `'wasm-unsafe-eval'` для QuickJS-песочницы AI-эффектов (§22)
 
 ---
 
@@ -738,7 +854,7 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 
 ## 13. Локализация
 
-- Языки: **EN**, **RU** — теперь **~686 ключей в EN / ~693 в RU** (`frontend/src/i18n/index.tsx`; было 543, оба блока выросли примерно на четверть; небольшой разрыв в ~7 ключей между языками стоит перепроверять при следующем большом обновлении i18n)
+- Языки: **EN**, **RU** — теперь **1119 ключей в EN / 1120 в RU** (`frontend/src/i18n/index.tsx`, плоские объекты; было ~686/693 на 2026-07-12, выросли ещё почти вдвое — в основном за счёт AI Effects/Quick Create UI, §22); в RU на 1 ключ больше, чем в EN — стоит перепроверять при следующем большом обновлении i18n
 - Автодетект: `navigator.language.startsWith('ru')`
 - Хранится в `localStorage` (`ml_lang`)
 - Переключение в TopBar
@@ -778,7 +894,7 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 
 ## 16. База данных (SQLite, drizzle-orm)
 
-`backend/src/db/schema.ts` — **10 таблиц** (было 3 логических группы):
+`backend/src/db/schema.ts` — **22 таблицы** (было 10 на 2026-07-12, было 3 логических группы изначально):
 
 | Таблица | Поля / назначение |
 |---|---|
@@ -788,9 +904,20 @@ Roboto, Open Sans, Lato, Poppins, Raleway, Playfair Display, Quicksand, Abril Fa
 | `layerTemplates` | **новое** — admin-curated шаблоны композиций слоёв (id, name, sourceProjectId, createdByUserId, layers JSON, thumbnailPath) |
 | `crossingPresets` | **новое** — сохранённые конфигурации crossing-детекторов (id, name, config JSON, createdByUserId) |
 | `storagePolicy` + `storagePolicyHistory` | активная storage policy + история версий (rollback) |
-| `userStorageStats` | **новое** — закэшированное использование хранилища на пользователя (projectMediaBytes, fontBytes, totalBytes, updatedAt, recalculatedAt) |
-| `adminFonts` | **новое** — глобальная библиотека шрифтов с трекингом лицензий |
-| `userFonts` | **новое** — приватные шрифты пользователя |
+| `userStorageStats` | закэшированное использование хранилища на пользователя (projectMediaBytes, fontBytes, totalBytes, updatedAt, recalculatedAt) |
+| `adminFonts` | глобальная библиотека шрифтов с трекингом лицензий |
+| `userFonts` | приватные шрифты пользователя |
+| `aiEffectGenerations` | **новое** — лог/аудит генераций AI-эффектов (см. §22) |
+| `aiEffectsSettings` | **новое** — singleton настроек AI Effects: API-ключи провайдеров, дневная квота кредитов, дефолтная модель, reasoning effort |
+| `aiModelCatalog` | **новое** — каталог моделей по провайдерам (`provider`, `model`, `label`, `creditCost`, `enabledForUsers`, `supportsImage`) |
+| `userAiCredits` | **новое** — баланс AI-кредитов на пользователя (`balance`, `lastGrantDate`, `bonusBalance`) |
+| `savedAiEffects` / `globalAiEffects` | **новое** — личная и admin-curated публичная библиотека сгенерированных AI-эффектов |
+| `savedAiProcessors` / `globalAiProcessors` | **новое** — то же для AI-сгенерированных шагов пост-обработки (`kind: 'aiCustom'`) |
+| `favoriteEffects` | **новое** — избранное пользователя (эффекты/3D/спектры/AI saved/global), лимит 300 на пользователя |
+| `announcements` / `announcementDismissals` | **новое** — admin-объявления в приложении + учёт, кто их скрыл |
+| `clientErrors` | **новое** — дедуплицированные отчёты об ошибках клиента (§9 Client Errors) |
+
+`users` также получила новые колонки с 2026-07-12: `batchPipelineEnabled` ("Experimental features"), `aiEffectsEnabled` (доступ к AI Effects/Quick Create) — обе по умолчанию `true`, управляются admin-панелью.
 
 ---
 
@@ -841,9 +968,11 @@ Project-level переключатель (`timelineMode`, сохраняется
 
 ---
 
-## 21. 3D effect layers (генератор `'3d'`) — диагностический прототип
+## 21. 3D effect layers (генератор `'3d'`)
 
-WebGL/three.js слой, отдельный от 2D-эффектов; используется, чтобы прощупать, стоит ли развивать 3D-рендеринг дальше (см. `CLAUDE.md` → "Adding a new 3D effect").
+WebGL/three.js слой, отдельный от 2D-эффектов (см. `CLAUDE.md` → "Adding a new 3D effect"). Категория
+уже не позиционируется как диагностический прототип-заготовка — она в продукте, просто заметно
+меньше по размеру каталога, чем 2D-эффекты.
 
 **5 зарегистрированных сцен** (`frontend/src/visualizer/threeDEffects/registry.ts`):
 
@@ -859,4 +988,65 @@ WebGL/three.js слой, отдельный от 2D-эффектов; испол
 
 ---
 
-*Документ обновлён 2026-07-12 на основе анализа кода. При изменении функционала — обновлять здесь.*
+## 22. AI Effects / Quick Create (новое)
+
+Генерация эффектов и шагов пост-обработки промптом через LLM. Два входа в одну и ту же серверную
+систему (`backend/src/aiEffects/`, `/api/ai-effects/*`):
+
+- **В редакторе слоя** — панель промпта в `LayersSidebar` (`AiEffectPromptSection.tsx`) генерирует
+  или дополняет эффект текущего слоя (`aicustom`, эффект без `category`, см. §4.2) либо шаг
+  пост-обработки `kind: 'aiCustom'` (§3), с опциональным референс-изображением.
+- **Quick Create** — отдельная вкладка `/app` (`quick-create`, §2.10, `QuickCreateTab.tsx` +
+  `frontend/src/quickCreate/`), GA с 2026-08-26. Одношаговый билдер: пользователь пишет "wish"-промпт,
+  опционально даёт reference/cover-изображение, название трека/артиста/дату релиза, аспект и аудиофайл
+  — на выходе создаётся новый проект с ровно одним `aicustom`-слоем. Использует тот же
+  generate→verify→fix цикл, что и панель в редакторе, просто с зафиксированным набором ключей
+  параметров (`coverImage`, `trackName` и т.п.) под форму.
+
+**Провайдеры** (`backend/src/aiEffects/providers/`): OpenAI, Anthropic, DeepSeek, Grok (через общий
+`openAiCompatible.ts`-клиент, endpoint `https://api.x.ai`). Конкретные id моделей не зашиты в код —
+задаются admin-ом в таблице `aiModelCatalog` (provider/model/label/creditCost/enabledForUsers/
+supportsImage — vision доступен только моделям с `supportsImage: true`).
+
+**Валидация сгенерированного.** Модель возвращает структурированный JSON (`{ code, params, palette }`),
+не произвольно исполняемый код на этапе генерации:
+- `validateGeneratedCode.ts` — AST-проверка (acorn), денай-лист опасных идентификаторов
+  (`fetch`/`eval`/`document`/`window`/`Date` и т.п.), требует top-level `draw`/`process`; это
+  быстрый фильтр качества, не граница безопасности — реальная песочница выполнения на клиенте —
+  QuickJS (см. CSP `'wasm-unsafe-eval'`, §9).
+- `sanitizeParamSchema.ts` — валидирует предложенную моделью схему параметров (≤6, зарезервированные
+  имена, типы).
+- `sanitizePalette.ts` — валидирует палитру (2–8 hex или пресет).
+
+**Кредиты.** `userAiCredits`: ежедневная квота (`aiEffectsSettings.dailyCreditGrant`), сбрасывается
+лениво по UTC-дню; `bonusBalance` — не сгорающий admin-грант поверх дневной квоты. Стоимость генерации
+= `creditCost` выбранной модели. Admin — без метрики (безлимит). Бесплатные повторные попытки внутри
+одной группы генерации ограничены тремя (`MAX_FREE_RETRIES_PER_GROUP`).
+
+**Библиотеки.** Личная (`savedAiEffects`/`savedAiProcessors`) и admin-curated публичная
+(`globalAiEffects`/`globalAiProcessors`) — можно сохранить удачную генерацию и переиспользовать её
+как пресет вместо повторной генерации.
+
+**Флаги доступа** (колонки на `users`, управляются в admin-панели):
+- `aiEffectsEnabled` (по умолчанию `true`) — гейтит и генерацию из редактора, и Quick Create, и
+  AI Story.
+- `batchPipelineEnabled` ("Experimental features" в профиле) — отдельно гейтит вкладку Batch Pipeline
+  и шелфированный AI Story (который также требует `aiEffectsEnabled`). Quick Create **не** за этим
+  флагом — она GA, не экспериментальная.
+
+**API:** `POST /generate`, `POST /refine`, `POST /verify-outcome`, `GET /credits`
+(auth+verified+`requireAiEffectsAccess`); `GET /models` (public/optionalAuth), `GET /models/admin`,
+`POST /models`, `PATCH /models/:id`, `DELETE /models/:id` (admin); `GET/POST/PATCH/DELETE /saved` +
+`/saved/:id/thumbnail` (личная библиотека); `GET/POST/PATCH/DELETE /global` +
+`/global/:id/thumbnail` (admin-curated, публичное чтение); те же пары `-processors`/
+`/saved-processors`/`/global` для библиотеки шагов пост-обработки. Настройки провайдеров/квот и лог
+генераций живут в `/api/admin/ai-effects-settings` и `/api/admin/ai-effect-generations` (§9 Admin), не
+в `/api/ai-effects/*`.
+
+**Модель слоя.** `aicustom` — обычный эффект: параметры лежат в `Layer.effectParams`, как у любого
+другого эффекта. Специальных `ai`-полей на `Layer` нет, кроме `aiProcessorFont` (шрифт для
+`kind: 'aiCustom'` шага пост-обработки, если сгенерированный шаг рисует текст).
+
+---
+
+*Документ обновлён 2026-08-29 на основе анализа кода. При изменении функционала — обновлять здесь.*

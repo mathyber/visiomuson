@@ -1,6 +1,6 @@
 ?# Visiomuson — Developer Onboarding
 
-> Актуально на: **июль 2026**. Основано на анализе исходного кода + документов в `docs/`.
+> Актуально на: **август 2026**. Основано на анализе исходного кода + документов в `docs/`.
 
 ---
 
@@ -34,14 +34,14 @@ musiclights/
 │   ├── components/                # Sidebar, CanvasArea, ExportPanel, модалки
 │   ├── hooks/useRenderAndRecording.ts # Экспорт/запись + render settings
 │   ├── hooks/useVisualHistory.ts  # Undo/Redo, dirty-state, debounced history
-│   ├── i18n/index.tsx             # ~540 ключей, EN + RU (одинаковый набор)
+│   ├── i18n/index.tsx             # 1119 ключей EN / 1120 RU (почти одинаковый набор)
 │   ├── layers/layerFactories.ts   # Фабрики слоёв (effect/image/text/shape)
 │   ├── offline/OfflineRenderWorker.ts  # WebCodecs экспорт
 │   ├── pages/                     # Страницы роутера (`/app` — `app/tabs.ts`: projects, my-audio, renders, profile; `/admin` — отдельно)
 │   ├── visualizer/
 │   │   ├── VisualizerEngine.ts    # RAF рендеринг (main thread)
 │   │   ├── fontLoader.ts          # Ленивая загрузка шрифтов
-│   │   ├── threeDEffects/         # WebGL 3D-эффекты (генератор '3d'), диагностический прототип
+│   │   ├── threeDEffects/         # WebGL 3D-эффекты (генератор '3d')
 │   │   └── shared/                # Эффекты/спектры/аудио-утилиты — frontend-internal, бэкенд не использует
 │   │       ├── effects/
 │   │       │   ├── registry.ts    # Единый реестр всех эффектов
@@ -103,62 +103,12 @@ Frontend проксирует `/api/*` на `:43119` через Vite proxy.
 
 ---
 
-
-
-- `backend web`:
-  - отдаёт статус/список jobs/скачивание
-  - не выполняет тяжёлый рендер
-  - читает очередь из БД
-
-
----
-
-
-
-### Что делает preflight
-
-1. **Frontend**
-   - показывает warning в блоке экспорта ещё до клика
-   - не использует preflight как жёсткий стоп: это advisory-подсказка до отправки запроса
-
-2. **Backend**
-   - если в export заданы `От` / `До`, сначала нормализует диапазон через `frontend/src/visualizer/shared/renderRange.ts`, затем считает preflight и итоговую длительность уже по выбранному куску
-
-### Где лежит логика
-
-- Публичная отдача capabilities: `backend/src/index.ts` → `GET /api/config`
-- UI warning/блокировка кнопки: `frontend/src/components/ExportPanel.tsx`
-
-### Как считается "тяжесть" экспорта
-
-Preflight **не пытается точно предсказать usage RAM/CPU**. Вместо этого он считает консервативный `complexityScore`:
-
-```ts
-complexityScore =
-  durationSec *
-  fps *
-  width *
-  height *
-  qualityMultiplier *
-  layerMultiplier *
-  statefulEffectPenalty
-  / 1_000_000_000
-```
-
-Где:
-
-
-Можно узнать только то, какие render-конфигурации приложение **разрешает** или **не рекомендует**. Это безопасный контракт уровня продукта, а не уровня инфраструктуры.
-
-### Важное ограничение
-
-
-- общего давления по памяти от нескольких параллельных job
-- рестарта worker-процесса
-- внешних лимитов хостинга
-
-Но после введения preflight система должна гораздо реже доходить до сценария:
-
+Рендер (live preview, локальный экспорт, запись) полностью клиентский — нет backend render-job
+очереди и нет отдельного preflight/`complexityScore`-контракта поверх экспорта: это более раннее
+проектное решение, от которого впоследствии отказались в пользу локального WebCodecs-экспорта
+(§8.2 `docs/CURRENT_FUNCTIONALITY.md`). `ExportPanel.tsx` показывает предупреждения об экспорте
+(например про уже идущий экспорт), но это чисто клиентская, advisory-логика, без серверного расчёта
+"тяжести" рендера.
 
 ---
 
@@ -302,12 +252,19 @@ GlobalFonts.registerFromData(buffer, { family: familyName });
 
 ### Общие для всех слоёв
 
-`id`, `visible`, `opacity` (0–1), `blendMode` (`source-over`/`screen`/`lighter`/`multiply`), `transform` (rotation, mirrorX/Y, offsetX/Y, scale, scaleX, scaleY), `cropLeft/Right/Top/Bottom` (0–1).
+`id`, `visible`, `blendMode` (`source-over`/`screen`/`lighter`/`multiply`), `transform` (rotation, mirrorX/Y, offsetX/Y, scale, scaleX, scaleY), `cropLeft/Right/Top/Bottom` (0–1). `opacity` — **не**
+плоское поле `Layer` (см. ниже).
 
-Кроме этого у каждого слоя есть `processors[]` — переставляемая и включаемая/выключаемая по шагам
-цепочка пост-обработки (`crop`/`pulse`/`warp`/`transform`/`layerMotion`/`postFx`). См.
-`docs/LAYERS_CONCEPT.ru.md` для объяснения на пользовательском языке и `CLAUDE.md` →
-"Module-chain migration" для технических деталей.
+Кроме этого у каждого слоя есть `processors[]` — переставляемая, включаемая/выключаемая по шагам,
+**пустая по умолчанию** цепочка пост-обработки. 5 фиксированных типов шага: `crop`/`pulse`/`warp`/
+`transform`/`layerMotion`. Плюс произвольное число `'plugin'`-инстансов, каждый со своим `kind` и
+собственными `params` — среди встроенных: `opacity`, `blur`, `colorGrade` (`brightness`/`contrast`/
+`saturation`/`hueRotateDeg`/`grayscale`/`sepia`/`invert` — старое комбинированное поле `postFx` не
+существует, разделено на `blur`+`colorGrade`), `glitch`, `vhs`, `vignette` и ещё около десятка
+(`BUILTIN_PROCESSOR_REGISTRY`), плюс AI-сгенерированные `kind: 'aiCustom'` шаги (см.
+`docs/CURRENT_FUNCTIONALITY.md` §22). У нетронутого слоя `processors` пуст — ничего из этого не
+выполняется, пока не добавлено явно через "+" в UI. См. `docs/LAYERS_CONCEPT.ru.md` для объяснения
+на пользовательском языке и `CLAUDE.md` → "Module-chain migration" для технических деталей.
 
 ### Effect layer (генератор `'effect'`)
 
@@ -345,13 +302,16 @@ render mode, цвета, непрозрачности, толщина, `width`/`
 своя, встроенная в `shapeParams.pulseMode`, а не через общий шаг `pulse` цепочки (shape-слои из
 него исключены).
 
-### 3D layer (генератор `'3d'`) — диагностический прототип
+### 3D layer (генератор `'3d'`)
 
 `threeDEffect` (ThreeDEffectName), `threeDParams`.
 
 ---
 
 ## API
+
+Полный и актуальный список плагинов/эндпоинтов — `docs/CURRENT_FUNCTIONALITY.md` §9. Здесь только
+самые частые для быстрого старта:
 
 ### Auth (`/api/auth/*`)
 
@@ -361,20 +321,21 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 ### Projects (`/api/projects/*`, требуют auth)
 
-`GET /`, `POST /`, `GET /:id`, `PUT /:id`, `DELETE /:id`, `POST /:id/audio`, `GET /demo` (без auth)
+`GET /`, `POST /`, `GET /:id`, `PUT /:id`, `DELETE /:id`, `POST /:id/audio`. Публичные demo-проекты
+живут отдельно, под `/api/demo-projects/*` (`GET /`, без auth), не под `/api/projects/demo`.
 
 Ограничения:
 - `POST /api/projects` возвращает `429` + `errorCode: STORAGE_QUOTA_EXCEEDED`, если превышен лимит хранилища пользователя (`MAX_STORAGE_BYTES_PER_USER`). Ограничения на количество проектов нет.
-
-
-`POST /` — создать задание (multipart: `audio`, `settings`, optional `projectId`)
-
-Ограничения и надежность:
 
 ### Прочее
 
 `GET /api/config` — список палитр (эффекты/спектр-стили фронтенд читает из своего бандла напрямую, в ответе их больше нет)
 `GET /api/health` — `{ ok: true }`
+
+Начиная с 2026-07-12 добавились новые плагины, которых нет в списке выше: `/api/ai-effects/*`
+(генерация эффектов промптом, см. `docs/CURRENT_FUNCTIONALITY.md` §22), `/api/ai-story/*`
+(шелфирован), `/api/announcements/*`, `/api/favorites/*`, `/api/client-errors/*` — детали в §9 того
+же документа, здесь не дублируются.
 
 ---
 
@@ -454,30 +415,27 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 ---
 
-## Текущий статус (июль 2026)
+## Текущий статус (август 2026)
 
 ### Готово
 
 - Регистрация / вход / верификация email / сброс пароля / удаление аккаунта
-- Слои: `effect`, `spectrum`, `shape`, `text`, `image`, `subtitles`, `3d` (7 типов) — с трансформами, обрезкой, blend mode (где применимо), плюс переставляемая цепочка пост-обработки (`processors[]`, см. `docs/LAYERS_CONCEPT.ru.md`)
-- В реестре **42** эффекта (`frontend/src/visualizer/shared/effects/registry.ts`); для обычного пользователя в пикере **39** (без `adminOnly`); 10 стилей спектра (1 скрыт из пикера — `crossingDetector`); 6 встроенных палитр + custom palette
-- 4 темы UI, 2 языка (EN/RU, ~690 ключей в `i18n/index.tsx`)
+- Слои: `effect`, `spectrum`, `shape`, `text`, `image`, `subtitles`, `3d` (7 типов) — с трансформами, обрезкой, blend mode (где применимо), плюс переставляемая, пустая по умолчанию цепочка пост-обработки (`processors[]`, см. `docs/LAYERS_CONCEPT.ru.md`)
+- В реестре **76** эффектов (`frontend/src/visualizer/shared/effects/registry.ts`); для обычного пользователя в пикере **71** (без `adminOnly`); 11 стилей спектра (1 скрыт из пикера — `crossingDetector`); 6 встроенных палитр + custom palette
+- 4 темы UI, 2 языка (EN/RU, 1119/1120 ключей в `i18n/index.tsx`)
 - Undo/Redo (50 шагов), autosave, drag-and-drop сортировка слоёв
-- Hotkeys: Space, F, R, Ctrl+Z, Ctrl+S
+- Hotkeys: Space, F, R, Ctrl+Z/Y/Shift+Z, Ctrl+D, Delete, стрелки, Ctrl+S (полный список — `docs/CURRENT_FUNCTIONALITY.md` §10)
+- Параметры конкретных эффектов через `params`-схему в реестре (UI генерируется автоматически)
+- MP4 в локальном экспорте (WebCodecs, `mp4-muxer`) — не только WebM
+- AI Effects: генерация эффекта/шага пост-обработки промптом в редакторе слоя + отдельная вкладка Quick Create (см. `docs/CURRENT_FUNCTIONALITY.md` §22)
 
 ### Не реализовано (приоритетное)
 
 - CI-friendly e2e/regression-контур (текущий `test:e2e` остаётся ad-hoc)
 - Обязательные `lint` / `typecheck` команды в качестве quality gate
 - Empty state + онбординг туториал
-- Параметры конкретных эффектов (сейчас зашиты в код)
 - Визуальное выделение export range поверх timeline UI
-- MP4 в локальном экспорте (для Safari/iOS)
 - Docker/compose для воспроизводимого локального/staging запуска
-
-### Отладочные эффекты в production
-
-`testeffect` и `audiofields` видны в пикере эффектов. Их стоит скрыть за флагом `DEV_MODE` до релиза.
 
 ---
 
@@ -485,8 +443,10 @@ Cookie-based (httpOnly refresh token + short-lived access token в теле от
 
 
 - Минимум: 4 vCPU, 8 GB RAM
-- Комфортно: 8 vCPU, 16 GB RAM (3–4 параллельных рендера)
+- Комфортно: 8 vCPU, 16 GB RAM
 - Рекомендация: Hetzner CPX41 (~€29/мес)
+- Рендер полностью клиентский (браузер пользователя, WebCodecs) — сайзинг сервера не завязан на
+  параллельные рендер-job'ы, только на API/БД/раздачу статики и файлов
 
 **Чеклист:**
 

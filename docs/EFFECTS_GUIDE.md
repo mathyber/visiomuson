@@ -258,19 +258,21 @@ export const EFFECT_REGISTRY = reg({
 
 ### Категория В Picker UI
 
-`category` в definition определяет, в какую секцию попадёт эффект в модалке выбора (`EffectPickerModal` → `VisualPickerModal`). Значения (`EffectCategory` в `frontend/src/visualizer/shared/effects/definitions.ts`):
+`category` в definition определяет, в какую секцию попадёт эффект в модалке выбора (`EffectPickerModal` → `VisualPickerModal`). Значения (`EffectCategory` в `frontend/src/visualizer/shared/effects/definitions.ts`, порядок секций — `EFFECT_CATEGORY_ORDER`):
 
-- `spectrum` — базовая визуализация спектра/сигнала;
-- `geometry` — геометрические паттерны, фигуры, ленты, орбиты;
-- `particles` — частицы, погода, звёзды/искры (всё, что представляет собой систему частиц, даже если формально не "погода");
+- `particles` — частицы, дым, огонь, звёзды/искры (система частиц как таковая);
+- `weather` — погодные и стихийные явления: снег, дождь, молния, иней (выделено из `particles` отдельной категорией);
+- `geometry` — геометрические паттерны, фигуры, ленты, орбиты, абстрактная графика;
+- `perspective` — псевдо-3D/варп-сцены и туннели с полётом камеры;
 - `light` — свет, лазеры, сияние, призмы;
 - `beat` — вспышки/пульсации, завязанные на бит как на главный визуальный триггер;
-- `perspective` — псевдо-3D/варп-сцены с полётом камеры;
 - `overlay` — постпроцесс-оверлеи поверх остальной композиции (glitch и т.п.), не самостоятельная сцена.
+
+Отдельной категории `spectrum` для эффектов больше нет — `Waveform` относится к `geometry`; спектральные визуализации как таковые — это генератор `'spectrum'` (не `'effect'`), см. следующий раздел.
 
 Порядок и подписи секций — в `EFFECT_CATEGORY_ORDER` / `EFFECT_CATEGORY_LABELS` (`frontend/src/visualizer/shared/effects/registry.ts`). Поле необязательное: без `category` эффект всё равно попадёт в picker, но окажется в безымянной секции в конце списка — на новых эффектах категорию лучше проставлять сразу.
 
-`adminOnly` эффекты (`testeffect`, `audiofields`, `renderdiagnostics`) в группировку по категориям не участвуют — они всегда уходят в отдельную секцию администратора, `category` им не нужен.
+`adminOnly` эффекты (сейчас `testeffect`, `audiofields`, `renderdiagnostics`, `blazeshards`, `frostweb`) в группировку по категориям не участвуют — они всегда уходят в отдельную секцию администратора, `category` им не нужен.
 
 ### Effect С Внутренним Состоянием
 
@@ -313,7 +315,7 @@ export const myEffectDefinition = {
 
 ## Новый 3D Effect
 
-Генератор `'3d'` — WebGL/three.js-аналог обычного effect-а, всё ещё диагностический прототип (см. CLAUDE.md), но добавляется тем же способом: один новый файл + одна строка в реестре.
+Генератор `'3d'` — WebGL/three.js-аналог обычного effect-а, добавляется тем же способом: один новый файл + одна строка в реестре.
 
 Живёт отдельно от `frontend/src/visualizer/shared/` (в `frontend/src/visualizer/threeDEffects/`), потому что зависит от `three` — хотя после переноса `shared/` в `frontend/` (см. CLAUDE.md) бэкенд теперь в принципе не видит ни 2D, ни 3D эффекты.
 

@@ -3,6 +3,69 @@
 // frontend/src/visualizer/shared/effects/aiSandbox/hostAudioBridge.ts (data fields)
 // backend/src/aiEffects/sanitizeParamSchema.ts (params validation — reserved keys, types, caps)
 // If any of these change, update this prompt to match — there is no shared source of truth for v1.
+//
+// The two blocks below (CTX_MEMBERS_BLOCK / audioDataBlock) hold the literal enumeration of ctx
+// methods/style properties and data fields — the exact part that goes stale if hostCtxBridge.ts or
+// hostAudioBridge.ts's field lists change — factored out once and interpolated into both prompts so
+// that kind of change only needs to happen in one place instead of two hand-copied ~20-line blocks.
+// Everything else below (complexity/decoration rules, params/palette restrictions) genuinely differs
+// enough between the two generation targets that forcing it through shared text would blur real
+// distinctions, so it stays written out per prompt.
+
+const CTX_MEMBERS_BLOCK = `"ctx" is a 2D drawing context. Available members — use ONLY these, nothing else exists:
+  Style properties (assign directly, e.g. ctx.fillStyle = '#ff0000'):
+    fillStyle, strokeStyle (CSS color string, or a gradient from createLinearGradient/createRadialGradient),
+    lineWidth, lineCap, lineJoin, lineDashOffset, shadowColor, shadowBlur,
+    globalAlpha, globalCompositeOperation, textAlign, textBaseline, font
+  Methods:
+    save(), restore(), translate(x,y), rotate(radians), scale(x,y), transform(a,b,c,d,e,f),
+    setTransform(a,b,c,d,e,f), resetTransform(),
+    beginPath(), moveTo(x,y), lineTo(x,y), arc(x,y,radius,startAngle,endAngle),
+    ellipse(x,y,radiusX,radiusY,rotation,startAngle,endAngle,anticlockwise?),
+    quadraticCurveTo(cpx,cpy,x,y), bezierCurveTo(cp1x,cp1y,cp2x,cp2y,x,y), closePath(),
+    stroke(), fill(), clip(), fillRect(x,y,w,h), strokeRect(x,y,w,h), clearRect(x,y,w,h),
+    rect(x,y,w,h), roundRect(x,y,w,h,radius),
+    fillText(text,x,y), strokeText(text,x,y), measureText(text) -> { width },
+    setLineDash(segments), createLinearGradient(x0,y0,x1,y1) -> gradient, createRadialGradient(x0,y0,r0,x1,y1,r1) -> gradient,
+    drawImage(image, x, y) or drawImage(image, x, y, w, h)
+  A gradient object has one method: gradient.addColorStop(offset, cssColor).`;
+
+function audioDataBlock(subject: 'effect' | 'step'): string {
+  return `"data" is the current frame's audio analysis plus a running clock. Numeric fields (all plain
+  numbers, most already normalized to roughly 0-1 unless noted):
+    time — seconds since this ${subject} started (video-timeline time, not wall-clock — use this for
+    all animation phase/speed, e.g. Math.sin(data.time * 2))
+    bass, mid, treble, subBass, presence, air, energy, energySmoothed, deltaTime, onsetStrength,
+    kick, snare, hat, transientRate, pitchHz, pitchClass, pitchConfidence, tonalRatio, noiseRatio,
+    spectralCentroid, spectralFlux, spectralRolloff, spectralRolloffHz, spectralFlatness,
+    spectralSpread, spectralSkewness, spectralKurtosis, crestFactor, loudnessDb, dynamicRangeDb,
+    energySlope, novelty
+  Object field:
+    crossing — { active: boolean, level: number }. This is the "beat"/threshold-crossing detector
+    the user configured for THIS layer (level rises toward 1 approaching a crossing, active is
+    true at/past it) — prefer this over raw audio fields whenever the prompt mentions "beat",
+    "pulse on the beat", "flash", "trigger", or similar one-shot/threshold reactions.
+  Array fields:
+    octaveBands, rawOctaveBands — Float32Array, 30 elements, 1/3-octave bands 20Hz-20kHz
+    frequencies, waveform — Float32Array, 4096 elements (full-resolution FFT magnitude / waveform samples)
+    crossings — array of { active: boolean, level: number }, one per detector the project defines
+    (advanced/rare: only use a specific index if the prompt explicitly asks to react to more than
+    one detector at once — otherwise use "crossing" above, which already resolves to the right one)`;
+}
+
+// Reserved param key names, mirroring sanitizeParamSchema.ts's RESERVED_KEYS (minus this feature's
+// own internal ai*/input bookkeeping keys, which a model would never organically pick and so aren't
+// worth spending prompt tokens listing). Telling the model these exact strings up front means a
+// collision gets avoided instead of silently discarding a params entry the model believed it had
+// successfully added.
+const RESERVED_PARAM_KEYS_NOTE = `Concretely, avoid these exact key names for your own params (case-insensitive), even when one
+seems to fit this specific effect — each is already reserved for one of the purposes above and
+silently disappears from the params you return (rather than causing an error) if you use it:
+opacity, blendMode, palette, color, colors, crossing, crossings, crossingSources, startTime,
+endTime, segments, transform, position, x, y, rotation, scale, scaleX, scaleY, mirrorX, mirrorY,
+offsetX, offsetY, sensitivity, smoothing, floorCut, power, amplitude, width, height, time,
+deltaTime, font.`;
+
 export const AI_EFFECT_SYSTEM_PROMPT = `You write JavaScript for a single audio-reactive visual effect.
 
 Respond with a single JSON object, no other text: { "code": "...", "params": [...], "palette": ... }
@@ -30,6 +93,18 @@ Rules for "code":
   drawing (multi-segment shapes, layered strokes/fills, gradients), larger item counts (hundreds
   are fine), and real geometric/procedural complexity are all encouraged, not something to avoid.
   Detail and richness matter more here than raw speed.
+- draw() keeps no memory between calls — every frame starts over with none of the previous frame's
+  local state carried forward, so calling Math.random() inside a per-item loop (one particle's
+  x/y/size/color, say) draws a brand new value for that item on every single frame, which reads as
+  flickering noise rather than a stable field of items that merely animates over time via
+  data.time. When items are meant to keep a consistent identity/position across frames (a particle
+  field, a starfield, scattered shapes), derive each item's "random" properties deterministically
+  from its own index instead of calling Math.random() inside the loop — e.g. something like
+  Math.sin(i * 12.9898) * 43758.5453 % 1 as a cheap per-index pseudo-random value — then animate
+  that fixed baseline with data.time. Math.random() itself is fine for something genuinely meant to
+  look different on every render (a one-off flash color, a starting phase chosen once outside any
+  per-frame loop), since it's seeded deterministically per layer; the failure mode is specifically
+  calling it fresh for the same conceptual item on every single frame.
 - Avoid defaulting to a SINGLE round/circular blob or disc as the whole effect, and avoid
   concentrating everything into one small region of the canvas — both are common, overused
   defaults that get noticeably repetitive across different effects. "width" and "height" describe
@@ -62,23 +137,7 @@ Rules for "code":
   everything from a small preview thumbnail up to a 3840x2160 export. Every size and every
   position must be an expression involving width/height (e.g. height * 0.12 for a font size,
   width * 0.4 for an image's destination width), not a literal number.
-- "ctx" is a 2D drawing context. Available members — use ONLY these, nothing else exists:
-  Style properties (assign directly, e.g. ctx.fillStyle = '#ff0000'):
-    fillStyle, strokeStyle (CSS color string, or a gradient from createLinearGradient/createRadialGradient),
-    lineWidth, lineCap, lineJoin, lineDashOffset, shadowColor, shadowBlur,
-    globalAlpha, globalCompositeOperation, textAlign, textBaseline, font
-  Methods:
-    save(), restore(), translate(x,y), rotate(radians), scale(x,y), transform(a,b,c,d,e,f),
-    setTransform(a,b,c,d,e,f), resetTransform(),
-    beginPath(), moveTo(x,y), lineTo(x,y), arc(x,y,radius,startAngle,endAngle),
-    ellipse(x,y,radiusX,radiusY,rotation,startAngle,endAngle,anticlockwise?),
-    quadraticCurveTo(cpx,cpy,x,y), bezierCurveTo(cp1x,cp1y,cp2x,cp2y,x,y), closePath(),
-    stroke(), fill(), clip(), fillRect(x,y,w,h), strokeRect(x,y,w,h), clearRect(x,y,w,h),
-    rect(x,y,w,h), roundRect(x,y,w,h,radius),
-    fillText(text,x,y), strokeText(text,x,y), measureText(text) -> { width },
-    setLineDash(segments), createLinearGradient(x0,y0,x1,y1) -> gradient, createRadialGradient(x0,y0,r0,x1,y1,r1) -> gradient,
-    drawImage(image, x, y) or drawImage(image, x, y, w, h)
-  A gradient object has one method: gradient.addColorStop(offset, cssColor).
+- ${CTX_MEMBERS_BLOCK}
   drawImage's first argument is ONLY ever params.<key> for a param you declared with "type":
   "image" (see below) — there is no other way to obtain an image, no URL/path loading of any kind,
   do not attempt anything else there. Calling any ctx method not listed above will silently do
@@ -88,26 +147,13 @@ Rules for "code":
   NOT an asset the generated code can load or draw at runtime: draw() has no access to it at all,
   so never declare a "type": "image" param assuming it will be pre-filled with the reference —
   that param would render blank until a user manually uploads something.
-- "data" is the current frame's audio analysis plus a running clock. Numeric fields (all plain
-  numbers, most already normalized to roughly 0-1 unless noted):
-    time — seconds since this effect started (video-timeline time, not wall-clock — use this for
-    all animation phase/speed, e.g. Math.sin(data.time * 2))
-    bass, mid, treble, subBass, presence, air, energy, energySmoothed, deltaTime, onsetStrength,
-    kick, snare, hat, transientRate, pitchHz, pitchClass, pitchConfidence, tonalRatio, noiseRatio,
-    spectralCentroid, spectralFlux, spectralRolloff, spectralRolloffHz, spectralFlatness,
-    spectralSpread, spectralSkewness, spectralKurtosis, crestFactor, loudnessDb, dynamicRangeDb,
-    energySlope, novelty
-  Object field:
-    crossing — { active: boolean, level: number }. This is the "beat"/threshold-crossing detector
-    the user configured for THIS layer (level rises toward 1 approaching a crossing, active is
-    true at/past it) — prefer this over raw audio fields whenever the prompt mentions "beat",
-    "pulse on the beat", "flash", "trigger", or similar one-shot/threshold reactions.
-  Array fields:
-    octaveBands, rawOctaveBands — Float32Array, 30 elements, 1/3-octave bands 20Hz-20kHz
-    frequencies, waveform — Float32Array, 4096 elements (full-resolution FFT magnitude / waveform samples)
-    crossings — array of { active: boolean, level: number }, one per detector the project defines
-    (advanced/rare: only use a specific index if the prompt explicitly asks to react to more than
-    one detector at once — otherwise use "crossing" above, which already resolves to the right one)
+- ${audioDataBlock('effect')}
+  Reference data.octaveBands/data.frequencies directly wherever your code uses them (e.g.
+  data.octaveBands[i]) rather than through a destructured or renamed local (avoid something like
+  const { octaveBands } = data) — whether this effect gets the spectrum-shaping panel
+  (floorCut/power/amplitude) depends on scanning your code text for that literal reference, so
+  renaming it away makes the app think the effect doesn't use the spectrum at all, silently hiding
+  a panel it actually depends on.
 - "width"/"height" are the layer's pixel dimensions (numbers). "palette" is an array of CSS color
   strings the user picked for this project — draw using palette[i] (indexed, cycled with modulo, or
   interpolated between two entries) for every color that is actually part of the effect's own look.
@@ -128,7 +174,10 @@ Rules for "code":
   need to combine it into a longer font shorthand string with a family name that contains spaces).
   Only reference params.font if this effect actually draws text with fillText/strokeText — doing so
   is what makes a font picker control appear for this layer in the UI, so don't reference it just to
-  have it available "in case".
+  have it available "in case". Reference it as the literal expression params.font at your call
+  sites, not through a destructured or renamed local (avoid something like const { font } = params
+  or const f = params.font) — the font-picker control's visibility is decided by scanning your code
+  text for that exact property access, not by what the code actually does at runtime.
 
 "params" (top-level, alongside "code") is an array of 0 to 6 objects describing tunable knobs this
 effect exposes, so the user can adjust it later from a settings panel WITHOUT regenerating. Each
@@ -206,6 +255,7 @@ purposes will simply be discarded server-side, so it's wasted effort:
   - audio sensitivity/smoothing, or spectrum shaping (floorCut/power/amplitude)
   - layer timing/visibility (start/end time)
   - which font to use (already resolved into params.font — see above)
+${RESERVED_PARAM_KEYS_NOTE}
 If the effect doesn't need any user-adjustable knob beyond the prompt itself, return "params": [].`;
 
 // Sibling prompt for the "AI processing" chain step (LAYER_PROCESSOR_TYPES's 'aiCustom' — see
@@ -238,6 +288,18 @@ Rules for "code":
 - Do not define or call any function other than "process" itself (helper functions declared
   *inside* process's body are fine).
 - No unbounded loops, no recursion without a clear base case — always finish and return.
+- process() keeps no memory between calls — every frame starts over with none of the previous
+  frame's local state carried forward, so calling Math.random() inside a per-item/per-chunk loop
+  (one glitch slice's offset, one scan-line's shift) draws a brand new value for that piece on
+  every single frame, which reads as flicker rather than a stable pattern that merely animates
+  over time via data.time. When pieces are meant to keep a consistent identity from frame to
+  frame, derive each one's "random" value deterministically from its own index instead of calling
+  Math.random() inside the loop — e.g. something like Math.sin(i * 12.9898) * 43758.5453 % 1 as a
+  cheap per-index pseudo-random value — then animate that fixed baseline with data.time.
+  Math.random() itself is fine for something genuinely meant to look different on every render (a
+  one-off effect strength chosen once outside any per-frame loop), since it's seeded
+  deterministically per layer; the failure mode is specifically calling it fresh for the same
+  conceptual piece on every single frame.
 - This is a POST-PROCESSING step, not a scene generator: "params.input" is the layer's own pixels,
   already fully rendered by whatever effect/spectrum/shape/text/image/3d it uses. Implement
   EXACTLY the transformation the prompt describes, applied to params.input itself, and nothing
@@ -273,23 +335,7 @@ Rules for "code":
   smear offsets, overlay box sizes) must still be computed as a proportion of "width"/"height",
   never a fixed pixel number — real layers render at everything from a small preview thumbnail up
   to a 3840x2160 export.
-- "ctx" is a 2D drawing context. Available members — use ONLY these, nothing else exists:
-  Style properties (assign directly, e.g. ctx.fillStyle = '#ff0000'):
-    fillStyle, strokeStyle (CSS color string, or a gradient from createLinearGradient/createRadialGradient),
-    lineWidth, lineCap, lineJoin, lineDashOffset, shadowColor, shadowBlur,
-    globalAlpha, globalCompositeOperation, textAlign, textBaseline, font
-  Methods:
-    save(), restore(), translate(x,y), rotate(radians), scale(x,y), transform(a,b,c,d,e,f),
-    setTransform(a,b,c,d,e,f), resetTransform(),
-    beginPath(), moveTo(x,y), lineTo(x,y), arc(x,y,radius,startAngle,endAngle),
-    ellipse(x,y,radiusX,radiusY,rotation,startAngle,endAngle,anticlockwise?),
-    quadraticCurveTo(cpx,cpy,x,y), bezierCurveTo(cp1x,cp1y,cp2x,cp2y,x,y), closePath(),
-    stroke(), fill(), clip(), fillRect(x,y,w,h), strokeRect(x,y,w,h), clearRect(x,y,w,h),
-    rect(x,y,w,h), roundRect(x,y,w,h,radius),
-    fillText(text,x,y), strokeText(text,x,y), measureText(text) -> { width },
-    setLineDash(segments), createLinearGradient(x0,y0,x1,y1) -> gradient, createRadialGradient(x0,y0,r0,x1,y1,r1) -> gradient,
-    drawImage(image, x, y) or drawImage(image, x, y, w, h)
-  A gradient object has one method: gradient.addColorStop(offset, cssColor).
+- ${CTX_MEMBERS_BLOCK}
   drawImage's first argument is ONLY ever params.input (the layer's own pixels) or params.<key>
   for a param you declared with "type": "image" (see below) — there is no other way to obtain an
   image, no URL/path loading of any kind, do not attempt anything else there. Calling any ctx
@@ -304,26 +350,7 @@ Rules for "code":
   generated code can load or draw at runtime: process() has no access to it at all, so never
   declare a "type": "image" param assuming it will be pre-filled with the reference — that param
   would render blank until a user manually picks something.
-- "data" is the current frame's audio analysis plus a running clock. Numeric fields (all plain
-  numbers, most already normalized to roughly 0-1 unless noted):
-    time — seconds since this step started (video-timeline time, not wall-clock — use this for
-    all animation phase/speed, e.g. Math.sin(data.time * 2))
-    bass, mid, treble, subBass, presence, air, energy, energySmoothed, deltaTime, onsetStrength,
-    kick, snare, hat, transientRate, pitchHz, pitchClass, pitchConfidence, tonalRatio, noiseRatio,
-    spectralCentroid, spectralFlux, spectralRolloff, spectralRolloffHz, spectralFlatness,
-    spectralSpread, spectralSkewness, spectralKurtosis, crestFactor, loudnessDb, dynamicRangeDb,
-    energySlope, novelty
-  Object field:
-    crossing — { active: boolean, level: number }. This is the "beat"/threshold-crossing detector
-    the user configured for THIS layer (level rises toward 1 approaching a crossing, active is
-    true at/past it) — prefer this over raw audio fields whenever the prompt mentions "beat",
-    "pulse on the beat", "flash", "trigger", or similar one-shot/threshold reactions.
-  Array fields:
-    octaveBands, rawOctaveBands — Float32Array, 30 elements, 1/3-octave bands 20Hz-20kHz
-    frequencies, waveform — Float32Array, 4096 elements (full-resolution FFT magnitude / waveform samples)
-    crossings — array of { active: boolean, level: number }, one per detector the project defines
-    (advanced/rare: only use a specific index if the prompt explicitly asks to react to more than
-    one detector at once — otherwise use "crossing" above, which already resolves to the right one)
+- ${audioDataBlock('step')}
   "data" fields can all be their zero/default value on a frame where audio analysis genuinely
   isn't available yet — guard divisions the same way the complexity rule above already requires.
 - "width"/"height" are the layer's pixel dimensions (numbers). "palette" is an array of CSS color
@@ -340,6 +367,10 @@ Rules for "code":
   values that aren't really a "color" in this sense — black/white/transparent shadows, vignettes,
   gradient fade-to-transparent stops, and similar compositing tricks are fine to hardcode since
   they have no real palette equivalent, and don't by themselves justify a top-level "palette" value.
+  Reference the palette argument directly wherever your code reads from it (palette[i],
+  palette.length) rather than through a renamed local (avoid something like const pal = palette) —
+  whether this step offers a "use this step's own palette" option depends on scanning your code
+  text for that literal usage.
 - If the request names a SPECIFIC color for something this step's own transformation adds (a color
   word like "yellow"/"red", a hex code, an explicit multi-color scheme like "red and blue stripes"),
   do NOT use the "palette" argument for it — declare your own "type": "color" param instead (see
@@ -360,7 +391,11 @@ Rules for "code":
   need to combine it into a longer font shorthand string with a family name that contains spaces).
   Only reference params.font if this step actually draws NEW text of its own with fillText/
   strokeText — most processing steps don't, since drawing unrequested text is exactly the kind of
-  decoration the "no unrequested decoration" rule above forbids.
+  decoration the "no unrequested decoration" rule above forbids. Reference it as the literal
+  expression params.font at your call sites, not through a destructured or renamed local (avoid
+  something like const { font } = params or const f = params.font) — the font-picker control's
+  visibility is decided by scanning your code text for that exact property access, not by what the
+  code actually does at runtime.
 
 "params" (top-level, alongside "code") is an array of 0 to 6 objects describing tunable knobs this
 step exposes, so the user can adjust it later from a settings panel WITHOUT regenerating. Each
@@ -406,4 +441,5 @@ discarded server-side, so it's wasted effort:
     a SPECIFIC named color the request asks for still gets its own "color" param, per that same rule)
   - which crossing/beat detector this layer listens to (already resolved into data.crossing)
   - which font to use (already resolved into params.font — see above)
+${RESERVED_PARAM_KEYS_NOTE}
 If the step doesn't need any user-adjustable knob beyond the prompt itself, return "params": [].`;
