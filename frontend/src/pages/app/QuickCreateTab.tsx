@@ -16,7 +16,7 @@ import { DEFAULT_TRANSFORM } from '../../visualizer/transform.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BACKGROUND_COLOR, DEFAULT_CROSSING_DETECTORS } from '@shared/audioDefaults.js';
 import { resizeImageForPrompt, MAX_ATTACHED_IMAGE_SOURCE_BYTES } from '../../components/layersSidebar/promptImageAttach.js';
 import { generateQuickAiEffect, type QuickRequiredParam } from '../../quickCreate/generateQuickAiEffect.js';
-import { MAX_AI_PROMPT_LENGTH } from '../../components/layersSidebar/aiEffectGenerate.js';
+import { MAX_AI_PROMPT_LENGTH, type GenerateLoopStep } from '../../components/layersSidebar/aiEffectGenerate.js';
 import { createQuickAiEffectLayer } from '../../layers/layerFactories.js';
 import { SliderRow } from '../../components/Sidebar.js';
 
@@ -86,6 +86,7 @@ export default function QuickCreateTab() {
   const [releaseDate, setReleaseDate] = useState('');
   const [extra, setExtra] = useState('');
   const [busy, setBusy] = useState(false);
+  const [progressStep, setProgressStep] = useState<GenerateLoopStep>('generating');
   const [error, setError] = useState('');
 
   const handleStyleImagePick = async (file: File | null) => {
@@ -125,10 +126,19 @@ export default function QuickCreateTab() {
     const trimmedWish = wish.trim();
     if (!trimmedWish || busy || outOfCredits) return;
     setBusy(true);
+    setProgressStep('generating');
     setError('');
     try {
       const layerId = crypto.randomUUID();
-      const { code, paramSchema, palette, creditsRemaining } = await generateQuickAiEffect(trimmedWish, layerId, requiredParams, undefined, styleImageDataUrl ?? undefined, modelId, aspectRatio);
+      const { code, paramSchema, palette, creditsRemaining } = await generateQuickAiEffect(
+        trimmedWish,
+        layerId,
+        requiredParams,
+        (p) => setProgressStep(p.step),
+        styleImageDataUrl ?? undefined,
+        modelId,
+        aspectRatio,
+      );
       if (creditsRemaining !== null) applyCreditsBalance(creditsRemaining);
 
       const paramOverrides: Record<string, unknown> = {};
@@ -328,7 +338,9 @@ export default function QuickCreateTab() {
         <div className="quick-create-magic-overlay">
           <div className="quick-create-magic-glow" />
           <Sparkles size={28} className="quick-create-magic-icon" />
-          <p className="quick-create-magic-text">{t('quickCreateGenerating')}</p>
+          <p className="quick-create-magic-text">
+            {t(progressStep === 'verifying' ? 'quickCreateVerifying' : 'quickCreateGenerating')}
+          </p>
         </div>
       )}
       </>

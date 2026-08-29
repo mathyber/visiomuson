@@ -78,12 +78,14 @@ export async function generateQuickAiEffect(
 
   try {
     const instruction = `Add ${missing.map((p) => `a parameter with key "${p.key}", type ${p.type}, for ${p.purpose}`).join('; ')} — keep everything else (visuals, other parameters) unchanged.`;
+    onProgress?.({ attempt: 1, maxAttempts: 1, step: 'generating' });
     const refined = await api.aiEffects.refine(
       { originalPrompt: augmentedPrompt, previousCode: result.code, instruction, imageDataUrl: styleImageDataUrl, modelId },
       crypto.randomUUID(),
       1,
       'effect',
     );
+    onProgress?.({ attempt: 1, maxAttempts: 1, step: 'verifying' });
     const verified = await verifyAiEffectCandidate(refined.code, refined.paramSchema, seedKey);
     reportVerifyOutcome(refined.id, verified);
     if (verified.ok) {
