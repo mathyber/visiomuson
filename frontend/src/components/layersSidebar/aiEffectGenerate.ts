@@ -10,6 +10,13 @@ export type AiGenerationTarget = 'effect' | 'processor';
 // hold together.
 export const MAX_VERIFY_ATTEMPTS = 3;
 
+// Mirrors backend/src/aiEffects/routes.ts's MAX_PROMPT_LENGTH (kept as a separate literal, not a
+// shared import — see CLAUDE.md's "shared/ lives inside frontend/ now": backend has zero @shared
+// imports today, so there's no module boundary to share this constant through). Used as the
+// textarea's `maxLength` so the field can't be typed past what the server will actually accept,
+// rather than only surfacing the mismatch as a post-submit 400.
+export const MAX_AI_PROMPT_LENGTH = 1000;
+
 // The backend can reject a request before it ever produces a candidate to verify — e.g. the
 // generated code itself referenced a forbidden identifier (validation_rejected) or the OpenAI
 // call itself failed (generation_failed). Both are worth a silent retry: retrying has a real

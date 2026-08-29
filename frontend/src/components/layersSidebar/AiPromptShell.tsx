@@ -16,6 +16,7 @@ import { InlineLabeledSelect } from '../InlineLabeledSelect.js';
 import type { VerifyResult } from './aiEffectVerify.js';
 import {
   AiEffectGenerationExhaustedError,
+  MAX_AI_PROMPT_LENGTH,
   MAX_VERIFY_ATTEMPTS,
   generateVerifiedAiEffect,
   isRetryableApiError,
@@ -438,6 +439,7 @@ export default function AiPromptShell({
           rows={2}
           placeholder={mode === 'generate' ? labels.promptPlaceholder : labels.fixPlaceholder}
           value={draft}
+          maxLength={MAX_AI_PROMPT_LENGTH}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }

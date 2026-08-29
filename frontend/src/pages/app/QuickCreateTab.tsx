@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ImagePlus, Music, Send, Sparkles } from 'lucide-react';
 import { useT } from '../../i18n/index.js';
@@ -15,7 +15,8 @@ import type { AspectRatio } from '../../components/CanvasArea.js';
 import { DEFAULT_TRANSFORM } from '../../visualizer/transform.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BACKGROUND_COLOR, DEFAULT_CROSSING_DETECTORS } from '@shared/audioDefaults.js';
 import { resizeImageForPrompt, MAX_ATTACHED_IMAGE_SOURCE_BYTES } from '../../components/layersSidebar/promptImageAttach.js';
-import { generateQuickAiEffect, type QuickRequiredParam } from '../../quickCreate/generateQuickAiEffect.js';
+import { buildAugmentedPrompt, generateQuickAiEffect, type QuickRequiredParam } from '../../quickCreate/generateQuickAiEffect.js';
+import { MAX_AI_PROMPT_LENGTH } from '../../components/layersSidebar/aiEffectGenerate.js';
 import { createQuickAiEffectLayer } from '../../layers/layerFactories.js';
 import { SliderRow } from '../../components/Sidebar.js';
 
@@ -110,19 +111,36 @@ export default function QuickCreateTab() {
     void handleStyleImagePick(file);
   };
 
+  // Shared with the wish textarea's maxLength below — buildAugmentedPrompt() appends an
+  // aspect-ratio line and one of these per filled-in field to the wish before it's sent as the
+  // request's `prompt`, so the backend's MAX_PROMPT_LENGTH applies to that combined string, not
+  // to the wish alone. Recomputed as those fields change so the cap tracks what will actually be
+  // appended at submit time.
+  const requiredParams = useMemo<QuickRequiredParam[]>(() => {
+    const params: QuickRequiredParam[] = [];
+    if (coverImageDataUrl) params.push({ key: 'coverImage', type: 'image', purpose: 'the cover artwork image' });
+    if (trackName.trim()) params.push({ key: 'trackName', type: 'text', purpose: 'the track name text' });
+    if (artistName.trim()) params.push({ key: 'artistName', type: 'text', purpose: 'the artist name text' });
+    if (releaseDate.trim()) params.push({ key: 'releaseDate', type: 'text', purpose: 'the release date text' });
+    if (extra.trim()) params.push({ key: 'extra', type: 'text', purpose: 'additional text/metadata the user wants included' });
+    return params;
+  }, [coverImageDataUrl, trackName, artistName, releaseDate, extra]);
+
+  const wishMaxLength = Math.max(
+    0,
+    MAX_AI_PROMPT_LENGTH - buildAugmentedPrompt('', requiredParams, aspectRatio).length,
+  );
+
   const handleSubmit = async () => {
-    const trimmedWish = wish.trim();
+    // The textarea's own maxLength blocks typing past wishMaxLength, but that cap can shrink after
+    // text was typed (e.g. filling in track info adds more required-params text to reserve room
+    // for) without retroactively truncating the already-typed value — clamp here too so the
+    // combined prompt sent below can never exceed the backend's limit.
+    const trimmedWish = wish.trim().slice(0, wishMaxLength);
     if (!trimmedWish || busy || outOfCredits) return;
     setBusy(true);
     setError('');
     try {
-      const requiredParams: QuickRequiredParam[] = [];
-      if (coverImageDataUrl) requiredParams.push({ key: 'coverImage', type: 'image', purpose: 'the cover artwork image' });
-      if (trackName.trim()) requiredParams.push({ key: 'trackName', type: 'text', purpose: 'the track name text' });
-      if (artistName.trim()) requiredParams.push({ key: 'artistName', type: 'text', purpose: 'the artist name text' });
-      if (releaseDate.trim()) requiredParams.push({ key: 'releaseDate', type: 'text', purpose: 'the release date text' });
-      if (extra.trim()) requiredParams.push({ key: 'extra', type: 'text', purpose: 'additional text/metadata the user wants included' });
-
       const layerId = crypto.randomUUID();
       const { code, paramSchema, palette, creditsRemaining } = await generateQuickAiEffect(trimmedWish, layerId, requiredParams, undefined, styleImageDataUrl ?? undefined, modelId, aspectRatio);
       if (creditsRemaining !== null) applyCreditsBalance(creditsRemaining);
@@ -234,6 +252,7 @@ export default function QuickCreateTab() {
                   className="sb-textarea ai-effect-chat-input ai-effect-chat-input-with-img"
                   placeholder={t('quickCreateWishPlaceholder')}
                   value={wish}
+                  maxLength={wishMaxLength}
                   onChange={(e) => setWish(e.target.value)}
                   onPaste={handlePasteImage}
                   disabled={busy}

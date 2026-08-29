@@ -39,7 +39,9 @@ import {
   type GenerationTarget,
 } from './generationLog.js';
 
-const MAX_PROMPT_LENGTH = 500;
+// Mirrored in frontend/src/components/layersSidebar/aiEffectGenerate.ts's MAX_AI_PROMPT_LENGTH
+// (as the textarea's `maxLength`) — keep both in sync if this changes.
+const MAX_PROMPT_LENGTH = 1000;
 const MAX_PREVIOUS_CODE_LENGTH = 8000;
 // Defense-in-depth only, and currently a dormant one — the frontend already downscales any
 // attached image to a small JPEG before sending (promptImageAttach.ts), and Fastify's own default
