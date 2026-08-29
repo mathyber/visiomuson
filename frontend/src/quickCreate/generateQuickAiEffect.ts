@@ -35,10 +35,7 @@ function describeAspectRatio(aspectRatio: string): string | null {
   return `The canvas is ${orientation} (aspect ratio ${aspectRatio}) — compose the layout for that shape, not a default landscape assumption.`;
 }
 
-/** Exported so QuickCreateTab.tsx can measure the suffix this appends (calling it with wish: '')
- * and reserve that many characters out of the wish textarea's own cap — the backend's prompt
- * length limit applies to this function's full output, not to the user's raw wish text alone. */
-export function buildAugmentedPrompt(wish: string, requiredParams: QuickRequiredParam[], aspectRatio?: string): string {
+function buildAugmentedPrompt(wish: string, requiredParams: QuickRequiredParam[], aspectRatio?: string): string {
   const extraLines: string[] = [];
   if (aspectRatio) {
     const desc = describeAspectRatio(aspectRatio);

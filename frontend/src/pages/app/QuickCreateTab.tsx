@@ -15,7 +15,7 @@ import type { AspectRatio } from '../../components/CanvasArea.js';
 import { DEFAULT_TRANSFORM } from '../../visualizer/transform.js';
 import { DEFAULT_AUDIO_SENSITIVITY, DEFAULT_AUDIO_SMOOTHING, DEFAULT_BACKGROUND_COLOR, DEFAULT_CROSSING_DETECTORS } from '@shared/audioDefaults.js';
 import { resizeImageForPrompt, MAX_ATTACHED_IMAGE_SOURCE_BYTES } from '../../components/layersSidebar/promptImageAttach.js';
-import { buildAugmentedPrompt, generateQuickAiEffect, type QuickRequiredParam } from '../../quickCreate/generateQuickAiEffect.js';
+import { generateQuickAiEffect, type QuickRequiredParam } from '../../quickCreate/generateQuickAiEffect.js';
 import { MAX_AI_PROMPT_LENGTH } from '../../components/layersSidebar/aiEffectGenerate.js';
 import { createQuickAiEffectLayer } from '../../layers/layerFactories.js';
 import { SliderRow } from '../../components/Sidebar.js';
@@ -111,11 +111,6 @@ export default function QuickCreateTab() {
     void handleStyleImagePick(file);
   };
 
-  // Shared with the wish textarea's maxLength below — buildAugmentedPrompt() appends an
-  // aspect-ratio line and one of these per filled-in field to the wish before it's sent as the
-  // request's `prompt`, so the backend's MAX_PROMPT_LENGTH applies to that combined string, not
-  // to the wish alone. Recomputed as those fields change so the cap tracks what will actually be
-  // appended at submit time.
   const requiredParams = useMemo<QuickRequiredParam[]>(() => {
     const params: QuickRequiredParam[] = [];
     if (coverImageDataUrl) params.push({ key: 'coverImage', type: 'image', purpose: 'the cover artwork image' });
@@ -126,17 +121,8 @@ export default function QuickCreateTab() {
     return params;
   }, [coverImageDataUrl, trackName, artistName, releaseDate, extra]);
 
-  const wishMaxLength = Math.max(
-    0,
-    MAX_AI_PROMPT_LENGTH - buildAugmentedPrompt('', requiredParams, aspectRatio).length,
-  );
-
   const handleSubmit = async () => {
-    // The textarea's own maxLength blocks typing past wishMaxLength, but that cap can shrink after
-    // text was typed (e.g. filling in track info adds more required-params text to reserve room
-    // for) without retroactively truncating the already-typed value — clamp here too so the
-    // combined prompt sent below can never exceed the backend's limit.
-    const trimmedWish = wish.trim().slice(0, wishMaxLength);
+    const trimmedWish = wish.trim();
     if (!trimmedWish || busy || outOfCredits) return;
     setBusy(true);
     setError('');
@@ -252,7 +238,7 @@ export default function QuickCreateTab() {
                   className="sb-textarea ai-effect-chat-input ai-effect-chat-input-with-img"
                   placeholder={t('quickCreateWishPlaceholder')}
                   value={wish}
-                  maxLength={wishMaxLength}
+                  maxLength={MAX_AI_PROMPT_LENGTH}
                   onChange={(e) => setWish(e.target.value)}
                   onPaste={handlePasteImage}
                   disabled={busy}

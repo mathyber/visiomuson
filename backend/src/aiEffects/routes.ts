@@ -39,9 +39,15 @@ import {
   type GenerationTarget,
 } from './generationLog.js';
 
-// Mirrored in frontend/src/components/layersSidebar/aiEffectGenerate.ts's MAX_AI_PROMPT_LENGTH
-// (as the textarea's `maxLength`) — keep both in sync if this changes.
-const MAX_PROMPT_LENGTH = 1000;
+// The 1000-char user-text budget is frontend/src/components/layersSidebar/aiEffectGenerate.ts's
+// MAX_AI_PROMPT_LENGTH (used directly as most prompt textareas' `maxLength`). This backend limit
+// is higher than that because Quick Create's wish field is one exception: it lets the user type
+// the full 1000 themselves, then quickCreate/generateQuickAiEffect.ts's buildAugmentedPrompt()
+// appends an aspect-ratio line plus one line per filled track-info field (cover image/track
+// name/artist/release date/extra) on top before sending — worst case (all fields filled) that
+// suffix is ~523 chars, so this must cover 1000 + that, with headroom. Keep in sync with
+// MAX_AI_PROMPT_LENGTH if the user-text budget changes.
+const MAX_PROMPT_LENGTH = 1600;
 const MAX_PREVIOUS_CODE_LENGTH = 8000;
 // Defense-in-depth only, and currently a dormant one — the frontend already downscales any
 // attached image to a small JPEG before sending (promptImageAttach.ts), and Fastify's own default
