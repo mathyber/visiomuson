@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Clock, Copy, Pencil, Sparkles, Trash2 } from 'lucide-react';
+import { BrainCircuit, Clock, Copy, Pencil, Trash2 } from 'lucide-react';
 import { api, type SavedAiEffect } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import { useAuth } from '../../auth/AuthContext.js';
@@ -96,7 +96,7 @@ export default function MyAiEffectsTab() {
               />
             ) : (
               <div className="project-card-thumb admin-template-thumb-empty">
-                <Sparkles size={24} />
+                <BrainCircuit size={24} />
               </div>
             )}
             <div className="project-card-body">

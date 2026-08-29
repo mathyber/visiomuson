@@ -1,6 +1,6 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { FolderOpen, User, Headphones, Wand2, Sparkles, Clapperboard } from 'lucide-react';
+import { FolderOpen, User, Headphones, Wand2, Sparkles, Clapperboard, Sparkle, SlidersHorizontal } from 'lucide-react';
 import type { TranslationKey } from '../../i18n/index.js';
 
 const ProjectsTab = lazy(() => import('./ProjectsTab.js'));
@@ -53,8 +53,8 @@ const BASE_TABS: readonly TabDef[] = [
   { id: 'highlights', labelKey: 'tabHighlights', icon: Wand2, component: HighlightsTab },
   { id: BATCH_PIPELINE_TAB_ID, labelKey: 'tabBatchPipeline', icon: Sparkles, component: BatchPipelineTab },
   { id: AI_STORY_TAB_ID, labelKey: 'tabAiStory', icon: Clapperboard, component: AiStoryTab },
-  { id: MY_AI_EFFECTS_TAB_ID, labelKey: 'tabMyAiEffects', icon: Sparkles, component: MyAiEffectsTab },
-  { id: MY_AI_PROCESSORS_TAB_ID, labelKey: 'tabMyAiProcessors', icon: Wand2, component: MyAiProcessorsTab },
+  { id: MY_AI_EFFECTS_TAB_ID, labelKey: 'tabMyAiEffects', icon: Sparkle, component: MyAiEffectsTab },
+  { id: MY_AI_PROCESSORS_TAB_ID, labelKey: 'tabMyAiProcessors', icon: SlidersHorizontal, component: MyAiProcessorsTab },
   { id: 'profile', labelKey: 'tabProfile', icon: User, component: ProfileTab },
 ];
 

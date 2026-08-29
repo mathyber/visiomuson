@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Clock, Copy, Pencil, Trash2, Wand2 } from 'lucide-react';
+import { Clock, Copy, Pencil, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { api, type SavedAiProcessor } from '../../api/client.js';
 import { useT } from '../../i18n/index.js';
 import { useAuth } from '../../auth/AuthContext.js';
@@ -96,7 +96,7 @@ export default function MyAiProcessorsTab() {
               />
             ) : (
               <div className="project-card-thumb admin-template-thumb-empty">
-                <Wand2 size={24} />
+                <SlidersHorizontal size={24} />
               </div>
             )}
             <div className="project-card-body">
