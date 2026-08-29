@@ -11,7 +11,7 @@ import type { PaletteSpec } from '@shared/effects/registry.js';
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
 import { useAiGenerationStatus } from '../AiGenerationStatusContext.js';
 import { useAiCredits } from '../AiCreditsContext.js';
-import { useAiModels } from '../AiModelsContext.js';
+import { useAiModels, pickDefaultModelId } from '../AiModelsContext.js';
 import { InlineLabeledSelect } from '../InlineLabeledSelect.js';
 import type { VerifyResult } from './aiEffectVerify.js';
 import {
@@ -193,9 +193,10 @@ export default function AiPromptShell({
   useEffect(() => {
     if (models && models.length > 0 && (!modelId || !models.some((m) => m.id === modelId))) {
       // modelId may already hold the remembered last-used id at this point (set from
-      // localStorage above) — only fall back to models[0] once that id turns out invalid
-      // (removed/disabled model), so we don't overwrite it with the default via setModelId here.
-      setModelIdState(models[0].id);
+      // localStorage above) — only fall back to the admin's default once that id turns out
+      // invalid (removed/disabled model), so we don't overwrite it with the default via
+      // setModelId here.
+      setModelIdState(pickDefaultModelId(models));
     }
   }, [models, modelId]);
   const selectedModel = models?.find((m) => m.id === modelId);

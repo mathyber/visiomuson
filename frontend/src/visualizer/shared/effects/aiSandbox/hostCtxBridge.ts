@@ -9,6 +9,7 @@ interface RealCtx2DExtras {
   clearRect(x: number, y: number, w: number, h: number): void;
   setTransform(a: number, b: number, c: number, d: number, e: number, f: number): void;
   resetTransform(): void;
+  getTransform(): DOMMatrix;
 }
 
 // Kept in sync BY HAND with backend/src/aiEffects/systemPrompt.ts — that's what tells the model
@@ -67,6 +68,16 @@ export interface HostCtxBridge {
 
 export function buildHostCtxBridge(context: QuickJSContext): HostCtxBridge {
   let liveCtx: Ctx2D | null = null;
+  // Snapshot of the transform already on `liveCtx` the moment the host hands control to generated
+  // code (i.e. AFTER the engine's own `ctx.scale(resScale, resScale)` — see CLAUDE.md's resScale
+  // section and generatorResScale()'s doc comment). Generated code routinely calls
+  // ctx.setTransform(1,0,0,1,0,0)/resetTransform() defensively to clear any transform it applied
+  // earlier in its own draw() — reasonable as authored, since the code has no visibility into the
+  // host's pre-applied scale. Composing against this base instead of overwriting it outright means
+  // that defensive reset lands back on "whatever the host gave me", not identity, so it can no
+  // longer wipe out the resolution normalization and make the effect draw at a fixed device-pixel
+  // size regardless of output resolution (cropped at 360p, tiny in a corner at 4K).
+  let baseTransform: DOMMatrix | null = null;
   let nextGradientId = 1;
   const gradients = new Map<number, Gradient>();
   const images = new Map<string, CanvasImageSource>();
@@ -152,8 +163,19 @@ export function buildHostCtxBridge(context: QuickJSContext): HostCtxBridge {
   method('rotate', (angle) => liveCtx?.rotate(num(angle)));
   method('scale', (x, y) => liveCtx?.scale(num(x), num(y)));
   method('transform', (a, b, c, d, e, f) => liveCtx?.transform(num(a), num(b), num(c), num(d), num(e), num(f)));
-  method('setTransform', (a, b, c, d, e, f) => extras()?.setTransform(num(a), num(b), num(c), num(d), num(e), num(f)));
-  method('resetTransform', () => extras()?.resetTransform());
+  // Both compose against `baseTransform` rather than overwriting the real ctx outright — see
+  // `baseTransform`'s doc comment above for why an absolute reset here would be wrong.
+  method('setTransform', (a, b, c, d, e, f) => {
+    const real = extras();
+    if (!real || !baseTransform) return;
+    const m = baseTransform.multiply(new DOMMatrix([num(a), num(b), num(c), num(d), num(e), num(f)]));
+    real.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
+  });
+  method('resetTransform', () => {
+    const real = extras();
+    if (!real || !baseTransform) return;
+    real.setTransform(baseTransform.a, baseTransform.b, baseTransform.c, baseTransform.d, baseTransform.e, baseTransform.f);
+  });
   method('beginPath', () => liveCtx?.beginPath());
   method('moveTo', (x, y) => liveCtx?.moveTo(num(x), num(y)));
   method('lineTo', (x, y) => liveCtx?.lineTo(num(x), num(y)));
@@ -227,6 +249,7 @@ export function buildHostCtxBridge(context: QuickJSContext): HostCtxBridge {
     ctxHandle,
     setLiveCtx(ctx: Ctx2D) {
       liveCtx = ctx;
+      baseTransform = (ctx as unknown as RealCtx2DExtras).getTransform();
       gradients.clear();
       nextGradientId = 1;
     },

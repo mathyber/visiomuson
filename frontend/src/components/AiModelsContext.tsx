@@ -47,3 +47,9 @@ export function AiModelsProvider({ children }: { children: ReactNode }) {
 }
 
 export const useAiModels = () => useContext(AiModelsContext);
+
+/** The model to preselect when nothing's been explicitly picked yet — the admin's configured
+ * default (PublicAiModel.isDefault) if one is set and still enabled, else the first enabled row. */
+export function pickDefaultModelId(models: PublicAiModel[]): string {
+  return models.find((m) => m.isDefault)?.id ?? models[0].id;
+}

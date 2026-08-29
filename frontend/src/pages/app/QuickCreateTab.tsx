@@ -6,7 +6,7 @@ import { useAuth } from '../../auth/AuthContext.js';
 import { api, type Layer } from '../../api/client.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
 import Loader from '../../components/Loader.js';
-import { useAiModels } from '../../components/AiModelsContext.js';
+import { useAiModels, pickDefaultModelId } from '../../components/AiModelsContext.js';
 import { useAiCredits } from '../../components/AiCreditsContext.js';
 import { InlineLabeledTextInput } from '../../components/InlineLabeledSelect.js';
 import { ImageParamField } from '../../components/SchemaParamsPanel.js';
@@ -53,7 +53,7 @@ export default function QuickCreateTab() {
   const [modelId, setModelId] = useState<string | undefined>(undefined);
   useEffect(() => {
     if (models && models.length > 0 && (!modelId || !models.some((m) => m.id === modelId))) {
-      setModelId(models[0].id);
+      setModelId(pickDefaultModelId(models));
     }
   }, [models, modelId]);
   const selectedModel = models?.find((m) => m.id === modelId);

@@ -953,6 +953,10 @@ export interface PublicAiModel {
    * button when the selected model doesn't support it; the backend also rejects an attached
    * image for such a model server-side, this is just for a clean UI, not the enforcement. */
   supportsImage: boolean;
+  /** Whether this is the admin's configured default (aiEffects/settings.ts's `effectModelId`) —
+   * used to preselect a model when the user hasn't picked one yet, instead of just the
+   * earliest-created catalog row. At most one entry has this true; none does while unconfigured. */
+  isDefault: boolean;
 }
 
 /** Admin CRUD shape — GET /api/ai-effects/models/admin and the create/update/delete routes. */

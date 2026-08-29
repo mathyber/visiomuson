@@ -609,18 +609,22 @@ export default async function aiEffectsRoutes(app: FastifyInstance): Promise<voi
   // create/update/delete routes below are the admin CRUD panel. See resolveEffectModelForRequest()
   // above for why the enabled/disabled split is the actual security boundary, not anything here.
   app.get('/models', { preHandler: optionalAuth }, async (_request, reply) => {
+    const { effectModelId } = getAiEffectsSettings();
     const items = listEnabledModels().map((row) => ({
       id: row.id,
       provider: row.provider,
       label: row.label,
       creditCost: row.creditCost,
       supportsImage: row.supportsImage,
+      isDefault: row.id === effectModelId,
     }));
     return reply.send({ items });
   });
 
   app.get('/models/admin', { preHandler: [authenticate, requireVerifiedEmail, requireAdmin] }, async (_request, reply) => {
-    return reply.send({ items: listAllModels() });
+    const { effectModelId } = getAiEffectsSettings();
+    const items = listAllModels().map((row) => ({ ...row, isDefault: row.id === effectModelId }));
+    return reply.send({ items });
   });
 
   app.post<{ Body: { provider?: string; model?: string; label?: string; creditCost?: number; enabledForUsers?: boolean; supportsImage?: boolean } }>(
