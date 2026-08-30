@@ -1,10 +1,11 @@
-import { Palette, Pencil, Plus, X } from 'lucide-react';
+import { Palette, Pencil, Plus, Shuffle, X } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { getPalette, getPaletteNames } from '../visualizer/palettes.js';
 import { useT } from '../i18n/index.js';
 import { useAuth } from '../auth/AuthContext.js';
 import { useUserPalettes } from './UserPalettesContext.js';
 import { normalizeHexColor } from '../layerColorRemap.js';
+import { randomCustomPalette } from '../layers/randomizeLayers.js';
 import EditablePaletteColorsRow from './EditablePaletteColorsRow.js';
 
 /** Order-sensitive equality — a reversed/reordered palette counts as a different palette. */
@@ -175,6 +176,17 @@ export default function PaletteColorsBlock({
             </>
           )}
           <div className="palette-presets-inline-grid">
+            <button
+              type="button"
+              className="palette-preset-option"
+              title={t('randomPalette')}
+              onClick={() => onColorsApply(randomCustomPalette())}
+            >
+              <span className="palette-preset-swatch palette-save-current-swatch">
+                <Shuffle size={12} />
+              </span>
+              <span className="palette-preset-name">{t('randomPaletteShort')}</span>
+            </button>
             {presetNames.map((name) => {
               const presetColors = getPalette(name);
               const gradient = `linear-gradient(90deg, ${presetColors.join(', ')})`;

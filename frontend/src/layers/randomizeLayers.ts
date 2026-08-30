@@ -90,7 +90,7 @@ function shuffleInPlace<T>(arr: T[]): T[] {
  * lightness steps are shuffled before being assigned, so the darkest stop isn't always
  * `customPalette[0]` (which is what was happening, and reads as "the palette is basically black").
  */
-function randomCustomPalette(): string[] {
+export function randomCustomPalette(): string[] {
   const scheme = HARMONY_SCHEMES[Math.floor(Math.random() * HARMONY_SCHEMES.length)];
   const hueOffsets = schemeHueOffsets(scheme);
   const baseHue = Math.random() * 360;
