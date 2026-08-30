@@ -633,9 +633,13 @@ async function runOfflineRender(
     }, 5000);
   };
 
-  // Progress / ETA tracking.
+  // Progress / ETA tracking. Preroll (warming up the analyzer before `range.startFrame`) and
+  // the actual render/encode are reported to the UI as one continuous 0..combinedTotal counter
+  // — not two separate 0..100% bars — so the progress bar doesn't visibly jump back to 0 when
+  // preroll hands off to rendering.
   const startTimeMs = performance.now();
   let currentPhase: OfflineRenderPhase = 'preparing';
+  const combinedTotal = range.startFrame + range.totalFrames;
   const handleProgress = (framesEncoded: number, total: number) => {
     let etaSec: number | undefined;
     const elapsedMs = performance.now() - startTimeMs;
@@ -696,17 +700,15 @@ async function runOfflineRender(
     if (msg.type === 'phase') {
       currentPhase = msg.phase;
       if (msg.phase === 'audio' || msg.phase === 'finalizing') {
-        // Surface zero-progress update so the UI can show "Finalizing…" etc.
-        handleProgress(range.totalFrames, range.totalFrames);
+        // Surface a "done" progress update so the UI can show "Finalizing…" etc.
+        handleProgress(combinedTotal, combinedTotal);
       }
       return;
     }
     if (msg.type === 'preroll') {
-      cbs.onProgress({
-        framesEncoded: msg.framesPrerolled,
-        totalFrames: msg.totalPreroll,
-        phase: 'preroll',
-      });
+      // framesPrerolled is 0..range.startFrame — report it against the combined total so the
+      // bar keeps climbing (rather than resetting to 0%) once rendering itself starts below.
+      handleProgress(msg.framesPrerolled, combinedTotal);
       return;
     }
     if (msg.type === 'warning') {
@@ -719,7 +721,9 @@ async function runOfflineRender(
       return;
     }
     if (msg.type === 'progress') {
-      handleProgress(msg.framesEncoded, msg.totalFrames);
+      // msg.framesEncoded is 0..range.totalFrames (render-local); offset by the preroll frame
+      // count so it continues where the preroll counter above left off.
+      handleProgress(range.startFrame + msg.framesEncoded, combinedTotal);
       return;
     }
     if (msg.type === 'complete') {
