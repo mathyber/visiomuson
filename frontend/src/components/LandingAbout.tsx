@@ -7,9 +7,7 @@ import { translate, type Lang } from '../i18n/index.js';
  */
 export default function LandingAbout({ lang }: { lang: Lang }) {
   const t = (key: Parameters<typeof translate>[1]) => translate(lang, key);
-
-  // Placeholder art shared by every block for now — swap for dedicated per-block images later.
-  const placeholderImg = <img className="hl-about-media" src="/demo.png" alt={t('landingAboutImageAlt')} loading="lazy" />;
+  const guideShot = (path: string) => `/screenshots/guide/${lang}/${path}`;
 
   return (
     <section className="hl-about">
@@ -18,26 +16,26 @@ export default function LandingAbout({ lang }: { lang: Lang }) {
           <h2>{t('landingAboutWhatTitle')}</h2>
           <p>{t('landingAboutWhatBody')}</p>
         </div>
-        {placeholderImg}
+        <img className="hl-about-media" src={guideShot('project/project.png')} alt={t('landingAboutWhatImageAlt')} loading="lazy" />
       </div>
 
       <div className="hl-about-row">
         <div className="hl-about-block">
           <h2>{t('landingAboutHowTitle')}</h2>
-          <ol className="hl-about-list">
+          <ol className="hl-about-list hl-about-list--steps">
             <li>{t('landingAboutStep1')}</li>
             <li>{t('landingAboutStep2')}</li>
             <li>{t('landingAboutStep3')}</li>
             <li>{t('landingAboutStep4')}</li>
           </ol>
         </div>
-        {placeholderImg}
+        <img className="hl-about-media" src={guideShot('layers/add-visual-picker.png')} alt={t('landingAboutHowImageAlt')} loading="lazy" />
       </div>
 
       <div className="hl-about-row">
         <div className="hl-about-block">
           <h2>{t('landingAboutFeaturesTitle')}</h2>
-          <ul className="hl-about-list">
+          <ul className="hl-about-list hl-about-list--features">
             <li>{t('landingAboutFeature1')}</li>
             <li>{t('landingAboutFeature2')}</li>
             <li>{t('landingAboutFeature3')}</li>
@@ -46,7 +44,7 @@ export default function LandingAbout({ lang }: { lang: Lang }) {
             <li>{t('landingAboutFeature6')}</li>
           </ul>
         </div>
-        {placeholderImg}
+        <img className="hl-about-media" src={guideShot('dashboard/projects.png')} alt={t('landingAboutFeaturesImageAlt')} loading="lazy" />
       </div>
     </section>
   );

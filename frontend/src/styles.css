@@ -4831,6 +4831,9 @@ a.account-audio-pill--link:hover {
 .hl-hero {
   position: relative;
   isolation: isolate;
+  /* Above .hl-about/.hl-footer (z-index: 2) so the fixed .hl-top bar nested inside this
+     stacking context stays clickable once page content scrolls under it. */
+  z-index: 3;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -4907,7 +4910,7 @@ a.account-audio-pill--link:hover {
 .hl-top {
   position: fixed;
   width: 100%;
-  z-index: 2;
+  z-index: 500;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -5255,10 +5258,12 @@ a.account-audio-pill--link:hover {
   gap: 40px;
   max-width: 1040px;
   margin: 0 auto;
+  margin-top: 50px;
   padding: 12px 20px 56px;
 }
 
 .hl-about-row {
+  margin-top: 40px;
   display: flex;
   align-items: center;
   gap: 32px;
@@ -5273,9 +5278,6 @@ a.account-audio-pill--link:hover {
   width: min(38%, 340px);
   max-width: 100%;
   height: auto;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
 }
 
 @media (max-width: 680px) {
@@ -5296,21 +5298,26 @@ a.account-audio-pill--link:hover {
   gap: 10px;
   flex: 1 1 0;
   min-width: 0;
+  padding: 0 30px;
 }
 
 .hl-about-block h2 {
   margin: 0;
   color: var(--text);
-  font-size: 20px;
+  font-size: 28px;
   line-height: 1.25;
-  font-weight: 800;
+  font-weight: 600;
+  text-transform: uppercase;
+  margin-bottom: 20px;
+  text-align: center;
 }
 
-.hl-about-block p {
+.hl-about-block p,
+.hl-about-block li {
   margin: 0;
   color: var(--text-dim);
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: 18px;
+  line-height: 1.5;
 }
 
 .hl-about-list {
@@ -5318,10 +5325,64 @@ a.account-audio-pill--link:hover {
   padding-left: 20px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 18px;
   color: var(--text-dim);
   font-size: 14px;
   line-height: 1.6;
+}
+
+.hl-about-list--steps {
+  list-style: none;
+  padding-left: 0;
+  counter-reset: hl-step;
+}
+
+.hl-about-list--steps li {
+  position: relative;
+  padding-left: 44px;
+  counter-increment: hl-step;
+}
+
+.hl-about-list--steps li::before {
+  content: counter(hl-step);
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 800;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.hl-about-list--features {
+  list-style: none;
+  padding-left: 0;
+}
+
+.hl-about-list--features li {
+  position: relative;
+  padding-left: 26px;
+}
+
+.hl-about-list--features li::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 0.65em;
+  width: 8px;
+  height: 8px;
+  background: var(--accent);
+  border-radius: 2px;
+  transform: translateY(-50%) rotate(45deg);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 70%, transparent);
 }
 
 .player-btn-spinner {
