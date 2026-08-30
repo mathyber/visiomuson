@@ -783,8 +783,8 @@ export default function App() {
     });
   }, []);
 
-  const handleProjectPalettePresetSelect = useCallback((presetName: string) => {
-    setLayers(prev => applyPresetToAllLayers(prev, presetName));
+  const handleProjectPalettePresetSelect = useCallback((colors: string[]) => {
+    setLayers(prev => applyPresetToAllLayers(prev, colors));
   }, []);
 
   const activeLayer = useMemo(
@@ -1616,9 +1616,9 @@ export default function App() {
     handleProjectLayerColorAdd();
   }, [handleProjectLayerColorAdd, projectLockedForRecording]);
 
-  const guardedProjectPalettePresetSelect = useCallback((presetName: string) => {
+  const guardedProjectPalettePresetSelect = useCallback((colors: string[]) => {
     if (projectLockedForRecording) return;
-    handleProjectPalettePresetSelect(presetName);
+    handleProjectPalettePresetSelect(colors);
   }, [handleProjectPalettePresetSelect, projectLockedForRecording]);
 
   const guardedSelectAccountAudio = useCallback((item: UserAudioListItem) => {

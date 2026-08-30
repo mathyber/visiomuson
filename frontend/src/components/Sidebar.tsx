@@ -262,7 +262,7 @@ interface Props {
   onProjectLayerColorChange: (index: number, newHex: string) => void;
   onProjectLayerColorRemove: (index: number) => void;
   onProjectLayerColorAdd: () => void;
-  onProjectPalettePresetSelect: (presetName: string) => void;
+  onProjectPalettePresetSelect: (colors: string[]) => void;
   /** For the project-level 'aiCustom' processor step's `type: "image"` params — same handler as
    * LayersSidebar's `onUploadAiEffectImage`. */
   onUploadAiEffectImage?: (file: File) => Promise<string>;

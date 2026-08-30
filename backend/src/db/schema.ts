@@ -156,6 +156,20 @@ export const favoriteEffects = sqliteTable('favorite_effects', {
   createdAt: integer('created_at').notNull(),
 });
 
+/** User-saved custom palette, reusable across projects — same user-scoped shape as
+ * favoriteEffects, plus a name and ordered color array instead of a bare kind/refId pointer. */
+export const userPalettes = sqliteTable('user_palettes', {
+  id: text('id').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id),
+  name: text('name').notNull(),
+  /** JSON-encoded string[] of hex colors. */
+  colors: text('colors').notNull(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
 export const userAudioAssets = sqliteTable('user_audio_assets', {
   id: text('id').primaryKey(),
   userId: text('user_id')

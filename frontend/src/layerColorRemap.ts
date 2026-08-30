@@ -308,10 +308,9 @@ function mergeCyclingColorParams(
   return touched ? base : undefined;
 }
 
-/** Apply a named preset palette project-wide (same as layer preset: customPalette copy + recolor text/shape/schema colors). */
-export function applyPresetToAllLayers(layers: Layer[], presetName: string): Layer[] {
-  const raw = getPalette(presetName);
-  const pal = raw.map(c => normalizeHexColor(c)).filter((c): c is string => Boolean(c));
+/** Apply a palette (built-in preset or user-saved) project-wide (same as layer preset: customPalette copy + recolor text/shape/schema colors). */
+export function applyPresetToAllLayers(layers: Layer[], presetColors: string[]): Layer[] {
+  const pal = presetColors.map(c => normalizeHexColor(c)).filter((c): c is string => Boolean(c));
   if (pal.length === 0) return layers;
 
   return layers.map((layer) => {

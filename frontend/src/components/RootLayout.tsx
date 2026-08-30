@@ -12,6 +12,7 @@ import { RenderStatusProvider } from './RenderStatusContext.js';
 import { AiGenerationStatusProvider } from './AiGenerationStatusContext.js';
 import { AiCreditsProvider } from './AiCreditsContext.js';
 import { AiModelsProvider } from './AiModelsContext.js';
+import { UserPalettesProvider } from './UserPalettesContext.js';
 import { SITE_VERSION } from '../config/siteMeta.js';
 import { useMobileViewClass } from '../hooks/useMobileViewClass.js';
 
@@ -125,6 +126,7 @@ export default function RootLayout() {
     <AiGenerationStatusProvider>
     <AiCreditsProvider>
     <AiModelsProvider>
+    <UserPalettesProvider>
     <TopBarSlotProvider openAuthModal={openAuthModal}>
       <div id="root-layout">
         {!hideTopBar && (
@@ -149,6 +151,7 @@ export default function RootLayout() {
         />
       )}
     </TopBarSlotProvider>
+    </UserPalettesProvider>
     </AiModelsProvider>
     </AiCreditsProvider>
     </AiGenerationStatusProvider>

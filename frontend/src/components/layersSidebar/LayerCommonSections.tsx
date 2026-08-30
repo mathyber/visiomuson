@@ -55,8 +55,8 @@ export default function LayerCommonSections({
           <PaletteColorsBlock
             reactKeyPrefix={activeLayer.id}
             colors={resolvedPalette}
-            onPresetSelect={(name) => {
-              onLayerChange(activeLayer.id, { palette: 'custom', customPalette: getPalette(name) });
+            onColorsApply={(colors) => {
+              onLayerChange(activeLayer.id, { palette: 'custom', customPalette: colors });
             }}
             onColorChange={(colorIdx, hex) => {
               const next = [...resolvedPalette];

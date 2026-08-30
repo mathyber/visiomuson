@@ -82,6 +82,15 @@ export interface FavoriteRef {
   createdAt: number;
 }
 
+/** User-saved custom color palette, reusable across projects/layers. */
+export interface UserPalette {
+  id: string;
+  name: string;
+  colors: string[];
+  createdAt: number;
+  updatedAt: number;
+}
+
 /** One scene of an AI-generated "story" for a track — see backend/src/aiStory/types.ts's
  * StoryScene (same shape, mirrored on the client). */
 export interface StoryScene {
@@ -526,6 +535,14 @@ export const api = {
       request<{ ok: boolean }>('/api/favorites', { method: 'POST', body: JSON.stringify({ kind, refId }) }),
     remove: (kind: FavoriteKind, refId: string) =>
       request<{ ok: boolean }>(`/api/favorites/${kind}/${encodeURIComponent(refId)}`, { method: 'DELETE' }),
+  },
+  userPalettes: {
+    list: () => request<{ items: UserPalette[] }>('/api/user-palettes').then(data => data.items),
+    create: (name: string, colors: string[]) =>
+      request<UserPalette>('/api/user-palettes', { method: 'POST', body: JSON.stringify({ name, colors }) }),
+    rename: (id: string, name: string) =>
+      request<UserPalette>(`/api/user-palettes/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) }),
+    remove: (id: string) => request<{ ok: boolean }>(`/api/user-palettes/${id}`, { method: 'DELETE' }),
   },
   aiStory: {
     generate: (params: { trackName?: string; durationSec: number; segments: StorySegmentIn[] }) =>

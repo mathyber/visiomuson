@@ -8,7 +8,7 @@ interface Props {
   onProjectLayerColorChange: (index: number, newHex: string) => void;
   onProjectLayerColorRemove: (index: number) => void;
   onProjectLayerColorAdd: () => void;
-  onProjectPalettePresetSelect: (presetName: string) => void;
+  onProjectPalettePresetSelect: (colors: string[]) => void;
 }
 
 export default function ProjectLayerColorsSection({
@@ -25,7 +25,7 @@ export default function ProjectLayerColorsSection({
       containerStyle={{ marginTop: 10 }}
       reactKeyPrefix="project-colors"
       colors={colors}
-      onPresetSelect={onProjectPalettePresetSelect}
+      onColorsApply={onProjectPalettePresetSelect}
       onColorChange={onProjectLayerColorChange}
       onColorRemove={onProjectLayerColorRemove}
       onColorAdd={onProjectLayerColorAdd}

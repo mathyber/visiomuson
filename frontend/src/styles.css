@@ -2879,9 +2879,10 @@ select:focus {
   top: calc(100% + 6px);
   left: 0;
   z-index: 20;
+  width: 170px;
   max-height: 240px;
   overflow-y: auto;
-  padding: 6px;
+  padding: 5px 2px;
   border: 1px solid var(--border);
   border-radius: 0;
   background: var(--bg);
@@ -2970,7 +2971,7 @@ select:focus {
 .palette-presets-inline-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 5px;
+  gap: 1px;
 }
 
 .palette-preset-swatch {
@@ -2984,8 +2985,10 @@ select:focus {
 .palette-preset-option {
   display: flex;
   justify-content: start;
+  align-items: center;
   gap: 8px;
   width: 100%;
+  min-width: 0;
   border: 1px solid transparent;
   border-radius: 0;
   padding: 4px 6px;
@@ -2996,25 +2999,118 @@ select:focus {
 }
 
 .palette-preset-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 11px;
   line-height: 1.2;
 }
 
 .palette-preset-option:hover,
 .palette-preset-option:focus-visible {
-  border-color: var(--border);
-  background: var(--surface2);
-  color: var(--text);
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  color: #fff;
 }
 
 .palette-preset-option:hover .palette-preset-swatch,
 .palette-preset-option:focus-visible .palette-preset-swatch {
-  border-color: var(--text-dim);
+  border-color: var(--accent);
 }
 
 .palette-preset-swatch:hover,
 .palette-preset-swatch:focus-visible {
-  border-color: var(--text-dim);
+  border-color: var(--accent);
+}
+
+.palette-presets-popup > .palette-presets-inline-grid:not(:first-child) {
+  margin-top: 2px;
+  padding-top: 2px;
+  border-top: 1px solid var(--border);
+}
+
+.palette-save-current-option {
+  color: var(--text-dim);
+}
+
+.palette-save-current-swatch {
+  width: 34px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--border);
+  flex-shrink: 0;
+}
+
+.palette-save-current-option:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.palette-user-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+}
+
+.palette-preset-rename-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  padding: 1px 4px;
+  border: 1px solid rgba(0, 0, 0, 0);
+  background: var(--surface2);
+  color: var(--text);
+  outline: none;
+}
+
+.palette-preset-rename-input:focus {
+  border: 1px solid var(--accent);
+}
+
+.palette-user-actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  /* Same reveal-on-row-hover affordance as .module-chain-slot-row's reset/remove buttons. */
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.palette-user-option:hover .palette-user-actions {
+  opacity: 1;
+}
+
+.palette-user-action-btn {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  padding: 2px;
+  height: auto;
+  display: flex;
+  align-items: center;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.palette-user-action-btn:hover:not(:disabled) {
+  background: none;
+  border-color: transparent;
+  color: var(--text);
+}
+
+.palette-user-action-btn--danger {
+  color: var(--danger);
+}
+
+.palette-user-action-btn--danger:hover:not(:disabled) {
+  color: var(--danger);
+  text-decoration: underline;
 }
 
 /* ============================================================

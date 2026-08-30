@@ -83,7 +83,7 @@ export default function ProcessorPaletteSection({ instanceId, params, onChange, 
         <PaletteColorsBlock
           reactKeyPrefix={`processor-palette-${instanceId}`}
           colors={colors}
-          onPresetSelect={(name) => onChange({ customPalette: getPalette(name) })}
+          onColorsApply={(newColors) => onChange({ customPalette: newColors })}
           onColorChange={(index, newHex) => {
             const next = [...colors];
             next[index] = newHex;
