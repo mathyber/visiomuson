@@ -5252,16 +5252,50 @@ a.account-audio-pill--link:hover {
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 32px;
-  max-width: 760px;
+  gap: 40px;
+  max-width: 1040px;
   margin: 0 auto;
   padding: 12px 20px 56px;
+}
+
+.hl-about-row {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+.hl-about-row:nth-of-type(even) {
+  flex-direction: row-reverse;
+}
+
+.hl-about-media {
+  flex: 0 0 auto;
+  width: min(38%, 340px);
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+}
+
+@media (max-width: 680px) {
+  .hl-about-row,
+  .hl-about-row:nth-of-type(even) {
+    flex-direction: column;
+  }
+
+  .hl-about-media {
+    width: 100%;
+    max-width: 420px;
+  }
 }
 
 .hl-about-block {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .hl-about-block h2 {
