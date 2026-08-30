@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ImagePlus, Music, Send, Sparkles } from 'lucide-react';
 import { useT } from '../../i18n/index.js';
 import { useAuth } from '../../auth/AuthContext.js';
-import { api, type Layer } from '../../api/client.js';
+import { api, type Layer, type UserAudioListItem } from '../../api/client.js';
 import TabContentBlock from '../../components/TabContentBlock.js';
 import Loader from '../../components/Loader.js';
+import { AccountAudioLibraryButton } from '../../components/AccountAudioLibraryButton.js';
 import { useAiModels, pickDefaultModelId } from '../../components/AiModelsContext.js';
 import { useAiCredits } from '../../components/AiCreditsContext.js';
 import { InlineLabeledTextInput } from '../../components/InlineLabeledSelect.js';
@@ -79,7 +80,27 @@ export default function QuickCreateTab() {
   // same real upload as the resulting project's own Sidebar "Load File" would do; not required to
   // generate or create the project.
   const [audioFile, setAudioFile] = useState<File | null>(null);
+  // Alternative to audioFile — picked from the account's audio library instead of a fresh upload;
+  // attached after project creation via api.projects.update's audioAssetId, mirroring Sidebar.tsx's
+  // AccountAudioLibraryButton flow (App.tsx's handleSelectAccountAudio).
+  const [pickedAudioAsset, setPickedAudioAsset] = useState<UserAudioListItem | null>(null);
   const [audioDragOver, setAudioDragOver] = useState(false);
+  const [accountAudioItems, setAccountAudioItems] = useState<UserAudioListItem[]>([]);
+  const [accountAudioListLoading, setAccountAudioListLoading] = useState(false);
+  const accountAudioListFetchedRef = useRef(false);
+  const requestAccountAudioList = useCallback(() => {
+    if (accountAudioListFetchedRef.current) return;
+    accountAudioListFetchedRef.current = true;
+    setAccountAudioListLoading(true);
+    void api.audioAssets.list()
+      .then((res) => setAccountAudioItems(res.items))
+      .catch(() => {
+        setAccountAudioItems([]);
+        accountAudioListFetchedRef.current = false;
+      })
+      .finally(() => setAccountAudioListLoading(false));
+  }, []);
+  const selectedAudioName = audioFile?.name ?? pickedAudioAsset?.fileName ?? null;
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
   const [trackName, setTrackName] = useState('');
   const [artistName, setArtistName] = useState('');
@@ -171,6 +192,8 @@ export default function QuickCreateTab() {
 
       if (audioFile) {
         await api.projects.uploadAudio(project.id, audioFile);
+      } else if (pickedAudioAsset) {
+        await api.projects.update(project.id, { audioAssetId: pickedAudioAsset.id });
       }
 
       navigate(`/projects/${project.id}/quick`);
@@ -209,30 +232,50 @@ export default function QuickCreateTab() {
                 id="quick-create-audio"
                 style={{ display: 'none' }}
                 disabled={busy}
-                onChange={(e) => { setAudioFile(e.target.files?.[0] ?? null); e.target.value = ''; }}
+                onChange={(e) => {
+                  setAudioFile(e.target.files?.[0] ?? null);
+                  setPickedAudioAsset(null);
+                  e.target.value = '';
+                }}
               />
               <div className="quick-create-prompt-audio">
-                <button
-                  type="button"
-                  className={`btn-icon${audioFile ? ' active' : ''}${audioDragOver ? ' active' : ''}`}
-                  disabled={busy}
-                  title={audioFile ? `${t('quickCreateAudioRemove')}: ${audioFile.name}` : t('quickCreateAudioLabel')}
-                  onClick={() => (audioFile
-                    ? setAudioFile(null)
-                    : document.getElementById('quick-create-audio')?.click())}
-                  onDragEnter={(e) => { e.preventDefault(); if (!busy) setAudioDragOver(true); }}
-                  onDragOver={(e) => { e.preventDefault(); }}
-                  onDragLeave={() => setAudioDragOver(false)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setAudioDragOver(false);
-                    if (busy) return;
-                    const file = e.dataTransfer.files[0];
-                    if (file && file.type.startsWith('audio/')) setAudioFile(file);
-                  }}
+                <AccountAudioLibraryButton
+                  enabled={!busy}
+                  items={accountAudioItems}
+                  loading={accountAudioListLoading}
+                  onRequestList={requestAccountAudioList}
+                  selectedKey={pickedAudioAsset ? `asset:${pickedAudioAsset.id}` : null}
+                  onSelect={(item) => { setPickedAudioAsset(item); setAudioFile(null); }}
+                  rowsDisabled={busy}
+                  popoverClassName="quick-create-audio-popover"
                 >
-                  <Music size={14} />
-                </button>
+                  <button
+                    type="button"
+                    className={`btn-icon${selectedAudioName ? ' active' : ''}${audioDragOver ? ' active' : ''}`}
+                    disabled={busy}
+                    title={selectedAudioName ? `${t('quickCreateAudioRemove')}: ${selectedAudioName}` : t('quickCreateAudioLabel')}
+                    onClick={() => {
+                      if (selectedAudioName) {
+                        setAudioFile(null);
+                        setPickedAudioAsset(null);
+                      } else {
+                        document.getElementById('quick-create-audio')?.click();
+                      }
+                    }}
+                    onDragEnter={(e) => { e.preventDefault(); if (!busy) setAudioDragOver(true); }}
+                    onDragOver={(e) => { e.preventDefault(); }}
+                    onDragLeave={() => setAudioDragOver(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setAudioDragOver(false);
+                      if (busy) return;
+                      const file = e.dataTransfer.files[0];
+                      if (file && file.type.startsWith('audio/')) { setAudioFile(file); setPickedAudioAsset(null); }
+                    }}
+                  >
+                    <Music size={14} />
+                  </button>
+                </AccountAudioLibraryButton>
               </div>
               <div className="ai-effect-chat-row">
                 <input
@@ -284,8 +327,8 @@ export default function QuickCreateTab() {
             </div>
             {outOfCredits && <div className="auth-error">{t('aiEffectCreditsExhausted')}</div>}
 
-            {audioFile && <div className="tab-content-block-description quick-create-audio-name">
-              <Music size={14}/> <div>{audioFile.name || ''}</div>
+            {selectedAudioName && <div className="tab-content-block-description quick-create-audio-name">
+              <Music size={14}/> <div>{selectedAudioName}</div>
             </div>}
             <div className="sb-section">
               <SliderRow label={t('aspectRatio')}>

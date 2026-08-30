@@ -1,11 +1,11 @@
-import { useId, useRef, useState, useEffect, useLayoutEffect } from 'react';
+import { useRef, useState, useEffect, useLayoutEffect } from 'react';
 import {
   FolderOpen, Mic, Monitor,
 } from 'lucide-react';
 import type { AudioSourceType } from '../audio/types.js';
 import { useT } from '../i18n/index.js';
 import { useToast } from './Toast.js';
-import Loader from './Loader.js';
+import { AccountAudioLibraryButton } from './AccountAudioLibraryButton.js';
 import type { AspectRatio } from './CanvasArea.js';
 import AspectRatioField from './AspectRatioField.js';
 import type { ExportResolution, RecordFps, RecordQuality } from '../render/exportOptions.js';
@@ -314,10 +314,6 @@ function Sidebar({
   collapseAudioSectionsByDefault = false,
 }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const recentAudioTitleId = useId();
-  const enterPopoverTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const leavePopoverTRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [fileLibraryPopoverOpen, setFileLibraryPopoverOpen] = useState(false);
   const { t } = useT();
   const { showToast } = useToast();
 
@@ -331,36 +327,8 @@ function Sidebar({
   const projectResolution = (exportResolution === 'screen' ? '1080p' : exportResolution) as
     '720p' | '1080p' | '1440p' | '4k';
 
-  const clearFileLibraryPopoverTimers = () => {
-    if (enterPopoverTRef.current) {
-      clearTimeout(enterPopoverTRef.current);
-      enterPopoverTRef.current = null;
-    }
-    if (leavePopoverTRef.current) {
-      clearTimeout(leavePopoverTRef.current);
-      leavePopoverTRef.current = null;
-    }
-  };
-
-  useEffect(() => () => clearFileLibraryPopoverTimers(), []);
-
   const fileLibraryHoverEnabled =
     Boolean(accountAudioPickerEnabled && onSelectAccountAudio && onRequestAccountAudioList);
-
-  const onFileLibraryAreaEnter = () => {
-    clearFileLibraryPopoverTimers();
-    if (!fileLibraryHoverEnabled) return;
-    onRequestAccountAudioList!();
-    enterPopoverTRef.current = setTimeout(() => setFileLibraryPopoverOpen(true), 48);
-  };
-
-  const onFileLibraryAreaLeave = () => {
-    if (enterPopoverTRef.current) {
-      clearTimeout(enterPopoverTRef.current);
-      enterPopoverTRef.current = null;
-    }
-    leavePopoverTRef.current = setTimeout(() => setFileLibraryPopoverOpen(false), 180);
-  };
 
   return (
     <div id="sidebar">
@@ -371,10 +339,16 @@ function Sidebar({
         {/* ── Source ── */}
         <SidebarSection title={t('sectionSource')}>
           <div className="sb-row">
-            <div
-              className={`sb-file-source-hover${fileLibraryPopoverOpen ? ' sb-file-source-hover--open' : ''}`}
-              onMouseEnter={onFileLibraryAreaEnter}
-              onMouseLeave={onFileLibraryAreaLeave}
+            <AccountAudioLibraryButton
+              enabled={fileLibraryHoverEnabled}
+              items={accountAudioItems}
+              loading={accountAudioListLoading}
+              onRequestList={() => onRequestAccountAudioList?.()}
+              selectedKey={selectedAccountAudioKey}
+              onSelect={(item) => onSelectAccountAudio?.(item)}
+              rowsDisabled={projectLocked || accountAudioDecodeLoading}
+              onRemove={onRemoveProjectAudio}
+              showRemove={showRemoveProjectAudio}
             >
               <button
                 type="button"
@@ -386,67 +360,7 @@ function Sidebar({
               >
                 <FolderOpen size={14} />{t('loadFile')}
               </button>
-              {fileLibraryHoverEnabled && (
-                <div
-                  className={`topbar-dropdown scroll-pane sb-account-audio-popover${fileLibraryPopoverOpen ? ' is-open' : ''}`}
-                  role="region"
-                  aria-labelledby={recentAudioTitleId}
-                >
-                  <div id={recentAudioTitleId} className="sb-file-audio-dropdown-title">
-                    {t('sidebarRecentAudio')}
-                  </div>
-                  {accountAudioListLoading && (
-                    <div className="topbar-dropdown-empty">
-                      <Loader compact label={t('loading')} />
-                    </div>
-                  )}
-                  {!accountAudioListLoading && accountAudioItems.length === 0 && (
-                    <div className="topbar-dropdown-empty">{t('sidebarRecentAudioEmpty')}</div>
-                  )}
-                  {!accountAudioListLoading &&
-                    accountAudioItems.map((item) => {
-                      const rowKey = `asset:${item.id}`;
-                      return (
-                        <div
-                          key={rowKey}
-                          className={`topbar-dropdown-item${selectedAccountAudioKey === rowKey ? ' active' : ''}`}
-                        >
-                          <button
-                            type="button"
-                            className="topbar-dropdown-item-load"
-                            title={item.fileName}
-                            disabled={projectLocked || accountAudioDecodeLoading}
-                            onClick={() => {
-                              onSelectAccountAudio!(item);
-                              setFileLibraryPopoverOpen(false);
-                            }}
-                          >
-                            <span className="topbar-dropdown-item-name">{item.fileName}</span>
-                            <span className="topbar-dropdown-item-date">
-                              {new Date(item.createdAt).toLocaleDateString()}
-                            </span>
-                          </button>
-                        </div>
-                      );
-                    })}
-                  {onRemoveProjectAudio && showRemoveProjectAudio && (
-                    <div className="sb-file-audio-popover-footer">
-                      <button
-                        type="button"
-                        className="sb-remove-project-audio-btn"
-                        disabled={projectLocked || accountAudioDecodeLoading}
-                        onClick={() => {
-                          setFileLibraryPopoverOpen(false);
-                          void onRemoveProjectAudio();
-                        }}
-                      >
-                        {t('sidebarRemoveProjectAudio')}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
+            </AccountAudioLibraryButton>
             <button
               className={`sb-source-btn${isMicActive ? ' active' : ''}`}
               title={isMicActive ? t('micOn') : t('mic')}

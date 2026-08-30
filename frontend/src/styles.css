@@ -3821,6 +3821,12 @@ select:focus {
   max-width: none !important;
 }
 
+/* Quick Create's audio-attach trigger is a 40×40 icon button, not the full-width sidebar "Load
+   File" button, so its popover needs a fixed width instead of the sidebar-relative calc() above. */
+.sb-file-source-hover .sb-account-audio-popover.quick-create-audio-popover {
+  width: 280px;
+}
+
 /* Same tone as `.sb-ctrl-label` — no extra band / heavy caps. */
 .sb-file-audio-dropdown-title {
   flex-shrink: 0;
