@@ -2,8 +2,8 @@ import LegalDocument from '../components/LegalDocument.js';
 import { LEGAL_CONTACT_EMAIL } from '../config/siteMeta.js';
 import { useT } from '../i18n/index.js';
 
-const LAST_UPDATED = 'April 7, 2026';
-const LAST_UPDATED_RU = '7 апреля 2026';
+const LAST_UPDATED = 'August 30, 2026';
+const LAST_UPDATED_RU = '30 августа 2026';
 
 const copy = {
   en: {
@@ -32,9 +32,9 @@ const copy = {
       'Logging out invalidates the server-side session.',
       'Disabling necessary cookies may prevent login and account access.',
     ],
-    futureTitle: '5. Non-essential cookies',
+    futureTitle: '5. Analytics',
     futureBody:
-      'If analytics or marketing cookies are introduced, a consent mechanism will be implemented before activation.',
+      'Cloudflare Web Analytics is used to measure aggregate site traffic (page views, referrers, country, device type). It does not set cookies, does not use localStorage, and does not track individual users across websites, so no consent banner is shown for it. If cookie-based analytics or marketing tools are introduced in the future, a consent mechanism will be implemented before activation.',
     contactTitle: '6. Contact',
     contactBody: `Questions about cookies: ${LEGAL_CONTACT_EMAIL}.`,
     updated: `Last updated: ${LAST_UPDATED}`,
@@ -65,9 +65,9 @@ const copy = {
       'Выход из аккаунта инвалидирует серверную сессию.',
       'Отключение необходимых cookie может сделать вход в аккаунт недоступным.',
     ],
-    futureTitle: '5. Необязательные cookie',
+    futureTitle: '5. Аналитика',
     futureBody:
-      'Если будут добавлены аналитические или маркетинговые cookie, до их активации будет внедрен механизм согласия.',
+      'Для измерения общей посещаемости сайта (просмотры страниц, источники переходов, страна, тип устройства) используется Cloudflare Web Analytics. Этот инструмент не устанавливает cookie, не использует localStorage и не отслеживает конкретных пользователей между сайтами, поэтому баннер согласия для него не показывается. Если в будущем будут добавлены аналитические или маркетинговые инструменты на основе cookie, до их активации будет внедрен механизм согласия.',
     contactTitle: '6. Контакт',
     contactBody: `Вопросы по cookie: ${LEGAL_CONTACT_EMAIL}.`,
     updated: `Последнее обновление: ${LAST_UPDATED_RU}`,

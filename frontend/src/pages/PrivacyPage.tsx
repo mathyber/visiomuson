@@ -2,8 +2,8 @@ import { useT } from '../i18n/index.js';
 import LegalDocument from '../components/LegalDocument.js';
 import { LEGAL_CONTACT_EMAIL, LEGAL_OPERATOR_NAME } from '../config/siteMeta.js';
 
-const LAST_UPDATED = 'August 20, 2026';
-const LAST_UPDATED_RU = '20 августа 2026';
+const LAST_UPDATED = 'August 30, 2026';
+const LAST_UPDATED_RU = '30 августа 2026';
 
 const copy = {
   en: {
@@ -35,7 +35,7 @@ const copy = {
     ],
     basisTitle: '4. Legal basis',
     basisBody:
-      'Processing is based on contract performance and legitimate interests related to service security and integrity.',
+      'Processing is based on contract performance and legitimate interests related to service security and integrity, including aggregate, non-identifying traffic analytics.',
     retentionTitle: '5. Retention periods',
     retentionHead: ['Data category', 'Retention'],
     retentionRows: [
@@ -49,7 +49,7 @@ const copy = {
     ],
     thirdTitle: '6. Third-party services',
     thirdBody:
-      'Google Fonts may be requested from fonts.googleapis.com only when a Google font is explicitly selected by the user. Cloudflare Turnstile is used on the registration and feedback forms to detect automated abuse; this sends the submitted token and your IP address to Cloudflare, Inc. (USA, certified under the EU-US Data Privacy Framework) for verification. When using the AI effect generation feature, the submitted prompt and any attached reference image are sent to OpenAI, L.L.C. (USA) to generate and moderate the effect; this is only triggered by the user\'s own request to generate or fix an effect. Analytics and advertising trackers are not used.',
+      'Google Fonts may be requested from fonts.googleapis.com only when a Google font is explicitly selected by the user. Cloudflare Turnstile is used on the registration and feedback forms to detect automated abuse; this sends the submitted token and your IP address to Cloudflare, Inc. (USA, certified under the EU-US Data Privacy Framework) for verification. When using the AI effect generation feature, the submitted prompt and any attached reference image are sent to OpenAI, L.L.C. (USA) to generate and moderate the effect; this is only triggered by the user\'s own request to generate or fix an effect. Cloudflare Web Analytics is used to measure aggregate site traffic; it does not set cookies or persistent identifiers and does not track individual users. No advertising trackers are used.',
     cookiesTitle: '7. Cookies',
     cookiesHead: ['Cookie', 'Purpose', 'Duration', 'Type'],
     cookiesRows: [
@@ -103,7 +103,7 @@ const copy = {
     ],
     basisTitle: '4. Правовые основания',
     basisBody:
-      'Обработка осуществляется на основании исполнения договора и законного интереса оператора в части обеспечения безопасности и целостности сервиса.',
+      'Обработка осуществляется на основании исполнения договора и законного интереса оператора в части обеспечения безопасности и целостности сервиса, включая агрегированную обезличенную аналитику посещаемости.',
     retentionTitle: '5. Сроки хранения',
     retentionHead: ['Категория данных', 'Срок хранения'],
     retentionRows: [
@@ -117,7 +117,7 @@ const copy = {
     ],
     thirdTitle: '6. Сторонние сервисы',
     thirdBody:
-      'Google Fonts может запрашиваться через fonts.googleapis.com только при явном выборе Google-шрифта пользователем. Для защиты форм регистрации и обратной связи от автоматических запросов используется Cloudflare Turnstile: токен и IP-адрес передаются Cloudflare, Inc. (США, сертифицирована по EU-US Data Privacy Framework) для проверки. При использовании функции генерации ИИ-эффектов отправленный запрос и прикрепленное референс-изображение (если есть) передаются OpenAI, L.L.C. (США) для генерации и модерации эффекта; это происходит только по собственному запросу пользователя на генерацию или исправление эффекта. Аналитические и рекламные трекеры не применяются.',
+      'Google Fonts может запрашиваться через fonts.googleapis.com только при явном выборе Google-шрифта пользователем. Для защиты форм регистрации и обратной связи от автоматических запросов используется Cloudflare Turnstile: токен и IP-адрес передаются Cloudflare, Inc. (США, сертифицирована по EU-US Data Privacy Framework) для проверки. При использовании функции генерации ИИ-эффектов отправленный запрос и прикрепленное референс-изображение (если есть) передаются OpenAI, L.L.C. (США) для генерации и модерации эффекта; это происходит только по собственному запросу пользователя на генерацию или исправление эффекта. Для измерения общей посещаемости сайта используется Cloudflare Web Analytics: этот инструмент не устанавливает cookie или постоянные идентификаторы и не отслеживает конкретных пользователей. Рекламные трекеры не применяются.',
     cookiesTitle: '7. Cookie',
     cookiesHead: ['Cookie', 'Назначение', 'Срок', 'Тип'],
     cookiesRows: [
