@@ -1103,6 +1103,22 @@ const translations = {
     landingV2NewProject: 'Get started',
     landingV2DemoProjects: 'Example projects',
     landingLegalTitle: 'Legal',
+    landingAboutWhatTitle: 'What is Visiomuson',
+    landingAboutWhatBody: 'Visiomuson is a layer-based video builder: effect, text, shape, image, and subtitle layers - each one can be tuned to react to sound. You build the composition and decide how it responds to the track; the finished video renders right in your browser.',
+    landingAboutHowTitle: 'How it works',
+    landingAboutStep1: 'Upload an audio file (or use your microphone / system audio).',
+    landingAboutStep2: 'Add layers: an audio-reactive effect, text, a shape, an image, or subtitles - or generate your own effect from a text prompt with AI (available to registered users).',
+    landingAboutStep3: 'Tune the reaction: sensitivity and smoothing - globally or per layer - plus custom threshold detectors on a chosen frequency range, tuned to specific hits and accents in your track.',
+    landingAboutStep4: 'Export the video right in your browser - up to 4K and 120 fps.',
+    landingAboutFeaturesTitle: 'Features',
+    landingAboutFeature1: '90+ built-in audio-reactive effects - particles, fire and smoke, light and lasers, abstract geometry, tunnels, 3D scenes, spectrum analyzers, beat flashes, and more',
+    landingAboutFeature2: 'Text, shape, image, and subtitle layers - including SRT/VTT/LRC/ASS import and word-by-word karaoke highlighting',
+    landingAboutFeature3: 'A flexible post-processing chain: color grading, blur, glitch, VHS, pixelate, chromatic aberration, vignette, and more - reorderable, toggled independently, including steps generated from a text prompt with AI',
+    landingAboutFeature4: 'Generate your own effects from a text prompt with AI (available to registered users)',
+    landingAboutFeature5: 'Ready-made demo projects and layer template compositions to start from',
+    landingAboutFeature6: 'Rendering and export run locally in your browser',
+    landingAboutStorageTitle: 'Data storage',
+    landingAboutStorageBody: 'The video renders on your device. When you save a project to your account, its audio file, images, and thumbnail are uploaded to the server - so you can come back to it from any device.',
     changeEmailSection: 'Change Email',
     changePasswordSection: 'Change Password',
     storageSectionTitle: 'Storage',
@@ -2202,6 +2218,22 @@ const translations = {
     landingV2NewProject: 'Начать',
     landingV2DemoProjects: 'Примеры проектов',
     landingLegalTitle: 'Юридическая информация',
+    landingAboutWhatTitle: 'Что такое Visiomuson',
+    landingAboutWhatBody: 'Visiomuson - конструктор видео из слоёв: эффект, текст, фигура, изображение, субтитры - каждый слой можно настроить на реакцию на звук. Вы сами собираете композицию и настраиваете, как именно она реагирует на трек; готовое видео рендерится прямо в браузере.',
+    landingAboutHowTitle: 'Как это работает',
+    landingAboutStep1: 'Загрузите аудиофайл (или используйте микрофон / системный звук).',
+    landingAboutStep2: 'Добавьте слои: аудиореактивный эффект, текст, фигуру, изображение или субтитры - либо сгенерируйте свой эффект по текстовому описанию через ИИ (для зарегистрированных пользователей).',
+    landingAboutStep3: 'Настройте реакцию: чувствительность и сглаживание - глобально и по каждому слою отдельно, плюс собственные пороги срабатывания на нужной частотной полосе - под конкретные удары и акценты трека.',
+    landingAboutStep4: 'Экспортируйте видео прямо в браузере - до 4K и 120 fps.',
+    landingAboutFeaturesTitle: 'Возможности',
+    landingAboutFeature1: '90+ готовых аудиореактивных эффектов - частицы, огонь и дым, свет и лазеры, абстрактная геометрия, туннели, 3D-сцены, спектр-анализаторы, бит-вспышки и другое',
+    landingAboutFeature2: 'Слои текста, фигур, изображений и субтитров - включая импорт SRT/VTT/LRC/ASS и построчную караоке-подсветку',
+    landingAboutFeature3: 'Гибкая цепочка пост-обработки: цветокоррекция, размытие, глитч, VHS, пикселизация, хроматическая аберрация, виньетка и другие шаги - переставляемые, включаемые по отдельности, включая шаги, сгенерированные по промпту через ИИ',
+    landingAboutFeature4: 'Генерация собственных эффектов по текстовому промпту через ИИ (доступно зарегистрированным пользователям)',
+    landingAboutFeature5: 'Готовые демо-проекты и шаблоны композиций слоёв для быстрого старта',
+    landingAboutFeature6: 'Рендер и экспорт видео происходят локально в браузере',
+    landingAboutStorageTitle: 'Хранение данных',
+    landingAboutStorageBody: 'Видео рендерится на вашем устройстве. При сохранении проекта на сервер загружаются аудиофайл, изображения и превью - это нужно, чтобы вернуться к проекту с любого устройства.',
     changeEmailSection: 'Сменить email',
     changePasswordSection: 'Сменить пароль',
     storageSectionTitle: 'Хранилище',
@@ -2287,6 +2319,11 @@ const translations = {
 
 export type TranslationKey = keyof typeof translations.en;
 
+/** Plain lookup usable outside React (e.g. server-side prerendering) — no Context involved. */
+export function translate(lang: Lang, key: TranslationKey): string {
+  return translations[lang][key] ?? translations.en[key] ?? key;
+}
+
 interface LangCtx {
   lang: Lang;
   setLang: (lang: Lang) => void;
@@ -2320,7 +2357,7 @@ export function LangProvider({ children }: { children: ReactNode }) {
   }, [lang]);
 
   const value = useMemo<LangCtx>(
-    () => ({ lang, setLang, t: (key) => translations[lang][key] ?? translations.en[key] ?? key }),
+    () => ({ lang, setLang, t: (key) => translate(lang, key) }),
     [lang],
   );
 

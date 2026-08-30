@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { isLang, useT } from '../i18n/index.js';
 import { useTopBarSlot } from '../components/TopBarSlotContext.js';
 import Logo from '../components/Logo';
+import LandingAbout from '../components/LandingAbout.js';
 import { aboutGuideCopy } from './GuidePage.js';
 import { SITE_VERSION } from '../config/siteMeta.js';
 import { api, type ProjectSummary } from '../api/client.js';
@@ -354,6 +355,8 @@ export default function LandingPage() {
 
         <LandingPreviewStrip />
       </div>
+
+      <LandingAbout lang={lang} />
 
       <footer className="hl-footer">
         <span className="hl-footer-label">{legalTitle}</span>

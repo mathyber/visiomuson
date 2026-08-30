@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "postbuild": "tsx scripts/prerenderLanding.mts",
     "preview": "vite preview"
   },
   "devDependencies": {
@@ -12,6 +13,7 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@types/three": "^0.185.1",
+    "tsx": "^4.23.13",
     "typescript": "^5.4.0",
     "vite": "^7.3.0"
   },
