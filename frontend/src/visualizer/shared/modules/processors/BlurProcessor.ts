@@ -1,4 +1,5 @@
 import { ProcessorModule, type ResolvedModuleParams } from '../types.js';
+import { generatorResScale } from '../../renderUtils.js';
 import { createOffscreenCanvas, type CanvasLike } from '../../canvasFactory.js';
 import type { Ctx2D } from '../../canvas.js';
 import type { AudioData } from '../../audioData.js';
@@ -15,6 +16,17 @@ import type { AudioData } from '../../audioData.js';
  * transparent), blur that whole padded canvas, then crop the middle back out at the original size.
  * The crop discards the outer `pad` ring, where the *padded* canvas's own hard edge still bleeds
  * transparency — but that ring is entirely outside the region we keep.
+ *
+ * `blurPx` is authored "as if always at 1080p" and scaled by `generatorResScale(width, height)`
+ * before being handed to `ctx.filter`. Unlike a generator's `draw()`, a processor's `width`/
+ * `height` are the REAL buffer pixels (no `ctx.scale(resScale)` chokepoint wraps the processor
+ * chain — see CLAUDE.md's resScale note), and `blur(Npx)`'s sigma is in device pixels, so a raw
+ * `blurPx` made the same setting look far stronger at 720p than at 4K and shifted the picture
+ * whenever the project's export resolution changed. Every other built-in processor already sizes
+ * itself off fractions of `width`/`height` (e.g. `CrtProcessor`'s `height / 400`,
+ * `PixelateProcessor`'s aspect-derived grid), so blur was the only resolution-dependent one.
+ * `layerScaleUp` buffers get a proportionally larger sigma for free and stay visually identical
+ * after their downscale back to LW×lh.
  */
 export class BlurProcessor extends ProcessorModule {
   readonly name = 'blur';
@@ -36,7 +48,9 @@ export class BlurProcessor extends ProcessorModule {
     _timeSec: number,
     params?: ResolvedModuleParams,
   ): void {
-    const blurPx = typeof params?.blurPx === 'number' ? Math.max(0, Math.min(64, params.blurPx)) : 0;
+    const blurPx1080 = typeof params?.blurPx === 'number' ? Math.max(0, Math.min(64, params.blurPx)) : 0;
+    // Logical (1080p-equivalent) setting -> real device-pixel sigma for this buffer.
+    const blurPx = blurPx1080 * generatorResScale(width, height);
     if (blurPx <= 0.001) {
       output.drawImage(input, 0, 0, width, height);
       return;

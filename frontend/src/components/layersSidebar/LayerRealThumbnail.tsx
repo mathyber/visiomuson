@@ -41,6 +41,7 @@ import {
   isLayerWarpActive,
   resolveLayerOpacity,
   resolveLayerPostFx,
+  generatorResScale,
 } from '@shared/renderUtils.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
 
@@ -308,7 +309,7 @@ function StaticLayerThumbnail({ layer }: { layer: Layer }) {
 
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, resolveLayerOpacity(layer)));
-      ctx.filter = buildLayerPostFxFilter({ postFx: resolveLayerPostFx(layer) }) ?? 'none';
+      ctx.filter = buildLayerPostFxFilter({ postFx: resolveLayerPostFx(layer) }, generatorResScale(THUMB_W, THUMB_H)) ?? 'none';
       ctx.drawImage(layerCanvas, 0, 0);
       ctx.filter = 'none';
       ctx.restore();

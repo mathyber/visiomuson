@@ -51,7 +51,10 @@ const UNUSED_ICON = '';
  */
 const PREVIEW_PARAMS_OVERRIDE: Partial<Record<BuiltinProcessorKind, Record<string, unknown>>> = {
   opacity: { opacity: 0.55 },
-  blur: { blurPx: 6 },
+  // blurPx is a 1080p-equivalent setting now (BlurProcessor scales it by generatorResScale), and
+  // this card renders at VISUAL_PREVIEW_H=480 — ~0.44x — so the demo value is pre-multiplied back
+  // up to keep the card looking the same as before that normalization.
+  blur: { blurPx: 14 },
   colorGrade: { brightness: 1.15, saturation: 1.6, contrast: 1.15 },
 };
 

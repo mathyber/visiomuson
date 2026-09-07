@@ -796,9 +796,15 @@ export function getLayerPostFxBlurPx(layer: LayerPostFxData): number {
 /**
  * Build a CSS-like canvas filter string for per-layer post-processing.
  * Returns null when filter is neutral and should be skipped.
+ *
+ * `blurResScale` normalizes `blurPx` the same way `BlurProcessor` does: the stored value is
+ * authored "as if always at 1080p", while `blur(Npx)`'s sigma is in real device pixels, so a
+ * caller drawing at some other size must pass `generatorResScale(w, h)` or the same setting
+ * blurs far harder on a small canvas (`LayerRealThumbnail.tsx`'s 320x180 thumbnail was ~6x too
+ * strong). `ColorGradeProcessor` never passes a `blurPx` at all, so its default of 1 is moot.
  */
-export function buildLayerPostFxFilter(layer: LayerPostFxData): string | null {
-  const blurPx = getLayerPostFxBlurPx(layer);
+export function buildLayerPostFxFilter(layer: LayerPostFxData, blurResScale = 1): string | null {
+  const blurPx = getLayerPostFxBlurPx(layer) * blurResScale;
   const brightness = typeof layer.postFx?.brightness === 'number'
     ? Math.max(0, Math.min(3, layer.postFx.brightness))
     : 1;
