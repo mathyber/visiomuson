@@ -48,7 +48,14 @@ import {
 // suffix is ~523 chars, so this must cover 1000 + that, with headroom. Keep in sync with
 // MAX_AI_PROMPT_LENGTH if the user-text budget changes.
 const MAX_PROMPT_LENGTH = 1600;
-const MAX_PREVIOUS_CODE_LENGTH = 8000;
+// Ceiling on a single generated effect/step source, shared by /refine's `previousCode` and by the
+// /saved + /global persistence routes. Raised from 8000 once stronger models (GPT-6-class) started
+// routinely emitting 8-20k-char effects: at 8000 their output passed /generate fine, but the
+// follow-up fix pass (verify failed -> /refine with that code as `previousCode`) was rejected with
+// a flat 400 before it ever reached the model, so the generate->verify->fix loop died instead of
+// fixing anything, and the same effect could not be saved to the library either. Sized to fit a
+// long-but-sane effect (~8k tokens) with headroom, still far below Fastify's 1MB body limit.
+const MAX_PREVIOUS_CODE_LENGTH = 32000;
 // Defense-in-depth only, and currently a dormant one — the frontend already downscales any
 // attached image to a small JPEG before sending (promptImageAttach.ts), and Fastify's own default
 // bodyLimit (1_048_576 bytes, unset/default here — see index.ts's `Fastify({...})` call) rejects

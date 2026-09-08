@@ -2,6 +2,7 @@
 // frontend/src/visualizer/shared/effects/aiSandbox/hostCtxBridge.ts (ctx members)
 // frontend/src/visualizer/shared/effects/aiSandbox/hostAudioBridge.ts (data fields)
 // backend/src/aiEffects/sanitizeParamSchema.ts (params validation — reserved keys, types, caps)
+// frontend/src/visualizer/shared/effects/aiSandbox/limits.ts (per-frame ms budget quoted below)
 // If any of these change, update this prompt to match — there is no shared source of truth for v1.
 //
 // The two blocks below (CTX_MEMBERS_BLOCK / audioDataBlock) hold the literal enumeration of ctx
@@ -11,6 +12,13 @@
 // Everything else below (complexity/decoration rules, params/palette restrictions) genuinely differs
 // enough between the two generation targets that forcing it through shared text would blur real
 // distinctions, so it stays written out per prompt.
+
+// Hand-mirrors AI_SANDBOX_FRAME_TIMEOUT_MS in
+// frontend/src/visualizer/shared/effects/aiSandbox/limits.ts — same no-shared-module-boundary
+// situation as the ctx/data/param lists above (backend imports nothing from frontend). Quoted to
+// the model verbatim, including in the exact wording of the error it produces when overrun, so
+// that a fix pass reading that error recognizes the rule it just broke.
+const AI_SANDBOX_FRAME_TIMEOUT_MS = 200;
 
 const CTX_MEMBERS_BLOCK = `"ctx" is a 2D drawing context. Available members — use ONLY these, nothing else exists:
   Style properties (assign directly, e.g. ctx.fillStyle = '#ff0000'):
@@ -51,6 +59,43 @@ function audioDataBlock(subject: 'effect' | 'step'): string {
     crossings — array of { active: boolean, level: number }, one per detector the project defines
     (advanced/rare: only use a specific index if the prompt explicitly asks to react to more than
     one detector at once — otherwise use "crossing" above, which already resolves to the right one)`;
+}
+
+// The per-frame cost model, spelled out with real numbers. Without this the prompt only ever said
+// "stay within the per-frame time budget" without saying what it is or what actually consumes it —
+// fine for models that write modest scenes, but stronger ones (GPT-6-class) reliably spend their
+// extra capability on more elaborate per-item drawing and hit AI_SANDBOX_FRAME_TIMEOUT_MS on
+// basically every generation. The budget is a QuickJS/host-bridge cost, not a GPU one, so the thing
+// to constrain is the ctx call COUNT — which is not something a model can infer from ordinary
+// browser-canvas intuition, and has to be stated.
+function perfBudgetBlock(entry: 'draw' | 'process'): string {
+  return `Performance is a hard limit here, not a preference, and it is the single most common reason a
+  generated ${entry === 'draw' ? 'effect' : 'step'} gets thrown away. This code does NOT run in the browser's optimizing JS engine —
+  it runs in a small embedded interpreter, and every single "ctx" call crosses a bridge out of that
+  interpreter into the host. Each individual ctx call therefore costs far more than the identical
+  line would in ordinary browser canvas code. One ${entry}() call gets ${AI_SANDBOX_FRAME_TIMEOUT_MS}ms; overrunning it on
+  a few frames in a row permanently disables the ${entry === 'draw' ? 'effect' : 'step'} with the error "${entry}() exceeded its
+  ${AI_SANDBOX_FRAME_TIMEOUT_MS}ms per-frame budget". Plain arithmetic and array math are cheap — it is the NUMBER OF ctx
+  CALLS PER FRAME that decides whether you fit. Budget for well under ~1500 ctx calls per frame at
+  the worst case described above, which in practice means on the order of 150-300 drawn items, since
+  one typical item (save/translate/beginPath/arc/fill/restore) already spends ~6 calls by itself.
+  Concretely:
+    - Batch into single paths: one beginPath() accumulating many moveTo/lineTo/arc/curve segments and
+      then ONE stroke() or fill() is dramatically cheaper than a beginPath/stroke pair per segment.
+      Sort/group items that share a color so fillStyle/strokeStyle is assigned once per group rather
+      than once per item.
+    - Never draw one item per element of data.frequencies or data.waveform (4096 elements each) —
+      downsample to a few dozen buckets (48-128) and draw those.
+    - Keep save()/restore(), translate()/rotate() and shadowBlur out of hot loops over hundreds of
+      items: hoist shared state above the loop and compute rotated positions with plain sin/cos math
+      instead of per-item transforms. shadowBlur in particular is expensive on every pass it is left
+      enabled for — set it for one deliberate pass, then reset it to 0.
+    - Decoration passes multiply cost: a glow pass plus a body pass plus a highlight pass over the
+      same 300 items is really 900+ items' worth of calls. Prefer fewer, better-drawn items over
+      more passes over the same items.
+    - Item counts must come from your own declared params/audio, and every count must stay inside
+      this budget when that param is at its declared "max" — that is the number the automatic
+      test-run uses. If a "max" you would like to offer cannot hold the budget, lower the "max".`;
 }
 
 // Reserved param key names, mirroring sanitizeParamSchema.ts's RESERVED_KEYS (minus this feature's
@@ -137,6 +182,7 @@ Rules for "code":
   everything from a small preview thumbnail up to a 3840x2160 export. Every size and every
   position must be an expression involving width/height (e.g. height * 0.12 for a font size,
   width * 0.4 for an image's destination width), not a literal number.
+- ${perfBudgetBlock('draw')}
 - ${CTX_MEMBERS_BLOCK}
   drawImage's first argument is ONLY ever params.<key> for a param you declared with "type":
   "image" (see below) — there is no other way to obtain an image, no URL/path loading of any kind,
@@ -335,6 +381,7 @@ Rules for "code":
   smear offsets, overlay box sizes) must still be computed as a proportion of "width"/"height",
   never a fixed pixel number — real layers render at everything from a small preview thumbnail up
   to a 3840x2160 export.
+- ${perfBudgetBlock('process')}
 - ${CTX_MEMBERS_BLOCK}
   drawImage's first argument is ONLY ever params.input (the layer's own pixels) or params.<key>
   for a param you declared with "type": "image" (see below) — there is no other way to obtain an

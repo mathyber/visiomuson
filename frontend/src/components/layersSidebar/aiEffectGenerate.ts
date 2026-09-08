@@ -17,6 +17,12 @@ export const MAX_VERIFY_ATTEMPTS = 3;
 // rather than only surfacing the mismatch as a post-submit 400.
 export const MAX_AI_PROMPT_LENGTH = 1000;
 
+// Mirrors backend/src/aiEffects/routes.ts's MAX_PREVIOUS_CODE_LENGTH (same reason as above for it
+// being a duplicated literal rather than a shared import). Used to decide *before* spending a
+// round-trip whether a failed candidate is even eligible for a targeted /refine fix pass — a
+// longer-than-this candidate can only be regenerated from scratch.
+export const MAX_AI_PREVIOUS_CODE_LENGTH = 32000;
+
 // The backend can reject a request before it ever produces a candidate to verify — e.g. the
 // generated code itself referenced a forbidden identifier (validation_rejected) or the OpenAI
 // call itself failed (generation_failed). Both are worth a silent retry: retrying has a real
@@ -92,6 +98,20 @@ export async function generateVerifiedAiEffect(
         : await api.aiEffects.refine({ originalPrompt: prompt, previousCode, instruction, imageDataUrl, modelId }, groupId, attempt, target);
     } catch (err) {
       if (isRetryableApiError(err) && attempt < MAX_VERIFY_ATTEMPTS) continue;
+      // A *fix* pass that never even produced a candidate is not a dead end the way a failed
+      // initial generate is: the previous attempt's code is still the problem, and starting over
+      // from scratch is exactly what this loop would do next anyway. Falling back to 'generate'
+      // here (instead of throwing) is what keeps a rejected /refine — e.g. the server refusing an
+      // over-long `previousCode`, which is how a whole run used to die outright with a raw 400
+      // instead of retrying — from aborting the run while attempts remain. Credits/auth errors are
+      // excluded: those fail identically on a fresh generate, so retrying only wastes a call.
+      const outOfCredits = err instanceof ApiError && (err.status === 402 || err.status === 401 || err.status === 403);
+      if (action === 'fix' && !outOfCredits && attempt < MAX_VERIFY_ATTEMPTS) {
+        action = 'generate';
+        previousCode = '';
+        instruction = '';
+        continue;
+      }
       throw err;
     }
     const { id: logId, code, paramSchema, palette, creditsRemaining } = response;
@@ -104,8 +124,11 @@ export async function generateVerifiedAiEffect(
     previousCode = code;
     // A compile failure means the code is fundamentally broken — worth a fresh attempt rather
     // than iterating on something that never ran. A runtime failure means it basically worked, so
-    // a targeted fix has a better shot than starting over.
-    action = verified.kind === 'compile' ? 'generate' : 'fix';
+    // a targeted fix has a better shot than starting over — unless the candidate is too long for
+    // the server to accept as `previousCode` at all, in which case a fresh generate is the only
+    // move left (the fix call would just come back 400).
+    const refinable = code.length <= MAX_AI_PREVIOUS_CODE_LENGTH;
+    action = verified.kind === 'compile' || !refinable ? 'generate' : 'fix';
     instruction = `The generated effect didn't work: ${verified.reason}. Fix it so it runs reliably, keeping the overall visual idea intact.`;
   }
   throw new AiEffectGenerationExhaustedError('AI effect generation failed after all attempts');
