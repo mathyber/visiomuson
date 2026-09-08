@@ -79,6 +79,7 @@ import { chromaWheelEffectDefinition } from './ChromaWheelEffect.js';
 import { supernovaEffectDefinition } from './SupernovaEffect.js';
 import { emberRibbonsEffectDefinition } from './EmberRibbonsEffect.js';
 import { silkWavesEffectDefinition } from './SilkWavesEffect.js';
+import { coolCircleEffectDefinition } from './CoolCircleEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -176,6 +177,7 @@ export const EFFECT_REGISTRY = reg({
   supernova: supernovaEffectDefinition,
   emberribbons: emberRibbonsEffectDefinition,
   silkwaves: silkWavesEffectDefinition,
+  coolcircle: coolCircleEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
