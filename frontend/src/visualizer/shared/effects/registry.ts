@@ -80,6 +80,10 @@ import { supernovaEffectDefinition } from './SupernovaEffect.js';
 import { emberRibbonsEffectDefinition } from './EmberRibbonsEffect.js';
 import { silkWavesEffectDefinition } from './SilkWavesEffect.js';
 import { coolCircleEffectDefinition } from './CoolCircleEffect.js';
+import { nebulaFilamentsEffectDefinition } from './NebulaFilamentsEffect.js';
+import { shimmerRibbonsEffectDefinition } from './ShimmerRibbonsEffect.js';
+import { heartFieldEffectDefinition } from './HeartFieldEffect.js';
+import { crimsonPulseEffectDefinition } from './CrimsonPulseEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -178,6 +182,10 @@ export const EFFECT_REGISTRY = reg({
   emberribbons: emberRibbonsEffectDefinition,
   silkwaves: silkWavesEffectDefinition,
   coolcircle: coolCircleEffectDefinition,
+  nebulafilaments: nebulaFilamentsEffectDefinition,
+  shimmerribbons: shimmerRibbonsEffectDefinition,
+  heartfield: heartFieldEffectDefinition,
+  crimsonpulse: crimsonPulseEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
