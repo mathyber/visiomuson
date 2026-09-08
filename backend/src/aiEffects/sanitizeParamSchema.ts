@@ -37,6 +37,9 @@ const RESERVED_KEYS = new Set([
   'aisource', 'aiprompt', 'aiparamschema', 'aifont', 'aifixhistory', 'aisuggestedpalette',
   'aisavedeffectid', 'aisavedeffectname', 'aiglobaleffectid', 'aiglobaleffectname',
   'aiprompthadimage', 'aifixhadimage',
+  // Marks a hand-written admin "own code" layer rather than a generated one — see
+  // frontend/src/components/layersSidebar/customCode.ts.
+  'aimanualcode',
   // Reserved for the AI processor target (AI_PROCESSOR_SYSTEM_PROMPT) — params.input is always
   // the layer's own already-rendered pixels, never a user-declared knob.
   'input',

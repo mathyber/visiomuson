@@ -4,6 +4,8 @@ import { useT } from '../../i18n/index.js';
 import LayerEditorFrame, { type LayerCommonProps } from './LayerEditorFrame.js';
 import { EffectFontSection, EffectParamsSection, EffectSpectrumCommonSection } from './LayerDynamicSections.js';
 import AiEffectPromptSection from './AiEffectPromptSection.js';
+import CustomCodeSection from './CustomCodeSection.js';
+import { isCustomCodeLayer } from './customCode.js';
 import type { RuntimeIssue } from '@shared/effects/aiSandbox/AiCustomEffect.js';
 import { aiSourceUsesSpectrum } from '@shared/effects/aiSandbox/hostAudioBridge.js';
 import { aiSourceUsesFont } from '@shared/effects/aiSandbox/hostCtxBridge.js';
@@ -30,6 +32,11 @@ interface Props {
  * every other effect) — this split is UI-organization only, not an architecture change; see the
  * "AI-effect as its own generator type?" discussion this was weighed against.
  *
+ * Also serves the admin-only "own code" layer (customCode.ts) — the very same 'aicustom' effect
+ * with hand-written rather than generated source. It swaps AiEffectPromptSection for
+ * CustomCodeSection and otherwise reuses this panel unchanged, since everything else about such a
+ * layer (params, spectrum/font gating, runtime-issue reporting) is already identical.
+ *
  * Unlike EffectLayerPanel/SpectrumLayerPanel/ThreeDLayerPanel, the header does NOT open
  * AddVisualLayerModal to switch generator type — an AI-effect layer's "content" is the prompt,
  * not a picker selection, so that entry point was removed here specifically (regenerate via the
@@ -49,8 +56,14 @@ export default function AiEffectLayerPanel({
 }: Props) {
   const { t } = useT();
   const aiSource = typeof activeLayer.effectParams?.aiSource === 'string' ? activeLayer.effectParams.aiSource : '';
+  // A non-admin who ends up with one of these (a shared/copied project) gets the same read-only
+  // treatment a library effect gets — params only, no editor — rather than a code box they aren't
+  // meant to have.
+  const isCustomCode = isCustomCodeLayer(activeLayer);
+  const showCodeEditor = isCustomCode && userRole === 'admin';
   const isFinishedAiEffect = typeof activeLayer.effectParams?.aiSavedEffectId === 'string'
-    || typeof activeLayer.effectParams?.aiGlobalEffectId === 'string';
+    || typeof activeLayer.effectParams?.aiGlobalEffectId === 'string'
+    || (isCustomCode && !showCodeEditor);
 
   // A saved-library/global layer skips AiEffectPromptSection (see doc comment below), which is
   // otherwise what surfaces this — poll it here too so a "finished" effect that starts faulting at
@@ -83,7 +96,15 @@ export default function AiEffectLayerPanel({
   // Same placement as TextLayerPanel/ImageLayerPanel's `specific`: what the layer's own content
   // actually IS (here: the prompt/generated effect) sits right under the header, not folded into
   // the generic collapsible sections below.
-  const specific = isFinishedAiEffect ? (
+  const specific = showCodeEditor ? (
+    <CustomCodeSection
+      key={`custom-code-${activeLayer.id}`}
+      layer={activeLayer}
+      userRole={userRole}
+      getRuntimeIssue={getAiEffectRuntimeIssue ? () => getAiEffectRuntimeIssue(activeLayer.id, 'aicustom') : undefined}
+      onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })}
+    />
+  ) : isFinishedAiEffect ? (
     finishedRuntimeIssue ? (
       <div className="auth-error">{t('aiEffectRuntimeIssuePrefix')}: {finishedRuntimeIssue.message}</div>
     ) : null

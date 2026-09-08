@@ -3591,6 +3591,55 @@ select:focus {
   box-sizing: border-box;
 }
 
+/* Admin-only "own code" effect editor (CustomCodeSection.tsx) — a code box, so monospace and a
+ * tighter line-height than the prose-oriented .sb-textarea default it builds on. */
+.custom-code-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+  tab-size: 2;
+}
+
+.custom-code-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 4px;
+}
+
+.custom-code-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  color: var(--text-dim);
+}
+
+.custom-code-schema-label {
+  display: block;
+  margin-top: 8px;
+}
+
+.custom-code-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.custom-code-actions .btn-full {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
 .ai-effect-current-prompt {
   display: flex;
   align-items: center;

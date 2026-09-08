@@ -14,6 +14,7 @@ import type { SpectrumStylePreviewData } from '../SpectrumPickerModal.js';
 import type { ThreeDEffectPreviewData } from '../threeDPreviewData.js';
 import { DEFAULT_THREE_D_EFFECT } from '../../visualizer/threeDEffects/registry.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
+import { isCustomCodeLayer } from './customCode.js';
 
 type Translate = (key: TranslationKey) => string;
 
@@ -77,6 +78,9 @@ export function getLayerDisplayName(
   }
   const effectLabel = (!!layer.effect && effectLayerPreviewData[layer.effect]?.label[lang]) || t('effectLayer');
   if (layer.effect === 'aicustom') {
+    // Hand-written admin code (customCode.ts) — there's no prompt or library name to show, and
+    // calling it an "AI effect" would be plainly wrong.
+    if (isCustomCodeLayer(layer)) return t('customCodeLayer');
     // An admin-curated global effect (CLAUDE.md) shows just its own name — no "AI effect" branding
     // at all, since end users aren't meant to be able to tell it was AI-generated.
     const globalName = typeof layer.effectParams?.aiGlobalEffectName === 'string' ? layer.effectParams.aiGlobalEffectName.trim() : '';

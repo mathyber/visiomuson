@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Captions, Copy, Dices, Eye, EyeOff, ImagePlus, Layers, Pentagon, Plus, Sparkle, Type, Wand2, X } from 'lucide-react';
+import { Captions, Code2, Copy, Dices, Eye, EyeOff, ImagePlus, Layers, Pentagon, Plus, Sparkle, Type, Wand2, X } from 'lucide-react';
 import type { GlobalAiEffect, Layer, SavedAiEffect } from '../../api/client.js';
 import { resolveLayerOpacity } from '@shared/renderUtils.js';
 import type { TranslationKey } from '../../i18n/index.js';
@@ -39,6 +39,9 @@ interface Props {
   onLayerAdd: (type: 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles' | '3d', variant?: EffectName | SpectrumStyle | ThreeDEffectName) => void;
   onSavedAiEffectLayerAdd?: (effect: SavedAiEffect) => void;
   onGlobalAiEffectLayerAdd?: (effect: GlobalAiEffect) => void;
+  /** Admin-only "own code" layer (customCode.ts) — hidden in the "+" menu rather than given its
+   * own toolbar button, since it's a developer tool, not part of the normal add-a-layer flow. */
+  onCustomCodeLayerAdd?: () => void;
   onLayersRandomize: () => void;
   onLayerTemplateAdd: () => void;
   onLayerSelect?: (id: string) => void;
@@ -69,6 +72,7 @@ export default function LayersListSection({
   onLayerAdd,
   onSavedAiEffectLayerAdd,
   onGlobalAiEffectLayerAdd,
+  onCustomCodeLayerAdd,
   onLayersRandomize,
   onLayerTemplateAdd,
   onLayerSelect,
@@ -207,6 +211,12 @@ export default function LayersListSection({
               <Layers size={14} />
               <span className="topbar-dropdown-item-name">{t('addLayerTemplate')}</span>
             </button>
+            {userRole === 'admin' && onCustomCodeLayerAdd && (
+              <button className="topbar-dropdown-item-load" onClick={() => { markAddPending(); onCustomCodeLayerAdd(); setAddMoreOpen(false); }}>
+                <Code2 size={14} />
+                <span className="topbar-dropdown-item-name">{t('addCustomCodeLayer')}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

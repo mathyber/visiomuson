@@ -46,7 +46,7 @@ import {
   type RecordFps,
   type RecordQuality,
 } from './render/exportOptions.js';
-import { createDefaultSpectrumLayer, createGlobalAiEffectLayer, createLayerByType, createSavedAiEffectLayer, isUntouchedDefaultLayerSet, type LayerKind } from './layers/layerFactories.js';
+import { createCustomCodeEffectLayer, createDefaultSpectrumLayer, createGlobalAiEffectLayer, createLayerByType, createSavedAiEffectLayer, isUntouchedDefaultLayerSet, type LayerKind } from './layers/layerFactories.js';
 import type { EffectName } from '@shared/effects/registry.js';
 import type { SpectrumStyle } from '@shared/spectrum/registry.js';
 import { resolveGeneratorType } from '@shared/modules/resolveGeneratorType.js';
@@ -665,6 +665,10 @@ export default function App() {
 
   const handleGlobalAiEffectLayerAdd = useCallback((effect: GlobalAiEffect) => {
     setLayers(prev => [...prev, createGlobalAiEffectLayer(effect)]);
+  }, []);
+
+  const handleCustomCodeLayerAdd = useCallback(() => {
+    setLayers(prev => [...prev, createCustomCodeEffectLayer()]);
   }, []);
 
   const lastRandomizedLayersRef = useRef<Layer[] | null>(null);
@@ -1561,6 +1565,11 @@ export default function App() {
     handleGlobalAiEffectLayerAdd(effect);
   }, [handleGlobalAiEffectLayerAdd, projectLockedForRecording]);
 
+  const guardedCustomCodeLayerAdd = useCallback(() => {
+    if (projectLockedForRecording) return;
+    handleCustomCodeLayerAdd();
+  }, [handleCustomCodeLayerAdd, projectLockedForRecording]);
+
   const guardedLayersRandomize = useCallback(() => {
     if (projectLockedForRecording) return;
     requestLayersRandomize();
@@ -1999,6 +2008,7 @@ export default function App() {
                 onLayerAdd={guardedLayerAdd}
                 onSavedAiEffectLayerAdd={guardedSavedAiEffectLayerAdd}
                 onGlobalAiEffectLayerAdd={guardedGlobalAiEffectLayerAdd}
+                onCustomCodeLayerAdd={guardedCustomCodeLayerAdd}
                 onLayersRandomize={guardedLayersRandomize}
                 onLayerTemplateAdd={guardedLayerTemplateAdd}
                 onLayerRemove={guardedLayerRemove}

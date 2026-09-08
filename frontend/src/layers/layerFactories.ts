@@ -10,6 +10,7 @@ import type { ParamSchema } from '@shared/effects/definitions.js';
 import { aiSourceUsesSpectrum } from '@shared/effects/aiSandbox/hostAudioBridge.js';
 import { DEFAULT_THREE_D_EFFECT, getThreeDEffectDefaults, type ThreeDEffectName } from '../visualizer/threeDEffects/registry.js';
 import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
+import { CUSTOM_CODE_MARKER_KEY, CUSTOM_CODE_STARTER, CUSTOM_CODE_STARTER_SCHEMA } from '../components/layersSidebar/customCode.js';
 
 export type LayerKind = 'effect' | 'spectrum' | 'image' | 'text' | 'shape' | 'subtitles' | '3d';
 
@@ -300,5 +301,29 @@ export function globalAiEffectLayerPatch(effect: GlobalAiEffect): Partial<Layer>
     ...resolvePaletteSpec(effect.defaultPalette),
     effectSpectrumCommon: aiSourceUsesSpectrum(effect.code) ? getEffectSpectrumCommonDefaults('aicustom') : undefined,
     effectParams: globalAiEffectParams(effect),
+  };
+}
+
+/**
+ * Admin-only "own code" layer (customCode.ts): an ordinary `'aicustom'` effect layer whose source
+ * is hand-written in the editor instead of generated — `aiManualCode` is the only marker, so
+ * rendering/export/thumbnails need no branch of their own. Seeded with the starter effect so a
+ * fresh layer draws something before the first Apply.
+ */
+export function createCustomCodeEffectLayer(): Layer {
+  return {
+    id: crypto.randomUUID(),
+    transform: { ...DEFAULT_TRANSFORM },
+    visible: true,
+    modules: [makeGeneratorModule('effect')],
+    blendMode: 'source-over',
+    effect: 'aicustom',
+    ...getEffectDefaultPalettePatch('aicustom'),
+    effectParams: {
+      [CUSTOM_CODE_MARKER_KEY]: true,
+      aiSource: CUSTOM_CODE_STARTER,
+      aiParamSchema: CUSTOM_CODE_STARTER_SCHEMA,
+      ...Object.fromEntries(Object.entries(CUSTOM_CODE_STARTER_SCHEMA).map(([key, def]) => [key, def.default])),
+    },
   };
 }

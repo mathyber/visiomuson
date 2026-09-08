@@ -92,6 +92,9 @@ interface Props {
   onSavedAiEffectLayerAdd?: (effect: SavedAiEffect) => void;
   /** Same, for an admin-curated global effect (CLAUDE.md) — visible/addable by every user. */
   onGlobalAiEffectLayerAdd?: (effect: GlobalAiEffect) => void;
+  /** Adds the admin-only hand-written "own code" layer (customCode.ts) — offered in the "+"
+   * menu only, and only to admins. */
+  onCustomCodeLayerAdd?: () => void;
   onLayersRandomize: () => void;
   onLayerTemplateAdd: () => void;
   onLayerRemove: (id: string) => void;
@@ -108,7 +111,7 @@ interface Props {
 function LayersSidebar({
   layers, globalSensitivity, globalSmoothing, crossingDetectors, projectLocked = false, userRole = 'user', aiEffectsEnabled = false, isGuest = false, getAiEffectRuntimeIssue, activeLayerId, onLayerSelect,
   timelineMode, duration,
-  onLayerAdd, onSavedAiEffectLayerAdd, onGlobalAiEffectLayerAdd, onLayersRandomize, onLayerTemplateAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder,
+  onLayerAdd, onSavedAiEffectLayerAdd, onGlobalAiEffectLayerAdd, onCustomCodeLayerAdd, onLayersRandomize, onLayerTemplateAdd, onLayerRemove, onLayerCopy, onLayerChange, onLayerReorder,
   onImageUpload, onUploadAiEffectImage,
 }: Props) {
   const { t, lang } = useT();
@@ -246,6 +249,7 @@ function LayersSidebar({
           onLayerAdd={onLayerAdd}
           onSavedAiEffectLayerAdd={onSavedAiEffectLayerAdd}
           onGlobalAiEffectLayerAdd={onGlobalAiEffectLayerAdd}
+          onCustomCodeLayerAdd={onCustomCodeLayerAdd}
           onLayersRandomize={onLayersRandomize}
           onLayerTemplateAdd={onLayerTemplateAdd}
           onLayerSelect={onLayerSelect}

@@ -7,6 +7,7 @@ import { DEFAULT_SPECTRUM_STYLE, SPECTRUM_REGISTRY, type SpectrumStyle } from '@
 import { getLayerTimeSegments, type LayerTimeSegment } from '@shared/renderUtils.js';
 import { DEFAULT_THREE_D_EFFECT, THREE_D_REGISTRY, type ThreeDEffectName } from '../visualizer/threeDEffects/registry.js';
 import { useT, type TranslationKey } from '../i18n/index.js';
+import { isCustomCodeLayer } from './layersSidebar/customCode.js';
 
 const ROW_HEIGHT = 28;
 const MIN_DURATION = 0.1;
@@ -80,6 +81,7 @@ function getLayerName(layer: Layer, lang: string, t: (k: TranslationKey) => stri
   if (effect === 'aicustom') {
     // Mirrors layerPresentation.tsx's getLayerDisplayName so AI-effect rows show their own
     // name here too, instead of the generic effect label for every such layer.
+    if (isCustomCodeLayer(layer)) return t('customCodeLayer');
     const globalName = typeof layer.effectParams?.aiGlobalEffectName === 'string' ? layer.effectParams.aiGlobalEffectName.trim() : '';
     if (globalName) return globalName.slice(0, 18);
     const savedName = typeof layer.effectParams?.aiSavedEffectName === 'string' ? layer.effectParams.aiSavedEffectName.trim() : '';
