@@ -11,7 +11,7 @@ import { useT } from './i18n/index.js';
 import Sidebar from './components/Sidebar.js';
 import LayersSidebar from './components/LayersSidebar.js';
 import QuickEffectSections from './quickCreate/QuickEffectSections.js';
-import CanvasArea, { type AspectRatio, type PreviewWidth } from './components/CanvasArea.js';
+import CanvasArea, { parseRatio, type AspectRatio, type PreviewWidth } from './components/CanvasArea.js';
 import { useAuth } from './auth/AuthContext.js';
 import {
   api,
@@ -806,8 +806,16 @@ export default function App() {
     }
   }, [activeLayerId, handleLayerChange]);
 
-  const handleActiveLayerNudge = useCallback((dxPercent: number, dyPercent: number) => {
+  // `offsetX`/`offsetY` are fractions of the reference 1920×lh frame (see LayerOverlay.tsx's
+  // `ox`/`oy`), not screen pixels — converting a keyboard nudge into an actual ~1px move needs
+  // that reference frame's height, which (like LayerOverlay) depends on aspect ratio.
+  const handleActiveLayerNudge = useCallback((dxPx: number, dyPx: number) => {
     if (!activeLayerId) return;
+    const [rW, rH] = cropToDefaultRatio ? [16, 9] : parseRatio(aspectRatio) ?? [16, 9];
+    const REF_W = 1920;
+    const refH = Math.round(REF_W * rH / rW);
+    const dxPercent = dxPx * (200 / REF_W);
+    const dyPercent = dyPx * (200 / refH);
     setLayers(prev => prev.map((l): Layer => {
       if (l.id !== activeLayerId) return l;
       const t = l.transform ?? DEFAULT_TRANSFORM;
@@ -821,7 +829,7 @@ export default function App() {
         },
       };
     }));
-  }, [activeLayerId]);
+  }, [activeLayerId, aspectRatio, cropToDefaultRatio]);
 
   const buildProjectSettings = useCallback((layersOverride?: Layer[]) => {
     const s = visualSettingsRef.current;

@@ -157,8 +157,10 @@ export default function LayerOverlay({
     const dOffPerCropY = (scaleF * lh) / 200;
 
     const onMove = (ev: PointerEvent) => {
-      let nextOffX = startOffX + ((ev.clientX - startX) * 200) / w;
-      let nextOffY = startOffY + ((ev.clientY - startY) * 200) / h;
+      // Precision drag: hold Shift to move at 1/10 speed for pixel-level adjustments.
+      const precision = ev.shiftKey ? 0.1 : 1;
+      let nextOffX = startOffX + ((ev.clientX - startX) * precision * 200) / w;
+      let nextOffY = startOffY + ((ev.clientY - startY) * precision * 200) / h;
 
       const nextOx = (nextOffX / 100) * (LW / 2);
       const nextOy = (nextOffY / 100) * (lh / 2);
@@ -435,8 +437,10 @@ export default function LayerOverlay({
     const guidesY = buildHorizontalSnapGuides(snapLayers, w, h, LW, lh, { skipTextFrameOnLayerId: layer.id });
 
     const onMove = (ev: PointerEvent) => {
-      const dx = ev.clientX - startMx;
-      const dy = ev.clientY - startMy;
+      // Precision drag: hold Shift to move at 1/10 speed for pixel-level adjustments.
+      const precision = ev.shiftKey ? 0.1 : 1;
+      const dx = (ev.clientX - startMx) * precision;
+      const dy = (ev.clientY - startMy) * precision;
       const localDx = (dx * cos + dy * sin) * mirrorSignX;
       const localDy = (-dx * sin + dy * cos) * mirrorSignY;
       const dnx = localDx / elW;
@@ -964,7 +968,10 @@ export default function LayerOverlay({
           ref={cropBoxRef}
           onPointerDown={handleMovePointerDown}
           onDoubleClick={cropRotatesWithTransform && hasCrop ? handleCropReset : undefined}
-          title={cropRotatesWithTransform && hasCrop ? 'Drag to move · Double-click to reset crop' : 'Drag to move'}
+          title={
+            (cropRotatesWithTransform && hasCrop ? 'Drag to move · Double-click to reset crop' : 'Drag to move')
+            + ' · Shift+drag for precision · Arrow keys to nudge'
+          }
         />
 
 

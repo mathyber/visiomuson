@@ -11,7 +11,9 @@ interface Handlers {
   handleAutoSave: () => void | Promise<void>;
   handleLayerCopy: (layer: Layer) => void;
   handleLayerRemove: (id: string) => void;
-  handleLayerNudge: (dxPercent: number, dyPercent: number) => void;
+  /** Nudge the active layer by a delta in reference-frame pixels (see App.tsx's
+   * `handleActiveLayerNudge`), not raw `offsetX`/`offsetY` units. */
+  handleLayerNudge: (dxPx: number, dyPx: number) => void;
 }
 
 interface Params {
@@ -107,7 +109,7 @@ export function useEditorHotkeys({
           const { activeLayerId: aid } = activeLayerRef.current;
           if (!aid) break;
           e.preventDefault();
-          const step = e.shiftKey ? 5 : 1;
+          const step = e.shiftKey ? 10 : 1;
           const dx = e.code === 'ArrowLeft' ? -step : e.code === 'ArrowRight' ? step : 0;
           const dy = e.code === 'ArrowUp' ? -step : e.code === 'ArrowDown' ? step : 0;
           h.handleLayerNudge(dx, dy);
