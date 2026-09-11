@@ -28,11 +28,11 @@
 }
 
 [data-theme="light"] {
-  --bg: #eeeeee;
-  --surface: #e0e0e0;
+  --bg: #e0e0e0;
+  --surface: #ffffff;
   --surface2: #c8c8c8;
-  --accent: #009900;
-  --gradient-secondary: #cc1100;
+  --accent: #18d100;
+  --gradient-secondary: #ff1e00;
   --gradient: linear-gradient(90deg, var(--accent), var(--gradient-secondary));
   --accent-hover: #5040cc;
   --accent-dim: rgba(0, 153, 0, 0.12);
