@@ -23,11 +23,9 @@ export function ImageParamField({ label, value, onChange, onUploadImage }: {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
 
-  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  const processFile = async (file: File) => {
     if (file.size > MAX_AI_EFFECT_IMAGE_BYTES) {
       setError(t('aiEffectImageTooLarge'));
       return;
@@ -56,8 +54,28 @@ export function ImageParamField({ label, value, onChange, onUploadImage }: {
     }
   };
 
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await processFile(file);
+  };
+
   return (
-    <div style={{ minWidth: 0 }}>
+    <div
+      style={{ minWidth: 0, borderRadius: 6, outline: dragOver ? '2px solid var(--accent)' : '2px solid transparent', outlineOffset: 2, transition: 'outline-color 0.1s ease' }}
+      onDragEnter={(e) => { e.preventDefault(); e.stopPropagation(); if (!uploading) setDragOver(true); }}
+      onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
+      onDragLeave={(e) => { e.stopPropagation(); if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(false); }}
+      onDrop={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setDragOver(false);
+        if (uploading) return;
+        const file = e.dataTransfer.files[0];
+        if (file) void processFile(file);
+      }}
+    >
       <InlineLabeledRow label={label}>
         <div className="sb-inline-field-cluster" style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, justifyContent: 'flex-end' }}>
           {value && <img src={value} alt="" style={{ width: 20, height: 20, objectFit: 'cover', borderRadius: 3, flexShrink: 0 }} />}
