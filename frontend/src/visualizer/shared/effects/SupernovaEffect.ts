@@ -234,7 +234,7 @@ export const supernovaEffectDefinition = {
   ctor: SupernovaEffect,
   icon: '💫',
   label: { en: 'Supernova', ru: 'Сверхновая' },
-  category: 'geometry',
+  category: 'radial',
   fullscreen: true,
   stateful: true,
   audioBias: { bassBoost: 1.15, trebleBoost: 1.15, speed: 1.05 },

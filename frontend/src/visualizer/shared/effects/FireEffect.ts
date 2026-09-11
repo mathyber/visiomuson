@@ -245,7 +245,7 @@ export const fireEffectDefinition = {
   ctor: FireEffect,
   icon: '🔥',
   label: { en: 'Fire', ru: 'Огонь' },
-  category: 'particles',
+  category: 'weather',
   audioBias: { bassBoost: 1.4, trebleBoost: 0.3, speed: 1.0 },
   stateful: true,
   defaultPalette: 'fire',

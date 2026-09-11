@@ -320,7 +320,7 @@ export const randomShapesEffectDefinition = {
     en: 'Random Shapes',
     ru: 'Случайные фигуры',
   },
-  category: 'geometry',
+  category: 'particles',
   fullscreen: true,
   audioBias: {
     bassBoost: 1.05,

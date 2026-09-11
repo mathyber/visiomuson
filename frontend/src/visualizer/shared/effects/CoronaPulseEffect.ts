@@ -84,7 +84,7 @@ export const coronaPulseEffectDefinition = {
   ctor: CoronaPulseEffect,
   icon: '✷',
   label: { en: 'Corona Pulse', ru: 'Пульс короны' },
-  category: 'geometry',
+  category: 'radial',
   audioBias: { bassBoost: 1.4, trebleBoost: 1.3, speed: 1.0 },
   params: {
     reactivity: {

@@ -1,6 +1,6 @@
 import { BaseEffect, type EffectState, type EffectParams } from './BaseEffect.js';
 import type { EffectDefinition } from './definitions.js';
-import type { Ctx2D } from '../canvas.js';
+import type { Ctx2D, Gradient } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 import { resolveCrossings } from '../renderUtils.js';
 
@@ -27,6 +27,32 @@ export class GridBurstEffect extends BaseEffect {
   readonly name = 'Grid Burst';
 
   private elapsedSec = 0;
+
+  // Reused CanvasGradient objects for the spike fill, keyed by a quantized radius bucket.
+  // Every active cell (up to COLS*ROWS = 240/frame, and most go active at once on a beat
+  // hit as the wavefront sweeps the grid) would otherwise call createRadialGradient with
+  // near-identical stops every frame — cache it instead, same approach as
+  // CoolCircleEffect's ringGradientCache. Cleared whenever the fill colors change.
+  private spikeGradientCache = new Map<number, Gradient>();
+  private spikeGradientKey = '';
+
+  private getSpikeGradient(ctx: Ctx2D, radius: number, fill0: string, fill1: string): Gradient {
+    const key = `${fill0}|${fill1}`;
+    if (key !== this.spikeGradientKey) {
+      this.spikeGradientCache.clear();
+      this.spikeGradientKey = key;
+    }
+    const bucket = Math.round(radius);
+    const cached = this.spikeGradientCache.get(bucket);
+    if (cached) return cached;
+
+    const grad = ctx.createRadialGradient(0, 0, bucket * 0.4 * 0.2, 0, 0, bucket);
+    grad.addColorStop(0, fill0);
+    grad.addColorStop(0.7, fill1);
+    grad.addColorStop(1, 'rgba(255,102,0,0)');
+    this.spikeGradientCache.set(bucket, grad);
+    return grad;
+  }
 
   override tick(data: AudioData): void {
     this.elapsedSec += data.deltaTime;
@@ -89,11 +115,7 @@ export class GridBurstEffect extends BaseEffect {
         ctx.translate(px, py);
         ctx.rotate(angleOffset);
 
-        const grad = ctx.createRadialGradient(0, 0, innerRadius * 0.2, 0, 0, radius);
-        grad.addColorStop(0, spikeFill0);
-        grad.addColorStop(0.7, spikeFill1);
-        grad.addColorStop(1, 'rgba(255,102,0,0)');
-        ctx.fillStyle = grad;
+        ctx.fillStyle = this.getSpikeGradient(ctx, radius, spikeFill0, spikeFill1);
         ctx.strokeStyle = spikeStroke;
         ctx.lineWidth = Math.max(1, 2 * intensity);
         ctx.lineJoin = 'round';

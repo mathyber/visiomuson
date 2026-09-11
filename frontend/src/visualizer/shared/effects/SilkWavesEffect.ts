@@ -178,7 +178,7 @@ export const silkWavesEffectDefinition = {
   ctor: SilkWavesEffect,
   icon: '〜',
   label: { en: 'Silk Waves', ru: 'Шёлковые волны' },
-  category: 'geometry',
+  category: 'field',
   fullscreen: true,
   stateful: true,
   usesSpectrum: true,

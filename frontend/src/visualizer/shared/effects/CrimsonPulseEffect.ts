@@ -112,7 +112,7 @@ export const crimsonPulseEffectDefinition = {
   ctor: CrimsonPulseEffect,
   icon: '⊚',
   label: { en: 'Crimson Pulse', ru: 'Багровый пульс' },
-  category: 'geometry',
+  category: 'radial',
   stateful: true,
   audioBias: { bassBoost: 1.0, trebleBoost: 1.0, speed: 1.0 },
   defaultPalette: ['#FF2E4D', '#FF6B57', '#B8001C', '#FFD1D1', '#4A0008'],

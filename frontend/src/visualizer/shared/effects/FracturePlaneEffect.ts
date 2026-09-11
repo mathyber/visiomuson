@@ -202,7 +202,7 @@ export const fracturePlaneEffectDefinition = {
   ctor: FracturePlaneEffect,
   icon: '◺',
   label: { en: 'Fracture Plane', ru: 'Раскол плоскости' },
-  category: 'geometry',
+  category: 'field',
   fullscreen: true,
   stateful: true,
   audioBias: { bassBoost: 1.2, trebleBoost: 1.05, speed: 1.0 },

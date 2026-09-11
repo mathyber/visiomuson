@@ -172,7 +172,7 @@ export const starMeshEffectDefinition = {
   ctor: StarMeshEffect,
   icon: '✦',
   label: { en: 'Star Mesh', ru: 'Звёздная сетка' },
-  category: 'geometry',
+  category: 'field',
   fullscreen: true,
   stateful: true,
   audioBias: { bassBoost: 1.1, trebleBoost: 1.0, speed: 1.0 },

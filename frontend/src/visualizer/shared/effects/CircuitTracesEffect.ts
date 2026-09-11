@@ -325,7 +325,7 @@ export const circuitTracesEffectDefinition = {
   ctor: CircuitTracesEffect,
   icon: '⌁',
   label: { en: 'Grid Pulse', ru: 'Импульс-сетка' },
-  category: 'geometry',
+  category: 'field',
   fullscreen: true,
   audioBias: { bassBoost: 0.8, trebleBoost: 1.2, speed: 1.0 },
   stateful: true,

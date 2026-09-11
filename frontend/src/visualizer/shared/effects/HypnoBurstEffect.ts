@@ -159,7 +159,7 @@ export const hypnoBurstEffectDefinition = {
   ctor: HypnoBurstEffect,
   icon: '◎',
   label: { en: 'Hypno Burst', ru: 'Гипно-вспышка' },
-  category: 'geometry',
+  category: 'radial',
   fullscreen: true,
   audioBias: { bassBoost: 1.3, trebleBoost: 1.2, speed: 1.0 },
   // 8 hues evenly spaced (45° apart) around the wheel at full saturation — reproduces the old

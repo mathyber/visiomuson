@@ -93,7 +93,7 @@ export const hypnoVortexEffectDefinition = {
   ctor: HypnoVortex,
   icon: '🌀',
   label: { en: 'Hypno Vortex', ru: 'Гипно-вихрь' },
-  category: 'perspective',
+  category: 'radial',
   audioBias: { bassBoost: 0.6, trebleBoost: 0.6, speed: 0.5 },
   stateful: true,
   params: {

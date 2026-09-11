@@ -82,7 +82,7 @@ export class EmberRibbonsEffect extends BaseEffect {
     const bass = clamp01(data.bass);
     const onset = clamp01(data.onsetStrength);
 
-    const ribbonCount = Math.max(1, Math.round(numParam(params, 'ribbonCount', 20)));
+    const ribbonCount = Math.max(1, Math.round(numParam(params, 'ribbonCount', 7)));
     const speed = numParam(params, 'speed', 1);
     const energyReactivity = numParam(params, 'energyReactivity', 1);
     const bassReactivity = numParam(params, 'bassReactivity', 1);
@@ -113,12 +113,23 @@ export class EmberRibbonsEffect extends BaseEffect {
       return { x, y, progress, angle };
     };
 
+    // Each ribbon's points are reused below for both the stroke and the trailing dust — computed
+    // once here instead of calling ribbonPoint(r, i) twice (was a redundant sin/cos pass per point).
+    const ribbonPoints: ReturnType<typeof ribbonPoint>[][] = [];
+    for (let r = 0; r < ribbonCount; r++) {
+      const row: ReturnType<typeof ribbonPoint>[] = [];
+      for (let i = 0; i < POINTS_PER_RIBBON; i++) {
+        row.push(ribbonPoint(r, i));
+      }
+      ribbonPoints.push(row);
+    }
+
     for (let r = 0; r < ribbonCount; r++) {
       ctx.strokeStyle = color(r);
       ctx.lineWidth = 3 + 2 * Math.sin(t * 10 + r) + bass * bassReactivity * 3;
       ctx.beginPath();
       for (let i = 0; i < POINTS_PER_RIBBON; i++) {
-        const { x, y } = ribbonPoint(r, i);
+        const { x, y } = ribbonPoints[r][i];
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
@@ -129,7 +140,7 @@ export class EmberRibbonsEffect extends BaseEffect {
     ctx.fillStyle = emberColor;
     for (let r = 0; r < ribbonCount; r++) {
       for (let i = 0; i < POINTS_PER_RIBBON; i++) {
-        const { x, y, progress, angle } = ribbonPoint(r, i);
+        const { x, y, progress, angle } = ribbonPoints[r][i];
         const rawSize = 1 + 2 * Math.sin(progress * Math.PI * 8 + t * 20 + r);
         const sizeX = Math.abs(rawSize * 0.5);
         const sizeY = Math.abs(rawSize * 0.25);
@@ -166,7 +177,7 @@ export const emberRibbonsEffectDefinition = {
   ctor: EmberRibbonsEffect,
   icon: '➰',
   label: { en: 'Ember Ribbons', ru: 'Огненные ленты' },
-  category: 'geometry',
+  category: 'light',
   fullscreen: true,
   stateful: true,
   audioBias: { bassBoost: 1.1, trebleBoost: 0.9, speed: 1.0 },
@@ -175,7 +186,7 @@ export const emberRibbonsEffectDefinition = {
     ribbonCount: {
       type: 'number',
       label: { en: 'Ribbon Count', ru: 'Кол-во лент' },
-      default: 20,
+      default: 7,
       min: 6,
       max: 40,
       step: 1,

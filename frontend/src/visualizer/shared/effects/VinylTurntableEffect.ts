@@ -295,7 +295,7 @@ export const vinylTurntableEffectDefinition = {
   ctor: VinylTurntableEffect,
   icon: '💿',
   label: { en: 'Vinyl Turntable', ru: 'Виниловый проигрыватель' },
-  category: 'geometry',
+  category: 'radial',
   audioBias: { bassBoost: 1.1, trebleBoost: 0.6, speed: 0.9 },
   stateful: true,
   params: {

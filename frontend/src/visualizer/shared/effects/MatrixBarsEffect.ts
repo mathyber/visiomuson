@@ -92,7 +92,7 @@ export const matrixBarsEffectDefinition = {
   ctor: MatrixBarsEffect,
   icon: '▥',
   label: { en: 'Matrix Bars', ru: 'Матричные бары' },
-  category: 'geometry',
+  category: 'field',
   fullscreen: true,
   usesSpectrum: true,
   audioBias: { bassBoost: 1.0, trebleBoost: 1.2, speed: 1.0 },

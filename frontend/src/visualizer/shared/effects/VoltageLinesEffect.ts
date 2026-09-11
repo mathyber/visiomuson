@@ -117,7 +117,7 @@ export const voltageLinesEffectDefinition = {
   ctor: VoltageLinesEffect,
   icon: '⚡',
   label: { en: 'Voltage Lines', ru: 'Линии напряжения' },
-  category: 'geometry',
+  category: 'signal',
   fullscreen: true,
   stateful: true,
   audioBias: { bassBoost: 1.25, trebleBoost: 0.8, speed: 1.1 },

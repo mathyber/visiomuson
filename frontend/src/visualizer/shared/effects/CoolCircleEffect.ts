@@ -344,7 +344,7 @@ export const coolCircleEffectDefinition = {
   ctor: CoolCircleEffect,
   icon: '⊙',
   label: { en: 'Cool Circle', ru: 'Крутой круг' },
-  category: 'geometry',
+  category: 'radial',
   stateful: true,
   audioBias: { bassBoost: 1.05, trebleBoost: 1.05, speed: 1.0 },
   defaultPalette: ['#65F6FF', '#A66CFF', '#FF4FD8', '#FFE66D', '#18204A'],

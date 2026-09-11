@@ -84,7 +84,7 @@ export const spikeFieldEffectDefinition = {
   ctor: SpikeFieldEffect,
   icon: '✱',
   label: { en: 'Spike Field', ru: 'Поле шипов' },
-  category: 'geometry',
+  category: 'field',
   fullscreen: true,
   audioBias: { bassBoost: 1.2, trebleBoost: 1.1, speed: 1.0 },
 } satisfies EffectDefinition;

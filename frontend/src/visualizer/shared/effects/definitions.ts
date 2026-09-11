@@ -24,7 +24,7 @@ export type ParamDef =
 export type ParamSchema = Record<string, ParamDef>;
 
 /** Groups effects in the picker UI. Admin-only effects don't need one — they render in their own section regardless. */
-export type EffectCategory = 'geometry' | 'particles' | 'weather' | 'light' | 'beat' | 'perspective' | 'overlay';
+export type EffectCategory = 'radial' | 'field' | 'signal' | 'particles' | 'weather' | 'light' | 'beat' | 'perspective' | 'overlay';
 
 export type EffectDefinition = {
   ctor: new () => BaseEffect;

@@ -96,7 +96,7 @@ export const chromaWheelEffectDefinition = {
   ctor: ChromaWheelEffect,
   icon: '❁',
   label: { en: 'Chroma Wheel', ru: 'Радужное колесо' },
-  category: 'geometry',
+  category: 'radial',
   stateful: true,
   audioBias: { bassBoost: 1.0, trebleBoost: 1.15, speed: 1.0 },
 } satisfies EffectDefinition;

@@ -109,7 +109,6 @@ export const EFFECT_REGISTRY = reg({
   neongrid: neonGridEffectDefinition,
   hypnovortex: hypnoVortexEffectDefinition,
   colorsmoke: colorSmokeEffectDefinition,
-  fire: fireEffectDefinition,
   tunnelribbons: tunnelRibbonsEffectDefinition,
   testeffect: testEffectDefinition,
   audiofields: audioFieldsDemoEffectDefinition,
@@ -168,6 +167,7 @@ export const EFFECT_REGISTRY = reg({
   starmesh: starMeshEffectDefinition,
   slashbars: slashBarsEffectDefinition,
   snowflakes: snowflakesEffectDefinition,
+  fire: fireEffectDefinition,
   fractureplane: fracturePlaneEffectDefinition,
   emberrings: emberRingsEffectDefinition,
   radialblast: radialBlastEffectDefinition,
@@ -201,14 +201,16 @@ export function getEffectNamesForRole(role: 'user' | 'admin' | null | undefined)
 
 /** Display order for category sections in the effect picker. */
 export const EFFECT_CATEGORY_ORDER: EffectCategory[] = [
-  'particles', 'weather', 'geometry', 'perspective', 'light', 'beat', 'overlay',
+  'particles', 'weather', 'radial', 'field', 'signal', 'perspective', 'light', 'beat', 'overlay',
 ];
 
 export const EFFECT_CATEGORY_LABELS: Record<EffectCategory, L10n> = {
   particles: { en: 'Particles', ru: 'Частицы' },
   weather: { en: 'Weather & Elements', ru: 'Погода и стихии' },
-  geometry: { en: 'Abstract Geometry', ru: 'Абстрактная геометрия' },
-  perspective: { en: 'Tunnels & Perspective', ru: 'Туннели и перспектива' },
+  radial: { en: 'Circular Patterns', ru: 'Круговые узоры' },
+  field: { en: 'Field', ru: 'Поле' },
+  signal: { en: 'Signal', ru: 'Сигнал' },
+  perspective: { en: 'Perspective', ru: 'Перспектива' },
   light: { en: 'Light & Lasers', ru: 'Свет и лазеры' },
   beat: { en: 'Beat Flashes', ru: 'Бит-вспышки' },
   overlay: { en: 'Overlays', ru: 'Оверлеи' },

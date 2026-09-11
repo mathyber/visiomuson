@@ -62,7 +62,7 @@ export const neonGridEffectDefinition = {
   ctor: NeonGridEffect,
   icon: '█',
   label: { en: 'Neon Grid', ru: 'Неоновая сетка' },
-  category: 'geometry',
+  category: 'field',
   fullscreen: true,
   audioBias: { bassBoost: 1.2, trebleBoost: 0.4, speed: 0.7 },
 } satisfies EffectDefinition;

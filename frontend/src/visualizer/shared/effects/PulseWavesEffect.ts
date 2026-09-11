@@ -124,7 +124,7 @@ export const pulseWavesEffectDefinition = {
   ctor: PulseWavesEffect,
   icon: '〰',
   label: { en: 'Pulse Waves', ru: 'Пульсирующие волны' },
-  category: 'geometry',
+  category: 'signal',
   fullscreen: true,
   stateful: true,
   audioBias: { bassBoost: 0.9, trebleBoost: 1.0, speed: 1.0 },

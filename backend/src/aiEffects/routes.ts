@@ -98,7 +98,7 @@ const MAX_THUMBNAIL_FILE_SIZE_BYTES = 1 * 1024 * 1024;
 // Backend never imports frontend `shared/` code (see CLAUDE.md) — kept in sync by hand with
 // frontend/src/visualizer/shared/effects/definitions.ts's EffectCategory union, same as
 // sanitizeParamSchema.ts already does for ParamDef.
-const EFFECT_CATEGORIES = new Set(['spectrum', 'geometry', 'particles', 'light', 'beat', 'perspective', 'overlay']);
+const EFFECT_CATEGORIES = new Set(['radial', 'field', 'signal', 'particles', 'weather', 'light', 'beat', 'perspective', 'overlay']);
 
 /** 'effect' (default, backward compatible with clients that don't send `target`) generates a
  * scene-drawing AI effect (`draw()`); 'processor' generates an AI post-processing chain step
