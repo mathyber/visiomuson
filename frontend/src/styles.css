@@ -1547,6 +1547,10 @@ html.mobile-view {
   color: var(--accent);
 }
 
+#drop-overlay-icon {
+  color: var(--accent);
+}
+
 /* ============================================================
    SHARED CONTROLS
    ============================================================ */
@@ -3660,10 +3664,20 @@ select:focus {
 .ai-effect-chat-row {
   position: relative;
   width: 100%;
+  /* border-radius: 6px; */
+  outline: 1px solid transparent;
+  outline-offset: 2px;
+  /* transition: outline-color 0.1s ease; */
   /* Reserved space for ai-effect-send-btn, applied here (not as padding on the textarea itself)
    * so the textarea's own box — and with it, its native scrollbar, which always hugs the
    * textarea's own right edge regardless of its padding — actually shrinks to sit clear of the
    * button instead of just having its text indented while the scrollbar still renders underneath. */
+}
+
+/* Drop target for a dragged reference image is the whole row (textarea + attach button), not just
+ * the small attach-icon button — easier to hit than the icon alone. */
+.ai-effect-chat-row-drag-over {
+  outline-color: var(--accent);
 }
 
 .ai-effect-chat-input {

@@ -92,6 +92,7 @@ export default function QuickCreateTab() {
   // AccountAudioLibraryButton flow (App.tsx's handleSelectAccountAudio).
   const [pickedAudioAsset, setPickedAudioAsset] = useState<UserAudioListItem | null>(null);
   const [audioDragOver, setAudioDragOver] = useState(false);
+  const [imageDragOver, setImageDragOver] = useState(false);
   const [accountAudioItems, setAccountAudioItems] = useState<UserAudioListItem[]>([]);
   const [accountAudioListLoading, setAccountAudioListLoading] = useState(false);
   const accountAudioListFetchedRef = useRef(false);
@@ -284,7 +285,19 @@ export default function QuickCreateTab() {
                   </button>
                 </AccountAudioLibraryButton>
               </div>
-              <div className="ai-effect-chat-row">
+              <div
+                className={`ai-effect-chat-row${imageDragOver ? ' ai-effect-chat-row-drag-over' : ''}`}
+                onDragEnter={(e) => { e.preventDefault(); if (!busy) setImageDragOver(true); }}
+                onDragOver={(e) => { e.preventDefault(); }}
+                onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setImageDragOver(false); }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setImageDragOver(false);
+                  if (busy) return;
+                  const file = e.dataTransfer.files[0];
+                  if (file) void handleStyleImagePick(file);
+                }}
+              >
                 <input
                   type="file"
                   accept="image/*"
@@ -305,7 +318,7 @@ export default function QuickCreateTab() {
                 />
                 <button
                   type="button"
-                  className="btn-icon ai-effect-attach-btn"
+                  className={`btn-icon ai-effect-attach-btn${imageDragOver ? ' active' : ''}`}
                   disabled={busy}
                   title={styleImageDataUrl ? t('aiEffectAttachedImageRemove') : t('quickCreateStyleImageLabel')}
                   onClick={() => (styleImageDataUrl

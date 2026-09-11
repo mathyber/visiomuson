@@ -4,6 +4,7 @@ import type { Layer } from '../api/client.js';
 import type { EffectTransform } from '../visualizer/transform.js';
 import { DEFAULT_TRANSFORM } from '../visualizer/transform.js';
 import LayerOverlay from './LayerOverlay.js';
+import { Music } from 'lucide-react';
 
 export const ASPECT_RATIOS = ['16:9', '4:3', '1:1', '21:9', '9:16'] as const;
 export type AspectRatio = string;
@@ -108,7 +109,7 @@ export default function CanvasArea({ canvasRef, isDragOver, aspectRatio, cropToD
         )}
         {isDragOver && (
           <div id="drop-overlay">
-            <div id="drop-overlay-icon">🎵</div>
+            <div id="drop-overlay-icon"><Music size={100}/></div>
             <div id="drop-overlay-text">{t('dropAudioHere')}</div>
           </div>
         )}

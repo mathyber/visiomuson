@@ -163,6 +163,7 @@ export default function AiPromptShell({
   const [attachedImage, setAttachedImage] = useState<{ dataUrl: string; name: string } | null>(null);
   const [attaching, setAttaching] = useState(false);
   const [attachError, setAttachError] = useState('');
+  const [imageDragOver, setImageDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   // Once a source exists, the input defaults to "fix" — this forces it back to a fresh generate.
   // Meaningless (and hidden) until hasSource, so no separate reset-on-apply is needed beyond what
@@ -420,7 +421,20 @@ export default function AiPromptShell({
         />
       )}
 
-      <div className="ai-effect-chat-row">
+      <div
+        className={`ai-effect-chat-row${imageSupported && imageDragOver ? ' ai-effect-chat-row-drag-over' : ''}`}
+        onDragEnter={imageSupported ? (e) => { e.preventDefault(); e.stopPropagation(); if (!anyBusy && !attaching) setImageDragOver(true); } : undefined}
+        onDragOver={imageSupported ? (e) => { e.preventDefault(); e.stopPropagation(); } : undefined}
+        onDragLeave={imageSupported ? (e) => { e.stopPropagation(); if (!e.currentTarget.contains(e.relatedTarget as Node)) setImageDragOver(false); } : undefined}
+        onDrop={imageSupported ? (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setImageDragOver(false);
+          if (anyBusy || attaching) return;
+          const file = e.dataTransfer.files[0];
+          if (file) void attachImageFile(file);
+        } : undefined}
+      >
         {imageSupported && (
           <input
             ref={fileInputRef}
@@ -447,7 +461,7 @@ export default function AiPromptShell({
         {imageSupported && (
           <button
             type="button"
-            className="btn-icon ai-effect-attach-btn"
+            className={`btn-icon ai-effect-attach-btn${imageDragOver ? ' active' : ''}`}
             disabled={anyBusy || attaching}
             title={attachedImage ? t('aiEffectAttachedImageRemove') : t('aiEffectAttachImage')}
             onClick={() => (attachedImage ? setAttachedImage(null) : fileInputRef.current?.click())}
