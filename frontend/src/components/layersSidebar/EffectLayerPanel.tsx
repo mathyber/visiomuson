@@ -3,8 +3,8 @@ import type { Layer } from '../../api/client.js';
 import type { EffectLayerPreviewData } from '../Sidebar.js';
 import LayerEditorFrame, { type LayerCommonProps } from './LayerEditorFrame.js';
 import AddVisualLayerModal, { effectVisualKey } from '../AddVisualLayerModal.js';
-import { EffectParamsSection, EffectSpectrumCommonSection } from './LayerDynamicSections.js';
-import { effectUsesSpectrum, getEffectDefaultPalettePatch, getEffectDefaults, getEffectSpectrumCommonDefaults, isOnEffectDefaultPalette, type EffectName } from '@shared/effects/registry.js';
+import { EffectFontSection, EffectParamsSection, EffectSpectrumCommonSection } from './LayerDynamicSections.js';
+import { effectUsesFont, effectUsesSpectrum, getEffectDefaultPalettePatch, getEffectDefaults, getEffectSpectrumCommonDefaults, isOnEffectDefaultPalette, type EffectName } from '@shared/effects/registry.js';
 import { getSpectrumDefaults, getSpectrumStyleCommonDefaults, type SpectrumStyle } from '@shared/spectrum/registry.js';
 import { getThreeDEffectDefaults } from '../../visualizer/threeDEffects/registry.js';
 import { makeGeneratorModule } from '@shared/modules/resolveGeneratorType.js';
@@ -31,6 +31,9 @@ export default function EffectLayerPanel({
   const sections: React.ReactNode[] = [
     effectUsesSpectrum(effectName) ? (
       <EffectSpectrumCommonSection key="effect-spectrum-common" layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectSpectrumCommon: params })} />
+    ) : null,
+    effectUsesFont(effectName) ? (
+      <EffectFontSection key="effect-font" layer={activeLayer} onChange={(font) => onLayerChange(activeLayer.id, { effectParams: { ...activeLayer.effectParams, aiFont: font } })} />
     ) : null,
     <EffectParamsSection key="effect-params" layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })} />,
   ].filter(Boolean) as React.ReactNode[];

@@ -6,7 +6,7 @@ import { ensureFont } from './fontLoader.js';
 import { collectLayerText, RENDER_FALLBACK_FONTS } from './fonts.js';
 import { aiSourceUsesFont } from '@shared/effects/aiSandbox/hostCtxBridge.js';
 import type { BaseEffect } from '@shared/effects/BaseEffect.js';
-import { getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
+import { effectUsesFont, getEffectDefaults, getEffectSpectrumCommonDefaults, type EffectName } from '@shared/effects/registry.js';
 import { pruneStatefulEffectCache, resolveEffectInstanceForDraw } from '@shared/effects/perLayerStatefulEffects.js';
 import type { ProcessorModule } from '@shared/modules/types.js';
 import { resolvePluginProcessorInstance, resolvePluginPalette, prunePluginProcessorCache, PROJECT_PLUGIN_SCOPE, type PluginProcessorCache } from '@shared/modules/processors/resolvePluginProcessor.js';
@@ -308,6 +308,10 @@ export class VisualizerEngine {
       }
       if (gt === 'effect' && layer.effect === 'aicustom' && typeof layer.effectParams?.aiSource === 'string'
         && aiSourceUsesFont(layer.effectParams.aiSource) && typeof layer.effectParams?.aiFont === 'string') {
+        families.add(layer.effectParams.aiFont);
+      }
+      if (gt === 'effect' && layer.effect && effectUsesFont(layer.effect as EffectName)
+        && typeof layer.effectParams?.aiFont === 'string') {
         families.add(layer.effectParams.aiFont);
       }
       // Every 'aiCustom' plugin processor instance's own font — separate from the generator's

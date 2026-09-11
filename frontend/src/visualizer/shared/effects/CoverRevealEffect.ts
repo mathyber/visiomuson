@@ -3,10 +3,12 @@ import type { EffectDefinition } from './definitions.js';
 import type { Ctx2D } from '../canvas.js';
 import type { AudioData } from '../audioData.js';
 import { resolveCrossings } from '../renderUtils.js';
+import { CoverImageLoader } from './coverImageLoader.js';
 
-// Matches TextLayerEditor/TextStyleControls' own default (same font the AI-sandbox version of
-// this effect got via the always-present `params.font`).
-const FONT_FAMILY = 'Roboto';
+// Matches TextLayerEditor/TextStyleControls' own default. `params.aiFont` is the same reserved
+// key AI effects read their font-picker choice from (see EffectDefinition.usesFont / registry.ts's
+// effectUsesFont) — falls back to this when the user hasn't picked one.
+const DEFAULT_FONT_FAMILY = 'Roboto';
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
@@ -26,60 +28,26 @@ function textParam(p: EffectParams, key: string, def: string): string {
   return typeof v === 'string' ? v : def;
 }
 
-type DecodedCover = { bitmap: ImageBitmap; width: number; height: number };
-
-/** `fetch` + `createImageBitmap` — same decode path AiSandboxRunner's `loadImageBitmap` uses for
- * AI-effect image params; a built-in effect has no host bridge to do this for it, so it owns the
- * decode+cache itself (see CLAUDE.md's Case A image note). */
-async function loadImageBitmap(url: string): Promise<ImageBitmap> {
-  const blob = await (await fetch(url)).blob();
-  return createImageBitmap(blob);
-}
-
 export class CoverRevealEffect extends BaseEffect {
   readonly name = 'Cover Reveal';
 
   private elapsed = 0;
-  private coverUrl: string | null = null;
-  private cover: DecodedCover | 'loading' | 'error' | null = null;
+  private cover = new CoverImageLoader();
 
   private resolveParams(params: EffectParams) {
     return {
       coverImage: typeof params.coverImage === 'string' ? params.coverImage : null,
-      trackName: textParam(params, 'trackName', 'Wasted Prime'),
-      artistName: textParam(params, 'artistName', 'Laritovski'),
-      releaseDate: textParam(params, 'releaseDate', '26/09/2026'),
+      trackName: textParam(params, 'trackName', 'Track Name'),
+      artistName: textParam(params, 'artistName', 'Artist Name'),
+      releaseDate: textParam(params, 'releaseDate', '26/09/2027'),
       filaments: numParam(params, 'filaments', 30),
       airflow: numParam(params, 'airflow', 1.5),
+      font: textParam(params, 'aiFont', DEFAULT_FONT_FAMILY),
     };
   }
 
-  /** Kicks off a decode when `url` changes and returns the cover once ready, or null while
-   * loading/absent/failed — callers fall back to the placeholder gradient in all those cases,
-   * same as the AI-sandbox version falling back when `coverImage` isn't set yet. */
-  private ensureCover(url: string | null): DecodedCover | null {
-    if (url !== this.coverUrl) {
-      this.coverUrl = url;
-      if (this.cover && this.cover !== 'loading' && this.cover !== 'error') this.cover.bitmap.close();
-      this.cover = null;
-      if (url) {
-        this.cover = 'loading';
-        loadImageBitmap(url)
-          .then((bitmap) => {
-            if (this.coverUrl === url) this.cover = { bitmap, width: bitmap.width, height: bitmap.height };
-          })
-          .catch(() => {
-            if (this.coverUrl === url) this.cover = 'error';
-          });
-      }
-    }
-    return this.cover && this.cover !== 'loading' && this.cover !== 'error' ? this.cover : null;
-  }
-
   override dispose(): void {
-    if (this.cover && this.cover !== 'loading' && this.cover !== 'error') this.cover.bitmap.close();
-    this.cover = null;
-    this.coverUrl = null;
+    this.cover.dispose();
   }
 
   /** Pre-decodes the cover before local export's frame loop starts, so the first exported frames
@@ -87,15 +55,7 @@ export class CoverRevealEffect extends BaseEffect {
    * BaseEffect.warmUp's doc comment — live preview tolerates that transient gap instead). */
   override async warmUp(params?: EffectParams): Promise<void> {
     const url = typeof params?.coverImage === 'string' ? params.coverImage : null;
-    if (!url) return;
-    this.coverUrl = url;
-    this.cover = 'loading';
-    try {
-      const bitmap = await loadImageBitmap(url);
-      if (this.coverUrl === url) this.cover = { bitmap, width: bitmap.width, height: bitmap.height };
-    } catch {
-      if (this.coverUrl === url) this.cover = 'error';
-    }
+    await this.cover.warmUp(url);
   }
 
   override tick(data: AudioData): void {
@@ -204,7 +164,7 @@ export class CoverRevealEffect extends BaseEffect {
     const boxH = height * 0.65;
     let artW = Math.min(boxW, boxH);
     let artH = artW;
-    const cover = this.ensureCover(p.coverImage);
+    const cover = this.cover.ensure(p.coverImage);
     if (cover && cover.width > 0 && cover.height > 0) {
       const ratio = cover.width / cover.height;
       artW = Math.min(boxW, boxH * ratio);
@@ -277,17 +237,17 @@ export class CoverRevealEffect extends BaseEffect {
     ctx.fillStyle = mint;
     ctx.globalAlpha = 0.95;
     let artistSize = height * 0.039;
-    ctx.font = '500 ' + artistSize + 'px ' + FONT_FAMILY;
+    ctx.font = '500 ' + artistSize + 'px ' + p.font;
     const artistWidth = ctx.measureText(p.artistName).width;
     if (artistWidth > textW) {
       artistSize *= textW / artistWidth;
-      ctx.font = '500 ' + artistSize + 'px ' + FONT_FAMILY;
+      ctx.font = '500 ' + artistSize + 'px ' + p.font;
     }
     ctx.fillText(p.artistName, tx, height * 0.285);
 
     const title = p.trackName;
     let titleSize = height * 0.108;
-    ctx.font = '600 ' + titleSize + 'px ' + FONT_FAMILY;
+    ctx.font = '600 ' + titleSize + 'px ' + p.font;
     let lines = [title];
     if (ctx.measureText(title).width > textW && title.indexOf(' ') >= 0) {
       const words = title.split(' ');
@@ -302,7 +262,7 @@ export class CoverRevealEffect extends BaseEffect {
     let widest = 0;
     for (let i = 0; i < lines.length; i++) widest = Math.max(widest, ctx.measureText(lines[i]).width);
     if (widest > textW) titleSize *= textW / widest;
-    ctx.font = '600 ' + titleSize + 'px ' + FONT_FAMILY;
+    ctx.font = '600 ' + titleSize + 'px ' + p.font;
     ctx.fillStyle = light;
     ctx.globalAlpha = 1;
     for (let i = 0; i < lines.length; i++) ctx.fillText(lines[i], tx, height * 0.445 + (i - (lines.length - 1) * 0.5) * titleSize * 1.12);
@@ -310,11 +270,11 @@ export class CoverRevealEffect extends BaseEffect {
     ctx.globalAlpha = 0.75;
     ctx.fillStyle = mint;
     let dateSize = height * 0.025;
-    ctx.font = '400 ' + dateSize + 'px ' + FONT_FAMILY;
+    ctx.font = '400 ' + dateSize + 'px ' + p.font;
     const dateWidth = ctx.measureText(p.releaseDate).width;
     if (dateWidth > textW) {
       dateSize *= textW / dateWidth;
-      ctx.font = '400 ' + dateSize + 'px ' + FONT_FAMILY;
+      ctx.font = '400 ' + dateSize + 'px ' + p.font;
     }
     ctx.fillText(p.releaseDate, tx, height * 0.612);
 
@@ -352,6 +312,7 @@ export const coverRevealEffectDefinition = {
   audioBias: { bassBoost: 1, trebleBoost: 1, speed: 1 },
   fullscreen: true,
   stateful: true,
+  usesFont: true,
   defaultPalette: ['#042a29', '#20bcd2', '#72e9c4', '#e5fff1', '#c0ee77'],
   params: {
     coverImage: {

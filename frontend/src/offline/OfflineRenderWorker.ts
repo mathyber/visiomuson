@@ -11,7 +11,7 @@ import {
 import { GIFEncoder, quantize, applyPalette } from 'gifenc';
 import { getPalette } from '../visualizer/palettes.js';
 import type { BaseEffect } from '@shared/effects/BaseEffect.js';
-import { getEffectDefaults, getEffectSpectrumCommonDefaults, STATEFUL_EFFECT_NAMES, type EffectName } from '@shared/effects/registry.js';
+import { effectUsesFont, getEffectDefaults, getEffectSpectrumCommonDefaults, STATEFUL_EFFECT_NAMES, type EffectName } from '@shared/effects/registry.js';
 import { pruneStatefulEffectCache, resolveEffectInstanceForDraw, warmUpStatefulEffects, layerDrawsAudioEffect } from '@shared/effects/perLayerStatefulEffects.js';
 import type { ProcessorModule } from '@shared/modules/types.js';
 import { resolvePluginProcessorInstance, resolvePluginPalette, prunePluginProcessorCache, warmUpPluginProcessors, PROJECT_PLUGIN_SCOPE, type PluginProcessorCache } from '@shared/modules/processors/resolvePluginProcessor.js';
@@ -400,6 +400,10 @@ async function syncFonts(newLayers: Layer[]): Promise<void> {
     if ((gt === 'text' || gt === 'subtitles') && typeof layerFontFamily === 'string') families.add(layerFontFamily);
     if (gt === 'effect' && layer.effect === 'aicustom' && typeof layer.effectParams?.aiSource === 'string'
       && aiSourceUsesFont(layer.effectParams.aiSource) && typeof layer.effectParams?.aiFont === 'string') {
+      families.add(layer.effectParams.aiFont);
+    }
+    if (gt === 'effect' && layer.effect && effectUsesFont(layer.effect as EffectName)
+      && typeof layer.effectParams?.aiFont === 'string') {
       families.add(layer.effectParams.aiFont);
     }
     // See VisualizerEngine.ts's matching comment: every 'aiCustom' plugin processor instance's

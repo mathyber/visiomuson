@@ -85,6 +85,7 @@ import { shimmerRibbonsEffectDefinition } from './ShimmerRibbonsEffect.js';
 import { heartFieldEffectDefinition } from './HeartFieldEffect.js';
 import { crimsonPulseEffectDefinition } from './CrimsonPulseEffect.js';
 import { coverRevealEffectDefinition } from './CoverRevealEffect.js';
+import { caseFileCoverEffectDefinition } from './CaseFileCoverEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -188,6 +189,7 @@ export const EFFECT_REGISTRY = reg({
   heartfield: heartFieldEffectDefinition,
   crimsonpulse: crimsonPulseEffectDefinition,
   coverreveal: coverRevealEffectDefinition,
+  casefilecover: caseFileCoverEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
@@ -271,6 +273,12 @@ export function getEffectSchema(name: EffectName): ParamSchema | undefined {
 
 export function effectUsesSpectrum(name: EffectName): boolean {
   return EFFECT_REGISTRY[name].usesSpectrum === true;
+}
+
+/** True for a built-in effect that reads `params.aiFont` (the same reserved key AI effects use)
+ * to draw text — see EffectDefinition.usesFont. Gates showing EffectFontSection for it. */
+export function effectUsesFont(name: EffectName): boolean {
+  return EFFECT_REGISTRY[name].usesFont === true;
 }
 
 export function getEffectSpectrumCommonDefaults(name: EffectName): Required<SpectrumCommonSettings> | undefined {

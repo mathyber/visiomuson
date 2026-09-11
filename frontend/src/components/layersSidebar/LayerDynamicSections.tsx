@@ -62,7 +62,20 @@ export function EffectParamsSection({ layer, onChange, onUploadImage }: {
   const schema = getEffectSchema(effectName);
   if (!schema || Object.keys(schema).length === 0) return null;
   const current = { ...getEffectDefaults(effectName), ...layer.effectParams };
-  return <SchemaParamsPanel title={t('effectParameters')} schema={schema} current={current} onChange={onChange} resetTitle={t('resetTransform')} />;
+  // `aiFont` (see EffectFontSection below) lives in effectParams alongside this effect's own
+  // schema keys, but isn't itself part of that schema — SchemaParamsPanel's onChange prunes its
+  // payload down to schema keys only (see the aicustom branch above for the same issue), so it
+  // has to be re-attached here or it'd vanish the next time any other param changes.
+  const aiFont = layer.effectParams?.aiFont;
+  return (
+    <SchemaParamsPanel
+      title={t('effectParameters')}
+      schema={schema}
+      current={current}
+      onChange={(params) => onChange(typeof aiFont === 'string' ? { ...params, aiFont } : params)}
+      resetTitle={t('resetTransform')}
+    />
+  );
 }
 
 export function SpectrumParamsSection({ layer, onChange }: { layer: Layer; onChange: (params: Record<string, unknown>) => void }) {
