@@ -87,6 +87,7 @@ import { crimsonPulseEffectDefinition } from './CrimsonPulseEffect.js';
 import { coverRevealEffectDefinition } from './CoverRevealEffect.js';
 import { caseFileCoverEffectDefinition } from './CaseFileCoverEffect.js';
 import { minimalCoverEffectDefinition } from './MinimalCoverEffect.js';
+import { confettiBurstEffectDefinition } from './ConfettiBurstEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -192,6 +193,7 @@ export const EFFECT_REGISTRY = reg({
   coverreveal: coverRevealEffectDefinition,
   casefilecover: caseFileCoverEffectDefinition,
   minimalcover: minimalCoverEffectDefinition,
+  confettiburst: confettiBurstEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;

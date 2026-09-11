@@ -6,6 +6,7 @@ import { BUILTIN_PROCESSOR_REGISTRY, builtinProcessorKinds } from '@shared/modul
 import { DEFAULT_TRANSFORM, type EffectTransform } from '../visualizer/transform.js';
 import { getPaletteNames } from '../visualizer/palettes.js';
 import {
+  getEffectCategory,
   getEffectDefaults,
   getEffectNamesForRole,
   getEffectSchema,
@@ -162,8 +163,12 @@ function randomEffectParams(name: EffectName): Record<string, unknown> {
 }
 
 // adminOnly effects are debug/diagnostic tools (e.g. testeffect, audiofields) — never randomize into them,
-// regardless of who clicks the button, since some are known to be heavy/unstable.
-const NON_ADMIN_EFFECT_NAMES = getEffectNamesForRole('user');
+// regardless of who clicks the button, since some are known to be heavy/unstable. 'trackinfo'
+// (Cover & Track Info) effects are designed around a specific cover-art/track-metadata layout,
+// not as general-purpose background/accent visuals — dropping into a random mix looks broken
+// (e.g. an empty cover placeholder), so they're excluded from the random picker's pool too.
+const NON_ADMIN_EFFECT_NAMES = getEffectNamesForRole('user')
+  .filter((name) => getEffectCategory(name) !== 'trackinfo');
 
 /** Randomly either a built-in named palette, or a freshly generated color-harmony palette. */
 function randomPaletteChoice(): { palette: string; customPalette?: string[] } {
