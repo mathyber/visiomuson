@@ -117,7 +117,7 @@ export function renderLayerPreview(
   if (gt === 'image') {
     const imageDataUrl = layer.imageParams?.imageDataUrl as string | undefined;
     return imageDataUrl
-      ? <img className="layer-preview" src={imageDataUrl} alt="" />
+      ? <img className="layer-preview" src={imageDataUrl} alt="" draggable={false} />
       : <div className="layer-preview layer-preview--empty">?</div>;
   }
   if (gt === 'text') {

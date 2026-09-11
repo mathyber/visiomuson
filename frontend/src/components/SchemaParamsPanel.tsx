@@ -78,7 +78,7 @@ export function ImageParamField({ label, value, onChange, onUploadImage }: {
     >
       <InlineLabeledRow label={label}>
         <div className="sb-inline-field-cluster" style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, justifyContent: 'flex-end' }}>
-          {value && <img src={value} alt="" style={{ width: 20, height: 20, objectFit: 'cover', borderRadius: 3, flexShrink: 0 }} />}
+          {value && <img src={value} alt="" draggable={false} style={{ width: 20, height: 20, objectFit: 'cover', borderRadius: 3, flexShrink: 0 }} />}
           <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={(e) => void handleFile(e)} disabled={uploading} />
           <button type="button" className="btn-icon" onClick={() => fileInputRef.current?.click()} title={t('uploadImage')} disabled={uploading}>
             {uploading ? <Loader compact /> : <Upload size={13} />}
