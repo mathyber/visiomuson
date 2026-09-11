@@ -9,7 +9,8 @@ import Loader from '../../components/Loader.js';
 import { AccountAudioLibraryButton } from '../../components/AccountAudioLibraryButton.js';
 import { useAiModels, pickDefaultModelId } from '../../components/AiModelsContext.js';
 import { useAiCredits } from '../../components/AiCreditsContext.js';
-import { InlineLabeledTextInput } from '../../components/InlineLabeledSelect.js';
+import { InlineLabeledSelect, InlineLabeledTextInput } from '../../components/InlineLabeledSelect.js';
+import { LAST_MODEL_STORAGE_KEY } from '../../components/layersSidebar/aiPromptShared.js';
 import { ImageParamField } from '../../components/SchemaParamsPanel.js';
 import AspectRatioField from '../../components/AspectRatioField.js';
 import type { AspectRatio } from '../../components/CanvasArea.js';
@@ -48,14 +49,20 @@ export default function QuickCreateTab() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const eligible = Boolean(user) && user?.emailVerified !== false && Boolean(user?.aiEffectsEnabled);
-  // Same model-resolution/credits pattern as AiPromptShell.tsx — no picker here (Quick Create keeps
-  // the form minimal), just the admin's default model, shown so the send button's cost badge and
-  // the out-of-credits gate match what actually generates.
+  // Same model-resolution/credits pattern as AiPromptShell.tsx, including the picker (shown only
+  // when there's an actual choice) and the remembered-last-pick localStorage key, shared with it —
+  // see LAST_MODEL_STORAGE_KEY's doc comment.
   const { models } = useAiModels();
-  const [modelId, setModelId] = useState<string | undefined>(undefined);
+  const [modelId, setModelIdState] = useState<string | undefined>(
+    () => localStorage.getItem(LAST_MODEL_STORAGE_KEY) ?? undefined,
+  );
+  const setModelId = (id: string) => {
+    setModelIdState(id);
+    localStorage.setItem(LAST_MODEL_STORAGE_KEY, id);
+  };
   useEffect(() => {
     if (models && models.length > 0 && (!modelId || !models.some((m) => m.id === modelId))) {
-      setModelId(pickDefaultModelId(models));
+      setModelIdState(pickDefaultModelId(models));
     }
   }, [models, modelId]);
   const selectedModel = models?.find((m) => m.id === modelId);
@@ -330,6 +337,18 @@ export default function QuickCreateTab() {
             {selectedAudioName && <div className="tab-content-block-description quick-create-audio-name">
               <Music size={14}/> <div>{selectedAudioName}</div>
             </div>}
+            {models && models.length > 1 && (
+              <div className="quick-create-model-row">
+                <InlineLabeledSelect
+                  label={t('aiEffectModelLabel')}
+                  value={modelId ?? ''}
+                  onChange={setModelId}
+                  disabled={busy}
+                  options={models.map((m) => ({ value: m.id, label: `${m.label}` }))}
+                />
+              </div>
+            )}
+
             <div className="sb-section">
               <SliderRow label={t('aspectRatio')}>
                 <AspectRatioField value={aspectRatio} onChange={setAspectRatio} disabled={busy} />

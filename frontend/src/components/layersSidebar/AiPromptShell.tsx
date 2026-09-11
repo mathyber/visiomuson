@@ -24,13 +24,9 @@ import {
 } from './aiEffectGenerate.js';
 import { MAX_ATTACHED_IMAGE_SOURCE_BYTES, resizeImageForPrompt } from './promptImageAttach.js';
 import PromptHistoryModal from './PromptHistoryModal.js';
-import { shortLabel } from './aiPromptShared.js';
+import { LAST_MODEL_STORAGE_KEY, shortLabel } from './aiPromptShared.js';
 
 const RUNTIME_ISSUE_POLL_MS = 700;
-// Remembers the last model the user picked (effect and processor generation share one
-// preference) so reopening the panel — which remounts this component, see the doc comment below
-// on why local state can't survive that — keeps using it instead of snapping back to models[0].
-const LAST_MODEL_STORAGE_KEY = 'ai-effect-last-model-id';
 
 export interface AiPromptShellLabels {
   sectionTitle: string;

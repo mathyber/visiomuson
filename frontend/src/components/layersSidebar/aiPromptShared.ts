@@ -1,5 +1,10 @@
 import type { ParamSchema } from '@shared/effects/definitions.js';
 
+/** Remembers the last AI model the user picked, shared across every generation surface
+ * (AiPromptShell's effect/processor generation, QuickCreateTab) so picking a model in one place
+ * carries over to the others instead of each snapping back to models[0]/the admin default. */
+export const LAST_MODEL_STORAGE_KEY = 'ai-effect-last-model-id';
+
 export function shortLabel(text: string, max = 60): string {
   const trimmed = text.trim();
   return trimmed.length > max ? `${trimmed.slice(0, max)}…` : trimmed;

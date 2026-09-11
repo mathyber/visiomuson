@@ -3687,13 +3687,31 @@ select:focus {
   align-items: flex-start;
   gap: 8px;
   width: 100%;
-  margin-bottom: 12px;
+  margin-bottom: 2px;
   margin-top: 25px;
 }
 
 .quick-create-prompt-row .ai-effect-chat-row {
   flex: 1;
   min-width: 0;
+}
+
+/* Model picker sits in its own compact, right-aligned row between the prompt and the aspect-ratio
+   section, instead of stretching the full form width like the rest of Quick Create's rows. */
+.quick-create-model-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
+.quick-create-model-row .sb-ctrl-row {
+  width: 230px;
+  max-width: 100%;
+  margin-right: 35px;
+}
+
+.quick-create-model-row .sb-ctrl-label {
+  text-align: end;
 }
 
 .quick-create-prompt-audio {
