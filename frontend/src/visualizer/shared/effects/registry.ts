@@ -88,6 +88,7 @@ import { coverRevealEffectDefinition } from './CoverRevealEffect.js';
 import { caseFileCoverEffectDefinition } from './CaseFileCoverEffect.js';
 import { minimalCoverEffectDefinition } from './MinimalCoverEffect.js';
 import { confettiBurstEffectDefinition } from './ConfettiBurstEffect.js';
+import { spikyBarsEffectDefinition } from './SpikyBarsEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -194,6 +195,7 @@ export const EFFECT_REGISTRY = reg({
   casefilecover: caseFileCoverEffectDefinition,
   minimalcover: minimalCoverEffectDefinition,
   confettiburst: confettiBurstEffectDefinition,
+  spikybars: spikyBarsEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
