@@ -64,7 +64,7 @@ import {
   remapColorInAllLayers,
   removeColorFromAllLayers,
 } from './layerColorRemap.js';
-import { readMlVolume, writeMlVolume, readMlLoop, writeMlLoop, readMlMuted, writeMlMuted } from './utils/mlVolumeStorage.js';
+import { readMlVolume, writeMlVolume, readMlLoop, writeMlLoop, readMlMuted, writeMlMuted, readMlPreviewWidth, writeMlPreviewWidth } from './utils/mlVolumeStorage.js';
 import { isMobileDevice } from './utils/deviceDetect.js';
 
 const HISTORY_MAX = 50;
@@ -160,7 +160,7 @@ export default function App() {
   const [backgroundColor, setBackgroundColor] = useState(DEFAULT_BACKGROUND_COLOR);
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
   const [cropToDefaultRatio, setCropToDefaultRatio] = useState(false);
-  const [previewWidth, setPreviewWidth] = useState<PreviewWidth>(1280);
+  const [previewWidth, setPreviewWidth] = useState<PreviewWidth>(() => readMlPreviewWidth());
   const [transform, setTransform] = useState<EffectTransform>({ ...DEFAULT_TRANSFORM });
   /** Project-level processor chain (crop/pulse/warp/motion/postFx on the whole scene) — same
    * shape as a `Layer`'s, see `ProcessorChainFields` in `api/client.ts`. `transform` above is what
@@ -613,6 +613,11 @@ export default function App() {
       writeMlLoop(next);
       return next;
     });
+  }, []);
+
+  const handlePreviewWidthChange = useCallback((w: PreviewWidth) => {
+    setPreviewWidth(w);
+    writeMlPreviewWidth(w);
   }, []);
 
   const handleSensitivityChange = useCallback((v: number) => {
@@ -1946,7 +1951,7 @@ export default function App() {
             onMuteToggle={handleMuteToggle}
             onLoopToggle={handleLoopToggle}
             onFullscreen={handleFullscreen}
-            onPreviewWidthChange={setPreviewWidth}
+            onPreviewWidthChange={handlePreviewWidthChange}
           />
           {user?.role === 'admin' && adminCompareUnlocked && (
             <button

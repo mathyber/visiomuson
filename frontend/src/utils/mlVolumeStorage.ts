@@ -1,3 +1,5 @@
+import { PREVIEW_WIDTHS, type PreviewWidth } from '../components/CanvasArea.js';
+
 /** Same key as main editor (`App.tsx`) — preview / account audio tabs read the same default. */
 export const ML_VOLUME_STORAGE_KEY = 'ml_volume';
 
@@ -29,4 +31,16 @@ export function readMlMuted(): boolean {
 
 export function writeMlMuted(v: boolean): void {
   localStorage.setItem(ML_MUTED_STORAGE_KEY, v ? '1' : '0');
+}
+
+export const ML_PREVIEW_WIDTH_STORAGE_KEY = 'ml_preview_width';
+
+export function readMlPreviewWidth(): PreviewWidth {
+  const saved = localStorage.getItem(ML_PREVIEW_WIDTH_STORAGE_KEY);
+  const v = saved !== null ? Number(saved) : NaN;
+  return (PREVIEW_WIDTHS as readonly number[]).includes(v) ? (v as PreviewWidth) : 1280;
+}
+
+export function writeMlPreviewWidth(v: PreviewWidth): void {
+  localStorage.setItem(ML_PREVIEW_WIDTH_STORAGE_KEY, String(v));
 }
