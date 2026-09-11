@@ -19,8 +19,8 @@ function wavefrontIntensity(dist: number, t: number): number {
 }
 
 /**
- * A grid of spiky-star bursts and glowing dots, each cell's intensity driven by an outward
- * wavefront from the grid's center plus a beat-level pulse — re-triggers on every crossing hit.
+ * A grid of spiky-star bursts, each cell's intensity driven by an outward wavefront from the
+ * grid's center plus a beat-level pulse — re-triggers on every crossing hit.
  * Originally an AI-generated custom effect, promoted to a regular registered effect.
  */
 export class GridBurstEffect extends BaseEffect {
@@ -88,8 +88,6 @@ export class GridBurstEffect extends BaseEffect {
     const spikeFill0 = palette[0] || '#ffcc00';
     const spikeFill1 = palette[1] || '#ff6600';
     const spikeStroke = palette[2] || '#ff3300';
-    const dotGlow = palette[1] || '#ff6600';
-    const dotFill = palette[0] || '#ffcc00';
 
     for (let y = 0; y < ROWS; y++) {
       for (let x = 0; x < COLS; x++) {
@@ -133,23 +131,6 @@ export class GridBurstEffect extends BaseEffect {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-
-        const dotCount = 5 + Math.floor(10 * intensity);
-        for (let iDot = 0; iDot < dotCount; iDot++) {
-          const dotAngle = (iDot / dotCount) * Math.PI * 2 + time * 6 + (x + y) * 0.7;
-          const distDot = innerRadius + Math.sin(time * 10 + iDot) * radius * 0.15;
-          const dx = Math.cos(dotAngle) * distDot;
-          const dy = Math.sin(dotAngle) * distDot;
-          const dotRadius = 1 + 3 * intensity * Math.abs(Math.sin(time * 15 + iDot));
-
-          ctx.beginPath();
-          ctx.shadowColor = dotGlow;
-          ctx.shadowBlur = 8 * intensity;
-          ctx.fillStyle = dotFill;
-          ctx.arc(dx, dy, dotRadius, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.shadowBlur = 0;
-        }
 
         ctx.restore();
       }
