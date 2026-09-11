@@ -35,7 +35,7 @@ export default function EffectLayerPanel({
     effectUsesFont(effectName) ? (
       <EffectFontSection key="effect-font" layer={activeLayer} onChange={(font) => onLayerChange(activeLayer.id, { effectParams: { ...activeLayer.effectParams, aiFont: font } })} />
     ) : null,
-    <EffectParamsSection key="effect-params" layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })} />,
+    <EffectParamsSection key="effect-params" layer={activeLayer} onChange={(params) => onLayerChange(activeLayer.id, { effectParams: params })} onUploadImage={commonProps.onUploadImage} />,
   ].filter(Boolean) as React.ReactNode[];
 
   return (

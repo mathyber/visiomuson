@@ -112,7 +112,9 @@ function schemaDiffSummary(
   const merged = { ...defaults, ...(current ?? {}) };
   const out: string[] = [];
   for (const [key, def] of Object.entries(schema)) {
-    if (def.hidden) continue;
+    // An image param's value is a data: URL or an uploaded-image URL — either way too long (and
+    // meaningless) to show inline in the layer header, unlike every other param type here.
+    if (def.hidden || def.type === 'image') continue;
     const value = merged[key];
     if (valuesEqual(value, def.default)) continue;
     out.push(`${def.label[lang]} ${fmtValue(value, def, lang)}`);

@@ -31,8 +31,10 @@ function readAiParamSchema(value: unknown): ParamSchema | null {
 export function EffectParamsSection({ layer, onChange, onUploadImage }: {
   layer: Layer;
   onChange: (params: Record<string, unknown>) => void;
-  /** For `type: "image"` params — only ever relevant/passed for aicustom, since that's the only
-   * effect whose schema can declare one. */
+  /** For `type: "image"` params — aicustom's `aiParamSchema` was the only source of these until
+   * the 'trackinfo' built-in effects (CoverRevealEffect and friends) added their own `coverImage`
+   * param; forwarded to both branches below so either gets a real server upload instead of always
+   * falling back to an inline `data:` URL (see SchemaParamsPanel.tsx's ImageParamField). */
   onUploadImage?: (file: File) => Promise<string>;
 }) {
   const { t } = useT();
@@ -74,6 +76,7 @@ export function EffectParamsSection({ layer, onChange, onUploadImage }: {
       current={current}
       onChange={(params) => onChange(typeof aiFont === 'string' ? { ...params, aiFont } : params)}
       resetTitle={t('resetTransform')}
+      onUploadImage={onUploadImage}
     />
   );
 }
