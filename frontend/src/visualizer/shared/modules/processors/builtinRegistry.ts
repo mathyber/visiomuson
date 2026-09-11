@@ -18,6 +18,7 @@ import { NeonEdgeProcessor } from './NeonEdgeProcessor.js';
 import { DuotoneProcessor } from './DuotoneProcessor.js';
 import { ZoomBlastProcessor } from './ZoomBlastProcessor.js';
 import { StrobeProcessor } from './StrobeProcessor.js';
+import { ShakeProcessor } from './ShakeProcessor.js';
 
 /** One entry in the built-in plugin-processor library — hand-written, compiled-in implementations,
  * as opposed to the LLM-generated `kind: 'aiCustom'` plugin instances (see
@@ -343,6 +344,21 @@ export const BUILTIN_PROCESSOR_REGISTRY = reg({
       ...intensityParam(0.7),
     },
     ctor: StrobeProcessor,
+    usesPalette: false,
+  },
+  shake: {
+    label: { en: 'Shake', ru: 'Тряска' },
+    params: {
+      strength: {
+        type: 'number',
+        label: { en: 'Strength', ru: 'Сила' },
+        default: 2.4,
+        min: 0,
+        max: 6,
+        step: 0.1,
+      },
+    },
+    ctor: ShakeProcessor,
     usesPalette: false,
   },
 });

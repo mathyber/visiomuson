@@ -3,7 +3,7 @@ import {
   ChevronDown, ChevronRight, GripVertical, Plus, RotateCcw, X, Eye, EyeOff, LayoutGrid,
   Crop as CropIcon, Zap, Box, Move, RotateCw, Droplet, Droplets, Palette, Wand2, Waves, Tv2, Aperture,
   SplitSquareHorizontal, Grid3x3, MonitorPlay, Layers, CircleDot, Repeat2, Film, Flower2, SwatchBook, ZoomIn,
-  Lightbulb, Flashlight,
+  Lightbulb, Flashlight, Vibrate,
 } from 'lucide-react';
 import SidebarSection from './SidebarSection.js';
 import { Crop as CropForm, Transform as TransformForm, Warp as WarpForm } from './Transform.js';
@@ -79,6 +79,7 @@ const BUILTIN_PROCESSOR_ICONS: Record<BuiltinProcessorKind, ComponentType<{ size
   duotone: SwatchBook,
   zoomBlast: ZoomIn,
   strobe: Flashlight,
+  shake: Vibrate,
 };
 
 /** Icon/label for one chain slot — see ModuleChainList.tsx's matching function for the full
