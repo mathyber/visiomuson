@@ -332,7 +332,17 @@ export default function AddVisualLayerModal({
         if (kind === '3d') return new ThreeDPreviewRenderer(name);
         if (kind === 'saved') return createAiEffectRenderer(savedEffects.find((e) => e.id === name));
         if (kind === 'global') return createAiEffectRenderer(globalEffects.find((e) => e.id === name));
-        return createEffectInstance(name, `add-visual-picker:${item}`);
+        // This grid renders at VISUAL_PREVIEW_W/H (854x480) then downscales to a ~180x100 card —
+        // __previewMode tells effects with a fixed simulation grid (GridBurst/GridShards) they can
+        // cut their cell/shard density without any visible loss at that final display size, instead
+        // of paying full production-resolution cost for a single hovered card in a modal that's
+        // otherwise carefully throttled (see VisualPickerPreviewCanvas.tsx).
+        const inst = createEffectInstance(name, `add-visual-picker:${item}`);
+        return {
+          draw: (ctx, data, w, h, palette, params) => inst.draw(ctx, data, w, h, palette, { ...params, __previewMode: true }),
+          warmUp: inst.warmUp?.bind(inst),
+          dispose: inst.dispose?.bind(inst),
+        };
       }}
       sensitivity={(item) => (parseKey(item)[0] === 'spectrum' ? 6 : undefined)}
       isFavorite={(item) => favoriteKeySet.has(item)}

@@ -10,6 +10,12 @@ const SPIKES = 7;
 const WAVE_SPEED = 10; // cells/sec
 const WAVE_THICKNESS = 1.5; // cells
 
+// Picker-preview grid (see params.__previewMode below) — same reasoning as
+// GridShardsEffect.ts's PREVIEW_GRID_COLS/ROWS: a hovered picker card renders at 854x480 then
+// downscales to a ~180x100 thumbnail, so the full 240-cell density buys nothing there.
+const PREVIEW_COLS = 10;
+const PREVIEW_ROWS = 6;
+
 /** Gaussian bump peaking where `dist` (cells from center) matches the wavefront position at
  * time `t` — an expanding ring of intensity moving outward from the grid's center cell. */
 function wavefrontIntensity(dist: number, t: number): number {
@@ -77,20 +83,24 @@ export class GridBurstEffect extends BaseEffect {
     this.elapsedSec += data.deltaTime;
     const time = this.elapsedSec;
 
-    const cellW = width / COLS;
-    const cellH = height / ROWS;
+    const previewMode = params.__previewMode === true;
+    const cols = previewMode ? PREVIEW_COLS : COLS;
+    const rows = previewMode ? PREVIEW_ROWS : ROWS;
+
+    const cellW = width / cols;
+    const cellH = height / rows;
     const { level: beatLevel } = resolveCrossings(data, (params.crossingSources as number[] | undefined) ?? []);
 
     const maxExplosionRadius = Math.min(cellW, cellH) * 0.5;
-    const centerX = COLS / 2;
-    const centerY = ROWS / 2;
+    const centerX = cols / 2;
+    const centerY = rows / 2;
 
     const spikeFill0 = palette[0] || '#ffcc00';
     const spikeFill1 = palette[1] || '#ff6600';
     const spikeStroke = palette[2] || '#ff3300';
 
-    for (let y = 0; y < ROWS; y++) {
-      for (let x = 0; x < COLS; x++) {
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
         const cx = x + 0.5;
         const cy = y + 0.5;
 

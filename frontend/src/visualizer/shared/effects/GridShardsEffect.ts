@@ -7,6 +7,14 @@ import { resolveCrossings } from '../renderUtils.js';
 const GRID_COLS = 18;
 const GRID_ROWS = 10;
 const SHARDS_PER_CELL = 7;
+// Picker-preview grid (see params.__previewMode below) — this effect's cell/shard density is
+// fixed regardless of canvas size, so a hovered picker card (rendered at 854x480, then
+// downscaled to a ~180x100 thumbnail — see VisualPickerPreviewCanvas.tsx) pays full production
+// shadowBlur cost for detail that gets thrown away at display size anyway. Cut both densities
+// (~6x fewer shadowBlur calls total) only for that preview path — real rendering is untouched.
+const PREVIEW_GRID_COLS = 9;
+const PREVIEW_GRID_ROWS = 5;
+const PREVIEW_SHARDS_PER_CELL = 4;
 const EXPLOSION_DURATION = 0.4;
 const MIN_VISIBLE_EXPLOSION = 0.01;
 
@@ -53,8 +61,13 @@ export class GridShardsEffect extends BaseEffect {
     const paletteLength = Math.max(1, palette.length);
     const color = (i: number) => palette[((i % paletteLength) + paletteLength) % paletteLength] ?? '#ffffff';
 
-    const cellWidth = width / GRID_COLS;
-    const cellHeight = height / GRID_ROWS;
+    const previewMode = params.__previewMode === true;
+    const gridCols = previewMode ? PREVIEW_GRID_COLS : GRID_COLS;
+    const gridRows = previewMode ? PREVIEW_GRID_ROWS : GRID_ROWS;
+    const shardsPerCell = previewMode ? PREVIEW_SHARDS_PER_CELL : SHARDS_PER_CELL;
+
+    const cellWidth = width / gridCols;
+    const cellHeight = height / gridRows;
     const { active: beatActive, level: beatLevel } = resolveCrossings(data, (params.crossingSources as number[] | undefined) ?? []);
 
     // Loop-invariant — doesn't depend on row/col, so compute it once instead of 180x/frame.
@@ -67,8 +80,8 @@ export class GridShardsEffect extends BaseEffect {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
-    for (let row = 0; row < GRID_ROWS; row++) {
-      for (let col = 0; col < GRID_COLS; col++) {
+    for (let row = 0; row < gridRows; row++) {
+      for (let col = 0; col < gridCols; col++) {
         const centerX = col * cellWidth + cellWidth / 2;
         const centerY = row * cellHeight + cellHeight / 2;
 
@@ -87,8 +100,8 @@ export class GridShardsEffect extends BaseEffect {
         ctx.save();
         ctx.translate(centerX, centerY);
 
-        for (let s = 0; s < SHARDS_PER_CELL; s++) {
-          const angleBase = (s / SHARDS_PER_CELL) * 2 * Math.PI;
+        for (let s = 0; s < shardsPerCell; s++) {
+          const angleBase = (s / shardsPerCell) * 2 * Math.PI;
           const angleVariation = (pseudoRand(seed, s * 3) - 0.5) * 0.6;
           const angle = angleBase + angleVariation + time * 8 * (0.5 + pseudoRand(seed, s * 7));
 
