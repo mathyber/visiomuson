@@ -84,6 +84,7 @@ import { nebulaFilamentsEffectDefinition } from './NebulaFilamentsEffect.js';
 import { shimmerRibbonsEffectDefinition } from './ShimmerRibbonsEffect.js';
 import { heartFieldEffectDefinition } from './HeartFieldEffect.js';
 import { crimsonPulseEffectDefinition } from './CrimsonPulseEffect.js';
+import { coverRevealEffectDefinition } from './CoverRevealEffect.js';
 export type { Bias, EffectCategory, EffectDefinition, L10n, ParamDef, ParamSchema } from './definitions.js';
 
 /**
@@ -186,6 +187,7 @@ export const EFFECT_REGISTRY = reg({
   shimmerribbons: shimmerRibbonsEffectDefinition,
   heartfield: heartFieldEffectDefinition,
   crimsonpulse: crimsonPulseEffectDefinition,
+  coverreveal: coverRevealEffectDefinition,
 });
 
 export type EffectName = keyof typeof EFFECT_REGISTRY;
@@ -201,7 +203,7 @@ export function getEffectNamesForRole(role: 'user' | 'admin' | null | undefined)
 
 /** Display order for category sections in the effect picker. */
 export const EFFECT_CATEGORY_ORDER: EffectCategory[] = [
-  'particles', 'weather', 'radial', 'field', 'signal', 'perspective', 'light', 'beat', 'overlay',
+  'particles', 'weather', 'radial', 'field', 'signal', 'perspective', 'light', 'beat', 'overlay', 'trackinfo',
 ];
 
 export const EFFECT_CATEGORY_LABELS: Record<EffectCategory, L10n> = {
@@ -214,6 +216,7 @@ export const EFFECT_CATEGORY_LABELS: Record<EffectCategory, L10n> = {
   light: { en: 'Light & Lasers', ru: 'Свет и лазеры' },
   beat: { en: 'Beat Flashes', ru: 'Бит-вспышки' },
   overlay: { en: 'Overlays', ru: 'Оверлеи' },
+  trackinfo: { en: 'Cover & Track Info', ru: 'Обложка и текст' },
 };
 
 export function getEffectCategory(name: EffectName): EffectCategory | undefined {
