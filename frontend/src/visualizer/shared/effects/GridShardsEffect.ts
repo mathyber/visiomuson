@@ -57,6 +57,11 @@ export class GridShardsEffect extends BaseEffect {
     const cellHeight = height / GRID_ROWS;
     const { active: beatActive, level: beatLevel } = resolveCrossings(data, (params.crossingSources as number[] | undefined) ?? []);
 
+    // Loop-invariant — doesn't depend on row/col, so compute it once instead of 180x/frame.
+    const halfWidth = width / 2;
+    const halfHeight = height / 2;
+    const maxDist = Math.sqrt(halfWidth * halfWidth + halfHeight * halfHeight);
+
     const explosionProgress = beatActive ? 1 : Math.max(0, 1 - (time % EXPLOSION_DURATION) / EXPLOSION_DURATION);
 
     ctx.lineCap = 'round';
@@ -67,10 +72,9 @@ export class GridShardsEffect extends BaseEffect {
         const centerX = col * cellWidth + cellWidth / 2;
         const centerY = row * cellHeight + cellHeight / 2;
 
-        const dx = centerX - width / 2;
-        const dy = centerY - height / 2;
+        const dx = centerX - halfWidth;
+        const dy = centerY - halfHeight;
         const dist = Math.sqrt(dx * dx + dy * dy);
-        const maxDist = Math.sqrt((width / 2) * (width / 2) + (height / 2) * (height / 2));
         const distNorm = dist / maxDist;
 
         const cellExplosion = explosionProgress * (1 - distNorm) * beatLevel;
