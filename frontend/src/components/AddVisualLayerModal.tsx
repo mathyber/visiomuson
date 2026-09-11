@@ -8,6 +8,7 @@ import {
   getEffectCategory,
   getEffectDefaultPaletteColors,
   getEffectNamesForRole,
+  getEffectSchema,
   resolvePaletteColors,
   type EffectName,
 } from '@shared/effects/registry.js';
@@ -35,6 +36,17 @@ import {
 
 export type { AddVisualKey } from './addVisualKey.js';
 export { effectVisualKey, globalEffectVisualKey, parseKey, savedEffectVisualKey, spectrumVisualKey, threeDVisualKey } from './addVisualKey.js';
+
+// Only for the picker's own preview cards — a real newly-added layer still starts with this
+// param at its schema default (null), same as any other effect param. Purely cosmetic, so a
+// generic "does this effect have an image param" check covers any future cover-art-style effect
+// (today only CoverRevealEffect's 'coverImage'), not just this one by name.
+const DEMO_COVER_IMAGE_URL = '/visiomuson-demo-cover.png';
+
+function firstImageParamKey(schema: ParamSchema | undefined): string | undefined {
+  if (!schema) return undefined;
+  return Object.entries(schema).find(([, def]) => def.type === 'image')?.[0];
+}
 
 const FAVORITES_TAB_KEY = '__favorites';
 const SPECTRUM_CATEGORY_KEY = '__spectrumLayer';
@@ -338,9 +350,13 @@ export default function AddVisualLayerModal({
         // of paying full production-resolution cost for a single hovered card in a modal that's
         // otherwise carefully throttled (see VisualPickerPreviewCanvas.tsx).
         const inst = createEffectInstance(name, `add-visual-picker:${item}`);
+        const imageParamKey = firstImageParamKey(getEffectSchema(name));
+        const withDemoCover = (params?: Record<string, unknown>) => (
+          imageParamKey ? { ...params, [imageParamKey]: DEMO_COVER_IMAGE_URL } : params
+        );
         return {
-          draw: (ctx, data, w, h, palette, params) => inst.draw(ctx, data, w, h, palette, { ...params, __previewMode: true }),
-          warmUp: inst.warmUp?.bind(inst),
+          draw: (ctx, data, w, h, palette, params) => inst.draw(ctx, data, w, h, palette, { ...withDemoCover(params), __previewMode: true }),
+          warmUp: inst.warmUp ? (params) => inst.warmUp!(withDemoCover(params)) : undefined,
           dispose: inst.dispose?.bind(inst),
         };
       }}
