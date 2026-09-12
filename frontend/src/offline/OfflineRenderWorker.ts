@@ -391,6 +391,21 @@ async function syncImageBitmaps(newLayers: Layer[]): Promise<void> {
   }
 }
 
+// Safari (all iOS browsers run WebKit) resolves `new FontFace(family, \`url(${src})\`)` inside a
+// Worker with fetch mode "same-origin" regardless of the URL's actual origin, so it silently
+// fails to even request cross-origin font files (e.g. fonts.gstatic.com) even though they send
+// proper CORS headers — see https://developer.apple.com/forums/thread/744099. Fetching the bytes
+// ourselves (a normal cross-document fetch(), unaffected by that bug) and constructing the
+// FontFace from the ArrayBuffer works around it on every engine.
+async function loadFontFaceFromUrl(family: string, src: string): Promise<FontFace> {
+  const res = await fetch(src);
+  if (!res.ok) throw new Error(`font fetch failed: ${res.status}`);
+  const buf = await res.arrayBuffer();
+  const face = new FontFace(family, buf);
+  await face.load();
+  return face;
+}
+
 async function syncFonts(newLayers: Layer[]): Promise<void> {
   const textHint = buildFontTextHint(collectLayerText(newLayers));
   const families = new Set<string>(RENDER_FALLBACK_FONTS);
@@ -452,8 +467,7 @@ async function syncFonts(newLayers: Layer[]): Promise<void> {
         continue;
       }
       try {
-        const face = new FontFace(family, `url(${customUrl})`);
-        await face.load();
+        const face = await loadFontFaceFromUrl(family, customUrl);
         (self as unknown as { fonts: FontFaceSet }).fonts.add(face);
         loadedFonts.add(family);
         markCharsLoaded(family);
@@ -473,8 +487,7 @@ async function syncFonts(newLayers: Layer[]): Promise<void> {
         src = parseWoff2Url(css, family);
       }
       if (src) {
-        const face = new FontFace(family, `url(${src})`);
-        await face.load();
+        const face = await loadFontFaceFromUrl(family, src);
         (self as unknown as { fonts: FontFaceSet }).fonts.add(face);
       }
       loadedFonts.add(family);
