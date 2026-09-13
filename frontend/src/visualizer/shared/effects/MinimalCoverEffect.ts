@@ -137,6 +137,7 @@ export const minimalCoverEffectDefinition = {
   label: { en: 'Minimal Cover', ru: 'Минимальная обложка' },
   category: 'trackinfo',
   audioBias: { bassBoost: 1, trebleBoost: 1, speed: 1 },
+  stateful: true,
   usesFont: true,
   defaultPalette: ['#ffffff', '#ffffff', '#ffffff', '#ffffff', '#ffffff'],
   params: {
