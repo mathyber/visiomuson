@@ -4363,6 +4363,27 @@ a.account-audio-pill--link:hover {
   cursor: help;
 }
 
+.highlights-manual-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.highlights-manual-input {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding: 5px 8px;
+  width: 78px;
+}
+
+.highlights-manual-input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
 .highlights-score-hint {
   font-size: 11px;
   color: var(--text-dim);
