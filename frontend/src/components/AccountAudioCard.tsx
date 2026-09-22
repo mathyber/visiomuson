@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Pause, Play, Trash2 } from 'lucide-react';
+import { Pause, Pencil, Play, Trash2 } from 'lucide-react';
 import type { UserAudioListItem } from '../api/client.js';
 import { useT } from '../i18n/index.js';
 import { formatDateTime } from '../utils/formatDateTime.js';
@@ -12,8 +12,9 @@ export type AccountAudioCardProps = {
   /** Fetch + decode in progress for this row (Web Audio). */
   isBuffering?: boolean;
   onPlayClick: () => void;
+  onRenameClick: () => void;
   onDeleteClick: () => void;
-  /** When true, the per-row delete button is replaced by a selection checkbox. */
+  /** When true, the rename/delete buttons are replaced by a selection checkbox. */
   selectionMode?: boolean;
   selected?: boolean;
   onSelectToggle?: () => void;
@@ -26,6 +27,7 @@ export default function AccountAudioCard({
   isPlaying,
   isBuffering = false,
   onPlayClick,
+  onRenameClick,
   onDeleteClick,
   selectionMode = false,
   selected = false,
@@ -111,15 +113,26 @@ export default function AccountAudioCard({
             aria-label={item.fileName}
           />
         ) : (
-          <button
-            type="button"
-            className="btn-icon project-card-delete"
-            title={t('myAudioDeleteTitle')}
-            aria-label={t('myAudioDeleteTitle')}
-            onClick={onDeleteClick}
-          >
-            <Trash2 size={14} />
-          </button>
+          <>
+            <button
+              type="button"
+              className="btn-icon project-card-delete"
+              title={t('myAudioRenameTitle')}
+              aria-label={t('myAudioRenameTitle')}
+              onClick={onRenameClick}
+            >
+              <Pencil size={14} />
+            </button>
+            <button
+              type="button"
+              className="btn-icon project-card-delete"
+              title={t('myAudioDeleteTitle')}
+              aria-label={t('myAudioDeleteTitle')}
+              onClick={onDeleteClick}
+            >
+              <Trash2 size={14} />
+            </button>
+          </>
         )}
       </div>
     </div>

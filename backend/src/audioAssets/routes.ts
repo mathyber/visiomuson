@@ -119,6 +119,46 @@ export default async function audioAssetRoutes(app: FastifyInstance): Promise<vo
       .send(stream);
   });
 
+  // PATCH /:id — rename an account audio asset (display name only).
+  app.patch<{ Params: { id: string }; Body: { fileName?: unknown } }>('/:id', async (request, reply) => {
+    const userId = request.userId!;
+    const asset = db
+      .select()
+      .from(userAudioAssets)
+      .where(and(eq(userAudioAssets.id, request.params.id), eq(userAudioAssets.userId, userId)))
+      .get();
+
+    if (!asset) {
+      return reply.status(404).send({ error: 'Audio not found' });
+    }
+
+    if (countProjectsUsingAsset(request.params.id) === 0) {
+      return reply.status(404).send({ error: 'Audio not found' });
+    }
+
+    const raw = typeof request.body?.fileName === 'string' ? request.body.fileName : '';
+    const fileName = buildAssetDisplayName(raw, extname(asset.filePath));
+    if (!fileName) {
+      return reply.status(400).send({ error: 'Audio name is required' });
+    }
+
+    db.update(userAudioAssets)
+      .set({ fileName })
+      .where(eq(userAudioAssets.id, asset.id))
+      .run();
+
+    // `projects.audioFileName` is a denormalized copy of this name (the project editor reads it
+    // without joining the asset row), so it has to follow the rename. Deliberately does NOT bump
+    // `updatedAt` — same reasoning as the DELETE route below: renaming the file in the library is
+    // not a project edit, and the projects list is sorted by `updatedAt` desc.
+    db.update(projects)
+      .set({ audioFileName: fileName })
+      .where(and(eq(projects.userId, userId), eq(projects.audioAssetId, asset.id)))
+      .run();
+
+    return reply.send({ ok: true, id: asset.id, fileName });
+  });
+
   // DELETE /:id — remove an account audio asset. Any of the user's projects referencing it are
   // just unlinked (audioAssetId/audioFileName/audioPath cleared) — the project itself is untouched.
   app.delete<{ Params: { id: string } }>('/:id', async (request, reply) => {
@@ -154,6 +194,29 @@ export default async function audioAssetRoutes(app: FastifyInstance): Promise<vo
 
     return reply.send({ ok: true });
   });
+}
+
+/**
+ * Normalizes a user-typed audio name into the stored `fileName`. That field is display-only — the
+ * file on disk is `${assetId}${ext}` — but it ends up in a `Content-Disposition` header and in the
+ * UI, so path separators/control characters are stripped and the real extension is re-appended
+ * (whether or not the client sent one) to keep the shown name consistent with the actual format.
+ * Returns '' when nothing usable is left, which the caller rejects as a 400.
+ */
+function buildAssetDisplayName(raw: string, realExt: string): string {
+  const ext = realExt.toLowerCase();
+  let base = raw
+    .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^[.\s]+|[.\s]+$/g, '')
+    .slice(0, 200)
+    .trim();
+
+  if (ext && base.toLowerCase().endsWith(ext)) {
+    base = base.slice(0, base.length - ext.length).replace(/[.\s]+$/g, '').trim();
+  }
+  if (!base) return '';
+  return `${base}${ext}`;
 }
 
 function buildSafeInlineContentDisposition(filename: string): string {

@@ -6,6 +6,22 @@ import { downmixToMono, type HighlightCandidate } from './highlightDetection.js'
 import type { HighlightWorkerInMsg, HighlightWorkerOutMsg } from './HighlightAnalysisWorker.js';
 import HighlightAnalysisWorkerCtor from './HighlightAnalysisWorker?worker';
 
+/**
+ * Turns a project name into something usable as an uploaded audio file name. The asset's real
+ * path on disk is `${assetId}${ext}` (backend/src/projects/routes.ts), so this is purely the
+ * display name shown in "My audio"/the project's audio row — it just has to survive being put
+ * in a `Content-Disposition` header and not look like a path.
+ */
+function sanitizeAudioBaseName(value: string): string {
+  const cleaned = value
+    .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^[.\s]+|[.\s]+$/g, '')
+    .slice(0, 120)
+    .trim();
+  return cleaned || 'highlight';
+}
+
 export function formatTime(secs: number): string {
   const m = Math.floor(secs / 60);
   const s = Math.floor(secs % 60);
@@ -81,8 +97,8 @@ export async function createProjectFromCandidate(
   settingsOverrides?: Partial<Pick<ProjectSettings, 'aspectRatio' | 'cropToDefaultRatio' | 'crossingDetectors'>>,
 ): Promise<Project> {
   const wav = sliceAudioBufferToWav(buffer, candidate.startSec, candidate.endSec);
-  const file = new File([wav], 'highlight.wav', { type: 'audio/wav' });
   const projectName = `${baseName} — ${formatTime(candidate.startSec)}–${formatTime(candidate.endSec)}`;
+  const file = new File([wav], `${sanitizeAudioBaseName(projectName)}.wav`, { type: 'audio/wav' });
 
   const project = await api.projects.create({
     name: projectName,

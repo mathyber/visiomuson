@@ -666,6 +666,16 @@ export const api = {
         : '';
       return request<{ items: UserAudioListItem[] }>(`/api/audio-assets${q}`);
     },
+    /**
+     * Renames the asset's display name. The stored name is normalized server-side (path characters
+     * stripped, real file extension re-appended), so the returned `fileName` is what to show — not
+     * necessarily what was sent. Any projects using the asset get their `audioFileName` updated too.
+     */
+    rename: (id: string, fileName: string) =>
+      request<{ ok: boolean; id: string; fileName: string }>(`/api/audio-assets/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ fileName }),
+      }),
     /** Deletes the asset and unlinks it from any projects that reference it; projects themselves are untouched. */
     delete: (id: string) => request<{ ok: boolean }>(`/api/audio-assets/${id}`, { method: 'DELETE' }),
   },

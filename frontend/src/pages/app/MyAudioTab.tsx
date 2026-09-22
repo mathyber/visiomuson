@@ -11,6 +11,7 @@ import { readMlVolume, writeMlVolume } from '../../utils/mlVolumeStorage.js';
 
 const Modal = lazy(() => import('../../components/Modal.js'));
 const DangerConfirmContent = lazy(() => import('../../components/DangerConfirmContent.js'));
+const RenameModal = lazy(() => import('../../components/RenameModal.js'));
 
 function streamUrlForItem(item: UserAudioListItem): string {
   return `/api/audio-assets/${item.id}/stream`;
@@ -35,6 +36,7 @@ export default function MyAudioTab() {
   const [volume, setVolume] = useState(() => Math.min(1, readMlVolume()));
   const [isMuted, setIsMuted] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<UserAudioListItem | null>(null);
+  const [renameTarget, setRenameTarget] = useState<UserAudioListItem | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -208,6 +210,15 @@ export default function MyAudioTab() {
     }
   }, [deleteTarget, showToast, t]);
 
+  const handleRenameConfirm = useCallback(async (fileName: string) => {
+    if (!renameTarget) return;
+    const updated = await api.audioAssets.rename(renameTarget.id, fileName);
+    setItems((prev) => prev.map((i) => (i.id === updated.id ? { ...i, fileName: updated.fileName } : i)));
+    // The player header shows the name of whatever is loaded — keep it in sync if that's this track.
+    setActiveFileName((prev) => (activeItemId === updated.id ? updated.fileName : prev));
+    setRenameTarget(null);
+  }, [renameTarget, activeItemId]);
+
   const toggleSelectionMode = useCallback(() => {
     setSelectionMode((v) => !v);
     setSelectedIds(new Set());
@@ -315,6 +326,7 @@ export default function MyAudioTab() {
               isPlaying={isPlaying}
               isBuffering={isPreviewLoading && activeItemId === item.id}
               onPlayClick={() => void playTrack(item)}
+              onRenameClick={() => setRenameTarget(item)}
               onDeleteClick={() => setDeleteTarget(item)}
               selectionMode={selectionMode}
               selected={selectedIds.has(item.id)}
@@ -336,6 +348,17 @@ export default function MyAudioTab() {
               onConfirm={() => void handleDeleteConfirm()}
             />
           </Modal>
+        </Suspense>
+      )}
+      {renameTarget && (
+        <Suspense fallback={null}>
+          <RenameModal
+            title={t('myAudioRenameTitle')}
+            initialName={renameTarget.fileName}
+            errorFallback={t('myAudioRenameFailed')}
+            onSave={handleRenameConfirm}
+            onClose={() => setRenameTarget(null)}
+          />
         </Suspense>
       )}
       {bulkDeleteOpen && (
