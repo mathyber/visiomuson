@@ -6,8 +6,8 @@
 
 Что получится в конце:
 
-1. `prod` на `https://visiomuson.com`.
-2. `test` на `https://test.visiomuson.com`.
+1. `prod` на `https://example.com`.
+2. `test` на `https://test.example.com`.
 3. Оба окружения деплоятся из GitHub.
 4. `prod` восстанавливается из админского бэкапа, созданного во вкладке «Бэкапы».
 
@@ -23,8 +23,8 @@ test app:      /opt/visiomuson/test/app
 test data:     /opt/visiomuson/test/data
 prod port:     43119
 test port:     43129
-prod domain:   visiomuson.com
-test domain:   test.visiomuson.com
+prod domain:   example.com
+test domain:   test.example.com
 deploy user:   deploy
 prod branch:   main
 test branch:   main
@@ -229,7 +229,7 @@ JWT_REFRESH_SECRET=CHANGE_ME_LONG_RANDOM_PROD_REFRESH
 
 UPLOADS_DIR=/opt/visiomuson/prod/data/uploads
 DB_PATH=/opt/visiomuson/prod/data/db.sqlite
-FRONTEND_URL=https://visiomuson.com
+FRONTEND_URL=https://example.com
 ADMIN_BACKUP_DIR=/opt/visiomuson/prod/data/backups
 
 MAX_STORAGE_BYTES_PER_USER=21474836480
@@ -240,7 +240,7 @@ SMTP_SECURE=true
 SMTP_REQUIRE_TLS=true
 SMTP_USER=resend
 SMTP_PASS=CHANGE_ME_RESEND_API_KEY
-SMTP_FROM=visiomuson <noreply@mail.visiomuson.com>
+SMTP_FROM=visiomuson <noreply@mail.example.com>
 
 ALERTS_ENABLED=true
 ALERTS_POLL_MS=60000
@@ -273,7 +273,7 @@ JWT_REFRESH_SECRET=CHANGE_ME_LONG_RANDOM_TEST_REFRESH
 
 UPLOADS_DIR=/opt/visiomuson/test/data/uploads
 DB_PATH=/opt/visiomuson/test/data/db.sqlite
-FRONTEND_URL=https://test.visiomuson.com
+FRONTEND_URL=https://test.example.com
 ADMIN_BACKUP_DIR=/opt/visiomuson/test/data/backups
 
 MAX_STORAGE_BYTES_PER_USER=21474836480
@@ -284,7 +284,7 @@ SMTP_SECURE=true
 SMTP_REQUIRE_TLS=true
 SMTP_USER=resend
 SMTP_PASS=CHANGE_ME_TEST_RESEND_API_KEY
-SMTP_FROM=visiomuson <noreply@mail.visiomuson.com>
+SMTP_FROM=visiomuson <noreply@mail.example.com>
 
 ALERTS_ENABLED=false
 ALERTS_POLL_MS=60000
@@ -500,7 +500,7 @@ sudo nano /etc/nginx/sites-available/visiomuson.conf
 ```nginx
 server {
     listen 80;
-    server_name visiomuson.com www.visiomuson.com;
+    server_name example.com www.example.com;
 
     root /opt/visiomuson/prod/app/frontend/dist;
     index index.html;
@@ -525,7 +525,7 @@ server {
 
 server {
     listen 80;
-    server_name test.visiomuson.com;
+    server_name test.example.com;
 
     root /opt/visiomuson/test/app/frontend/dist;
     index index.html;
@@ -563,25 +563,25 @@ sudo systemctl reload nginx
 DNS `A`-записи должны указывать на новый сервер:
 
 ```text
-visiomuson.com       -> NEW_SERVER_IP
-www.visiomuson.com   -> NEW_SERVER_IP
-test.visiomuson.com  -> NEW_SERVER_IP
+example.com       -> NEW_SERVER_IP
+www.example.com   -> NEW_SERVER_IP
+test.example.com  -> NEW_SERVER_IP
 ```
 
 Выпустить сертификаты:
 
 ```bash
-sudo certbot --nginx -d visiomuson.com -d www.visiomuson.com --redirect -m YOUR_EMAIL --agree-tos -n
-sudo certbot --nginx -d test.visiomuson.com --redirect -m YOUR_EMAIL --agree-tos -n
+sudo certbot --nginx -d example.com -d www.example.com --redirect -m YOUR_EMAIL --agree-tos -n
+sudo certbot --nginx -d test.example.com --redirect -m YOUR_EMAIL --agree-tos -n
 ```
 
 Проверить:
 
 ```bash
-curl -fsS https://visiomuson.com/api/health
-curl -fsS https://test.visiomuson.com/api/health
-curl -fsS https://visiomuson.com/api/readiness
-curl -fsS https://test.visiomuson.com/api/readiness
+curl -fsS https://example.com/api/health
+curl -fsS https://test.example.com/api/health
+curl -fsS https://example.com/api/readiness
+curl -fsS https://test.example.com/api/readiness
 ```
 
 ## 15. Deploy-скрипты из GitHub
@@ -832,7 +832,7 @@ du -sh /opt/visiomuson/test/data
 7. `uploads` восстановлены в `/opt/visiomuson/prod/data/uploads`.
 9. `curl http://127.0.0.1:43119/api/readiness` проходит.
 10. `curl http://127.0.0.1:43129/api/readiness` проходит.
-11. `https://visiomuson.com/api/readiness` проходит после DNS/SSL.
-12. `https://test.visiomuson.com/api/readiness` проходит после DNS/SSL.
+11. `https://example.com/api/readiness` проходит после DNS/SSL.
+12. `https://test.example.com/api/readiness` проходит после DNS/SSL.
 13. В браузере проверены логин, список проектов, открытие проекта и наличие загруженных файлов.
 14. Старые засвеченные JWT/SMTP-секреты заменены.

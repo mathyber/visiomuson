@@ -16,7 +16,7 @@ import { UserPalettesProvider } from './UserPalettesContext.js';
 import { SITE_VERSION } from '../config/siteMeta.js';
 import { useMobileViewClass } from '../hooks/useMobileViewClass.js';
 
-const SITE_ORIGIN = 'https://visiomuson.com';
+const SITE_ORIGIN = 'https://example.com';
 const SITE_TITLE = 'Visiomuson';
 
 const ROUTE_TITLE_KEYS: Record<string, TranslationKey> = {

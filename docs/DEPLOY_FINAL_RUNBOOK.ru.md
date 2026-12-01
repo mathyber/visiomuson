@@ -1,7 +1,7 @@
 ?# Visiomuson: Финальный Runbook Деплоя (проверенный в бою)
 
 Обновлено: 2026-04-08  
-Сценарий: `is*hosting`, Ubuntu 24, домен `visiomuson.com`, backend + worker через `systemd`.
+Сценарий: `is*hosting`, Ubuntu 24, домен `example.com`, backend + worker через `systemd`.
 
 Этот файл сделан по итогам реального деплоя с ошибками и фиксам.  
 Ниже только рабочая схема, без теории.
@@ -17,8 +17,8 @@
    - проксирует API на `127.0.0.1:43119` для `/api/*`
 4. TLS: Let's Encrypt (`certbot`).
 5. Health:
-   - `https://visiomuson.com/api/health`
-   - `https://visiomuson.com/api/readiness`
+   - `https://example.com/api/health`
+   - `https://example.com/api/readiness`
 
 ---
 
@@ -56,7 +56,7 @@ JWT_REFRESH_SECRET=REPLACE_ME_LONG_RANDOM
 UPLOADS_DIR=/opt/visiomuson/data/uploads
 DB_PATH=/opt/visiomuson/data/db.sqlite
 
-FRONTEND_URL=https://visiomuson.com
+FRONTEND_URL=https://example.com
 
 ```
 
@@ -101,7 +101,7 @@ sudo systemctl restart visiomuson-web@deploy visiomuson-worker@deploy
 
 ```bash
 curl -sS http://127.0.0.1:43119/api/readiness
-curl -sS https://visiomuson.com/api/readiness
+curl -sS https://example.com/api/readiness
 ```
 
 6. Если после правки что-то сломалось, откатиться:
@@ -200,16 +200,16 @@ sudo systemctl status visiomuson-worker@deploy --no-pager -l
 ```nginx
 server {
     listen 80;
-    server_name visiomuson.com www.visiomuson.com;
+    server_name example.com www.example.com;
     return 301 https://$host$request_uri;
 }
 
 server {
     listen 443 ssl http2;
-    server_name visiomuson.com www.visiomuson.com;
+    server_name example.com www.example.com;
 
-    ssl_certificate /etc/letsencrypt/live/visiomuson.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/visiomuson.com/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
 
     root /opt/visiomuson/app/frontend/dist;
     index index.html;
@@ -243,7 +243,7 @@ sudo systemctl reload nginx
 
 SSL:
 ```bash
-sudo certbot --nginx -d visiomuson.com -d www.visiomuson.com --redirect -m you@example.com --agree-tos -n
+sudo certbot --nginx -d example.com -d www.example.com --redirect -m you@example.com --agree-tos -n
 ```
 
 ---
@@ -253,8 +253,8 @@ sudo certbot --nginx -d visiomuson.com -d www.visiomuson.com --redirect -m you@e
 ```bash
 curl -sS http://127.0.0.1:43119/api/health
 curl -sS http://127.0.0.1:43119/api/readiness
-curl -sS https://visiomuson.com/api/health
-curl -sS https://visiomuson.com/api/readiness
+curl -sS https://example.com/api/health
+curl -sS https://example.com/api/readiness
 ```
 
 Ожидается `ok: true`.
@@ -363,6 +363,6 @@ sudo systemctl status visiomuson-worker@deploy --no-pager -l
 sudo journalctl -u visiomuson-web@deploy -n 200 --no-pager
 sudo journalctl -u visiomuson-worker@deploy -n 200 --no-pager
 
-curl -sS https://visiomuson.com/api/readiness
+curl -sS https://example.com/api/readiness
 curl -sS http://127.0.0.1:43119/api/readiness
 ```

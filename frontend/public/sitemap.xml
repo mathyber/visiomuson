@@ -1,47 +1,47 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://visiomuson.com/</loc>
+    <loc>https://example.com/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://visiomuson.com/demo-projects</loc>
+    <loc>https://example.com/demo-projects</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://visiomuson.com/guide</loc>
+    <loc>https://example.com/guide</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://visiomuson.com/privacy</loc>
+    <loc>https://example.com/privacy</loc>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://visiomuson.com/terms</loc>
+    <loc>https://example.com/terms</loc>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://visiomuson.com/cookies</loc>
+    <loc>https://example.com/cookies</loc>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://visiomuson.com/data-rights</loc>
+    <loc>https://example.com/data-rights</loc>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://visiomuson.com/security</loc>
+    <loc>https://example.com/security</loc>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://visiomuson.com/copyright</loc>
+    <loc>https://example.com/copyright</loc>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>
   </url>

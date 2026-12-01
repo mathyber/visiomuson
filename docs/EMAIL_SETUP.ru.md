@@ -526,7 +526,7 @@ SMTP_REPLY_TO=support@your-domain.com
 Для production там должен быть ваш реальный публичный домен, например:
 
 ```env
-FRONTEND_URL=https://visiomuson.com
+FRONTEND_URL=https://example.com
 ```
 
 ---
