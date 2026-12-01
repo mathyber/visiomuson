@@ -1,4 +1,8 @@
-﻿# Visiomuson
+﻿<p align="center">
+  <img src="docs/assets/logo.svg" alt="Visiomuson" width="720">
+</p>
+
+# Visiomuson
 
 A browser-based editor for audio-reactive music videos. Load a track, stack visual layers
 (spectrums, effects, 3D scenes, text, images, shapes, subtitles) that react to the music, and
