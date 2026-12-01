@@ -22,7 +22,7 @@ export a video. All rendering and export happen client-side in the browser.
   recording.
 - **Accounts and projects.** Projects, audio library, custom fonts, layer templates, demo
   project catalog and an admin panel.
-- **AI effects (experimental).** Generates custom effect code with an LLM (OpenAI, Anthropic,
+- **AI effects.** Generates custom effect code with an LLM (OpenAI, Anthropic,
   DeepSeek or xAI) and runs it in a QuickJS sandbox.
 - **UI.** English and Russian, light and dark themes, built-in guide page.
 
