@@ -98,9 +98,7 @@ Most documentation is in Russian.
 ## Demo audio
 
 [`frontend/public/demo.mp3`](frontend/public/demo.mp3) is an original, unreleased track composed
-by the project author, **Laritovski**. All rights to the track are reserved, and it is **not**
-covered by the MIT license. It may be used only as demo audio inside Visiomuson and its forks.
-Extracting it, or using or redistributing it separately from the project, is not permitted.
+by the project author, **Laritovski**. It is distributed under the same MIT license as the code.
 
 ## License
 
