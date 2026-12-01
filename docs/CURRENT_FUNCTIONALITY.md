@@ -943,7 +943,6 @@ Project-level переключатель (`timelineMode`, сохраняется
 - `frontend/src/components/LayerTimeline.tsx` — отдельная панель тайм-лайна: zoom 1×–50×, snapping, drag-resize интервалов, "follow playhead", сворачивание панели
 - Состояние UI-панели (высота/свёрнутость/follow) персистится в `localStorage` (`timeline-collapsed`, `timeline-height`, `timeline-follow`)
 - На уровне слоя видимость теперь может задаваться несколькими независимыми интервалами через `segments: LayerTimeSegment[]`, а не только одним `startTime`/`endTime` (legacy-режим сохранён для обратной совместимости — игнорируется, если `segments` непустой)
-- См. `docs/timeline-mode-requirements.md`, `docs/timeline-feature-analysis.md`
 
 ---
 
